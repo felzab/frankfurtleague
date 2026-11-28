@@ -4,19 +4,23 @@ import type { Sponsor } from "@/kit/TileGrid";
 // Content in code and not data: no database backing and no admin surface, so a change here is a deploy. The
 // pages it feeds change once or twice a year.
 
-/** What an organiser does, keyed into the catalogue's roles. */
-export type OrganiserRole = "vorstand" | "spielbetrieb" | "website" | "communication";
+/** What an organiser does, keyed into the catalogue's roles: a board member's office, else their field. */
+export type OrganiserRole = "vorsitzender" | "vorsitzende" | "schatzmeister" | "stellvertreter" | "website" | "sportliches" | "organisation";
 
-/** The people who run the league, by their first names, in the order the landing and About show them. */
+/**
+ * The people who run the league, by their first names, in the order the landing and About show them: the board
+ * first, as `@/core/brand :: VORSTAND` holds it in full for the Impressum.
+ */
 export const ORGANISERS: ReadonlyArray<{ name: string; role: OrganiserRole }> = [
-  { name: "David", role: "vorstand" },
-  { name: "Maria-Lucia", role: "vorstand" },
-  { name: "Matin", role: "spielbetrieb" },
-  { name: "Mana", role: "spielbetrieb" },
-  { name: "Nick", role: "spielbetrieb" },
-  { name: "Vincent", role: "spielbetrieb" },
+  { name: "David", role: "vorsitzender" },
+  { name: "Maria-Lucia", role: "vorsitzende" },
+  { name: "Janosch", role: "schatzmeister" },
+  { name: "Matteo", role: "stellvertreter" },
   { name: "Felix", role: "website" },
-  { name: "Jonathan", role: "communication" },
+  { name: "Nick", role: "sportliches" },
+  { name: "Jonathan", role: "sportliches" },
+  { name: "Lovis", role: "organisation" },
+  { name: "Nael", role: "organisation" },
 ];
 
 /**

@@ -23,8 +23,8 @@ export const VEREIN_ADDRESS = "Windmühlstraße 5, 60329 Frankfurt am Main";
 export const VORSTAND = [
   { name: "David Daniel Wilbers", amt: "Vorsitzender", vorsitz: true },
   { name: "Maria-Lucia Uribe Pacheco", amt: "Vorsitzende", vorsitz: true },
-  { name: "Matteo Müller", amt: "Stellvertreter", vorsitz: false },
   { name: "Janosch Weiß", amt: "Schatzmeister", vorsitz: false },
+  { name: "Matteo Müller", amt: "Stellvertretender Vorsitzender", vorsitz: false },
 ] as const;
 
 /** How many members of `VORSTAND` act together to bind the association, as its register entry states. */

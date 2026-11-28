@@ -737,7 +737,16 @@ export const SERVER_COPY = catalogue({
     organisers: {
       eyebrow: "Organisation",
       title: "Wer dahintersteht",
-      role: { vorstand: "Vorstand", spielbetrieb: SPIELBETRIEB, website: "Website", communication: "Kommunikation" },
+      // A board member's office, as `./brand :: VORSTAND` words it for the Impressum, and everyone else's field.
+      role: {
+        vorsitzender: "Vorsitzender",
+        vorsitzende: "Vorsitzende",
+        schatzmeister: "Schatzmeister",
+        stellvertreter: "Stellvertretender Vorsitzender",
+        website: "Website und Infrastruktur",
+        sportliches: "Sportliches",
+        organisation: "Organisation",
+      },
     },
 
     /** The eyebrow over the sponsors' section, whose title is the sponsors page's own. */

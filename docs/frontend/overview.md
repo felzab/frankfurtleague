@@ -214,7 +214,7 @@ blocks keep a form or a width of their own, each set in its file:
 - the K.-o.-Baum, whose cards hold plaques alone on a narrow tree and each side's name and the date
   line on a wide one, by the tree's box, since a card's own width is the form's result
   (`fl_frontend/src/kit/BracketTree.tsx`);
-- the organisers, in four columns where the widest entry fits whole
+- the organisers, in three columns where three entries fit, their longest name whole
   (`fl_frontend/src/kit/Organisers.tsx`).
 
 Two kinds of part switch by the screen at `lg` instead:
