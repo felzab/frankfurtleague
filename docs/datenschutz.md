@@ -419,75 +419,65 @@ bound's conditions follow the table.
 | A pupil                                      | A season after their last squad season                                                    | `fl_frontend/src/features/spieler/sweep.ts :: runErasureSweep`                                                                                                                           |
 | A registration link's entry                  | No period                                                                                 | Nothing deletes it; the link itself ends by `fl_backend/app/api/registrierungen/services.py :: saison_takes_registrierungen`                                                             |
 | A referee unconfirmed                        | 14 days from the latest link                                                              | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/schiedsrichter/system_router.py :: sweep_schiedsrichter`                                    |
-| A confirmed referee                          | A deletion or a request                                                                   | `fl_backend/app/api/identity/crud.py :: erase_everything`                                                                                                                                |
+| A confirmed referee                          | An administrator's deletion of the row or the referee's request                           | `fl_backend/app/api/identity/crud.py :: erase_everything`                                                                                                                                |
 | A ban                                        | Five full seasons after its own                                                           | `fl_backend/app/shared/schemas/bounds.py :: BAN_DURATION_SAISONS`                                                                                                                        |
-| A grant                                      | Its removal or an erasure                                                                 | `fl_backend/app/api/grants/admin_router.py :: delete_grant`                                                                                                                              |
+| A grant                                      | Its removal or an erasure, a waiting addition's withdrawal too                            | `fl_backend/app/api/grants/admin_router.py :: delete_grant`                                                                                                                              |
 | An address change                            | 30 days after its end                                                                     | `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS`, `:: ADDRESS_CHANGE_RETENTION_DAYS`                                                                              |
 | A sign-in account                            | An hour after no record holds it                                                          | `fl_frontend/src/features/account/sweep.ts :: runAccountSweep`                                                                                                                           |
 | An administrator's passkeys                  | The grant's removal or an erasure; at the latest an hour after no grant holds the address | `fl_frontend/src/core/auth/passkeys.ts :: deletePasskeysAt`, `fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor`, `fl_frontend/src/features/account/sweep.ts :: runAccountSweep` |
 | A session                                    | 14 days after its last use                                                                | `fl_frontend/src/core/sessionLifetimes.ts :: SESSION_EXPIRES_IN_DAYS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                |
-| A sign-in code; the code counts              | 10 minutes; a day or an hour                                                              | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                        |
+| A sign-in code; the code counts              | 10 minutes; failed codes a day, requested codes an hour                                   | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                        |
 | A Postausgang row                            | 30 days after it is sent or given up                                                      | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
 | Mail to the league                           | Six months after it arrives                                                               | Gmail's auto-deletion, a setting of the league's Workspace                                                                                                                               |
 | A mailbox's document                         | An hour after the last press                                                              | `fl_backend/app/shared/schemas/bounds.py :: MAILBOX_ANCHOR_RETENTION_SECONDS`, `fl_backend/app/core/constraints.py :: TTL_INDEXES`                                                       |
 | The action log                               | 12 months a row                                                                           | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
 | The server's journal                         | The journal's own age limit                                                               | `docker-compose.yml :: x-logging`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                                                                         |
 
-- **An application not every seat confirmed** goes once an unconfirmed seat's own 14 days end,
-  whether or not the Ansprechperson's mail arrived. Each person who confirmed a seat is owed the
-  deletion notice in that same write.
-- **An application undecided at its season's end** goes then, whatever was confirmed. Each person
-  who confirmed a seat is owed the notice in the same write.
-- **A declined application or registration** goes 14 days after the decision. The decline's mail
-  says so, for a registration to a confirmed pupil.
-- **An accepted application** goes once a season after the one it applied for has ended. Its
-  acceptance moves its three people to the season row and empties its own seats, keeping each seat's
-  link and the day its person confirmed it, which a reopened link shows.
-- **A season row's contact seats** are cleared once the season after theirs has ended, their links
-  with them. **Its unconfirmed seat** is emptied by the first hourly pass past its own 14 days,
-  whatever the season's status, its link and any reason typed from it with it.
-- **Fixture answers and match reports** stay as the league's record. From that same clearing of the
-  contact seats, their reasons and remarks are stripped.
-- **An unconfirmed registration** goes the day after its stored deadline, 14 days from the link.
-- **An admitted registration** goes in the admission's own transaction, with every other pending
-  registration of its address that season.
-- **A pupil** goes once the season after their last squad season has ended, by the hourly passes
-  after the activation.
-- **A registration link's entry** has no clock: the link ends with its season, its team's Austritt,
-  or when withdrawn or replaced.
-- **A referee unconfirmed** is erased by the first hourly pass past its stored deadline's day, 14
-  days from its latest link. A referee's Widerspruch erases the entry in its own write
+- **An application not every seat confirmed** goes whether or not the Ansprechperson's mail arrived.
+  Each person who confirmed a seat is owed the deletion notice in that same write.
+- **An application undecided at its season's end** goes whatever was confirmed. Each person who
+  confirmed a seat is owed the notice in the same write.
+- **A declined application or registration**: the decline's mail says when it goes, for a
+  registration to a confirmed pupil.
+- **An accepted application** moves its three people to the season row at its acceptance and empties
+  its own seats, keeping each seat's link and the day its person confirmed it, which a reopened link
+  shows.
+- **A season row's contact seats** go with their links. **Its unconfirmed seat** is emptied by the
+  first hourly pass past its bound, whatever the season's status, its link and any reason typed from
+  it with it.
+- **Fixture answers and match reports** lose their reasons and remarks when the season row's contact
+  seats are cleared.
+- **An unconfirmed registration** goes the day after its stored deadline.
+- **An admitted registration** takes every other pending registration of its address that season
+  with it, in the admission's own transaction.
+- **A pupil** goes by the hourly passes after the activation.
+- **A registration link's entry** stays, since nothing deletes it. The link ends with its season,
+  its team's Austritt, or when withdrawn or replaced.
+- **A referee unconfirmed** is erased by the first hourly pass past its stored deadline's day. A
+  referee's Widerspruch erases the entry in its own write
   (`fl_backend/app/api/schiedsrichter/public_router.py :: post_decline`), as a contact seat's
   empties the seat.
-- **A confirmed referee** is kept until an administrator deletes the row or the referee asks.
-- **A ban** is removed by the activation past the fifth full season after the one it was entered
-  under.
-- **A grant** is kept until removed or erased, a waiting addition until withdrawn too.
 - **An address change**'s links each last 24 hours, and a lapsed change is ended within the hour. An
   ended change keeps its two addresses only until its sign-in account has moved to the new one, at
   the confirming press or by the next hourly pass
   (`fl_backend/app/api/address_change/system_router.py :: post_address_change_moves_done`). It then
-  keeps no address, and goes 30 days after its end.
-- **A sign-in account** goes within the hour of no league record or grant holding the address; a ban
-  holding it does not count.
-- **An administrator's passkeys** go with the grant: its removal, or a waiting addition's
-  withdrawal, deletes them and the sessions they made, and an erasure takes them with the account.
-  Passkeys an address keeps once it holds no grant, its removal's deletion having failed or the
-  grant having been removed by hand, go with the sessions they made within the hour, by the hourly
-  account sweep.
+  keeps no address.
+- **A sign-in account** counts a league record or a grant as holding the address, and never a ban.
+- **An administrator's passkeys** take the sessions they made with them, and a waiting addition's
+  withdrawal deletes them as a removal does. The hourly account sweep takes those an address keeps
+  once it holds no grant, its removal's deletion having failed or the grant having been removed by
+  hand.
 - **A session** serves a person's own pages until 14 days unused, 30 at most, and the administration
   until 1 hour unused, 24 at most, each judged on every read
   (`fl_frontend/src/core/sessionLifetimes.ts :: PERSON_LIFETIME`, `:: ADMIN_LIFETIME`). Its row goes
-  later, by the TTL index on `expiresAt`, 14 days after the session was last used
-  (`:: SESSION_EXPIRES_IN_DAYS`).
-- **A sign-in code** lasts 10 minutes, its row holding the address it was asked for in plain. Failed
-  codes are counted for a day and requested codes for an hour, under a keyed hash.
-- **A Postausgang row** holds no facts once sent or given up, and goes 30 days after that. A row
-  carrying a secret goes when the secret lapses.
-- **Mail to the league** is deleted from the league's mailbox six months after it arrives, by a
-  setting of the league's Workspace that no file in this repository holds. The copy passed on to a
-  member of the association's mailbox keeps that mailbox's own rule.
-- **A mailbox's document** holds a hash, never the address, and goes an hour after the last press
+  later, by the TTL index on `expiresAt`.
+- **A sign-in code**'s row holds the address it was asked for in plain, and the code counts are kept
+  under a keyed hash.
+- **A Postausgang row** holds no facts once sent or given up. A row carrying a secret goes when the
+  secret lapses.
+- **Mail to the league** goes by a setting of the league's Workspace that no file in this repository
+  holds. The copy passed on to a member of the association's mailbox keeps that mailbox's own rule.
+- **A mailbox's document** holds a hash, never the address, and its hour runs from the last press
   with room to mail it.
 - **The server's journal** holds every service's lines, each tagged with its container's name: the
   edge's access and error lines, the application logs and the privacy lines. Its age limit is the
@@ -517,9 +507,9 @@ bound's conditions follow the table.
   days are out, so the new address is owed nothing twice. A key is built from record ids, seats,
   roles and instants, and never from an address, so the row keeps nothing about the replaced
   mailbox.
-- **A ban removes itself on the league's calendar rather than a count of days**: somebody too young
-  stays barred until too old. Its row goes with no message. The one sent at the ban goes to an
-  address holding a sign-in account alone
+- **A ban removes itself on the league's calendar rather than a count of days**, at the activation
+  that passes its bound: somebody too young stays barred until too old. Its row goes with no
+  message. The one sent at the ban goes to an address holding a sign-in account alone
   (`fl_backend/app/api/ban_list/schemas.py :: FLPostBanListEntryPayload`,
   `fl_frontend/src/core/banListEmail.ts`), and names its season, its reason, what is kept and how to
   object. A lift mails nobody
