@@ -31,6 +31,8 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                  |
 | [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step  |
 | [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing   |
+| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each period the notice states is read once a year          |
+| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                            |
 
 ---
 
@@ -1816,3 +1818,27 @@ manager, never in a file or in this repository.
 
 **Both temporary entries expire by themselves**, so a sitting cut short still closes within six
 hours; closing them at its end returns the access list to the server alone at once.
+
+## 25. The providers' storage periods
+
+**Four periods the published notice states are set outside this repository**, three by a provider
+and one in the league's own Workspace. Read each once a year, at the start of a new season's
+application window, where the table says, and write the day into its row. Where a figure has
+changed, correct the notice (`fl_frontend/src/core/serverCopy.ts`), the notice's date and
+[`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) in one change.
+
+| Period                         | The notice says                       | Read in                                                        | Last read |
+| ------------------------------ | ------------------------------------- | -------------------------------------------------------------- | --------- |
+| Mail at the mail provider      | 30 days, in its backups 7 days longer | [Resend's GDPR page](https://resend.com/security/gdpr)         | owed      |
+| The database's snapshots       | about 8 days                          | the cluster's backup page in the Atlas console                 | owed      |
+| The bot check's browser signal | 7 days                                | the Turnstile widget in Cloudflare's dashboard                 | owed      |
+| Mail to the league             | 6 months                              | the Gmail auto-deletion setting in the Workspace admin console | owed      |
+
+## 26. When the league ends
+
+**Nothing in the site deletes the league's data once no season follows**: a season ends only when
+the next one is activated, so the last season's records stay until someone removes them. When the
+league ends, delete the database with its snapshots, and the provider accounts holding the league's
+data as [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) lists them: the
+server at Hetzner, the cluster at Atlas, the mail provider's, Cloudflare's and the league's
+Workspace.
