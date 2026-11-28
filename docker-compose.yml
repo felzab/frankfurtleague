@@ -143,8 +143,8 @@ services:
     # then serves none of this stack's edge or refuses its includes.
     volumes:
       # Directories, never a file: a file mount holds the inode it was created with, and a pull
-      # replaces a changed file with a new one, so the `nginx -s reload` the deploy sends would
-      # re-read the old file.
+      # replaces a changed file with a new one, so the deploy's `nginx -t` in the running container
+      # would test the old file.
       - ./nginx/prod:/etc/nginx/conf.d:ro
       # What both edges share, which prod.conf includes by this container path.
       - ./nginx/shared:/etc/nginx/shared:ro
@@ -166,6 +166,12 @@ services:
       # Becoming the workers' user.
       - SETUID
       - SETGID
+    healthcheck:
+      <<: *healthcheck-timing
+      # nginx itself, never an upstream: a Host no block names reaches the catch-all server, which
+      # answers 421 on either edge without proxying. The image's curl exits 0 on any answer and
+      # non-zero where nothing listens, where its busybox wget fails on every 4xx.
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "-H", "Host: healthcheck.invalid", "http://127.0.0.1/"]
     # `service_healthy`, not just `service_started`: an nginx starting from nothing must not accept
     # traffic before both upstreams answer. A deploy that moves only the application images recreates
     # that pair alone and does not pass through here; one that also moves this image recreates nginx,
@@ -217,10 +223,11 @@ services:
       # the metrics server's /ready, which answers 200 for one or more. A running process alone can be
       # a refused token restarting, which the deploy's wait would pass. The image has no shell.
       test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
-    # No `condition:` to give: nginx declares no healthcheck, so `service_started` is all there is.
-    # It is enough, because nginx itself waits on both upstreams being healthy before it starts.
+    # Healthy, not started: the connector takes visitors' requests the moment it connects, and an
+    # nginx still loading its configuration would refuse each of them.
     depends_on:
-      - nginx
+      nginx:
+        condition: service_healthy
 
 # Each a file the host provides, never a variable: `docker inspect` prints an environment and never a
 # mount's contents. One name on the host and at `/run/secrets/`, so the two database logins take two.

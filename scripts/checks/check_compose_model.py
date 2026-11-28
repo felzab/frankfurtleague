@@ -368,7 +368,8 @@ def local(model: dict[str, Any], name: str) -> list[Finding]:
 def edge_mounts(model: dict[str, Any], name: str, project: Path, checkout: Path) -> tuple[list[tuple[str, str]], list[Finding]]:
     """The edge's `nginx/` mounts as (checkout path, container path), and a finding for each file mount.
 
-    A file mount keeps the inode a pull replaces, so a reload re-reads the old file.
+    A file mount keeps the inode a pull replaces, so a configuration test or a reload in the running container reads the
+    old file.
     """
     edge = services(model, name).get(EDGE_SERVICE)
     # A rendered model without the service, so a finding: what the stack serves is the change's.
@@ -393,7 +394,7 @@ def edge_mounts(model: dict[str, Any], name: str, project: Path, checkout: Path)
             findings.append(
                 Finding(
                     f"{name}: {EDGE_SERVICE} mounts {relative} at {volume.get('target')}, which is not a directory\n"
-                    f"{CONTINUATION}a file mount keeps the file a pull replaced, and a reload re-reads it",
+                    f"{CONTINUATION}a file mount keeps the file a pull replaced, which a configuration test or a reload then reads",
                 )
             )
     if not pairs:
