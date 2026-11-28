@@ -276,8 +276,9 @@ prefix; order in the file decides nothing.
 - `form`, 6 a minute, POST alone: the two public writes a route handler answers, a typed sign-in
   code's check and a crash report.
 - `cspreport`, 30 a minute, POST alone: the trial policy's reports (§1.4). They stay off `form`
-  because an older browser posts one report per violation, so a page's reports would refuse a typed
-  code, and `scripts/checks/edge_test.sh` holds the code check answering after a flood of reports.
+  because Safari and older browsers post one report per violation, so a page's reports would refuse
+  a typed code, and `scripts/checks/edge_test.sh` holds the code check answering after a flood of
+  reports.
 - `authapi`, 30 a minute, every method: the sign-in library's routes, its landing and the readiness
   probe, each reading a database. The code check spends it too, so a GET there meets a meter.
 - `linkpage`, 30 a minute, every method: every page a mailed or shared link opens.

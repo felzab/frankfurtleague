@@ -602,8 +602,8 @@ action_request asset-load "${BASE}/_next/static/chunk.js"
 
 LIMIT_HOST="frankfurtleague.de"
 
-# The policy reports' zone, and the code check spared it: an older browser posts one report per
-# violation, so reports on the form zone would refuse a typed code. Ahead of the form zone's flood,
+# The policy reports' zone, and the code check spared it: Safari and older browsers post one report
+# per violation, so reports on the form zone would refuse a typed code. Ahead of the form zone's flood,
 # whose key the code check's probe would otherwise meet spent.
 burst_of REPORT_BURST "= /api/csp-report" cspreport
 for (( _n = 0; _n <= REPORT_BURST + 10; _n++ )); do
