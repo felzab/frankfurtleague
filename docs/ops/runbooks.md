@@ -425,7 +425,8 @@ Workspace, which a board member reads and which passes each message on to a boar
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no ticket
 system: the mail thread is the record, and the action log records the writes you make rather than
 the request that asked for them. **Once its matter is closed, delete the thread from the league's
-mailbox by hand**, as the published notice promises: no setting deletes the league's mail.
+mailbox by hand, and the matter's conversation on Instagram or Threads where it has one**, as the
+published notice promises: no setting deletes the league's mail or its messages there.
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
 One person can hold several — a referee is a pupil, and a contact person can be both.
@@ -715,19 +716,21 @@ the notice states, no erasure reaching it
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)); every mail they sent the
 league is deleted on request from the league's mailbox and from the board member's mailbox it was
 passed on to, while Google keeps it restorable for its own period and a private provider's backups
-stay beyond reach; and an erasure is keyed on an email address, so it clears every record that
-address holds, in every season and every collection. **The erasure takes the address typed, and
-reaches a record only where that record's address folds to the same spelling** once its capitals are
-lowered (`fl_backend/app/shared/folding.py :: sign_in_identifier`). **Erase only for the address the
-request came from**, as a withdrawal is entered: a mail from another address than the one the
-records hold, or written for somebody else, is answered by asking the person to write from the
-address their record holds, or to delete their data on Konto after signing in with it, and nobody
-erases for another person. **Read the counts before the final press**: „Löschen“ on
-`/admin/erasures` asks over a count of each kind of record the address holds, the account and its
-passkeys among them, and names nobody
-(`fl_frontend/src/app/admin/(list)/erasures/erasureActs.ts :: readErasureCounts`); „Eingeteilte
-Spiele“ above zero is the fixtures that need a new referee afterwards, and a note in the dialog that
-the account may stand means pressing „Löschen“ again, which deletes an account left standing.
+stay beyond reach, and every message they sent the league on Instagram or Threads is deleted from
+the league's account there, while Meta keeps what it keeps as a controller of its own; and an
+erasure is keyed on an email address, so it clears every record that address holds, in every season
+and every collection. **The erasure takes the address typed, and reaches a record only where that
+record's address folds to the same spelling** once its capitals are lowered
+(`fl_backend/app/shared/folding.py :: sign_in_identifier`). **Erase only for the address the request
+came from**, as a withdrawal is entered: a mail from another address than the one the records hold,
+or written for somebody else, is answered by asking the person to write from the address their
+record holds, or to delete their data on Konto after signing in with it, and nobody erases for
+another person. **Read the counts before the final press**: „Löschen“ on `/admin/erasures` asks over
+a count of each kind of record the address holds, the account and its passkeys among them, and names
+nobody (`fl_frontend/src/app/admin/(list)/erasures/erasureActs.ts :: readErasureCounts`);
+„Eingeteilte Spiele“ above zero is the fixtures that need a new referee afterwards, and a note in
+the dialog that the account may stand means pressing „Löschen“ again, which deletes an account left
+standing.
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the
@@ -1655,7 +1658,7 @@ that section's nine entries has its step, GitHub's being steps 2 and 5.
 
 1. **Delete the database with its snapshots, then these accounts**: Hetzner's, with the server;
    Atlas's, with the cluster; the mail provider's, at Resend; Cloudflare's; and the league's
-   Instagram account.
+   Instagram account with its Threads profile.
 2. **Delete the two public image packages at ghcr.io**, `ghcr.io/felzab/frankfurtleague-frontend`
    and `ghcr.io/felzab/frankfurtleague-backend`, each from its package settings page with "Delete
    this package". GitHub refuses that for a public package any version of which has more than 5,000

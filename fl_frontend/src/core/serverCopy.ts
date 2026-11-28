@@ -1000,6 +1000,7 @@ export const SERVER_COPY = catalogue({
           "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter. Im Postfach der Liga löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
         whatsapp:
           "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten.",
+        meta: "Nachrichten an die Liga auf Instagram und Threads kommen in ihr Konto bei Meta. Dort löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
       },
       published: {
         heading: "Was wir veröffentlichen",
@@ -1026,7 +1027,7 @@ export const SERVER_COPY = catalogue({
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
           "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
           "WhatsApp Ireland Limited, wenn du WhatsApp erlaubst: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
-          "Meta (Instagram), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst;",
+          "Meta (Instagram, Threads), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst, und Nachrichten an die Liga;",
           "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode der Website und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto bei GitHub.",
         ],
         transfers:
@@ -1147,6 +1148,11 @@ export const SERVER_COPY = catalogue({
             content: "Absender, Inhalt, Anhänge",
             period: "bis ihr Anliegen erledigt ist; danach bei Google bis 55\u00A0Tage wiederherstellbar, dann binnen 180\u00A0Tagen gelöscht",
           },
+          {
+            name: "Nachrichten auf Instagram und Threads",
+            content: "Absender, Inhalt, Anhänge",
+            period: "bis ihr Anliegen erledigt ist",
+          },
           { name: "Turnstile bei Cloudflare", content: "Signale deines Browsers beim Absenden eines Formulars", period: "7\u00A0Tage" },
         ],
       },
@@ -1162,6 +1168,7 @@ export const SERVER_COPY = catalogue({
           "die Kopien bei Resend, bis zu ihren Fristen;",
           "von deinen E-Mails an uns die Kopien bei Google, bis zu ihren Fristen;",
           "von deinen E-Mails an uns die Kopien im Postfach des Mitglieds des Vereins, an das wir sie weiterleiten, bis wir sie dort auf deine Anfrage löschen;",
+          "von deinen Nachrichten an uns auf Instagram und Threads die Kopien bei Meta, solange Meta sie behält;",
           "deine Meldung einer Sicherheitslücke bei GitHub;",
           "die Protokolle des Servers mit der Nummer eines Eintrags und, bei Kontaktpersonen, dem Tag der Bestätigung, bis zu ihrer Frist;",
           "nach der Zusage zu einer Bewerbung oder nach deinem Widerspruch der Link aus deiner E-Mail und der Tag deiner Antwort, ohne Namen und Adresse, längstens bis zum Ende der Saison danach;",
