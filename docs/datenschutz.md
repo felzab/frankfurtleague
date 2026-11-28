@@ -672,8 +672,9 @@ here deletes, ends by one of four triggers, each with its mechanism:
 
 - **A clock from a stored day**: the database deletes the row by a TTL index
   (`fl_backend/app/core/constraints.py :: TTL_INDEXES`, the sign-in store's in
-  [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)), or an hourly pass judges it
-  due.
+  [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)), an hourly pass judges it due,
+  or journald drops a line of the server's journal past its age limit
+  ([`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)).
 - **A condition on the league's calendar**: a season's `status`, judged by the hourly pass or at the
   activation, never a count of days, so a record lasts exactly as long as its purpose can.
 - **A person's request**: the erasure of section 5, run at once.
