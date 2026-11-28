@@ -820,6 +820,14 @@ deliberately off.
   dashboard holds, **and it points at production alone**: no other deployment holds the webhook's
   signing key (`fl_frontend/src/core/config.ts :: PRODUCTION_ONLY_REQUIRED`), so an endpoint aimed
   anywhere else has every event refused unverified.
+- **The mail provider sends through its Forge engine, on a return-path record of its own**, with a
+  DMARC policy that quarantines a failing mail; the domain's region, the record and the policy are
+  each a check in [`runbooks.md`](runbooks.md#10-the-mail-providers-dashboard) §10, step 6.
+  **Deleting the return-path record breaks the site's mail**: its SPF alignment and the provider's
+  bounce handling rest on it. **SPF alignment stays relaxed**, the DMARC record carrying no `aspf`
+  tag: the return path is a subdomain, so under strict alignment SPF would never align for the
+  site's mail, and DMARC would rest on DKIM alone. The record names no report address, so the league
+  learns of no mail failing it.
 
 ### 1.9 The monitors
 
