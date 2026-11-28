@@ -186,7 +186,8 @@ services:
       <<: *healthcheck-timing
       # nginx itself, never an upstream: a Host no block names reaches the catch-all server, which
       # answers 421 on either edge without proxying. The image's curl exits 0 on any answer and
-      # non-zero where nothing listens, where its busybox wget fails on every 4xx.
+      # non-zero where nothing listens, where its busybox wget fails on every 4xx. No contract of the
+      # image promises curl, so a bump reads the release's Dockerfile for it again.
       test: ["CMD", "curl", "-s", "-o", "/dev/null", "-H", "Host: healthcheck.invalid", "http://127.0.0.1/"]
     # `service_healthy`, not just `service_started`: an nginx starting from nothing must not accept
     # traffic before both upstreams answer. The deploy recreates nginx with `--no-deps` once both
