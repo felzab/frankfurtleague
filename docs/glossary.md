@@ -562,7 +562,7 @@ own data once none of it sits in a kept season.\
 ### `Widerruf` · `withdrawal`
 
 **Is:** a person taking back a consent: the withholding of a consent choice its person gave, by
-their own press on Konto's „Deine Einträge“ or, asked for by mail, by an administrator's entry on
+their own press on Konto's „Deine Einträge“. Asked for by mail, it is an administrator's entry on
 „Widerrufe“, which withholds on every record the address holds. It never grants.\
 **In code:** `fl_backend/app/api/account/services.py :: press_own_einwilligung` and
 `:: withdraw_at_address`; the page `fl_frontend/src/core/routes.ts :: ROUTES.adminWithdrawals`.

@@ -70,10 +70,10 @@ identifier. nginx's error log is plain text, since the open-source build offers 
 a line there repeats the request line whole, its query with it. A refusal writes no error line, and
 a link page's location writes none at all (`nginx/shared/site.conf`).
 
-**An error code is its reason's name in lower snake case**, such as `version_stale`. Every code a
-failure body carries is a member of `fl_backend/app/core/codes.py :: Code`, its value the member's
-own name, which `fl_backend/openapi.json` lists once as the failure body's `error_code`. A line only
-the log carries names its event by its key alone, such as `db.unreachable`.
+**An error code is its reason's name in lower snake case**, such as `version_stale`, and a failure
+body's code is a `fl_backend/app/core/codes.py :: Code` member's name in lower case
+([the failure body](../backend/overview.md#errors)). A line only the log carries names its event by
+its key alone, such as `db.unreachable`.
 
 ## Where the logs are, and how long they stay
 

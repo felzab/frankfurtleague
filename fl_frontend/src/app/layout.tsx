@@ -79,7 +79,7 @@ export const instant = false;
  * script has set them yet, which is only in a bare error document. Once the theme script runs it writes the chosen
  * theme's `color-scheme` on the root, which wins over this. It reaches an error document rendered per request and
  * Next's own not-found document. Next's own error page, which the build prerenders, carries none: it draws its ground in
- * the device's scheme by its own styles.
+ * the device's scheme by its own styles, and its words are Next's English.
  */
 export const viewport: Viewport = {
   colorScheme: "light dark",
@@ -103,9 +103,11 @@ export default function RootLayout({ children, modal }: LayoutProps<"/">) {
       // stand empty beyond the line on a short page.
       className={`${anton.variable} ${raleway.variable} ${inter.variable} overflow-y-scroll`}>
       <head>
-        {/* Only a link parsed before the body can block rendering. A browser without the link type, Firefox among
-            them, ignores it and paints the document as it parses it, which a slow device may do in pieces. Where the
-            element never comes, the end of parsing lifts the block. */}
+        {/* Only a link parsed before the body can block rendering. Chrome and Edge from 124 and Safari from 18.2 honour
+            the link type; a browser without it, Firefox among them, paints the document as it parses it, which a slow
+            device may do in pieces. Where the element never comes, the end of parsing lifts the block. The block lasts
+            as long as parsing the document takes, so React's own form of it gives up past 512 kB, where holding the
+            paint costs more than a late shift: a page growing towards that size needs the same cap. */}
         <link
           rel="expect"
           href={`#${DOCUMENT_END}`}
