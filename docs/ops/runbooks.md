@@ -422,7 +422,10 @@ Workspace, which a board member reads and which passes each message on to a boar
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no ticket
 system: the mail thread is the record, and the action log records the writes you make rather than
 the request that asked for them. **Once its matter is closed, delete the thread from the league's
-mailbox by hand**, as the published notice promises: no setting deletes the league's mail.
+mailbox by hand**, as the published notice promises: no setting deletes the league's mail. An
+erasure request's thread stays until every snapshot older than the erasure has aged out
+([section 25](#25-the-providers-storage-periods)), since a restore re-runs erasures from it
+([section 13](#13-after-a-restore-from-a-snapshot)).
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
 One person can hold several — a referee is a pupil, and a contact person can be both.
