@@ -12,6 +12,9 @@ import type { NextRequest } from "next/server";
 const BATCH_MAX = 100;
 // Every directive and keyword CSP names is shorter, so a longer one is cut rather than written whole.
 const WORD_MAX = 64;
+// The distinct violations one post writes a line each: a page raises a few, and a forged batch of a hundred distinct
+// ones would write a hundred lines a post. The rest are one closing line's count.
+const LINES_MAX = 10;
 
 // The fields each shape keeps; zod drops every other key, the referrer, the sample and the policy among them.
 const ReportingApiBatchSchema = z
@@ -92,7 +95,8 @@ const NOT_JSON = Symbol("not JSON");
  */
 export async function POST(request: NextRequest) {
   // No `sec-fetch-site` check: nobody has seen what each engine sends on a report, a wrong guess would drop every
-  // report unseen, and a forged report costs a line in a log no alert reads, at the rate the edge's zone allows.
+  // report unseen, and a forged post costs at most `LINES_MAX` lines and a closing one in a log no alert reads, at
+  // the rate the edge's zone allows.
   const trace_id = readTraceparent(request.headers.get(TRACEPARENT_HEADER));
 
   const body: unknown = await request.json().catch(() => NOT_JSON);
@@ -111,9 +115,12 @@ export async function POST(request: NextRequest) {
     if (seen === undefined) counted.set(key, { ...violation, count: 1 });
     else seen.count += 1;
   }
-  for (const { route, directive, blocked, count } of counted.values()) {
+  const distinct = [...counted.values()];
+  for (const { route, directive, blocked, count } of distinct.slice(0, LINES_MAX)) {
     logger.info("csp.violation_reported", { trace_id, route, directive, blocked, count });
   }
+  const unlisted = distinct.slice(LINES_MAX).reduce((sum, { count }) => sum + count, 0);
+  if (unlisted > 0) logger.info("csp.violations_unlisted", { trace_id, count: unlisted });
 
   return new NextResponse(null, { status: 204 });
 }

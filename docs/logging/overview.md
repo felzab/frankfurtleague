@@ -119,6 +119,9 @@ Reporting API batch or a legacy `csp-report` object.
   page's path without its query, the directive, the blocked address's origin or the keyword the
   browser sent (`inline`, `data` and the like), a `count` of the repeats, and the report request's
   own trace, which joins the edge's access line for it.
+- **A post writes ten such lines at most**, for its first ten distinct violations. Past ten, one
+  `csp.violations_unlisted` line at INFO carries the `count` of the reports left out, so a forged
+  batch of distinct violations writes eleven lines rather than one for each.
 - **Everything else a report carries is dropped**: every query, the referrer, the browser
   identifier, the sample of the blocked code, the source position and the policy's text.
 - **A body the route cannot read writes one `csp.report_unreadable` warning** naming its shape and

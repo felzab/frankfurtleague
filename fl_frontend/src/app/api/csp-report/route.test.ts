@@ -89,6 +89,28 @@ describe("POST /api/csp-report", () => {
     expect(lines).toStrictEqual([{ ...IMAGE_LINE, blocked: `https://${"a".repeat(292)}`, count: 1 }]);
   });
 
+  // A forged batch of distinct violations would otherwise write a line for each.
+  it("writes ten distinct violations of a post and one line counting the reports left", async () => {
+    const onPage = (page: number) => ({
+      type: "csp-violation",
+      body: { documentURL: `http://localhost/seite-${page}`, blockedURL: "inline", effectiveDirective: "script-src-attr" },
+    });
+    const batch = [...Array.from({ length: 12 }, (_, page) => onPage(page)), onPage(11)];
+
+    const { lines } = await posted("application/reports+json", JSON.stringify(batch));
+
+    expect(lines.slice(0, -1).map(({ message, route, count }) => [message, route, count])).toStrictEqual(
+      Array.from({ length: 10 }, (_, page) => ["csp.violation_reported", `/seite-${page}`, 1]),
+    );
+    expect(lines.at(-1)).toStrictEqual({
+      level: "INFO",
+      service: "fl_frontend",
+      trace_id: TRACE,
+      message: "csp.violations_unlisted",
+      count: 3,
+    });
+  });
+
   // A shape the browsers changed would otherwise read as a week with no violation.
   it("writes a warning naming the shape alone for a body it cannot read", async () => {
     const { status, lines } = await posted("application/reports+json", JSON.stringify({ report: "hidden" }));
