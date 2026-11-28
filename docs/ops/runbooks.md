@@ -231,8 +231,10 @@ name, so a rename run beside it breaks every read of the field. A new release bo
 old name as missing. **This repository holds no migration runner and no migration**: the files
 belong to the change that needs them, and every migration here is run by hand against the cluster as
 a few generated files, each counting what it changes before and after. What is written here is the
-order, on the server in the checkout, the files of step 3 running from the owner's machine at a
-sitting ([section 23](#23-a-sitting-against-the-cluster)) that opens before step 1:
+order, begun once the change's `publish` job on `main` has succeeded (§1), since a tag never pushed
+fails step 4's pull with the site already stopped at step 2. It runs on the server in the checkout,
+the files of step 3 running from the owner's machine at a sitting
+([section 23](#23-a-sitting-against-the-cluster)) that opens before step 1:
 
 1. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose
    file. The new frontend reads it as it boots at step 4 ([below](#what-the-hold-stops)).
