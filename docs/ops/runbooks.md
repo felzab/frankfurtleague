@@ -1621,17 +1621,18 @@ links says how and why. The accounts' own checks are
 
 ## 25. The providers' storage periods
 
-**Three periods the published notice states are set by a provider, outside this repository.** Read
+**Four periods the published notice states are set by a provider, outside this repository.** Read
 each once a year, at the start of a new season's application window, where the table says, and write
 the day into its row. Where a figure has changed, correct the notice
 (`fl_frontend/src/core/serverCopy.ts`), the notice's date and
 [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) in one change.
 
-| Period                         | The notice says                       | Read in                                                                                                   | Last read  |
-| ------------------------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------- |
-| Mail at the mail provider      | 30 days, in its backups 7 days longer | [Resend's GDPR page](https://resend.com/security/gdpr)                                                    | 2026-11-28 |
-| The database's snapshots       | about 8 days                          | [MongoDB's Flex backup page](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/) | 2026-11-28 |
-| The bot check's browser signal | 7 days                                | the Turnstile widget in Cloudflare's dashboard                                                            | 2026-11-28 |
+| Period                                 | The notice says                             | Read in                                                                                                                                     | Last read  |
+| -------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Mail at the mail provider              | 30 days, in its backups 7 days longer       | [Resend's GDPR page](https://resend.com/security/gdpr)                                                                                      | 2026-11-28 |
+| The database's snapshots               | about 8 days                                | [MongoDB's Flex backup page](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/)                                   | 2026-11-28 |
+| The bot check's browser signal         | 7 days                                      | the Turnstile widget in Cloudflare's dashboard                                                                                              | 2026-11-28 |
+| Mail deleted from the league's mailbox | restorable 55 days, then deleted within 180 | Google's restore page and its addendum's section 6.1, as [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) links them | 2026-11-12 |
 
 ## 26. When the league ends
 
