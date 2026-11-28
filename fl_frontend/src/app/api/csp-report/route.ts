@@ -12,6 +12,9 @@ import type { NextRequest } from "next/server";
 const BATCH_MAX = 100;
 // Every directive and keyword CSP names is shorter, so a longer one is cut rather than written whole.
 const WORD_MAX = 64;
+// The distinct violations one post writes a line each: a page raises a few, and a forged batch of a hundred distinct
+// ones would write a hundred lines a post. The rest are one closing line's count.
+const LINES_MAX = 10;
 
 // The fields each shape keeps; zod drops every other key, the referrer, the sample and the policy among them.
 const ReportingApiBatchSchema = z
@@ -21,6 +24,8 @@ const ReportingApiBatchSchema = z
       body: z.object({
         documentURL: z.string().refine((value) => URL.canParse(value)),
         blockedURL: z.string().nullish(),
+        // The script or sheet that caused it, which tells a browser extension's `inline` or `data` from the site's.
+        sourceFile: z.string().nullish(),
         effectiveDirective: z.string(),
       }),
     }),
@@ -33,13 +38,14 @@ const LegacyReportSchema = z.object({
     .object({
       "document-uri": z.string().refine((value) => URL.canParse(value)),
       "blocked-uri": z.string().nullish(),
+      "source-file": z.string().nullish(),
       "effective-directive": z.string().optional(),
       "violated-directive": z.string().optional(),
     })
     .refine((report) => report["effective-directive"] !== undefined || report["violated-directive"] !== undefined),
 });
 
-type Violation = { route: string; directive: string; blocked: string | undefined };
+type Violation = { route: string; directive: string; blocked: string | undefined; source: string | undefined };
 
 /** The document's path without its query, which can carry what a visitor typed. */
 function routeOf(documentUrl: string): string {
@@ -47,12 +53,13 @@ function routeOf(documentUrl: string): string {
 }
 
 /** An http(s) address's origin, its path and query left out; otherwise the keyword or scheme the browser sent. */
-function blockedOf(sent: string | null | undefined): string | undefined {
+function addressOf(sent: string | null | undefined): string | undefined {
   if (sent === null || sent === undefined) return undefined;
   if (!URL.canParse(sent)) return sent.slice(0, WORD_MAX);
   const { protocol, origin } = new URL(sent);
-  // The scheme without its colon, as CSP strips every address that is not http(s) to its scheme.
-  return protocol === "http:" || protocol === "https:" ? origin : protocol.slice(0, -1).slice(0, WORD_MAX);
+  // The scheme without its colon, as CSP strips every address that is not http(s) to its scheme. A real origin is
+  // under 300 characters, so a longer one is cut rather than written whole into a line Docker splits past 16 KiB.
+  return protocol === "http:" || protocol === "https:" ? origin.slice(0, CLIENT_ERROR_MAX.path) : protocol.slice(0, -1).slice(0, WORD_MAX);
 }
 
 /** Each violation the body reports, by its structure rather than its media type, which `request.json()` ignores. */
@@ -62,7 +69,8 @@ function violationsOf(body: unknown): Violation[] | undefined {
     return batch.data.map(({ body: report }) => ({
       route: routeOf(report.documentURL),
       directive: report.effectiveDirective.slice(0, WORD_MAX),
-      blocked: blockedOf(report.blockedURL),
+      blocked: addressOf(report.blockedURL),
+      source: addressOf(report.sourceFile),
     }));
   }
   const legacy = LegacyReportSchema.safeParse(body);
@@ -70,7 +78,14 @@ function violationsOf(body: unknown): Violation[] | undefined {
     const report = legacy.data["csp-report"];
     // A `violated-directive` alone is the older spelling, its first token the directive's name.
     const directive = report["effective-directive"] ?? report["violated-directive"]?.split(" ")[0] ?? "";
-    return [{ route: routeOf(report["document-uri"]), directive: directive.slice(0, WORD_MAX), blocked: blockedOf(report["blocked-uri"]) }];
+    return [
+      {
+        route: routeOf(report["document-uri"]),
+        directive: directive.slice(0, WORD_MAX),
+        blocked: addressOf(report["blocked-uri"]),
+        source: addressOf(report["source-file"]),
+      },
+    ];
   }
   return undefined;
 }
@@ -91,7 +106,8 @@ const NOT_JSON = Symbol("not JSON");
  */
 export async function POST(request: NextRequest) {
   // No `sec-fetch-site` check: nobody has seen what each engine sends on a report, a wrong guess would drop every
-  // report unseen, and a forged report costs a line in a log no alert reads, at the rate the edge's zone allows.
+  // report unseen, and a forged post costs at most `LINES_MAX` lines and a closing one in a log no alert reads, at
+  // the rate the edge's zone allows.
   const trace_id = readTraceparent(request.headers.get(TRACEPARENT_HEADER));
 
   const body: unknown = await request.json().catch(() => NOT_JSON);
@@ -105,14 +121,17 @@ export async function POST(request: NextRequest) {
   // A batch is mostly repeats, so each distinct violation is one line with its count.
   const counted = new Map<string, Violation & { count: number }>();
   for (const violation of violations) {
-    const key = JSON.stringify([violation.route, violation.directive, violation.blocked]);
+    const key = JSON.stringify([violation.route, violation.directive, violation.blocked, violation.source]);
     const seen = counted.get(key);
     if (seen === undefined) counted.set(key, { ...violation, count: 1 });
     else seen.count += 1;
   }
-  for (const { route, directive, blocked, count } of counted.values()) {
-    logger.info("csp.violation_reported", { trace_id, route, directive, blocked, count });
+  const distinct = [...counted.values()];
+  for (const { route, directive, blocked, source, count } of distinct.slice(0, LINES_MAX)) {
+    logger.info("csp.violation_reported", { trace_id, route, directive, blocked, source, count });
   }
+  const unlisted = distinct.slice(LINES_MAX).reduce((sum, { count }) => sum + count, 0);
+  if (unlisted > 0) logger.info("csp.violations_unlisted", { trace_id, count: unlisted });
 
   return new NextResponse(null, { status: 204 });
 }

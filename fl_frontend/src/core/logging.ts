@@ -10,12 +10,21 @@ export type LogMeta = Record<string, unknown>;
 // The backend's `ADDRESS` spells the same classes in Python's syntax, and a fixture of addresses both
 // suites read holds the two to one answer. The domain ends in a label
 // opening with a letter, as every top-level domain does, so pnpm's `.pnpm/<name>@<version>/` in a stack
-// frame's path is left standing.
-const ADDRESS = /[\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.\p{L}[\p{L}\p{N}_-]*/gu;
+// frame's path is left standing. A run of local-part characters that no address ends is matched by the
+// second branch and kept, so the search goes on past it rather than from each of its characters, every one
+// of which would scan the run to its end for an `@`: the time grows with the text rather than with a run's
+// square.
+const ADDRESS =
+  /([\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.\p{L}[\p{L}\p{N}_-]*)|[\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+/gu;
+
+/** An address as `[address]`, and a run that holds none as it stands. */
+function addressScrubbed(run: string, address: string | undefined): string {
+  return address === undefined ? run : "[address]";
+}
 
 /** Every string scrubbed of an address, and an error written as its name, message and stack. */
 function scrubbed(_key: string, value: unknown): unknown {
-  if (typeof value === "string") return value.replaceAll(ADDRESS, "[address]");
+  if (typeof value === "string") return value.replaceAll(ADDRESS, addressScrubbed);
   return value instanceof Error ? { name: value.name, message: value.message, stack: value.stack } : value;
 }
 
