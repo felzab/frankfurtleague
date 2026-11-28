@@ -16,7 +16,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows        |
 | [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered    |
 | [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish        |
-| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-in that bounds every log line, and how to read one |
+| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one |
 | [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, and what each answer means                    |
 | [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them        |
 | [11. A contact seat's birthdate that no confirmation stamped](#11-a-contact-seats-birthdate-that-no-confirmation-stamped)     | What finds the rows, and why no save clears one                  |
@@ -52,7 +52,7 @@ one.
 
 **Before the first run on a server, two more things:**
 
-- **The journal's drop-in is in place** ([section 7](#7-the-journals-age-limit)), since every
+- **The journal's two drop-ins are in place** ([section 7](#7-the-journals-age-limit)), since every
   service logs to the journal from that run on.
 - **The `.env` beside the compose file holds nothing but `TAG`.** The run replaces the file with its
   pin alone. `sed 's/=.*//' .env` lists its names without their values. Where it lists any other
@@ -926,16 +926,27 @@ archives that file every twelve hours. Together they give a line between eight a
 life. `Storage=persistent` keeps the journal on disk across a reboot, where a `journal.act` line has
 to outlast one ([section 13](#13-after-a-restore-from-a-snapshot)).
 
-Apply it, then read back the drop-in and the oldest line the journal holds:
+**A second drop-in keeps the lines out of the system log**, which would otherwise hold a copy of
+each for weeks. Ubuntu's own `syslog.conf` turns the forwarding on, and a file of the same name
+under `/etc` replaces it; a line in the league's drop-in would not do, since Ubuntu's file sorts
+after it and the last setting of a key wins:
+
+```bash
+printf '%s\n' '[Journal]' 'ForwardToSyslog=no' | sudo install -D -m 644 /dev/stdin /etc/systemd/journald.conf.d/syslog.conf
+```
+
+Apply both, then read back the settings that hold and the oldest line the journal holds:
 
 ```bash
 sudo systemctl restart systemd-journald
-systemd-analyze cat-config systemd/journald.conf
+systemd-analyze --no-pager cat-config systemd/journald.conf | grep -E '^(Storage|MaxFileSec|MaxRetentionSec|ForwardToSyslog)='
 sudo journalctl --output=short-iso | head -n 1
 ```
 
-`cat-config` prints the drop-in last, under its own path, with its four lines. Once the drop-in has
-stood nine days, the oldest line the last command prints is at most nine days old.
+The second command prints every assignment of the four keys in the order journald reads them, and
+the last line of each key is the one that holds: `Storage=persistent`, `MaxFileSec=12h`,
+`MaxRetentionSec=204h` and `ForwardToSyslog=no`. Once the drop-ins have stood nine days, the oldest
+line the last command prints is at most nine days old.
 
 **Two other bounds can take a line sooner, and neither can keep one longer.** journald deletes the
 oldest files once the journal fills its share of the disk. That share is by default a tenth of the
