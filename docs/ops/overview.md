@@ -44,13 +44,14 @@ both networks**, so the connector reaches nothing else.
 whole of what the internet can address on this host, and there is no address to reach it at
 otherwise.
 
-**The two arrows into the cluster are two different database users**, neither holding a
-`*AnyDatabase` role: the backend on the application database alone, the sign-in library on `auth`
-alone. No file here records either grant — the backend's was read from the cluster's users
-2026-08-02, and the sign-in store's is made by hand in the Atlas console. **Never give the two a
-shared login** — that makes the boundary a matter of trust rather than of configuration. The
-backend's user needs `readWrite` and nothing beyond it: the boot builds indexes, an action
-`readWrite` carries.
+**The two arrows into the cluster are two different database users**: the backend on the application
+database alone, the sign-in library on `auth` alone. Both grants are made by hand in the Atlas
+console, which no file here records, so they are a check under
+[the host and the accounts](#the-host-and-the-accounts), and a sitting that runs a file against the
+cluster works through a user of its own
+([`runbooks.md`](runbooks.md#23-a-sitting-against-the-cluster)). **Never give the two a shared
+login** — that makes the boundary a matter of trust rather than of configuration. The backend's user
+needs `readWrite` and nothing beyond it: the boot builds indexes, an action `readWrite` carries.
 
 ## The Cloudflare proxy
 
@@ -63,9 +64,8 @@ visible from a configuration file in this repository.
 - **The headers a visitor receives are whatever survives the proxy**, so they are a property to
   re-verify against `nginx/shared/security_headers.conf` rather than assume.
 - **Cloudflare compresses only what arrives uncompressed**, and its own compression measured _worse_
-  than the origin's on the same file (2026-08-01), so Next keeps compressing at the origin, nginx
-  passing its answers on as they are, and brotli is never precompressed at build time
-  (`docs/decisions.md`).
+  than the origin's on the same file, so Next keeps compressing at the origin, nginx passing its
+  answers on as they are, and brotli is never precompressed at build time (`docs/decisions.md`).
 - **The AI-crawler opt-out is an enforcement in one edge setting and a request in a second.**
   Cloudflare's AI-bot controls block the AI-training crawlers. Its managed `robots.txt` puts their
   list before the rules `fl_frontend/src/app/robots.ts` writes, which each crawler chooses whether
@@ -83,9 +83,6 @@ visible from a configuration file in this repository.
   so there are none.
 - **Shared Dictionary Compression** deltas a file against an older version of itself, and every
   chunk here is content-hashed, so a rebuild produces a new filename instead.
-
-**Early Hints** is the one worth turning on — the HTML already emits a `Link: rel=preload` header
-Cloudflare can promote to a 103. What is actually set is readable only in the Cloudflare dashboard.
 
 ## Routing
 
@@ -120,9 +117,19 @@ follows is what must be true there, a check the owner makes.
   both.
 - **Docker Engine updates with the system's packages**, from Docker's own repository:
   `apt-cache policy docker-ce` names `download.docker.com`.
-- **Seven accounts sign in with a second factor**: Cloudflare, Hetzner, Resend, Better Stack, the
-  domain's registrar, GitHub and the password manager, 1Password. The codes come from Proton
-  Authenticator.
+- **Hetzner's firewall in front of the server admits SSH alone**: its rules in the Hetzner console
+  name port 22 and nothing else.
+- **Atlas's access list names the server's address alone** outside a sitting against the cluster, in
+  the Atlas console's IP Access List.
+- **The cluster holds two standing database users**, the backend's with `readWrite` on the
+  application database alone and the sign-in store's with `readWrite` on `auth` alone, and outside a
+  sitting no user holds an `*AnyDatabase` role: the Atlas console's Database Users list shows it.
+- **Every operator account signs in with a second factor that is not its own recovery mailbox**,
+  which each account's security settings show:
+  - Cloudflare, Hetzner, Resend, Better Stack, the domain's registrar, GitHub and the password
+    manager, 1Password, with a code from Proton Authenticator;
+  - MongoDB Atlas, with an authenticator app, a security key or a passkey, and no mailed code;
+  - the Proton account holding Proton Authenticator, with an authenticator app or a security key.
 
 ## Images and deployment
 
