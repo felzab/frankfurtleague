@@ -11,8 +11,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # 57 MB of installer no CMD invokes, and CI/PNPM_HOME are build-time answers that have no business
 # in a production process environment.
 FROM base AS toolchain
-# The release package.json's `packageManager` names: pnpm fetches and switches to that one itself
-# where they differ, so a mismatch costs every install a download.
+# The release package.json's `packageManager` names: the offline install below fails under any
+# other, being unable to download the one it names.
 ARG PNPM_VERSION=11.28.9
 
 # npm's cache is a mount, so none of it is written into the layer.

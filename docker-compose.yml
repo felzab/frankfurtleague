@@ -36,10 +36,11 @@ services:
   frontend:
     # The package's file alone, which the compose checker holds.
     env_file: ./fl_frontend/.env
-    # One tag for both packages' images, the immutable `sha-<commit>` the publish job pushes: the two
-    # images of one commit run together or not at all. Compose refuses to parse this file without it,
-    # so no command reaches a stack of some other build. Both packages are public, so neither pull
-    # needs credentials.
+    # One tag for both packages' images, the `sha-<commit>` the publish job pushes: the two images of
+    # one commit run together or not at all. Compose refuses to parse this file without it, so no
+    # command reaches a stack of some other build. The tag is no proof of the build, since whoever can
+    # push to the repository can push over it. Both packages are public, so neither pull needs
+    # credentials.
     image: ghcr.io/felzab/frankfurtleague-frontend:${TAG:?deploy through scripts/ops/deploy.sh, which sets TAG}
     restart: unless-stopped
     # Above the package's file, which Compose ranks below `environment`: with another name there,
