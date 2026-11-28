@@ -605,7 +605,8 @@ the host's, which rests on its signed agreement.
     maintain the repository are notified of a report, and GitHub adds its reporter to the advisory
     it proposes
     (<https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability>,
-    read 2026-11-28).
+    read 2026-11-28). The repository is deleted when the league ends
+    ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)).
   - Agreement: **none**; GitHub is a controller of its own. Its terms of service bind the
     repository's account together with its privacy statement, which names GitHub the data controller
     unless an organisation supplies the account under a data protection agreement
