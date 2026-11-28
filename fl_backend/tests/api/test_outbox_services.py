@@ -6,6 +6,7 @@ from typing import Any, Final
 
 import pytest
 from bson import ObjectId
+from pydantic import ValidationError
 
 from app.api.invitations.services import confirmed_recipients, owed_invitation_mails
 from app.api.outbox.schemas import (
@@ -29,6 +30,8 @@ from app.api.outbox.services import (
 )
 from app.api.spielbestaetigungen.services import austritt_notices_of, team_mails
 from app.core import clock
+from app.core.collections import Collection
+from app.readback import RECORD_MODELS
 
 APPOINTMENT = FLSpielMailAppointment(team1="Adler", team2="Bieber", date="2026-05-02", time="10:00:00")
 
@@ -136,6 +139,20 @@ def test_a_recipient_read_off_a_row_stored_unfolded_is_owed_in_the_fold():
     )
 
     assert row["to"] == "nora.neu@beispielschule.example.org"
+
+
+@pytest.mark.parametrize("missing", ["data", "secret"])
+def test_the_read_back_refuses_an_open_row_lacking_a_key_the_hand_out_reads(missing: str):
+    """Passed, a row written by hand without the key fails every claim of the Postausgang, and no mail behind it goes.
+
+    A settled row, which its final state empties of both, still passes: the database tier reads back what each case leaves.
+    """
+
+    stored = {"_id": ObjectId(), **row_of(MAIL, now=BEFORE_THE_CLOCK_FALLS_BACK, secret=None, valid_until=None)}
+    del stored[missing]
+
+    with pytest.raises(ValidationError, match="An open row stores its data and its secret"):
+        RECORD_MODELS[Collection.OUTBOX].model_validate(stored, extra="forbid")
 
 
 # The frontend drain's two bounds: one on each call to this API, one on each send to the provider.
