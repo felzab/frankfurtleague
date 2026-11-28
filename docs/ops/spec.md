@@ -106,7 +106,8 @@ observes it.
 
 **Every service restarts `unless-stopped` and logs to the host's journal**, each line tagged with
 its container's name (`docker-compose.yml :: x-logging`). The journal's age limit is a host setting
-([`runbooks.md`](runbooks.md) §7), whose values a deploy checks before its pull (§1.7).
+([`runbooks.md`](runbooks.md) §7), whose values a deploy checks before its pull
+([`runbooks.md`](runbooks.md) §1).
 
 **A stopped application container lets every request it accepted end inside its bound** before the
 engine kills it, `docker-compose.yml`'s `stop_grace_period` set against each bound:
@@ -200,7 +201,8 @@ holds.
 (`scripts/checks/check_compose_model.py :: edge_mounts`). A bind-mounted file stays the inode it was
 created with, and a `git pull` writes a changed file as a new one, so a running container mounting
 the file would test the old one. A directory mount shows what the checkout holds, which the deploy's
-`nginx -t` tests in the running container before the deploy recreates nginx on it (§1.7).
+`nginx -t` tests in the running container before the deploy recreates nginx on it
+([`runbooks.md`](runbooks.md) §1).
 
 **Every credential the stack holds is a Compose file secret, and none is an environment variable**:
 `docker inspect` prints a container's environment, and never the contents of a mount. Each file has
@@ -742,20 +744,12 @@ deciding its row and its count of findings filling the row's column alone: an in
 a finding, a refusal and a crash. One map, `_lib.sh :: RANK_OF_CLASS`, ranks a class for the verbs
 and for that table alike.
 
-`deploy.sh` keeps the scale's meaning for a deploy: 1 a failed deploy, every failure once its start
-has begun going back to the build before but a pin left unrenamed after nginx's restart, which
-leaves the new build live, 2 a refusal and 3 or more a step before the start that crashed, each with
-the stack unchanged ([`runbooks.md`](runbooks.md) §1). **A host whose journald keeps other settings
-than runbook §7's is a refusal**: before its pull the deploy reads the effective `MaxRetentionSec`,
-`MaxFileSec` and `ForwardToSyslog`, the last assignment of each in `systemd-analyze cat-config`,
-since the privacy notice's days of server logs rest on them, and goes on with a warning where it
-cannot read them. **Once the start has passed, the deploy tests nginx's configuration in the running
-container and recreates nginx on it**, judged by its health check and a state read, so a
-configuration `nginx -t` refuses leaves the running nginx untouched. **It then warns of any sign-in
-index the new frontend could not build**, naming runbook §14, and of a secret file differing from
-§1.2's table. **A deploy pins no build its last read finds with a service not running and healthy,
-and a stopped one-off container names no service**: `scripts/tests/test_deploy.py` holds both,
-running `deploy.sh` behind a stand-in engine, and no real engine is driven.
+`deploy.sh` keeps the scale's meaning for a deploy: 1 a failed deploy, 2 a refusal and 3 or more a
+step before the start that crashed. Its steps, and what each ending leaves standing, are
+[`runbooks.md`](runbooks.md) §1's. **A deploy pins no build its last read finds with a service not
+running and healthy, and a stopped one-off container names no service**:
+`scripts/tests/test_deploy.py` holds both, running `deploy.sh` behind a stand-in engine, and no real
+engine is driven.
 
 **Colour is decided centrally, through `FL_GATE_COLOR` ahead of everything else**: the gate's own
 variable, how `verify.sh` hands each scope's run its answer without exporting one every tool would
