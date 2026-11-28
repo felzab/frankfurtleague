@@ -52,9 +52,8 @@ healthcheck on one set of timings (`docker-compose.yml :: x-healthcheck-timing`)
   Cloudflare, so a refused token restarting in a loop is never counted healthy. It starts once nginx
   is healthy.
 
-**The frontend and the backend run under Docker's init** (`init: true`), in both stacks
-(`scripts/checks/check_compose_model.py :: init_process`): a server running as PID 1 drops every
-signal it set no handler for and reaps no orphan, and neither image carries an init of its own.
+**The frontend and the backend run under Docker's init** (`init: true`), in both stacks, and neither
+image carries an init of its own.
 
 **Every image this repository does not build is pinned by tag and digest** (`name:tag@sha256:…`):
 each Dockerfile's `FROM`, each compose file's `image:`, and the two images
