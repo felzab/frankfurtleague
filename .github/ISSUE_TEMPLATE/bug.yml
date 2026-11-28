@@ -7,9 +7,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Not for security problems.** A suspected vulnerability goes to the address
-        [SECURITY.md](https://github.com/felzab/frankfurtleague/blob/main/SECURITY.md) names, never
-        to a public issue.
+        **Not for security problems.** Report a suspected vulnerability privately, as
+        [SECURITY.md](https://github.com/felzab/frankfurtleague/blob/main/SECURITY.md) says, never
+        in a public issue.
 
         Keep the title in the shape `Area: symptom`, for example
         `Spielplan: switching Spieltag leaves an empty grid on mobile`.
