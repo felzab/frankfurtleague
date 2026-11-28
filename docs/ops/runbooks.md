@@ -1620,12 +1620,12 @@ application window, where the table says, and write the day into its row. Where 
 changed, correct the notice (`fl_frontend/src/core/serverCopy.ts`), the notice's date and
 [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) in one change.
 
-| Period                         | The notice says                       | Read in                                                        | Last read |
-| ------------------------------ | ------------------------------------- | -------------------------------------------------------------- | --------- |
-| Mail at the mail provider      | 30 days, in its backups 7 days longer | [Resend's GDPR page](https://resend.com/security/gdpr)         | owed      |
-| The database's snapshots       | about 8 days                          | the cluster's backup page in the Atlas console                 | owed      |
-| The bot check's browser signal | 7 days                                | the Turnstile widget in Cloudflare's dashboard                 | owed      |
-| Mail to the league             | 6 months                              | the Gmail auto-deletion setting in the Workspace admin console | owed      |
+| Period                         | The notice says                       | Read in                                                                                                   | Last read  |
+| ------------------------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------- |
+| Mail at the mail provider      | 30 days, in its backups 7 days longer | [Resend's GDPR page](https://resend.com/security/gdpr)                                                    | 2026-11-28 |
+| The database's snapshots       | about 8 days                          | [MongoDB's Flex backup page](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/) | 2026-11-28 |
+| The bot check's browser signal | 7 days                                | the Turnstile widget in Cloudflare's dashboard                                                            | owed       |
+| Mail to the league             | 6 months                              | the Gmail auto-deletion setting in the Workspace admin console                                            | owed       |
 
 ## 26. When the league ends
 
