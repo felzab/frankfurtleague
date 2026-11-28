@@ -46,6 +46,13 @@ services:
       # With another name the server would boot as a stack that mails no one and demands none of
       # production's files. The local stack's override names its own.
       APP_ENV: production
+      # Inside the compose network the backend is reachable by its service name.
+      API_URL: http://backend:8000
+      # The site's own origin: its https scheme gives the session cookie its `__Host-` prefix and the
+      # `secure` attribute.
+      AUTH_URL: https://frankfurtleague.de
+      # Public, as the bot check's widget prints it into the page; its secret is a file.
+      TURNSTILE_SITE_KEY: 0x4AAAAAAFU9gDAhE8vblouW
       # The root `.env`'s, which the deploy's pin keeps, so a deploy during a restore keeps the hold;
       # off where it names none.
       RESTORE_HOLD: ${RESTORE_HOLD:-off}
@@ -100,6 +107,10 @@ services:
   backend:
     image: ghcr.io/felzab/frankfurtleague-backend:${TAG:?deploy through scripts/ops/deploy.sh, which sets TAG}
     restart: unless-stopped
+    environment:
+      # The league's database on the cluster the login names, written in this public file as the owner
+      # chose: a mistyped name boots on an empty database.
+      DB_BASE_NAME: fl_main
     # Docker's init in front of uvicorn, forwarding the stop's signal and reaping orphans; the image
     # carries none of its own.
     init: true
