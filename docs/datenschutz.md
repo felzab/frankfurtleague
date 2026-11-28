@@ -430,7 +430,7 @@ bound's conditions follow the table.
 | Mail to the league                           | Six months after it arrives                                                               | Gmail's auto-deletion, a setting of the league's Workspace                                                                                                                               |
 | A mailbox's document                         | An hour after the last press                                                              | `fl_backend/app/shared/schemas/bounds.py :: MAILBOX_ANCHOR_RETENTION_SECONDS`, `fl_backend/app/core/constraints.py :: TTL_INDEXES`                                                       |
 | The action log                               | 12 months a row                                                                           | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
-| The server's journal                         | The journal's own age limit                                                               | `docker-compose.yml :: x-logging`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                                                                         |
+| The server's journal                         | The journal's own age limit                                                               | `docker-compose.yml :: x-logging`, `scripts/ops/deploy.sh :: JOURNAL_SETTINGS`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                            |
 
 - **An application not every seat confirmed** goes whether or not the Ansprechperson's mail arrived.
   Each person who confirmed a seat is owed the deletion notice in that same write.
@@ -481,7 +481,9 @@ bound's conditions follow the table.
 - **The server's journal** holds every service's lines, each tagged with its container's name: the
   edge's access and error lines, the application logs and the privacy lines. It is the server's only
   log of them, since it forwards nothing to syslog. Its age limit is the server's own setting, which
-  no file in this repository holds. The notice publishes nine days
+  no file in this repository holds. Each deploy reads the age limit and the forwarding before it
+  starts and refuses where either differs from the runbook's, warning alone where it cannot read
+  them (`scripts/ops/deploy.sh :: JOURNAL_SETTINGS`). The notice publishes nine days
   (`fl_frontend/src/core/serverCopy.ts`).
 - **A seat an erasure emptied holds no day**, so it takes nobody else: its application goes once no
   seat's link runs (`fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`).
@@ -709,8 +711,9 @@ each concerns while it is open. Until an answer, the notice and the procedures i
     notice naming it. The notice's sentence that both are permitted without consent is a legal
     conclusion that stands as written until the answer.
 17. **Cloudflare's own record of each request**, bounded by Cloudflare's plan rather than any
-    setting here, and the server journal's age limit, a setting on the server that no deploy
-    verifies ([`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)).
+    setting here, and the server journal's age limit, a setting on the server that each deploy
+    checks, refusing to start where it differs from
+    [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit).
 18. **Instagram**: whether the league shares control of anything Meta records about the account's
     audience (C-210/16 held a Facebook page's operator a joint controller for its statistics), and
     what publishing there counts as under Chapter V.
