@@ -51,8 +51,9 @@ function blockedOf(sent: string | null | undefined): string | undefined {
   if (sent === null || sent === undefined) return undefined;
   if (!URL.canParse(sent)) return sent.slice(0, WORD_MAX);
   const { protocol, origin } = new URL(sent);
-  // The scheme without its colon, as CSP strips every address that is not http(s) to its scheme.
-  return protocol === "http:" || protocol === "https:" ? origin : protocol.slice(0, -1).slice(0, WORD_MAX);
+  // The scheme without its colon, as CSP strips every address that is not http(s) to its scheme. A real origin is
+  // under 300 characters, so a longer one is cut rather than written whole into a line Docker splits past 16 KiB.
+  return protocol === "http:" || protocol === "https:" ? origin.slice(0, CLIENT_ERROR_MAX.path) : protocol.slice(0, -1).slice(0, WORD_MAX);
 }
 
 /** Each violation the body reports, by its structure rather than its media type, which `request.json()` ignores. */

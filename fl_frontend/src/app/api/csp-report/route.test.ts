@@ -77,6 +77,18 @@ describe("POST /api/csp-report", () => {
     expect(lines).toStrictEqual([{ ...IMAGE_LINE, count: 1 }]);
   });
 
+  // A host of any length parses, so without the cut a stranger's origin is written as long as the edge's body allows.
+  it("cuts a blocked origin to 300 characters", async () => {
+    const report = {
+      type: "csp-violation",
+      body: { documentURL: "http://localhost/spiele", blockedURL: `https://${"a".repeat(1000)}.example.com/x`, effectiveDirective: "img-src" },
+    };
+
+    const { lines } = await posted("application/reports+json", JSON.stringify([report]));
+
+    expect(lines).toStrictEqual([{ ...IMAGE_LINE, blocked: `https://${"a".repeat(292)}`, count: 1 }]);
+  });
+
   // A shape the browsers changed would otherwise read as a week with no violation.
   it("writes a warning naming the shape alone for a body it cannot read", async () => {
     const { status, lines } = await posted("application/reports+json", JSON.stringify({ report: "hidden" }));
