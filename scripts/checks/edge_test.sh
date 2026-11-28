@@ -15,7 +15,9 @@
 # - Each security header is sent once, as written, on every location's response and on each answer
 #   the edge makes itself: a refusal and a body past its cap.
 # - A link page's request writes no error line, its frontend failing included.
-# - A frontend failing is answered the edge's outage page as a 503, on every method.
+# - A frontend closing the connection unanswered, which nginx answers 502, is answered the edge's
+#   outage page as a 503, on a page load and on a server action. nginx's 504, for an answer past its
+#   60 s wait, is not driven, since a case would wait that minute out.
 # - The link pages' prefix without its slash reaches Next rather than a redirect Next sends back, and
 #   each other prefix's path without its slash is the edge's own 404.
 # - Each upstream is named through a variable and found through Docker's DNS alone, and the
@@ -1146,5 +1148,5 @@ every method on the sign-in library's, the policy reports on a zone of their own
 check's, every
 body cap taking its figure and refusing a byte past it,
 every upstream named through a variable and found through Docker's DNS alone, holding an answer ${RESOLVER_VALID}s,
-and a failing frontend answered with the edge's outage page as a 503, a link page's writing no token
-to the error log"
+and a frontend closing the connection unanswered answered with the edge's outage page as a 503,
+a link page's writing no token to the error log"

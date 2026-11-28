@@ -85,9 +85,9 @@ const ROLE_WORDS = {
 export const actorWords = (by: string): Words => (ownKeyOf(ROLE_WORDS, by) ? ROLE_WORDS[by] : { record: by });
 
 /**
- * A „Wer“ option's id, opaque because it stands in the page's URL, which the edge's log, the next page's referer and
- * Cloudflare's log keep, and an address reaches none of them. A digest rather than a position, so a shared link goes on
- * naming the same actor as the log grows.
+ * A „Wer“ option's id, opaque because it stands in the page's URL, which the edge's log and Cloudflare's log keep, and
+ * an address reaches neither of them. A digest rather than a position, so a shared link goes on naming the same actor
+ * as the log grows.
  */
 const optionId = (by: string) => createHash("sha256").update(by).digest("hex").slice(0, 16);
 
