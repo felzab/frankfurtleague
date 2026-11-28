@@ -422,10 +422,7 @@ Workspace, which a board member reads and which passes each message on to a boar
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no ticket
 system: the mail thread is the record, and the action log records the writes you make rather than
 the request that asked for them. **Once its matter is closed, delete the thread from the league's
-mailbox by hand**, as the published notice promises: no setting deletes the league's mail. An
-erasure request's thread stays until every snapshot older than the erasure has aged out
-([section 25](#25-the-providers-storage-periods)), since a restore re-runs erasures from it
-([section 13](#13-after-a-restore-from-a-snapshot)).
+mailbox by hand**, as the published notice promises: no setting deletes the league's mail.
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
 One person can hold several — a referee is a pupil, and a contact person can be both.
@@ -1104,6 +1101,12 @@ sudo journalctl -t "$(docker compose ps --format '{{.Name}}' backend)" --since "
 **A line outlives its act only as long as the journal keeps it** (§7), so read the mail thread
 beside the lines for every request that arrived by mail. A line whose commit lost its answer may
 name an act that never landed, and running it again wrongs nobody, the person having asked for it.
+
+**A thread deleted once its matter closed is restored in the league's mailbox** (§5), a club's and a
+ban's below as well as a request's. Google keeps a deleted message restorable for 30 days, and the
+Workspace's administrator for 25 more
+([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)), longer than a snapshot's
+about 8 days.
 
 **Each withdrawal and Widerspruch is set again by a file run with `mongosh --file`**
 ([section 23](#23-a-sitting-against-the-cluster)), from the fields of its line, the person's
