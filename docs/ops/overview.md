@@ -92,7 +92,7 @@ Cloudflare can promote to a 103. What is actually set is readable only in the Cl
 A backend route is unreachable from the internet unless an nginx location publishes it; **a frontend
 route runs the other way round** — the catch-all carries every path nginx does not name to Next, so
 a route handler is reachable the moment it exists, and its own authorization is all that stands in
-front of it.
+front of it. Nothing checks a new handler for that authorization.
 
 The API's documentation is the committed `fl_backend/openapi.json`: `fl_backend/app/main.py` builds
 the app with FastAPI's `openapi_url=None`, so the running app serves neither the document nor its
@@ -126,8 +126,10 @@ follows is what must be true there, a check the owner makes.
 
 ## Images and deployment
 
-**The builder stage has no reachable backend and no real environment**: anything reaching the API or
-constructing a URL from `AUTH_URL` at module scope fails the image build rather than at runtime.
+**The builder stage has no reachable backend and no real environment**: `fl_frontend/Dockerfile`
+builds with `SKIP_ENV_VALIDATION=true`, no secrets directory and no `API_URL`, so anything reaching
+the API or constructing a URL from `AUTH_URL` at module scope fails the image build rather than at
+runtime.
 
 A deploy pulls the build's images, lets Compose recreate each service whose image or definition
 moved, and reloads nginx, which keeps serving across the swap. What each ending leaves running, and

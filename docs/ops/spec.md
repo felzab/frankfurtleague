@@ -13,11 +13,12 @@
 | [1.7 Script conventions](#17-script-conventions)              | What a path says, what every script shares, and what its exit code says |
 | [1.8 The edge's declared state](#18-the-edges-declared-state) | What is set at Cloudflare, which no file here can hold to it            |
 | [1.9 The monitors](#19-the-monitors)                          | What watches the site from outside, and whom it alerts                  |
-| [2. Invariants](#2-invariants)                                | The rules that must hold, and what holds each                           |
 | [3. Violation → remedy](#3-violation--remedy)                 | A symptom, its cause, and what to do about it                           |
 | [4. Known-open](#4-known-open)                                | The accepted gaps                                                       |
 
-The procedures, the deploy among them, are in [`runbooks.md`](runbooks.md).
+The procedures, the deploy among them, are in [`runbooks.md`](runbooks.md). **A section keeps its
+number for good**, so a gap in the run above is a number no section holds, and a citation of a
+section stays true.
 
 ---
 
@@ -25,17 +26,20 @@ The procedures, the deploy among them, are in [`runbooks.md`](runbooks.md).
 
 ### 1.1 Service inventory
 
-**Production's four services, `frontend`, `backend`, `nginx` and `cloudflared`, publish no port.**
-`cloudflared` dials out to Cloudflare and carries every request back to nginx over
-`frankfurtleague-net`. It holds the static address `172.30.0.250` there, because
-`nginx/shared/http.conf` trusts it by address (§1.3). It reads its credential with `--token-file`,
-which no process listing and no `docker inspect` shows. The tunnel's public hostnames and its origin
-are dashboard state (§1.8).
+**Production declares exactly four services, `frontend`, `backend`, `nginx` and `cloudflared`, and
+none publishes a port**, so no database runs beside them
+(`scripts/checks/check_compose_model.py :: production`, over `:: PRODUCTION_SERVICES`, both reading
+the model `docker compose config` renders). `cloudflared` dials out to Cloudflare and carries every
+request back to nginx over `frankfurtleague-net`. It holds the static address `172.30.0.250` there,
+because `nginx/shared/http.conf` trusts it by address (§1.3). It reads its credential with
+`--token-file`, which no process listing and no `docker inspect` shows. The tunnel's public
+hostnames and its origin are dashboard state (§1.8).
 
 **The connector reaches nginx and nothing else.** nginx alone joins both `frankfurtleague-net`,
 which it shares with the connector, and `frankfurtleague-app`, which it shares with `frontend` and
-`backend`. A dashboard origin naming `backend:8000` therefore resolves to nothing, where on one
-network it would publish the whole API past nginx.
+`backend`, in both stacks (`scripts/checks/check_compose_model.py :: networks`). A dashboard origin
+naming `backend:8000` therefore resolves to nothing, where on one network it would publish the whole
+API past nginx.
 
 **Each service's image, resource limits and healthcheck are `docker-compose.yml`'s own.** Three
 services declare a healthcheck:
@@ -99,12 +103,28 @@ observes it.
 its container's name (`docker-compose.yml :: x-logging`). The journal's age limit is a host setting
 ([`runbooks.md`](runbooks.md) §7).
 
+**A stopped application container lets every request it accepted end inside its bound** before the
+engine kills it, `docker-compose.yml`'s `stop_grace_period` set against each bound:
+
+- the backend's, through `fl_backend/Dockerfile`'s `CMD`, which
+  `fl_backend/tests/core/test_request_deadline.py :: TestAStoppedContainerOutlastsEveryRequest`
+  holds;
+- the frontend's, and the work behind each answer but the mail drain, against
+  `fl_frontend/src/core/requestScope.ts :: REQUEST_DEADLINE_MS` and `:: AFTER_RESPONSE_DEADLINE_MS`,
+  which nothing holds.
+
 **Every service drops every capability and runs under `no-new-privileges:true`, and nginx alone adds
 any back**: three, each one its master, starting as root, fails to start without. `CHOWN` hands the
 workers their temp directories, and `SETUID` and `SETGID` make the workers their own user.
 `NET_BIND_SERVICE` is not among them: a container's `net.ipv4.ip_unprivileged_port_start` is 0,
-which lets every user bind below 1024 (read 2026-09-27, on engine 29.8.0). With `NET_RAW` in no
-container, none can read the traffic crossing `frankfurtleague-app` (§4).
+which lets every user bind below 1024 (read 2026-09-27, on engine 29.8.0).
+`scripts/checks/check_compose_model.py :: privileges` holds both stacks to this, and
+`scripts/checks/edge_test.sh` starts nginx with what the model grants, which proves the three
+enough.
+
+**Traffic between containers is plain HTTP**, the admin key and the actor headers among it: it
+crosses `frankfurtleague-app`, a bridge on one host, and with `NET_RAW` in no container none can
+read it.
 
 **The frontend container also runs the background jobs, from one scheduler.**
 `fl_frontend/src/instrumentationNode.ts :: registerOnNode` arms
@@ -133,12 +153,13 @@ migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md
 once at the boot, it arms no pass and makes a write's drain send nothing
 (`fl_frontend/src/core/afterResponse.ts :: drainSoon`), the mail waiting in the Postausgang.
 
-Production declares no replicas, so one process arms one timer, and an hour finding the previous
-pass still running is skipped with one line. Every job selects on dates, lapses or season statuses
-and is idempotent, so a redeploy, a restart and a missed hour each cost nothing, and a job that
-throws stops none of the others. The deletion notice is idempotent to one floor: a crash between a
-delivery and its stamp repeats that one notice once. The backend judges each pupil of a deletion
-again in a transaction of their own, and the account sweep counts an account already gone as such.
+Production declares no replicas, so one process arms one timer with no lease, and an hour finding
+the previous pass still running is skipped with one line. Nothing refuses a `deploy.replicas`. Every
+job selects on dates, lapses or season statuses and is idempotent, so a redeploy, a restart and a
+missed hour each cost nothing, and a job that throws stops none of the others. The deletion notice
+is idempotent to one floor: a crash between a delivery and its stamp repeats that one notice once.
+The backend judges each pupil of a deletion again in a transaction of their own, and the account
+sweep counts an account already gone as such.
 
 **After every pass the scheduler pings Better Stack's heartbeat**, at the address
 `secrets/betterstack_heartbeat_url` holds. It appends `/fail` and names each job where a job threw,
@@ -157,17 +178,27 @@ and on a missing one ([`runbooks.md`](runbooks.md) §9). The ping never fails th
 a missing directory empty, so nginx serves none of this site or refuses its includes. A missing
 secret file fails that service's start, which the deploy's wait reports.
 
-**nginx's configuration is mounted as directories, never as a file.** A bind-mounted file stays the
-inode it was created with, and a `git pull` writes a changed file as a new one, so a container
-mounting the file would reload the old one. A directory mount shows what the checkout holds, and the
-reload the deploy sends applies it with no restart, the old workers finishing the requests in
-flight.
+**A refusal at the boot names the failing variables or secret files, or a failure type, and never a
+value**: the backend's `fl_backend/app/core/config.py :: get_config`, which
+`fl_backend/tests/core/test_config.py` holds, and the frontend's
+`fl_frontend/src/core/config.ts :: refuseInvalidEnvironment`, which
+`fl_frontend/src/core/config.test.ts` holds, and `:: refuseUnreadableSecretFiles`, which nothing
+holds.
+
+**nginx's configuration is mounted as directories, never as a file**, in both stacks
+(`scripts/checks/check_compose_model.py :: edge_mounts`). A bind-mounted file stays the inode it was
+created with, and a `git pull` writes a changed file as a new one, so a container mounting the file
+would reload the old one. A directory mount shows what the checkout holds, and the reload the deploy
+sends applies it with no restart, the old workers finishing the requests in flight.
 
 **Every credential the stack holds is a Compose file secret, and none is an environment variable**:
 `docker inspect` prints a container's environment, and never the contents of a mount. Each file has
 one name on the host and at `/run/secrets/`, so the two database logins are two files. Who holds
-which is `scripts/checks/check_compose_model.py :: SECRET_HOLDERS`. **`./secrets/` is
-`.gitignore`d**, which keeps the credentials uncommittable from a checkout that has to hold them.
+which is `scripts/checks/check_compose_model.py :: SECRET_HOLDERS`, to which `:: secret_holders`
+holds every service, `:: secrets_directory` holds each secret to its own file under `secrets/`, and
+`:: moved_names` refuses an environment variable naming what a secret file holds, in any letter
+case. **`./secrets/` is `.gitignore`d**, which keeps the credentials uncommittable from a checkout
+that has to hold them.
 
 **Compose mounts a file secret as a bind mount and ignores its `uid`, `gid` and `mode`**, so the
 host file's own owner and mode are what the container sees (Docker's Compose file reference,
@@ -186,10 +217,13 @@ different users sharing one file, so neither service's copy can drift from the o
 readable by the wrong user leaves that service refusing to boot, and the connector restarting in a
 loop.
 
-**A key is printable ASCII without the space**: `secrets.compare_digest` raises on anything else, so
-a key outside the class would boot and then answer every internal request 500. Its file is its only
-reader, so `"`, `#`, `$`, `'`, `\` and the backtick are part of the class. A key from
-`openssl rand -hex 32`, as [`runbooks.md`](runbooks.md) §16 generates one, is one every build takes.
+**A key is 64 printable ASCII characters without the space**, and both sides refuse to boot on any
+other (`fl_frontend/src/core/config.ts :: INTERNAL_API_KEY` and
+`fl_backend/app/core/config.py :: INTERNAL_API_KEY_CHARACTERS`): `secrets.compare_digest` raises on
+anything else, so a key outside the class would otherwise answer every internal request 500. Its
+file is its only reader, so `"`, `#`, `$`, `'`, `\` and the backtick are part of the class. A key
+from `openssl rand -hex 32`, as [`runbooks.md`](runbooks.md) §16 generates one, is one every build
+takes.
 
 **The three keys differ from one another**: two tiers holding one key are one tier, every holder of
 the lower key reaching the other's routes. The backend refuses to boot where two hold one value,
@@ -239,13 +273,16 @@ limits no GET**, an empty key being exempt from `limit_req`, so the zones over a
 network map alone; keyed otherwise they would read as limited and be unlimited.
 
 **Every refusal is a `429`**, a zone's and the connection ceiling's alike, so one access line's
-`status` means the same thing whichever refused.
+`status` means the same thing whichever refused. `scripts/checks/edge_test.sh` drives each past the
+figure it reads off the configuration it judges.
 
 **`$remote_addr` is the visitor rather than the connector**: nginx takes `CF-Connecting-IP` from the
 one address it trusts, the connector's, and from nothing else
-(`nginx/shared/http.conf :: set_real_ip_from`). Cloudflare's published ranges could never serve
-here, being every customer's egress rather than this account's. Where the header is absent or does
-not parse, the connector's own address stands, and every visitor shares one key.
+(`nginx/shared/http.conf :: set_real_ip_from`), which
+`scripts/checks/check_compose_model.py :: trusted_connector` holds, in both edges, to the address
+the rendered model gives the connector. Cloudflare's published ranges could never serve here, being
+every customer's egress rather than this account's. Where the header is absent or does not parse,
+the connector's own address stands, and every visitor shares one key.
 
 **The key is a network rather than an address**: the whole address on IPv4 and the /64 on IPv6
 (`nginx/shared/http.conf :: map $remote_addr $client_net`), since a /64 is the smallest block anyone
@@ -268,10 +305,11 @@ its single-use token.
 **Every page a mailed or shared link opens is metered on every request and every method**, on
 `linkpage`: each request renders a page reading the database, or is the proxy's redirect into one
 (`fl_frontend/src/core/mailedLink.ts`). No page links to one, so a visit is one request or two,
-never a navigation's fan-out. **`/confirm/` is a prefix because every page under it is a link page**
-or the done page its answer leads to, so a page added there is metered the day it exists. A done
-page reads no record, but it costs one request at the edge: Next's own fetch of an action's redirect
-fails behind this edge, so the browser asks for the page itself
+never a navigation's fan-out. `fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES` names them,
+and nothing compares it with nginx's locations. **`/confirm/` is a prefix because every page under
+it is a link page** or the done page its answer leads to, so a page added there is metered the day
+it exists. A done page reads no record, but it costs one request at the edge: Next's own fetch of an
+action's redirect fails behind this edge, so the browser asks for the page itself
 ([the line it prints](../logging/overview.md#how-it-is-organised)), until Next fetches over its own
 listener's protocol ([#293](https://github.com/felzab/frankfurtleague/issues/293)). A link page
 anywhere else needs an exact match, as `/registrierung` and `/erasure` have. **The burst is sized
@@ -281,13 +319,14 @@ address in one break, and the action zone stays unraised; `nginx/shared/site.con
 `location /confirm/` derives both figures and what the burst falls back to once the done page costs
 nothing. A season's bound moving past 50 moves this burst by hand.
 
-**A link page's location writes no error line at all** (`error_log /dev/null`). nginx writes every
-error line with the request line whole, the query and the referrer with it, and the open-source
-build has no switch over what a line carries, so a failing frontend or a body past the cap would
-write a live token. Its access line still carries the path, the status, both durations and the trace
-id. **A refusal writes no error line anywhere**, `limit_req_log_level` and `limit_conn_log_level`
-sitting below the error log's own level. **Every other error line repeats its request line**, an
-upstream failure's among them.
+**A link page's location writes no error line at all** (`error_log /dev/null`), its frontend failing
+included, which `scripts/checks/edge_test.sh` holds as it holds the referrer below. nginx writes
+every error line with the request line whole, the query and the referrer with it, and the
+open-source build has no switch over what a line carries, so a failing frontend or a body past the
+cap would write a live token. Its access line still carries the path, the status, both durations and
+the trace id. **A refusal writes no error line anywhere**, `limit_req_log_level` and
+`limit_conn_log_level` sitting below the error log's own level. **Every other error line repeats its
+request line**, an upstream failure's among them.
 
 **A link page withholds the referrer**: `Referrer-Policy` is `no-referrer` there and
 `strict-origin-when-cross-origin` elsewhere (`nginx/shared/http.conf :: map $uri $referrer_policy`).
@@ -330,9 +369,9 @@ colours are the site's, copied by hand from `fl_frontend/src/app/tokens.css`, wh
 
 **The edge reaches each upstream by its service name as it serves**, never by an address read at
 load: each `proxy_pass` names a variable, and nginx asks Docker's DNS again once its answer is ten
-seconds old (`nginx/shared/http.conf :: resolver`). A recreated container comes back at another
-address with no reload; until the cached answer lapses, a request sent to the old address answers
-`502`.
+seconds old (`nginx/shared/http.conf :: resolver`), which `scripts/checks/edge_test.sh` holds. A
+recreated container comes back at another address with no reload; until the cached answer lapses, a
+request sent to the old address answers `502`.
 
 **Every `/api/...` path but the two probes reaches Next**, some through a location naming it and the
 rest through `location /`, which answers Next's 404 where nothing routes the path. The two probes
@@ -354,15 +393,6 @@ and the connector hands here. The apex tells Next its visitor's protocol is `htt
 being plain HTTP. Both named blocks keep an idle connection 100 seconds, past the 90 the connector
 keeps by Cloudflare's default, so nginx never closes one in the instant the connector writes a
 request onto it.
-
-**A rule at Cloudflare may challenge a top-level navigation and never a server action's POST.** A
-server action is a `fetch()` POST carrying a `Next-Action` header, and a `fetch()` renders no
-interstitial: the challenge's HTML reaches React where a Flight stream was expected, and the throw
-lands on the error boundary before any application code runs. The browser posts an action to the
-address of the page it is on, and an action resolves from a process-wide module map with no
-reference to that address, so an action is metered wherever it lands, by the action zone and on a
-link page by `linkpage` besides. **A rate limit is the control that fits**, a status code being an
-answer the caller can read.
 
 ### 1.4 Security headers
 
@@ -393,9 +423,10 @@ maintainer's open correction to it, <https://github.com/vercel/next.js/pull/9628
 2026-09-25. A nonce for the stream beside build-time hashes for the shell and `'self'` for its
 chunks would cover every script, and is refused: three mechanisms is a patchwork rather than a rule.
 The compensating control is the `react/no-danger` rule in `fl_frontend/eslint.config.mjs`, which
-keeps every HTML sink out of the application. **Revisit when the application renders user-supplied
-markup, or when Next ships inline-script hashing that covers prerendered shells**, and at the first,
-reconsider the policy, never the lint rule.
+keeps every HTML sink out of the application, run by an eslint whose line takes no further fix
+([#236](https://github.com/felzab/frankfurtleague/issues/236)). **Revisit when the application
+renders user-supplied markup, or when Next ships inline-script hashing that covers prerendered
+shells**, and at the first, reconsider the policy, never the lint rule.
 
 **`style-src` keeps `'unsafe-inline'` too, because two libraries every page loads inject a `<style>`
 element at runtime**: React Aria's `usePress` adds its touch rule, which spares a tap the browser's
@@ -430,21 +461,29 @@ form post.
 | **prod**    | published images on the server, never built there      | the managed cluster                                                           | `./scripts/ops/deploy.sh`      |
 
 **local is the only place a packaging problem is visible before a deploy**: a missing standalone
-file, a failing startup gate, a header nginx does not set. prod only pulls the images. `local.sh`
-refuses to start anywhere but Windows, and `deploy.sh` anywhere but Linux.
+file, a failing startup gate, a header nginx does not set. prod only pulls the images:
+`docker-compose.yml` declares no `build:`, which nothing checks. `local.sh` refuses to start
+anywhere but Windows, and `deploy.sh` anywhere but Linux.
 
 **Each application service reads its own package's `.env` and no other**, and every credential is a
-file under `secrets/` (§1.2). **On the server, the `.env` beside the compose file holds the deploy's
-pin alone** ([`runbooks.md`](runbooks.md) §1). Compose reads it for every command, and refuses to
-parse `docker-compose.yml` without a `TAG`.
+file under `secrets/` (§1.2). `scripts/checks/check_compose_model.py :: env_files` holds both stacks
+to it, over the models rendered from the gate's stand-ins. **Each stack writes the frontend's
+`APP_ENV` above the package's file** (`:: deployment_name`), since the name decides whether the
+frontend mails anyone and which files its boot demands. **On the server, the `.env` beside the
+compose file holds the deploy's pin alone** ([`runbooks.md`](runbooks.md) §1). Compose reads it for
+every command, and refuses to parse `docker-compose.yml` without a `TAG`.
 
 **The local stack is `docker-compose.local.yml` merged over `docker-compose.yml`**, so only what the
 override writes differs, and each difference is argued at its key. It builds both images from the
 tree, adds a `mongo` service publishing 27017 on loopback, serves nginx on `127.0.0.1:3000`, never
-starts the connector, and logs to `json-file`, Docker Desktop having no journald. **Both application
-services read its own database through one inline config**,
+starts the connector, and logs to `json-file`, Docker Desktop having no journald. Every port it and
+the end-to-end stack publish binds loopback (`scripts/checks/check_compose_model.py :: local`).
+**Both application services read its own database through one inline config**,
 `docker-compose.local.yml :: local_mongodb_uri`, which names the stack's `mongo` and holds no
-credential, so no machine needs a login to run it. It sets `APP_ENV` to `local` and hands the
+credential, so no machine needs a login to run it (`:: local_logins`). The database runs
+unauthenticated: authentication on `--replSet` wants a keyfile whose permissions `mongod` checks,
+which a Windows host does not reliably give it
+(`fl_backend/tests/conftest.py :: _replica_set_mongod`). It sets `APP_ENV` to `local` and hands the
 frontend no key to the mail provider, so every mail lands in the sink, `.tmp-mail/`, which each
 start empties of what earlier runs filed.
 
@@ -462,8 +501,10 @@ database service the local and the end-to-end stacks each start and production l
 server its settings name but that one, before it connects. **It writes a database nothing else
 writes**: the frontend is the one other writer, the backend running no pass of its own, so the
 script refuses a stack whose frontend is not stopped, and `local.sh` stops the frontend before each
-seed it loads. It reads every document through its record model before it empties anything, and
-loads once the backend's boot has built every index; only then do the frontend and nginx start.
+seed it loads. `scripts/tests/test_e2e_stack_script.py` holds the script's two refusals behind a
+stand-in engine, and `fl_backend/tests/core/test_made_up_seed.py`'s cases of `is_local_server` hold
+the seed's. It reads every document through its record model before it empties anything, and loads
+once the backend's boot has built every index; only then do the frontend and nginx start.
 
 **The local stack starts with an empty `auth`, and a sign-in builds it.** The grants deciding which
 administrator may sign in arrive with the made-up seed, so a `--fresh` stack admits nobody until one
@@ -531,11 +572,14 @@ and frontend scopes alone, of which the scripts scope needs Docker for shellchec
 | `--images`         | both images baked from `docker-bake.hcl`, CI's own definition, then what a build does not prove: `instrumentation.js` present, neither image running as uid 0, neither holding a file its dockerignore excludes | Docker                                                                                                                                         |
 
 **CI runs every scope on every event**, one job per scope in `.github/workflows/verify.yml`, each
-running `./scripts/gate/verify.sh` with that scope's flag. Beside them:
+running `./scripts/gate/verify.sh` with that scope's flag, and every job but the three below runs
+one scope (`scripts/tests/test_gate_jobs.py`). Beside them:
 
 - **`journeys`** runs the Playwright journeys against the end-to-end stack, raised from the images
   the `images` job built, in two legs, each on a runner and a stack of its own: `desktop` with
-  `first-pass`, and `phone`.
+  `first-pass`, and `phone`. Together they run every project `fl_frontend/playwright.config.ts`
+  defines, a setup project included, which the desktop leg holds by asking Playwright's `--list` for
+  every leg's flags.
 - **`verify`**, the required check, fails on a job that failed, was cancelled or was skipped, and on
   a job missing from its `needs:`.
 - **`publish`**, on a push to `main` that `verify` passed, pushes both images the `images` job built
@@ -588,17 +632,19 @@ parse sees no response, so `scripts/checks/edge_test.sh` starts the checkout's o
 `docker-compose.yml` starts nginx, fails a configuration either refuses to start on with nginx's own
 log, and grades what each wrote, sent and answered:
 
-- no mailed link's query in an access line;
+- no mailed link's query in an access line, and every access line holding its request's trace id;
 - a visitor's `traceparent` replaced;
-- each security header sent once;
-- a link page writing no error line;
+- each security header sent once, as the file writes it;
+- a link page writing no error line and withholding the referrer;
+- each upstream named through a variable and found through Docker's DNS;
 - every zone and the connection ceiling refusing past their figure;
 - every body cap, taking its figure and refusing a byte past it.
 
 `scripts/checks/check_compose_model.py` reads the models `docker compose config` renders:
-production's alone and the merged local pair, each held to §2's rows, and the end-to-end stack
-merged over that pair, held to where it publishes, since it sets its own settings, keys and
-environment on purpose. A model it cannot read is a refusal rather than a verdict (§1.7).
+production's alone and the merged local pair, each held to every rule of its `:: RULES`, which the
+sections above name beside what each holds, and the end-to-end stack merged over that pair, held to
+where it publishes, since it sets its own settings, keys and environment on purpose. A model it
+cannot read is a refusal rather than a verdict (§1.7).
 
 **The images scope exists because code that compiles can still fail to build inside the image**, or
 be left out of the standalone output. Its frontend image runs the gate's one `next build`, which the
@@ -610,7 +656,8 @@ tiers run**: the `db`-marked tests need a real `mongod`, so they are a scope of 
 Every script sources `scripts/lib/_lib.sh`, which applies strict mode, installs the error and
 interrupt traps, and carries the guards and the output verbs below. A script resolves the repository
 root itself, so it behaves the same from any working directory, and parses its arguments before any
-environmental check, so a typo fails at once rather than after a Docker probe.
+environmental check, so a typo fails at once rather than after a Docker probe. Every script carries
+git's executable bit, which `scripts/gate/selfcheck.sh` checks first.
 
 **A path answers what a file is before the file is opened**: the directory names the category, the
 prefix names the class, the stem names the subject, and the extension names the harness.
@@ -656,7 +703,9 @@ its own:
 | `usage`        | Prints the calling script's own header block as its help, so a script's help cannot drift from the script        |
 
 **A run has exactly one ending, and its exit code names which.** A caller that cannot tell "the
-change needs work" from "the check never ran" acts on the wrong one.
+change needs work" from "the check never ran" acts on the wrong one. Only a green run of every scope
+closes as safe to merge
+(`scripts/tests/test_gate_endings.py :: test_only_a_green_run_of_every_scope_is_safe_to_merge`).
 
 | Ending        | Exit      | What it says                                                                           |
 | ------------- | --------- | -------------------------------------------------------------------------------------- |
@@ -700,7 +749,10 @@ and for that table alike.
 `deploy.sh` keeps the scale's meaning for a deploy: 1 a failed deploy, every failure once its start
 has begun going back to the build before but a pin left unrenamed after nginx's reload, which leaves
 the new build live, 2 a refusal and 3 or more a step before the start that crashed, each with the
-stack unchanged ([`runbooks.md`](runbooks.md) §1).
+stack unchanged ([`runbooks.md`](runbooks.md) §1). **A deploy pins no build its last read finds with
+a service not running and healthy, and a stopped one-off container names no service**:
+`scripts/tests/test_deploy.py` holds both, running `deploy.sh` behind a stand-in engine, and no real
+engine is driven.
 
 **Colour is decided centrally, through `FL_GATE_COLOR` ahead of everything else**: the gate's own
 variable, how `verify.sh` hands each scope's run its answer without exporting one every tool would
@@ -712,7 +764,7 @@ cannot give back afterwards; `verify.sh` and `scripts/checks/edge_test.sh` take 
 ### 1.8 The edge's declared state
 
 Every setting below is made in the Cloudflare dashboard or the mail provider's, and no gate check,
-deploy step or test here can read one: a change made there is invisible until something breaks (§4).
+deploy step or test here can read one: a change made there is invisible until something breaks.
 [`overview.md`](overview.md#the-cloudflare-proxy) carries the performance settings that are
 deliberately off.
 
@@ -722,7 +774,18 @@ deliberately off.
   (`nginx/prod/prod.conf`). **The dashboard is where its token is issued**, and the server holds the
   issued value at `./secrets/tunnel_token` (§1.2). Each hostname's DNS record is the tunnel's own,
   so the zone holds no record naming the origin's address.
-- **Cloudflare's firewall rules live only in its dashboard**, and no file here records them.
+- **No custom rule challenges a request**, the bot check being the site's own, inside its forms
+  (below). A rule added may challenge a top-level navigation and never a server action's POST or an
+  `/api/*` route. A server action is a `fetch()` POST carrying a `Next-Action` header, and a
+  `fetch()` renders no interstitial: the challenge's HTML reaches React where a Flight stream was
+  expected, and the throw lands on the error boundary before any application code runs. The browser
+  posts an action to the address of the page it is on, and the action resolves from a process-wide
+  module map with no reference to that address, so no path a rule matches singles one out. The edge
+  meters an action wherever it lands (§1.3), a status code being an answer the caller can read. An
+  `/api/*` route answers a `fetch()` or the mail provider, neither of which can pass a challenge.
+- **Email Address Obfuscation is off.** It rewrites every address in a page's HTML behind a decoding
+  script Cloudflare injects, so a reader without JavaScript sees `[email protected]` where the
+  league's address stands.
 - **Cloudflare answers every plain-HTTP request itself** with a `301` to `https://` on the same host
   (observed 2026-10-20 as `Server: cloudflare` on that answer for both hostnames). Which setting
   answers is inferred rather than read: Always Use HTTPS fits, and a redirect rule would answer the
@@ -735,8 +798,9 @@ deliberately off.
 - **The AI-bot controls admit an agent and refuse a trainer**: AI training blocked, AI agents
   allowed, AI search allowed. An agent fetching a page for a person is a visitor; a crawler filling
   a training set is not.
-- **The managed `robots.txt` declares the training opt-out.** Cloudflare prepends its list of
-  AI-training crawlers to the origin's `/robots.txt`
+- **The managed `robots.txt` declares the training opt-out**, switched on under the dashboard's
+  "Enable Bot Preference Sync". Cloudflare prepends its list of AI-training crawlers to the origin's
+  `/robots.txt`
   (<https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt/>). The
   declaration has to come from that list, since `fl_frontend/src/app/robots.ts` writes one rule for
   every crawler alike. The block above enforces what this declares.
@@ -748,9 +812,9 @@ deliberately off.
   `public, max-age=31536000, immutable`. The check is the zone's list of cache rules, which holds
   none matching a page's path.
 - **A Turnstile widget serves the bot check**, in Managed mode, on the hostname `frankfurtleague.de`
-  alone, `www` redirecting before any form renders. Its site key is the server's
-  `TURNSTILE_SITE_KEY` and its secret `./secrets/turnstile_secret_key` (§1.2); that the widget shows
-  only when Cloudflare asks for a click is the page's own `appearance`
+  alone, `www` redirecting before any form renders, with pre-clearance off. Its site key is the
+  server's `TURNSTILE_SITE_KEY` and its secret `./secrets/turnstile_secret_key` (§1.2); that the
+  widget shows only when Cloudflare asks for a click is the page's own `appearance`
   (`fl_frontend/src/kit/useBotCheck.tsx`), and the mode the dashboard's.
 - **The mail provider's sending domain carries a delivery webhook**, whose endpoint the provider's
   dashboard holds, **and it points at production alone**: no other deployment holds the webhook's
@@ -779,46 +843,6 @@ be true there, a check the owner makes in its list of monitors:
 - **No alert reads a log line**, and no hosted service receives one: the logs stay in the host's
   journal
   ([`../logging/overview.md`](../logging/overview.md#where-the-logs-are-and-how-long-they-stay)).
-
-## 2. Invariants
-
-| Invariant                                                                                                                                  | Enforced by                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Production publishes no port, and the local stacks publish on loopback alone                                                               | `scripts/checks/check_compose_model.py :: production` and `:: local`, over the models `docker compose config` renders                                                                                                                                                        |
-| Production declares exactly `frontend`, `backend`, `nginx` and `cloudflared`, and no database                                              | `scripts/checks/check_compose_model.py :: PRODUCTION_SERVICES`                                                                                                                                                                                                               |
-| Only nginx shares a network with the connector, and only nginx with the application pair, in both stacks                                   | `scripts/checks/check_compose_model.py :: networks`                                                                                                                                                                                                                          |
-| Every service drops every capability and sets `no-new-privileges`; nginx alone adds any back, `CHOWN`, `SETUID` and `SETGID`               | `scripts/checks/check_compose_model.py :: privileges`; `scripts/checks/edge_test.sh` starts nginx with them                                                                                                                                                                  |
-| Every credential reaches a service as a Compose file secret, held by exactly the services that read it, from its own file under `secrets/` | `scripts/checks/check_compose_model.py :: secret_holders` over `:: SECRET_HOLDERS`, and `:: secrets_directory`                                                                                                                                                               |
-| No service's environment names a value a secret file holds, in any letter case                                                             | `scripts/checks/check_compose_model.py :: moved_names`                                                                                                                                                                                                                       |
-| Each application service reads its own package's `.env` and no other                                                                       | `scripts/checks/check_compose_model.py :: env_files`, over the models rendered from the gate's stand-ins                                                                                                                                                                     |
-| The frontend's `APP_ENV` is each stack's own, written above the package's file                                                             | `scripts/checks/check_compose_model.py :: deployment_name`                                                                                                                                                                                                                   |
-| Both edges mount their configuration from `nginx/` by directory, and trust the connector's rendered address alone                          | `scripts/checks/check_compose_model.py :: edge_mounts` and `:: trusted_connector`                                                                                                                                                                                            |
-| Each security header is sent once, as `nginx/shared/security_headers.conf` writes it, on every location and the www redirect               | `scripts/checks/edge_test.sh`                                                                                                                                                                                                                                                |
-| No mailed link's query reaches an access line, and every access line holds its request's trace id                                          | `scripts/checks/edge_test.sh`                                                                                                                                                                                                                                                |
-| A visitor's `traceparent` never reaches an upstream                                                                                        | `scripts/checks/edge_test.sh`                                                                                                                                                                                                                                                |
-| Each upstream is named through a variable and found through Docker's DNS, so a recreated container needs no reload                         | `scripts/checks/edge_test.sh`                                                                                                                                                                                                                                                |
-| Each zone and the connection ceiling refuse past their figure with the edge's `429`                                                        | `scripts/checks/edge_test.sh`, which reads each figure off the configuration it judges                                                                                                                                                                                       |
-| Every route handler and metadata convention is metered or accounted for at the edge                                                        | `scripts/checks/check_public_routes.py`, its rules driven red in `scripts/tests/test_check_public_routes.py`                                                                                                                                                                 |
-| A link page's location writes no error line and withholds the referrer                                                                     | `scripts/checks/edge_test.sh`                                                                                                                                                                                                                                                |
-| Every page a mailed or shared link opens is served by a link page's location                                                               | unenforced: `fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES` names them, and nothing compares it with nginx's locations                                                                                                                                             |
-| Every image this repository does not build is pinned by tag and digest                                                                     | `scripts/tests/test_image_pins.py`                                                                                                                                                                                                                                           |
-| The frontend image's Node, the backend image's Python series and its uv are the ones the checkout and CI run                               | `scripts/tests/test_image_pins.py`                                                                                                                                                                                                                                           |
-| Every gate scope has one CI job, and every job but `journeys`, `verify` and `publish` runs one scope                                       | `scripts/tests/test_gate_jobs.py`; the `verify` job holds every job to its `needs:`                                                                                                                                                                                          |
-| Scripts carry the git executable bit                                                                                                       | `scripts/gate/selfcheck.sh`, its first step                                                                                                                                                                                                                                  |
-| A deploy pins no build its last read finds with a service not running and healthy, and a stopped one-off container names no service        | `scripts/tests/test_deploy.py`, which runs `scripts/ops/deploy.sh` behind a stand-in engine; no real engine is driven                                                                                                                                                        |
-| The journeys job's legs together run every project `fl_frontend/playwright.config.ts` defines, a setup project included                    | the `journeys` job's desktop leg, which asks Playwright's `--list` for every leg's flags                                                                                                                                                                                     |
-| The made-up seed loads only into a stack running its own mongo, its frontend stopped, and writes only to that server                       | `scripts/tests/test_e2e_stack_script.py` behind a stand-in engine, and `fl_backend/tests/core/test_made_up_seed.py :: is_local_server`'s cases                                                                                                                               |
-| Only a green run of every scope closes as safe to merge                                                                                    | `scripts/tests/test_gate_endings.py :: test_only_a_green_run_of_every_scope_is_safe_to_merge`                                                                                                                                                                                |
-| Production never builds                                                                                                                    | unenforced: `docker-compose.yml` declares no `build:`, and `deploy.sh` only pulls                                                                                                                                                                                            |
-| The builder stage has no reachable backend and no real environment                                                                         | `fl_frontend/Dockerfile`'s `SKIP_ENV_VALIDATION=true`, with no secrets directory and no `API_URL`                                                                                                                                                                            |
-| The three API keys are 64 printable ASCII characters without the space, one file each that both sides read                                 | `fl_frontend/src/core/config.ts :: INTERNAL_API_KEY` and `fl_backend/app/core/config.py :: INTERNAL_API_KEY_CHARACTERS`                                                                                                                                                      |
-| A startup refusal names the failing variables or secret files, or a failure type, and never a value                                        | `fl_backend/app/core/config.py :: get_config`, held by `fl_backend/tests/core/test_config.py`; the frontend's `fl_frontend/src/core/config.ts :: refuseInvalidEnvironment`, held by `fl_frontend/src/core/config.test.ts`, and its `refuseUnreadableSecretFiles`, unenforced |
-| A stopped backend container lets every request it accepted end inside its bound before the engine kills it                                 | `fl_backend/Dockerfile`'s `CMD` and `docker-compose.yml`'s `stop_grace_period`; `fl_backend/tests/core/test_request_deadline.py :: TestAStoppedContainerOutlastsEveryRequest`                                                                                                |
-| A stopped frontend container lets every request it accepted, and the work behind each answer but the mail drain, end inside its bound      | unenforced: `docker-compose.yml`'s `stop_grace_period` is set against `fl_frontend/src/core/requestScope.ts :: REQUEST_DEADLINE_MS` and `:: AFTER_RESPONSE_DEADLINE_MS`                                                                                                      |
-| The catch-all makes a route handler reachable the moment it exists, its own authorization the only guard in front of it                    | unenforced: nothing sweeps a new route handler for its guard                                                                                                                                                                                                                 |
-| FastAPI's `/docs`, `/redoc` and `/openapi.json` are served by nothing; the committed `fl_backend/openapi.json` is the one document         | unenforced: `fl_backend/app/main.py` builds the app with `openapi_url=None`                                                                                                                                                                                                  |
-| One `frontend` service and no replica count, so each job holds one timer per process with no lease                                         | unenforced: nothing refuses a second service or a `deploy.replicas`                                                                                                                                                                                                          |
-| A Cloudflare challenge may meet a top-level navigation and never a server action's POST or an `/api/*` route                               | unenforced: nothing in this repository can read a Cloudflare rule                                                                                                                                                                                                            |
 
 ## 3. Violation → remedy
 
@@ -871,27 +895,13 @@ Each gap is open, waiting on work, or accepted, with its reason.
 - **Going back moves the images alone.** Accepted: the compose file and `nginx/` stay as pulled, so
   the newer configuration fronts the older build wherever nginx loads it: a start that recreated
   nginx, a reload nginx confirmed neither way, and any later restart.
-- **Registry tag pruning is manual.** Accepted: a botched delete destroys the builds a hand rollback
-  pulls (§1.5).
 - **Revoking admin access ends no session.** Accepted: both processes read the grant on every
   request, so a revoked one admits nothing from the next and nothing restarts.
 - **Nothing announces that a season rollover is due.** Accepted: nothing in the running application
   watches the season clock. The trigger to revisit is a rollover actually missed, which serves last
   season silently.
-- **Traffic between containers is plain HTTP.** Accepted: the admin key and the actor headers cross
-  `frankfurtleague-app` unencrypted, a bridge on one host no container can read, none holding
-  `NET_RAW`.
-- **The local database runs unauthenticated.** Accepted: authentication on `--replSet` wants a
-  keyfile whose permissions `mongod` checks, which a Windows host does not reliably give it
-  (`fl_backend/tests/conftest.py :: _replica_set_mongod`).
-- **The linter behind §1.4's compensating control is past end of life.** Open:
-  `fl_frontend/package.json` holds eslint at a line taking no further fix, and both §1.4's
-  `react/no-danger` control and `--frontend`'s lint step run on it.
 - **Cloudflare may rewrite the edge's own 429.** Open: whether the tunnel passes the sentence, the
   page and their `Content-Type` unchanged shows only in production, on a refusal (§1.3).
-- **The dashboards' state is enforced by nothing here.** Accepted: §1.8 and §1.9 record what
-  Cloudflare's, the mail provider's and Better Stack's dashboards hold, and no gate check, deploy
-  step or test can read any of it.
 - **The journal's age limit is enforced by nothing here.** Accepted: it is a host drop-in
   ([`runbooks.md`](runbooks.md) §7), which no deploy reads.
 - **CI's Python can be another patch release than the image's.** Accepted: uv takes every CI job's
