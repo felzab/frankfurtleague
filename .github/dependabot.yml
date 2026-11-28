@@ -50,9 +50,9 @@ updates:
 
   # --- Frontend (pnpm) ------------------------------------------------------------------------
 
-  # `packageManager`, which pins pnpm itself, is deliberately unmanaged: bumping the package manager
-  # is a decision, not a routine update, and the frontend image's `ARG PNPM_VERSION` moves with the
-  # pin.
+  # Dependabot runs the pnpm `packageManager` names and updates only the dependency lists, so pnpm
+  # itself is bumped by hand, in `packageManager` and the frontend image's `ARG PNPM_VERSION`
+  # together: the image's offline install fails where the two differ.
   #
   # A package `patchedDependencies` keys to its version cannot move here: pnpm refuses the update
   # with ERR_PNPM_UNUSED_PATCH, which Dependabot reports in its log under Insights -> Dependency
