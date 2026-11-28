@@ -1650,7 +1650,8 @@ the day into its row. Where a figure has changed, correct the notice
 **Nothing in the site deletes the league's data once no season follows**: a season ends only when
 the next one is activated, so the last season's records stay until someone removes them. When the
 league ends, take these steps in order. Each account holds what
-[`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) says reaches it.
+[`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) says reaches it, and each of
+that section's nine entries has its step, GitHub's being steps 2 and 5.
 
 1. **Delete the database with its snapshots, then these accounts**: Hetzner's, with the server;
    Atlas's, with the cluster; the mail provider's, at Resend; Cloudflare's; and the league's
@@ -1666,7 +1667,10 @@ league ends, take these steps in order. Each account holds what
    to whoever keeps the association's records, then delete the Workspace.** The Workspace goes after
    the accounts of step 1, since any of them may confirm its deletion or recover its sign-in through
    a league address.
-4. **Delete the public repository at GitHub last**, since it holds this runbook. A fork of it keeps
+4. **Ask each organiser to delete the league's WhatsApp chats and the league's mail forwarded to
+   their private mailbox**, which no account's deletion reaches. With the Workspace gone, nothing
+   more is forwarded.
+5. **Delete the public repository at GitHub last**, since it holds this runbook. A fork of it keeps
    the public history all the same
    (<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
    read 2026-11-28).
