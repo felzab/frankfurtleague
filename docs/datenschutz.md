@@ -599,7 +599,9 @@ the host's, which rests on its signed agreement.
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
   - Where: Ireland, onward to the United States on the Framework (read 2026-09-22).
 - **Meta (the league's Instagram account).**
-  - What reaches it: what the league publishes there, each on its person's consent from 18.
+  - What reaches it: what the league publishes there, each on its person's consent from 18. The
+    account is deleted when the league ends
+    ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)).
   - Agreement: **none**; Meta is a controller of its own.
   - Where: not committed; Meta Platforms, Inc. is on the Framework list (read 2026-09-22).
 - **GitHub (GitHub, Inc.), the repository's host.**

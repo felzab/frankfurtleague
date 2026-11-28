@@ -1649,6 +1649,8 @@ the day into its row. Where a figure has changed, correct the notice
 
 **Nothing in the site deletes the league's data once no season follows**: a season ends only when
 the next one is activated, so the last season's records stay until someone removes them. When the
-league ends, delete the database with its snapshots, every provider account holding the league's
-data as [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) lists them, and the
-public repository at GitHub.
+league ends, delete the database with its snapshots, then each of these accounts, holding what
+[`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) says reaches it: Hetzner's,
+with the server; Atlas's, with the cluster; the mail provider's, at Resend; Cloudflare's; the
+league's Google Workspace; and the league's Instagram account. Delete the public repository at
+GitHub last, since it holds this runbook.
