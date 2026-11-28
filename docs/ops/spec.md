@@ -304,9 +304,11 @@ zones bound a household or a school, never such a holder.
 **`location /` takes a connection ceiling rather than a rate zone on every request**:
 `limit_conn conn 50` per network, which nginx counts from a request's header until its answer. A
 zone on every request would stall page loads, which fan out; behind a single connector, whose
-sockets no visitor controls, the ceiling is a backstop rather than a per-visitor control.
-`/_next/static/` takes none: every page load fetches several of its files at once from each browser,
-which a ceiling counted in page loads would refuse before the pages themselves.
+sockets no visitor controls, the ceiling is a backstop rather than a per-visitor control. **The 50
+was never measured against a real page load**: `scripts/checks/edge_test.sh` proves the ceiling
+refuses past it, never that a visitor's page load stays under it. `/_next/static/` takes none: every
+page load fetches several of its files at once from each browser, which a ceiling counted in page
+loads would refuse before the pages themselves.
 
 **No location raises the action burst.** Next runs a server action by its header at any page's path,
 so a block declaring a higher burst would raise every action's per-network ceiling, the sign-in's
