@@ -1528,6 +1528,8 @@ repository's settings, the two packages' and his own account's, after any change
   the graph lists the packages of both, the npm ecosystem's and the Python one's.
 - **The same page: secret scanning and push protection on**, so a credential pushed by mistake is
   refused or reported.
+- **The same page: private vulnerability reporting on**, since `SECURITY.md` sends a reporter to the
+  form it opens.
 - **Actions, General: "Require approval for all external contributors"**, so a stranger's pull
   request runs no workflow unread.
 - **Actions, General, Workflow permissions: the read-only token, and "Allow GitHub Actions to create
