@@ -640,21 +640,11 @@ tool_image() { # $1 the stage naming the tool
 
 # --- The rendered compose models ----------------------------------------------------------------------
 
-# Every environment file the compose files name. Compose refuses to parse a stack whose file is
-# missing, and the real ones are never copied: each is replaced by a stand-in naming itself, which
-# the compose checker reads back.
-COMPOSE_STAND_INS=(fl_backend/.env fl_frontend/.env)
-
 # One staging for every reader of the rendered models, so a change to the files compose reads reaches
 # each. `$1` is an empty scratch directory.
 stage_compose_models() {
-  local directory="$1" env_file number=0
-  mkdir -p "${directory}/fl_backend" "${directory}/fl_frontend"
-  cp docker-compose.yml docker-compose.local.yml docker-compose.e2e.yml "${directory}/"
-  for env_file in "${COMPOSE_STAND_INS[@]}"; do
-    number=$(( number + 1 ))
-    printf 'FL_STAND_IN_READ_%s=%s\n' "$number" "$env_file" > "${directory}/${env_file}"
-  done
+  mkdir -p "$1"
+  cp docker-compose.yml docker-compose.local.yml docker-compose.e2e.yml "$1/"
 }
 
 # `$2` is `production`, `local` or `e2e`, written to `$1/$2.json`. The local stack is the merge
