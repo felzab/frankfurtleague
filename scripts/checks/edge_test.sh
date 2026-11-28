@@ -15,6 +15,7 @@
 # - Each security header is sent once, as written, on every location's response and on each answer
 #   the edge makes itself: a refusal and a body past its cap.
 # - A link page's request writes no error line, its frontend failing included.
+# - A frontend failing is answered the edge's outage page as a 503, on every method.
 # - The link pages' prefix without its slash reaches Next rather than a redirect Next sends back.
 # - Each upstream is named through a variable and found through Docker's DNS alone, and the
 #   capabilities the model grants are enough to start nginx.
@@ -669,38 +670,47 @@ grade_refusal() { # $1 the transfer's label, its files named for it
   fi
   grade_security_headers "the edge's own 429, $1"
 }
-# The page site.conf's `@edge_refusal_page` returns, read off the file as nginx sends it:
-# the single-quoted string, its newlines kept.
+# Each page site.conf returns inline, read off the file as nginx sends it: the single-quoted string,
+# its newlines kept. The refusal's answers a refused page load, the outage's an upstream nginx could
+# not reach.
 REFUSAL_PAGE="${SCRATCH}/refusal-page.html"
 conf_query "$REFUSAL_PAGE" returned nginx/shared/site.conf @edge_refusal_page 429 \
   || refuse "nginx/shared/site.conf returns no 429 page this test can read; the parser's reason is above."
+OUTAGE_PAGE="${SCRATCH}/outage-page.html"
+conf_query "$OUTAGE_PAGE" returned nginx/shared/site.conf @edge_outage_page 503 \
+  || refuse "nginx/shared/site.conf returns no 503 page this test can read; the parser's reason is above."
 
-grade_page() { # $1 the transfer's label, its files named for it; $2 "head" where no body is sent
+# One of the edge's own pages as sent: its type and its body, each fault counted into PAGE_FAULTS for
+# the caller's tally, and the security headers, counted as header cases.
+PAGE_FAULTS=0
+grade_edge_page() { # $1 the transfer's files' stem · $2 the page's file · $3 the location returning it · $4 the case's name · $5 "head" where no body is sent
+  local body="${SCRATCH}/$1.body" sent=""
+  PAGE_FAULTS=0
   read_headers "${SCRATCH}/$1.headers"
   # The charset in the header: a page with none is read in whatever encoding the browser guesses first.
   if [[ "${SENT_VALUE[content-type]:-}" != "text/html; charset=utf-8" ]]; then
-    fail "ACTION $1"
+    fail "PAGE $4"
     detail "expected Content-Type: text/html; charset=utf-8, nginx sent '${SENT_VALUE[content-type]:-}'"
-    ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
+    PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
   fi
-  if [[ "${2:-}" != head ]]; then grade_page_body "$1"; fi
-  grade_security_headers "the edge's own 429 page, $1"
-}
-grade_page_body() { # $1 the transfer's label, its files named for it
-  local body="${SCRATCH}/$1.body" sent=""
   # A body curl never wrote is one nginx never sent, so the comparison below meets two files that exist.
-  if [[ ! -f "$body" ]]; then
-    fail "ACTION $1"
-    detail "expected the body of nginx/shared/site.conf :: @edge_refusal_page, nginx sent none"
-    ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
-    return 0
-  fi
-  if ! cmp -s "$body" "$REFUSAL_PAGE"; then
+  if [[ "${5:-}" == head ]]; then
+    :
+  elif [[ ! -f "$body" ]]; then
+    fail "PAGE $4"
+    detail "expected the body of nginx/shared/site.conf :: $3, nginx sent none"
+    PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
+  elif ! cmp -s "$body" "$2"; then
     sent="$(wc -c < "$body")"
-    fail "ACTION $1"
-    detail "expected the body of nginx/shared/site.conf :: @edge_refusal_page, nginx sent ${sent// /} bytes"
-    ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
+    fail "PAGE $4"
+    detail "expected the body of nginx/shared/site.conf :: $3, nginx sent ${sent// /} bytes"
+    PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
   fi
+  grade_security_headers "$4"
+}
+grade_page() { # $1 the transfer's label, its files named for it; $2 "head" where no body is sent
+  grade_edge_page "$1" "$REFUSAL_PAGE" @edge_refusal_page "the edge's own 429 page, $1" "${2:-}"
+  ACTION_FAILURES=$(( ACTION_FAILURES + PAGE_FAULTS ))
 }
 grade_spent() { # $1 a `spent_request` label: graded on the half the edge refused, where one was; $2 "page" or "head"
   local _j half=a
@@ -966,12 +976,13 @@ if [[ "${SENT_VALUE[x-seen-forwarded-proto]:-}" != https ]]; then
   RESOLVE_FAILURES=$(( RESOLVE_FAILURES + 1 ))
 fi
 
-# --- a link page's frontend failing -----------------------------------------------------------------
+# --- a frontend failing -----------------------------------------------------------------------------
 
 # Every link page loaded, and a server action posted to each link page's block, against a frontend
-# closing the connection unanswered: nginx's error line about such a request carries its request line
-# whole, so none may reach the error log. On the local edge, whose link zone has room left and whose
-# action key has refilled while the connection ceiling's answers were held, three seconds whole.
+# closing the connection unanswered, which nginx answers 502: each is answered the edge's outage page
+# as a 503, and nginx's error line about such a request carries its request line whole, so none may
+# reach the error log. On the local edge, whose link zone has room left and whose action key has
+# refilled while the connection ceiling's answers were held, three seconds whole.
 UPSTREAM_FAILURES=0
 UPSTREAM_MARKER="fl-upstream-failure"
 # A static file asked for from a link page, the page's address in its `Referer` under a token of its
@@ -981,11 +992,15 @@ UPSTREAM_MARKER="fl-upstream-failure"
 REFERRED_TOK="UkVGRVJSRURMSU5LVE9L"
 UPSTREAM_REQUESTS=()
 UPSTREAM_LABELS=()
-upstream_request() { # $1 a label, the rest curl options naming one transfer
+upstream_request() { # $1 a label, the rest curl options naming one transfer; its answer kept as `upstream-<its index>`
+  local stem="upstream-${#UPSTREAM_LABELS[@]}"
   UPSTREAM_LABELS+=( "$1" ); shift
   if (( ${#UPSTREAM_REQUESTS[@]} > 0 )); then UPSTREAM_REQUESTS+=( --next ); fi
-  UPSTREAM_REQUESTS+=( -s -o /dev/null -w '%{http_code}\n' --max-time 5 -H "Host: localhost" -A "$UPSTREAM_MARKER" "$@" )
+  UPSTREAM_REQUESTS+=( -s -o "${SCRATCH}/${stem}.body" -D "${SCRATCH}/${stem}.headers" -w '%{http_code}\n' --max-time 5
+    -H "Host: localhost" -A "$UPSTREAM_MARKER" "$@" )
 }
+# A page load outside every link page's block, the catch-all's.
+upstream_request "the load of /" -H "Accept: ${NAVIGATION_ACCEPT}" "${BASE}/?upstream=fail"
 for _i in "${!LINK_SPENT[@]}"; do
   upstream_request "the load of ${LINK_SPENT[_i]}" -H "Accept: ${NAVIGATION_ACCEPT}" "${BASE}${LINK_SPENT[_i]}&upstream=fail"
 done
@@ -997,12 +1012,22 @@ upstream_request "a static file a link page asked for" -H "Referer: http://local
   "${BASE}/_next/static/chunks/referred.js?upstream=fail"
 upstream_statuses="$(curl "${UPSTREAM_REQUESTS[@]}")" || true
 mapfile -t UPSTREAM_STATUSES <<<"$upstream_statuses"
-# A request a zone refused, or one the stub answered, never met the failure, and judging the log after
-# it would call a silence nobody caused a pass.
+# A request a zone refused, one the stub answered, or one the edge never answered, never met the
+# failure, and judging the log after it would call a silence nobody caused a pass. Any other answer
+# met it.
 for _j in "${!UPSTREAM_LABELS[@]}"; do
   _status="${UPSTREAM_STATUSES[_j]:-none}"; _status="${_status%$'\r'}"
-  [[ "$_status" == 502 ]] \
-    || refuse "${UPSTREAM_LABELS[_j]} answered ${_status} where the failing frontend's 502 was wanted, so whether its error line holds the token was not judged."
+  case "$_status" in
+    200|429|000|none)
+      refuse "${UPSTREAM_LABELS[_j]} answered ${_status} where the failing frontend's answer was wanted, so neither its page nor whether its error line holds the token was judged." ;;
+    503)
+      grade_edge_page "upstream-${_j}" "$OUTAGE_PAGE" @edge_outage_page "the edge's own 503 page, ${UPSTREAM_LABELS[_j]}"
+      UPSTREAM_FAILURES=$(( UPSTREAM_FAILURES + PAGE_FAULTS )) ;;
+    *)
+      fail "UPSTREAM ${UPSTREAM_LABELS[_j]}"
+      detail "expected the outage page's 503 for a frontend that closed the connection unanswered, nginx answered ${_status}"
+      UPSTREAM_FAILURES=$(( UPSTREAM_FAILURES + 1 )) ;;
+  esac
 done
 # Read once every one's access line is written, which comes after its error line.
 UPSTREAM_LOGGED=0
@@ -1076,4 +1101,5 @@ own page and no token reaching the error log, the code check metered on the cras
 every method on the sign-in library's, every
 body cap taking its figure and refusing a byte past it,
 every upstream named through a variable and found through Docker's DNS alone, holding an answer ${RESOLVER_VALID}s,
-and a link page's failing frontend writing no token to the error log"
+and a failing frontend answered with the edge's outage page as a 503, a link page's writing no token
+to the error log"
