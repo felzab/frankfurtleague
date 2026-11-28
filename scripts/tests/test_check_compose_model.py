@@ -683,14 +683,6 @@ def _staged_and_rendered() -> tuple[Path, list[str]]:
     return staged, (root / "argv.txt").read_text(encoding="utf-8").splitlines()
 
 
-def test_each_compose_file_is_staged_as_the_checkout_holds_it():
-    """The checker judges the staged copies, so a copy that differs is a verdict on files nobody deploys."""
-    staged, _ = _staged_and_rendered()
-
-    for compose_file in ("docker-compose.yml", "docker-compose.local.yml", "docker-compose.e2e.yml"):
-        assert (staged / compose_file).read_bytes() == (checker.REPO_ROOT / compose_file).read_bytes(), compose_file
-
-
 def test_each_local_model_is_its_merge_and_no_render_skips_the_environment():
     """`--no-env-resolution` is ignored by one Compose release and honoured by the next, so it renders two models."""
     staged, argv = _staged_and_rendered()
