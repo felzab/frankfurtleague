@@ -750,6 +750,8 @@ grade_spent() { # $1 a `spent_request` label: graded on the half the edge refuse
   done
 }
 grade_spent refusal
+# Refused at an asset's address, which nginx would type by its `.js`.
+grade_spent static-prefix
 expect_action empty-id 200
 expect_action json-post 200
 expect_action page-load 200
