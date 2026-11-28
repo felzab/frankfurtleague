@@ -41,15 +41,20 @@ which it shares with the connector, and `frankfurtleague-app`, which it shares w
 naming `backend:8000` therefore resolves to nothing, where on one network it would publish the whole
 API past nginx.
 
-**Each service's image, resource limits and healthcheck are `docker-compose.yml`'s own.** Three
-services declare a healthcheck:
+**Each service's image, resource limits and healthcheck are `docker-compose.yml`'s own**, every
+healthcheck on one set of timings (`docker-compose.yml :: x-healthcheck-timing`):
 
 - `frontend`: Node answers a `HEAD` of `/favicon.ico`, which renders no route and reads no backend.
 - `backend`: `/api/system/is_live`, which reads no database.
+- `nginx`: `curl` asks `127.0.0.1` with a `Host` no server block names, which the catch-all block
+  answers `421` in every edge, and any answer is healthy, so the probe reaches neither upstream.
 - `cloudflared`: `cloudflared tunnel ready`, healthy while the connector holds a connection to
-  Cloudflare, so a refused token restarting in a loop is never counted healthy.
+  Cloudflare, so a refused token restarting in a loop is never counted healthy. It starts once nginx
+  is healthy.
 
-nginx declares none, so Compose counts it healthy while it runs.
+**The frontend and the backend run under Docker's init** (`init: true`), in both stacks
+(`scripts/checks/check_compose_model.py :: init_process`): a server running as PID 1 drops every
+signal it set no handler for and reaps no orphan, and neither image carries an init of its own.
 
 **Every image this repository does not build is pinned by tag and digest** (`name:tag@sha256:…`):
 each Dockerfile's `FROM`, each compose file's `image:`, and the two images
@@ -101,7 +106,7 @@ observes it.
 
 **Every service restarts `unless-stopped` and logs to the host's journal**, each line tagged with
 its container's name (`docker-compose.yml :: x-logging`). The journal's age limit is a host setting
-([`runbooks.md`](runbooks.md) §7).
+([`runbooks.md`](runbooks.md) §7), whose values a deploy checks before its pull (§1.7).
 
 **A stopped application container lets every request it accepted end inside its bound** before the
 engine kills it, `docker-compose.yml`'s `stop_grace_period` set against each bound:
@@ -147,10 +152,11 @@ turn:
 
 Then the Postausgang's drain (`fl_frontend/src/core/mail.ts :: drainOutbox`) sends what they owed; a
 write that owes a mail drains at once besides. **No switch holds one job back**: every job runs
-wherever a production build runs, the local stack included. **`RESTORE_HOLD=on` in
-`fl_frontend/.env` holds them all**, while the data is not yet what the jobs may act on: after a
-migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md) §2, §13). Read
-once at the boot, it arms no pass and makes a write's drain send nothing
+wherever a production build runs, the local stack included. **`RESTORE_HOLD=on` in the `.env` beside
+the compose file holds them all**, which `docker-compose.yml` hands the frontend and a deploy's pin
+keeps (`scripts/ops/deploy.sh :: stage_pin`), while the data is not yet what the jobs may act on:
+after a migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md) §2, §13).
+Read once at the boot, it arms no pass and makes a write's drain send nothing
 (`fl_frontend/src/core/afterResponse.ts :: drainSoon`), the mail waiting in the Postausgang.
 
 Production declares no replicas, so one process arms one timer with no lease, and an hour finding
@@ -174,9 +180,14 @@ and on a missing one ([`runbooks.md`](runbooks.md) §9). The ping never fails th
 | `./nginx/shared`                | `/etc/nginx/shared`   | read-only |
 | `./secrets/<name>`, each secret | `/run/secrets/<name>` | read-only |
 
-**Each must exist before the stack starts, and nothing checks them before a deploy.** Docker mounts
-a missing directory empty, so nginx serves none of this site or refuses its includes. A missing
-secret file fails that service's start, which the deploy's wait reports.
+**Each must exist before the stack starts.** Docker mounts a missing directory empty, so nginx
+serves none of this site or refuses its includes. A missing secret file fails that service's start,
+which the deploy's wait reports. **Once a deploy's build is live, the deploy compares each secret
+file's owner, group and mode with the table below and warns of every difference**
+(`scripts/ops/deploy.sh :: warn_secret_modes`), since a file readable beyond its holders boots
+normally and nothing else reports it. It reads the table from this file, under the heading
+`### 1.2`, so the heading keeps its number and a row its form: the file names, then "uid and gid N"
+or "root, group N", then the mode.
 
 **A refusal at the boot names the failing variables or secret files, or a failure type, and never a
 value**: the backend's `fl_backend/app/core/config.py :: get_config`, which
@@ -187,9 +198,9 @@ holds.
 
 **nginx's configuration is mounted as directories, never as a file**, in both stacks
 (`scripts/checks/check_compose_model.py :: edge_mounts`). A bind-mounted file stays the inode it was
-created with, and a `git pull` writes a changed file as a new one, so a container mounting the file
-would reload the old one. A directory mount shows what the checkout holds, and the reload the deploy
-sends applies it with no restart, the old workers finishing the requests in flight.
+created with, and a `git pull` writes a changed file as a new one, so a running container mounting
+the file would test the old one. A directory mount shows what the checkout holds, which the deploy's
+`nginx -t` tests in the running container before the deploy recreates nginx on it (§1.7).
 
 **Every credential the stack holds is a Compose file secret, and none is an environment variable**:
 `docker inspect` prints a container's environment, and never the contents of a mount. Each file has
@@ -465,13 +476,29 @@ file, a failing startup gate, a header nginx does not set. prod only pulls the i
 `docker-compose.yml` declares no `build:`, which nothing checks. `local.sh` refuses to start
 anywhere but Windows, and `deploy.sh` anywhere but Linux.
 
-**Each application service reads its own package's `.env` and no other**, and every credential is a
-file under `secrets/` (§1.2). `scripts/checks/check_compose_model.py :: env_files` holds both stacks
-to it, over the models rendered from the gate's stand-ins. **Each stack writes the frontend's
-`APP_ENV` above the package's file** (`:: deployment_name`), since the name decides whether the
+**No service reads a settings file.** Every setting that is no secret is written in a compose file's
+`environment:`, each with its reason at its key, and every credential is a file under `secrets/`
+(§1.2):
+
+| Service    | Setting              | Production's, in `docker-compose.yml` | The local stack's                        | Required |
+| ---------- | -------------------- | ------------------------------------- | ---------------------------------------- | -------- |
+| `frontend` | `APP_ENV`            | `production`                          | `local`                                  | yes      |
+| `frontend` | `API_URL`            | the backend's service address         | production's                             | yes      |
+| `frontend` | `AUTH_URL`           | the site's own origin                 | `http://localhost:3000`                  | yes      |
+| `frontend` | `TURNSTILE_SITE_KEY` | the widget's site key                 | Cloudflare's published test key          | yes      |
+| `frontend` | `RESTORE_HOLD`       | the root `.env`'s, else `off`         | production's                             | no       |
+| `backend`  | `DB_BASE_NAME`       | the league's database                 | production's; the end-to-end stack's own | yes      |
+| both       | `APP_VERSION`        | the image's build argument            | none                                     | no       |
+| both       | `SECRETS_DIR`        | unset, so `/run/secrets`              | unset                                    | no       |
+
+The schemas judging them at the boot are `fl_frontend/src/core/config.ts :: environment` and
+`fl_backend/app/core/config.py :: BackendConfig`, and a setting added there is added here. **Each
+stack writes the frontend's `APP_ENV` of its own**
+(`scripts/checks/check_compose_model.py :: deployment_name`), since the name decides whether the
 frontend mails anyone and which files its boot demands. **On the server, the `.env` beside the
-compose file holds the deploy's pin alone** ([`runbooks.md`](runbooks.md) §1). Compose reads it for
-every command, and refuses to parse `docker-compose.yml` without a `TAG`.
+compose file holds the deploy's pin and, during a hold, `RESTORE_HOLD`**
+([`runbooks.md`](runbooks.md) §1). Compose reads it for every command, and refuses to parse
+`docker-compose.yml` without a `TAG`.
 
 **The local stack is `docker-compose.local.yml` merged over `docker-compose.yml`**, so only what the
 override writes differs, and each difference is argued at its key. It builds both images from the
@@ -522,7 +549,7 @@ images, and CI loads the ones the `images` job built. The stack has:
 
 - a Compose project of its own, `frankfurtleague-e2e`, so its volume and its sign-in store are never
   the local stack's;
-- its settings written in that file rather than read from either package's `.env`;
+- a database name of its own, `DB_BASE_NAME` in that file;
 - its keys generated under `.tmp-e2e/` on every start rather than read from `secrets/`, readable by
   the containers' own users on a Linux runner;
 - the made-up seed on an empty volume every start;
@@ -747,12 +774,19 @@ a finding, a refusal and a crash. One map, `_lib.sh :: RANK_OF_CLASS`, ranks a c
 and for that table alike.
 
 `deploy.sh` keeps the scale's meaning for a deploy: 1 a failed deploy, every failure once its start
-has begun going back to the build before but a pin left unrenamed after nginx's reload, which leaves
-the new build live, 2 a refusal and 3 or more a step before the start that crashed, each with the
-stack unchanged ([`runbooks.md`](runbooks.md) §1). **A deploy pins no build its last read finds with
-a service not running and healthy, and a stopped one-off container names no service**:
-`scripts/tests/test_deploy.py` holds both, running `deploy.sh` behind a stand-in engine, and no real
-engine is driven.
+has begun going back to the build before but a pin left unrenamed after nginx's restart, which
+leaves the new build live, 2 a refusal and 3 or more a step before the start that crashed, each with
+the stack unchanged ([`runbooks.md`](runbooks.md) §1). **A host whose journald keeps other settings
+than runbook §7's is a refusal**: before its pull the deploy reads the effective `MaxRetentionSec`,
+`MaxFileSec` and `ForwardToSyslog`, the last assignment of each in `systemd-analyze cat-config`,
+since the privacy notice's days of server logs rest on them, and goes on with a warning where it
+cannot read them. **Once the start has passed, the deploy tests nginx's configuration in the running
+container and recreates nginx on it**, judged by its health check and a state read, so a
+configuration `nginx -t` refuses leaves the running nginx untouched. **It then warns of any sign-in
+index the new frontend could not build**, naming runbook §14, and of a secret file differing from
+§1.2's table. **A deploy pins no build its last read finds with a service not running and healthy,
+and a stopped one-off container names no service**: `scripts/tests/test_deploy.py` holds both,
+running `deploy.sh` behind a stand-in engine, and no real engine is driven.
 
 **Colour is decided centrally, through `FL_GATE_COLOR` ahead of everything else**: the gate's own
 variable, how `verify.sh` hands each scope's run its answer without exporting one every tool would
@@ -857,26 +891,26 @@ be true there, a check the owner makes in its list of monitors:
 A symptom only a development machine shows is in
 [`scripts/README.md`](../../scripts/README.md#when-a-local-run-fails).
 
-| Symptom                                                                                                  | Cause                                                                                                                                         | Remedy                                                                                                                 |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `Invalid environment variables: <NAMES>` then no traffic                                                 | The startup gate                                                                                                                              | Fix those names in the package's `.env`, then recreate the service ([`runbooks.md`](runbooks.md) §16)                  |
-| `Invalid secret files: <FILES>` then no traffic                                                          | A secret file is missing, or holds a value the gate refuses                                                                                   | Write the file named; its value is never printed                                                                       |
-| `Unreadable secret files: <PATH> (<ERRNO>)` then no traffic                                              | The service's user cannot read the file or `SECRETS_DIR`: `EACCES` its owner or mode, `EISDIR` a directory at its path, `ENOENT` no directory | Give it the user and mode §1.2 names, or write the file                                                                |
-| The backend's `The environment could not be read: UnicodeDecodeError` then no traffic                    | A secret file, or the package's `.env`, holds bytes that are not UTF-8                                                                        | Write each file again as UTF-8; which one is not printed, since the error's text quotes it                             |
-| `docker compose` refuses: `deploy through scripts/ops/deploy.sh, which sets TAG`                         | No `.env` pins a tag in this checkout, and the shell names none                                                                               | On the server, deploy; to reach a build by hand, prefix the command with `TAG=sha-…` ([`runbooks.md`](runbooks.md) §1) |
-| A deploy reports live but the site is unreachable                                                        | nginx, or the connector in front of it                                                                                                        | `docker compose logs nginx`, then `docker compose logs cloudflared`                                                    |
-| No tunnel registers, or the connector restarts in a loop                                                 | The token file is missing, unreadable by uid 65532 or not this tunnel's                                                                       | `docker compose logs cloudflared`, then give the file the owner and mode §1.2 names                                    |
-| The tunnel is up and Cloudflare answers 502 or 1033                                                      | The dashboard routes a hostname to nothing, or to anything but `http://nginx:80` (§1.8)                                                       | Point both routes at `nginx:80` in the dashboard ([`runbooks.md`](runbooks.md) §1)                                     |
-| An `up` fails: `Pool overlaps with other one on this address space`                                      | Another Docker network on this host holds `172.30.0.0/24`, which `docker-compose.yml` declares so the connector's address is fixed            | Remove or re-subnet the other network, never this one                                                                  |
-| A deploy fails: nginx's running master refused the configuration `nginx -t` passed                       | A change nginx takes only at a start, such as a zone keyed anew under its old name                                                            | `docker compose restart nginx`                                                                                         |
-| The publish job in `.github/workflows/verify.yml` fails at the push with `denied` or `permission_denied` | The package does not grant this repository's workflows write access                                                                           | Package settings → Manage Actions access → add this repository with the Write role, then re-run the job                |
-| Container unhealthy, health log empty, `FailingStreak: 0`                                                | The app died before the first probe, usually on a malformed `.env` value                                                                      | `docker compose logs <service>`                                                                                        |
-| A response without the security headers                                                                  | A `location` block set a header and dropped the inherited set                                                                                 | Include `nginx/shared/security_headers.conf` in that block                                                             |
-| The uptime monitor 404s while the backend container reports healthy                                      | The monitor asks a probe's address that no exact location matches, so `location /` takes it and Next answers                                  | Point the monitor at `/api/system/is_live` or `/api/system/is_ready` (§1.9)                                            |
-| Uptime monitor shows green during a backend outage                                                       | The error page streams after headers, so the edge status is 200                                                                               | Monitor the liveness probe (§1.9)                                                                                      |
-| Sign-in or a link page answers `429`                                                                     | Working as intended: one network spent its zone (§1.3)                                                                                        | Nothing: a retry passes once the zone refills                                                                          |
-| Reference data stale after a hand edit                                                                   | Working as intended: a change no save makes clears no cached entry                                                                            | Wait out the lifetime ([`runbooks.md`](runbooks.md) §20)                                                               |
-| League table or fixtures stale after a season edit                                                       | Same cause: a season decides the default season and the points                                                                                | Same remedy                                                                                                            |
+| Symptom                                                                                                  | Cause                                                                                                                                         | Remedy                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Invalid environment variables: <NAMES>` then no traffic                                                 | The startup gate                                                                                                                              | Fix those names in `docker-compose.yml`'s `environment:`, or `RESTORE_HOLD` in the root `.env`, then recreate the service ([`runbooks.md`](runbooks.md) §16) |
+| `Invalid secret files: <FILES>` then no traffic                                                          | A secret file is missing, or holds a value the gate refuses                                                                                   | Write the file named; its value is never printed                                                                                                             |
+| `Unreadable secret files: <PATH> (<ERRNO>)` then no traffic                                              | The service's user cannot read the file or `SECRETS_DIR`: `EACCES` its owner or mode, `EISDIR` a directory at its path, `ENOENT` no directory | Give it the user and mode §1.2 names, or write the file                                                                                                      |
+| The backend's `The environment could not be read: UnicodeDecodeError` then no traffic                    | A secret file holds bytes that are not UTF-8                                                                                                  | Write each secret file again as UTF-8; which one is not printed, since the error's text quotes it                                                            |
+| `docker compose` refuses: `deploy through scripts/ops/deploy.sh, which sets TAG`                         | No `.env` pins a tag in this checkout, and the shell names none                                                                               | On the server, deploy; to reach a build by hand, prefix the command with `TAG=sha-…` ([`runbooks.md`](runbooks.md) §1)                                       |
+| A deploy reports live but the site is unreachable                                                        | nginx, or the connector in front of it                                                                                                        | `docker compose logs nginx`, then `docker compose logs cloudflared`                                                                                          |
+| No tunnel registers, or the connector restarts in a loop                                                 | The token file is missing, unreadable by uid 65532 or not this tunnel's                                                                       | `docker compose logs cloudflared`, then give the file the owner and mode §1.2 names                                                                          |
+| The tunnel is up and Cloudflare answers 502 or 1033                                                      | The dashboard routes a hostname to nothing, or to anything but `http://nginx:80` (§1.8)                                                       | Point both routes at `nginx:80` in the dashboard ([`runbooks.md`](runbooks.md) §1)                                                                           |
+| An `up` fails: `Pool overlaps with other one on this address space`                                      | Another Docker network on this host holds `172.30.0.0/24`, which `docker-compose.yml` declares so the connector's address is fixed            | Remove or re-subnet the other network, never this one                                                                                                        |
+| A deploy fails: `nginx did not come up on this checkout's configuration`                                 | nginx refused at its start a configuration `nginx -t` passed, or its health check failed                                                      | `docker compose logs nginx`, then the ending [`runbooks.md`](runbooks.md) §1 names                                                                           |
+| The publish job in `.github/workflows/verify.yml` fails at the push with `denied` or `permission_denied` | The package does not grant this repository's workflows write access                                                                           | Package settings → Manage Actions access → add this repository with the Write role, then re-run the job                                                      |
+| Container unhealthy, health log empty, `FailingStreak: 0`                                                | The app died before the first probe, usually on a setting or a secret file its boot refuses                                                   | `docker compose logs <service>`                                                                                                                              |
+| A response without the security headers                                                                  | A `location` block set a header and dropped the inherited set                                                                                 | Include `nginx/shared/security_headers.conf` in that block                                                                                                   |
+| The uptime monitor 404s while the backend container reports healthy                                      | The monitor asks a probe's address that no exact location matches, so `location /` takes it and Next answers                                  | Point the monitor at `/api/system/is_live` or `/api/system/is_ready` (§1.9)                                                                                  |
+| Uptime monitor shows green during a backend outage                                                       | The error page streams after headers, so the edge status is 200                                                                               | Monitor the liveness probe (§1.9)                                                                                                                            |
+| Sign-in or a link page answers `429`                                                                     | Working as intended: one network spent its zone (§1.3)                                                                                        | Nothing: a retry passes once the zone refills                                                                                                                |
+| Reference data stale after a hand edit                                                                   | Working as intended: a change no save makes clears no cached entry                                                                            | Wait out the lifetime ([`runbooks.md`](runbooks.md) §20)                                                                                                     |
+| League table or fixtures stale after a season edit                                                       | Same cause: a season decides the default season and the points                                                                                | Same remedy                                                                                                                                                  |
 
 Why a remedy is what it is, where a phrase cannot say:
 
@@ -884,8 +918,6 @@ Why a remedy is what it is, where a phrase cannot say:
   the connector dialled, and nothing in this repository can change a route.
 - **The stack's own subnet stays**: nginx trusts the connector by its fixed address in it (§1.3).
   `docker network inspect` finds the other network.
-- **A restart of nginx loads the checkout's files afresh**, where the run's reload left the running
-  master on its old configuration. The run prints nginx's line.
 - **A refused request leaves a link's token in the address bar**, so the retry needs nothing typed
   again.
 - **A cached entry outlives a hand edit**: the first visit a minute past its fill still gets it, and
@@ -895,11 +927,16 @@ Why a remedy is what it is, where a phrase cannot say:
 
 Each gap is open, waiting on work, or accepted, with its reason.
 
-- **A deploy's verdict reads no page.** Accepted: health is each container's healthcheck and nginx's
-  reload, so a site whose every page errors can pass ([`runbooks.md`](runbooks.md) §1).
+- **A deploy's verdict reads no page.** Accepted: health is each container's healthcheck, nginx's
+  included, so a site whose every page errors can pass ([`runbooks.md`](runbooks.md) §1).
 - **Going back moves the images alone.** Accepted: the compose file and `nginx/` stay as pulled, so
   the newer configuration fronts the older build wherever nginx loads it: a start that recreated
-  nginx, a reload nginx confirmed neither way, and any later restart.
+  nginx, the run's restart of nginx, and any later restart.
+- **A `sha-` tag can be pushed over by whoever can push to the repository**, and the deploy pulls by
+  tag. Accepted while the owner alone can push: on the day a second person can, the publish job
+  attests each image it pushes (`actions/attest-build-provenance`), and the deploy refuses an image
+  whose attestation does not name `.github/workflows/verify.yml` on `refs/heads/main` and pulls by
+  the verified digest.
 - **Revoking admin access ends no session.** Accepted: both processes read the grant on every
   request, so a revoked one admits nothing from the next and nothing restarts.
 - **Nothing announces that a season rollover is due.** Accepted: nothing in the running application
@@ -907,8 +944,6 @@ Each gap is open, waiting on work, or accepted, with its reason.
   season silently.
 - **Cloudflare may rewrite the edge's own 429.** Open: whether the tunnel passes the sentence, the
   page and their `Content-Type` unchanged shows only in production, on a refusal (§1.3).
-- **The journal's age limit is enforced by nothing here.** Accepted: it is a host drop-in
-  ([`runbooks.md`](runbooks.md) §7), which no deploy reads.
 - **CI's Python can be another patch release than the image's.** Accepted: uv takes every CI job's
   interpreter from the series `fl_backend/.python-version` names, while the image holds the release
   its tag names until Dependabot moves it.
