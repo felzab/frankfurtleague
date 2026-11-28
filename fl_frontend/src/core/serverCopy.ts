@@ -988,7 +988,7 @@ export const SERVER_COPY = catalogue({
         senders: (signIn: string, league: string) =>
           `Unsere E-Mails verschicken wir über Resend. Codes und Sicherheitshinweise kommen von ${signIn}, alle anderen von ${league}. Resend meldet uns, ob eine E-Mail ankommt. Das speichern wir bei der Nachricht.`,
         forwarding:
-          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter. Im Postfach der Liga löschen wir jede Nachricht 6\u00A0Monate nach ihrem Eingang.",
+          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter. Im Postfach der Liga löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
         whatsapp:
           "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten.",
       },
@@ -1017,16 +1017,17 @@ export const SERVER_COPY = catalogue({
           "Google Cloud EMEA Limited, Dublin (Google Workspace for Nonprofits): E-Mails an die Liga;",
           "die Anbieter der privaten Postfächer: Mitteilungen zum Zugang zur Verwaltung und, wo ein Mitglied des Vereins sie dort liest, E-Mails an die Liga, ohne Vertrag zur Auftragsverarbeitung;",
           "WhatsApp Ireland Limited, wenn du WhatsApp erlaubst: die gewöhnliche App, ohne Vertrag zur Auftragsverarbeitung;",
-          "Meta (Instagram), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst.",
+          "Meta (Instagram), selbst verantwortlich: die Fotos, Videos und Interviews, die du erlaubst;",
+          "GitHub, Inc., selbst verantwortlich: der öffentliche Quellcode der Website und, meldest du uns dort eine Sicherheitslücke, deine Meldung mit deinem Konto bei GitHub.",
         ],
         transfers:
           "Daten, die in die Vereinigten Staaten gehen, übermitteln wir auf Grundlage des Angemessenheitsbeschlusses zum EU-US Data Privacy Framework (Art.\u00A045 DSGVO). Für Cloudflare gelten zusätzlich die Standardvertragsklauseln der Europäischen Kommission (Art.\u00A046 Abs.\u00A02 lit.\u00A0c DSGVO). Für Resend gelten sie ebenso. Google übermittelt in andere Länder ohne Angemessenheitsbeschluss auf Grundlage dieser Klauseln. Eine Kopie der Klauseln schicken wir dir auf Anfrage. Ein privates Postfach kann in einem Land ohne Angemessenheitsbeschluss liegen. Für diese Übermittlung gibt es keine geeigneten Garantien. Darüber hinaus geben wir keine Daten weiter, auch nicht an unsere Sponsoren.",
       },
       /**
        * The retention table: each store's name, what it holds and how long. A bound the code holds is a parameter; a
-       * period a host script or a provider holds is written out. A declined item's days are `declinedDays`; where one
-       * figure stands for an unconfirmed and a declined item, the confirmation link's days stand for both, the
-       * backend's one `CONFIRMATION_DEADLINE_DAYS`.
+       * period a host script, a provider or a person's hand holds is written out. A declined item's days are
+       * `declinedDays`; where one figure stands for an unconfirmed and a declined item, the confirmation link's days
+       * stand for both, the backend's one `CONFIRMATION_DEADLINE_DAYS`.
        */
       retention: {
         heading: "Speicherdauer",
@@ -1135,7 +1136,7 @@ export const SERVER_COPY = catalogue({
           {
             name: "E-Mails an die Liga",
             content: "Absender, Inhalt, Anhänge",
-            period: "6\u00A0Monate; danach bei Google bis 55\u00A0Tage wiederherstellbar, dann binnen 180\u00A0Tagen gelöscht",
+            period: "bis ihr Anliegen erledigt ist; danach bei Google bis 55\u00A0Tage wiederherstellbar, dann binnen 180\u00A0Tagen gelöscht",
           },
           { name: "Turnstile bei Cloudflare", content: "Signale deines Browsers beim Absenden eines Formulars", period: "7\u00A0Tage" },
         ],
@@ -1152,6 +1153,7 @@ export const SERVER_COPY = catalogue({
           "die Kopien bei Resend, bis zu ihren Fristen;",
           "von deinen E-Mails an uns die Kopien bei Google, bis zu ihren Fristen;",
           "von deinen E-Mails an uns die Kopien im Postfach des Mitglieds des Vereins, an das wir sie weiterleiten, bis wir sie dort auf deine Anfrage löschen;",
+          "deine Meldung einer Sicherheitslücke bei GitHub;",
           "die Protokolle des Servers mit der Nummer eines Eintrags und, bei Kontaktpersonen, dem Tag der Bestätigung, bis zu ihrer Frist;",
           "nach der Zusage zu einer Bewerbung oder nach deinem Widerspruch der Link aus deiner E-Mail und der Tag deiner Antwort, ohne Namen und Adresse, längstens bis zum Ende der Saison danach;",
           "eine Sperre deiner Adresse, bis sie endet;",

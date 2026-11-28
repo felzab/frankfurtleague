@@ -1,7 +1,7 @@
 # Logging — overview
 
 **Scope:** the log streams of nginx, the frontend and the backend, the trace that joins them, and
-the browser's crash reports.
+the browser's crash reports and policy reports.
 
 Each of the three services writes its own log, and in production every application line and every
 edge access line is one JSON document; the edge's error log is plain text (below). One request is
@@ -106,6 +106,29 @@ public, so nginx rate-limits it and the route caps every field. A failure render
 logged as `system.request_crashed` with a digest instead. Next captures one failure at several
 stages (`fl_frontend/src/instrumentationNode.ts :: onRequestError`), and each capture's line names
 its stage: `route_type`, `render_source` and, for a revalidation, `revalidate_reason`.
+
+## What the trial policy would block
+
+The edge sends a `Content-Security-Policy-Report-Only` header beside the enforced policy, holding
+the narrower directives on trial (`nginx/shared/security_headers.conf`). The browser enforces none
+of them. It posts each violation to `POST /api/csp-report`
+(`fl_frontend/src/app/api/csp-report/route.ts`), in either of the two shapes browsers send: a
+Reporting API batch or a legacy `csp-report` object.
+
+- **Each distinct violation in a post is one `csp.violation_reported` line** at INFO. It holds the
+  page's path without its query, the directive, the blocked address's origin or the keyword the
+  browser sent (`inline`, `data` and the like), a `count` of the repeats, and the report request's
+  own trace, which joins the edge's access line for it.
+- **Everything else a report carries is dropped**: every query, the referrer, the browser
+  identifier, the sample of the blocked code, the source position and the policy's text.
+- **A body the route cannot read writes one `csp.report_unreadable` warning** naming its shape and
+  none of its content, so a shape the browsers change shows rather than reading as a week with no
+  violation. Every post is answered 204, since Chromium sends a refused batch again.
+- **The route is public**: nginx meters it on a zone of its own and caps its body.
+
+The policy and its receiver are a trial: once its reports are read, the directives they show safe
+move into the enforced policy, and the same commit removes the Report-Only header, the
+`Reporting-Endpoints` header and the route, since no policy would feed it.
 
 ## Read next
 
