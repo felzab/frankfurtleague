@@ -18,9 +18,10 @@
 # forwarding set otherwise than docs/ops/runbooks.md section 7, with the stack unchanged; 130
 # interrupted, the stack as far as compose took it; 3 or more a step before the start that crashed,
 # a HEAD git could not name, a failed pull or a pin it could not write, each leaving the stack
-# unchanged and its sentence saying so. The last build judged healthy is pinned as TAG= in the .env
-# beside the compose file, which compose reads for every command, so `docker compose ps` and `logs`
-# typed by hand reach the stack, and a later run that fails goes back to it.
+# unchanged and its sentence saying so. A build is pinned as TAG= in the .env beside the compose
+# file once it is judged healthy, or as --no-rollback starts it, and compose reads that file for every
+# command, so `docker compose ps` and `logs` typed by hand reach the stack, and a later run that fails
+# goes back to the build last pinned.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
@@ -91,8 +92,9 @@ else
 age limit was not checked against docs/ops/runbooks.md section 7. The deploy goes on."
 fi
 
-# The last build judged healthy, which only this script writes. A first run finds none and rolls
-# nothing back: the build it replaces is then the one from before this script, which never runs again.
+# The build last pinned, by this script or by docs/ops/runbooks.md section 1's hand step. A first run
+# finds none and rolls nothing back: the build it replaces is then the one from before this script,
+# which never runs again.
 prev=""
 if [[ -f .env ]]; then prev="$(sed -n 's/^TAG=//p' .env | tail -n 1)"; fi
 # Any other shape was written by hand, and may name images from before this script.
