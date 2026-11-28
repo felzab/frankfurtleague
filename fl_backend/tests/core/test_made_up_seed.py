@@ -71,8 +71,7 @@ def test_any_other_server_is_not(uri: str) -> None:
 def run_seed(directory: Path, secrets_dir: Path, variables: dict[str, str]) -> subprocess.CompletedProcess[str]:
     """`python -m tests.made_up_seed` run to its exit over `secrets_dir` and `variables` alone.
 
-    A process of its own, as the container runs it, so the seed's own read of the settings is what it judges. Run from
-    `directory`, so no package's dotenv file is read beside the case's settings.
+    A process of its own, as the container runs it, so the seed's own read of the settings is what it judges.
     """
 
     return subprocess.run(

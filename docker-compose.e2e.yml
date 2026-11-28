@@ -21,8 +21,6 @@ services:
     # Named here, where the local file leaves the built image unnamed, so the journeys' CI job can
     # tag the image the images job built under the one name `up --no-build` looks for.
     image: frankfurtleague-e2e-frontend
-    # The developer's `fl_frontend/.env` stays the local stack's.
-    env_file: !reset null
     # The mail sink inside `.tmp-e2e/`, so the journeys read this stack's codes and never the local
     # stack's.
     volumes: !override
@@ -31,8 +29,6 @@ services:
   backend:
     # Named, so the journeys' CI job can tag the built image under the name `up --no-build` looks for.
     image: frankfurtleague-e2e-backend
-    # The developer's `fl_backend/.env` stays the local stack's: every setting this stack takes is below.
-    env_file: !reset null
     environment:
       # The made-up seed's database, on this stack's own server.
       - DB_BASE_NAME=fl_e2e

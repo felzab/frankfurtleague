@@ -50,13 +50,12 @@ ADMIN_AUTH = StampedHeaders("admin@example.com", ADMIN_KEY)
 
 
 def build_test_config() -> BackendConfig:
-    """Every field with no default supplied here, and no dotenv file read, so any checkout runs the suite.
+    """Every field with no default supplied here, so any checkout runs the suite.
 
     Not in `conftest.py`: pytest loads that under its own module name, so importing it would
     duplicate every fixture.
     """
     return BackendConfig(
-        _env_file=None,
         # By the file's name, the one the class reads the credential under.
         **{MONGODB_URI_FILE: SecretStr("mongodb://localhost:27017/frankfurtleague_test")},
         db_base_name=worker_database(CORPUS_DATABASE),
