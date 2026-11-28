@@ -10,11 +10,11 @@ on the others by searching for that id.
 
 ## How it is organised
 
-| Surface  | Writes                                                                                                    | Where                                                                                            |
-| -------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| nginx    | One access line per request in the `fl_json` format on stdout, and nginx's plain-text error log on stderr | `nginx/shared/http.conf`, `nginx/shared/site.conf`                                               |
-| Frontend | Its own lines through one logger; Next's and a library's output prints as it prints                       | `fl_frontend/src/core/logging.ts`                                                                |
-| Backend  | One access line per request, a line per server failure, and every library's lines in the same envelope    | `fl_backend/app/core/middlewares.py :: TraceContextMiddleware`, `fl_backend/app/core/logging.py` |
+| Surface  | Writes                                                                                                                                          | Where                                                                                                |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| nginx    | One access line per request but the container's own health probe, in the `fl_json` format on stdout, and nginx's plain-text error log on stderr | `nginx/shared/http.conf`, `nginx/shared/site.conf`, `nginx/prod/prod.conf`, `nginx/local/local.conf` |
+| Frontend | Its own lines through one logger; Next's and a library's output prints as it prints                                                             | `fl_frontend/src/core/logging.ts`                                                                    |
+| Backend  | One access line per request, a line per server failure, and every library's lines in the same envelope                                          | `fl_backend/app/core/middlewares.py :: TraceContextMiddleware`, `fl_backend/app/core/logging.py`     |
 
 Both application services write one JSON document per line wherever they run: a production build,
 the local stack and a test run alike.

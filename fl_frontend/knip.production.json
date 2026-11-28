@@ -1,8 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // The production run (https://knip.dev/features/production-mode), kept out of `knip.json`: knip
-  // reads one file in either mode, and `ignoreExportsUsedInFile` there would loosen the default run
-  // as `knip.json`'s schema ignore would loosen this one.
+  // reads one file in either mode, and `ignoreExportsUsedInFile` there would loosen the default run.
 
   // The generated client, as in `knip.json`.
   "entry": ["src/core/generated/**/*.ts!"],
