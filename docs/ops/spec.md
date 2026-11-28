@@ -251,20 +251,21 @@ Both edges serve `nginx/shared/site.conf`, wrapped by `nginx/prod/prod.conf` for
 `nginx/local/local.conf` for the local stack. nginx picks an exact match first and then the longest
 prefix; order in the file decides nothing.
 
-| Location                            | Upstream   | Meter                                           | Body cap |
-| ----------------------------------- | ---------- | ----------------------------------------------- | -------- |
-| `= /signin/continue`                | `frontend` | `authapi`                                       | 1m       |
-| `= /api/client-error`               | `frontend` | `form`                                          | 32k      |
-| `= /api/auth/sign-in/email-otp`     | `frontend` | `authapi`, and `form`                           | 8k       |
-| `= /api/mail/delivery`              | `frontend` | none                                            | 8k       |
-| `/api/auth`                         | `frontend` | `authapi`                                       | 1m       |
-| `= /api/system/is_live`             | `backend`  | none                                            | 1m       |
-| `= /api/system/is_ready`            | `backend`  | `authapi`                                       | 1m       |
-| `/_next/static/`                    | `frontend` | `action`                                        | 1m       |
-| `/confirm/`                         | `frontend` | `linkpage`, `action` and the connection ceiling | 1m       |
-| `= /registrierung` and `= /erasure` | `frontend` | `linkpage`, `action` and the connection ceiling | 1m       |
-| `= /confirm`                        | `frontend` | `action` and the connection ceiling             | 1m       |
-| `/`                                 | `frontend` | `action` and the connection ceiling             | 1m       |
+| Location                            | Upstream                     | Meter                                           | Body cap |
+| ----------------------------------- | ---------------------------- | ----------------------------------------------- | -------- |
+| `= /signin/continue`                | `frontend`                   | `authapi`                                       | 1m       |
+| `= /api/client-error`               | `frontend`                   | `form`                                          | 32k      |
+| `= /api/auth/sign-in/email-otp`     | `frontend`                   | `authapi`, and `form`                           | 8k       |
+| `= /api/mail/delivery`              | `frontend`                   | none                                            | 8k       |
+| `/api/auth/`                        | `frontend`                   | `authapi`                                       | 1m       |
+| `= /api/auth` and `= /_next/static` | none, the edge answers `404` | none                                            | —        |
+| `= /api/system/is_live`             | `backend`                    | none                                            | 1m       |
+| `= /api/system/is_ready`            | `backend`                    | `authapi`                                       | 1m       |
+| `/_next/static/`                    | `frontend`                   | `action`                                        | 1m       |
+| `/confirm/`                         | `frontend`                   | `linkpage`, `action` and the connection ceiling | 1m       |
+| `= /registrierung` and `= /erasure` | `frontend`                   | `linkpage`, `action` and the connection ceiling | 1m       |
+| `= /confirm`                        | `frontend`                   | `action` and the connection ceiling             | 1m       |
+| `/`                                 | `frontend`                   | `action` and the connection ceiling             | 1m       |
 
 **The four zones each price one kind of work, per visitor network** (`nginx/shared/http.conf`):
 
@@ -333,18 +334,12 @@ address in one break, and the action zone stays unraised; `nginx/shared/site.con
 nothing. A season's bound moving past 50 moves this burst by hand.
 
 **A link page's location writes no error line at all** (`error_log /dev/null`), its frontend failing
-included, which `scripts/checks/edge_test.sh` holds as it holds the referrer below. nginx writes
-every error line with the request line whole, the query and the referrer with it, and the
-open-source build has no switch over what a line carries, so a failing frontend or a body past the
-cap would write a live token. Its access line still carries the path, the status, both durations and
-the trace id. **A refusal writes no error line anywhere**, `limit_req_log_level` and
-`limit_conn_log_level` sitting below the error log's own level. **Every other error line repeats its
-request line**, an upstream failure's among them.
-
-**A link page withholds the referrer**: `Referrer-Policy` is `no-referrer` there and
-`strict-origin-when-cross-origin` elsewhere (`nginx/shared/http.conf :: map $uri $referrer_policy`).
-The header binds from the response's first byte, where the page's own meta tag arrives after the
-shell has asked for its assets.
+included, which `scripts/checks/edge_test.sh` holds. nginx writes every error line with the request
+line whole, the query and the referrer with it, and the open-source build has no switch over what a
+line carries, so a failing frontend or a body past the cap would write a live token. Its access line
+still carries the path, the status, both durations and the trace id. **A refusal writes no error
+line anywhere**, `limit_req_log_level` and `limit_conn_log_level` sitting below the error log's own
+level. **Every other error line repeats its request line**, an upstream failure's among them.
 
 **The mail provider's webhook is metered by no zone**: its events land at once from a handful of the
 provider's addresses, and a refusal starts a retry schedule that, sustained, disables the endpoint.
@@ -372,22 +367,30 @@ A route handler bounding its body tighter takes its own cap at its location, its
 **Every `429` the edge answers itself is one ASCII sentence under exactly
 `Content-Type: text/plain`, but a page load's.** The server block's `error_page 429` sends a refusal
 by what the request asks for (`nginx/shared/http.conf :: $edge_refusal_target`): a request naming
-`text/html` gets a page with its way back to the site, written inline in `nginx/shared/site.conf`,
-and anything else the sentence. Next hands a server action's caller a failed answer's body as the
-error only under exactly that type, and the frontend reads the sentence as a press that wrote
-nothing (`fl_frontend/src/kit/edgeRefusal.ts`); a `charset` would make every refused press read as
-an unclear save. The page withholds the referrer, its URL possibly carrying a link's token, and its
-colours are the site's, copied by hand from `fl_frontend/src/app/tokens.css`, which
-`scripts/checks/edge_test.sh` holds them to name by name.
+`text/html` gets a plain page with its way back to the site, in the browser's own colours
+(`color-scheme: light dark`) and written inline in `nginx/shared/site.conf`, and anything else the
+sentence. Next hands a server action's caller a failed answer's body as the error only under exactly
+that type, and the frontend reads the sentence as a press that wrote nothing
+(`fl_frontend/src/kit/edgeRefusal.ts`); a `charset` would make every refused press read as an
+unclear save.
+
+**Every upstream failure nginx raises itself leaves as a `503` with the edge's outage page**
+(`error_page 502 504 =503 @edge_outage_page`, inline beside the 429 page): a connection refused or
+closed unanswered, a name Docker's DNS no longer holds, or an answer past nginx's wait. Cloudflare
+passes a `503`'s body on, where it would replace a `502` or a `504` with its own page. An upstream's
+own answer passes as sent, so the readiness probe's `503` reaches its monitor as the backend wrote
+it.
 
 **The edge reaches each upstream by its service name as it serves**, never by an address read at
 load: each `proxy_pass` names a variable, and nginx asks Docker's DNS again once its answer is ten
 seconds old (`nginx/shared/http.conf :: resolver`), which `scripts/checks/edge_test.sh` holds. A
 recreated container comes back at another address with no reload; until the cached answer lapses, a
-request sent to the old address answers `502`.
+request sent to the old address is answered with the outage page.
 
-**Every `/api/...` path but the two probes reaches Next**, some through a location naming it and the
-rest through `location /`, which answers Next's 404 where nothing routes the path. The two probes
+**Every `/api/...` path but the two probes and `/api/auth` itself reaches Next**, some through a
+location naming it and the rest through `location /`, which answers Next's 404 where nothing routes
+the path. The edge answers `/api/auth` and `/_next/static`, each its prefix without the slash, with
+its own `404`, where nginx would redirect it to the slashed path Next redirects back. The two probes
 are exact matches so that nothing joins them. nginx merges slashes and resolves dot segments before
 it picks a location, then forwards the request line as written, so `/api//system/is_live` is
 answered by FastAPI's own not-found body: no further route opens, but the body names the framework.
@@ -413,7 +416,8 @@ Every response carries four, each sent with `always`, from `nginx/shared/securit
 
 - `Strict-Transport-Security`, two years with `includeSubDomains` and no `preload`
 - `X-Content-Type-Options`
-- `Referrer-Policy`, by the page asked for (§1.3)
+- `Referrer-Policy`, `strict-origin` on every response, so a page hands on its origin and never its
+  address, a mailed link's token among it
 - `Content-Security-Policy`
 
 **The policy is written once.** `nginx/shared/site.conf` includes the file at server level and again
@@ -665,7 +669,8 @@ log, and grades what each wrote, sent and answered:
 - no mailed link's query in an access line, and every access line holding its request's trace id;
 - a visitor's `traceparent` replaced;
 - each security header sent once, as the file writes it;
-- a link page writing no error line and withholding the referrer;
+- a link page writing no error line, its frontend failing included;
+- the outage page for a failing frontend, as a `503`;
 - each upstream named through a variable and found through Docker's DNS;
 - every zone and the connection ceiling refusing past their figure;
 - every body cap, taking its figure and refusing a byte past it.
