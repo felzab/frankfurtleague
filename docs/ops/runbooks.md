@@ -87,7 +87,7 @@ pull is what brings the compose file and `nginx/` up to date. A run does this, i
    nginx is touched.
 6. **It tests nginx's configuration in the running container, then restarts nginx on it** and reads
    every service's state again. A configuration `nginx -t` refuses fails the deploy with nginx
-   untouched. Visitors meet the edge's error page for the second or two nginx is down.
+   untouched. Visitors meet Cloudflare's error page for the second or two nginx is down.
 7. **It warns of every sign-in index the frontend could not build**, each line's code answered in
    [section 14](#14-the-auth-databases-indexes), and of each secret file that differs from the
    table.
