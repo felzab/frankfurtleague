@@ -1624,7 +1624,7 @@ changed, correct the notice (`fl_frontend/src/core/serverCopy.ts`), the notice's
 | ------------------------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------- |
 | Mail at the mail provider      | 30 days, in its backups 7 days longer | [Resend's GDPR page](https://resend.com/security/gdpr)                                                    | 2026-11-28 |
 | The database's snapshots       | about 8 days                          | [MongoDB's Flex backup page](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/) | 2026-11-28 |
-| The bot check's browser signal | 7 days                                | the Turnstile widget in Cloudflare's dashboard                                                            | owed       |
+| The bot check's browser signal | 7 days                                | the Turnstile widget in Cloudflare's dashboard                                                            | 2026-11-28 |
 | Mail to the league             | 6 months                              | the Gmail auto-deletion setting in the Workspace admin console                                            | owed       |
 
 ## 26. When the league ends
