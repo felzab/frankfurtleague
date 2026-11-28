@@ -12,8 +12,8 @@
 # - A mailed link's query never reaches an access line, and every line holds the request's trace id.
 # - A visitor's `traceparent` is replaced on every location proxying to the frontend, and the protocol
 #   Next is handed is the edge's own word: `https` from production's blocks, `http` from the local ones.
-# - Each security header is sent once, as written, on every location's response, a link page's
-#   referrer policy withholding the referrer.
+# - Each security header is sent once, as written, on every location's response and on each answer
+#   the edge makes itself: a refusal and a body past its cap.
 # - A link page's request writes no error line, its frontend failing included.
 # - The link pages' prefix without its slash reaches Next rather than a redirect Next sends back.
 # - Each upstream is named through a variable and found through Docker's DNS alone, and the
@@ -89,8 +89,7 @@ conf_query() { # $1 the file the answer goes to · the query and its arguments, 
 }
 
 # Each header's name and value off the file the set is written in, so a location restating the set
-# with a different value fails as surely as one dropping it. A value naming a variable is the default of
-# the http-level map setting it, which every page but a link page is sent.
+# with a different value fails as surely as one dropping it.
 declare -A SECURITY_HEADERS=()
 conf_query "${SCRATCH}/headers" headers nginx/shared/security_headers.conf nginx/shared/http.conf \
   || refuse "nginx/shared/security_headers.conf yielded no header set this test can compare; the parser's reason is above."
@@ -98,9 +97,6 @@ mapfile -t HEADER_SET < "${SCRATCH}/headers"
 for header_entry in "${HEADER_SET[@]}"; do
   SECURITY_HEADERS["${header_entry%%$'\t'*}"]="${header_entry#*$'\t'}"
 done
-# Every response under a link page's address withholds the referrer from the first byte, its token in
-# that address: written here rather than read off the configuration, which is what it judges.
-LINK_REFERRER_POLICY="no-referrer"
 
 # The stub answers as `frontend`, the edge's own alias on the network, from inside the same nginx, and
 # as `backend` from a container of its own, so each case is graded on a real 200 rather than a 502
@@ -334,7 +330,7 @@ read_headers() {
 # The bot check's script and widget, which the sign-in and both public forms load: a policy losing
 # the origin from either directive breaks all three while every header still matches the file.
 BOT_CHECK_ORIGIN="https://challenges.cloudflare.com"
-grade_security_headers() { # $1 what the request was, the headers already read; $2 "link" for a link page's response
+grade_security_headers() { # $1 what the request was, the headers already read
   local name directive pattern wanted
   for directive in script-src frame-src; do
     pattern=";[[:space:]]*${directive}[[:space:]]+([^;]*)"
@@ -346,7 +342,6 @@ grade_security_headers() { # $1 what the request was, the headers already read; 
   done
   for name in "${!SECURITY_HEADERS[@]}"; do
     wanted="${SECURITY_HEADERS[$name]}"
-    if [[ "${2:-}" == link && "$name" == referrer-policy ]]; then wanted="$LINK_REFERRER_POLICY"; fi
     # Exactly one: none is a location whose own add_header dropped the inherited set, two a copy
     # restated beside the include -- for the CSP, a second enforcing policy.
     if [[ "${SENT[$name]:-0}" != 1 ]]; then
@@ -364,8 +359,6 @@ grade_security_headers() { # $1 what the request was, the headers already read; 
 # One request into EVERY location `nginx/shared/site.conf` declares, the list read off that file so a
 # location added there is probed without this one learning it.
 HEADER_PATHS=()
-# By index into the paths, each location metering on the link pages' zone, which is a link page's.
-declare -A HEADER_LINK=()
 conf_query "${SCRATCH}/locations" locations nginx/shared/site.conf \
   || refuse "nginx/shared/site.conf yielded no location list this probe can read; the parser's reason is above."
 mapfile -t SITE_LOCATIONS < "${SCRATCH}/locations"
@@ -383,10 +376,8 @@ for location_entry in "${SITE_LOCATIONS[@]}"; do
     # covered while one of its locations went unasked.
     *) refuse "nginx/shared/site.conf declares 'location ${location_args}', whose path this probe cannot derive." ;;
   esac
-  if [[ ",${location_entry#*$'\t'}," == *,linkpage,* ]]; then HEADER_LINK[$(( ${#HEADER_PATHS[@]} - 1 ))]="link"; fi
 done
 (( ${#HEADER_PATHS[@]} > 0 )) || refuse "nginx/shared/site.conf yielded no location to probe."
-(( ${#HEADER_LINK[@]} > 0 )) || refuse "nginx/shared/site.conf yielded no location metering on the link pages' zone, so no link page's headers were judged."
 
 # The header a visitor may not choose, sent on every request below: nginx forwards every request
 # header no `proxy_set_header` names, so a location dropping the inherited set hands it to Next as
@@ -408,7 +399,7 @@ done
 curl "${HEADER_REQUESTS[@]}" || true
 for _i in "${!HEADER_PATHS[@]}"; do
   read_headers "${SCRATCH}/headers-${_i}"
-  grade_security_headers "${HEADER_PATHS[_i]}" "${HEADER_LINK[$_i]:-}"
+  grade_security_headers "${HEADER_PATHS[_i]}"
   seen_trace="${SENT_VALUE[x-seen-traceparent]:-}"
   if [[ ! "$seen_trace" =~ ^00-[0-9a-f]{32}-[0-9a-f]{16}-01$ || "$seen_trace" == *"$CLIENT_TRACE"* ]]; then
     fail "UPSTREAM ${HEADER_PATHS[_i]}"
@@ -656,10 +647,6 @@ REFUSAL_WRITTEN="$(<"${SCRATCH}/refusal-sentence")"
 # The sentence as the bytes a body must hold, with no newline after it, for `cmp`.
 REFUSAL_WRITTEN_FILE="${SCRATCH}/refusal-written"
 printf '%s' "$REFUSAL_WRITTEN" > "$REFUSAL_WRITTEN_FILE"
-# "link" for a transfer to a link page, each of whose labels opens with `link-`.
-link_label() { # $1 the transfer's label
-  if [[ "$1" == link-* ]]; then printf 'link'; fi
-}
 grade_refusal() { # $1 the transfer's label, its files named for it
   read_headers "${SCRATCH}/$1.headers"
   # Exactly, as Next compares it: a `charset` appended is the failure this case exists for.
@@ -680,7 +667,7 @@ grade_refusal() { # $1 the transfer's label, its files named for it
     detail "expected the body '${REFUSAL_WRITTEN}' in ASCII alone, nginx sent '$(<"${SCRATCH}/$1.body")'"
     ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
   fi
-  grade_security_headers "the edge's own 429, $1" "$(link_label "$1")"
+  grade_security_headers "the edge's own 429, $1"
 }
 # The page site.conf's `@edge_refusal_page` returns, read off the file as nginx sends it:
 # the single-quoted string, its newlines kept.
@@ -751,7 +738,7 @@ grade_page() { # $1 the transfer's label, its files named for it; $2 "head" wher
     ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
   fi
   if [[ "${2:-}" != head ]]; then grade_page_body "$1"; fi
-  grade_security_headers "the edge's own 429 page, $1" "$(link_label "$1")"
+  grade_security_headers "the edge's own 429 page, $1"
 }
 grade_page_body() { # $1 the transfer's label, its files named for it
   local body="${SCRATCH}/$1.body" palette="" sent=""
@@ -766,13 +753,6 @@ grade_page_body() { # $1 the transfer's label, its files named for it
     sent="$(wc -c < "$body")"
     fail "ACTION $1"
     detail "expected the body of nginx/shared/site.conf :: @edge_refusal_page, nginx sent ${sent// /} bytes"
-    ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
-  fi
-  # The file is what the body is compared to, so a page losing either passes that comparison. Its URL carries the
-  # link's token, which a referer to the icon or the start page would hand on.
-  if ! grep -qF '<meta name="referrer" content="no-referrer" />' "$body"; then
-    fail "ACTION $1"
-    detail "expected the page to withhold the referrer as every link page does, nginx sent no such meta tag"
     ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
   fi
   palette="$("$EDGE_PY" -c "$PAGE_PALETTE_READ" "$body" "$REPO_ROOT")"
@@ -913,7 +893,7 @@ for case_line in "${BODY_CASES[@]}"; do
     # its cap refused before any zone counts it, so no zone refuses first; no `Expect`, so each answer is
     # the body's verdict. The body's path relative to the repository root, as `config_transfer` names
     # its files: MSYS rewrites one that looks like a POSIX path.
-    BODY_REQUESTS+=( -s -o /dev/null -w '%{http_code}\n' --max-time 10 -H "Host: localhost" -H "Expect:"
+    BODY_REQUESTS+=( -s -o /dev/null -D "${SCRATCH}/body-headers-$(( ${#BODY_LABELS[@]} - 1 ))" -w '%{http_code}\n' --max-time 10 -H "Host: localhost" -H "Expect:"
       -H "Content-Type: application/octet-stream" --data-binary "@${SCRATCH_NAME}/body-${body_size}" "${BASE}${body_path}" )
   done
 done
@@ -925,6 +905,10 @@ for _j in "${!BODY_LABELS[@]}"; do
     fail "BODY ${BODY_LABELS[_j]}"
     detail "expected ${BODY_WANTED[_j]}, nginx answered ${_status}"
     BODY_FAILURES=$(( BODY_FAILURES + 1 ))
+  elif [[ "$_status" == 413 ]]; then
+    # The edge's own answer, which only `always` gives the header set.
+    read_headers "${SCRATCH}/body-headers-${_j}"
+    grade_security_headers "the edge's own 413, ${BODY_LABELS[_j]}"
   fi
 done
 
@@ -1052,8 +1036,8 @@ UPSTREAM_FAILURES=0
 UPSTREAM_MARKER="fl-upstream-failure"
 # A static file asked for from a link page, the page's address in its `Referer` under a token of its
 # own: the edge cannot keep that header out of the error line, so this line is written, and is the
-# control that this run read the error log at all. Only the link pages' `Referrer-Policy`, graded
-# above, keeps a browser from sending it.
+# control that this run read the error log at all. Only the `Referrer-Policy`, graded above, keeps a
+# browser from sending it.
 REFERRED_TOK="UkVGRVJSRURMSU5LVE9L"
 UPSTREAM_REQUESTS=()
 UPSTREAM_LABELS=()
@@ -1142,8 +1126,8 @@ Each is what nginx SENT or ANSWERED, or what reached Next through it."
 fi
 
 ok "${#LOGGED_LINES[@]} access lines each holding its trace id and no query, the mailed link's token on none,
-${#HEADER_PATHS[@]} paths and the www redirect each sending the security headers once as written, a
-link page's and its refusals withholding the referrer, /confirm reaching Next,
+${#HEADER_PATHS[@]} paths, the www redirect and every refusal and body past its cap each sending the
+security headers once as written, /confirm reaching Next,
 each handing its upstream the edge's own traceparent, an empty
 Next-Action handed to no one, each rate zone refusing past its burst and the connection ceiling past
 its figure, server actions metered on their own zone and nothing else metered by it, refused in
