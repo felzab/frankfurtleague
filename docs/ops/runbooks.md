@@ -1652,5 +1652,14 @@ the next one is activated, so the last season's records stay until someone remov
 league ends, delete the database with its snapshots, then each of these accounts, holding what
 [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) says reaches it: Hetzner's,
 with the server; Atlas's, with the cluster; the mail provider's, at Resend; Cloudflare's; the
-league's Google Workspace; and the league's Instagram account. Delete the public repository at
-GitHub last, since it holds this runbook.
+league's Google Workspace; and the league's Instagram account. Then delete the two public image
+packages at ghcr.io, `ghcr.io/felzab/frankfurtleague-frontend` and
+`ghcr.io/felzab/frankfurtleague-backend`, each from its package settings page with "Delete this
+package". GitHub refuses that for a public package any version of which has more than 5,000
+downloads, and such a package is deleted by asking GitHub Support
+(<https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package>, read
+2026-11-28). Every frontend build in them carries the organisers' and the board's names, and
+GitHub's page on deleting a repository names no package. Delete the public repository at GitHub
+last, since it holds this runbook. A fork of it keeps the public history all the same
+(<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
+read 2026-11-28).

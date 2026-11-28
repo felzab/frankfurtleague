@@ -274,8 +274,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       organiser is a member of the association and agreed by word, and no agreement is written down;
     - the board's full names in the Impressum (`fl_frontend/src/core/brand.ts :: VORSTAND`), on §
       18(1) MStV and, where it reaches this site, § 5 DDG.
-  - Recipients: the public; Meta, of the media, and GitHub, of the source code holding the
-    organisers' and the board's names (section 7).
+  - Recipients: the public; Meta, of the media, and GitHub, of the source code and the published
+    frontend builds holding the organisers' and the board's names (section 7).
 
 ## 4. What is published, and on what basis
 
@@ -308,7 +308,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   and the league's Instagram account. A withdrawal takes it down from both, which the notice
   promises. No code publishes media, so the takedown is the organisers' step by hand.
 - **The organisers' names stand in the public source code**, so a withdrawal takes a name off the
-  site and out of the current code, and earlier versions stay in the repository's public history.
+  site and out of the current code, and earlier versions stay in the repository's public history and
+  in the frontend builds already published (section 7).
 - **The free texts on public pages stay public**: a fixture's note, a withdrawal's reason and a
   club's description (`fl_backend/app/api/teams/schemas.py :: _TeamWritable.description`).
 - **AI-training crawlers are turned away at the edge**, by the settings
@@ -606,13 +607,19 @@ the host's, which rests on its signed agreement.
   - Agreement: **none**; Meta is a controller of its own.
   - Where: not committed; Meta Platforms, Inc. is on the Framework list (read 2026-09-22).
 - **GitHub (GitHub, Inc.), the repository's host.**
-  - What reaches it: the repository, its public history with it (section 4), and each private
-    vulnerability report sent through its form, with the reporter's GitHub account. Those who
-    maintain the repository are notified of a report, and GitHub adds its reporter to the advisory
-    it proposes
+  - What reaches it: the repository, its public history with it (section 4); the two public image
+    packages at ghcr.io, `ghcr.io/felzab/frankfurtleague-frontend` and
+    `ghcr.io/felzab/frankfurtleague-backend`, each frontend build in them carrying the organisers'
+    first names and the board's names (`fl_frontend/src/features/meta/constants.ts :: ORGANISERS`,
+    `fl_frontend/src/core/brand.ts :: VORSTAND`); and each private vulnerability report sent through
+    its form, with the reporter's GitHub account. Those who maintain the repository are notified of
+    a report, and GitHub adds its reporter to the advisory it proposes
     (<https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability>,
-    read 2026-11-28). The repository is deleted when the league ends
-    ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)).
+    read 2026-11-28). The packages and then the repository are deleted when the league ends
+    ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)). A fork of the public repository
+    keeps its history past that deletion
+    (<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
+    read 2026-11-28).
   - Agreement: **none**; GitHub is a controller of its own. Its terms of service bind the
     repository's account together with its privacy statement, which names GitHub the data controller
     unless an organisation supplies the account under a data protection agreement
