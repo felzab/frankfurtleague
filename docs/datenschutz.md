@@ -246,7 +246,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the application's log lines;
     - in the browser, the session cookie, a passkey ceremony's cookie, a mailed or shared link's
       cookie holding its token for an hour (`fl_frontend/src/core/mailedLink.ts`), the theme in
-      local storage, Cloudflare's challenge clearance and Turnstile's frame;
+      local storage and Turnstile's frame;
     - in the browser too, the code sign-in's cookie, `__Host-auth.code_asked` over https. It holds a
       signed token carrying a keyed digest of the typed address, is set on every ask for a code, a
       member's and a stranger's alike, and lives as long as the code, `CODE_VALIDITY_SECONDS`
@@ -698,10 +698,10 @@ the notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as t
     - whether the sentence on the data protection officer can go (Art. 13(1)(b));
     - the supervisory authority's postal address, Postfach 3163, 65021 Wiesbaden, read on its own
       site 2026-11-04.
-16. **The edge's clearance and Turnstile**: whether each is strictly necessary under § 25(2) Nr. 2
-    TDDDG, and whether Cloudflare's own use of Turnstile's signals needs more than the notice naming
-    it. The notice's sentence that both are permitted without consent is a legal conclusion that
-    stands as written until the answer.
+16. **What the site stores in the browser, and Turnstile**: whether each is strictly necessary under
+    § 25(2) Nr. 2 TDDDG, and whether Cloudflare's own use of Turnstile's signals needs more than the
+    notice naming it. The notice's sentence that both are permitted without consent is a legal
+    conclusion that stands as written until the answer.
 17. **Cloudflare's own record of each request**, bounded by Cloudflare's plan rather than any
     setting here, and the server journal's age limit, a setting on the server that no deploy
     verifies ([`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)).
