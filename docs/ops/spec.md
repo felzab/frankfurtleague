@@ -623,8 +623,9 @@ one scope (`scripts/tests/test_gate_jobs.py`). Beside them:
 leaves unused is removed in that change. The default run (`fl_frontend/knip.json`) refuses a file,
 an export or a dependency nothing imports, a test included. The production run
 (`fl_frontend/knip.production.json`) drops the tests and refuses a file or an export no production
-code reads. Each file names, beside each ignore, the reader knip cannot see, and a configuration
-hint fails either step as a finding does.
+code reads. Each file names, beside each ignore, the reader knip cannot see. A configuration hint
+fails the default run as a finding does. knip judges no hint in production mode, so a stale pattern
+of the production file's own passes unseen.
 
 **An editor formats earlier still**: `.vscode/settings.json` names the module, the configuration and
 the ignore file the gate itself reads. `.editorconfig` carries the same conventions to the files
@@ -952,5 +953,9 @@ Each gap is open, waiting on work, or accepted, with its reason.
 - **A runtime's security release waits for Dependabot's schedule.** Accepted: Dependabot has no
   base-image security updates, so a Node or Python fix waits for the weekly run and cooldown, eight
   days at worst.
-- **An unread `*Schema` passes both knip runs.** Open: the production run counts its inferred type's
-  `typeof` as its module's use, and both runs ignore that type, so reading alone finds it.
+- **A schema read only through `typeof`, or parsed only by tests, passes both knip runs.** Accepted:
+  the default run refuses an exported schema nothing imports, but three shapes pass both runs: a
+  module-local schema named only in `typeof`, a schema only tests parse with, and a schema imported
+  elsewhere only for `typeof`. No knip option or installed lint rule tells a `typeof` reference from
+  a runtime read, and the knip setting that comes closest would refuse the exports kept for their
+  tests while catching no schema the tree holds, so reading alone finds one.
