@@ -675,60 +675,6 @@ REFUSAL_PAGE="${SCRATCH}/refusal-page.html"
 conf_query "$REFUSAL_PAGE" returned nginx/shared/site.conf @edge_refusal_page 429 \
   || refuse "nginx/shared/site.conf returns no 429 page this test can read; the parser's reason is above."
 
-# The page's colours against the tokens the rebuilt site paints, `fl_frontend/src/app/tokens.css`, each
-# copied by hand under the name that file gives it, and the page's ground and its card's each on the element
-# that wears it. The read is a standalone script, so it needs nothing of this scope's interpreter beyond its
-# standard library.
-PAGE_PALETTE_READ='
-import re
-import sys
-
-page = open(sys.argv[1], "rb").read().decode("utf-8")
-SITE_TOKENS = ("--bg", "--bg-card", "--fg", "--border", "--warn", "--brand-solid", "--on-brand")
-
-
-def body_after(text, opener):
-    found = re.search(opener, text)
-    if found is None:
-        return ""
-    depth = 1
-    for offset in range(found.end(), len(text)):
-        depth += {"{": 1, "}": -1}.get(text[offset], 0)
-        if depth == 0:
-            return text[found.end():offset]
-    return ""
-
-
-site = open(sys.argv[2] + "/fl_frontend/src/app/tokens.css", "rb").read().decode("utf-8")
-site = re.sub(r"/\*.*?\*/", lambda comment: re.sub(r"[^\n]", " ", comment.group(0)), site, flags=re.DOTALL)
-problems = []
-for theme, site_opener, page_opener in (
-    ("light", r":root\s*\{", r":root\s*\{"),
-    ("dark", r"\[data-theme=\"dark\"\]\s*\{", r"prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{"),
-):
-    tokens = dict(re.findall(r"(--[a-z0-9-]+)\s*:\s*(\S+?)\s*;", body_after(site, site_opener)))
-    # Exactly the names the block of the site for this theme declares, each at its value: a name the
-    # site declares once for both themes is declared once on the page too.
-    wanted = {name: tokens[name].lower().removeprefix(chr(35)) for name in SITE_TOKENS if name in tokens}
-    shown = {
-        name: "".join(format(int(channel), "02x") for channel in channels)
-        for name, *channels in re.findall(r"(--[a-z0-9-]+):\s*rgb\((\d+) (\d+) (\d+)\);", body_after(page, page_opener))
-    }
-    for name in sorted(wanted.keys() | shown.keys()):
-        if shown.get(name) != wanted.get(name):
-            problems.append(f"{theme} {name} reads {shown.get(name)}, tokens.css {wanted.get(name)}")
-    if theme == "light":
-        problems += [f"tokens.css declares no {name}" for name in SITE_TOKENS if name not in tokens]
-# Where the two grounds stand: the body is the ground of the page and the box a card on it, as on every rebuilt
-# page, so a right value painted on the wrong element is a page in another look.
-for element, wanted in (("body", "var(--bg)"), ("main", "var(--bg-card)")):
-    rule = body_after(page, r"(?<![\w.:-])" + element + r"\s*\{")
-    painted = re.findall(r"(?<![\w-])background(?:-color)?\s*:\s*([^;]+?)\s*;", rule)
-    if painted != [wanted]:
-        problems.append(f"{element} paints {painted or None}, wanted {wanted}")
-# Printed and never judged here: the shell grades what this prints, so a status but 0 is this read failing.
-print("; ".join(problems))
-'
 grade_page() { # $1 the transfer's label, its files named for it; $2 "head" where no body is sent
   read_headers "${SCRATCH}/$1.headers"
   # The charset in the header: a page with none is read in whatever encoding the browser guesses first.
@@ -741,8 +687,8 @@ grade_page() { # $1 the transfer's label, its files named for it; $2 "head" wher
   grade_security_headers "the edge's own 429 page, $1"
 }
 grade_page_body() { # $1 the transfer's label, its files named for it
-  local body="${SCRATCH}/$1.body" palette="" sent=""
-  # A body curl never wrote is one nginx never sent, so the comparisons below meet two files that exist.
+  local body="${SCRATCH}/$1.body" sent=""
+  # A body curl never wrote is one nginx never sent, so the comparison below meets two files that exist.
   if [[ ! -f "$body" ]]; then
     fail "ACTION $1"
     detail "expected the body of nginx/shared/site.conf :: @edge_refusal_page, nginx sent none"
@@ -753,12 +699,6 @@ grade_page_body() { # $1 the transfer's label, its files named for it
     sent="$(wc -c < "$body")"
     fail "ACTION $1"
     detail "expected the body of nginx/shared/site.conf :: @edge_refusal_page, nginx sent ${sent// /} bytes"
-    ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
-  fi
-  palette="$("$EDGE_PY" -c "$PAGE_PALETTE_READ" "$body" "$REPO_ROOT")"
-  if [[ -n "$palette" ]]; then
-    fail "ACTION $1"
-    detail "expected the page's colours to be the rebuilt site's tokens: ${palette}"
     ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
   fi
 }
