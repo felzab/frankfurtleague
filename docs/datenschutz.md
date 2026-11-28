@@ -386,7 +386,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - a mail telling of a passkey added or removed, still owed to an address an address change
     replaced: it goes to that address and keeps it until 30 days after it is sent or given up
     (`fl_backend/app/api/address_change/crud.py :: _carry_the_mail`);
-  - a registration link's entry, which names no subject, until the log's twelve months;
+  - a registration link's entry, which names no subject, with no period (section 6);
   - a mailbox's hash in `mailbox_anchors`, for its hour (section 6);
   - after a deletion by a period, the league's own mails to the address, their facts until sent and
     the rest 30 days after, as section 6 bounds a Postausgang row. Only an erasure on request runs
@@ -417,7 +417,7 @@ bound's conditions follow the table.
 | A declined registration                      | 14 days after the decision                                                                | `:: build_decline_filter`                                                                                                                                                                |
 | An admitted registration                     | The admission                                                                             | `fl_backend/app/api/registrierungen/person_router.py :: admit`                                                                                                                           |
 | A pupil                                      | A season after their last squad season                                                    | `fl_frontend/src/features/spieler/sweep.ts :: runErasureSweep`                                                                                                                           |
-| A registration link's entry                  | The link's end                                                                            | `fl_backend/app/api/registrierungen/services.py :: saison_takes_registrierungen`                                                                                                         |
+| A registration link's entry                  | No period                                                                                 | Nothing deletes it; the link itself ends by `fl_backend/app/api/registrierungen/services.py :: saison_takes_registrierungen`                                                             |
 | A referee unconfirmed                        | 14 days from the latest link                                                              | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/schiedsrichter/system_router.py :: sweep_schiedsrichter`                                    |
 | A confirmed referee                          | A deletion or a request                                                                   | `fl_backend/app/api/identity/crud.py :: erase_everything`                                                                                                                                |
 | A ban                                        | Five full seasons after its own                                                           | `fl_backend/app/shared/schemas/bounds.py :: BAN_DURATION_SAISONS`                                                                                                                        |
