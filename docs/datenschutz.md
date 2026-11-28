@@ -249,11 +249,12 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the browser's reports of what the trial policy
       ([`ops/spec.md`](ops/spec.md#14-security-headers)) would block, one `csp.violation_reported`
       line for each of a post's first ten distinct violations: the page's path without its query
-      (`route`), the directive (`directive`), the origin of what it blocked (`blocked`) and of the
-      script or style sheet that caused it (`source`), each without path or query and else its
-      scheme or keyword, and how often the post reported it (`count`); past ten, one
-      `csp.violations_unlisted` line holding the number of reports left out (`count`) and their
-      distinct directives (`directives`); each under the report request's trace
+      (`route`), the directive's name cut to 64 characters, or `(malformed)` for one outside CSP's
+      grammar for a name (`directive`), the origin of what it blocked (`blocked`) and of the script
+      or style sheet that caused it (`source`), each without path or query and else its scheme or
+      keyword, and how often the post reported it (`count`); past ten, one `csp.violations_unlisted`
+      line holding the number of reports left out (`count`) and their distinct directives, written
+      the same way (`directives`); each under the report request's trace
       (`fl_frontend/src/app/api/csp-report/route.ts`). No address, browser identifier or query
       reaches the line, though its `trace_id` joins it to the edge's access line for that request,
       which holds the visitor's address;
