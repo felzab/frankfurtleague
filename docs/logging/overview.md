@@ -133,9 +133,8 @@ Reporting API batch or a legacy `csp-report` object.
   violation. Every post is answered 204, since Chromium sends a refused batch again.
 - **The route is public**: nginx meters it on a zone of its own and caps its body.
 
-The policy and its receiver are a trial: once its reports are read, the directives they show safe
-move into the enforced policy, and the same commit removes the Report-Only header, the
-`Reporting-Endpoints` header and the route, since no policy would feed it.
+The policy and its receiver are a trial, whose end
+[`../ops/spec.md`](../ops/spec.md#14-security-headers) §1.4 states.
 
 ## Read next
 

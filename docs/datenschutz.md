@@ -248,12 +248,14 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the application's log lines;
     - the browser's reports of what the trial policy
       ([`ops/spec.md`](ops/spec.md#14-security-headers)) would block, one `csp.violation_reported`
-      line per distinct violation: the page's path without its query (`route`), the directive
-      (`directive`), the origin of what it blocked or else its scheme or keyword (`blocked`) and how
-      often the post reported it (`count`), under the report request's trace
-      (`fl_frontend/src/app/api/csp-report/route.ts`). No address, browser identifier or query
-      reaches the line, though its `trace_id` joins it to the edge's access line for that request,
-      which holds the visitor's address;
+      line for each of a post's first ten distinct violations: the page's path without its query
+      (`route`), the directive (`directive`), the origin of what it blocked (`blocked`) and of the
+      script or style sheet that caused it (`source`), each without path or query and else its
+      scheme or keyword, and how often the post reported it (`count`); past ten, one
+      `csp.violations_unlisted` line holding only the number of reports left out (`count`); each
+      under the report request's trace (`fl_frontend/src/app/api/csp-report/route.ts`). No address,
+      browser identifier or query reaches the line, though its `trace_id` joins it to the edge's
+      access line for that request, which holds the visitor's address;
     - in the browser, the session cookie, a passkey ceremony's cookie, a mailed or shared link's
       cookie holding its token for an hour (`fl_frontend/src/core/mailedLink.ts`), the theme in
       local storage and Turnstile's frame;
