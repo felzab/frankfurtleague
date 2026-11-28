@@ -1,8 +1,9 @@
 """The deploy's verdict, driven through `scripts/ops/deploy.sh` itself behind a stand-in engine
 
-No case can run the script against a real engine, which is the server's alone. Each copies it with
-`_lib.sh` into a fixture tree of its own, where it `cd`s and writes `.env`, and puts a stand-in
-`docker` and `uname` first on PATH, and for one case an `mv` the filesystem refuses. The stand-in
+No case can run the script against a real engine or host, which are the server's alone. Each copies
+it with `_lib.sh` and `docs/ops/spec.md` into a fixture tree of its own, where it `cd`s and writes
+`.env`, and puts a stand-in `docker`, `uname`, `systemd-analyze` and `stat` first on PATH, and for
+one case an `mv` the filesystem refuses. The stand-in
 answers `docker compose ps` as Docker documents it
 (https://docs.docker.com/reference/cli/docker/compose/ps/): only running containers by default, and
 with `--all` the stopped ones too, a one-off container `docker compose run` left among them. Its
@@ -59,6 +60,7 @@ case "$1" in
       fi
       exit "$code"
     fi ;;
+  logs) if [[ " $* " == *" --since "*" frontend "* && -f "$d/frontend-log" ]]; then cat "$d/frontend-log"; fi ;;
   ps)
     if [[ "$unread" == ps-fails ]]; then printf '%s\n' 'Cannot connect to the Docker daemon' >&2; exit 1; fi
     all=0 format=0
@@ -89,6 +91,36 @@ d="$FL_DEPLOY_DIR"
 if [[ ! -f "$d/journal" ]]; then printf '%s\n' 'bash: systemd-analyze: command not found' >&2; exit 127; fi
 cat "$d/journal"
 """
+# Each secret file as `owner:group mode`, set as `docs/ops/spec.md` section 1.2's table names it,
+# which the deploy reads from the spec copied into each case's tree. GNU `stat -c '%u:%g %a'` prints
+# that shape, which the stand-in answers per file, a file it holds no answer for missing.
+SECRET_FILES: Final = {
+    "tunnel_token": "65532:65532 400",
+    **dict.fromkeys(
+        (
+            "frontend_mongodb_uri",
+            "auth_secret",
+            "auth_resend_key",
+            "resend_webhook_secret",
+            "turnstile_secret_key",
+            "betterstack_heartbeat_url",
+        ),
+        "1001:1001 400",
+    ),
+    "backend_mongodb_uri": "1002:1002 400",
+    **dict.fromkeys(("internal_api_key_base", "internal_api_key_system", "internal_api_key_admin"), "0:1003 440"),
+}
+STAT: Final = r"""#!/usr/bin/env bash
+path="${!#}"
+answer="$FL_DEPLOY_DIR/stat/${path##*/}"
+if [[ ! -f "$answer" ]]; then printf 'stat: cannot statx %s: No such file or directory\n' "$path" >&2; exit 1; fi
+cat "$answer"
+"""
+# The frontend's line for an index the store refused, as `fl_frontend/src/core/authIndexes.ts :: logUnbuilt` logs it.
+UNBUILT: Final = (
+    '{"timestamp":"2026-11-28T10:00:01.000Z","level":"ERROR","service":"fl_frontend","trace_id":"SYSTEM",'
+    '"message":"auth.index_unbuilt","index":"user_email_uidx","name":"MongoServerError","code":11000,"codeName":"DuplicateKey"}\n'
+)
 FAILING_MV: Final = "#!/usr/bin/env bash\nprintf '%s\\n' 'mv: cannot move: Read-only file system' >&2\nexit 1\n"
 
 
@@ -117,27 +149,38 @@ def deploy(
     unwritable_pin: bool = False,
     unrenamed_pin: bool = False,
     journal: str | None = JOURNAL,
+    secrets: dict[str, str | None] | None = None,
+    spec: str | None = None,
+    frontend_log: str = "",
 ) -> tuple[int, str, str, list[str], str | None]:
     """One run deploying `NEW` over a stack whose `.env` pins `pin`, or with no `.env` for None.
 
     `restarted` is `NEW`'s containers once nginx's restart has answered `restart`, where they move,
     and `journal` journald's merged configuration, None for a host with no `systemd-analyze`.
+    `secrets` sets files over `SECRET_FILES`, None removing one; `spec` replaces the tree's spec.
     Its exit code, stdout, stderr, the engine calls and the `.env` it left, None where there is none.
     """
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
     root = new_root("fl-deploy-")
-    for script in ("scripts/ops/deploy.sh", "scripts/lib/_lib.sh"):
+    for script in ("scripts/ops/deploy.sh", "scripts/lib/_lib.sh", "docs/ops/spec.md"):
         (root / script).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / script, root / script)
+    if spec is not None:
+        (root / "docs/ops/spec.md").write_bytes(spec.encode())
     if pin is not None:
         (root / ".env").write_bytes(f"TAG={pin}\n".encode())
     engine = new_root("fl-deploy-engine-")
     stubs = engine / "stubs"
     stubs.mkdir()
-    for name, text in (("docker", DOCKER), ("uname", UNAME), ("systemd-analyze", SYSTEMD_ANALYZE)):
+    for name, text in (("docker", DOCKER), ("uname", UNAME), ("systemd-analyze", SYSTEMD_ANALYZE), ("stat", STAT)):
         os.chmod(write_shell(stubs / name, text), 0o755)
     if journal is not None:
         (engine / "journal").write_bytes(journal.encode())
+    (engine / "stat").mkdir()
+    for file, answer in (SECRET_FILES | (secrets or {})).items():
+        if answer is not None:
+            (engine / "stat" / file).write_bytes(f"{answer}\n".encode())
+    (engine / "frontend-log").write_bytes(frontend_log.encode())
     # A rename the filesystem refuses, the pin's second file already written.
     if unrenamed_pin:
         os.chmod(write_shell(stubs / "mv", FAILING_MV), 0o755)
@@ -425,6 +468,64 @@ def test_a_journal_configuration_that_cannot_be_read_is_said_and_the_deploy_goes
     assert code == 0, out + err
     assert "systemd-analyze could not read journald's configuration" in err, err
     assert f"{NEW} is live." in last_line(out), out
+    assert pinned == f"TAG={NEW}\n", pinned
+
+
+def test_an_index_the_new_frontend_could_not_build_is_warned_and_the_build_goes_live():
+    """The frontend serves over a refused index, so its log line is the only sign of it."""
+    code, out, err, calls, pinned = deploy(frontend_log='{"message":"auth.indexes_built"}\n' + UNBUILT)
+
+    assert code == 0, out + err
+    assert "docs/ops/runbooks.md section 14" in err and UNBUILT.strip() in err, err
+    assert "auth.indexes_built" not in err, err
+    assert f"{NEW} is live." in last_line(out), out
+    assert pinned == f"TAG={NEW}\n", pinned
+
+
+@pytest.mark.parametrize(
+    ("secrets", "said"),
+    [
+        pytest.param(
+            {"auth_secret": "1001:1001 444"},
+            "secrets/auth_secret: 1001:1001 444, where the table names 1001:1001 400",
+            id="readable-by-every-user",
+        ),
+        pytest.param(
+            {"internal_api_key_admin": "0:0 440"},
+            "secrets/internal_api_key_admin: 0:0 440, where the table names 0:1003 440",
+            id="an-internal-key-in-the-wrong-group",
+        ),
+        pytest.param({"tunnel_token": None}, "secrets/tunnel_token: missing, where the table names 65532:65532 400", id="missing"),
+    ],
+)
+def test_a_secret_file_set_otherwise_than_the_spec_is_warned_and_the_build_goes_live(secrets: dict[str, str | None], said: str):
+    """A file readable beyond its holders boots normally, and nothing else reports it."""
+    code, out, err, calls, pinned = deploy(secrets=secrets)
+
+    assert code == 0, out + err
+    # The file named and no other.
+    assert [line.strip() for line in err.splitlines() if line.strip().startswith("secrets/")] == [said], err
+    assert f"{NEW} is live." in last_line(out), out
+    assert pinned == f"TAG={NEW}\n", pinned
+
+
+def test_a_run_over_files_the_spec_names_and_a_frontend_that_built_every_index_warns_of_nothing():
+    """The spec's own table is read, so a row the deploy cannot read, or reads wrong, warns on every deploy."""
+    code, out, err, calls, pinned = deploy()
+
+    assert code == 0, out + err
+    assert "every secret file has the owner, group and mode docs/ops/spec.md section 1.2 names" in out, out
+    assert "!!" not in err, err
+
+
+def test_a_spec_whose_table_the_deploy_cannot_read_is_said():
+    """A table reshaped past the deploy's reading would otherwise check no file at all."""
+    code, out, err, calls, pinned = deploy(
+        spec="# Ops — spec\n\n### 1.2 Mounts and secrets\n\nNo table.\n", secrets={"auth_secret": "1001:1001 444"}
+    )
+
+    assert code == 0, out + err
+    assert "holds no row of section 1.2's table of secret files this deploy can read" in err, err
     assert pinned == f"TAG={NEW}\n", pinned
 
 

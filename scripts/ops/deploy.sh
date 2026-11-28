@@ -184,6 +184,80 @@ read_failure() {
   fi
 }
 
+# The checks below report on a build already judged live, so each warns and none ends the run.
+
+# The frontend serves over an index of the sign-in store it could not build, logging an
+# `auth.index_unbuilt` line for each, which only a reader of its log sees. Read from this run's start,
+# so a frontend this run did not boot repeats nothing. Its builds start as it boots, and a store's
+# refusal answers within moments, so by now its lines are logged; a build the store left unanswered
+# is built again on its own once the store answers, and logs again if it fails.
+warn_unbuilt_indexes() {
+  local said unbuilt
+  if ! said="$(docker compose logs --no-log-prefix --since "$STARTED" frontend 2>&1)"; then
+    warn "compose could not read the frontend's log, so its index builds were not read. Read them by
+docs/ops/runbooks.md section 14."
+    return 0
+  fi
+  unbuilt="$(grep -F '"message":"auth.index_unbuilt"' <<<"$said" || true)"
+  if [[ -z "$unbuilt" ]]; then ok "the frontend logged no index it could not build"; return 0; fi
+  warn "the frontend serves without an index of the sign-in store it could not build. Each line's code
+says what to do in docs/ops/runbooks.md section 14:
+${unbuilt}"
+}
+
+# Each secret file's owner, group and mode against docs/ops/spec.md section 1.2's table, read from the
+# spec itself so that no copy of the table can part from it. Compose mounts the host file as it is,
+# so a file readable beyond its holders boots normally and nothing else reports it. `stat` reads the
+# inode alone, which secrets/, listable by every user, gives the deploying user without sudo.
+SPEC=docs/ops/spec.md
+# A row as `| files | owner | mode |`, each file a name of lower-case letters, digits and underscores.
+SECRET_ROW_RE='^\|([^|]*)\|[[:space:]]*(uid and gid ([0-9]+)|root, group ([0-9]+))[^|]*\|[^0-9|]*([0-7]{3,4})[^0-9|]*\|$'
+SECRET_NAME_RE='[a-z][a-z0-9_]*'
+warn_secret_modes() {
+  local line cells name want have
+  local -i in_section=0 rows=0
+  local -a wrong=()
+  if [[ -r "$SPEC" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      if [[ "$line" == '### '* ]]; then
+        in_section=0
+        if [[ "$line" == '### 1.2 '* ]]; then in_section=1; fi
+        continue
+      fi
+      if (( ! in_section )) || [[ ! "$line" =~ $SECRET_ROW_RE ]]; then continue; fi
+      rows+=1
+      cells="${BASH_REMATCH[1]}"
+      # "uid and gid N" is N for both, and "root, group N" uid 0.
+      if [[ -n "${BASH_REMATCH[3]}" ]]; then
+        want="${BASH_REMATCH[3]}:${BASH_REMATCH[3]} ${BASH_REMATCH[5]}"
+      else
+        want="0:${BASH_REMATCH[4]} ${BASH_REMATCH[5]}"
+      fi
+      while [[ "$cells" =~ $SECRET_NAME_RE ]]; do
+        name="${BASH_REMATCH[0]}"
+        cells="${cells#*"$name"}"
+        if ! have="$(stat -L -c '%u:%g %a' "secrets/${name}" 2>/dev/null)"; then
+          wrong+=("secrets/${name}: missing, where the table names ${want}
+  docs/ops/runbooks.md section 16 writes it")
+        elif [[ "$have" != "$want" ]]; then
+          wrong+=("secrets/${name}: ${have}, where the table names ${want}
+  sudo chown ${want% *} secrets/${name} && sudo chmod ${want#* } secrets/${name}")
+        fi
+      done
+    done < "$SPEC"
+  fi
+  if (( ! rows )); then
+    warn "${SPEC} holds no row of section 1.2's table of secret files this deploy can read, so no secret
+file's owner, group and mode was checked."
+  elif (( ${#wrong[@]} )); then
+    warn "a secret file differs from ${SPEC} section 1.2's table, as owner:group mode. Each line names the
+file, then how to set it as the table names:
+${wrong[*]}"
+  else
+    ok "every secret file has the owner, group and mode ${SPEC} section 1.2 names"
+  fi
+}
+
 # Moved by a healthy verdict alone, so a run ending without one, an interrupt included, leaves it on
 # the last build that came up. --no-rollback's build retires the one before as it starts.
 stage_pin "$tag" || crash "the .env could not be written, so ${tag} was not started. The stack has not changed."
@@ -192,6 +266,9 @@ if (( ! ROLLBACK )); then
 fi
 step "Starting ${tag}"
 failure="${tag} did not come up"
+# Where the frontend's log is read from, as Docker's `--since` takes a Unix timestamp:
+# seconds[.nanoseconds], a point whatever separator the locale gives the clock.
+STARTED="${EPOCHREALTIME/,/.}"
 # From here every failure before the pin goes back, so each step runs as a condition and none ends the run.
 if up; then
   # What `up` answered and nothing more: the read below judges each service.
@@ -223,6 +300,9 @@ loads and fails on. Pull a commit whose configuration nginx takes and deploy it.
       fi
       if (( read_rc == 0 )); then
         ok "every service is running and healthy"
+        step "The frontend's index builds and the secret files"
+        warn_unbuilt_indexes
+        warn_secret_modes
         if (( ROLLBACK )); then
           step "Pinning ${tag}"
           # Not gone back: the build is live and whole under the configuration nginx has just loaded, which going
