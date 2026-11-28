@@ -11,10 +11,11 @@
 #   ./scripts/ops/deploy.sh --help
 #
 # Exit 0 deployed; 1 failed, and the last line says whether the stack went back: once the start has
-# begun, every failure, of the start, of the read after it and of nginx's test and reload, goes back
-# to the build before, and a pin that could not be renamed into place after the reload leaves the
-# new build live, the last line naming the hand step; 2 refused, a wrong argument, a machine that is
-# not Linux, or Docker or its Compose plugin not answering, with the stack unchanged; 130
+# begun, every failure, of the start, of the reads after it and of nginx's test and restart, goes
+# back to the build before, and a pin that could not be renamed into place after the restart leaves
+# the new build live, the last line naming the hand step; 2 refused, a wrong argument, a machine
+# that is not Linux, Docker or its Compose plugin not answering, or journald's age limit or
+# forwarding set otherwise than docs/ops/runbooks.md section 7, with the stack unchanged; 130
 # interrupted, the stack as far as compose took it; 3 or more a step before the start that crashed,
 # a HEAD git could not name, a failed pull or a pin it could not write, each leaving the stack
 # unchanged and its sentence saying so. The last build judged healthy is pinned as TAG= in the .env
@@ -26,8 +27,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 # The tag CI pushes a build under: docker/metadata-action's `type=sha`, seven hex digits by default.
 TAG_RE='^sha-[0-9a-f]{7}$'
 
-# Above the healthchecks' start period plus three failed probes, so a service is judged by its own
-# healthcheck before the wait gives up on it.
+# Above the start period plus three failed probes of the healthcheck timings `docker-compose.yml`
+# sets once, in `x-healthcheck-timing`, so a service is judged by its own healthcheck before the
+# wait gives up on it.
 WAIT_S=180
 
 ROLLBACK=1
@@ -57,6 +59,36 @@ require_platform linux
 require_docker
 require_compose
 
+# The privacy notice gives the server's log lines nine days, which rest on journald's settings on this
+# host, docs/ops/runbooks.md section 7's drop-ins. Each value is the last assignment of its key in the
+# merged configuration, as journald reads its drop-ins in file-name order after the main file. A read
+# that fails refuses nothing: a check that cannot read must not stop every deploy, a security
+# release's among them.
+JOURNAL_SETTINGS=(MaxRetentionSec=204h MaxFileSec=12h ForwardToSyslog=no)
+step "The journal's age limit"
+if quietly systemd-analyze --no-pager cat-config systemd/journald.conf; then
+  declare -A journal=()
+  while IFS= read -r line; do
+    if [[ "$line" =~ ^[[:space:]]*([A-Za-z]+)[[:space:]]*=[[:space:]]*(.*[^[:space:]])?[[:space:]]*$ ]]; then
+      journal[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"
+    fi
+  done <<<"$QUIETLY_OUTPUT"
+  differing=""
+  for setting in "${JOURNAL_SETTINGS[@]}"; do
+    key="${setting%%=*}"
+    if [[ "${journal[$key]-}" != "${setting#*=}" ]]; then
+      differing+="
+${key} is ${journal[$key]:-not set}, where docs/ops/runbooks.md section 7 sets ${setting#*=}."
+    fi
+  done
+  [[ -z "$differing" ]] || refuse "journald on this host does not keep the settings the privacy notice's nine days of server logs rest on:${differing}
+Install that section's drop-ins, restart journald, then deploy again. The stack has not changed."
+  ok "MaxRetentionSec, MaxFileSec and ForwardToSyslog are as docs/ops/runbooks.md section 7 sets them"
+else
+  warn "systemd-analyze could not read journald's configuration, its own account above, so the journal's
+age limit was not checked against docs/ops/runbooks.md section 7. The deploy goes on."
+fi
+
 # The last build judged healthy, which only this script writes. A first run finds none and rolls
 # nothing back: the build it replaces is then the one from before this script, which never runs again.
 prev=""
@@ -76,8 +108,9 @@ export TAG="$tag"
 step "Images nothing runs"
 if quietly docker image prune -af; then ok "removed"; else warn "the prune failed, and its account is above."; fi
 
-# `missing`, because every image this stack names is one build for good: a sha- tag is one commit's,
-# and the edge's images are pinned by digest. A build already on this host is taken as it is.
+# `missing`: an image already on this host is taken as it is. A sha- tag names one commit's build as
+# the publish job pushed it, though whoever can push to the repository can push another image over
+# it, and the edge's images are pinned by digest.
 step "Pulling every image ${tag} runs with"
 quietly docker compose pull --policy missing \
   || crash "the pull failed, and compose's own account is above: a tag CI never pushed, the registry, or this
@@ -86,7 +119,13 @@ ok "every image is on this host"
 
 # Through a second file and a rename, so the pin is never half written. The file is written before the start, where a
 # full disk or a permission leaves the stack unchanged, so only the rename is left once the build is live.
-stage_pin() { printf 'TAG=%s\n' "$1" > .env.next; }
+# It keeps the running .env's `RESTORE_HOLD` lines, where a restore holds the frontend's background
+# passes (docs/ops/runbooks.md section 2), so a deploy during a restore never lifts the hold.
+stage_pin() {
+  local hold=""
+  if [[ -f .env ]]; then hold="$(sed -n '/^RESTORE_HOLD=/p' .env)" || return 1; fi
+  { printf 'TAG=%s\n' "$1"; if [[ -n "$hold" ]]; then printf '%s\n' "$hold"; fi; } > .env.next
+}
 pin() { mv -f .env.next .env; }
 
 # Every service the compose file defines that is not running and healthy, into FAILING, a health of
@@ -136,35 +175,95 @@ show_failure() {
 # `--remove-orphans`, so a service deleted from the compose file leaves no container running.
 up() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --remove-orphans; }
 
-# `nginx -s reload` answers 0 once the signal is sent. The running master then starts new workers or
-# keeps its old configuration, refusing some a fresh `nginx -t` passes, such as a zone keyed anew
-# under its old name. Its error log, the container's output, says which, each line naming the pid
-# that wrote it. The master logs `reconfiguring`, then the reason it refuses or `start worker
-# processes` at notice, the image's nginx.conf level. Only the master's lines are read: a worker's
-# request can log an alert of its own, such as its connections running out, which bears no
-# connection number either. Run as a condition, so any step of it that fails goes back.
-reload_nginx() {
-  local since="${EPOCHREALTIME/,/.}" refusal="$failure" said master refused i
-  quietly docker compose exec -T nginx nginx -s reload || return 1
-  failure="nginx was sent this checkout's configuration and confirmed neither taking nor refusing it"
-  for (( i = 0; i < 15; i++ )); do
-    sleep 1
-    said="$(docker compose logs --no-log-prefix --since "$since" nginx 2>&1)" \
-      || { info "compose could not read nginx's output:"; detail <<<"$said"; return 1; }
-    master="$(sed -nE 's/^[0-9/]+ [0-9:]+ \[notice\] ([0-9]+)#[0-9]+: reconfiguring$/\1/p' <<<"$said" | tail -n 1)"
-    if [[ -z "$master" ]]; then continue; fi
-    refused="$(grep -E "^[0-9/]+ [0-9:]+ \[(emerg|alert|crit)\] ${master}#[0-9]+: " <<<"$said" || true)"
-    if [[ -n "$refused" ]]; then
-      failure="$refusal"
-      info "nginx's running master refused the configuration nginx -t passed, which a restart of nginx, a
-reboot included, loads afresh:"
-      detail <<<"$refused"
-      return 1
-    fi
-    if grep -Eq "^[0-9/]+ [0-9:]+ \[notice\] ${master}#[0-9]+: start worker processes$" <<<"$said"; then return 0; fi
-  done
-  info "nginx logged neither new workers nor a refusal within 15 seconds of the reload."
-  return 1
+# Recreated rather than reloaded, so nginx loads the checkout's configuration whole and its own
+# healthcheck judges whether it serves under it, read by the wait and by the state read after it.
+# `--no-deps`, since the services it waits on have just been judged. A visitor meets the edge's error
+# page for the second or two nginx is down.
+restart_nginx() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --no-deps --force-recreate nginx; }
+
+# The failure a state read named, after `$1`, what had come up before it. `$2` is the read's answer.
+read_failure() {
+  local named
+  if (( $2 == 1 )); then
+    printf -v named '%s, ' "${FAILING[@]}"
+    failure="$1, but the last read finds ${named%, } not running and healthy"
+  else
+    failure="$1, but compose could not read each service's state after it"
+  fi
+}
+
+# The checks below report on a build already judged live, so each warns and none ends the run.
+
+# The frontend serves over an index of the sign-in store it could not build, logging an
+# `auth.index_unbuilt` line for each, which only a reader of its log sees. Read from this run's start,
+# so a frontend this run did not boot repeats nothing. Its builds start as it boots, and a store's
+# refusal answers within moments, so by now its lines are logged; a build the store left unanswered
+# is built again on its own once the store answers, and logs again if it fails.
+warn_unbuilt_indexes() {
+  local said unbuilt
+  if ! said="$(docker compose logs --no-log-prefix --since "$STARTED" frontend 2>&1)"; then
+    warn "compose could not read the frontend's log, so its index builds were not read. Read them by
+docs/ops/runbooks.md section 14."
+    return 0
+  fi
+  unbuilt="$(grep -F '"message":"auth.index_unbuilt"' <<<"$said" || true)"
+  if [[ -z "$unbuilt" ]]; then ok "the frontend logged no index it could not build"; return 0; fi
+  warn "the frontend serves without an index of the sign-in store it could not build. Each line's code
+says what to do in docs/ops/runbooks.md section 14:
+${unbuilt}"
+}
+
+# Each secret file's owner, group and mode against docs/ops/spec.md section 1.2's table, read from the
+# spec itself so that no copy of the table can part from it. Compose mounts the host file as it is,
+# so a file readable beyond its holders boots normally and nothing else reports it. `stat` reads the
+# inode alone, which secrets/, listable by every user, gives the deploying user without sudo.
+SPEC=docs/ops/spec.md
+# A row as `| files | owner | mode |`, each file a name of lower-case letters, digits and underscores.
+SECRET_ROW_RE='^\|([^|]*)\|[[:space:]]*(uid and gid ([0-9]+)|root, group ([0-9]+))[^|]*\|[^0-9|]*([0-7]{3,4})[^0-9|]*\|$'
+SECRET_NAME_RE='[a-z][a-z0-9_]*'
+warn_secret_modes() {
+  local line cells name want have
+  local -i in_section=0 rows=0
+  local -a wrong=()
+  if [[ -r "$SPEC" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      if [[ "$line" == '### '* ]]; then
+        in_section=0
+        if [[ "$line" == '### 1.2 '* ]]; then in_section=1; fi
+        continue
+      fi
+      if (( ! in_section )) || [[ ! "$line" =~ $SECRET_ROW_RE ]]; then continue; fi
+      rows+=1
+      cells="${BASH_REMATCH[1]}"
+      # "uid and gid N" is N for both, and "root, group N" uid 0.
+      if [[ -n "${BASH_REMATCH[3]}" ]]; then
+        want="${BASH_REMATCH[3]}:${BASH_REMATCH[3]} ${BASH_REMATCH[5]}"
+      else
+        want="0:${BASH_REMATCH[4]} ${BASH_REMATCH[5]}"
+      fi
+      while [[ "$cells" =~ $SECRET_NAME_RE ]]; do
+        name="${BASH_REMATCH[0]}"
+        cells="${cells#*"$name"}"
+        if ! have="$(stat -L -c '%u:%g %a' "secrets/${name}" 2>/dev/null)"; then
+          wrong+=("secrets/${name}: missing, where the table names ${want}
+  docs/ops/runbooks.md section 16 writes it")
+        elif [[ "$have" != "$want" ]]; then
+          wrong+=("secrets/${name}: ${have}, where the table names ${want}
+  sudo chown ${want% *} secrets/${name} && sudo chmod ${want#* } secrets/${name}")
+        fi
+      done
+    done < "$SPEC"
+  fi
+  if (( ! rows )); then
+    warn "${SPEC} holds no row of section 1.2's table of secret files this deploy can read, so no secret
+file's owner, group and mode was checked."
+  elif (( ${#wrong[@]} )); then
+    warn "a secret file differs from ${SPEC} section 1.2's table, as owner:group mode. Each line names the
+file, then how to set it as the table names:
+${wrong[*]}"
+  else
+    ok "every secret file has the owner, group and mode ${SPEC} section 1.2 names"
+  fi
 }
 
 # Moved by a healthy verdict alone, so a run ending without one, an interrupt included, leaves it on
@@ -175,17 +274,21 @@ if (( ! ROLLBACK )); then
 fi
 step "Starting ${tag}"
 failure="${tag} did not come up"
+# Where the frontend's log is read from, as Docker's `--since` takes a Unix timestamp:
+# seconds[.nanoseconds], a point whatever separator the locale gives the clock.
+STARTED="${EPOCHREALTIME/,/.}"
 # From here every failure before the pin goes back, so each step runs as a condition and none ends the run.
 if up; then
   # What `up` answered and nothing more: the read below judges each service.
   ok "compose's wait ended without a failure"
-  # Before nginx is reloaded, so a run this read fails goes back with nginx on the configuration it had.
+  # Before nginx is restarted, so a run this read fails goes back with nginx on the configuration it had.
   step "Every service's state"
   read_rc=0
   read_states || read_rc=$?
   if (( read_rc == 0 )); then
     ok "every service is running and healthy"
-    # A mounted configuration loads only on a reload. Tested first, so a refused one is named by nginx -t.
+    # A mounted configuration loads only when nginx starts. Tested first in the running container, so a
+    # refused one is named by nginx -t and the nginx serving is never stopped for it.
     step "nginx's configuration"
     failure="nginx did not take this checkout's configuration and still runs the one it had"
     if ! quietly docker compose exec -T nginx nginx -t; then
@@ -193,24 +296,37 @@ if up; then
       warn "nginx -t did not pass this checkout's nginx/, its own account above. Where nginx refused it, the
 checkout still holds the configuration nginx refused, which a restart of nginx, a reboot included,
 loads and fails on. Pull a commit whose configuration nginx takes and deploy it."
-    elif reload_nginx; then
-      ok "tested, and its new workers started"
-      if (( ROLLBACK )); then
-        step "Pinning ${tag}"
-        # Not gone back: the build is live and whole under the configuration nginx has just loaded, which going
-        # back would leave the build before it to run under.
-        pin || die "${tag} is live and healthy under this checkout's nginx configuration, but the pin could not be
-renamed into .env, which still pins ${prev:-no build}, the build a later failing run would go back to. Pin ${tag}
-by hand:  printf 'TAG=%s\n' ${tag} > .env"
+    else
+      ok "nginx -t passed it"
+      step "Restarting nginx on it"
+      failure="nginx did not come up on this checkout's configuration"
+      read_rc=3
+      if restart_nginx; then
+        ok "compose's wait ended without a failure"
+        read_rc=0
+        read_states || read_rc=$?
       fi
-      ok "${tag} is live.${prev:+ The build before it was ${prev}.}"
-      exit 0
+      if (( read_rc == 0 )); then
+        ok "every service is running and healthy"
+        step "The frontend's index builds and the secret files"
+        warn_unbuilt_indexes
+        warn_secret_modes
+        if (( ROLLBACK )); then
+          step "Pinning ${tag}"
+          # Not gone back: the build is live and whole under the configuration nginx has just loaded, which going
+          # back would leave the build before it to run under.
+          pin || die "${tag} is live and healthy under this checkout's nginx configuration, but the pin could not be
+renamed into .env, which still pins ${prev:-no build}, the build a later failing run would go back to. Pin ${tag}
+by hand from the file staged for it:  mv -f .env.next .env"
+        fi
+        ok "${tag} is live.${prev:+ The build before it was ${prev}.}"
+        exit 0
+      fi
+      # 3 is the restart's own failure, whose `failure` above says all there is.
+      if (( read_rc < 3 )); then read_failure "nginx came up on this checkout's configuration" "$read_rc"; fi
     fi
-  elif (( read_rc == 1 )); then
-    printf -v named '%s, ' "${FAILING[@]}"
-    failure="${tag} came up, but the last read finds ${named%, } not running and healthy"
   else
-    failure="${tag} came up, but compose could not read each service's state after it"
+    read_failure "${tag} came up" "$read_rc"
   fi
 fi
 
@@ -225,8 +341,8 @@ if [[ -z "$prev" || "$prev" == "$tag" ]]; then
 fi
 
 # The images alone go back: the checkout's compose file and nginx's configuration stay as pulled.
-# nginx is not reloaded, so unless the start above recreated it, it runs the configuration it had
-# before this run, except after a reload nginx confirmed neither way, which the failure names.
+# nginx is not restarted again, so it runs the configuration it had before this run unless the start
+# above recreated it or the run restarted it on this checkout's, which the failure then names.
 step "Going back to ${prev}"
 export TAG="$prev"
 back_rc=1
