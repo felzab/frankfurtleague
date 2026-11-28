@@ -26,9 +26,18 @@ trace_id_var: ContextVar[str] = ContextVar("trace_id", default=NO_REQUEST_SENTIN
 # The frontend spells the same classes in JavaScript's syntax, `\w` being `[\p{L}\p{N}_]` here, and a
 # shared test case holds the two to one answer. The domain ends in a label opening with a letter, as
 # every top-level domain does, so a package store's `name@1.2.3` in a stack frame's path is left
-# standing.
-ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)*\.[^\W\d_][\w-]*")
+# standing. A run of local-part characters that no address ends is matched by the second branch and
+# kept, so the search goes on past it rather than from each of its characters, every one of which
+# would scan the run to its end for an `@`: the time grows with the text rather than with a run's
+# square.
+ADDRESS = re.compile(r"([\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)*\.[^\W\d_][\w-]*)|[\w.!#$%&'*+/=?^`{|}~-]+")
 SCRUBBED = "[address]"
+
+
+def _address_scrubbed(match: re.Match[str]) -> str:
+    """An address as `SCRUBBED`, and a run that holds none as it stands."""
+    return match[0] if match[1] is None else SCRUBBED
+
 
 # What every record carries, so whatever else a call passes in `extra=` is a field of its line.
 # uvicorn adds `color_message`, a copy of its message with terminal escapes in it.
@@ -55,7 +64,7 @@ def _scrubbed(value: object) -> object:
     """
 
     if isinstance(value, str):
-        return ADDRESS.sub(SCRUBBED, value)
+        return ADDRESS.sub(_address_scrubbed, value)
     if isinstance(value, Mapping):
         return {key: _scrubbed(item) for key, item in value.items()}
     if isinstance(value, list | tuple):

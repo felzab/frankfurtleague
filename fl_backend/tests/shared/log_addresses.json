@@ -3,6 +3,17 @@
   { "case": "an umlaut domain", "text": "an käthe@müller-schule.example.org", "scrubbed": "an [address]" },
   { "case": "a local part holding what RFC 5322 allows", "text": "an o'brien+liga@example.com", "scrubbed": "an [address]" },
   { "case": "a punycode top-level domain", "text": "an ada@schule.xn--zckzah", "scrubbed": "an [address]" },
+  { "case": "a path ahead of an address", "text": "in /srv/uploads/anna@schule.example.org", "scrubbed": "in [address]" },
+  {
+    "case": "two addresses joined by a character a local part allows",
+    "text": "an anna@schule.example.org/bea@verein.example.org",
+    "scrubbed": "an [address][address]"
+  },
+  {
+    "case": "an address after a version in the same run",
+    "text": "at next@16.4.2/anna@schule.example.org",
+    "scrubbed": "at next@[address]"
+  },
   {
     "case": "a duplicate key's report",
     "text": "dup key: { email: \"Anna@Schule.EXAMPLE.ORG\" }",
