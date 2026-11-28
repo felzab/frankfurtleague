@@ -269,7 +269,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       organiser is a member of the association and agreed by word, and no agreement is written down;
     - the board's full names in the Impressum (`fl_frontend/src/core/brand.ts :: VORSTAND`), on §
       18(1) MStV and, where it reaches this site, § 5 DDG.
-  - Recipients: the public; Meta (section 7).
+  - Recipients: the public; Meta, of the media, and GitHub, of the source code holding the
+    organisers' and the board's names (section 7).
 
 ## 4. What is published, and on what basis
 
