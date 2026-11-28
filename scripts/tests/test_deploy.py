@@ -94,7 +94,8 @@ cat "$d/journal"
 # Each secret file as `owner:group mode`, set as `docs/ops/spec.md` section 1.2's table names it,
 # which the deploy reads from the spec copied into each case's tree. GNU `stat -c '%u:%g %a'` prints
 # that shape, which the stand-in answers per file, a file it holds no answer for missing, as GNU
-# `stat` words it.
+# `stat` words it. Each file it answers is also an empty file under the tree's `secrets/`, which the
+# deploy lists for a file no row names.
 SECRET_FILES: Final = {
     "tunnel_token": "65532:65532 400",
     **dict.fromkeys(
@@ -179,9 +180,11 @@ def deploy(
     if journal is not None:
         (engine / "journal").write_bytes(journal.encode())
     (engine / "stat").mkdir()
+    (root / "secrets").mkdir()
     for file, answer in (SECRET_FILES | (secrets or {})).items():
         if answer is not None:
             (engine / "stat" / file).write_bytes(f"{answer}\n".encode())
+            (root / "secrets" / file).write_bytes(b"")
     (engine / "frontend-log").write_bytes(frontend_log.encode())
     # A rename the filesystem refuses, the pin's second file already written.
     if unrenamed_pin:
@@ -518,6 +521,8 @@ def test_an_index_the_new_frontend_could_not_build_is_warned_and_the_build_goes_
             "secrets/tunnel_token: No such file or directory, where the table names 65532:65532 400",
             id="missing",
         ),
+        # A file under secrets/ that no row names, which a check of the rows alone never reaches.
+        pytest.param({"stray_key": "1001:1001 444"}, "secrets/stray_key", id="named-by-no-row"),
     ],
 )
 def test_a_secret_file_set_otherwise_than_the_spec_is_warned_and_the_build_goes_live(secrets: dict[str, str | None], said: str):
@@ -527,6 +532,7 @@ def test_a_secret_file_set_otherwise_than_the_spec_is_warned_and_the_build_goes_
     assert code == 0, out + err
     # The file named and no other.
     assert [line.strip() for line in err.splitlines() if line.strip().startswith("secrets/")] == [said], err
+    assert "every secret file has" not in out, out
     assert f"{NEW} is live." in last_line(out), out
     assert pinned == f"TAG={NEW}\n", pinned
 

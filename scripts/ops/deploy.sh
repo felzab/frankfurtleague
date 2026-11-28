@@ -225,9 +225,10 @@ SPEC=docs/ops/spec.md
 SECRET_ROW_RE='^\|([^|]*)\|[[:space:]]*(uid and gid ([0-9]+)|root, group ([0-9]+))[^|]*\|[^0-9|]*([0-7]{3,4})[^0-9|]*\|$'
 SECRET_NAME_RE='[a-z][a-z0-9_]*'
 warn_secret_modes() {
-  local line cells name want have
+  local line cells name want have path
   local -i in_section=0 rows=0
-  local -a wrong=()
+  local -a wrong=() unnamed=()
+  local -A named=()
   if [[ -r "$SPEC" ]]; then
     while IFS= read -r line || [[ -n "$line" ]]; do
       if [[ "$line" == '### '* ]]; then
@@ -247,6 +248,7 @@ warn_secret_modes() {
       while [[ "$cells" =~ $SECRET_NAME_RE ]]; do
         name="${BASH_REMATCH[0]}"
         cells="${cells#*"$name"}"
+        named[$name]=1
         # stat's own reason, past its last colon: a secrets/ this user cannot search fails stat as an
         # absent file does, and writing such a file again by section 16 replaces one that is there.
         if ! have="$(stat -L -c '%u:%g %a' "secrets/${name}" 2>&1)"; then
@@ -262,11 +264,23 @@ warn_secret_modes() {
   if (( ! rows )); then
     warn "${SPEC} holds no row of section 1.2's table of secret files this deploy can read, so no secret
 file's owner, group and mode was checked."
-  elif (( ${#wrong[@]} )); then
+    return 0
+  fi
+  # A secret added to the compose file without its row would otherwise pass every deploy unchecked.
+  for path in secrets/*; do
+    if [[ -e "$path" && -z "${named[${path#secrets/}]-}" ]]; then unnamed+=("$path"); fi
+  done
+  if (( ${#wrong[@]} )); then
     warn "a secret file differs from ${SPEC} section 1.2's table, as owner:group mode. Each line names the
 file, then how to set it as the table names:
 ${wrong[*]}"
-  else
+  fi
+  if (( ${#unnamed[@]} )); then
+    warn "no row of ${SPEC} section 1.2's table names these files, so their owner, group and mode were not
+checked. A secret the compose file mounts takes its row there:
+${unnamed[*]}"
+  fi
+  if (( ! ${#wrong[@]} && ! ${#unnamed[@]} )); then
     ok "every secret file has the owner, group and mode ${SPEC} section 1.2 names"
   fi
 }
