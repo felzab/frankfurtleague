@@ -264,7 +264,7 @@ done
 (( _up )) || { judge_start "$CONTAINER" nginx/local/; refuse "the edge test's nginx never answered on ${BASE}."; }
 
 # `nginx/prod/` mounted as production mounts it, on the plain port the connector dials, proxying to the
-# stub above. The form, sign-in and link zones and the connection ceiling are driven here, on keys
+# stub above. The form, report, sign-in and link zones and the connection ceiling are driven here, on keys
 # nothing else in this run spends.
 MSYS_NO_PATHCONV=1 docker run -d --name "$PROD_CONTAINER" \
   -p 127.0.0.1:0:80 \
@@ -508,7 +508,7 @@ fi
 
 # Each zone's burst off the block naming it, so a flood sent past it spends the key whatever the figure:
 # nginx admits a key's first request and then as many as the burst holds. A location naming a zone
-# refuses once that key is spent. The server-action zone on the local edge, the other three on
+# refuses once that key is spent. The server-action zone on the local edge, the other four on
 # production's, each on a key nothing before it spent.
 ACTION_FAILURES=0
 ACTION_ID="7f3c0ffee7f3c0ffee7f3c0ffee7f3c0ffee7f3c0f"
@@ -599,6 +599,15 @@ action_request page-load "${BASE}/"
 action_request asset-load "${BASE}/_next/static/chunk.js"
 
 LIMIT_HOST="frankfurtleague.de"
+
+# The policy reports' zone, and the code check spared it: an older browser posts one report per
+# violation, so reports on the form zone would refuse a typed code. Ahead of the form zone's flood,
+# whose key the code check's probe would otherwise meet spent.
+burst_of REPORT_BURST "= /api/csp-report" cspreport
+for (( _n = 0; _n <= REPORT_BURST + 10; _n++ )); do
+  action_request report-flood -X POST -H "Content-Type: application/reports+json" --data '[]' "${PROD_BASE}/api/csp-report"
+done
+action_request report-code -X POST -H "Content-Type: application/json" --data '{}' "${PROD_BASE}/api/auth/sign-in/email-otp"
 
 # The form zone, its two locations on one key: crash reports spend it, and the code check, metered on
 # it rather than on the library's prefix five times as loose, is refused once they have.
@@ -763,6 +772,8 @@ for _i in "${!LINK_ACTION_PATHS[@]}"; do
   grade_spent "link-action-${_i}"
   (( ACTION_FAILURES == _before )) || detail "link-action-${_i} posted to ${LINK_ACTION_PATHS[_i]}"
 done
+expect_action report-flood some:429
+expect_action report-code 200
 expect_action form-flood some:429
 expect_action form-code some:429
 grade_spent form-code
@@ -847,12 +858,16 @@ ACTION_BODY_MAX=1048576
 # Room for the largest report the client-error route takes, its fields bounded by the frontend's
 # `CLIENT_ERROR_MAX`.
 REPORT_BODY_MAX=32768
+# Room for a Chromium batch of policy reports: a hundred at most, the most it queues for one upload,
+# at about a kilobyte each.
+POLICY_REPORT_BODY_MAX=131072
 # No application figure bounds these two: the edge's own headroom over an address and six digits, and
 # over a delivery event of about a kilobyte.
 HEADROOM_BODY_MAX=8192
 BODY_CASES=(
   "/|${ACTION_BODY_MAX}"
   "/api/client-error|${REPORT_BODY_MAX}"
+  "/api/csp-report|${POLICY_REPORT_BODY_MAX}"
   "/api/auth/sign-in/email-otp|${HEADROOM_BODY_MAX}"
   "/api/mail/delivery|${HEADROOM_BODY_MAX}"
 )
@@ -867,10 +882,10 @@ for case_line in "${BODY_CASES[@]}"; do
     BODY_LABELS+=( "${body_size} bytes to ${body_path}" )
     if (( body_size > body_max )); then BODY_WANTED+=( 413 ); else BODY_WANTED+=( 200 ); fi
     if (( ${#BODY_REQUESTS[@]} > 0 )); then BODY_REQUESTS+=( --next ); fi
-    # A type the action zone's key leaves out, and inside the form zone's burst on this edge, a body past
-    # its cap refused before any zone counts it, so no zone refuses first; no `Expect`, so each answer is
-    # the body's verdict. The body's path relative to the repository root, as `config_transfer` names
-    # its files: MSYS rewrites one that looks like a POSIX path.
+    # A type the action zone's key leaves out, and inside the form and report zones' bursts on this
+    # edge, a body past its cap refused before any zone counts it, so no zone refuses first; no
+    # `Expect`, so each answer is the body's verdict. The body's path relative to the repository root,
+    # as `config_transfer` names its files: MSYS rewrites one that looks like a POSIX path.
     BODY_REQUESTS+=( -s -o /dev/null -D "${SCRATCH}/body-headers-$(( ${#BODY_LABELS[@]} - 1 ))" -w '%{http_code}\n' --max-time 10 -H "Host: localhost" -H "Expect:"
       -H "Content-Type: application/octet-stream" --data-binary "@${SCRATCH_NAME}/body-${body_size}" "${BASE}${body_path}" )
   done
@@ -1127,7 +1142,8 @@ Next-Action handed to no one, each rate zone refusing past its burst and the con
 its figure, server actions metered on their own zone and nothing else metered by it, refused in
 plain text an action reads, every link page metered on every request, its load refused with the edge's
 own page and no token reaching the error log, the code check metered on the crash reports' zone and on
-every method on the sign-in library's, every
+every method on the sign-in library's, the policy reports on a zone of their own that spares the code
+check's, every
 body cap taking its figure and refusing a byte past it,
 every upstream named through a variable and found through Docker's DNS alone, holding an answer ${RESOLVER_VALID}s,
 and a failing frontend answered with the edge's outage page as a 503, a link page's writing no token

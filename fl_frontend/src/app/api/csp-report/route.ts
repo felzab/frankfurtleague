@@ -1,0 +1,118 @@
+import { NextResponse } from "next/server";
+
+import { z } from "zod";
+
+import { logger } from "@/core/logging";
+import { readTraceparent, TRACEPARENT_HEADER } from "@/core/trace";
+import { CLIENT_ERROR_MAX } from "@/shared/utils/clientError";
+
+import type { NextRequest } from "next/server";
+
+// Chromium queues at most this many reports for one upload, so a longer batch is no browser's.
+const BATCH_MAX = 100;
+// Every directive and keyword CSP names is shorter, so a longer one is cut rather than written whole.
+const WORD_MAX = 64;
+
+// The fields each shape keeps; zod drops every other key, the referrer, the sample and the policy among them.
+const ReportingApiBatchSchema = z
+  .array(
+    z.object({
+      type: z.literal("csp-violation"),
+      body: z.object({
+        documentURL: z.string().refine((value) => URL.canParse(value)),
+        blockedURL: z.string().nullish(),
+        effectiveDirective: z.string(),
+      }),
+    }),
+  )
+  .max(BATCH_MAX);
+
+// The `report-uri` engines' one report per post, older Firefox and Safari among them.
+const LegacyReportSchema = z.object({
+  "csp-report": z
+    .object({
+      "document-uri": z.string().refine((value) => URL.canParse(value)),
+      "blocked-uri": z.string().nullish(),
+      "effective-directive": z.string().optional(),
+      "violated-directive": z.string().optional(),
+    })
+    .refine((report) => report["effective-directive"] !== undefined || report["violated-directive"] !== undefined),
+});
+
+type Violation = { route: string; directive: string; blocked: string | undefined };
+
+/** The document's path without its query, which can carry what a visitor typed. */
+function routeOf(documentUrl: string): string {
+  return new URL(documentUrl).pathname.slice(0, CLIENT_ERROR_MAX.path);
+}
+
+/** An http(s) address's origin, its path and query left out; otherwise the keyword or scheme the browser sent. */
+function blockedOf(sent: string | null | undefined): string | undefined {
+  if (sent === null || sent === undefined) return undefined;
+  if (!URL.canParse(sent)) return sent.slice(0, WORD_MAX);
+  const { protocol, origin } = new URL(sent);
+  // The scheme without its colon, as CSP strips every address that is not http(s) to its scheme.
+  return protocol === "http:" || protocol === "https:" ? origin : protocol.slice(0, -1).slice(0, WORD_MAX);
+}
+
+/** Each violation the body reports, by its structure rather than its media type, which `request.json()` ignores. */
+function violationsOf(body: unknown): Violation[] | undefined {
+  const batch = ReportingApiBatchSchema.safeParse(body);
+  if (batch.success) {
+    return batch.data.map(({ body: report }) => ({
+      route: routeOf(report.documentURL),
+      directive: report.effectiveDirective.slice(0, WORD_MAX),
+      blocked: blockedOf(report.blockedURL),
+    }));
+  }
+  const legacy = LegacyReportSchema.safeParse(body);
+  if (legacy.success) {
+    const report = legacy.data["csp-report"];
+    // A `violated-directive` alone is the older spelling, its first token the directive's name.
+    const directive = report["effective-directive"] ?? report["violated-directive"]?.split(" ")[0] ?? "";
+    return [{ route: routeOf(report["document-uri"]), directive: directive.slice(0, WORD_MAX), blocked: blockedOf(report["blocked-uri"]) }];
+  }
+  return undefined;
+}
+
+/** What the body was, named without any of its content. */
+function shapeOf(body: unknown): string {
+  if (Array.isArray(body)) return "reports";
+  if (body === null) return "null";
+  if (typeof body === "object") return "csp-report" in body ? "csp-report" : "object";
+  return typeof body;
+}
+
+const NOT_JSON = Symbol("not JSON");
+
+/**
+ * Public: the browser posts each violation of the trial policy here, and the edge meters it per network and bounds its
+ * body. Every body is answered 204, since any other answer has the browser send the same batch again.
+ */
+export async function POST(request: NextRequest) {
+  // No `sec-fetch-site` check: nobody has seen what each engine sends on a report, a wrong guess would drop every
+  // report unseen, and a forged report costs a line in a log no alert reads, at the rate the edge's zone allows.
+  const trace_id = readTraceparent(request.headers.get(TRACEPARENT_HEADER));
+
+  const body: unknown = await request.json().catch(() => NOT_JSON);
+  const violations = body === NOT_JSON ? undefined : violationsOf(body);
+  if (violations === undefined) {
+    // A body the schema no longer reads must show, or the trial's week reads as no violations at all.
+    logger.warn("csp.report_unreadable", { trace_id, shape: body === NOT_JSON ? "not-json" : shapeOf(body) });
+    return new NextResponse(null, { status: 204 });
+  }
+
+  // A batch is mostly repeats, so each distinct violation is one line with its count.
+  const counted = new Map<string, Violation & { count: number }>();
+  for (const violation of violations) {
+    const key = JSON.stringify([violation.route, violation.directive, violation.blocked]);
+    const seen = counted.get(key);
+    if (seen === undefined) counted.set(key, { ...violation, count: 1 });
+    else seen.count += 1;
+  }
+  for (const { route, directive, blocked, count } of counted.values()) {
+    logger.info("csp.violation_reported", { trace_id, route, directive, blocked, count });
+  }
+
+  return new NextResponse(null, { status: 204 });
+}
