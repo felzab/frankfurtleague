@@ -31,6 +31,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                  |
 | [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step  |
 | [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing   |
+| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, in order                    |
 | [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each period the notice states is read once a year          |
 | [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                            |
 
@@ -329,8 +330,8 @@ index of that name, nothing rebuilds it and the retry needs only the rows.
 One thing admits an administrator: a grant in the `grants` collection, which the backend reads on
 every admin-tier request and the frontend on every request, through the lookup its sign-in gate and
 its guards share. A removal takes hold on the next request of both, an addition at its date, and
-nothing restarts ([`spec.md`](spec.md) §4). A backend that cannot answer admits nobody, so the
-administration is shut while it is down. Each of these is easy to get wrong:
+nothing restarts. A backend that cannot answer admits nobody, so the administration is shut while it
+is down. Each of these is easy to get wrong:
 
 - **Only the `owner` adds an administrator, removes one or hands the role over, on the
   „Administratoren“ page, each behind the passkey touch.** An addition holds
@@ -1818,6 +1819,29 @@ manager, never in a file or in this repository.
 
 **Both temporary entries expire by themselves**, so a sitting cut short still closes within six
 hours; closing them at its end returns the access list to the server alone at once.
+
+## 24. Setting up a server and its accounts
+
+**Each step is made once, on a new server or a rebuilt one**, in this order, and each section it
+links says how and why. The accounts' own checks are
+[`overview.md`](overview.md#the-host-and-the-accounts)'s.
+
+1. **The secret files**, each written as [section 16](#16-the-secret-files) says, the heartbeat's
+   address and the mail provider's signing secret among them, since the frontend refuses to boot
+   without either: [section 9](#9-checking-that-the-hourly-passes-have-run)'s steps 1 to 4 and
+   [section 10](#10-the-mail-providers-dashboard)'s steps 1 to 3 make them.
+2. **The `.env` beside the compose file holding nothing but `TAG`**, and the journal's two drop-ins
+   ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)'s "Before the first run" and
+   [section 7](#7-the-journals-age-limit)).
+3. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
+   the tunnel's two routes naming `nginx:80`, read in the dashboard as section 1 says.
+4. **The first owner's grant**, written by hand once that deploy has booted
+   ([section 3](#3-granting-or-revoking-admin-access)).
+5. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
+   to 6), **the monitors** ([`spec.md`](spec.md) §1.9) and **the two storage alerts**
+   ([section 19](#19-the-databases-storage-alert)).
+6. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
+   periods** read once with their day ([section 25](#25-the-providers-storage-periods)).
 
 ## 25. The providers' storage periods
 
