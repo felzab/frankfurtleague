@@ -5,21 +5,14 @@
 # the digest.
 FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS base
 
-# tini as PID 1, as Node's Docker guidance asks: node there ignores every signal it registered no
-# handler for and reaps no orphaned child
-# (https://github.com/nodejs/docker-node/blob/33161d6f1329b30670bd3259c8db7bbe7da072c8/docs/BestPractices.md#handling-kernel-signals).
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends tini && \
-    rm -rf /var/lib/apt/lists/*
-
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # This stage sits between base and the build stages so the runner inherits none of it: pnpm is
 # 57 MB of installer no CMD invokes, and CI/PNPM_HOME are build-time answers that have no business
 # in a production process environment.
 FROM base AS toolchain
-# The release package.json's `packageManager` names: pnpm fetches and switches to that one itself
-# where they differ, so a mismatch costs every install a download.
+# The release package.json's `packageManager` names: the offline install below fails under any
+# other, being unable to download the one it names.
 ARG PNPM_VERSION=11.28.9
 
 # npm's cache is a mount, so none of it is written into the layer.
@@ -50,8 +43,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 # second copy in what `mode=max` exports.
 FROM deps AS builder
 
-# This stage has no .env, so the startup gate would reject every variable and the build would die on
-# the first module that reads config. The schema is still enforced where the image boots, on every
+# This stage holds none of the settings a stack hands the server, so the startup gate would reject
+# every variable and the build would die on the first module that reads config. The schema is still enforced where the image boots, on every
 # deploy and every local stack.
 ENV SKIP_ENV_VALIDATION=true
 
@@ -79,13 +72,17 @@ ENV HOSTNAME="0.0.0.0"
 RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --no-log-init --uid 1001 --gid nodejs --no-create-home --shell /usr/sbin/nologin nextjs
 
-# The prerender cache is written at run time, so .next must belong to the runtime user.
-RUN mkdir .next && chown nextjs:nodejs .next
-
-# public stays root-owned, so the running app cannot write to it.
+# Root-owned, so the running server cannot rewrite the code it serves.
 COPY --from=builder /app/public ./public
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+
+# The two folders Next's server writes at run time, the runtime user's alone: a revalidated page goes
+# to `.next/server/route-cache` (Next's `cacheHandler` reference: "promotes the complete response to
+# `server/route-cache`"), a cached fetch to `.next/cache/fetch-cache`. Either folder unwritable, each
+# revalidation fails to save and the stale copy keeps serving.
+RUN mkdir -p .next/cache .next/server/route-cache && \
+    chown -R nextjs:nodejs .next/cache .next/server/route-cache
 
 USER nextjs
 EXPOSE 3000
@@ -97,4 +94,5 @@ EXPOSE 3000
 ARG APP_VERSION
 ENV APP_VERSION=$APP_VERSION
 
-CMD ["tini", "--", "node", "server.js"]
+# No init of its own: Compose's `init: true` runs Docker's in front of it.
+CMD ["node", "server.js"]

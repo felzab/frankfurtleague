@@ -368,7 +368,8 @@ def local(model: dict[str, Any], name: str) -> list[Finding]:
 def edge_mounts(model: dict[str, Any], name: str, project: Path, checkout: Path) -> tuple[list[tuple[str, str]], list[Finding]]:
     """The edge's `nginx/` mounts as (checkout path, container path), and a finding for each file mount.
 
-    A file mount keeps the inode a pull replaces, so a reload re-reads the old file.
+    A file mount keeps the inode a pull replaces, so a configuration test or a reload in the running container reads the
+    old file.
     """
     edge = services(model, name).get(EDGE_SERVICE)
     # A rendered model without the service, so a finding: what the stack serves is the change's.
@@ -393,7 +394,7 @@ def edge_mounts(model: dict[str, Any], name: str, project: Path, checkout: Path)
             findings.append(
                 Finding(
                     f"{name}: {EDGE_SERVICE} mounts {relative} at {volume.get('target')}, which is not a directory\n"
-                    f"{CONTINUATION}a file mount keeps the file a pull replaced, and a reload re-reads it",
+                    f"{CONTINUATION}a file mount keeps the file a pull replaced, which a configuration test or a reload then reads",
                 )
             )
     if not pairs:
@@ -464,7 +465,7 @@ DEPLOYMENT_NAMES: Final = {"production": "production", "local": "local"}
 
 
 def deployment_name(model: dict[str, Any], name: str, stack: str) -> list[Finding]:
-    """The frontend's `APP_ENV` is the stack's own, written in the compose file above the package's environment file."""
+    """The frontend's `APP_ENV` is the stack's own."""
     environment = (services(model, name).get("frontend") or {}).get("environment") or {}
     if not isinstance(environment, dict):
         raise NotRendered(f"{name}: frontend has an environment Compose did not render as a mapping, so this is not its rendered model")
@@ -479,36 +480,23 @@ def deployment_name(model: dict[str, Any], name: str, stack: str) -> list[Findin
     ]
 
 
-ENV_FILES: Final = {"frontend": "fl_frontend/.env", "backend": "fl_backend/.env"}
-# The prefix of the name each of the gate's stand-in environment files carries, a name of its own
-# valued with its path.
-STAND_IN_READ: Final = "FL_STAND_IN_READ_"
+# The services running our own images, which carry no init: Compose's `init: true` puts Docker's in front of each
+# server.
+INIT_SERVICES: Final = ("frontend", "backend")
 
 
-def env_files(model: dict[str, Any], name: str) -> list[Finding]:
-    """Each service reads its package's file and no other.
-
-    A second file hands the container settings nobody reading the package's own file sees, and the
-    other package's file hands it that package's settings.
-    """
-    findings: list[Finding] = []
+def init_process(model: dict[str, Any], name: str) -> list[Finding]:
+    """Each of `INIT_SERVICES` runs under Docker's init, the one thing that would notice the key going."""
     declared = services(model, name)
-    for service, expected in ENV_FILES.items():
-        # Never the rendered `env_file`: Compose 2.38's `config` drops it even under
-        # `--no-env-resolution`, and later releases keep it unresolved, so only what the stand-ins
-        # resolved to reads the same on both.
-        environment = (declared.get(service) or {}).get("environment") or {}
-        if not isinstance(environment, dict):
-            raise NotRendered(f"{name}: {service} has an environment Compose did not render as a mapping, so this is not its rendered model")
-        read = sorted(str(value) for key, value in environment.items() if key.startswith(STAND_IN_READ))
-        if read != [expected]:
-            findings.append(
-                Finding(
-                    f"{name}: {service} reads the environment files {read}, not {expected} alone\n"
-                    f"{CONTINUATION}a service's settings are its own package's file and nothing beside it",
-                )
-            )
-    return findings
+    return [
+        Finding(
+            f"{name}: {service} runs without init: true\n"
+            f"{CONTINUATION}its image carries no init, so its server is PID 1, which drops every signal it set no handler for"
+            " and reaps no orphan",
+        )
+        for service in INIT_SERVICES
+        if (declared.get(service) or {}).get("init") is not True
+    ]
 
 
 @dataclass(frozen=True)
@@ -552,8 +540,8 @@ def edge(stack: Stack) -> list[Finding]:
 RULES: Final[tuple[Callable[[Stack], list[Finding]], ...]] = (
     exposure,
     edge,
-    lambda stack: env_files(stack.model, stack.name),
     lambda stack: deployment_name(stack.model, stack.name, stack.name),
+    lambda stack: init_process(stack.model, stack.name),
     lambda stack: networks(stack.model, stack.name),
     lambda stack: privileges(stack.model, stack.name),
     lambda stack: secret_holders(stack.model, stack.name, stack.project, stack.name),
@@ -592,8 +580,8 @@ def main() -> int:
         print(f"      production publishes nothing and runs {len(PRODUCTION_SERVICES)} services; both local stacks bind loopback alone")
         print(f"      both edges mount {EDGE_CONFIG_ROOT}/ by directory")
         print(f"      either edge trusts the {CONNECTOR_SERVICE} address alone")
-        print("      each application service reads its package's environment file alone")
         print("      each stack's frontend runs under that stack's own deployment name")
+        print(f"      {' and '.join(INIT_SERVICES)} run under Docker's init in both stacks")
         print(f"      the connector shares a network with {EDGE_SERVICE} alone, and the application pair with {EDGE_SERVICE} alone")
         print(f"      every service drops every capability and gains no privilege, {EDGE_SERVICE} adding back its master's three")
         print("      each secret is held by the services SECRET_HOLDERS names alone, read from its own file, in both stacks")

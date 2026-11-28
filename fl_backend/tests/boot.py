@@ -53,8 +53,7 @@ def image_command() -> list[str]:
 def boot_command() -> list[str]:
     """The image's command from its server on, run by this interpreter on a loopback port the system picks.
 
-    `tini` routes signals as a container's first process, which a process started here is not. The working directory is
-    the case's own, so the package is found from its folder.
+    The working directory is the case's own, so the package is found from its folder.
     """
 
     command = image_command()
