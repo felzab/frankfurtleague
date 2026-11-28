@@ -47,15 +47,15 @@ stand in [section 11](#11-open-and-owed-a-decision). Other documents link sectio
   team or enforce a ban without knowing who plays, who referees and whom a school put forward. What
   is collected is that and no more, and every record has the end
   [section 6](#6-retention-is-bounded-where-a-bound-was-chosen) names.
-- **The interest is weighed against most participants being 16 or 17.** Of a pupil, only the
-  nameless slot is published on this basis, in a squad, a line-up or beside a goal or card. It
-  carries no name, no number, no position and no record id linking the pupil's seasons. A line-up's
-  slot says whether it starts, a goal's its minute, its side and whether it was an own goal, and a
-  card's its minute, its side and its colour ([section 4](#4-what-is-published-and-on-what-basis)).
-  It is weighed as personal data, since teammates and classmates can very probably tell whose it is,
-  and the notice says it stands whatever the name's consent. No birthdate reaches a public read, and
-  anyone may object under Art. 21 or be erased by a mail. The notice tells each person what is kept
-  and for how long.
+- **The interest is weighed against a small minority of participants being 16 or 17.** Of a pupil,
+  only the nameless slot is published on this basis, in a squad, a line-up or beside a goal or card.
+  It carries no name, no number, no position and no record id linking the pupil's seasons. A
+  line-up's slot says whether it starts, a goal's its minute, its side and whether it was an own
+  goal, and a card's its minute, its side and its colour
+  ([section 4](#4-what-is-published-and-on-what-basis)). It is weighed as personal data, since
+  teammates and classmates can very probably tell whose it is, and the notice says it stands
+  whatever the name's consent. No birthdate reaches a public read, and anyone may object under Art.
+  21 or be erased by a mail. The notice tells each person what is kept and for how long.
 - **Contract, Art. 6(1)(b), is the basis refused**: a minor may not be able to conclude alone the
   agreement it would rest on.
 - **Every participant answers for themselves, and nobody consents on anybody else's behalf.** A
