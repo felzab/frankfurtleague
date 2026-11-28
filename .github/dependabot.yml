@@ -50,9 +50,9 @@ updates:
 
   # --- Frontend (pnpm) ------------------------------------------------------------------------
 
-  # `packageManager`, which pins pnpm itself, and `engines.pnpm`, its floor, are deliberately
-  # unmanaged: bumping the package manager is a decision, not a routine update, and the frontend
-  # image's `ARG PNPM_VERSION` moves with the pin.
+  # `packageManager`, which pins pnpm itself, is deliberately unmanaged: bumping the package manager
+  # is a decision, not a routine update, and the frontend image's `ARG PNPM_VERSION` moves with the
+  # pin.
   #
   # A package `patchedDependencies` keys to its version cannot move here: pnpm refuses the update
   # with ERR_PNPM_UNUSED_PATCH, which Dependabot reports in its log under Insights -> Dependency
