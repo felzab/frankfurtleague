@@ -225,8 +225,12 @@ def went_back(calls: list[str]) -> bool:
 
 
 def restarted_nginx(calls: list[str]) -> bool:
-    """Whether nginx was restarted on this checkout's `nginx/`, which going back leaves as pulled and loaded."""
-    return any(call.startswith("compose up ") and f" nginx TAG={NEW}" in call for call in calls)
+    """Whether nginx was restarted on this checkout's `nginx/`, which going back leaves as pulled and loaded.
+
+    Recreated, since Compose recreates only a service whose definition or image moved, and a mounted directory's
+    content is neither: without `--force-recreate` nginx would keep the configuration it had.
+    """
+    return any(call.startswith("compose up ") and "--force-recreate" in call and f" nginx TAG={NEW}" in call for call in calls)
 
 
 @pytest.mark.parametrize(
