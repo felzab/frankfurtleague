@@ -602,10 +602,9 @@ the host's, which rests on its signed agreement.
     read 2026-11-28).
   - Where: not committed; GitHub stores and processes personal data "in a variety of locations", and
     its privacy statement says it complies with the Data Privacy Framework and otherwise relies on
-    the standard clauses (read 2026-11-28). Microsoft lists GitHub among the entities keeping their
-    own Framework certification
-    (<https://www.microsoft.com/en-us/privacy/microsoft-data-privacy-framework-covered-entities>,
-    last updated September 2026, read 2026-11-28); the Framework's own list was not read.
+    the standard clauses (read 2026-11-28). GitHub, San Francisco, is active on the Framework list
+    under the EU-U.S. Framework, the Swiss-U.S. Framework and the UK Extension, each for non-HR data
+    (<https://www.dataprivacyframework.gov/list>, read 2026-11-28).
 
 Beside the list:
 
