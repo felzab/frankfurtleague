@@ -50,10 +50,6 @@ class EnvironmentValidationError(Exception):
     """
 
 
-# The issue pydantic raises for a name the dotenv file holds and the class does not declare.
-UNDECLARED: Final = "extra_forbidden"
-
-
 # Parsed rather than imported by the check holding the compose files to these fields: a file named by
 # any shape but a string or a module constant refuses there.
 class _SecretFields(BaseModel):
@@ -85,7 +81,7 @@ SECRET_FILES: Final = tuple(str(field.validation_alias or name) for name, field 
 
 
 class BackendConfig(BaseSettings, _SecretFields):
-    """The settings: each credential from its own file, every other value from the environment or the package's dotenv file.
+    """The settings: each credential from its own file, every other value from the environment.
 
     Built without `_secrets_dir`, it opens no secret file: `get_config` hands it the directory `SECRETS_DIR` names.
     """
@@ -99,21 +95,13 @@ class BackendConfig(BaseSettings, _SecretFields):
     app_version: str | None = Field(default=None, min_length=1, description="The image's version")
 
     model_config = SettingsConfigDict(
-        # A `.env` in the directory a run starts in. A container has none: compose hands it every
-        # setting as a variable.
-        env_file=".env",
-        env_file_encoding="utf-8",
-        # `forbid`, because a class that drops a key cannot tell a typo from an omission, and the shipped
-        # default serves production. Only the dotenv source hands this class an undeclared name, and it
-        # drops one carrying no value.
-        extra="forbid",
         # An empty variable reads as unset: an image built without an argument carries its `ENV` as the
         # empty string, which Docker cannot leave unset. A secret file is judged as written either way.
         env_ignore_empty=True,
     )
 
     # Declared, or a type checker reads the fields as the constructor's arguments and demands the
-    # required ones, which the sources supply; `_secrets_dir` and `_env_file` are the library's own.
+    # required ones, which the sources supply; `_secrets_dir` is the library's own.
     def __init__(self, **values: Any) -> None:
         super().__init__(**values)
 
@@ -128,29 +116,26 @@ class BackendConfig(BaseSettings, _SecretFields):
     ) -> tuple[PydanticBaseSettingsSource, ...]:
         # The secret files above the environment, "the order of the returned callables decides the
         # priority of inputs" (https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/):
-        # the default ranks a variable above its file, so one left behind would win in silence.
-        return init_settings, file_secret_settings, env_settings, dotenv_settings
+        # the default ranks a variable above its file, so one left behind would win in silence. No
+        # dotenv source: every stack hands a setting as a variable, so a `.env` would be read by nothing
+        # but a run that should not see one.
+        return init_settings, file_secret_settings, env_settings
 
 
 def _refusal(issues: list[ErrorDetails], *, files: set[str]) -> EnvironmentValidationError:
-    """Each failing variable upper-cased as the environment spells it, a count of the undeclared, and each failing file by name.
+    """Each failing variable upper-cased as the environment spells it, and each failing file by name.
 
     A failing credential is named by its file. An issue's own message and its `input_value` each quote
-    what was rejected, so neither is read. An undeclared name is the file's own text, which a pasted
-    key's line keeping the dotenv shape would be, so it is counted and nothing names it. The first
-    sentence is the frontend gate's too, so an operator reading either service's refusal reads one
-    wording.
+    what was rejected, so neither is read. The first sentence is the frontend gate's too, so an
+    operator reading either service's refusal reads one wording.
     """
     # `<unknown>` mirrors the frontend gate's answer for a locationless issue.
-    failing = {str(issue["loc"][0]) if issue["loc"] else "<unknown>" for issue in issues if issue["type"] != UNDECLARED}
+    failing = {str(issue["loc"][0]) if issue["loc"] else "<unknown>" for issue in issues}
     read_from_files = failing & set(SECRET_FILES)
     variables = sorted(failing - read_from_files)
     files = files | read_from_files
-    undeclared = sum(issue["type"] == UNDECLARED for issue in issues)
 
     sentences = [f"Invalid environment variables: {', '.join(name.upper() for name in variables)}"] if variables else []
-    if undeclared:
-        sentences.append(f"Undeclared environment variables: {undeclared}")
     if files:
         sentences.append(f"Invalid secret files: {', '.join(sorted(files))}")
     return EnvironmentValidationError("; ".join(sentences))
@@ -201,9 +186,8 @@ def get_config() -> BackendConfig:
     except ValidationError as error:
         # Every present value judged, and every missing file named whatever stood in for it.
         raise _refusal(error.errors(), files=_absent(directory)) from None
-    except (SettingsError, Warning, OSError, ValueError) as failure:
-        # Below `ValidationError`'s arm, which is a `ValueError` too, as `SettingsError` is: the dotenv read's
-        # `UnicodeDecodeError` reaches this arm unwrapped.
+    except (SettingsError, Warning, OSError) as failure:
+        # Each source wraps what a field's read raised, a decode error among them, in `SettingsError`.
         raise _unreadable(failure, directory) from None
     if absent := _absent(directory):
         raise _refusal([], files=absent) from None
