@@ -116,13 +116,31 @@ describe("POST /api/csp-report", () => {
     });
   });
 
-  // A shape the browsers changed would otherwise read as a week with no violation.
-  it("writes a warning naming the shape alone for a body it cannot read", async () => {
-    const { status, lines } = await posted("application/reports+json", JSON.stringify({ report: "hidden" }));
+  // The older spelling names the directive with its source list, and an address that is not http(s) keeps its scheme
+  // alone, as a `data:` one carries the image itself.
+  it("writes the directive's name and a scheme alone for an older legacy report", async () => {
+    const report = {
+      "csp-report": {
+        "document-uri": "http://localhost/spiele",
+        "blocked-uri": "data:image/png;base64,AAAA",
+        "violated-directive": "img-src 'self'",
+      },
+    };
+
+    const { lines } = await posted("application/csp-report", JSON.stringify(report));
+
+    expect(lines).toStrictEqual([{ ...IMAGE_LINE, blocked: "data", count: 1 }]);
+  });
+
+  // A shape the browsers changed would otherwise read as a week with no violation, and a body that throws would be
+  // answered 500, which has the browser send it again.
+  it.each([
+    { body: JSON.stringify({ report: "hidden" }), shape: "object" },
+    { body: "not json", shape: "not-json" },
+  ])("writes a warning naming the shape $shape alone for a body it cannot read", async ({ body, shape }) => {
+    const { status, lines } = await posted("application/reports+json", body);
 
     expect(status).toBe(204);
-    expect(lines).toStrictEqual([
-      { level: "WARNING", service: "fl_frontend", trace_id: TRACE, message: "csp.report_unreadable", shape: "object" },
-    ]);
+    expect(lines).toStrictEqual([{ level: "WARNING", service: "fl_frontend", trace_id: TRACE, message: "csp.report_unreadable", shape }]);
   });
 });
