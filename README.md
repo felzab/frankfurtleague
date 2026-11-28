@@ -23,88 +23,60 @@ celebrations (_Abibälle_): its takings from tickets and sales on site are split
 the match, usually half each. The league is run by Frankfurt League e. V., an association of pupils
 and volunteers.
 
-This repository is the league's website: the public pages, and the tools the season is organised
-with. The site is in German; the code and its documentation are in English.
+This repository holds the league's website: its public pages and the tools the league runs its
+seasons with. The site is in German; the code and its documentation are in English.
 
-## What it does
+## What the site does
 
-Anyone can follow the season: the fixtures and results (_Spielplan_), each group's table
-(_Tabelle_), computed from the results, the knockout bracket (_K.-o.-Runde_), every team and its
-squad, and a search over the season's matches (_Spielsuche_).
+| Who                    | What they do on the site                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| **Visitors**           | Fixtures and results, group tables, the knockout bracket, teams and squads, and a match search |
+| **Schools**            | Apply to play a season                                                                         |
+| **Contact people**     | Keep their team's squad list, and accept or decline the pupils who registered                  |
+| **Pupils**             | Register through their team's link, and choose what is published about them                    |
+| **Referees**           | Confirm the details the league holds for them                                                  |
+| **Everyone signed in** | Manage their details, sign-ins and consents, or delete their account                           |
+| **Administrators**     | Run the season, its draw and results, and the clubs, referees, venues, applications and access |
 
-The site also supports the season's organisation:
+## Built with
 
-| Who                    | What the site lets them do                                                                            |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Schools**            | Apply to play a season (_Bewerbung_), each contact person confirming by email                         |
-| **Contact people**     | Keep their team's squad list (_Kader_), and accept or decline the pupils who registered               |
-| **Pupils**             | Register through their team's link (_Einladung_), and choose what is published about them             |
-| **Referees**           | Confirm the details the league entered for them                                                       |
-| **Everyone signed in** | Manage their address, sign-ins and consents on their account's pages (_Konto_), or delete the account |
-| **Administrators**     | Run the season, its draw and results, clubs, referees, venues, applications and access                |
+| Part         | Technology                                               |
+| ------------ | -------------------------------------------------------- |
+| **Frontend** | Next.js, TypeScript, React Aria Components, Tailwind CSS |
+| **Backend**  | FastAPI, Pydantic, MongoDB                               |
+| **Sign-in**  | Better Auth                                              |
+| **Hosting**  | Docker Compose behind nginx on one server                |
 
-A pupil's name appears on the public squad list only with their consent, and the surname only as an
-initial. Unconfirmed applications and registrations expire, and a pupil's data is deleted once no
-season the league keeps needs it. [`docs/datenschutz.md`](docs/datenschutz.md) has each decision and
-the code behind it.
-
-## How it is built
-
-| Layer        | What                                                                                           |
-| ------------ | ---------------------------------------------------------------------------------------------- |
-| **Frontend** | Next.js (App Router, React Server Components), TypeScript, React Aria, Tailwind CSS, Zod       |
-| **Backend**  | FastAPI, Pydantic, PyMongo's async client                                                      |
-| **Data**     | MongoDB: the league's database behind FastAPI, and a separate sign-in database                 |
-| **Sign-in**  | Better Auth, with passkeys or emailed codes; administrators need a passkey                     |
-| **Hosting**  | Docker Compose behind nginx on a single server; CI builds the images and the server pulls them |
-
-Browsers never call the FastAPI backend: Next.js makes every read of league data on the server,
-which is why caching lives in the frontend and the backend keeps no user sessions.
-[`docs/frontend/overview.md`](docs/frontend/overview.md) explains how the two fit together.
-
-## How changes land
-
-Every change reaches `main` through a pull request. `./scripts/gate/verify.sh` runs every check,
-from formatting to the database tests and both Docker images, and CI runs the same checks on every
-pull request and every push to `main`;
+Every change reaches `main` through a pull request. `./scripts/gate/verify.sh` runs every check but
+the end-to-end journeys, from formatting to the database tests and both Docker images, and CI runs
+the same checks and the journeys on every pull request and every push to `main`;
 [`docs/ops/spec.md`](docs/ops/spec.md#16-the-verification-gate) lists them.
-
-## Documentation
-
-Start with [`docs/README.md`](docs/README.md). The domain vocabulary is German (`Spiel`, `Spieltag`,
-`Saison`, `Kader`), and [the glossary](docs/glossary.md) explains each term. Some choices that look
-like mistakes are deliberate: each is listed in [`docs/decisions.md`](docs/decisions.md).
-
-```text
-fl_frontend/     Next.js app: routes under src/app/, feature slices under src/features/
-fl_backend/      FastAPI app: one package per slice under app/api/
-nginx/           reverse proxy configuration, local and production
-scripts/         the checks, and the deploy and operations scripts
-docs/            the documentation
-.github/         CI workflows and the issue forms
-.claude/         instructions and rules for the AI coding agents
-```
 
 ## Who builds it
 
-Frankfurtleague, the software in this repository, is designed, developed and maintained by one
-person: me, [@felzab](https://github.com/felzab). I'm also a member of Frankfurt League e. V. I work
-with AI coding agents, using Anthropic's [Claude Code](https://claude.com/product/claude-code): they
-write and audit much of the code under my direction, and I decide what gets built, review the work
-and merge every change.
+I'm [@felzab](https://github.com/felzab), a member of Frankfurt League e. V., and this software is
+my own project. I work closely with AI: Anthropic's
+[Claude Code](https://claude.com/product/claude-code) writes code under my direction, and I design
+the site, decide what gets built, review the work and merge every change. The agents' working rules
+are in [`.claude/`](.claude).
+
+## Documentation
+
+Start with [`docs/README.md`](docs/README.md), which says where each answer lives. The league's
+vocabulary in the code is German (`Spiel`, `Spieltag`, `Saison`, `Kader`), and
+[the glossary](docs/glossary.md) explains each term.
 
 ## Feedback
 
 Found a bug, or have an idea for the site? I'd be glad to hear about it through the
 [issue forms](https://github.com/felzab/frankfurtleague/issues/new/choose). I work on this alongside
-other things, so a reply can take a few days. I'm not looking for pull requests for now. Questions
-about the league itself are best sent through
-[the contact page](https://frankfurtleague.de/contact).
+other things, so a reply can take a few days, and I'm not taking pull requests for now. Questions
+about the league itself go to [the contact page](https://frankfurtleague.de/contact).
 
 ## Security
 
-Please don't report a suspected vulnerability in a public issue. [`SECURITY.md`](SECURITY.md) names
-the address to report it to and what to include.
+Please don't report a suspected vulnerability in a public issue. [`SECURITY.md`](SECURITY.md) says
+how to report one privately.
 
 ## License
 
@@ -114,4 +86,4 @@ to others as a hosted or managed service. [`LICENSE`](LICENSE) has the full term
 
 The league's name and logo belong to Frankfurt League e. V. and, like the league's data, are not
 licensed at all ([`NOTICE`](NOTICE) lists them). To ask about using any of it, get in touch through
-[frankfurtleague.de/contact](https://frankfurtleague.de/contact).
+[the contact page](https://frankfurtleague.de/contact).
