@@ -1,11 +1,9 @@
 allowBuilds:
-  # Refused: testcontainers reaches its container engine over the local socket, never SSH, so ssh2's
-  # optional native binding and the cpu-features probe it builds with serve nothing, and protobufjs's
-  # script only prints a version notice.
+  # Refused: testcontainers reaches its engine over the local socket, never SSH, so ssh2's native
+  # binding and cpu-features serve nothing, and protobufjs's script only prints a version notice.
   cpu-features: false
-  # Orval's, which bundles the transport only to read its parameters. Its binary comes from the
-  # `@esbuild/*` package the lockfile pins; its script only checks for it and, finding none, installs
-  # one through npm, past the lockfile and this file's policies. Refused, a missing binary fails loudly.
+  # Its binary is the `@esbuild/*` package the lockfile pins. Its script installs a missing one
+  # through npm, past the lockfile and this file's policies; refused, a missing binary fails loudly.
   esbuild: false
   protobufjs: false
   # Its native code comes from the prebuilt @img packages the lockfile pins; pnpm lists it only for
@@ -25,39 +23,37 @@ trustPolicyExclude:
 # Not the default `install`, under which a `pnpm run` over a drifted manifest rewrites pnpm-lock.yaml,
 # so a check writes the tree and races the gate's lockfile step. `pnpm install` is the one writer.
 verifyDepsBeforeRun: error
-# The scripts quote in the POSIX form, as `--project='!db*'`, which Windows' cmd.exe, pnpm's default
-# shell there, hands on with the quotes still in it. `node --run` bypasses this and runs them in that
-# shell: use `pnpm run`.
+# The scripts quote in the POSIX form, as `--project='!db*'`, which cmd.exe, pnpm's default shell on
+# Windows, passes on quotes and all; `node --run` ignores this setting and runs them there.
 shellEmulator: true
-# An out-of-range peer fails a resolving `pnpm install`: a package uses the app's copy of its peers,
-# which an upgrade raising a range would outgrow unseen. `pnpm add` and `pnpm update` only warn, so
-# the gate checks every peer's range on its own and refuses theirs.
+# An out-of-range peer fails a resolving `pnpm install`, since a package runs on the app's copy of
+# its peers; `pnpm add` and `pnpm update` only warn, so the gate checks every peer's range itself.
 strictPeerDependencies: true
-# A release younger than a day is refused, the day Dependabot's cooldown waits. Strict because pnpm's
-# own default of the same age installs a younger release asked for by hand and
-# writes it into `minimumReleaseAgeExclude` here.
+# A release younger than Dependabot's one-day cooldown is refused. Strict, since pnpm's default
+# installs a younger release asked for by hand and writes it into `minimumReleaseAgeExclude` here.
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
-# Each entry is keyed to one exact version, because pnpm fails an install when a patch applies to
-# nothing (`allowUnusedPatches` stays at its default, false): a bump stops here and someone reads the
-# patch. The comment above an entry names its upstream issue and what removes it.
+# Each key names one exact version, since pnpm fails an install on a patch that applies to nothing:
+# a bump stops here and someone reads the patch. The comment above an entry names its upstream issue
+# and what removes it.
 patchedDependencies:
   # https://github.com/vercel/next.js/issues/88986 -- a link to the fragment the address already
-  # holds counts as a refresh of the page and never scrolls. Under the patch a person's navigation
-  # to a fragment scrolls to it every time, as HTML's does, while a refresh or a server action on
-  # that address leaves the page where it is.
-  # https://github.com/vercel/next.js/issues/101168 -- a page loaded with a fragment keeps it in its
-  # route cache entry, so its next fragment link doubles it (`#a#b`); the patch stores the entry
-  # without one, as vercel/next.js#96737 proposes. A release fixing an issue removes its hunks. The
-  # browser's bundle takes `dist/client/`, so `dist/esm/` stays as it ships, and so do the server
-  # runtimes under `dist/compiled/next-server/`, which carry a copy of their own and run no client
-  # navigation: read which copy a bumped release's build takes before moving the key.
+  # holds never scrolls; patched, it scrolls as HTML's does, while a refresh or a server action
+  # leaves the page where it is.
+  # https://github.com/vercel/next.js/issues/101168 -- a page loaded with a fragment doubles it on
+  # its next fragment link (`#a#b`); patched, its route cache entry stores none, as
+  # vercel/next.js#96737 proposes. A release fixing an issue removes its hunks.
+  # Only `dist/client/`, the copy the browser's bundle takes, is patched; the server runtimes carry
+  # their own and run no client navigation. Read which copy a bumped release's build takes before
+  # moving the key.
+  # A security release of Next moves without this patch; the entry and its file go, and come back
+  # re-read and re-keyed.
   next@16.4.6: patches/next@16.4.6.patch
   # https://github.com/adobe/react-spectrum/issues/10937 -- an enter frame at the viewport's edge
-  # reports ratio 0 while intersecting, and a sheet resting below ratio 1 hears nothing more, so it
-  # never counts as entered. A release that no longer reads `intersectionRatio > 0` there removes
-  # this. A sheet as tall as the viewport would never finish its exit under this patch, since it
-  # rests edge-adjacent at scroll 0; `fl_frontend/src/kit/Sheet.tsx` stops every sheet at 92%. Read
-  # the next release before moving the key: `skipOffscreenTravel` (adobe/react-spectrum#10815) jumps
-  # onto that frame, which may make the defect more frequent.
+  # reports ratio 0 while intersecting, so a sheet resting below ratio 1 never counts as entered.
+  # A release no longer reading `intersectionRatio > 0` there removes this. Patched, a sheet as
+  # tall as the viewport never finishes its exit, so the kit's sheet stops at 92%. Before moving
+  # the key, read whether `skipOffscreenTravel` (adobe/react-spectrum#10815), which jumps onto that
+  # frame, makes the defect more frequent.
+  # Never dropped: without it the sheet does not open.
   react-aria-components@1.22.1: patches/react-aria-components@1.22.1.patch
