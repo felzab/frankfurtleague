@@ -716,21 +716,21 @@ the notice states, no erasure reaching it
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)); every mail they sent the
 league is deleted on request from the league's mailbox and from the board member's mailbox it was
 passed on to, while Google keeps it restorable for its own period and a private provider's backups
-stay beyond reach, and every message they sent the league on Instagram or Threads is deleted from
-the league's account there, while Meta keeps what it keeps as a controller of its own; and an
-erasure is keyed on an email address, so it clears every record that address holds, in every season
-and every collection. **The erasure takes the address typed, and reaches a record only where that
-record's address folds to the same spelling** once its capitals are lowered
-(`fl_backend/app/shared/folding.py :: sign_in_identifier`). **Erase only for the address the request
-came from**, as a withdrawal is entered: a mail from another address than the one the records hold,
-or written for somebody else, is answered by asking the person to write from the address their
-record holds, or to delete their data on Konto after signing in with it, and nobody erases for
-another person. **Read the counts before the final press**: „Löschen“ on `/admin/erasures` asks over
-a count of each kind of record the address holds, the account and its passkeys among them, and names
-nobody (`fl_frontend/src/app/admin/(list)/erasures/erasureActs.ts :: readErasureCounts`);
-„Eingeteilte Spiele“ above zero is the fixtures that need a new referee afterwards, and a note in
-the dialog that the account may stand means pressing „Löschen“ again, which deletes an account left
-standing.
+stay beyond reach, and every message they sent the league on Instagram or Threads, from the account
+they name, is deleted from the league's account there, while Meta keeps what it keeps as a
+controller of its own; and an erasure is keyed on an email address, so it clears every record that
+address holds, in every season and every collection. **The erasure takes the address typed, and
+reaches a record only where that record's address folds to the same spelling** once its capitals are
+lowered (`fl_backend/app/shared/folding.py :: sign_in_identifier`). **Erase only for the address the
+request came from**, as a withdrawal is entered: a mail from another address than the one the
+records hold, or written for somebody else, is answered by asking the person to write from the
+address their record holds, or to delete their data on Konto after signing in with it, and nobody
+erases for another person. **Read the counts before the final press**: „Löschen“ on
+`/admin/erasures` asks over a count of each kind of record the address holds, the account and its
+passkeys among them, and names nobody
+(`fl_frontend/src/app/admin/(list)/erasures/erasureActs.ts :: readErasureCounts`); „Eingeteilte
+Spiele“ above zero is the fixtures that need a new referee afterwards, and a note in the dialog that
+the account may stand means pressing „Löschen“ again, which deletes an account left standing.
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the
@@ -1654,7 +1654,7 @@ the day into its row. Where a figure has changed, correct the notice
 the next one is activated, so the last season's records stay until someone removes them. When the
 league ends, take these steps in order. Each account holds what
 [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) says reaches it, and each of
-that section's nine entries has its step, GitHub's being steps 2 and 5.
+that section's entries has its step.
 
 1. **Delete the database with its snapshots, then these accounts**: Hetzner's, with the server;
    Atlas's, with the cluster; the mail provider's, at Resend; Cloudflare's; and the league's
@@ -1670,9 +1670,9 @@ that section's nine entries has its step, GitHub's being steps 2 and 5.
    to whoever keeps the association's records, then delete the Workspace.** The Workspace goes after
    the accounts of step 1, since any of them may confirm its deletion or recover its sign-in through
    a league address.
-4. **Ask each organiser to delete the league's WhatsApp chats and the league's mail forwarded to
-   their private mailbox**, which no account's deletion reaches. With the Workspace gone, nothing
-   more is forwarded.
+4. **Ask each organiser to delete the league's WhatsApp chats and the league's mail in their private
+   mailbox**, which no account's deletion reaches. With the Workspace gone, nothing more is
+   forwarded.
 5. **Delete the public repository at GitHub last**, since it holds this runbook. A fork of it keeps
    the public history all the same
    (<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
