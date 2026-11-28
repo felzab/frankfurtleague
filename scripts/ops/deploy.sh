@@ -13,8 +13,9 @@
 # Exit 0 deployed; 1 failed, and the last line says whether the stack went back: once the start has
 # begun, every failure, of the start, of the reads after it and of nginx's test and restart, goes
 # back to the build before, and a pin that could not be renamed into place after the restart leaves
-# the new build live, the last line naming the hand step; 2 refused, a wrong argument, a machine that is
-# not Linux, or Docker or its Compose plugin not answering, with the stack unchanged; 130
+# the new build live, the last line naming the hand step; 2 refused, a wrong argument, a machine
+# that is not Linux, Docker or its Compose plugin not answering, or journald's age limit or
+# forwarding set otherwise than docs/ops/runbooks.md section 7, with the stack unchanged; 130
 # interrupted, the stack as far as compose took it; 3 or more a step before the start that crashed,
 # a HEAD git could not name, a failed pull or a pin it could not write, each leaving the stack
 # unchanged and its sentence saying so. The last build judged healthy is pinned as TAG= in the .env
@@ -56,6 +57,36 @@ fi
 require_platform linux
 require_docker
 require_compose
+
+# The privacy notice gives the server's log lines nine days, which rest on journald's settings on this
+# host, docs/ops/runbooks.md section 7's drop-ins. Each value is the last assignment of its key in the
+# merged configuration, as journald reads its drop-ins in file-name order after the main file. A read
+# that fails refuses nothing: a check that cannot read must not stop every deploy, a security
+# release's among them.
+JOURNAL_SETTINGS=(MaxRetentionSec=204h MaxFileSec=12h ForwardToSyslog=no)
+step "The journal's age limit"
+if quietly systemd-analyze --no-pager cat-config systemd/journald.conf; then
+  declare -A journal=()
+  while IFS= read -r line; do
+    if [[ "$line" =~ ^[[:space:]]*([A-Za-z]+)[[:space:]]*=[[:space:]]*(.*[^[:space:]])?[[:space:]]*$ ]]; then
+      journal[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"
+    fi
+  done <<<"$QUIETLY_OUTPUT"
+  differing=""
+  for setting in "${JOURNAL_SETTINGS[@]}"; do
+    key="${setting%%=*}"
+    if [[ "${journal[$key]-}" != "${setting#*=}" ]]; then
+      differing+="
+${key} is ${journal[$key]:-not set}, where docs/ops/runbooks.md section 7 sets ${setting#*=}."
+    fi
+  done
+  [[ -z "$differing" ]] || refuse "journald on this host does not keep the settings the privacy notice's nine days of server logs rest on:${differing}
+Install that section's drop-ins, restart journald, then deploy again. The stack has not changed."
+  ok "MaxRetentionSec, MaxFileSec and ForwardToSyslog are as docs/ops/runbooks.md section 7 sets them"
+else
+  warn "systemd-analyze could not read journald's configuration, its own account above, so the journal's
+age limit was not checked against docs/ops/runbooks.md section 7. The deploy goes on."
+fi
 
 # The last build judged healthy, which only this script writes. A first run finds none and rolls
 # nothing back: the build it replaces is then the one from before this script, which never runs again.

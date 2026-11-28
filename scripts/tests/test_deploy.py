@@ -75,6 +75,20 @@ exit 0
 """
 
 UNAME: Final = "#!/usr/bin/env bash\nprintf '%s\\n' Linux\n"
+
+# journald's merged configuration as `systemd-analyze cat-config` prints it on the server: each file
+# under a comment naming it, the main file setting nothing and the drop-ins in file-name order.
+JOURNAL_MAIN: Final = "# /etc/systemd/journald.conf\n[Journal]\n#Storage=auto\n#MaxRetentionSec=0\n#MaxFileSec=1month\n#ForwardToSyslog=yes\n\n"
+JOURNAL_LEAGUE: Final = (
+    "# /etc/systemd/journald.conf.d/frankfurtleague.conf\n[Journal]\nStorage=persistent\nMaxFileSec=12h\nMaxRetentionSec=204h\n\n"
+)
+JOURNAL: Final = JOURNAL_MAIN + JOURNAL_LEAGUE + "# /etc/systemd/journald.conf.d/syslog.conf\n[Journal]\nForwardToSyslog=no\n"
+# The command's own answer where there is none, bash's for a name on no PATH.
+SYSTEMD_ANALYZE: Final = r"""#!/usr/bin/env bash
+d="$FL_DEPLOY_DIR"
+if [[ ! -f "$d/journal" ]]; then printf '%s\n' 'bash: systemd-analyze: command not found' >&2; exit 127; fi
+cat "$d/journal"
+"""
 FAILING_MV: Final = "#!/usr/bin/env bash\nprintf '%s\\n' 'mv: cannot move: Read-only file system' >&2\nexit 1\n"
 
 
@@ -102,10 +116,12 @@ def deploy(
     exec_fails: bool = False,
     unwritable_pin: bool = False,
     unrenamed_pin: bool = False,
+    journal: str | None = JOURNAL,
 ) -> tuple[int, str, str, list[str], str | None]:
     """One run deploying `NEW` over a stack whose `.env` pins `pin`, or with no `.env` for None.
 
-    `restarted` is `NEW`'s containers once nginx's restart has answered `restart`, where they move.
+    `restarted` is `NEW`'s containers once nginx's restart has answered `restart`, where they move,
+    and `journal` journald's merged configuration, None for a host with no `systemd-analyze`.
     Its exit code, stdout, stderr, the engine calls and the `.env` it left, None where there is none.
     """
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
@@ -118,8 +134,10 @@ def deploy(
     engine = new_root("fl-deploy-engine-")
     stubs = engine / "stubs"
     stubs.mkdir()
-    for name, text in (("docker", DOCKER), ("uname", UNAME)):
+    for name, text in (("docker", DOCKER), ("uname", UNAME), ("systemd-analyze", SYSTEMD_ANALYZE)):
         os.chmod(write_shell(stubs / name, text), 0o755)
+    if journal is not None:
+        (engine / "journal").write_bytes(journal.encode())
     # A rename the filesystem refuses, the pin's second file already written.
     if unrenamed_pin:
         os.chmod(write_shell(stubs / "mv", FAILING_MV), 0o755)
@@ -371,6 +389,43 @@ def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged():
     assert "Docker Compose did not answer" in err, err
     assert [call for call in calls if not call.startswith(("version ", "compose version "))] == [], calls
     assert pinned == f"TAG={PREVIOUS}\n", pinned
+
+
+@pytest.mark.parametrize(
+    ("journal", "said"),
+    [
+        # Ubuntu's own drop-in, which the league's second one overrides by its place in /etc.
+        pytest.param(
+            JOURNAL_MAIN + JOURNAL_LEAGUE + "# /usr/lib/systemd/journald.conf.d/syslog.conf\n[Journal]\nForwardToSyslog=yes\n",
+            "ForwardToSyslog is yes, where docs/ops/runbooks.md section 7 sets no.",
+            id="a-rebuilt-server-forwarding-to-syslog",
+        ),
+        # The first assignment of the key holds 204h, which a later file overrides.
+        pytest.param(
+            JOURNAL + "\n# /etc/systemd/journald.conf.d/zz-local.conf\n[Journal]\nMaxRetentionSec=1month\n",
+            "MaxRetentionSec is 1month, where docs/ops/runbooks.md section 7 sets 204h.",
+            id="a-later-drop-in-overriding-the-age",
+        ),
+    ],
+)
+def test_journald_set_otherwise_than_the_runbook_is_a_refusal_with_the_stack_unchanged(journal: str, said: str):
+    """The privacy notice's nine days of server logs rest on these settings, which nothing else on the host reads back."""
+    code, out, err, calls, pinned = deploy(journal=journal)
+
+    assert code == 2, out + err
+    assert said in err and "Install that section's drop-ins" in err, err
+    assert [call for call in calls if not call.startswith(("version ", "compose version "))] == [], calls
+    assert pinned == f"TAG={PREVIOUS}\n", pinned
+
+
+def test_a_journal_configuration_that_cannot_be_read_is_said_and_the_deploy_goes_on():
+    """A check that cannot read must not stop every deploy, a security release's among them."""
+    code, out, err, calls, pinned = deploy(journal=None)
+
+    assert code == 0, out + err
+    assert "systemd-analyze could not read journald's configuration" in err, err
+    assert f"{NEW} is live." in last_line(out), out
+    assert pinned == f"TAG={NEW}\n", pinned
 
 
 def test_a_head_git_cannot_name_is_a_crash_before_compose_is_asked():
