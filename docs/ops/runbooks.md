@@ -29,6 +29,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the two alerts that show it      |
 | [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                 |
 | [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                  |
+| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step  |
 
 ---
 
@@ -105,10 +106,7 @@ running. A site whose every page errors can pass. So once the run ends:
 application routes for `frankfurtleague.de` and `www.frankfurtleague.de` each have the service type
 HTTP and the URL `nginx:80` ([`spec.md`](spec.md) §1.8). A route naming anything else fails every
 visitor while the run says live: the connector's healthcheck reads its connection to Cloudflare,
-never one to nginx. `docker compose logs cloudflared` names the origin it dialled. Change a route
-only after the run has ended. Until then the edge serving is the one the run replaces, and an edge
-from before this stack answers plain HTTP with a redirect to HTTPS, which Cloudflare would send back
-through the same route.
+never one to nginx. `docker compose logs cloudflared` names the origin it dialled.
 
 **The pin is the stack's own memory.** Compose reads `.env` for every command, so
 `docker compose ps`, `logs` and `exec` typed in the checkout reach the build that runs. A later run
@@ -151,8 +149,7 @@ the new build before starting it, so a failure leaves the stack as it stands and
 back past it.
 
 **A first run finds no pin and goes back to nothing**, so a failed first run leaves the site down
-until a run ends 0. Write down the tag it pins once it does: no build published before that one
-serves again (below).
+until a run ends 0.
 
 ### When a run fails
 
@@ -165,8 +162,9 @@ serves again (below).
 3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. A run that
    went back left the previous build serving meanwhile. After `--no-rollback`, or on a first run,
    the site stays down until a run ends 0.
-4. **Where the fault is in the build itself**, merge its fix and deploy the fix's tag. Going back is
-   the section below, never past its floor.
+4. **Where the fault is in the build itself**, revert its change on `main` or merge its fix, and
+   deploy that tag ([below](#going-back-by-hand)). Going back is the section below, never past its
+   floor.
 
 ### Going back by hand
 
@@ -189,9 +187,15 @@ and `healthy`, and nginx `running` with nothing after it. A service still `start
 minute later. The fourth command pins the build, so every later Compose command, and a later deploy
 that fails, reach it.
 
-**No build published before the first run on this server can serve again, so roll forward instead.**
-Each asks for secret files this compose file does not mount. None can read a match report entry
-naming nobody, which an erasure leaves.
+**Going back leaves the change on `main`**, so the next bare deploy ships it again. Revert it on
+`main` through a pull request, or merge its repair, and deploy that tag once its `publish` job has
+pushed it. A revert of a change to a stored shape is itself one, so it deploys in
+[section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)'s order, its migration
+moving the data back.
+
+**No build older than `sha-9c069b7`, the first this server ran, can serve again, so roll forward
+instead.** Each asks for secret files this compose file does not mount. None can read a match report
+entry naming nobody, which an erasure leaves.
 
 **No build before one deployed with `--no-rollback` serves again either**: the data has moved past
 what it reads.
@@ -284,7 +288,7 @@ data no read-back has judged yet. While it holds:
   three `kontakte` seats moves rows until it meets the first club holding one seat and not another
   and then stops, the earlier rows moved and the later ones not. One update per path, each filtered
   on its own `$exists`, cannot traverse a null at all, a document matching that filter necessarily
-  holding the segment. Measured against a copy of production, 2026-09-08.
+  holding the segment.
 
 **A change that only adds an index has nothing for the read-back to answer**: no stored document can
 be in breach of a read index (`fl_backend/app/core/constraints.py :: SUPPORT_INDEXES`). The next
@@ -444,11 +448,10 @@ with nobody told. An answer frees its link, each form counts its own and each se
 count holds for presses at once as for presses in sequence: a press with room to mail writes that
 mailbox's `mailbox_anchors` document, so its rivals retry and read its row. A press finding the
 mailbox full writes nothing, so a burst contends only until the third link, about five seconds at
-production's round trip, and a press naming another mailbox meets none of it. On a development
-machine some 300 presses at once on one mailbox pass the request's deadline, the time going on
-conflict retries in one process, which a larger pool hardly shortens: most answer 500 having stored
-and mailed nothing, and a few commit with the answer lost, which the same key replays. Whether
-production's one process reaches that deadline is not measured. A registration counts the same way
+production's round trip, and a press naming another mailbox meets none of it. A burst of some
+hundreds at once on one mailbox can pass the request's deadline on conflict retries: most presses
+then answer 500 having stored and mailed nothing, and a few commit with the answer lost, which the
+same key replays. A registration counts the same way
 (`fl_backend/app/api/registrierungen/public_router.py :: post_registrierung`), but no page shows
 that it went unmailed and none offers „Link senden“: its row lapses on its deadline, and a press
 after that is mailed.
@@ -598,8 +601,8 @@ row expires after twelve months.
 
 **A rectification is the ordinary admin edit**, made on the page above. Two carry a trap worth
 reading before you save: a club rename fans out into the matches of every season that is not `past`
-([`../glossary.md`](../glossary.md#spiel)), and a referee rename fans out into every
-season's matches, a referee not being season-scoped.
+([`../glossary.md`](../glossary.md#spiel)), and a referee rename fans out into every season's
+matches, a referee not being season-scoped.
 
 **An email address is not an ordinary rectification: it is who can sign in as the person.** A change
 of an address moves, in one step, every pupil row, confirmed referee row, confirmed contact seat,
@@ -825,16 +828,16 @@ rule.** The one date anybody enters for themselves is a contact person's, at the
 and nothing verifies it: what surfaces is somebody recognising the person or the school saying so.
 Decline the application and bar the address at `/admin/ban-list` with the reason in your own words
 and no person named in it, the row outliving that person's erasure
-([`../glossary.md`](../glossary.md#sperrliste--ban_list)).
-An address holding a grant, in effect or waiting, or named as the new address of a holder's running
-change, is refused (`ban_list_admin`) until the grant or the change is ended
-([section 3](#3-granting-or-revoking-admin-access)). **The write mails the person itself where the
-address holds a sign-in account**, naming the reason you typed and the last season the ban covers,
-so there is nothing to send by hand; an address that never signed in is mailed nothing. Where the
-sign-in store cannot say whether an account holds the address, the press fails with
-`failure.unexpected`, „Etwas ist schiefgelaufen“, before anything is written, and the ban is entered
-again once the store answers. **The same press ends every live sign-in of the address, after the
-write**, keeping its account, which then stays only while a record holds the address
+([`../glossary.md`](../glossary.md#sperrliste--ban_list)). An address holding a grant, in effect or
+waiting, or named as the new address of a holder's running change, is refused (`ban_list_admin`)
+until the grant or the change is ended ([section 3](#3-granting-or-revoking-admin-access)). **The
+write mails the person itself where the address holds a sign-in account**, naming the reason you
+typed and the last season the ban covers, so there is nothing to send by hand; an address that never
+signed in is mailed nothing. Where the sign-in store cannot say whether an account holds the
+address, the press fails with `failure.unexpected`, „Etwas ist schiefgelaufen“, before anything is
+written, and the ban is entered again once the store answers. **The same press ends every live
+sign-in of the address, after the write**, keeping its account, which then stays only while a record
+holds the address
 ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)). Where
 that fails, the ban stands and the page shows the same failure line, naming no step; a session left
 standing lasts until it lapses, no request reading the list, unless the ban is entered again, which
@@ -888,8 +891,8 @@ here.
 
 **The durable answer to "what was changed, and by whom" is the action log rather than a container
 log.** Every recorded act appends a row carrying who acted, what they did and to which record
-([`../glossary.md`](../glossary.md#aktion--action_log_entry)). A row names nobody
-but an administrator, so an erasure leaves it standing and takes that address out.
+([`../glossary.md`](../glossary.md#aktion--action_log_entry)). A row names nobody but an
+administrator, so an erasure leaves it standing and takes that address out.
 
 **Then, in this order:** contain it; establish which people and which categories are affected, from
 the two records above; report inside the 72 hours with what is established and what is not — a
@@ -1188,12 +1191,11 @@ and no record model expresses the pairing either, so the read-back (§2) reports
 
 **It sits on TWO collections, three seats each, and clearing one leaves the other.** One pair of
 declarations builds the block on a `saison_teams` row and on the `bewerbungen` document the people
-were collected on
-([`../glossary.md`](../glossary.md#kontakte)).
-An open or declined application holds its own seats, and its acceptance moves them to the season
-row, emptying the application's. **The clear is run by hand against the cluster, as every migration
-here is** (§2): a file run with `mongosh --file` in a terminal, the backend image carrying no
-database shell. Four things decide whether that file is right:
+were collected on ([`../glossary.md`](../glossary.md#kontakte)). An open or declined application
+holds its own seats, and its acceptance moves them to the season row, emptying the application's.
+**The clear is run by hand against the cluster, as every migration here is** (§2): a file run with
+`mongosh --file` in a terminal, the backend image carrying no database shell. Four things decide
+whether that file is right:
 
 - **Count before clearing, per seat and per collection, on the term the clear will use** — a date
   that is not null beside a `confirmed_at` that is null — and read the number of documents each
@@ -1699,3 +1701,28 @@ repository's settings, after any change there:
 - **General, Pull Requests: merge commits alone, squash and rebase off.** A merge keeps each commit
   and its body, which carries what the diff cannot
   ([`../writing.md`](../writing.md#commit-messages)).
+
+## 22. When a monitor alerts
+
+**The alert names its monitor, and [`spec.md`](spec.md) §1.9 says what that monitor's failure
+means.** The heartbeat's alert is [section 9](#9-checking-that-the-hourly-passes-have-run)'s. Docker
+restarts a service whose process exits, never one that only reads unhealthy, so a hung service stays
+hung until it is restarted. For the other three monitors, in the checkout on the server:
+
+1. **Find the service that is not healthy**:
+   `docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'`. Each service reads `running`,
+   and each with a healthcheck `healthy` beside it.
+2. **Read its lines since the alert** with [section 7](#reading-a-services-lines)'s commands, the
+   `--since` set to the alert's time.
+3. **Find the line among [`spec.md`](spec.md) §3's symptoms** and do its remedy. Where the readiness
+   probe alone fails and the backend reads healthy, the backend reaches no database: read the
+   cluster's state in the Atlas console, since no restart here reaches it.
+4. **Where no symptom fits, restart the service**: `docker compose restart <service>`. Compose reads
+   the tag `.env` pins, so the restart reaches the build that runs; where no `.env` pins one,
+   [`spec.md`](spec.md) §3's row for `deploy through scripts/ops/deploy.sh` applies. The restart
+   stops the container as a deploy does, each request it accepted ending inside the service's
+   `stop_grace_period` (`docker-compose.yml`), and starts it again as it was created, so a changed
+   compose file or image waits for a deploy.
+5. **Read the services again** as step 1 does, then the monitor once it next checks. A service that
+   fails again after its restart has its fault in the build: [section 1](#when-a-run-fails)'s
+   step 4.
