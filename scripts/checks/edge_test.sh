@@ -93,7 +93,7 @@ conf_query() { # $1 the file the answer goes to · the query and its arguments, 
 # Each header's name and value off the file the set is written in, so a location restating the set
 # with a different value fails as surely as one dropping it.
 declare -A SECURITY_HEADERS=()
-conf_query "${SCRATCH}/headers" headers nginx/shared/security_headers.conf nginx/shared/http.conf \
+conf_query "${SCRATCH}/headers" headers nginx/shared/security_headers.conf \
   || refuse "nginx/shared/security_headers.conf yielded no header set this test can compare; the parser's reason is above."
 mapfile -t HEADER_SET < "${SCRATCH}/headers"
 for header_entry in "${HEADER_SET[@]}"; do
