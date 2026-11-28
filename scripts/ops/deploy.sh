@@ -11,9 +11,9 @@
 #   ./scripts/ops/deploy.sh --help
 #
 # Exit 0 deployed; 1 failed, and the last line says whether the stack went back: once the start has
-# begun, every failure, of the start, of the read after it and of nginx's test and reload, goes back
-# to the build before, and a pin that could not be renamed into place after the reload leaves the
-# new build live, the last line naming the hand step; 2 refused, a wrong argument, a machine that is
+# begun, every failure, of the start, of the reads after it and of nginx's test and restart, goes
+# back to the build before, and a pin that could not be renamed into place after the restart leaves
+# the new build live, the last line naming the hand step; 2 refused, a wrong argument, a machine that is
 # not Linux, or Docker or its Compose plugin not answering, with the stack unchanged; 130
 # interrupted, the stack as far as compose took it; 3 or more a step before the start that crashed,
 # a HEAD git could not name, a failed pull or a pin it could not write, each leaving the stack
@@ -136,35 +136,21 @@ show_failure() {
 # `--remove-orphans`, so a service deleted from the compose file leaves no container running.
 up() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --remove-orphans; }
 
-# `nginx -s reload` answers 0 once the signal is sent. The running master then starts new workers or
-# keeps its old configuration, refusing some a fresh `nginx -t` passes, such as a zone keyed anew
-# under its old name. Its error log, the container's output, says which, each line naming the pid
-# that wrote it. The master logs `reconfiguring`, then the reason it refuses or `start worker
-# processes` at notice, the image's nginx.conf level. Only the master's lines are read: a worker's
-# request can log an alert of its own, such as its connections running out, which bears no
-# connection number either. Run as a condition, so any step of it that fails goes back.
-reload_nginx() {
-  local since="${EPOCHREALTIME/,/.}" refusal="$failure" said master refused i
-  quietly docker compose exec -T nginx nginx -s reload || return 1
-  failure="nginx was sent this checkout's configuration and confirmed neither taking nor refusing it"
-  for (( i = 0; i < 15; i++ )); do
-    sleep 1
-    said="$(docker compose logs --no-log-prefix --since "$since" nginx 2>&1)" \
-      || { info "compose could not read nginx's output:"; detail <<<"$said"; return 1; }
-    master="$(sed -nE 's/^[0-9/]+ [0-9:]+ \[notice\] ([0-9]+)#[0-9]+: reconfiguring$/\1/p' <<<"$said" | tail -n 1)"
-    if [[ -z "$master" ]]; then continue; fi
-    refused="$(grep -E "^[0-9/]+ [0-9:]+ \[(emerg|alert|crit)\] ${master}#[0-9]+: " <<<"$said" || true)"
-    if [[ -n "$refused" ]]; then
-      failure="$refusal"
-      info "nginx's running master refused the configuration nginx -t passed, which a restart of nginx, a
-reboot included, loads afresh:"
-      detail <<<"$refused"
-      return 1
-    fi
-    if grep -Eq "^[0-9/]+ [0-9:]+ \[notice\] ${master}#[0-9]+: start worker processes$" <<<"$said"; then return 0; fi
-  done
-  info "nginx logged neither new workers nor a refusal within 15 seconds of the reload."
-  return 1
+# Recreated rather than reloaded, so nginx loads the checkout's configuration whole and its own
+# healthcheck judges whether it serves under it, read by the wait and by the state read after it.
+# `--no-deps`, since the services it waits on have just been judged. A visitor meets the edge's error
+# page for the second or two nginx is down.
+restart_nginx() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --no-deps --force-recreate nginx; }
+
+# The failure a state read named, after `$1`, what had come up before it. `$2` is the read's answer.
+read_failure() {
+  local named
+  if (( $2 == 1 )); then
+    printf -v named '%s, ' "${FAILING[@]}"
+    failure="$1, but the last read finds ${named%, } not running and healthy"
+  else
+    failure="$1, but compose could not read each service's state after it"
+  fi
 }
 
 # Moved by a healthy verdict alone, so a run ending without one, an interrupt included, leaves it on
@@ -179,13 +165,14 @@ failure="${tag} did not come up"
 if up; then
   # What `up` answered and nothing more: the read below judges each service.
   ok "compose's wait ended without a failure"
-  # Before nginx is reloaded, so a run this read fails goes back with nginx on the configuration it had.
+  # Before nginx is restarted, so a run this read fails goes back with nginx on the configuration it had.
   step "Every service's state"
   read_rc=0
   read_states || read_rc=$?
   if (( read_rc == 0 )); then
     ok "every service is running and healthy"
-    # A mounted configuration loads only on a reload. Tested first, so a refused one is named by nginx -t.
+    # A mounted configuration loads only when nginx starts. Tested first in the running container, so a
+    # refused one is named by nginx -t and the nginx serving is never stopped for it.
     step "nginx's configuration"
     failure="nginx did not take this checkout's configuration and still runs the one it had"
     if ! quietly docker compose exec -T nginx nginx -t; then
@@ -193,24 +180,34 @@ if up; then
       warn "nginx -t did not pass this checkout's nginx/, its own account above. Where nginx refused it, the
 checkout still holds the configuration nginx refused, which a restart of nginx, a reboot included,
 loads and fails on. Pull a commit whose configuration nginx takes and deploy it."
-    elif reload_nginx; then
-      ok "tested, and its new workers started"
-      if (( ROLLBACK )); then
-        step "Pinning ${tag}"
-        # Not gone back: the build is live and whole under the configuration nginx has just loaded, which going
-        # back would leave the build before it to run under.
-        pin || die "${tag} is live and healthy under this checkout's nginx configuration, but the pin could not be
+    else
+      ok "nginx -t passed it"
+      step "Restarting nginx on it"
+      failure="nginx did not come up on this checkout's configuration"
+      read_rc=3
+      if restart_nginx; then
+        ok "compose's wait ended without a failure"
+        read_rc=0
+        read_states || read_rc=$?
+      fi
+      if (( read_rc == 0 )); then
+        ok "every service is running and healthy"
+        if (( ROLLBACK )); then
+          step "Pinning ${tag}"
+          # Not gone back: the build is live and whole under the configuration nginx has just loaded, which going
+          # back would leave the build before it to run under.
+          pin || die "${tag} is live and healthy under this checkout's nginx configuration, but the pin could not be
 renamed into .env, which still pins ${prev:-no build}, the build a later failing run would go back to. Pin ${tag}
 by hand:  printf 'TAG=%s\n' ${tag} > .env"
+        fi
+        ok "${tag} is live.${prev:+ The build before it was ${prev}.}"
+        exit 0
       fi
-      ok "${tag} is live.${prev:+ The build before it was ${prev}.}"
-      exit 0
+      # 3 is the restart's own failure, whose `failure` above says all there is.
+      if (( read_rc < 3 )); then read_failure "nginx came up on this checkout's configuration" "$read_rc"; fi
     fi
-  elif (( read_rc == 1 )); then
-    printf -v named '%s, ' "${FAILING[@]}"
-    failure="${tag} came up, but the last read finds ${named%, } not running and healthy"
   else
-    failure="${tag} came up, but compose could not read each service's state after it"
+    read_failure "${tag} came up" "$read_rc"
   fi
 fi
 
@@ -225,8 +222,8 @@ if [[ -z "$prev" || "$prev" == "$tag" ]]; then
 fi
 
 # The images alone go back: the checkout's compose file and nginx's configuration stay as pulled.
-# nginx is not reloaded, so unless the start above recreated it, it runs the configuration it had
-# before this run, except after a reload nginx confirmed neither way, which the failure names.
+# nginx is not restarted again, so it runs the configuration it had before this run unless the start
+# above recreated it or the run restarted it on this checkout's, which the failure then names.
 step "Going back to ${prev}"
 export TAG="$prev"
 back_rc=1
