@@ -94,13 +94,14 @@ describe("POST /api/csp-report", () => {
     expect(lines).toStrictEqual([{ ...IMAGE_LINE, blocked: `https://${"a".repeat(292)}`, count: 1 }]);
   });
 
-  // A forged batch of distinct violations would otherwise write a line for each.
-  it("writes ten distinct violations of a post and one line counting the reports left", async () => {
-    const onPage = (page: number) => ({
+  // A forged batch of distinct violations would otherwise write a line for each, and a directive raised only past the
+  // tenth would read as never violated if the closing line did not name it.
+  it("writes ten distinct violations of a post and one line counting the reports left and naming their directives", async () => {
+    const onPage = (page: number, effectiveDirective = "script-src-attr") => ({
       type: "csp-violation",
-      body: { documentURL: `http://localhost/seite-${page}`, blockedURL: "inline", effectiveDirective: "script-src-attr" },
+      body: { documentURL: `http://localhost/seite-${page}`, blockedURL: "inline", effectiveDirective },
     });
-    const batch = [...Array.from({ length: 12 }, (_, page) => onPage(page)), onPage(11)];
+    const batch = [...Array.from({ length: 12 }, (_, page) => onPage(page)), onPage(11), onPage(0, "style-src-attr")];
 
     const { lines } = await posted("application/reports+json", JSON.stringify(batch));
 
@@ -112,7 +113,8 @@ describe("POST /api/csp-report", () => {
       service: "fl_frontend",
       trace_id: TRACE,
       message: "csp.violations_unlisted",
-      count: 3,
+      count: 4,
+      directives: ["script-src-attr", "style-src-attr"],
     });
   });
 

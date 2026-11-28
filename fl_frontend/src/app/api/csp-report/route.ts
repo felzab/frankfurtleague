@@ -13,7 +13,7 @@ const BATCH_MAX = 100;
 // Every directive and keyword CSP names is shorter, so a longer one is cut rather than written whole.
 const WORD_MAX = 64;
 // The distinct violations one post writes a line each: a page raises a few, and a forged batch of a hundred distinct
-// ones would write a hundred lines a post. The rest are one closing line's count.
+// ones would write a hundred lines a post. The rest are one closing line's count and directives.
 const LINES_MAX = 10;
 
 // The fields each shape keeps; zod drops every other key, the referrer, the sample and the policy among them.
@@ -130,8 +130,12 @@ export async function POST(request: NextRequest) {
   for (const { route, directive, blocked, source, count } of distinct.slice(0, LINES_MAX)) {
     logger.info("csp.violation_reported", { trace_id, route, directive, blocked, source, count });
   }
-  const unlisted = distinct.slice(LINES_MAX).reduce((sum, { count }) => sum + count, 0);
-  if (unlisted > 0) logger.info("csp.violations_unlisted", { trace_id, count: unlisted });
+  const left = distinct.slice(LINES_MAX);
+  // The trial judges each directive, so the ones left out are named: one seen only past the tenth line would otherwise
+  // read as never violated. Each is already cut, and a batch leaves at most ninety.
+  const directives = [...new Set(left.map(({ directive }) => directive))];
+  const unlisted = left.reduce((sum, { count }) => sum + count, 0);
+  if (unlisted > 0) logger.info("csp.violations_unlisted", { trace_id, count: unlisted, directives });
 
   return new NextResponse(null, { status: 204 });
 }
