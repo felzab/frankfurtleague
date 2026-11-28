@@ -18,7 +18,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish        |
 | [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-in that bounds every log line, and how to read one |
 | [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, and what each answer means                    |
-| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The six steps no code can carry, and what breaks without them    |
+| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them        |
 | [11. A contact seat's birthdate that no confirmation stamped](#11-a-contact-seats-birthdate-that-no-confirmation-stamped)     | What finds the rows, and why no save clears one                  |
 | [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of        |
 | [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves          |
@@ -1158,9 +1158,9 @@ sweep works. Either the backend reads another database than the league's, which 
 
 ## 10. The mail provider's dashboard
 
-**None of this is in the repository**, and the webhook is inert until it is done. Steps 1, 2 and 4
-are taken by hand in the mail provider's own console; step 3 is a file on the server, and it is the
-one that stops the frontend booting.
+**None of this is in the repository**, and the webhook is inert until it is done. Step 3 is a file
+on the server, and it is the one that stops the frontend booting; every other step is read or taken
+in the mail provider's console, the last one's record in the zone's DNS.
 
 1. Create an endpoint at `https://<the league's domain>/api/mail/delivery`.
 2. Subscribe exactly six events — `email.delivered`, `email.bounced`, `email.complained`,
@@ -1171,8 +1171,16 @@ one that stops the frontend booting.
    **It begins `whsec_` and must be pasted with that prefix**: the verifier accepts the value either
    way, and the boot check does not, deliberately — refusing at start beats answering 400 to every
    event. The frontend reads it once it is recreated (§16).
-4. Confirm open and click tracking are OFF for the sending domain, which is a second switch from
+4. Confirm open and click tracking are off for the sending domain, which is a second switch from
    step 2.
+5. Confirm the API key's permission under API Keys: the frontend's one key holds sending access on
+   all domains, not full access (read 2026-11-16). A replacement is written as a new
+   `secrets/auth_resend_key` and reaches the frontend once it is recreated (§16). Send one mail and
+   see it arrive before the old key is deleted, since a key bound to the wrong domain answers every
+   send 403. The webhook's signing secret of step 3 is another secret and stays.
+6. Confirm the sending domain: its region Ireland, receiving off, the Forge sending engine active,
+   and its return-path record `mail.frankfurtleague.de`, a CNAME to `send.forge.rmta.net` that
+   Cloudflare serves DNS only. The zone's `_dmarc` TXT record reads `v=DMARC1; p=quarantine;`.
 
 **The failure mode is silent and then abrupt.** About thirty-two hours of non-200 answers disables
 the endpoint and notifies the account; nothing in the product reports it, and re-enabling is done
@@ -1569,8 +1577,8 @@ never with `cat`.
 
 **On the server, each file is owned by the user that reads it** ([`spec.md`](spec.md) §1.2): a new
 value is written without ever existing under another owner or mode, and without passing through the
-shell's history. For a value that exists only in the password manager, run the line for its owner
-and paste the value, then Ctrl-D:
+shell's history. For a value its provider's dashboard issues, run the line for its owner and paste
+the value from the dashboard, then Ctrl-D:
 
 ```bash
 sudo install -o 65532 -g 65532 -m 400 /dev/stdin secrets/tunnel_token
@@ -1603,9 +1611,8 @@ and a blank one is written again.
 **Where it names an `INTERNAL_API_KEY_*`, that key carries a character outside the class or holds
 another internal key's value** ([`spec.md`](spec.md) §1.2). Generate all three again on the server,
 each with
-`openssl rand -hex 32 | tr -d '\r\n' | sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<key>`,
-and update the password-manager entry. Both containers are recreated by the command above, so the
-new keys never meet the old.
+`openssl rand -hex 32 | tr -d '\r\n' | sudo install -o root -g 1003 -m 440 /dev/stdin secrets/<key>`.
+Both containers are recreated by the command above, so the new keys never meet the old.
 
 **After a suspected leak of `internal_api_key_admin`, generate all three the same way.** Its holder,
 reaching the backend on the private network, can act as any administrator. So rotating is not
@@ -1613,6 +1620,21 @@ finished until `action_log` has been read for every `grants` write since the lea
 nobody can account for is then removed on the „Administratoren“ page.
 
 **A new `auth_secret` signs everybody out.**
+
+**No copy of a production value is kept outside the server**, so after a lost server each is issued
+again or made anew:
+
+- **Issued again in its provider's dashboard**, then written as above:
+  - `tunnel_token`, on the tunnel's page in Cloudflare;
+  - `auth_resend_key` and `resend_webhook_secret`, in the mail provider's console
+    ([section 10](#10-the-mail-providers-dashboard));
+  - `turnstile_secret_key`, on the Turnstile widget in Cloudflare;
+  - `betterstack_heartbeat_url`, on the heartbeat monitor in Better Stack
+    ([section 9](#9-checking-that-the-hourly-passes-have-run));
+  - `frontend_mongodb_uri` and `backend_mongodb_uri`, each user's password reset in the Atlas
+    console and set into the connection string its "Connect" dialog gives.
+- **Made anew on the server** with `openssl rand -hex 32`: the three internal keys, as above, and
+  `auth_secret`, which signs everybody out once.
 
 ## 17. Clearing an address's code lock
 
@@ -1652,6 +1674,11 @@ frontend image's `FROM node:` tag, so a new Node is one branch editing `devEngin
 its digest together, then running `pnpm install` to rewrite the lockfile:
 `scripts/tests/test_image_pins.py` refuses a manifest, lockfile and tag naming different releases.
 Once it merges, a machine needs nothing more than the next `pnpm install`.
+
+**A Dependabot pull request moving Node or uv stays red until the second pin moves on its branch**,
+as [`spec.md`](spec.md#11-service-inventory)'s "The toolchain an image bakes in is the one the
+checkout declares" says: for Node, `devEngines` and the lockfile as above; for uv, the release
+`.github/actions/backend-toolchain/action.yml` installs. Push that edit to the bot's branch.
 
 ## 19. The database's storage alert
 
@@ -1698,7 +1725,7 @@ at once; a hand edit, a restore and the hourly passes clear none.
 ## 21. The repository's settings
 
 **GitHub holds them and no file here can read them**, so this is a check the owner makes in the
-repository's settings, after any change there:
+repository's settings, the two packages' and his own account's, after any change there:
 
 - **Rules, Rulesets: one ruleset targets the default branch, its enforcement Active.**
   - It requires a pull request, with zero approvals: a sole maintainer cannot approve his own.
@@ -1710,6 +1737,19 @@ repository's settings, after any change there:
 - **General, Pull Requests: merge commits alone, squash and rebase off.** A merge keeps each commit
   and its body, which carries what the diff cannot
   ([`../writing.md`](../writing.md#commit-messages)).
+- **Security and quality, Advanced Security: the dependency graph, Dependabot alerts and Dependabot
+  security updates on.** GitHub's alerts are the one source of advisories for both applications, so
+  the graph lists the packages of both, the npm ecosystem's and the Python one's.
+- **The same page: secret scanning and push protection on**, so a credential pushed by mistake is
+  refused or reported.
+- **Actions, General: "Require approval for all external contributors"**, so a stranger's pull
+  request runs no workflow unread.
+- **Actions, General, Workflow permissions: the read-only token, and "Allow GitHub Actions to create
+  and approve pull requests" off**, so no workflow writes beyond the job that declares it.
+- **Each package's settings, Manage Actions access: this repository alone**, so no other
+  repository's workflow pushes an image under the site's name.
+- **The owner's account, Developer settings: no personal token holds `write:packages`**, since the
+  publish job pushes every image and nothing else needs to.
 
 ## 22. When a monitor alerts
 
