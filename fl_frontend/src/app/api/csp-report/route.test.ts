@@ -31,7 +31,7 @@ const IMAGE_LINE = {
   blocked: "https://images.example.com",
 };
 
-// A report carries every address with its query, which the line must leave out, and the browsers send two shapes.
+// A report carries every address with its query, which the line must leave out, and the browsers send three shapes.
 describe("POST /api/csp-report", () => {
   // The source tells the site's own violation from one an extension's script caused, which the browser sends as a scheme.
   it("writes one line per distinct violation of a Reporting API batch, with the path and the origins alone", async () => {
@@ -80,6 +80,30 @@ describe("POST /api/csp-report", () => {
 
     expect(status).toBe(204);
     expect(lines).toStrictEqual([{ ...IMAGE_LINE, source: "http://localhost", count: 1 }]);
+  });
+
+  // WebKit posts each violation as one bare Reporting API object under the legacy media type, so a route reading only
+  // arrays and wrappers would drop every Safari visitor's week. The body has the keys WebKit 27.2 sent.
+  it("writes the same line for a lone Reporting API report", async () => {
+    const report = {
+      type: "csp-violation",
+      url: "http://localhost:3000/",
+      body: {
+        documentURL: "http://localhost:3000/spiele?suche=hidden",
+        disposition: "report",
+        referrer: "",
+        effectiveDirective: "img-src",
+        blockedURL: "https://images.example.com:443/team.png?key=hidden",
+        originalPolicy: "img-src 'self'; report-uri /api/csp-report; report-to csp",
+        statusCode: 200,
+        sample: "",
+      },
+    };
+
+    const { status, lines } = await posted("application/csp-report", JSON.stringify(report));
+
+    expect(status).toBe(204);
+    expect(lines).toStrictEqual([{ ...IMAGE_LINE, count: 1 }]);
   });
 
   // A host of any length parses, so without the cut a stranger's origin is written as long as the edge's body allows.

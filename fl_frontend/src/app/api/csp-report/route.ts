@@ -74,7 +74,8 @@ function directiveOf(sent: string): string {
 
 /** Each violation the body reports, by its structure rather than its media type, which `request.json()` ignores. */
 function violationsOf(body: unknown): Violation[] | undefined {
-  const batch = ReportingApiBatchSchema.safeParse(body);
+  // WebKit posts each report as one bare object rather than a batch, so a lone object is read as a batch of one.
+  const batch = ReportingApiBatchSchema.safeParse(Array.isArray(body) ? body : [body]);
   if (batch.success) {
     return batch.data.map(({ body: report }) => ({
       route: routeOf(report.documentURL),

@@ -112,8 +112,9 @@ its stage: `route_type`, `render_source` and, for a revalidation, `revalidate_re
 The edge sends a `Content-Security-Policy-Report-Only` header beside the enforced policy, holding
 the narrower directives on trial (`nginx/shared/security_headers.conf`). The browser enforces none
 of them. It posts each violation to `POST /api/csp-report`
-(`fl_frontend/src/app/api/csp-report/route.ts`), in either of the two shapes browsers send: a
-Reporting API batch or a legacy `csp-report` object.
+(`fl_frontend/src/app/api/csp-report/route.ts`), in any of the three shapes browsers send: a
+Reporting API batch, a lone Reporting API report, which WebKit posts under the legacy media type, or
+a legacy `csp-report` object.
 
 - **Each distinct violation in a post is one `csp.violation_reported` line** at INFO. It holds the
   page's path without its query, the directive cut to 64 characters, `blocked`, which is the blocked
