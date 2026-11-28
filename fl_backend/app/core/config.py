@@ -99,8 +99,8 @@ class BackendConfig(BaseSettings, _SecretFields):
     app_version: str | None = Field(default=None, min_length=1, description="The image's version")
 
     model_config = SettingsConfigDict(
-        # The package's file, the one compose lists, so a run from `fl_backend/` reads what compose hands
-        # the container. A container has no file: compose hands it the names as variables.
+        # A `.env` in the directory a run starts in. A container has none: compose hands it every
+        # setting as a variable.
         env_file=".env",
         env_file_encoding="utf-8",
         # `forbid`, because a class that drops a key cannot tell a typo from an omission, and the shipped

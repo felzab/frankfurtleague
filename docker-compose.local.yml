@@ -26,8 +26,7 @@ services:
       context: ./fl_frontend
       dockerfile: Dockerfile
     environment:
-      # Overrides whatever `fl_frontend/.env` holds, because inside the compose network the backend is
-      # not on localhost -- it is reachable by service name.
+      # Inside the compose network the backend is reachable by its service name.
       - API_URL=http://backend:8000
       # Replaces production's value, which the base file writes for every stack. With it, and with no
       # provider key among the secrets below, every mail lands in the sink.

@@ -43,8 +43,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 # second copy in what `mode=max` exports.
 FROM deps AS builder
 
-# This stage has no .env, so the startup gate would reject every variable and the build would die on
-# the first module that reads config. The schema is still enforced where the image boots, on every
+# This stage holds none of the settings a stack hands the server, so the startup gate would reject
+# every variable and the build would die on the first module that reads config. The schema is still enforced where the image boots, on every
 # deploy and every local stack.
 ENV SKIP_ENV_VALIDATION=true
 

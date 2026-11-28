@@ -465,7 +465,7 @@ DEPLOYMENT_NAMES: Final = {"production": "production", "local": "local"}
 
 
 def deployment_name(model: dict[str, Any], name: str, stack: str) -> list[Finding]:
-    """The frontend's `APP_ENV` is the stack's own, written in the compose file above the package's environment file."""
+    """The frontend's `APP_ENV` is the stack's own."""
     environment = (services(model, name).get("frontend") or {}).get("environment") or {}
     if not isinstance(environment, dict):
         raise NotRendered(f"{name}: frontend has an environment Compose did not render as a mapping, so this is not its rendered model")
@@ -497,38 +497,6 @@ def init_process(model: dict[str, Any], name: str) -> list[Finding]:
         for service in INIT_SERVICES
         if (declared.get(service) or {}).get("init") is not True
     ]
-
-
-ENV_FILES: Final = {"frontend": "fl_frontend/.env", "backend": "fl_backend/.env"}
-# The prefix of the name each of the gate's stand-in environment files carries, a name of its own
-# valued with its path.
-STAND_IN_READ: Final = "FL_STAND_IN_READ_"
-
-
-def env_files(model: dict[str, Any], name: str) -> list[Finding]:
-    """Each service reads its package's file and no other.
-
-    A second file hands the container settings nobody reading the package's own file sees, and the
-    other package's file hands it that package's settings.
-    """
-    findings: list[Finding] = []
-    declared = services(model, name)
-    for service, expected in ENV_FILES.items():
-        # Never the rendered `env_file`: Compose 2.38's `config` drops it even under
-        # `--no-env-resolution`, and later releases keep it unresolved, so only what the stand-ins
-        # resolved to reads the same on both.
-        environment = (declared.get(service) or {}).get("environment") or {}
-        if not isinstance(environment, dict):
-            raise NotRendered(f"{name}: {service} has an environment Compose did not render as a mapping, so this is not its rendered model")
-        read = sorted(str(value) for key, value in environment.items() if key.startswith(STAND_IN_READ))
-        if read != [expected]:
-            findings.append(
-                Finding(
-                    f"{name}: {service} reads the environment files {read}, not {expected} alone\n"
-                    f"{CONTINUATION}a service's settings are its own package's file and nothing beside it",
-                )
-            )
-    return findings
 
 
 @dataclass(frozen=True)
@@ -572,7 +540,6 @@ def edge(stack: Stack) -> list[Finding]:
 RULES: Final[tuple[Callable[[Stack], list[Finding]], ...]] = (
     exposure,
     edge,
-    lambda stack: env_files(stack.model, stack.name),
     lambda stack: deployment_name(stack.model, stack.name, stack.name),
     lambda stack: init_process(stack.model, stack.name),
     lambda stack: networks(stack.model, stack.name),
@@ -613,7 +580,6 @@ def main() -> int:
         print(f"      production publishes nothing and runs {len(PRODUCTION_SERVICES)} services; both local stacks bind loopback alone")
         print(f"      both edges mount {EDGE_CONFIG_ROOT}/ by directory")
         print(f"      either edge trusts the {CONNECTOR_SERVICE} address alone")
-        print("      each application service reads its package's environment file alone")
         print("      each stack's frontend runs under that stack's own deployment name")
         print(f"      {' and '.join(INIT_SERVICES)} run under Docker's init in both stacks")
         print(f"      the connector shares a network with {EDGE_SERVICE} alone, and the application pair with {EDGE_SERVICE} alone")

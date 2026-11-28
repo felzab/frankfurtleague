@@ -34,8 +34,6 @@ x-healthcheck-timing: &healthcheck-timing
 
 services:
   frontend:
-    # The package's file alone, which the compose checker holds.
-    env_file: ./fl_frontend/.env
     # One tag for both packages' images, the `sha-<commit>` the publish job pushes: the two images of
     # one commit run together or not at all. Compose refuses to parse this file without it, so no
     # command reaches a stack of some other build. The tag is no proof of the build, since whoever can
@@ -43,11 +41,14 @@ services:
     # credentials.
     image: ghcr.io/felzab/frankfurtleague-frontend:${TAG:?deploy through scripts/ops/deploy.sh, which sets TAG}
     restart: unless-stopped
-    # Above the package's file, which Compose ranks below `environment`: with another name there,
-    # the server would boot as a stack that mails no one and demands none of production's files. The
-    # local stack's override names its own.
+    # Every setting the server reads that is no secret, written here: no package keeps a settings file.
     environment:
+      # With another name the server would boot as a stack that mails no one and demands none of
+      # production's files. The local stack's override names its own.
       APP_ENV: production
+      # The root `.env`'s, which the deploy's pin keeps, so a deploy during a restore keeps the hold;
+      # off where it names none.
+      RESTORE_HOLD: ${RESTORE_HOLD:-off}
     # Docker's init, tini, as PID 1 in front of the server, as Node's Docker guidance asks: node there
     # ignores every signal it registered no handler for and reaps no orphaned child
     # (https://github.com/nodejs/docker-node/blob/33161d6f1329b30670bd3259c8db7bbe7da072c8/docs/BestPractices.md#handling-kernel-signals).
@@ -97,8 +98,6 @@ services:
           memory: "512M"
 
   backend:
-    # The package's file alone, which the compose checker holds.
-    env_file: ./fl_backend/.env
     image: ghcr.io/felzab/frankfurtleague-backend:${TAG:?deploy through scripts/ops/deploy.sh, which sets TAG}
     restart: unless-stopped
     # Docker's init in front of uvicorn, forwarding the stop's signal and reaping orphans; the image
