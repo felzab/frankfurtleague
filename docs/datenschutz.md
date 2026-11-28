@@ -440,6 +440,7 @@ bound's conditions follow the table.
 | A sign-in code; the code counts              | 10 minutes; failed codes a day, requested codes an hour                                   | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                        |
 | A Postausgang row                            | 30 days after it is sent or given up                                                      | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
 | Mail to the league                           | As soon as its matter is closed                                                           | The hand of the board member who reads the league's mailbox; no setting deletes it                                                                                                       |
+| A vulnerability report at GitHub             | No period                                                                                 | Nothing here deletes it; a published advisory only GitHub Support                                                                                                                        |
 | A mailbox's document                         | An hour after the last press                                                              | `fl_backend/app/shared/schemas/bounds.py :: MAILBOX_ANCHOR_RETENTION_SECONDS`, `fl_backend/app/core/constraints.py :: TTL_INDEXES`                                                       |
 | The action log                               | 12 months a row                                                                           | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
 | The server's journal                         | The journal's own age limit                                                               | `docker-compose.yml :: x-logging`, `scripts/ops/deploy.sh :: JOURNAL_SETTINGS`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                            |
@@ -488,6 +489,10 @@ bound's conditions follow the table.
   secret lapses.
 - **Mail to the league** stays restorable for Google's own period after the deletion (section 7).
   The copy passed on to a member of the association's mailbox keeps that mailbox's own rule.
+- **A vulnerability report at GitHub** stays as GitHub, its controller, keeps it (section 7). GitHub
+  names one deletion, of a published advisory by contacting its Support
+  (<https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/deleting-a-repository-security-advisory>,
+  read 2026-11-28).
 - **A mailbox's document** holds a hash, never the address, and its hour runs from the last press
   with room to mail it.
 - **The server's journal** holds every service's lines, each tagged with its container's name: the
@@ -657,8 +662,8 @@ Beside the list:
 
 ## 9. The deletion concept
 
-Every store of section 6 but a registration link's entry, which nothing deletes, ends by one of four
-triggers, each with its mechanism:
+Every store of section 6 but a registration link's entry and a vulnerability report, which nothing
+here deletes, ends by one of four triggers, each with its mechanism:
 
 - **A clock from a stored day**: the database deletes the row by a TTL index
   (`fl_backend/app/core/constraints.py :: TTL_INDEXES`, the sign-in store's in
