@@ -383,7 +383,7 @@ done
 # Each a prefix location's path without its slash, which the edge answers 404 itself: nginx would
 # redirect it to the slashed path, which Next redirects back. Written here rather than read off the
 # configuration, which is what the case below judges.
-EDGE_NOT_FOUND=( /api/auth )
+EDGE_NOT_FOUND=( /api/auth /_next/static )
 
 # The header a visitor may not choose, sent on every request below: nginx forwards every request
 # header no `proxy_set_header` names, so a location dropping the inherited set hands it to Next as
@@ -407,7 +407,11 @@ for _i in "${!HEADER_PATHS[@]}"; do
   read_headers "${SCRATCH}/headers-${_i}"
   grade_security_headers "${HEADER_PATHS[_i]}"
   # Answered at the edge, so no upstream saw it.
-  if [[ " ${EDGE_NOT_FOUND[*]} " == *" ${HEADER_PATHS[_i]} "* ]]; then continue; fi
+  answered_here=0
+  for not_found in "${EDGE_NOT_FOUND[@]}"; do
+    if [[ "${HEADER_PATHS[_i]}" == "$not_found" ]]; then answered_here=1; fi
+  done
+  if (( answered_here )); then continue; fi
   seen_trace="${SENT_VALUE[x-seen-traceparent]:-}"
   if [[ ! "$seen_trace" =~ ^00-[0-9a-f]{32}-[0-9a-f]{16}-01$ || "$seen_trace" == *"$CLIENT_TRACE"* ]]; then
     fail "UPSTREAM ${HEADER_PATHS[_i]}"
