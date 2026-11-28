@@ -27,8 +27,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 # The tag CI pushes a build under: docker/metadata-action's `type=sha`, seven hex digits by default.
 TAG_RE='^sha-[0-9a-f]{7}$'
 
-# Above the healthchecks' start period plus three failed probes, so a service is judged by its own
-# healthcheck before the wait gives up on it.
+# Above the start period plus three failed probes of the healthcheck timings `docker-compose.yml`
+# sets once, in `x-healthcheck-timing`, so a service is judged by its own healthcheck before the
+# wait gives up on it.
 WAIT_S=180
 
 ROLLBACK=1
@@ -107,8 +108,9 @@ export TAG="$tag"
 step "Images nothing runs"
 if quietly docker image prune -af; then ok "removed"; else warn "the prune failed, and its account is above."; fi
 
-# `missing`, because every image this stack names is one build for good: a sha- tag is one commit's,
-# and the edge's images are pinned by digest. A build already on this host is taken as it is.
+# `missing`: an image already on this host is taken as it is. A sha- tag names one commit's build as
+# the publish job pushed it, though whoever can push to the repository can push another image over
+# it, and the edge's images are pinned by digest.
 step "Pulling every image ${tag} runs with"
 quietly docker compose pull --policy missing \
   || crash "the pull failed, and compose's own account is above: a tag CI never pushed, the registry, or this
