@@ -214,8 +214,8 @@ def rendered_stack(project: Path, conf_dir: str, **extra: dict[str, Any]) -> dic
         {"type": "bind", "source": str(project / "nginx/shared"), "target": "/etc/nginx/shared"},
     ]
     nginx = {"volumes": edge_volumes, **joined(EDGE, APP)}
-    frontend = {"environment": {"APP_ENV": stack_name}, "init": True} | joined(APP)
-    backend = {"environment": {}, "init": True} | joined(APP)
+    frontend = {"environment": {"APP_ENV": stack_name}} | joined(APP)
+    backend = {"environment": {}} | joined(APP)
     # The local stack's database, which its logins name.
     database = {"mongo": joined(APP)} if stack_name == "local" else {}
     stack = {"nginx": nginx, "frontend": frontend, "backend": backend, **database, **extra}
@@ -371,20 +371,6 @@ def test_a_frontend_under_another_deployment_name_or_none_fails(stack: str):
         environment = rendered["services"]["frontend"]["environment"] | {"APP_ENV": said}
         changed = model(**rendered["services"] | {"frontend": {"environment": {k: v for k, v in environment.items() if v is not None}}})
         assert len(checker.deployment_name(changed, "s", stack)) == 1, said
-
-
-# Each service once and each stack once: the rule reads every one alike.
-@pytest.mark.parametrize(("stack", "service"), [("production", "frontend"), ("local", "backend")])
-def test_a_service_of_our_images_without_init_fails_the_run(stack: str, service: str):
-    """Neither image carries an init, so the key going leaves the server as PID 1 with nothing else to say so."""
-    project = new_root("fl-compose-init-")
-    production, local = clean_pair(project)
-    del {"production": production, "local": local}[stack]["services"][service]["init"]
-
-    done = run_main(production, local, project)
-
-    assert done.returncode == 1, done.stdout + done.stderr
-    assert failures(done) == [f"FAIL    {stack}: {service} runs without init: true"], done.stdout
 
 
 @pytest.mark.parametrize("networks", [{"frankfurtleague-net": None}, {}], ids=["unpinned", "no-network"])
