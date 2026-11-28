@@ -1598,24 +1598,26 @@ hours; closing them at its end returns the access list to the server alone at on
 ## 24. Setting up a server and its accounts
 
 **Each step is made once, on a new server or a rebuilt one**, in this order, and each section it
-links says how and why. The accounts' own checks are
-[`overview.md`](overview.md#the-host-and-the-accounts)'s.
+links says how and why.
 
 1. **The secret files**, each written as [section 16](#16-the-secret-files) says, the heartbeat's
    address and the mail provider's signing secret among them, since the frontend refuses to boot
    without either: [section 9](#9-checking-that-the-hourly-passes-have-run)'s steps 1 to 4 and
    [section 10](#10-the-mail-providers-dashboard)'s steps 1 to 3 make them.
-2. **The `.env` beside the compose file holding nothing but `TAG`**, and the journal's two drop-ins
-   ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)'s "Before the first run" and
-   [section 7](#7-the-journals-age-limit)).
-3. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
+2. **The `.env` beside the compose file and the journal's two drop-ins**, as
+   [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)'s "Before the first run" and
+   [section 7](#7-the-journals-age-limit) say.
+3. **The accounts' checks** ([`overview.md`](overview.md#the-host-and-the-accounts)), Atlas's access
+   list then naming this server's address and no other, since the backend's boot fails at its first
+   reach of the cluster otherwise.
+4. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
    the tunnel's two routes naming `nginx:80`, read in the dashboard as section 1 says.
-4. **The first owner's grant**, written by hand once that deploy has booted
+5. **The first owner's grant**, written by hand once that deploy has booted
    ([section 3](#3-granting-or-revoking-admin-access)).
-5. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
+6. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
    to 6), **the monitors** ([`spec.md`](spec.md) §1.9) and **the storage alert**
    ([section 19](#19-the-databases-storage-alert)).
-6. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
+7. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
    periods** read once with their day ([section 25](#25-the-providers-storage-periods)).
 
 ## 25. The providers' storage periods
