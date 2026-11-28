@@ -479,8 +479,9 @@ bound's conditions follow the table.
 - **A mailbox's document** holds a hash, never the address, and its hour runs from the last press
   with room to mail it.
 - **The server's journal** holds every service's lines, each tagged with its container's name: the
-  edge's access and error lines, the application logs and the privacy lines. Its age limit is the
-  server's own setting, which no file in this repository holds. The notice publishes nine days
+  edge's access and error lines, the application logs and the privacy lines. It is the server's only
+  log of them, since it forwards nothing to syslog. Its age limit is the server's own setting, which
+  no file in this repository holds. The notice publishes nine days
   (`fl_frontend/src/core/serverCopy.ts`).
 - **A seat an erasure emptied holds no day**, so it takes nobody else: its application goes once no
   seat's link runs (`fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`).
