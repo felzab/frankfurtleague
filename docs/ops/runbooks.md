@@ -322,10 +322,10 @@ index of that name, nothing rebuilds it and the retry needs only the rows.
 
 ## 3. Granting or revoking admin access
 
-One thing admits an administrator: a grant in the `grants` collection, which both the backend and
-the frontend read on every request. A removal takes hold on the next request of both, an addition at
-its date, and nothing restarts. A backend that cannot answer admits nobody, so the administration is
-shut while it is down.
+One thing admits an administrator: a grant in the `grants` collection, which the backend reads on
+every admin-tier request and the frontend on every request. A removal takes hold on the next request
+of both, an addition at its date, and nothing restarts. A backend that cannot answer admits nobody,
+so the administration is shut while it is down.
 
 - **Only the `owner` adds an administrator, removes one or hands the role over, on the
   „Administratoren“ page, each behind the passkey touch.** An addition holds
@@ -393,7 +393,10 @@ the ones it hides; its filters narrow the rows it holds and reach no others. A r
    so a real school's seat can stand behind a stranger's presses. „Link senden“ reaches it; left
    alone, the sweep erases the application on its day with nobody told. A registration counts the
    same way, and no page shows that it went unmailed: its row lapses on its deadline, and a press
-   after that is mailed.
+   after that is mailed. Some hundreds of presses at once on one mailbox can pass the request's
+   deadline on conflict retries: most then answer 500 having stored and mailed nothing, and a few
+   commit with the answer lost, which the same key replays. Whether production reaches that deadline
+   is not measured.
 3. **Decide what can be decided.** The Sammel-Zusage takes complete applications alone, so the cut
    costs it nothing, and a marked Dublette keeps its mark though its partner may be among the hidden
    rows. A decided application stays listed, so the list does not shorten, and no route deletes a
@@ -562,8 +565,11 @@ registration and grant the address holds, so one sign-in stays whole.
   `fl_backend/app/shared/schemas/bounds.py :: GRANT_WAIT_HOURS` hours after the new mailbox
   confirmed, `:: OWNER_WAIT_DAYS` days for the owner and for an administrator a handover names, the
   old address working until the hourly pass switches it, and every holder in effect is mailed at
-  each step. The tool starts a holder's change for the owner alone (`admin_address`); the owner
-  discards it there, the holder withdraws it on Konto, and the old address's stop link ends it too.
+  each step. That pass judges it on less, an entry nobody confirmed joining no two people: nothing
+  left to move ends it, and so do another pupil signing in on the new address where a pupil row
+  moves, a grant of the new address, an entry a person confirmed and an account still owed its
+  carry. The tool starts a holder's change for the owner alone (`admin_address`); the owner discards
+  it there, the holder withdraws it on Konto, and the old address's stop link ends it too.
 - **The mailbox has passed to somebody else**, a school account given to a new pupil say. Whoever
   holds the address on file can sign in as the person, stop every change started here and start one
   of their own, and no administrator's route overrides them. The remedy is outside the site: settle
@@ -891,25 +897,27 @@ that did anything writes one `scheduler.pass` line carrying every job's counts, 
 writes `scheduler.job_failed` naming it:
 
 ```bash
-docker compose logs --since 2h frontend | grep -E 'scheduler\.(pass|job_failed|pass_skipped)'
+docker compose logs --since 2h frontend | grep -E 'scheduler\.(pass|job_failed|pass_skipped)|\.sweep_failed|address_change\.(account_not_moved|carry_failed)|account\.(references_failed|passkeys_failed|delete_failed)|grants\.passkeys_not_deleted'
 docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over|pass_cut)'
 ```
 
-| Line or count                                                                   | What it means                                                                 | What to do                                                                            |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| No ping, or `scheduler.pass_skipped` every hour                                 | The timer is stuck                                                            | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`        |
-| `scheduler.job_failed`                                                          | That job threw; every other job ran                                           | Read the job's own failure line beside it                                             |
-| `bewerbung.sweep_failed`, `registrierung.sweep_failed` or `saison.sweep_failed` | That half of the retention sweep failed for the season named                  | Read the backend's lines of that minute                                               |
-| `spielbestaetigung.sweep_failed`                                                | The fixture confirmations failed for the season named                         | Read the backend's lines of that minute                                               |
-| A `_failed` count above zero, or `<job> left <n>`                               | Rows passed over; the pass itself finished                                    | Find each in `transactions.row_passed_over` and repair its record                     |
-| `transactions.row_passed_over`                                                  | One row the pass could not write, named by id; it stays due                   | Repair the record its error names; the next pass takes it                             |
-| `transactions.pass_cut`                                                         | The pass reached its deadline; what it saved stands                           | Nothing: the next pass goes on from that row                                          |
-| `stored_data_invalid` naming pupils left out of the deletion                    | A stored address no request matches, which only a hand edit leaves            | Rewrite the address by hand, as below                                                 |
-| `address_change.carry_failed`                                                   | A confirmed change's account was not carried                                  | Nothing: the next pass carries it                                                     |
-| `address_change.account_not_moved` at `WARN`, `reason: "occupied"`              | The new address held an account of its own                                    | Nothing: the person signs in there anew                                               |
-| `account.passkeys_failed`, or `account left <n>`                                | Passkeys at an address holding no grant were not deleted                      | Nothing: the next pass asks again                                                     |
-| `account.references_failed` carrying `no_owner`                                 | The backend reads no live `owner` grant, so the account sweep deletes nothing | Repair `DB_BASE_NAME` in `docker-compose.yml`, or write the `owner` grant (section 3) |
-| `outbox gave up <n>`                                                            | The drain gave mails up                                                       | Read the Postausgang's own lines for them                                             |
+| Line or count                                                                   | What it means                                                                 | What to do                                                                                                                           |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| No ping, or `scheduler.pass_skipped` every hour                                 | The timer is stuck                                                            | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`                                                       |
+| `scheduler.job_failed`                                                          | That job threw; every other job ran                                           | Read the job's own failure line beside it                                                                                            |
+| `bewerbung.sweep_failed`, `registrierung.sweep_failed` or `saison.sweep_failed` | That half of the retention sweep failed for the season named                  | Read the backend's lines of that minute                                                                                              |
+| `spielbestaetigung.sweep_failed`                                                | The fixture confirmations failed for the season named                         | Read the backend's lines of that minute                                                                                              |
+| A `_failed` count above zero, or `<job> left <n>`                               | Rows passed over; the pass itself finished                                    | Find each in `transactions.row_passed_over` and repair its record                                                                    |
+| `transactions.row_passed_over`                                                  | One row the pass could not write, named by id; it stays due                   | Repair the record its error names; the next pass takes it                                                                            |
+| `transactions.pass_cut`                                                         | The pass reached its deadline; what it saved stands                           | Nothing: the next pass goes on from that row                                                                                         |
+| `stored_data_invalid` naming pupils left out of the deletion                    | A stored address no request matches, which only a hand edit leaves            | Rewrite the address by hand, as below                                                                                                |
+| `address_change.carry_failed`                                                   | A confirmed change's account was not carried                                  | Nothing: the next pass carries it                                                                                                    |
+| `address_change.account_not_moved` at `WARN`, `reason: "occupied"`              | The new address held an account of its own                                    | Nothing: the person signs in there anew                                                                                              |
+| `account.passkeys_failed`                                                       | Passkeys at an address holding no grant were not deleted                      | Nothing: the next pass asks again                                                                                                    |
+| `account left <n>`                                                              | Accounts or passkey holders the pass could not judge or delete                | Read the `account.` lines; `account.references_failed` carrying `no_owner` takes the row below, and recurs every pass until repaired |
+| `account.references_failed` carrying `no_owner`                                 | The backend reads no live `owner` grant, so the account sweep deletes nothing | Repair `DB_BASE_NAME` in `docker-compose.yml`, or write the `owner` grant (section 3)                                                |
+| `outbox gave up <n>`                                                            | The drain gave mails up                                                       | Read the Postausgang's own lines for them                                                                                            |
+| `grants.passkeys_not_deleted`                                                   | A removal's passkey deletion failed; the grant is gone                        | Nothing: the account sweep's next pass deletes them                                                                                  |
 
 **A row passed over stays due, and every later pass names it again** until its record is repaired:
 `database_failed` is a write the database refused, `stored_data_invalid` a stored value the answer
