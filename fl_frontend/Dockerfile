@@ -72,13 +72,17 @@ ENV HOSTNAME="0.0.0.0"
 RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --no-log-init --uid 1001 --gid nodejs --no-create-home --shell /usr/sbin/nologin nextjs
 
-# The prerender cache is written at run time, so .next must belong to the runtime user.
-RUN mkdir .next && chown nextjs:nodejs .next
-
-# public stays root-owned, so the running app cannot write to it.
+# Root-owned, so the running server cannot rewrite the code it serves.
 COPY --from=builder /app/public ./public
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+
+# The two folders Next's server writes at run time, the runtime user's alone: a revalidated page goes
+# to `.next/server/route-cache` (Next's `cacheHandler` reference: "promotes the complete response to
+# `server/route-cache`"), a cached fetch to `.next/cache/fetch-cache`. Either folder unwritable, each
+# revalidation fails to save and the stale copy keeps serving.
+RUN mkdir -p .next/cache .next/server/route-cache && \
+    chown -R nextjs:nodejs .next/cache .next/server/route-cache
 
 USER nextjs
 EXPOSE 3000

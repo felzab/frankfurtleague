@@ -42,10 +42,16 @@ RUN groupadd --system --gid 1002 fl_api && \
 
 ENV PATH="/app/.venv/bin:$PATH"
 
-COPY --from=builder --chown=fl_api_user:fl_api /app/.venv ./.venv
+# Root-owned, as the source below is: the server writes nothing under /app, so the running process
+# cannot rewrite the code it runs.
+COPY --from=builder /app/.venv ./.venv
 
 # This copies the whole build context, and fl_backend/.dockerignore is what narrows it.
-COPY --chown=fl_api_user:fl_api . .
+COPY . .
+
+# The source's bytecode, which the runtime user cannot write beside it: Python skips an unwritable
+# cache in silence and compiles every module again on each start.
+RUN python -m compileall -q app
 
 USER fl_api_user
 EXPOSE 8000
