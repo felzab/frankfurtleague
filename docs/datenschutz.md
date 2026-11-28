@@ -224,13 +224,15 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       line adds its choices, and a seat's withdrawal or objection the seats it took. No line holds
       an address or a name (`fl_backend/app/core/journal.py :: privacy_line`).
   - Recipients: administrators.
-- **Mail** (`outbox`; the league's mailbox; WhatsApp).
+- **Mail** (`outbox`; the league's mailbox; WhatsApp; the repository's private vulnerability
+  reports).
   - Purpose and basis: telling people what concerns them, and answering them; Art. 6(1)(f), WhatsApp
     on consent.
   - Data: each message's recipient, facts until it is sent, and its delivery state; what anyone
     writes to a league address, which arrives in the league's mailbox; a number and messages on
-    WhatsApp.
-  - Recipients: Resend, Google, private mailboxes and WhatsApp (section 7).
+    WhatsApp; a vulnerability report sent through GitHub's private form, which `SECURITY.md` names
+    first, with its reporter's GitHub account, read by those who maintain the repository.
+  - Recipients: Resend, Google, private mailboxes, WhatsApp and GitHub (section 7).
 - **Delivering the website** (the server's journal, the browser).
   - Purpose and basis: serving and protecting the site; Art. 6(1)(f), and § 25(2) Nr. 2 TDDDG for
     what is stored in or read from the browser.
@@ -350,6 +352,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     Google's own period after a deletion (section 7);
   - the copy of it passed on to a member of the association's mailbox, deleted on request, a private
     provider's backups beyond reach;
+  - a vulnerability report the person sent through GitHub's private form, held at GitHub, which the
+    erasure does not reach (section 7);
   - the access notices already delivered to other holders' private mailboxes, each naming the
     address it concerns, beyond reach as section 7 says;
   - the privacy lines, which name a record's id and a seat's confirmation day and no address or
@@ -581,6 +585,27 @@ the host's, which rests on its signed agreement.
   - What reaches it: what the league publishes there, each on its person's consent from 18.
   - Agreement: **none**; Meta is a controller of its own.
   - Where: not committed; Meta Platforms, Inc. is on the Framework list (read 2026-09-22).
+- **GitHub (GitHub, Inc.), the repository's host.**
+  - What reaches it: the repository, its public history with it (section 4), and each private
+    vulnerability report sent through its form, with the reporter's GitHub account. Those who
+    maintain the repository are notified of a report, and GitHub adds its reporter to the advisory
+    it proposes
+    (<https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability>,
+    read 2026-11-28).
+  - Agreement: **none**; GitHub is a controller of its own. Its terms of service bind the
+    repository's account together with its privacy statement, which names GitHub the data controller
+    unless an organisation supplies the account under a data protection agreement
+    (<https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement>,
+    effective 2026-04-27, read 2026-11-28). GitHub's data protection agreement forms part of its
+    Customer Agreement, a written and executed agreement of which none is on file
+    (<https://github.com/customer-terms/github-data-protection-agreement>, version October 2025,
+    read 2026-11-28).
+  - Where: not committed; GitHub stores and processes personal data "in a variety of locations", and
+    its privacy statement says it complies with the Data Privacy Framework and otherwise relies on
+    the standard clauses (read 2026-11-28). Microsoft lists GitHub among the entities keeping their
+    own Framework certification
+    (<https://www.microsoft.com/en-us/privacy/microsoft-data-privacy-framework-covered-entities>,
+    last updated September 2026, read 2026-11-28); the Framework's own list was not read.
 
 Beside the list:
 
