@@ -624,8 +624,8 @@ Beside the list:
 
 - **Resend keeps every message, its events and its logs for 30 days, its backups up to 7 days
   longer**, on its Free, Pro and Scale plans alike (<https://resend.com/security/gdpr>, read
-  2026-10-16); which plan this account is on is recorded nowhere here. No erasure reaches those
-  copies.
+  2026-10-16), and this account is on the Free plan (the owner, 2026-11-28). No erasure reaches
+  those copies.
 - **Google keeps a message deleted from the league's mailbox restorable for 30 days, and for 25 more
   by an administrator**
   (<https://knowledge.workspace.google.com/admin/support/troubleshooting/restore-a-users-permanently-deleted-email>,
