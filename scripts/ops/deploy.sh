@@ -177,8 +177,9 @@ up() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --remove-orp
 
 # Recreated rather than reloaded, so nginx loads the checkout's configuration whole and its own
 # healthcheck judges whether it serves under it, read by the wait and by the state read after it.
-# `--no-deps`, since the services it waits on have just been judged. A visitor meets the edge's error
-# page for the second or two nginx is down.
+# `--no-deps`, since the services it waits on have just been judged. Visitors meet Cloudflare's error
+# page for the second or two nginx is down, longer by any request it is still answering as it stops,
+# up to the 31 seconds its stop is given.
 restart_nginx() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --no-deps --force-recreate nginx; }
 
 # The failure a state read named, after `$1`, what had come up before it. `$2` is the read's answer.
