@@ -427,7 +427,7 @@ def test_a_pin_rename_that_fails_after_the_restart_leaves_the_new_build_live():
     ("env_lines", "kept"),
     [
         pytest.param("RESTORE_HOLD=on\n", "RESTORE_HOLD=on\n", id="a-restore-holding-the-passes"),
-        pytest.param("", "", id="no-hold"),
+        pytest.param("STRAY=1\n", "", id="a-line-of-no-hold"),
     ],
 )
 def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_lines: str, kept: str):
