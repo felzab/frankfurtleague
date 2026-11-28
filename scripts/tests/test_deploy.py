@@ -152,8 +152,9 @@ def deploy(
     secrets: dict[str, str | None] | None = None,
     spec: str | None = None,
     frontend_log: str = "",
+    env_lines: str = "",
 ) -> tuple[int, str, str, list[str], str | None]:
-    """One run deploying `NEW` over a stack whose `.env` pins `pin`, or with no `.env` for None.
+    """One run deploying `NEW` over a stack whose `.env` pins `pin`, then holds `env_lines`, or with no `.env` for None.
 
     `restarted` is `NEW`'s containers once nginx's restart has answered `restart`, where they move,
     and `journal` journald's merged configuration, None for a host with no `systemd-analyze`.
@@ -168,7 +169,7 @@ def deploy(
     if spec is not None:
         (root / "docs/ops/spec.md").write_bytes(spec.encode())
     if pin is not None:
-        (root / ".env").write_bytes(f"TAG={pin}\n".encode())
+        (root / ".env").write_bytes(f"TAG={pin}\n{env_lines}".encode())
     engine = new_root("fl-deploy-engine-")
     stubs = engine / "stubs"
     stubs.mkdir()
@@ -410,8 +411,23 @@ def test_a_pin_rename_that_fails_after_the_restart_leaves_the_new_build_live():
     assert restarted_nginx(calls), calls
     assert not went_back(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n", pinned
-    assert f"printf 'TAG=%s\\n' {NEW} > .env" in last_line(err), err
+    assert "mv -f .env.next .env" in last_line(err), err
     assert f"{NEW} is live and healthy" in err, err
+
+
+@pytest.mark.parametrize(
+    ("env_lines", "kept"),
+    [
+        pytest.param("RESTORE_HOLD=on\n", "RESTORE_HOLD=on\n", id="a-restore-holding-the-passes"),
+        pytest.param("", "", id="no-hold"),
+    ],
+)
+def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_lines: str, kept: str):
+    """A deploy during a restore that lifted the hold would let the hourly passes run on data the read-back has not passed."""
+    code, out, err, calls, pinned = deploy(env_lines=env_lines)
+
+    assert code == 0, out + err
+    assert pinned == f"TAG={NEW}\n{kept}", pinned
 
 
 @pytest.mark.parametrize("args", [pytest.param((), id="rollback"), pytest.param(("--no-rollback",), id="no-rollback")])

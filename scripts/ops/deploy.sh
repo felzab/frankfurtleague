@@ -117,7 +117,13 @@ ok "every image is on this host"
 
 # Through a second file and a rename, so the pin is never half written. The file is written before the start, where a
 # full disk or a permission leaves the stack unchanged, so only the rename is left once the build is live.
-stage_pin() { printf 'TAG=%s\n' "$1" > .env.next; }
+# It keeps the running .env's `RESTORE_HOLD` lines, where a restore holds the frontend's background
+# passes (docs/ops/runbooks.md section 2), so a deploy during a restore never lifts the hold.
+stage_pin() {
+  local hold=""
+  if [[ -f .env ]]; then hold="$(sed -n '/^RESTORE_HOLD=/p' .env)" || return 1; fi
+  { printf 'TAG=%s\n' "$1"; if [[ -n "$hold" ]]; then printf '%s\n' "$hold"; fi; } > .env.next
+}
 pin() { mv -f .env.next .env; }
 
 # Every service the compose file defines that is not running and healthy, into FAILING, a health of
@@ -309,7 +315,7 @@ loads and fails on. Pull a commit whose configuration nginx takes and deploy it.
           # back would leave the build before it to run under.
           pin || die "${tag} is live and healthy under this checkout's nginx configuration, but the pin could not be
 renamed into .env, which still pins ${prev:-no build}, the build a later failing run would go back to. Pin ${tag}
-by hand:  printf 'TAG=%s\n' ${tag} > .env"
+by hand from the file staged for it:  mv -f .env.next .env"
         fi
         ok "${tag} is live.${prev:+ The build before it was ${prev}.}"
         exit 0
