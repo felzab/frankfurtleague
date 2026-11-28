@@ -12,6 +12,11 @@ import type { NextRequest } from "next/server";
 const BATCH_MAX = 100;
 // Every directive and keyword CSP names is shorter, so a longer one is cut rather than written whole.
 const WORD_MAX = 64;
+// CSP3's `directive-name`, ASCII alone. A name outside it is no browser's, and its characters could take up to six
+// bytes each in a line, so ninety of them would push the closing line past Docker's 16 KiB split.
+const DIRECTIVE_NAME = /^[A-Za-z0-9-]+$/;
+// What a directive outside that grammar is written as, itself outside it so no browser's directive reads the same.
+const NOT_A_DIRECTIVE = "(malformed)";
 // The distinct violations one post writes a line each: a page raises a few, and a forged batch of a hundred distinct
 // ones would write a hundred lines a post. The rest are one closing line's count and directives.
 const LINES_MAX = 10;
@@ -62,13 +67,18 @@ function addressOf(sent: string | null | undefined): string | undefined {
   return protocol === "http:" || protocol === "https:" ? origin.slice(0, CLIENT_ERROR_MAX.path) : protocol.slice(0, -1).slice(0, WORD_MAX);
 }
 
+/** The directive's name, cut to `WORD_MAX`, or the one keyword for a name outside CSP's grammar. */
+function directiveOf(sent: string): string {
+  return DIRECTIVE_NAME.test(sent) ? sent.slice(0, WORD_MAX) : NOT_A_DIRECTIVE;
+}
+
 /** Each violation the body reports, by its structure rather than its media type, which `request.json()` ignores. */
 function violationsOf(body: unknown): Violation[] | undefined {
   const batch = ReportingApiBatchSchema.safeParse(body);
   if (batch.success) {
     return batch.data.map(({ body: report }) => ({
       route: routeOf(report.documentURL),
-      directive: report.effectiveDirective.slice(0, WORD_MAX),
+      directive: directiveOf(report.effectiveDirective),
       blocked: addressOf(report.blockedURL),
       source: addressOf(report.sourceFile),
     }));
@@ -81,7 +91,7 @@ function violationsOf(body: unknown): Violation[] | undefined {
     return [
       {
         route: routeOf(report["document-uri"]),
-        directive: directive.slice(0, WORD_MAX),
+        directive: directiveOf(directive),
         blocked: addressOf(report["blocked-uri"]),
         source: addressOf(report["source-file"]),
       },
@@ -132,7 +142,7 @@ export async function POST(request: NextRequest) {
   }
   const left = distinct.slice(LINES_MAX);
   // The trial judges each directive, so the ones left out are named: one seen only past the tenth line would otherwise
-  // read as never violated. Each is already cut, and a batch leaves at most ninety.
+  // read as never violated. Each is already at most `WORD_MAX` ASCII characters, and a batch leaves at most ninety.
   const directives = [...new Set(left.map(({ directive }) => directive))];
   const unlisted = left.reduce((sum, { count }) => sum + count, 0);
   if (unlisted > 0) logger.info("csp.violations_unlisted", { trace_id, count: unlisted, directives });

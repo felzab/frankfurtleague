@@ -95,13 +95,20 @@ describe("POST /api/csp-report", () => {
   });
 
   // A forged batch of distinct violations would otherwise write a line for each, and a directive raised only past the
-  // tenth would read as never violated if the closing line did not name it.
+  // tenth would read as never violated if the closing line did not name it. A name outside CSP's grammar, of characters
+  // several bytes each, would let ninety of them push that line past Docker's 16 KiB split.
   it("writes ten distinct violations of a post and one line counting the reports left and naming their directives", async () => {
     const onPage = (page: number, effectiveDirective = "script-src-attr") => ({
       type: "csp-violation",
       body: { documentURL: `http://localhost/seite-${page}`, blockedURL: "inline", effectiveDirective },
     });
-    const batch = [...Array.from({ length: 12 }, (_, page) => onPage(page)), onPage(11), onPage(0, "style-src-attr")];
+    const batch = [
+      ...Array.from({ length: 12 }, (_, page) => onPage(page)),
+      onPage(11),
+      onPage(0, "style-src-attr"),
+      onPage(1, "あ".repeat(64)),
+      onPage(2, "img-src\u0001"),
+    ];
 
     const { lines } = await posted("application/reports+json", JSON.stringify(batch));
 
@@ -113,8 +120,8 @@ describe("POST /api/csp-report", () => {
       service: "fl_frontend",
       trace_id: TRACE,
       message: "csp.violations_unlisted",
-      count: 4,
-      directives: ["script-src-attr", "style-src-attr"],
+      count: 6,
+      directives: ["script-src-attr", "style-src-attr", "(malformed)"],
     });
   });
 
