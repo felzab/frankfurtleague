@@ -993,7 +993,7 @@ export const SERVER_COPY = catalogue({
         erasure: `Mit der ${ownerTier} kannst du dein Konto erst nach ihrer Übergabe löschen, weil die Liga immer eine ${ownerTier} braucht. Deine Rechte unter „Deine Rechte“ bleiben davon unberührt.`,
       },
       mail: {
-        heading: "E-Mail und WhatsApp",
+        heading: "E-Mail und Nachrichten",
         senders: (signIn: string, league: string) =>
           `Unsere E-Mails verschicken wir über Resend. Codes und Sicherheitshinweise kommen von ${signIn}, alle anderen von ${league}. Resend meldet uns, ob eine E-Mail ankommt. Das speichern wir bei der Nachricht.`,
         forwarding:
