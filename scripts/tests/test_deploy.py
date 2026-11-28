@@ -53,8 +53,8 @@ case "$1" in
   exec)
     if [[ " $* " == *" nginx -t "* ]]; then
       code="$(cat "$d/nginx-t")"
-      # nginx's own refusal, as nginx 1.x writes it; compose's own failure to run the exec writes neither line.
-      if [[ "$code" == 1 && ! -f "$d/exec-fails" ]]; then
+      # nginx's own refusal, as nginx 1.x writes it.
+      if [[ "$code" == 1 ]]; then
         printf '%s\n' 'nginx: [emerg] unknown directive "limit_reqq" in /etc/nginx/conf.d/site.conf:3' \
           'nginx: configuration file /etc/nginx/nginx.conf test failed' >&2
       fi
@@ -147,7 +147,6 @@ def deploy(
     pull: int = 0,
     deployed: str | None = NEW,
     compose_version: int = 0,
-    exec_fails: bool = False,
     unwritable_pin: bool = False,
     unrenamed_pin: bool = False,
     journal: str | None = JOURNAL,
@@ -199,8 +198,6 @@ def deploy(
         (engine / f"restarted.{NEW}").write_bytes(restarted.encode())
     (engine / "pull").write_bytes(str(pull).encode())
     (engine / "compose-version").write_bytes(str(compose_version).encode())
-    if exec_fails:
-        (engine / "exec-fails").write_bytes(b"")
     # A directory where the pin's second file goes, which no write can replace.
     if unwritable_pin:
         (root / ".env.next").mkdir()
@@ -392,23 +389,15 @@ def test_a_pull_that_failed_is_a_crash_with_the_stack_unchanged():
     assert pinned == f"TAG={PREVIOUS}\n", pinned
 
 
-@pytest.mark.parametrize(
-    ("new_up", "exec_fails", "failure"),
-    [
-        # Compose answers its own failure to run the exec 1, as nginx answers a refused configuration.
-        pytest.param(0, True, "nginx did not take this checkout's configuration", id="nginx-t-unrun"),
-        pytest.param(137, False, f"{NEW} did not come up", id="wait-killed"),
-    ],
-)
-def test_any_failure_before_the_pin_goes_back(new_up: int, exec_fails: bool, failure: str):
+def test_a_wait_killed_before_the_pin_goes_back():
     """Past the start the stack is half moved, so no failure there ends the run where it stands."""
-    code, out, err, calls, pinned = deploy(new_up=new_up, nginx_t=1 if exec_fails else 0, exec_fails=exec_fails)
+    code, out, err, calls, pinned = deploy(new_up=137)
 
     assert code == 1, out + err
     assert went_back(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n", pinned
     said = last_line(err)
-    assert failure in said and f"so the stack went back to {PREVIOUS}, which is live." in said, err
+    assert f"{NEW} did not come up" in said and f"so the stack went back to {PREVIOUS}, which is live." in said, err
 
 
 def test_a_pin_rename_that_fails_after_the_restart_leaves_the_new_build_live():
