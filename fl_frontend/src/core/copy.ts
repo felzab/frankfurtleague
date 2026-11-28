@@ -99,7 +99,10 @@ export const VERB = {
   reactivate: "Reaktivieren",
   next: "Weiter",
   skip: "Überspringen",
-  /** An error card's one act, Next's `retry()`, which draws the failed part again in place. */
+  /**
+   * An error card's one act, Next's `retry()`, which draws the failed part again in place. The edge's outage page types
+   * it by hand as a link reloading the page, so a rewording here is made there too.
+   */
   retry: "Erneut versuchen",
 } as const;
 

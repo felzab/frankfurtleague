@@ -125,10 +125,14 @@ export const COPY = catalogue({
      * (`core/action.ts :: refused`).
      */
     failure: {
+      /** The edge's outage page types it by hand, so a rewording here is made there too. */
       unexpected: "Etwas ist schiefgelaufen",
       stale: "Die Seite ist nicht mehr aktuell.",
       signInExpired: "Deine Anmeldung ist abgelaufen.",
-      /** A press past any limit on tries, whatever was counted: the edge's rate, a code's wrong tries, an address's codes. */
+      /**
+       * A press past any limit on tries, whatever was counted: the edge's rate, a code's wrong tries, an address's codes.
+       * The edge's refusal page types it by hand, so a rewording here is made there too.
+       */
       tooManyAttempts: "Zu viele Versuche",
       /** An administrator's grant is gone or was never held: no sign-in and no retry repairs it. */
       accessGone: "Dein Zugang zur Verwaltung besteht nicht mehr.",
@@ -275,6 +279,7 @@ export const COPY = catalogue({
 
     end: {
       doneOn: (done: Copy, day: CalendarDay) => `${done} am ${formatDateLong(day)}`,
+      /** The edge's refusal and outage pages type it by hand, so a rewording here is made there too. */
       toHome: "Zur Startseite",
       toAccount: "Zum Konto",
       toOverview: "Zur Übersicht",
