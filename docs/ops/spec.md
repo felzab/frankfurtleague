@@ -276,13 +276,8 @@ prefix; order in the file decides nothing.
 - `linkpage`, 30 a minute, every method: every page a mailed or shared link opens.
 - `action`, 60 a minute: every server action, which Next runs for a POST carrying a `Next-Action`
   header or either form content type, at any path. Every other request's key is empty, so it meters
-  no page load, asset or JSON post.
-
-**A zone is named in every limited location, never once at server level.** nginx inherits
-`limit_req` only where a level declares none, so a server-level zone would be dropped by each
-location naming one of its own: the rule `add_header` follows too. **A zone keyed on the method map
-limits no GET**, an empty key being exempt from `limit_req`, so the zones over a GET key on the
-network map alone; keyed otherwise they would read as limited and be unlimited.
+  no page load, asset or JSON post. No location raises its burst, which would raise every action's
+  ceiling, the sign-in's among them.
 
 **Every refusal is a `429`**, a zone's and the connection ceiling's alike, so one access line's
 `status` means the same thing whichever refused. `scripts/checks/edge_test.sh` drives each past the
@@ -298,40 +293,21 @@ the connector's own address stands, and every visitor shares one key.
 
 **The key is a network rather than an address**: the whole address on IPv4 and the /64 on IPv6
 (`nginx/shared/http.conf :: map $remote_addr $client_net`), since a /64 is the smallest block anyone
-is allocated. nginx compresses the longest run of zero groups wherever the host bits put it, so the
-map enumerates every shape a /64 can render in. A holder of a routed /48 holds 65,536 keys: the
-zones bound a household or a school, never such a holder.
+is allocated.
 
 **`location /` takes a connection ceiling rather than a rate zone on every request**:
-`limit_conn conn 50` per network, which nginx counts from a request's header until its answer. A
-zone on every request would stall page loads, which fan out; behind a single connector, whose
-sockets no visitor controls, the ceiling is a backstop rather than a per-visitor control. **The 50
-was never measured against a real page load**: `scripts/checks/edge_test.sh` proves the ceiling
-refuses past it, never that a visitor's page load stays under it. `/_next/static/` takes none: every
-page load fetches several of its files at once from each browser, which a ceiling counted in page
-loads would refuse before the pages themselves.
-
-**No location raises the action burst.** Next runs a server action by its header at any page's path,
-so a block declaring a higher burst would raise every action's per-network ceiling, the sign-in's
-among them. The registration's send stays bounded by its Turnstile check and the confirmation's by
-its single-use token.
+`limit_conn conn 50` per network, a backstop rather than a per-visitor control. **The 50 was never
+measured against a real page load**: `scripts/checks/edge_test.sh` proves the ceiling refuses past
+it, never that a visitor's page load stays under it.
 
 **Every page a mailed or shared link opens is metered on every request and every method**, on
-`linkpage`: each request renders a page reading the database, or is the proxy's redirect into one
-(`fl_frontend/src/core/mailedLink.ts`). No page links to one, so a visit is one request or two,
-never a navigation's fan-out. `fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES` names them,
-and nothing compares it with nginx's locations. **`/confirm/` is a prefix because every page under
-it is a link page** or the done page its answer leads to, so a page added there is metered the day
-it exists. A done page reads no record, but it costs one request at the edge: Next's own fetch of an
-action's redirect fails behind this edge, so the browser asks for the page itself
-([the line it prints](../logging/overview.md#how-it-is-organised)), until Next fetches over its own
-listener's protocol ([#293](https://github.com/felzab/frankfurtleague/issues/293)). A link page
-anywhere else needs an exact match, as `/registrierung` and `/erasure` have. **The burst is sized
-for the largest squad a season may set**, 50
-(`fl_backend/app/shared/schemas/bounds.py :: KADER_SIZE_MAX`), every pupil behind one school's
-address in one break, and the action zone stays unraised; `nginx/shared/site.conf`'s
-`location /confirm/` derives both figures and what the burst falls back to once the done page costs
-nothing. A season's bound moving past 50 moves this burst by hand.
+`linkpage`. `fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES` names them, and nothing
+compares it with nginx's locations. **`/confirm/` is a prefix because every page under it is a link
+page** or the done page its answer leads to, so a page added there is metered the day it exists; a
+link page anywhere else needs an exact match, as `/registrierung` and `/erasure` have. **The burst
+is sized for the largest squad a season may set**
+(`fl_backend/app/shared/schemas/bounds.py :: KADER_SIZE_MAX`), which `nginx/shared/site.conf`'s
+`location /confirm/` derives it from.
 
 **A link page's location writes no error line at all** (`error_log /dev/null`), its frontend failing
 included, which `scripts/checks/edge_test.sh` holds. nginx writes every error line with the request
@@ -340,17 +316,6 @@ line carries, so a failing frontend or a body past the cap would write a live to
 still carries the path, the status, both durations and the trace id. **A refusal writes no error
 line anywhere**, `limit_req_log_level` and `limit_conn_log_level` sitting below the error log's own
 level. **Every other error line repeats its request line**, an upstream failure's among them.
-
-**The mail provider's webhook is metered by no zone**: its events land at once from a handful of the
-provider's addresses, and a refusal starts a retry schedule that, sustained, disables the endpoint.
-Its signature check is the gate (`scripts/checks/check_public_routes.py :: UNMETERED`). **The
-liveness probe carries no zone either**: a GET with no body that touches no database costs the
-backend nothing a zone protects. The readiness probe, a database round trip each, spends `authapi`,
-which a monitor asking no oftener than every two seconds never reaches.
-
-**`= /confirm` sends the link pages' prefix without its slash to Next**, which answers it as the
-address of no page. Without it, nginx answers the bare path with its own redirect to `/confirm/`,
-which Next redirects back.
 
 **Every route handler is accounted for against these locations, public or not**
 (`scripts/checks/check_public_routes.py`): an exact match metering it, a prefix recorded at
@@ -389,26 +354,7 @@ request sent to the old address is answered with the outage page.
 
 **Every `/api/...` path but the two probes and `/api/auth` itself reaches Next**, some through a
 location naming it and the rest through `location /`, which answers Next's 404 where nothing routes
-the path. The edge answers `/api/auth` and `/_next/static`, each its prefix without the slash, with
-its own `404`, where nginx would redirect it to the slashed path Next redirects back. The two probes
-are exact matches so that nothing joins them. nginx merges slashes and resolves dot segments before
-it picks a location, then forwards the request line as written, so `/api//system/is_live` is
-answered by FastAPI's own not-found body: no further route opens, but the body names the framework.
-
-**A location declaring any `proxy_set_header` replaces the whole inherited set rather than extending
-it.** That set mints the `traceparent` every upstream receives, a visitor's own discarded, so no
-location declares one, and `scripts/checks/edge_test.sh` fails a frontend location handing Next a
-visitor's `traceparent`. **No upstream is handed the visitor's address**: neither application reads
-one, so the set sends `X-Forwarded-For` and `CF-Connecting-IP` empty, which nginx drops.
-
-**Production's edge holds three server blocks**, all plain HTTP on port 80: the connector carries
-the visitor's HTTPS from Cloudflare, so no certificate is held here (§1.8). An unknown `Host` is
-answered `421`. `www.frankfurtleague.de` redirects to the apex with the security headers, since
-HSTS's `includeSubDomains` makes a returning browser ask for it over HTTPS, which Cloudflare answers
-and the connector hands here. The apex tells Next its visitor's protocol is `https`, this hop's own
-being plain HTTP. Both named blocks keep an idle connection 100 seconds, past the 90 the connector
-keeps by Cloudflare's default, so nginx never closes one in the instant the connector writes a
-request onto it.
+the path, and the edge answers `/api/auth` itself with its own `404`.
 
 ### 1.4 Security headers
 
