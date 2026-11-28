@@ -657,7 +657,8 @@ Beside the list:
 
 ## 9. The deletion concept
 
-Every store of section 6 ends by one of four triggers, each with its mechanism:
+Every store of section 6 but a registration link's entry, which nothing deletes, ends by one of four
+triggers, each with its mechanism:
 
 - **A clock from a stored day**: the database deletes the row by a TTL index
   (`fl_backend/app/core/constraints.py :: TTL_INDEXES`, the sign-in store's in
@@ -679,8 +680,7 @@ every pass back: `RESTORE_HOLD=on` in the `.env` beside the server's compose fil
 while a restore or a change to a stored shape is under way
 ([`ops/runbooks.md`](ops/runbooks.md#what-the-hold-stops)). While it holds, the heartbeat monitor
 alerts, since no pass pings it. A deletion takes the record outright, never nulling it, so no third
-state needs a clock. What a deletion cannot reach is section 5's list, each bounded by its own
-period.
+state needs a clock. What a deletion cannot reach is section 5's list.
 
 ## 11. Open, and owed a decision
 
