@@ -150,6 +150,11 @@ services:
     # Tag and digest; the edge test serves the release this names.
     image: nginx:1.31.9-alpine@sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7
     restart: unless-stopped
+    # Past the frontend's 30-second request bound, which nginx's graceful stop on the image's SIGQUIT
+    # waits out for every request it is proxying, and which the engine's 10 s default falls short of:
+    # killed sooner, a write already made answers as a dropped connection. nginx exits once its last
+    # request ends, so the grace lengthens a deploy's restart of nginx only while a request is open.
+    stop_grace_period: 31s
     # The config mounts must exist before `up`: Docker mounts a missing directory empty, and nginx
     # then serves none of this stack's edge or refuses its includes.
     volumes:
