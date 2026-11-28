@@ -272,7 +272,9 @@ else
          "file under secrets/ to write, or to give its owner and mode." \
          "A line opening 'backend_mongodb_uri:' is the backend's other refusal, and its continuation says" \
          "which: the value yielded no server, the server refused to authenticate it, or nothing" \
-         "answered. Neither refusal prints a value, so the file it names is what to read." \
+         "answered. Neither refusal prints a value. On this stack that login is no file under" \
+         "secrets/ but docker-compose.local.yml's inline config, so the refusal means the mongo" \
+         "service did not answer." \
          "Each service's own lines:  ${BY_HAND} logs <service>" \
          "Stop what is left:  ${STOP_COMMAND}"
   finish

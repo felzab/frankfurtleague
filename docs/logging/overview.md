@@ -124,8 +124,10 @@ Reporting API batch or a legacy `csp-report` object.
   violation a visitor's browser extension caused from the site's own, since both report the same
   `inline` or `data`.
 - **A post writes ten such lines at most**, for its first ten distinct violations. Past ten, one
-  `csp.violations_unlisted` line at INFO carries the `count` of the reports left out, so a forged
-  batch of distinct violations writes eleven lines rather than one for each.
+  `csp.violations_unlisted` line at INFO carries the `count` of the reports left out and their
+  distinct `directives`, each cut as on the lines above, so a forged batch of distinct violations
+  writes eleven lines rather than one for each, and a directive raised only past the tenth still
+  shows when the trial is judged.
 - **Everything else a report carries is dropped**: every query, the referrer, the browser
   identifier, the sample of the blocked code, the source position and the policy's text.
 - **A body the route cannot read writes one `csp.report_unreadable` warning** naming its shape and

@@ -227,8 +227,8 @@ SPEC=docs/ops/spec.md
 SECRET_ROW_RE='^\|([^|]*)\|[[:space:]]*(uid and gid ([0-9]+)|root, group ([0-9]+))[^|]*\|[^0-9|]*([0-7]{3,4})[^0-9|]*\|$'
 SECRET_NAME_RE='[a-z][a-z0-9_]*'
 warn_secret_modes() {
-  local line cells name want have path
-  local -i in_section=0 rows=0
+  local line cells name want have listing
+  local -i in_section=0 rows=0 listed=1
   local -a wrong=() unnamed=()
   local -A named=()
   if [[ -r "$SPEC" ]]; then
@@ -269,9 +269,17 @@ file's owner, group and mode was checked."
     return 0
   fi
   # A secret added to the compose file without its row would otherwise pass every deploy unchecked.
-  for path in secrets/*; do
-    if [[ -e "$path" && -z "${named[${path#secrets/}]-}" ]]; then unnamed+=("$path"); fi
-  done
+  # ls rather than a glob, which a secrets/ this user can search but not read leaves unexpanded, as if
+  # the folder held nothing; -A lists a dotfile too, such as an editor's copy of a secret.
+  if ! listing="$(ls -A secrets 2>&1)"; then
+    listed=0
+    warn "secrets/ could not be listed: ${listing##*: }. So no file that no row of ${SPEC} section 1.2's
+table names was looked for. Let every user list it:  sudo chmod o+rx secrets"
+  else
+    while IFS= read -r name; do
+      if [[ -n "$name" && -z "${named[$name]-}" ]]; then unnamed+=("secrets/${name}"); fi
+    done <<<"$listing"
+  fi
   if (( ${#wrong[@]} )); then
     warn "a secret file differs from ${SPEC} section 1.2's table, as owner:group mode. Each line names the
 file, then how to set it as the table names:
@@ -282,7 +290,7 @@ ${wrong[*]}"
 checked. A secret the compose file mounts takes its row there:
 ${unnamed[*]}"
   fi
-  if (( ! ${#wrong[@]} && ! ${#unnamed[@]} )); then
+  if (( listed && ! ${#wrong[@]} && ! ${#unnamed[@]} )); then
     ok "every secret file has the owner, group and mode ${SPEC} section 1.2 names"
   fi
 }

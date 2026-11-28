@@ -1111,7 +1111,7 @@ name an act that never landed, and running it again wrongs nobody, the person ha
 ban's below as well as a request's. Google keeps a deleted message restorable for 30 days, and the
 Workspace's administrator for 25 more
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)), longer than a snapshot's
-about 8 days.
+about 8 days. Delete each from the mailbox again once the steps that read it are done (§5).
 
 **Each withdrawal and Widerspruch is set again by a file run with `mongosh --file`**
 ([section 23](#23-a-sitting-against-the-cluster)), from the fields of its line, the person's
@@ -1649,6 +1649,8 @@ the day into its row. Where a figure has changed, correct the notice
 
 **Nothing in the site deletes the league's data once no season follows**: a season ends only when
 the next one is activated, so the last season's records stay until someone removes them. When the
-league ends, delete the database with its snapshots, every provider account holding the league's
-data as [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) lists them, and the
-public repository at GitHub.
+league ends, delete the database with its snapshots, then each of these accounts, holding what
+[`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) says reaches it: Hetzner's,
+with the server; Atlas's, with the cluster; the mail provider's, at Resend; Cloudflare's; the
+league's Google Workspace; and the league's Instagram account. Delete the public repository at
+GitHub last, since it holds this runbook.

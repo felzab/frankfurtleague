@@ -252,10 +252,11 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       (`route`), the directive (`directive`), the origin of what it blocked (`blocked`) and of the
       script or style sheet that caused it (`source`), each without path or query and else its
       scheme or keyword, and how often the post reported it (`count`); past ten, one
-      `csp.violations_unlisted` line holding only the number of reports left out (`count`); each
-      under the report request's trace (`fl_frontend/src/app/api/csp-report/route.ts`). No address,
-      browser identifier or query reaches the line, though its `trace_id` joins it to the edge's
-      access line for that request, which holds the visitor's address;
+      `csp.violations_unlisted` line holding the number of reports left out (`count`) and their
+      distinct directives (`directives`); each under the report request's trace
+      (`fl_frontend/src/app/api/csp-report/route.ts`). No address, browser identifier or query
+      reaches the line, though its `trace_id` joins it to the edge's access line for that request,
+      which holds the visitor's address;
     - in the browser, the session cookie, a passkey ceremony's cookie, a mailed or shared link's
       cookie holding its token for an hour (`fl_frontend/src/core/mailedLink.ts`), the theme in
       local storage and Turnstile's frame;
@@ -598,7 +599,9 @@ the host's, which rests on its signed agreement.
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
   - Where: Ireland, onward to the United States on the Framework (read 2026-09-22).
 - **Meta (the league's Instagram account).**
-  - What reaches it: what the league publishes there, each on its person's consent from 18.
+  - What reaches it: what the league publishes there, each on its person's consent from 18. The
+    account is deleted when the league ends
+    ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)).
   - Agreement: **none**; Meta is a controller of its own.
   - Where: not committed; Meta Platforms, Inc. is on the Framework list (read 2026-09-22).
 - **GitHub (GitHub, Inc.), the repository's host.**
@@ -671,8 +674,9 @@ here deletes, ends by one of four triggers, each with its mechanism:
 
 - **A clock from a stored day**: the database deletes the row by a TTL index
   (`fl_backend/app/core/constraints.py :: TTL_INDEXES`, the sign-in store's in
-  [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)), or an hourly pass judges it
-  due.
+  [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)), an hourly pass judges it due,
+  or journald drops a line of the server's journal past its age limit
+  ([`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)).
 - **A condition on the league's calendar**: a season's `status`, judged by the hourly pass or at the
   activation, never a count of days, so a record lasts exactly as long as its purpose can.
 - **A person's request**: the erasure of section 5, run at once.

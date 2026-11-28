@@ -3,7 +3,7 @@
 No case can run the script against a real engine or host, which are the server's alone. Each copies
 it with `_lib.sh` and `docs/ops/spec.md` into a fixture tree of its own, where it `cd`s and writes
 `.env`, and puts a stand-in `docker`, `uname`, `systemd-analyze` and `stat` first on PATH, and for
-one case an `mv` the filesystem refuses. The stand-in
+one case each an `mv` the filesystem refuses and an `ls` refused the secret folder. The stand-in
 answers `docker compose ps` as Docker documents it
 (https://docs.docker.com/reference/cli/docker/compose/ps/): only running containers by default, and
 with `--all` the stopped ones too, a one-off container `docker compose run` left among them. Its
@@ -124,6 +124,8 @@ UNBUILT: Final = (
     '"message":"auth.index_unbuilt","index":"user_email_uidx","name":"MongoServerError","code":11000,"codeName":"DuplicateKey"}\n'
 )
 FAILING_MV: Final = "#!/usr/bin/env bash\nprintf '%s\\n' 'mv: cannot move: Read-only file system' >&2\nexit 1\n"
+# GNU ls on a folder this user can search but not read: its own words, and its 2 for a "serious trouble".
+UNLISTABLE_LS: Final = "#!/usr/bin/env bash\nprintf '%s\\n' \"ls: cannot open directory 'secrets': Permission denied\" >&2\nexit 2\n"
 
 
 def containers(**states: str | None) -> str:
@@ -151,6 +153,7 @@ def deploy(
     unrenamed_pin: bool = False,
     journal: str | None = JOURNAL,
     secrets: dict[str, str | None] | None = None,
+    unlistable_secrets: bool = False,
     spec: str | None = None,
     frontend_log: str = "",
     env_lines: str = "",
@@ -159,7 +162,8 @@ def deploy(
 
     `restarted` is `NEW`'s containers once nginx's restart has answered `restart`, where they move,
     and `journal` journald's merged configuration, None for a host with no `systemd-analyze`.
-    `secrets` sets files over `SECRET_FILES`, None removing one; `spec` replaces the tree's spec.
+    `secrets` sets files over `SECRET_FILES`, None removing one, and `unlistable_secrets` refuses the folder's listing;
+    `spec` replaces the tree's spec.
     Its exit code, stdout, stderr, the engine calls and the `.env` it left, None where there is none.
     """
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
@@ -188,6 +192,8 @@ def deploy(
     # A rename the filesystem refuses, the pin's second file already written.
     if unrenamed_pin:
         os.chmod(write_shell(stubs / "mv", FAILING_MV), 0o755)
+    if unlistable_secrets:
+        os.chmod(write_shell(stubs / "ls", UNLISTABLE_LS), 0o755)
     (engine / f"containers.{NEW}").write_bytes(new.encode())
     (engine / f"containers.{PREVIOUS}").write_bytes(previous.encode())
     (engine / f"up.{NEW}").write_bytes(str(new_up).encode())
@@ -522,6 +528,8 @@ def test_an_index_the_new_frontend_could_not_build_is_warned_and_the_build_goes_
         ),
         # A file under secrets/ that no row names, which a check of the rows alone never reaches.
         pytest.param({"stray_key": "1001:1001 444"}, "secrets/stray_key", id="named-by-no-row"),
+        # An editor's copy of a secret, which a glob skips.
+        pytest.param({".auth_secret.swp": "1001:1001 444"}, "secrets/.auth_secret.swp", id="a-dotfile-named-by-no-row"),
     ],
 )
 def test_a_secret_file_set_otherwise_than_the_spec_is_warned_and_the_build_goes_live(secrets: dict[str, str | None], said: str):
@@ -531,6 +539,17 @@ def test_a_secret_file_set_otherwise_than_the_spec_is_warned_and_the_build_goes_
     assert code == 0, out + err
     # The file named and no other.
     assert [line.strip() for line in err.splitlines() if line.strip().startswith("secrets/")] == [said], err
+    assert "every secret file has" not in out, out
+    assert f"{NEW} is live." in last_line(out), out
+    assert pinned == f"TAG={NEW}\n", pinned
+
+
+def test_a_secret_folder_this_user_cannot_list_is_warned_and_no_ok_line_is_printed():
+    """A folder searchable but not readable answers every stat, so only its listing shows that no stray was looked for."""
+    code, out, err, calls, pinned = deploy(unlistable_secrets=True)
+
+    assert code == 0, out + err
+    assert "secrets/ could not be listed: Permission denied." in err and "sudo chmod o+rx secrets" in err, err
     assert "every secret file has" not in out, out
     assert f"{NEW} is live." in last_line(out), out
     assert pinned == f"TAG={NEW}\n", pinned
