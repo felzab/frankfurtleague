@@ -255,6 +255,7 @@ prefix; order in the file decides nothing.
 | ----------------------------------- | ---------------------------- | ----------------------------------------------- | -------- |
 | `= /signin/continue`                | `frontend`                   | `authapi`                                       | 1m       |
 | `= /api/client-error`               | `frontend`                   | `form`                                          | 32k      |
+| `= /api/csp-report`                 | `frontend`                   | `cspreport`                                     | 128k     |
 | `= /api/auth/sign-in/email-otp`     | `frontend`                   | `authapi`, and `form`                           | 8k       |
 | `= /api/mail/delivery`              | `frontend`                   | none                                            | 8k       |
 | `/api/auth/`                        | `frontend`                   | `authapi`                                       | 1m       |
@@ -267,10 +268,13 @@ prefix; order in the file decides nothing.
 | `= /confirm`                        | `frontend`                   | `action` and the connection ceiling             | 1m       |
 | `/`                                 | `frontend`                   | `action` and the connection ceiling             | 1m       |
 
-**The four zones each price one kind of work, per visitor network** (`nginx/shared/http.conf`):
+**The five zones each price one kind of work, per visitor network** (`nginx/shared/http.conf`):
 
 - `form`, 6 a minute, POST alone: the two public writes a route handler answers, a typed sign-in
   code's check and a crash report.
+- `cspreport`, 30 a minute, POST alone: the trial policy's reports (§1.4). They stay off `form`
+  because an older browser posts one report per violation, so a page's reports would refuse a typed
+  code, and `scripts/checks/edge_test.sh` holds the code check answering after a flood of reports.
 - `authapi`, 30 a minute, every method: the sign-in library's routes, its landing and the readiness
   probe, each reading a database. The code check spends it too, so a GET there meets a meter.
 - `linkpage`, 30 a minute, every method: every page a mailed or shared link opens.
@@ -358,20 +362,30 @@ the path, and the edge answers `/api/auth` itself with its own `404`.
 
 ### 1.4 Security headers
 
-Every response carries four, each sent with `always`, from `nginx/shared/security_headers.conf`:
+Every response carries six, each sent with `always`, from `nginx/shared/security_headers.conf`:
 
 - `Strict-Transport-Security`, two years with `includeSubDomains` and no `preload`
 - `X-Content-Type-Options`
 - `Referrer-Policy`, `strict-origin` on every response, so a page hands on its origin and never its
   address, a mailed link's token among it
 - `Content-Security-Policy`
+- `Content-Security-Policy-Report-Only`, the directives on trial: `script-src-attr 'none'`,
+  `img-src 'self'`, `font-src 'self'` and `frame-src https://challenges.cloudflare.com`
+- `Reporting-Endpoints`, the trial's one endpoint, `csp`, at `/api/csp-report`
 
 **The policy is written once.** `nginx/shared/site.conf` includes the file at server level and again
 in each location adding a header of its own, because `add_header` in a location replaces the
 inherited set, and `nginx/prod/prod.conf`'s www redirect includes it too. The file also drops an
-upstream's copy of each header, so a response carries the edge's alone and never a second enforcing
-policy. `scripts/checks/edge_test.sh` asks every location and the www redirect for each header, and
-compares its value with the file's.
+upstream's copy of each of the six, so a response carries the edge's alone and never a second
+policy, enforced or reported. `scripts/checks/edge_test.sh` asks every location and the www redirect
+for each header, and compares its value with the file's.
+
+**The Report-Only policy is a trial of narrower directives**, reported rather than enforced, so what
+each would block is read before the enforced policy takes it. The browser posts each violation to
+`/api/csp-report`, whose log line
+[`logging/overview.md`](../logging/overview.md#what-the-trial-policy-would-block) describes. The
+trial ends with the commit that moves the directives its reports show safe into the enforced policy,
+which removes the Report-Only header, `Reporting-Endpoints` and the route.
 
 **`frame-ancestors 'none'` is the one framing rule.** CSP3 has it override `X-Frame-Options`, which
 a browser enforcing the policy ignores, so the edge sends no `X-Frame-Options`.
@@ -401,10 +415,11 @@ nonce is refused (2026-10-28): both libraries take it from a per-request value, 
 shell cannot carry. So is a hash of their style text, which changes with each library's release.
 
 **Cloudflare's `https://challenges.cloudflare.com` stands in `script-src` and in `frame-src`, and in
-no other directive**: the bot check on the sign-in and the two public forms loads its script from
-there and renders its widget in a frame of that origin. `scripts/checks/edge_test.sh` fails a
-response whose policy loses it from either. Cloudflare's own list for the check adds
-`connect-src 'self'` for pre-clearance alone, which the widget does not use
+no other directive**, the trial's `frame-src` naming it alone: the bot check on the sign-in and the
+two public forms loads its script from there and renders its widget in a frame of that origin.
+`scripts/checks/edge_test.sh` fails a response whose enforced policy loses it from either. A trial
+policy losing it would block nothing, and its reports would show the loss. Cloudflare's own list for
+the check adds `connect-src 'self'` for pre-clearance alone, which the widget does not use
 (<https://developers.cloudflare.com/turnstile/reference/content-security-policy/>, read 2026-10-04).
 
 **The rest of the policy is load-bearing and does not depend on `script-src`:**
