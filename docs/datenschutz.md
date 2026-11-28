@@ -256,8 +256,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - Purpose and basis: showing the league; consent, from 18 for media.
   - Data:
     - photographs, videos and interviews, on this site and the league's Instagram account;
-    - the organisers' first names (`fl_frontend/src/features/meta/constants.ts :: ORGANISERS`), each
-      on their own agreement;
+    - the organisers' first names (`fl_frontend/src/features/meta/constants.ts :: ORGANISERS`). Each
+      organiser is a member of the association and agreed by word, and no agreement is written down;
     - the board's full names in the Impressum (`fl_frontend/src/core/brand.ts :: VORSTAND`), on §
       18(1) MStV and, where it reaches this site, § 5 DDG.
   - Recipients: the public; Meta (section 7).
