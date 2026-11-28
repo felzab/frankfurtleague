@@ -18,9 +18,10 @@
 # forwarding set otherwise than docs/ops/runbooks.md section 7, with the stack unchanged; 130
 # interrupted, the stack as far as compose took it; 3 or more a step before the start that crashed,
 # a HEAD git could not name, a failed pull or a pin it could not write, each leaving the stack
-# unchanged and its sentence saying so. The last build judged healthy is pinned as TAG= in the .env
-# beside the compose file, which compose reads for every command, so `docker compose ps` and `logs`
-# typed by hand reach the stack, and a later run that fails goes back to it.
+# unchanged and its sentence saying so. A build is pinned as TAG= in the .env beside the compose
+# file once it is judged healthy, or as --no-rollback starts it, and compose reads that file for every
+# command, so `docker compose ps` and `logs` typed by hand reach the stack, and a later run that fails
+# goes back to the build last pinned.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
@@ -61,9 +62,11 @@ require_compose
 
 # The privacy notice gives the server's log lines nine days, which rest on journald's settings on this
 # host, docs/ops/runbooks.md section 7's drop-ins. Each value is the last assignment of its key in the
-# merged configuration, as journald reads its drop-ins in file-name order after the main file. A read
-# that fails refuses nothing: a check that cannot read must not stop every deploy, a security
-# release's among them.
+# merged configuration, as journald reads its drop-ins in file-name order after the main file. Each is
+# compared as section 7 spells it, since no systemd command prints the values journald parsed, so an
+# equal value spelled otherwise, `false` for `no` or `8d 12h` for `204h`, is refused. A read that
+# fails refuses nothing: a check that cannot read must not stop every deploy, a security release's
+# among them.
 JOURNAL_SETTINGS=(MaxRetentionSec=204h MaxFileSec=12h ForwardToSyslog=no)
 step "The journal's age limit"
 if quietly systemd-analyze --no-pager cat-config systemd/journald.conf; then
@@ -89,8 +92,9 @@ else
 age limit was not checked against docs/ops/runbooks.md section 7. The deploy goes on."
 fi
 
-# The last build judged healthy, which only this script writes. A first run finds none and rolls
-# nothing back: the build it replaces is then the one from before this script, which never runs again.
+# The build last pinned, by this script or by docs/ops/runbooks.md section 1's hand step. A first run
+# finds none and rolls nothing back: the build it replaces is then the one from before this script,
+# which never runs again.
 prev=""
 if [[ -f .env ]]; then prev="$(sed -n 's/^TAG=//p' .env | tail -n 1)"; fi
 # Any other shape was written by hand, and may name images from before this script.
@@ -177,8 +181,9 @@ up() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --remove-orp
 
 # Recreated rather than reloaded, so nginx loads the checkout's configuration whole and its own
 # healthcheck judges whether it serves under it, read by the wait and by the state read after it.
-# `--no-deps`, since the services it waits on have just been judged. A visitor meets the edge's error
-# page for the second or two nginx is down.
+# `--no-deps`, since the services it waits on have just been judged. Visitors meet Cloudflare's error
+# page for the second or two nginx is down, longer by any request it is still answering as it stops,
+# up to the 31 seconds its stop is given.
 restart_nginx() { quietly docker compose up -d --wait --wait-timeout "$WAIT_S" --no-deps --force-recreate nginx; }
 
 # The failure a state read named, after `$1`, what had come up before it. `$2` is the read's answer.
@@ -222,9 +227,10 @@ SPEC=docs/ops/spec.md
 SECRET_ROW_RE='^\|([^|]*)\|[[:space:]]*(uid and gid ([0-9]+)|root, group ([0-9]+))[^|]*\|[^0-9|]*([0-7]{3,4})[^0-9|]*\|$'
 SECRET_NAME_RE='[a-z][a-z0-9_]*'
 warn_secret_modes() {
-  local line cells name want have
+  local line cells name want have path
   local -i in_section=0 rows=0
-  local -a wrong=()
+  local -a wrong=() unnamed=()
+  local -A named=()
   if [[ -r "$SPEC" ]]; then
     while IFS= read -r line || [[ -n "$line" ]]; do
       if [[ "$line" == '### '* ]]; then
@@ -244,9 +250,12 @@ warn_secret_modes() {
       while [[ "$cells" =~ $SECRET_NAME_RE ]]; do
         name="${BASH_REMATCH[0]}"
         cells="${cells#*"$name"}"
-        if ! have="$(stat -L -c '%u:%g %a' "secrets/${name}" 2>/dev/null)"; then
-          wrong+=("secrets/${name}: missing, where the table names ${want}
-  docs/ops/runbooks.md section 16 writes it")
+        named[$name]=1
+        # stat's own reason, past its last colon: a secrets/ this user cannot search fails stat as an
+        # absent file does, and writing such a file again by section 16 replaces one that is there.
+        if ! have="$(stat -L -c '%u:%g %a' "secrets/${name}" 2>&1)"; then
+          wrong+=("secrets/${name}: ${have##*: }, where the table names ${want}
+  missing: docs/ops/runbooks.md section 16 writes it; permission denied:  sudo chmod o+rx secrets")
         elif [[ "$have" != "$want" ]]; then
           wrong+=("secrets/${name}: ${have}, where the table names ${want}
   sudo chown ${want% *} secrets/${name} && sudo chmod ${want#* } secrets/${name}")
@@ -257,11 +266,23 @@ warn_secret_modes() {
   if (( ! rows )); then
     warn "${SPEC} holds no row of section 1.2's table of secret files this deploy can read, so no secret
 file's owner, group and mode was checked."
-  elif (( ${#wrong[@]} )); then
+    return 0
+  fi
+  # A secret added to the compose file without its row would otherwise pass every deploy unchecked.
+  for path in secrets/*; do
+    if [[ -e "$path" && -z "${named[${path#secrets/}]-}" ]]; then unnamed+=("$path"); fi
+  done
+  if (( ${#wrong[@]} )); then
     warn "a secret file differs from ${SPEC} section 1.2's table, as owner:group mode. Each line names the
 file, then how to set it as the table names:
 ${wrong[*]}"
-  else
+  fi
+  if (( ${#unnamed[@]} )); then
+    warn "no row of ${SPEC} section 1.2's table names these files, so their owner, group and mode were not
+checked. A secret the compose file mounts takes its row there:
+${unnamed[*]}"
+  fi
+  if (( ! ${#wrong[@]} && ! ${#unnamed[@]} )); then
     ok "every secret file has the owner, group and mode ${SPEC} section 1.2 names"
   fi
 }

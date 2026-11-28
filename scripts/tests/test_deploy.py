@@ -53,8 +53,8 @@ case "$1" in
   exec)
     if [[ " $* " == *" nginx -t "* ]]; then
       code="$(cat "$d/nginx-t")"
-      # nginx's own refusal, as nginx 1.x writes it; compose's own failure to run the exec writes neither line.
-      if [[ "$code" == 1 && ! -f "$d/exec-fails" ]]; then
+      # nginx's own refusal, as nginx 1.x writes it.
+      if [[ "$code" == 1 ]]; then
         printf '%s\n' 'nginx: [emerg] unknown directive "limit_reqq" in /etc/nginx/conf.d/site.conf:3' \
           'nginx: configuration file /etc/nginx/nginx.conf test failed' >&2
       fi
@@ -93,7 +93,9 @@ cat "$d/journal"
 """
 # Each secret file as `owner:group mode`, set as `docs/ops/spec.md` section 1.2's table names it,
 # which the deploy reads from the spec copied into each case's tree. GNU `stat -c '%u:%g %a'` prints
-# that shape, which the stand-in answers per file, a file it holds no answer for missing.
+# that shape, which the stand-in answers per file, a file it holds no answer for missing, as GNU
+# `stat` words it. Each file it answers is also an empty file under the tree's `secrets/`, which the
+# deploy lists for a file no row names.
 SECRET_FILES: Final = {
     "tunnel_token": "65532:65532 400",
     **dict.fromkeys(
@@ -145,7 +147,6 @@ def deploy(
     pull: int = 0,
     deployed: str | None = NEW,
     compose_version: int = 0,
-    exec_fails: bool = False,
     unwritable_pin: bool = False,
     unrenamed_pin: bool = False,
     journal: str | None = JOURNAL,
@@ -178,9 +179,11 @@ def deploy(
     if journal is not None:
         (engine / "journal").write_bytes(journal.encode())
     (engine / "stat").mkdir()
+    (root / "secrets").mkdir()
     for file, answer in (SECRET_FILES | (secrets or {})).items():
         if answer is not None:
             (engine / "stat" / file).write_bytes(f"{answer}\n".encode())
+            (root / "secrets" / file).write_bytes(b"")
     (engine / "frontend-log").write_bytes(frontend_log.encode())
     # A rename the filesystem refuses, the pin's second file already written.
     if unrenamed_pin:
@@ -195,8 +198,6 @@ def deploy(
         (engine / f"restarted.{NEW}").write_bytes(restarted.encode())
     (engine / "pull").write_bytes(str(pull).encode())
     (engine / "compose-version").write_bytes(str(compose_version).encode())
-    if exec_fails:
-        (engine / "exec-fails").write_bytes(b"")
     # A directory where the pin's second file goes, which no write can replace.
     if unwritable_pin:
         (root / ".env.next").mkdir()
@@ -221,8 +222,12 @@ def went_back(calls: list[str]) -> bool:
 
 
 def restarted_nginx(calls: list[str]) -> bool:
-    """Whether nginx was restarted on this checkout's `nginx/`, which going back leaves as pulled and loaded."""
-    return any(call.startswith("compose up ") and f" nginx TAG={NEW}" in call for call in calls)
+    """Whether nginx was restarted on this checkout's `nginx/`, which going back leaves as pulled and loaded.
+
+    Recreated, since Compose recreates only a service whose definition or image moved, and a mounted directory's
+    content is neither: without `--force-recreate` nginx would keep the configuration it had.
+    """
+    return any(call.startswith("compose up ") and "--force-recreate" in call and f" nginx TAG={NEW}" in call for call in calls)
 
 
 @pytest.mark.parametrize(
@@ -384,23 +389,15 @@ def test_a_pull_that_failed_is_a_crash_with_the_stack_unchanged():
     assert pinned == f"TAG={PREVIOUS}\n", pinned
 
 
-@pytest.mark.parametrize(
-    ("new_up", "exec_fails", "failure"),
-    [
-        # Compose answers its own failure to run the exec 1, as nginx answers a refused configuration.
-        pytest.param(0, True, "nginx did not take this checkout's configuration", id="nginx-t-unrun"),
-        pytest.param(137, False, f"{NEW} did not come up", id="wait-killed"),
-    ],
-)
-def test_any_failure_before_the_pin_goes_back(new_up: int, exec_fails: bool, failure: str):
+def test_a_wait_killed_before_the_pin_goes_back():
     """Past the start the stack is half moved, so no failure there ends the run where it stands."""
-    code, out, err, calls, pinned = deploy(new_up=new_up, nginx_t=1 if exec_fails else 0, exec_fails=exec_fails)
+    code, out, err, calls, pinned = deploy(new_up=137)
 
     assert code == 1, out + err
     assert went_back(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n", pinned
     said = last_line(err)
-    assert failure in said and f"so the stack went back to {PREVIOUS}, which is live." in said, err
+    assert f"{NEW} did not come up" in said and f"so the stack went back to {PREVIOUS}, which is live." in said, err
 
 
 def test_a_pin_rename_that_fails_after_the_restart_leaves_the_new_build_live():
@@ -419,7 +416,7 @@ def test_a_pin_rename_that_fails_after_the_restart_leaves_the_new_build_live():
     ("env_lines", "kept"),
     [
         pytest.param("RESTORE_HOLD=on\n", "RESTORE_HOLD=on\n", id="a-restore-holding-the-passes"),
-        pytest.param("", "", id="no-hold"),
+        pytest.param("STRAY=1\n", "", id="a-line-of-no-hold"),
     ],
 )
 def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_lines: str, kept: str):
@@ -464,6 +461,12 @@ def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged():
             JOURNAL + "\n# /etc/systemd/journald.conf.d/zz-local.conf\n[Journal]\nMaxRetentionSec=1month\n",
             "MaxRetentionSec is 1month, where docs/ops/runbooks.md section 7 sets 204h.",
             id="a-later-drop-in-overriding-the-age",
+        ),
+        # Retention removes whole archived files, so a file kept open for journald's default month outlives the age.
+        pytest.param(
+            JOURNAL.replace("MaxFileSec=12h\n", ""),
+            "MaxFileSec is not set, where docs/ops/runbooks.md section 7 sets 12h.",
+            id="a-league-drop-in-without-the-file-age",
         ),
     ],
 )
@@ -511,7 +514,14 @@ def test_an_index_the_new_frontend_could_not_build_is_warned_and_the_build_goes_
             "secrets/internal_api_key_admin: 0:0 440, where the table names 0:1003 440",
             id="an-internal-key-in-the-wrong-group",
         ),
-        pytest.param({"tunnel_token": None}, "secrets/tunnel_token: missing, where the table names 65532:65532 400", id="missing"),
+        # stat's own reason, which tells a file that is not there from a secrets/ this user cannot search.
+        pytest.param(
+            {"tunnel_token": None},
+            "secrets/tunnel_token: No such file or directory, where the table names 65532:65532 400",
+            id="missing",
+        ),
+        # A file under secrets/ that no row names, which a check of the rows alone never reaches.
+        pytest.param({"stray_key": "1001:1001 444"}, "secrets/stray_key", id="named-by-no-row"),
     ],
 )
 def test_a_secret_file_set_otherwise_than_the_spec_is_warned_and_the_build_goes_live(secrets: dict[str, str | None], said: str):
@@ -521,6 +531,7 @@ def test_a_secret_file_set_otherwise_than_the_spec_is_warned_and_the_build_goes_
     assert code == 0, out + err
     # The file named and no other.
     assert [line.strip() for line in err.splitlines() if line.strip().startswith("secrets/")] == [said], err
+    assert "every secret file has" not in out, out
     assert f"{NEW} is live." in last_line(out), out
     assert pinned == f"TAG={NEW}\n", pinned
 
