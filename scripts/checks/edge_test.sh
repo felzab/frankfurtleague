@@ -16,7 +16,8 @@
 #   the edge makes itself: a refusal and a body past its cap.
 # - A link page's request writes no error line, its frontend failing included.
 # - A frontend failing is answered the edge's outage page as a 503, on every method.
-# - The link pages' prefix without its slash reaches Next rather than a redirect Next sends back.
+# - The link pages' prefix without its slash reaches Next rather than a redirect Next sends back, and
+#   each other prefix's path without its slash is the edge's own 404.
 # - Each upstream is named through a variable and found through Docker's DNS alone, and the
 #   capabilities the model grants are enough to start nginx.
 # - Each rate zone refuses past its burst, as the connection ceiling does past its figure, every
@@ -379,6 +380,10 @@ for location_entry in "${SITE_LOCATIONS[@]}"; do
   esac
 done
 (( ${#HEADER_PATHS[@]} > 0 )) || refuse "nginx/shared/site.conf yielded no location to probe."
+# Each a prefix location's path without its slash, which the edge answers 404 itself: nginx would
+# redirect it to the slashed path, which Next redirects back. Written here rather than read off the
+# configuration, which is what the case below judges.
+EDGE_NOT_FOUND=( /api/auth )
 
 # The header a visitor may not choose, sent on every request below: nginx forwards every request
 # header no `proxy_set_header` names, so a location dropping the inherited set hands it to Next as
@@ -401,6 +406,8 @@ curl "${HEADER_REQUESTS[@]}" || true
 for _i in "${!HEADER_PATHS[@]}"; do
   read_headers "${SCRATCH}/headers-${_i}"
   grade_security_headers "${HEADER_PATHS[_i]}"
+  # Answered at the edge, so no upstream saw it.
+  if [[ " ${EDGE_NOT_FOUND[*]} " == *" ${HEADER_PATHS[_i]} "* ]]; then continue; fi
   seen_trace="${SENT_VALUE[x-seen-traceparent]:-}"
   if [[ ! "$seen_trace" =~ ^00-[0-9a-f]{32}-[0-9a-f]{16}-01$ || "$seen_trace" == *"$CLIENT_TRACE"* ]]; then
     fail "UPSTREAM ${HEADER_PATHS[_i]}"
@@ -421,7 +428,7 @@ for _i in "${!HEADER_PATHS[@]}"; do
   fi
 done
 
-# --- the link pages' prefix without its slash -----------------------------------------------------
+# --- a prefix's path without its slash ------------------------------------------------------------
 
 # nginx answers a prefix location's path without its slash with a redirect to it, and Next redirects
 # that slash away again, so a typed `/confirm` loops unless it reaches Next itself.
@@ -433,6 +440,17 @@ if [[ "$CONFIRM_STATUS" != 200 || -z "${SENT_VALUE[x-seen-traceparent]:-}" ]]; t
   detail "expected /confirm to reach the frontend, nginx answered ${CONFIRM_STATUS} to '${SENT_VALUE[location]:-}'"
   HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
 fi
+# The prefixes whose path without its slash no page answers: the edge's own 404, reaching no upstream.
+for not_found in "${EDGE_NOT_FOUND[@]}"; do
+  NOT_FOUND_STATUS="$(curl -s -o /dev/null -D "${SCRATCH}/headers-not-found" -w '%{http_code}' --max-time 5 \
+    -H "Host: localhost" "${BASE}${not_found}")" || true
+  read_headers "${SCRATCH}/headers-not-found"
+  if [[ "$NOT_FOUND_STATUS" != 404 || -n "${SENT_VALUE[x-seen-traceparent]:-}" ]]; then
+    fail "UPSTREAM ${not_found}"
+    detail "expected the edge's own 404 for ${not_found}, nginx answered ${NOT_FOUND_STATUS} to '${SENT_VALUE[location]:-}'"
+    HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
+  fi
+done
 
 # --- an empty Next-Action, as Next would receive it --------------------------------------------------
 
@@ -558,6 +576,9 @@ spent_request urlencoded -X POST --data "probe=1" "${BASE}/"
 spent_request static-prefix -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/_next/static/chunk.js"
 # An id opening with a colon, which a key joined on `:` would read as no id at all.
 spent_request colon-id -X POST -H "Next-Action: :${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/"
+# A path merely opening with the sign-in library's prefix, which a prefix written without its slash
+# would meter on the library's zone alone, a budget beside this one.
+spent_request auth-lookalike -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/api/authx"
 # Each link page's block, whose link zone has room left on this edge, so only its restated action zone
 # refuses: a block dropping it, or restating it higher, passes these.
 LINK_ACTION_PATHS=( /confirm/kontakt /registrierung /erasure )
@@ -585,7 +606,7 @@ spent_request form-code -X POST -H "Content-Type: application/json" --data '{}' 
 
 # The sign-in library's zone, on every method, and the landing, the readiness probe and the code check,
 # asked with a GET the form zone's key leaves out, on the same key.
-burst_of AUTH_BURST /api/auth authapi
+burst_of AUTH_BURST /api/auth/ authapi
 for (( _n = 0; _n <= AUTH_BURST + 10; _n++ )); do
   action_request auth-flood "${PROD_BASE}/api/auth/probe"
 done
@@ -638,6 +659,7 @@ expect_action multipart some:429
 expect_action urlencoded some:429
 expect_action static-prefix some:429
 expect_action colon-id some:429
+expect_action auth-lookalike some:429
 expect_action refusal some:429
 
 # The sentence site.conf's `@edge_refusal` returns, read off the file so a rewording there is graded
@@ -1092,7 +1114,8 @@ fi
 
 ok "${#LOGGED_LINES[@]} access lines each holding its trace id and no query, the mailed link's token on none,
 ${#HEADER_PATHS[@]} paths, the www redirect and every refusal and body past its cap each sending the
-security headers once as written, /confirm reaching Next,
+security headers once as written, /confirm reaching Next and each other prefix without its slash
+answered 404 at the edge,
 each handing its upstream the edge's own traceparent, an empty
 Next-Action handed to no one, each rate zone refusing past its burst and the connection ceiling past
 its figure, server actions metered on their own zone and nothing else metered by it, refused in
