@@ -11,14 +11,14 @@ headers of its own.
 
 ## How it is organised
 
-| Folder             | Holds                                                                                                      |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `app/main.py`      | The composition root, `create_app`: the routers, the middleware and the published OpenAPI document         |
-| `app/core/`        | What every slice shares: configuration, the database and its constraints, security, errors, logging        |
-| `app/shared/`      | Schemas and helpers more than one slice needs                                                              |
-| `app/api/<slice>/` | One slice per entity or concern — its routers, `schemas.py`, `services.py` and `crud.py`, as it needs them |
-| `tests/`           | The test suite, in two tiers (below)                                                                       |
-| `openapi.json`     | The published contract, which `app/openapi_document.py` writes from the routes, committed                  |
+| Folder             | Holds                                                                                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/main.py`      | The composition root, `create_app`: the routers, the middleware and the published OpenAPI document                                       |
+| `app/core/`        | What every slice shares: configuration, the database and its constraints, security, errors, logging                                      |
+| `app/shared/`      | Schemas and helpers more than one slice needs                                                                                            |
+| `app/api/<slice>/` | One slice per entity or concern — its routers, `schemas.py`, `services.py` and `crud.py`, as it needs them                               |
+| `tests/`           | The test suite, in two tiers (below)                                                                                                     |
+| `openapi.json`     | The published contract, which `app/openapi_document.py` writes from the routes when `pnpm run contract` runs in `fl_frontend`, committed |
 
 A slice carries only the files it needs. **A router declares one access tier, and its file is named
 for that tier**:
@@ -117,7 +117,7 @@ the wrong reasons.
 (`fl_backend/app/core/db.py :: lifespan`, `fl_backend/app/core/constraints.py`). Nothing in the
 database refuses a document's shape: each collection's record model states it
 (`fl_backend/app/readback.py :: RECORD_MODELS`), and `python -m app.readback` reads every stored
-document back through it after a migration has run.
+document back through it after a migration has run, naming each one it refuses.
 
 **Every write that records a domain fact goes through the helpers in
 `fl_backend/app/core/crud.py`**, while a router may read through the driver directly. The helpers
@@ -131,8 +131,9 @@ the next pass resumes from the stored state. A write helper records nothing: eac
 one line inside its transaction (`Aktion`, `fl_backend/app/core/recording.py :: record_act`).
 
 **The domain's relations are [`../domain.md`](../domain.md)'s**, and each write enforces the rules
-it is refused under where it writes. The league table is computed from the matches on each read of
-the Tabelle (`GET /saisons/{saison_id}/tabelle`) and stored nowhere.
+it is refused under where it writes. The Tabelle's read (`GET /saisons/{saison_id}/tabelle`)
+computes the league table, which
+[is stored nowhere](../domain.md#what-is-stored-and-what-is-computed).
 
 ## Errors
 

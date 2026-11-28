@@ -26,14 +26,20 @@ page's route, in one module per act or per record's acts (`saveSpieler.ts` besid
 in its slice, since no route folder is its home, and the boxes its form posts move with it
 (`features/spielorte/SpielortFields.tsx` beside `createSpielort.ts`). Every administration and
 person read lives in a slice's `queries.ts`, even where one route alone calls it. A slice holds only
-the modules it needs: `queries.ts` for reads, `mutations.ts` for a write that shapes its arguments
-before the generated client sends them (a write passing them through calls the generated client
-itself), `actions.ts` or an act's own module for its server actions (`features/spiele/saveSpiel.ts`,
-which the match editor and a season Übersicht's appointment dialog call), `personActions.ts` for
-those a signed-in person's own pages call, and `schemas.ts` for its Zod schemas. No module states
-what a form's boxes take: each box's rule is read off the input its action's lane declares, whether
-it may stay empty, its length, the patterns its text meets and its figure's bounds
-(`fl_frontend/src/core/boxRules.ts`), and handed to the form as plain data by `boxRulesOf(action)`
+the modules it needs:
+
+- `queries.ts` for reads;
+- `mutations.ts` for a write that shapes its arguments before the generated client sends them, where
+  a write passing them through calls the generated client itself;
+- `actions.ts` or an act's own module for its server actions, such as
+  `features/spiele/saveSpiel.ts`, which the match editor and a season Übersicht's appointment dialog
+  call;
+- `personActions.ts` for those a signed-in person's own pages call;
+- `schemas.ts` for its Zod schemas.
+
+No module states what a form's boxes take. Each box's rule is read off the input its action's lane
+declares: whether it may stay empty, its length, the patterns its text meets and its figure's bounds
+(`fl_frontend/src/core/boxRules.ts`). `boxRulesOf(action)` hands the rules to the form as plain data
 on the server, so no schema reaches a client bundle. The form holds them, and each kit field reads
 its own by its `name`; an editor adds the boxes its draft needs filled once another holds a value,
 by the `requiredOf` its save judges the draft with. A form outside an editor posts such a box under
@@ -52,27 +58,26 @@ module some `src/core/` module imports belongs in `src/core/`, and one importing
 ## Data flow
 
 **Reads are cached with `"use cache"`, and a write is a server action.** Every server action is
-built by `fl_frontend/src/core/action.ts :: action`, which runs its lane's guard (the
-administrator's, a person's record or account, or the bot check), strips and parses the input
-against the generated schema, and answers the kit's `ActionAnswer`, the backend's refusal code with
-it; the lint rule `fl/server-action` (`fl_frontend/eslint-rules/server-action.mjs`) refuses an
-action built any other way. Every cached scope carries one tag,
-`fl_frontend/src/core/siteCache.ts :: SITE_CACHE_TAG`, so no write names the reads it moves. The
-builder clears it at the end of an action exactly when the action's body sent a backend write that
-may have landed, on every lane. A clean answer, and every answer on a person's lane or the
-administrator's, clears it with `updateTag`, which renders the page again in the same response, so a
-failed save shows whether it landed. A public form whose answer failed expires the tag with
-`revalidateTag` and an `expire` of a few seconds, which renders nothing again: the form keeps its
-typed values and its replay key, so a second press repeats the first rather than writing again.
-`{ expire: 0 }` would render the page again as `updateTag` does. The builder reads the count
-`fl_frontend/src/core/api.ts :: dispatchRequest` keeps: each write is counted before it is sent,
-since a write whose answer is lost may have landed, and taken back once its answer is a 4xx carrying
-a code, the backend's refusal of it. A 5xx keeps the count, since the server may fail after its
-commit, and a write that may stand answers one, `unknown_outcome` with a 500. An action whose body
-sent no such write carries only its answer and renders no page again; one that changes state outside
-the cache, the sign-in store's, calls `refresh()` itself. A write behind the response clears
-nothing, so no league write moves there. The league's reads keep Next's `minutes` lifetime. **The
-administration's reads are not cached**: each runs through
+built by `fl_frontend/src/core/action.ts :: action`. It runs its lane's guard (the administrator's,
+a person's record or account, or the bot check), strips and parses the input against the generated
+schema, and answers the kit's `ActionAnswer`, the backend's refusal code with it. The lint rule
+`fl/server-action` (`fl_frontend/eslint-rules/server-action.mjs`) refuses an action built any other
+way. Every cached scope carries one tag, `fl_frontend/src/core/siteCache.ts :: SITE_CACHE_TAG`, so
+no write names the reads it moves. The builder clears it at the end of an action exactly when the
+action's body sent a backend write that may have landed, on every lane. A clean answer, and every
+answer on a person's lane or the administrator's, clears it with `updateTag`, which renders the page
+again in the same response, so a failed save shows whether it landed. A public form whose answer
+failed expires the tag with `revalidateTag` and an `expire` of a few seconds, which renders nothing
+again: the form keeps its typed values and its replay key, so a second press repeats the first
+rather than writing again. `{ expire: 0 }` would render the page again as `updateTag` does. The
+builder reads the count `fl_frontend/src/core/api.ts :: dispatchRequest` keeps: each write is
+counted before it is sent, since a write whose answer is lost may have landed, and taken back once
+its answer is a 4xx carrying a code, the backend's refusal of it. A 5xx keeps the count, since the
+server may fail after its commit, and a write that may stand answers one, `unknown_outcome` with
+a 500. An action whose body sent no such write carries only its answer and renders no page again;
+one that changes state outside the cache, the sign-in store's, calls `refresh()` itself. A write
+behind the response clears nothing, so no league write moves there. The league's reads keep Next's
+`minutes` lifetime. **The administration's reads are not cached**: each runs through
 `fl_frontend/src/shared/utils/adminRead.ts :: runAdminRead`, which judges the session first.
 
 **A change no save makes, a background pass's or an edit made straight in MongoDB, is served stale
@@ -84,11 +89,11 @@ outside a request ([`../ops/runbooks.md`](../ops/runbooks.md#20-after-a-hand-edi
 operation sent through `fl_frontend/src/core/transport.ts` with the key tier its `security` names,
 and Zod schemas for request bodies and parameters alone. The Zod module opens with
 `import 'server-only'`, and the SDK is server-only through the transport it imports, so no client
-component can send a call; the types module holds only the document's types and value lists, which a
+component can send a call. The types module holds only the document's types and value lists, which a
 client component imports like any other module. A change to the backend's routes or models
 regenerates both with `pnpm run contract` in `fl_frontend`, which exports the document and then runs
-Orval, committing what moves; the gate's db scope generates both into a scratch folder beside the
-tree and fails a tree where either is stale. Each path parameter is percent-encoded where its
+Orval, and what moves is committed. The gate's db scope generates both into a scratch folder beside
+the tree and fails a tree where either is stale. Each path parameter is percent-encoded where its
 generated URL is built (Orval's `urlEncodeParameters`), so no call site encodes its own. An answer
 is typed by the generated types and parsed nowhere. A form's action judges its input on the server
 through `fl_frontend/src/core/action.ts` with the generated Zod schema, or a draft built from its
@@ -98,7 +103,7 @@ fields. A value list in any slice is the generated value, as in `z.enum(FLSaison
 **Every form a person sends is `fl_frontend/src/kit/HeldForm.tsx`**, a dialog's included, and both
 passes end there alike. The browser's pass judges every box on the press and shows every fault at
 once, sending nothing while one stands. The server's answer stands on each box by the box's `name`,
-through React Aria's `validationErrors`, until that box changes or the next press: a press ends
+through React Aria's `validationErrors`, until that box changes or the next press. A press ends
 every served fault still standing, so none holds a press back and the server judges what each press
 sends. After either, the focus goes to the first faulted box by React Aria's own report, which
 reaches a date's segments and a select's button. An answer judges only the boxes it names, once, and
@@ -108,13 +113,13 @@ the press. ESLint holds it (`fl_frontend/eslint.config.mjs`).
 ## Rendering
 
 **Every read waits for a real request with `await connection()` in the few functions the reads
-share**, never in a page: the session reads
+share**, never in a page. They are the session reads
 (`fl_frontend/src/core/auth/session.ts :: readRequestSession` and the sign-in landing's),
 `fl_frontend/src/core/traceScope.ts :: runWithIncomingTrace`, which every admin, person and uncached
 public read passes, and each component that reaches a `"use cache"` read or the clock before the URL
-or any of those. This looks like it defeats static rendering and is deliberate: the Docker builder
-stage has **no reachable backend or sign-in store**, so a page that tried to prerender its data
-would fail the image build, and a prefetched shell carries nothing a read past the wait decides. A
+or any of those. This looks like it defeats static rendering and is deliberate. The Docker builder
+stage has no reachable backend or sign-in store, so a page that tried to prerender its data would
+fail the image build, and a prefetched shell carries nothing a read past the wait decides. A
 `"use cache"` body may not call it, so the wait stands at its caller.
 
 **Every page arrives whole**: no `Suspense` boundary stands anywhere in the tree, so no part of a
@@ -123,43 +128,20 @@ since React holds a boundary's reveal for 300 ms after the last one, and a page 
 commit until it ends.
 
 - Lint refuses `Suspense`, `next/dynamic` and any route's `loading.tsx` in production code.
-- A page opened by address, by a reload or by a typed address, is one document. The server sends it
-  once the whole page is rendered.
-- The browser paints that document once its body is parsed, whole. The root layout
-  (`fl_frontend/src/app/layout.tsx`) names an empty element last in the body in a head link with
-  `rel="expect"` and `blocking="render"`, which holds rendering until that element is parsed. Only
-  Next's scripts follow it.
-- A browser without that link type paints the document as it parses it, so a slow device may paint
-  it in pieces: a table's column widening as its later rows arrive, the phone bar's tracks narrowing
-  as its later links do. Chrome and Edge from version 124 and Safari from 18.2 honour the link;
-  Firefox does not.
-- The block holds a page's first paint for as long as the browser takes to parse the document up to
-  that element. Measured in headless Chromium, that is nothing on a fast device and about 0.2 s on a
-  processor slowed ten times for the largest administrator page, a document of about 260 kB. React's
-  own form of this block gives it up for a document past 512 kB, since holding the paint of a larger
-  one costs more than a late shift; a page that grows towards that size needs the same cap.
-- Where the element never comes, the end of parsing lifts the block, and Chromium paints at about
-  the load event.
+- A page opened by address, by a reload or by a typed address, is one document, which the server
+  sends once the whole page is rendered and the browser paints once its body is parsed. The root
+  layout's `rel="expect"` link holds that paint, and its `instant = false` lifts the build's check
+  of an empty prerendered shell (`fl_frontend/src/app/layout.tsx`).
 - A page that finds nothing, is refused or throws while the server renders it arrives as Next's bare
-  error document, which holds neither the root layout's link nor its element. Its body is empty, so
-  the visitor sees a bare ground until the page's code runs and draws the segment's not-found or
-  error page in its frame.
-- The ground of a bare error document rendered per request, and of Next's own not-found document for
-  an address no route matches, is in the device's own colour scheme: the head carries the root
-  layout's `color-scheme` meta. On a light device, a visitor who chose the dark theme sees a white
-  ground first.
-- The one error document the build prerenders is Next's own error page (`_global-error.html`, which
-  the build also writes as `pages/500.html`): its words are Next's English, and it draws its ground
-  in the device's colour scheme by its own styles.
-- A failure above every boundary, the root layout's own included, draws
-  `fl_frontend/src/app/global-error.tsx` in place of the root layout: the root boundary's card in
-  German, in the stylesheet's light theme and the system's face, since the theme script and the
-  fonts live in the layout it replaces.
-- A client navigation keeps the page it leaves until the next one is complete, since Next's router
-  makes it a transition and a transition never hides content it has revealed. The page fade runs
-  once, between two finished pages.
-- The root layout (`fl_frontend/src/app/layout.tsx`) exports `instant = false`, which lifts the
-  build's check that a route's prerendered shell holds something, for every route.
+  error document, whose body is empty until the page's code draws the segment's not-found or error
+  page. Its ground follows the device's colour scheme rather than the chosen theme, so a visitor who
+  chose the dark theme on a light device sees a white ground first
+  (`fl_frontend/src/app/layout.tsx :: viewport`).
+- A failure above every boundary draws `fl_frontend/src/app/global-error.tsx` in place of the root
+  layout.
+- A client navigation keeps the page it leaves until the next one is complete
+  (`fl_frontend/src/kit/WholePage.tsx :: WholePages`). The page fade runs once, between two finished
+  pages.
 
 **One fact says a navigation is under way**: the address it goes to, which
 `fl_frontend/src/kit/WholePage.tsx :: WholePages`, placed around every route by the root layout,
@@ -217,19 +199,25 @@ class that uses it.
 
 **A block chooses its form by a container query on its own box, never by the screen's width**,
 because the rail opens and closes under one viewport, so only the box says how much room a block
-has. Lists, tables and bordered boxes, match rows, card grids and folds among them, stack below 42
-rem (`@2xl`) and spread from it. A list of records is a table from 42 rem, and below it each row
-stacks: the name with its chips, at most one `narrow` column beside them, one muted line under the
-name, and its side acts folded into one „⋯“ at the row's end. A column the stacked row leaves out
-keeps its fact where [a recurring job's pattern](copy.md#a-recurring-job-takes-its-fixed-pattern)
-says. The Tabelle, a `stack` table and a `prose` table keep forms of their own
-(`fl_frontend/src/kit/Table.tsx`). A card's act row, `Facts` and `LinkRows` switch at 32 rem
-(`@lg`). The five match tiles stand in one row from 47.5 rem, the form column's width
-(`fl_frontend/src/kit/StatTiles.tsx`). The K.-o.-Baum draws its cards of plaques alone below 42 rem
-and with each side's name and the date line from it, by the tree's box, since a card's own width is
-the form's result (`fl_frontend/src/kit/BracketTree.tsx`). The organisers stand in four columns from
-44 rem, where the widest entry fits whole (`fl_frontend/src/kit/Organisers.tsx`). Two kinds of part
-switch by the screen at `lg` instead:
+has. Lists, tables and bordered boxes, match rows, card grids and folds among them, stack below
+`@2xl` and spread from it. A list of records is a table from `@2xl`, and below it each row stacks:
+the name with its chips, at most one `narrow` column beside them, one muted line under the name, and
+its side acts folded into one „⋯“ at the row's end. A column the stacked row leaves out keeps its
+fact where [a recurring job's pattern](copy.md#a-recurring-job-takes-its-fixed-pattern) says. A few
+blocks keep a form or a width of their own, each set in its file:
+
+- the Tabelle, a `stack` table and a `prose` table (`fl_frontend/src/kit/Table.tsx`);
+- a card's act row, `Facts` and `LinkRows` (`fl_frontend/src/kit/cardStyles.ts`,
+  `fl_frontend/src/kit/Facts.tsx`, `fl_frontend/src/kit/LinkRows.tsx`);
+- the five match tiles, in one row from the form column's width
+  (`fl_frontend/src/kit/StatTiles.tsx`);
+- the K.-o.-Baum, whose cards hold plaques alone on a narrow tree and each side's name and the date
+  line on a wide one, by the tree's box, since a card's own width is the form's result
+  (`fl_frontend/src/kit/BracketTree.tsx`);
+- the organisers, in four columns where the widest entry fits whole
+  (`fl_frontend/src/kit/Organisers.tsx`).
+
+Two kinds of part switch by the screen at `lg` instead:
 
 - **A frame, and a classic page's own layout, which no block's box holds**: the frames' bands, rail
   and footer, a classic page's spacing, the landing's hero beside the season card, the gaps between
@@ -284,11 +272,11 @@ grant are judged where the data is read: no layout turns a session away, because
 whatever its layout decides.
 
 **A person's sign-in is managed on Konto, `/account` and its three pages**, whichever area they
-hold: every frame's account menu links it, and an act on the passkey touch's fixed list, a passkey's
-removal and the address change's start among them, runs only on a passkey sign-in made seconds
-before, for an administrator (`fl_frontend/src/core/action.ts`, a lane's `passkey`); an address
-holding no grant passes it. The touch is always such an act's last step: the administrator presses
-the act, answers any dialog, presses the final button, and that press runs the act's dry run where
+hold, and every frame's account menu links it. An act on the passkey touch's fixed list, a passkey's
+removal and the address change's start among them, runs for an administrator only on a passkey
+sign-in made seconds before (`fl_frontend/src/core/action.ts`, a lane's `passkey`); an address
+holding no grant passes it. The touch is always such an act's last step. The administrator presses
+the act, answers any dialog and presses the final button. That press runs the act's dry run where
 its lane declares one, asks the touch once the dry run passed, and then runs the act
 (`fl_frontend/src/kit/usePasskeyTouch.ts`). A lane whose typed input the server judges declares one
 (`fl_frontend/src/core/action.ts`, a lane's `dryRun`), so a refusal of that input stands on its
@@ -302,13 +290,13 @@ and the process exits. Tests sit beside the module they test as `*.test.ts`, a `
 needing the sign-in store's MongoDB; the scripts in `fl_frontend/package.json` run them.
 
 A unit test runs the real modules of `fl_frontend/src/` and fakes only the edges beneath them,
-through the helpers of `fl_frontend/src/test-support/`: the backend and every other host on a stub
-of the global `fetch` that sends nothing, the sign-in store as the library's own memory adapter, and
-Next's request-time functions. The lint (`fl_frontend/eslint-rules/no-own-module-double.mjs`)
-refuses a test's stand-in of any other module of ours, save the few that are nothing but their edge
-and a server function as a client calls it. A `*.production.test.ts` file runs under the `NODE_ENV`
-that `next build` inlines, so its cases run the branches a production build takes, such as the
-scheduler's start.
+through the helpers of `fl_frontend/src/test-support/`. The backend and every other host answer on a
+stub of the global `fetch` that sends nothing, the sign-in store is the library's own memory
+adapter, and Next's request-time functions are faked too. The lint
+(`fl_frontend/eslint-rules/no-own-module-double.mjs`) refuses a test's stand-in of any other module
+of ours, save the few that are nothing but their edge and a server function as a client calls it. A
+`*.production.test.ts` file runs under the `NODE_ENV` that `next build` inlines, so its cases run
+the branches a production build takes, such as the scheduler's start.
 
 ## Read next
 
