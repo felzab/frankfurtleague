@@ -5,13 +5,6 @@
 # the digest.
 FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS base
 
-# tini as PID 1, as Node's Docker guidance asks: node there ignores every signal it registered no
-# handler for and reaps no orphaned child
-# (https://github.com/nodejs/docker-node/blob/33161d6f1329b30670bd3259c8db7bbe7da072c8/docs/BestPractices.md#handling-kernel-signals).
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends tini && \
-    rm -rf /var/lib/apt/lists/*
-
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # This stage sits between base and the build stages so the runner inherits none of it: pnpm is
@@ -97,4 +90,5 @@ EXPOSE 3000
 ARG APP_VERSION
 ENV APP_VERSION=$APP_VERSION
 
-CMD ["tini", "--", "node", "server.js"]
+# No init of its own: Compose's `init: true` runs Docker's in front of it.
+CMD ["node", "server.js"]

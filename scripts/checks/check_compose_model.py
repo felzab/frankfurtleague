@@ -479,6 +479,25 @@ def deployment_name(model: dict[str, Any], name: str, stack: str) -> list[Findin
     ]
 
 
+# The services running our own images, which carry no init: Compose's `init: true` puts Docker's in front of each
+# server.
+INIT_SERVICES: Final = ("frontend", "backend")
+
+
+def init_process(model: dict[str, Any], name: str) -> list[Finding]:
+    """Each of `INIT_SERVICES` runs under Docker's init, the one thing that would notice the key going."""
+    declared = services(model, name)
+    return [
+        Finding(
+            f"{name}: {service} runs without init: true\n"
+            f"{CONTINUATION}its image carries no init, so its server is PID 1, which drops every signal it set no handler for"
+            " and reaps no orphan",
+        )
+        for service in INIT_SERVICES
+        if (declared.get(service) or {}).get("init") is not True
+    ]
+
+
 ENV_FILES: Final = {"frontend": "fl_frontend/.env", "backend": "fl_backend/.env"}
 # The prefix of the name each of the gate's stand-in environment files carries, a name of its own
 # valued with its path.
@@ -554,6 +573,7 @@ RULES: Final[tuple[Callable[[Stack], list[Finding]], ...]] = (
     edge,
     lambda stack: env_files(stack.model, stack.name),
     lambda stack: deployment_name(stack.model, stack.name, stack.name),
+    lambda stack: init_process(stack.model, stack.name),
     lambda stack: networks(stack.model, stack.name),
     lambda stack: privileges(stack.model, stack.name),
     lambda stack: secret_holders(stack.model, stack.name, stack.project, stack.name),
@@ -594,6 +614,7 @@ def main() -> int:
         print(f"      either edge trusts the {CONNECTOR_SERVICE} address alone")
         print("      each application service reads its package's environment file alone")
         print("      each stack's frontend runs under that stack's own deployment name")
+        print(f"      {' and '.join(INIT_SERVICES)} run under Docker's init in both stacks")
         print(f"      the connector shares a network with {EDGE_SERVICE} alone, and the application pair with {EDGE_SERVICE} alone")
         print(f"      every service drops every capability and gains no privilege, {EDGE_SERVICE} adding back its master's three")
         print("      each secret is held by the services SECRET_HOLDERS names alone, read from its own file, in both stacks")

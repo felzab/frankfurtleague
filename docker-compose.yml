@@ -33,6 +33,11 @@ services:
     # local stack's override names its own.
     environment:
       APP_ENV: production
+    # Docker's init, tini, as PID 1 in front of the server, as Node's Docker guidance asks: node there
+    # ignores every signal it registered no handler for and reaps no orphaned child
+    # (https://github.com/nodejs/docker-node/blob/33161d6f1329b30670bd3259c8db7bbe7da072c8/docs/BestPractices.md#handling-kernel-signals).
+    # The image carries none of its own.
+    init: true
     # Past a request's bound and the 30-second work behind its answer, both of which Next's server waits
     # out on a stop: killed sooner, a write or a mail already sent answers as a dropped connection. The
     # Postausgang's drain behind an answer has no such bound: a stop cuts it here, and the rows it held go
@@ -91,6 +96,9 @@ services:
     env_file: ./fl_backend/.env
     image: ghcr.io/felzab/frankfurtleague-backend:${TAG:?deploy through scripts/ops/deploy.sh, which sets TAG}
     restart: unless-stopped
+    # Docker's init in front of uvicorn, forwarding the stop's signal and reaping orphans; the image
+    # carries none of its own.
+    init: true
     # Past uvicorn's own graceful wait (the backend image's `CMD`), which the engine's 10 s
     # default falls short of: killed sooner, a request still inside its bound sends no abort.
     stop_grace_period: 62s
