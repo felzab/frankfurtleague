@@ -366,8 +366,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - the link of each seat they objected from, with the day of their Widerspruch, naming no name or
     address: reopened, it shows that day alone
     (`fl_backend/app/api/bewerbungen/services.py :: compose_decline_update`, `:: seat_view`), until
-    the seat is filled again or its application goes, and on a season row until its contact seats
-    are cleared (section 6);
+    the seat is filled again, or until its application goes or, on a season row, the link's own day
+    passes and the hourly pass empties the seat with its link (`:: lapsed_seats`, section 6);
   - free text typed about others and keyed on no address. Only a name search could find it, and a
     name search would take a namesake's text with it. It covers:
     - a fixture's note;
