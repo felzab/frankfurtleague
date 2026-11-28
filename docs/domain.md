@@ -189,9 +189,10 @@ One freeze sits outside that one:
 
 - **A started season's scoring and seeding are frozen** (`rules_saison_started`) from its stored
   `start_date` (`fl_backend/app/api/saisons/services.py :: has_started`, the start every start lock
-  and the landing read). The points, the qualifiers per group and the tie-break order hold: the
-  table is derived from them on every read, and the bracket was seeded from the placings the order
-  decides. A `past` season stays frozen whatever its start date.
+  reads). The landing's countdown counts to that start, never to the season's opening match. The
+  points, the qualifiers per group and the tie-break order hold: the table is derived from them on
+  every read, and the bracket was seeded from the placings the order decides. A `past` season stays
+  frozen whatever its start date.
 
 **Every one of these judges the step and not the state it arrives in**, which is what keeps a season
 repairable: a date-only edit resubmits the whole `rules` object and passes whatever the stored
@@ -247,6 +248,9 @@ closed.
   the start, so the group swap and a replacement, which the start locks, rewrite a side without
   handing anybody's goals to another club, and a result fixes the start date only once the season
   has begun.
+- **A club's line-up closes to its seats before kick-off.** The contact seats enter it until
+  `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
+  real hours, and from then on only the administration changes it (`aufstellung_locked`).
 
 ---
 

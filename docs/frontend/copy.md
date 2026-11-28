@@ -274,4 +274,4 @@ both, and the kit sets the date's letters in capitals
 - **A consent wording stays as it was shown**, because a stored record cites its words by label: it
   lives outside the catalogue, in `fl_frontend/src/core/consentWordings.ts :: CONSENT_WORDINGS`,
   where new words are a new label beside it
-  ([the `Fassung` entry](../glossary.md#fassung--wording--one-frozen-consent-wording-a-person-was-shown-under-its-label)).
+  ([the `Fassung` entry](../glossary.md#fassung--wording)).
