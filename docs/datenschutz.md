@@ -71,7 +71,7 @@ stand in [section 11](#11-open-and-owed-a-decision). Other documents link sectio
   (`fl_backend/app/api/spieler/schemas.py :: FLEinwilligung`).
 - **A contact seat's confirmation is a `Bestätigung` under Art. 6(1)(f), not an Einwilligung**; the
   only consents on its block are the optional WhatsApp scope and the media answer
-  ([`glossary.md`](glossary.md#einwilligung--kenntnisnahme--one-stored-key-over-two-vocabularies-a-persons-own-consent-and-what-a-contact-seat-was-told)).
+  ([`glossary.md`](glossary.md#einwilligung--kenntnisnahme)).
 - **The minimum age is 16 for every seat, squad place and referee, and 18 for the Ansprechperson and
   the Stellvertretung**, the two seats that commit the school. That 18 is contractual capacity
   rather than a consent. A grant to the administration judges no age and stores no birthdate

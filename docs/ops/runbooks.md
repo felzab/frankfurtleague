@@ -598,7 +598,7 @@ row expires after twelve months.
 
 **A rectification is the ordinary admin edit**, made on the page above. Two carry a trap worth
 reading before you save: a club rename fans out into the matches of every season that is not `past`
-([`../glossary.md`](../glossary.md#spiel--one-match)), and a referee rename fans out into every
+([`../glossary.md`](../glossary.md#spiel)), and a referee rename fans out into every
 season's matches, a referee not being season-scoped.
 
 **An email address is not an ordinary rectification: it is who can sign in as the person.** A change
@@ -825,7 +825,7 @@ rule.** The one date anybody enters for themselves is a contact person's, at the
 and nothing verifies it: what surfaces is somebody recognising the person or the school saying so.
 Decline the application and bar the address at `/admin/ban-list` with the reason in your own words
 and no person named in it, the row outliving that person's erasure
-([`../glossary.md`](../glossary.md#sperrliste--ban_list--the-addresses-barred-from-signing-in-and-from-the-leagues-mail)).
+([`../glossary.md`](../glossary.md#sperrliste--ban_list)).
 An address holding a grant, in effect or waiting, or named as the new address of a holder's running
 change, is refused (`ban_list_admin`) until the grant or the change is ended
 ([section 3](#3-granting-or-revoking-admin-access)). **The write mails the person itself where the
@@ -888,7 +888,7 @@ here.
 
 **The durable answer to "what was changed, and by whom" is the action log rather than a container
 log.** Every recorded act appends a row carrying who acted, what they did and to which record
-([`../glossary.md`](../glossary.md#aktion--action_log_entry--one-recorded-act)). A row names nobody
+([`../glossary.md`](../glossary.md#aktion--action_log_entry)). A row names nobody
 but an administrator, so an erasure leaves it standing and takes that address out.
 
 **Then, in this order:** contain it; establish which people and which categories are affected, from
@@ -1189,7 +1189,7 @@ and no record model expresses the pairing either, so the read-back (§2) reports
 **It sits on TWO collections, three seats each, and clearing one leaves the other.** One pair of
 declarations builds the block on a `saison_teams` row and on the `bewerbungen` document the people
 were collected on
-([`../glossary.md`](../glossary.md#kontakte--the-three-people-the-league-reaches-a-team-through)).
+([`../glossary.md`](../glossary.md#kontakte)).
 An open or declined application holds its own seats, and its acceptance moves them to the season
 row, emptying the application's. **The clear is run by hand against the cluster, as every migration
 here is** (§2): a file run with `mongosh --file` in a terminal, the backend image carrying no
