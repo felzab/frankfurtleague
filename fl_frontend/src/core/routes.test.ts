@@ -66,6 +66,7 @@ const ADDRESS_WORDS = [
   "confirm",
   "contact",
   "continue",
+  "csp-report",
   "delivery",
   "done",
   "entries",
