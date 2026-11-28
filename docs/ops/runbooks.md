@@ -156,8 +156,7 @@ until a run ends 0.
    of each service that is not running and healthy. A refused nginx configuration shows nginx's own
    line, and a crash names the command and its exit status.
 2. **Find the line among [`spec.md`](spec.md) §3's symptoms and do its remedy.** A line naming a
-   secret file is [section 16](#16-the-secret-files)'s; one naming a variable is
-   `docker-compose.yml`'s `environment:`, changed through a pull request.
+   secret file is [section 16](#16-the-secret-files)'s.
 3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. A run that
    went back left the previous build serving meanwhile. After `--no-rollback`, or on a first run,
    the site stays down until a run ends 0.
