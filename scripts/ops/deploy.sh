@@ -61,9 +61,11 @@ require_compose
 
 # The privacy notice gives the server's log lines nine days, which rest on journald's settings on this
 # host, docs/ops/runbooks.md section 7's drop-ins. Each value is the last assignment of its key in the
-# merged configuration, as journald reads its drop-ins in file-name order after the main file. A read
-# that fails refuses nothing: a check that cannot read must not stop every deploy, a security
-# release's among them.
+# merged configuration, as journald reads its drop-ins in file-name order after the main file. Each is
+# compared as section 7 spells it, since no systemd command prints the values journald parsed, so an
+# equal value spelled otherwise, `false` for `no` or `8d 12h` for `204h`, is refused. A read that
+# fails refuses nothing: a check that cannot read must not stop every deploy, a security release's
+# among them.
 JOURNAL_SETTINGS=(MaxRetentionSec=204h MaxFileSec=12h ForwardToSyslog=no)
 step "The journal's age limit"
 if quietly systemd-analyze --no-pager cat-config systemd/journald.conf; then
