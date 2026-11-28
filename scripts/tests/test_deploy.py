@@ -93,7 +93,8 @@ cat "$d/journal"
 """
 # Each secret file as `owner:group mode`, set as `docs/ops/spec.md` section 1.2's table names it,
 # which the deploy reads from the spec copied into each case's tree. GNU `stat -c '%u:%g %a'` prints
-# that shape, which the stand-in answers per file, a file it holds no answer for missing.
+# that shape, which the stand-in answers per file, a file it holds no answer for missing, as GNU
+# `stat` words it.
 SECRET_FILES: Final = {
     "tunnel_token": "65532:65532 400",
     **dict.fromkeys(
@@ -511,7 +512,12 @@ def test_an_index_the_new_frontend_could_not_build_is_warned_and_the_build_goes_
             "secrets/internal_api_key_admin: 0:0 440, where the table names 0:1003 440",
             id="an-internal-key-in-the-wrong-group",
         ),
-        pytest.param({"tunnel_token": None}, "secrets/tunnel_token: missing, where the table names 65532:65532 400", id="missing"),
+        # stat's own reason, which tells a file that is not there from a secrets/ this user cannot search.
+        pytest.param(
+            {"tunnel_token": None},
+            "secrets/tunnel_token: No such file or directory, where the table names 65532:65532 400",
+            id="missing",
+        ),
     ],
 )
 def test_a_secret_file_set_otherwise_than_the_spec_is_warned_and_the_build_goes_live(secrets: dict[str, str | None], said: str):

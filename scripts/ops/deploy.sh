@@ -247,9 +247,11 @@ warn_secret_modes() {
       while [[ "$cells" =~ $SECRET_NAME_RE ]]; do
         name="${BASH_REMATCH[0]}"
         cells="${cells#*"$name"}"
-        if ! have="$(stat -L -c '%u:%g %a' "secrets/${name}" 2>/dev/null)"; then
-          wrong+=("secrets/${name}: missing, where the table names ${want}
-  docs/ops/runbooks.md section 16 writes it")
+        # stat's own reason, past its last colon: a secrets/ this user cannot search fails stat as an
+        # absent file does, and writing such a file again by section 16 replaces one that is there.
+        if ! have="$(stat -L -c '%u:%g %a' "secrets/${name}" 2>&1)"; then
+          wrong+=("secrets/${name}: ${have##*: }, where the table names ${want}
+  missing: docs/ops/runbooks.md section 16 writes it; permission denied:  sudo chmod o+rx secrets")
         elif [[ "$have" != "$want" ]]; then
           wrong+=("secrets/${name}: ${have}, where the table names ${want}
   sudo chown ${want% *} secrets/${name} && sudo chmod ${want#* } secrets/${name}")
