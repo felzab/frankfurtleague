@@ -87,10 +87,12 @@ pull is what brings the compose file and `nginx/` up to date. A run does this, i
    nginx is touched.
 6. **It tests nginx's configuration in the running container, then restarts nginx on it** and reads
    every service's state again. A configuration `nginx -t` refuses fails the deploy with nginx
-   untouched. Visitors meet Cloudflare's error page for the second or two nginx is down.
+   untouched. Visitors meet Cloudflare's error page for the second or two nginx is down, longer by
+   any request it is still answering as it stops, up to the `stop_grace_period` `docker-compose.yml`
+   gives it.
 7. **It warns of every sign-in index the frontend could not build**, each line's code answered in
-   [section 14](#14-the-auth-databases-indexes), and of each secret file that differs from the
-   table.
+   [section 14](#14-the-auth-databases-indexes), and of each secret file that differs from the table
+   or that no row of it names.
 8. **It pins the tag as `TAG=` in the `.env` beside the compose file**, and names the build now live
    and the build before it. The pin is written to `.env.next` before the start, so a full disk or a
    permission ends the run with the stack unchanged, and only its rename into `.env` is left here.
@@ -846,7 +848,9 @@ sudo journalctl --output=short-iso | head -n 1
 The second command prints every assignment of the four keys in the order journald reads them, and
 the last line of each key is the one that holds: `Storage=persistent`, `MaxFileSec=12h`,
 `MaxRetentionSec=204h` and `ForwardToSyslog=no`. Once the drop-ins have stood nine days, the oldest
-line the last command prints is at most nine days old.
+line the last command prints is at most nine days old. The deploy reads `MaxFileSec`,
+`MaxRetentionSec` and `ForwardToSyslog` by these exact spellings, and refuses an equal value spelled
+otherwise, such as `false` for `no`.
 
 **Two other bounds can take a line sooner, and neither can keep one longer.** journald deletes the
 oldest files once the journal fills its share of the disk. That share is by default a tenth of the
@@ -1367,6 +1371,10 @@ key that secret passes, `TURNSTILE_SITE_KEY=1x00000000000000000000AA`
 read 2026-10-04). **Production holds the widget's own pair**, the site key in `docker-compose.yml`
 and the secret in `secrets/turnstile_secret_key`, both from the Cloudflare dashboard's Turnstile
 widget, and refuses to boot on either published test key.
+
+**On the server, `secrets/` itself stays listable by every user**, as `mkdir` leaves it
+(`sudo chmod o+rx secrets` where it is not): the deploy reads each file's owner and mode, and lists
+the folder, without `sudo`, and each file's own mode guards its value.
 
 **On the server, each file is owned by the user that reads it** ([`spec.md`](spec.md) §1.2): a new
 value is written without ever existing under another owner or mode, and without passing through the

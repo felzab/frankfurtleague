@@ -108,15 +108,17 @@ its container's name (`docker-compose.yml :: x-logging`). The journal's age limi
 ([`runbooks.md`](runbooks.md) §7), whose values a deploy checks before its pull
 ([`runbooks.md`](runbooks.md) §1).
 
-**A stopped application container lets every request it accepted end inside its bound** before the
-engine kills it, `docker-compose.yml`'s `stop_grace_period` set against each bound:
+**A stopped application container or nginx lets every request it accepted end inside its bound**
+before the engine kills it, `docker-compose.yml`'s `stop_grace_period` set against each bound:
 
 - the backend's, through `fl_backend/Dockerfile`'s `CMD`, which
   `fl_backend/tests/core/test_request_deadline.py :: TestAStoppedContainerOutlastsEveryRequest`
   holds;
 - the frontend's, and the work behind each answer but the mail drain, against
   `fl_frontend/src/core/requestScope.ts :: REQUEST_DEADLINE_MS` and `:: AFTER_RESPONSE_DEADLINE_MS`,
-  which nothing holds.
+  which nothing holds;
+- nginx's, against `fl_frontend/src/core/requestScope.ts :: REQUEST_DEADLINE_MS`, since nginx's
+  graceful stop waits for each request it is proxying, which nothing holds.
 
 **Every service drops every capability and runs under `no-new-privileges:true`, and nginx alone adds
 any back**: three, each one its master, starting as root, fails to start without. `CHOWN` hands the
@@ -183,11 +185,11 @@ and on a missing one ([`runbooks.md`](runbooks.md) §9). The ping never fails th
 **Each must exist before the stack starts.** Docker mounts a missing directory empty, so nginx
 serves none of this site or refuses its includes. A missing secret file fails that service's start,
 which the deploy's wait reports. **Once a deploy's build is live, the deploy compares each secret
-file's owner, group and mode with the table below and warns of every difference**
-(`scripts/ops/deploy.sh :: warn_secret_modes`), since a file readable beyond its holders boots
-normally and nothing else reports it. It reads the table from this file, under the heading
-`### 1.2`, so the heading keeps its number and a row its form: the file names, then "uid and gid N"
-or "root, group N", then the mode.
+file's owner, group and mode with the table below and warns of every difference, and of each file
+under `secrets/` that no row names** (`scripts/ops/deploy.sh :: warn_secret_modes`), since a file
+readable beyond its holders boots normally and nothing else reports it. It reads the table from this
+file, under the heading `### 1.2`, so the heading keeps its number and a row its form: the file
+names, then "uid and gid N" or "root, group N", then the mode.
 
 **A refusal at the boot names the failing variables or secret files, or a failure type, and never a
 value**: the backend's `fl_backend/app/core/config.py :: get_config`, which

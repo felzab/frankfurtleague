@@ -139,9 +139,10 @@ the API or constructing a URL from `AUTH_URL` at module scope fails the image bu
 runtime.
 
 A deploy pulls the build's images, lets Compose recreate each service whose image or definition
-moved, and then recreates nginx on the pulled configuration, so for a second or two the connector
-reaches no nginx and a visitor meets Cloudflare's error page. What each ending leaves running, and
-how to go back to an earlier build, are [`runbooks.md`](runbooks.md) §1.
+moved, and then recreates nginx on the pulled configuration, so for a second or two, longer by any
+request nginx is still answering as it stops, the connector reaches no nginx and a visitor meets
+Cloudflare's error page. What each ending leaves running, and how to go back to an earlier build,
+are [`runbooks.md`](runbooks.md) §1.
 
 ## Read next
 
