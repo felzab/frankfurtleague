@@ -102,6 +102,7 @@ export default function PrivacyNoticePage() {
         paragraph(words.mail.senders(SENDER_ADDRESSES.signIn, SENDER_ADDRESSES.league)),
         paragraph(words.mail.forwarding),
         paragraph(words.mail.whatsapp),
+        paragraph(words.mail.meta),
       ],
     },
     {

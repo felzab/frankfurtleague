@@ -112,22 +112,28 @@ its stage: `route_type`, `render_source` and, for a revalidation, `revalidate_re
 The edge sends a `Content-Security-Policy-Report-Only` header beside the enforced policy, holding
 the narrower directives on trial (`nginx/shared/security_headers.conf`). The browser enforces none
 of them. It posts each violation to `POST /api/csp-report`
-(`fl_frontend/src/app/api/csp-report/route.ts`), in either of the two shapes browsers send: a
-Reporting API batch or a legacy `csp-report` object.
+(`fl_frontend/src/app/api/csp-report/route.ts`), in any of the three shapes browsers send: a
+Reporting API batch, a lone Reporting API report, which WebKit posts under the legacy media type, or
+a legacy `csp-report` object.
 
 - **Each distinct violation in a post is one `csp.violation_reported` line** at INFO. It holds the
-  page's path without its query, the directive, `blocked`, which is the blocked address's origin cut
-  to 300 characters or the keyword the browser sent (`inline`, `data` and the like), a `count` of
-  the repeats, and the report request's own trace, which joins the edge's access line for it.
-- **Its `source` is the origin of the script or sheet that caused it**, cut the same way, or the
-  scheme the browser sends in its place for anything else, `chrome-extension` among them. It tells a
-  violation a visitor's browser extension caused from the site's own, since both report the same
-  `inline` or `data`.
+  page's path without its query, the directive cut to 64 characters, `blocked`, which is the blocked
+  address's origin cut to 300 characters or the keyword the browser sent (`inline`, `data` and the
+  like), a `count` of the repeats, and the report request's own trace, which joins the edge's access
+  line for it.
+- **Its `source` is the origin of the script or sheet that caused it**, cut the same way as
+  `blocked`, or the scheme the browser sends in its place for anything else, `chrome-extension`
+  among them. It tells a violation a visitor's browser extension caused from the site's own, since
+  both report the same `inline` or `data`.
+- **A directive outside CSP's grammar for a name is written as `(malformed)`**: a name holding
+  anything but ASCII letters, digits and hyphens is no browser's, and its characters could take
+  several bytes each in the line.
 - **A post writes ten such lines at most**, for its first ten distinct violations. Past ten, one
   `csp.violations_unlisted` line at INFO carries the `count` of the reports left out and their
-  distinct `directives`, each cut as on the lines above, so a forged batch of distinct violations
-  writes eleven lines rather than one for each, and a directive raised only past the tenth still
-  shows when the trial is judged.
+  distinct `directives`, each cut to 64 characters or written as `(malformed)`, so a forged batch of
+  distinct violations writes eleven lines rather than one for each, and a directive raised only past
+  the tenth still shows when the trial is judged. At most ninety such directives of 64 ASCII
+  characters keep the line well under the 16 KiB at which Docker splits a log line.
 - **Everything else a report carries is dropped**: every query, the referrer, the browser
   identifier, the sample of the blocked code, the source position and the policy's text.
 - **A body the route cannot read writes one `csp.report_unreadable` warning** naming its shape and

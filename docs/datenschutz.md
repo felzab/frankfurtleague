@@ -224,15 +224,17 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       line adds its choices, and a seat's withdrawal or objection the seats it took. No line holds
       an address or a name (`fl_backend/app/core/journal.py :: privacy_line`).
   - Recipients: administrators.
-- **Mail** (`outbox`; the league's mailbox; WhatsApp; the repository's private vulnerability
-  reports).
+- **Mail** (`outbox`; the league's mailbox; WhatsApp; the messages of the league's Instagram account
+  and Threads profile; the repository's private vulnerability reports).
   - Purpose and basis: telling people what concerns them, and answering them; Art. 6(1)(f), WhatsApp
     on consent.
   - Data: each message's recipient, facts until it is sent, and its delivery state; what anyone
     writes to a league address, which arrives in the league's mailbox; a number and messages on
-    WhatsApp; a vulnerability report sent through GitHub's private form, which `SECURITY.md` names
-    first, with its reporter's GitHub account, read by those who maintain the repository.
-  - Recipients: Resend, Google, private mailboxes, WhatsApp and GitHub (section 7).
+    WhatsApp; what anyone sends the league on Instagram or Threads, with the account it comes from,
+    which arrives in the league's account there; a vulnerability report sent through GitHub's
+    private form, which `SECURITY.md` names first, with its reporter's GitHub account, read by those
+    who maintain the repository.
+  - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7).
 - **Delivering the website** (the server's journal, the browser).
   - Purpose and basis: serving and protecting the site; Art. 6(1)(f), and § 25(2) Nr. 2 TDDDG for
     what is stored in or read from the browser.
@@ -249,11 +251,12 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the browser's reports of what the trial policy
       ([`ops/spec.md`](ops/spec.md#14-security-headers)) would block, one `csp.violation_reported`
       line for each of a post's first ten distinct violations: the page's path without its query
-      (`route`), the directive (`directive`), the origin of what it blocked (`blocked`) and of the
-      script or style sheet that caused it (`source`), each without path or query and else its
-      scheme or keyword, and how often the post reported it (`count`); past ten, one
-      `csp.violations_unlisted` line holding the number of reports left out (`count`) and their
-      distinct directives (`directives`); each under the report request's trace
+      (`route`), the directive's name cut to 64 characters, or `(malformed)` for one outside CSP's
+      grammar for a name (`directive`), the origin of what it blocked (`blocked`) and of the script
+      or style sheet that caused it (`source`), each without path or query and else its scheme or
+      keyword, and how often the post reported it (`count`); past ten, one `csp.violations_unlisted`
+      line holding the number of reports left out (`count`) and their distinct directives, written
+      the same way (`directives`); each under the report request's trace
       (`fl_frontend/src/app/api/csp-report/route.ts`). No address, browser identifier or query
       reaches the line, though its `trace_id` joins it to the edge's access line for that request,
       which holds the visitor's address;
@@ -273,8 +276,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       organiser is a member of the association and agreed by word, and no agreement is written down;
     - the board's full names in the Impressum (`fl_frontend/src/core/brand.ts :: VORSTAND`), on §
       18(1) MStV and, where it reaches this site, § 5 DDG.
-  - Recipients: the public; Meta, of the media, and GitHub, of the source code holding the
-    organisers' and the board's names (section 7).
+  - Recipients: the public; Meta, of the media, and GitHub, of the source code and the published
+    frontend builds holding the organisers' and the board's names (section 7).
 
 ## 4. What is published, and on what basis
 
@@ -307,7 +310,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   and the league's Instagram account. A withdrawal takes it down from both, which the notice
   promises. No code publishes media, so the takedown is the organisers' step by hand.
 - **The organisers' names stand in the public source code**, so a withdrawal takes a name off the
-  site and out of the current code, and earlier versions stay in the repository's public history.
+  site and out of the current code, and earlier versions stay in the repository's public history and
+  in the frontend builds already published (section 7).
 - **The free texts on public pages stay public**: a fixture's note, a withdrawal's reason and a
   club's description (`fl_backend/app/api/teams/schemas.py :: _TeamWritable.description`).
 - **AI-training crawlers are turned away at the edge**, by the settings
@@ -364,6 +368,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     Google's own period after a deletion (section 7);
   - the copy of it passed on to a member of the association's mailbox, deleted on request, a private
     provider's backups beyond reach;
+  - a message the person sent the league on Instagram or Threads, deleted from the league's account
+    there on request, and whatever Meta keeps of it as a controller of its own (section 7);
   - a vulnerability report the person sent through GitHub's private form, held at GitHub, which the
     erasure does not reach (section 7);
   - the access notices already delivered to other holders' private mailboxes, each naming the
@@ -444,6 +450,7 @@ bound's conditions follow the table.
 | A sign-in code; the code counts              | 10 minutes; failed codes a day, requested codes an hour                                   | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                        |
 | A Postausgang row                            | 30 days after it is sent or given up                                                      | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
 | Mail to the league                           | As soon as its matter is closed                                                           | The hand of the board member who reads the league's mailbox; no setting deletes it                                                                                                       |
+| Messages on Instagram or Threads             | As soon as its matter is closed                                                           | The hand of whoever answers it there; no setting deletes it                                                                                                                              |
 | A vulnerability report at GitHub             | No period                                                                                 | Nothing here deletes it; a published advisory only GitHub Support                                                                                                                        |
 | A mailbox's document                         | An hour after the last press                                                              | `fl_backend/app/shared/schemas/bounds.py :: MAILBOX_ANCHOR_RETENTION_SECONDS`, `fl_backend/app/core/constraints.py :: TTL_INDEXES`                                                       |
 | The action log                               | 12 months a row                                                                           | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
@@ -493,6 +500,8 @@ bound's conditions follow the table.
   secret lapses.
 - **Mail to the league** stays restorable for Google's own period after the deletion (section 7).
   The copy passed on to a member of the association's mailbox keeps that mailbox's own rule.
+- **Messages on Instagram or Threads** stay at Meta, a controller of its own, as Meta keeps them
+  after the league deletes them (section 7).
 - **A vulnerability report at GitHub** stays as GitHub, its controller, keeps it (section 7). GitHub
   names one deletion, of a published advisory by contacting its Support
   (<https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/deleting-a-repository-security-advisory>,
@@ -598,20 +607,29 @@ the host's, which rests on its signed agreement.
   - What reaches it: numbers and messages of the people the league writes to there, one by one.
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
   - Where: Ireland, onward to the United States on the Framework (read 2026-09-22).
-- **Meta (the league's Instagram account).**
-  - What reaches it: what the league publishes there, each on its person's consent from 18. The
-    account is deleted when the league ends
+- **Meta (the league's Instagram account and its Threads profile).**
+  - What reaches it: what the league publishes there, each on its person's consent from 18, and
+    every message a person sends the league on Instagram or Threads, with the account it comes from.
+    The league deletes a message there once its matter is closed
+    ([`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)),
+    and the account and the profile when the league ends
     ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)).
   - Agreement: **none**; Meta is a controller of its own.
   - Where: not committed; Meta Platforms, Inc. is on the Framework list (read 2026-09-22).
 - **GitHub (GitHub, Inc.), the repository's host.**
-  - What reaches it: the repository, its public history with it (section 4), and each private
-    vulnerability report sent through its form, with the reporter's GitHub account. Those who
-    maintain the repository are notified of a report, and GitHub adds its reporter to the advisory
-    it proposes
+  - What reaches it: the repository, its public history with it (section 4); the two public image
+    packages at ghcr.io, `ghcr.io/felzab/frankfurtleague-frontend` and
+    `ghcr.io/felzab/frankfurtleague-backend`, each frontend build in them carrying the organisers'
+    first names and the board's names (`fl_frontend/src/features/meta/constants.ts :: ORGANISERS`,
+    `fl_frontend/src/core/brand.ts :: VORSTAND`); and each private vulnerability report sent through
+    its form, with the reporter's GitHub account. Those who maintain the repository are notified of
+    a report, and GitHub adds its reporter to the advisory it proposes
     (<https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability>,
-    read 2026-11-28). The repository is deleted when the league ends
-    ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)).
+    read 2026-11-28). The packages and then the repository are deleted when the league ends
+    ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)). A fork of the public repository
+    keeps its history past that deletion
+    (<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
+    read 2026-11-28).
   - Agreement: **none**; GitHub is a controller of its own. Its terms of service bind the
     repository's account together with its privacy statement, which names GitHub the data controller
     unless an organisation supplies the account under a data protection agreement
@@ -681,7 +699,8 @@ here deletes, ends by one of four triggers, each with its mechanism:
   activation, never a count of days, so a record lasts exactly as long as its purpose can.
 - **A person's request**: the erasure of section 5, run at once.
 - **The purpose standing**: a confirmed referee, a grant, a club's record, deleted by a decision and
-  nothing else, and a message to the league, deleted by hand once its matter is closed.
+  nothing else, and a message to the league, by mail, on Instagram or on Threads, deleted by hand
+  once its matter is closed.
 
 The hourly scheduler (`fl_frontend/src/scheduler.ts :: armScheduler`) runs every pass. It pings the
 heartbeat monitor, naming on `/fail` each job that threw or left a due deletion. A claim that a
