@@ -427,7 +427,7 @@ bound's conditions follow the table.
 | A session                                    | 14 days after its last use                                                                | `fl_frontend/src/core/sessionLifetimes.ts :: SESSION_EXPIRES_IN_DAYS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                |
 | A sign-in code; the code counts              | 10 minutes; failed codes a day, requested codes an hour                                   | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                        |
 | A Postausgang row                            | 30 days after it is sent or given up                                                      | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
-| Mail to the league                           | Six months after it arrives                                                               | Gmail's auto-deletion, a setting of the league's Workspace                                                                                                                               |
+| Mail to the league                           | As soon as its matter is closed                                                           | The hand of the board member who reads the league's mailbox; no setting deletes it                                                                                                       |
 | A mailbox's document                         | An hour after the last press                                                              | `fl_backend/app/shared/schemas/bounds.py :: MAILBOX_ANCHOR_RETENTION_SECONDS`, `fl_backend/app/core/constraints.py :: TTL_INDEXES`                                                       |
 | The action log                               | 12 months a row                                                                           | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
 | The server's journal                         | The journal's own age limit                                                               | `docker-compose.yml :: x-logging`, `scripts/ops/deploy.sh :: JOURNAL_SETTINGS`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                            |
@@ -474,8 +474,8 @@ bound's conditions follow the table.
   under a keyed hash.
 - **A Postausgang row** holds no facts once sent or given up. A row carrying a secret goes when the
   secret lapses.
-- **Mail to the league** goes by a setting of the league's Workspace that no file in this repository
-  holds. The copy passed on to a member of the association's mailbox keeps that mailbox's own rule.
+- **Mail to the league** stays restorable for Google's own period after the deletion (section 7).
+  The copy passed on to a member of the association's mailbox keeps that mailbox's own rule.
 - **A mailbox's document** holds a hash, never the address, and its hour runs from the last press
   with room to mail it.
 - **The server's journal** holds every service's lines, each tagged with its container's name: the
@@ -630,12 +630,12 @@ Every store of section 6 ends by one of four triggers, each with its mechanism:
 - **A clock from a stored day**: the database deletes the row by a TTL index
   (`fl_backend/app/core/constraints.py :: TTL_INDEXES`, the sign-in store's in
   [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)), or an hourly pass judges it
-  due. Mail to the league goes by Gmail's auto-deletion.
+  due.
 - **A condition on the league's calendar**: a season's `status`, judged by the hourly pass or at the
   activation, never a count of days, so a record lasts exactly as long as its purpose can.
 - **A person's request**: the erasure of section 5, run at once.
 - **The purpose standing**: a confirmed referee, a grant, a club's record, deleted by a decision and
-  nothing else.
+  nothing else, and a message to the league, deleted by hand once its matter is closed.
 
 The hourly scheduler (`fl_frontend/src/scheduler.ts :: armScheduler`) runs every pass. It pings the
 heartbeat monitor, naming on `/fail` each job that threw or left a due deletion. A claim that a
