@@ -152,26 +152,20 @@ def location(tree: tuple[Directive, ...], spelled: str, source: str) -> Directiv
     return found[0]
 
 
-def map_default(tree: tuple[Directive, ...], variable: str, source: str) -> str:
-    """The default of the `map` setting `variable`."""
-    for directive in tree:
-        if directive.name == "map" and directive.args[-1:] == (variable,) and directive.block is not None:
-            values = [entry.args[0] for entry in directive.block if entry.name == "default" and len(entry.args) == 1]
-            if len(values) == 1:
-                return values[0]
-    raise NginxSyntax(f"{source}: no map with one default sets {variable}")
+def headers(sent: tuple[Directive, ...], source: str) -> list[tuple[str, str]]:
+    """Each `add_header` of the set as its name, lower-cased, and its value as written.
 
-
-def headers(sent: tuple[Directive, ...], http: tuple[Directive, ...], source: str, http_source: str) -> list[tuple[str, str]]:
-    """Each `add_header` of the set as its name, lower-cased, and its value, a variable read as its map's default."""
+    A value naming a variable refuses: it can differ per request, so no one value is what every
+    response carries.
+    """
     found: list[tuple[str, str]] = []
     for directive in sent:
         if directive.name != "add_header":
             continue
-        if len(directive.args) != 3 or directive.args[2] != "always":
+        if len(directive.args) != 3 or directive.args[2] != "always" or "$" in directive.args[1]:
             raise NginxSyntax(f"{source}:{directive.line}: an add_header whose name and value this reader cannot read")
         name, value, _ = directive.args
-        found.append((name.lower(), map_default(http, value, http_source) if value.startswith("$") else value))
+        found.append((name.lower(), value))
     if not found:
         raise NginxSyntax(f"{source}: no add_header to compare")
     return found
@@ -210,7 +204,6 @@ def main() -> int:
     queries = parser.add_subparsers(dest="query", required=True)
     one = queries.add_parser("headers", help="each security header as `name<TAB>value`")
     one.add_argument("headers_file", type=Path)
-    one.add_argument("http_file", type=Path)
     one = queries.add_parser("locations", help="each top-level location as `arguments<TAB>zones`")
     one.add_argument("file", type=Path)
     one = queries.add_parser("figure", help="a location's limit_req burst or limit_conn figure on a zone")
@@ -227,12 +220,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.query == "headers":
-            _emit(
-                "".join(
-                    f"{name}\t{value}\n"
-                    for name, value in headers(read(args.headers_file), read(args.http_file), args.headers_file.name, args.http_file.name)
-                )
-            )
+            _emit("".join(f"{name}\t{value}\n" for name, value in headers(read(args.headers_file), args.headers_file.name)))
         elif args.query == "locations":
             lines = []
             for block in read(args.file):

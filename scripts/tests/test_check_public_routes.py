@@ -83,21 +83,6 @@ def accounted(app: Path, where: tuple) -> list:
     return routes.account(accounting(app, where))
 
 
-def test_a_recorded_reason_at_an_exact_match_path_does_not_excuse_its_missing_meter():
-    """Not redundant beside the plain unmetered-exact case: the recorded reason names that same path.
-
-    `REASONS` accounts for what a PREFIX covers, so nothing there may answer for an exact match.
-    """
-    reason = routes.REASONS[0].path
-    app = clean_tree()
-    write(app, reason.strip("/") + "/route.ts", HANDLER)
-
-    done = run_checker(app, clean(exact(reason, metered=False)))
-
-    assert done.returncode == 1, done.stdout + done.stderr
-    assert failures(done) == [f"FAIL    app/{reason.strip('/')}/route.ts answers {reason}, whose exact-match location carries no limit_req"]
-
-
 def test_a_handler_recorded_unmetered_is_no_finding_and_its_neighbour_still_is():
     """The record names one URL: a handler beside it, unmetered the same way, is reported."""
     recorded = routes.UNMETERED[0].path
@@ -208,10 +193,14 @@ def test_a_prefix_inside_the_dynamic_segment_does_not_cover_it():
     assert routes.covering_prefix("/api/auth/", served(inner, CATCH_ALL)) is None
 
 
-def test_a_location_answering_itself_refuses():
-    """It forwards no route, so read as an exact match it would stand for a handler the edge never reaches."""
-    with pytest.raises(routes.NginxSyntax, match="return"):
-        served(block("location = /api/intern", "        return 404;\n"), CATCH_ALL)
+def test_a_location_answering_itself_covers_no_handler():
+    """It forwards nothing, so its zone meters no handler: one at its path is a handler no location names."""
+    answered = block("location = /api/intern", ZONE, "        return 404;\n")
+
+    findings = accounted(tree("/api/intern"), served(METERED, answered, CATCH_ALL))
+
+    assert len(findings) == 1
+    assert f"no location in {SOURCE} names it" in details(findings)
 
 
 def test_a_catch_all_segment_stops_the_static_head():

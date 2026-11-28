@@ -85,7 +85,9 @@ class Reason:
 # Every handler a prefix covers, named by that prefix rather than by itself: an allowlist of
 # handlers would be a second copy of the route tree, stale the day a directory is renamed.
 REASONS: Final[tuple[Reason, ...]] = (
-    Reason("/api/auth", "the sign-in library's catch-all, every path of it metered by a prefix because a dynamic segment names no exact match"),
+    Reason(
+        "/api/auth/", "the sign-in library's catch-all, every path of it metered by a prefix because a dynamic segment names no exact match"
+    ),
 )
 
 
@@ -192,7 +194,8 @@ def read_location(directive: Directive, source: str, redirected: frozenset[str] 
     """One `location` block as this accounting reads it, refusing a modifier it cannot judge.
 
     `None` for a named location an `error_page` of the same level sends to, which answers no
-    request URI and so covers no handler.
+    request URI, and for a location answering with `return`, which forwards none: neither covers a
+    handler.
     """
     block = directive.block
     if block is None:
@@ -208,9 +211,10 @@ def read_location(directive: Directive, source: str, redirected: frozenset[str] 
         if path in redirected:
             return None
         raise NginxSyntax(f"{source}:{directive.line}: the named location {path!r}, which no request URI and no error_page reaches")
-    # Answered at the edge rather than forwarded: no route behind it is reached, so this accounting has nothing to read.
+    # Answered at the edge rather than forwarded, so read as no location at all: a handler at its path
+    # then reads as one no location names, never as one this block meters.
     if any(child.name == "return" for child in block):
-        raise NginxSyntax(f"{source}:{directive.line}: a location answering with `return`, which forwards no route this reader can account for")
+        return None
     if len(directive.args) == 1:
         return Location(False, path, limits, directive.line)
     if len(directive.args) == 2:
