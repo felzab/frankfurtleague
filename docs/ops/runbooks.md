@@ -42,24 +42,19 @@ renumbering would repoint every citation of a section, the scripts' own messages
 **The repository records no host and holds no credential**, so getting onto the server is outside
 it. `deploy.sh` runs on Linux alone, from the checkout of this repository on the server.
 
-**Before a run, every file [`spec.md`](spec.md) §1.2's table names exists with that owner and
-mode.** A service missing one does not start, and a run with no build pinned has nothing to go back
-to. This lists them, without their contents:
-
-```bash
-sudo find secrets -maxdepth 1 -type f -printf '%u:%g %m %f\n'
-```
-
-Each line shows the file's owner, group and mode, which must match the table. §16 writes a missing
-one.
+**Before a run, every file [`spec.md`](spec.md) §1.2's table names exists**, written as
+[section 16](#16-the-secret-files) says. A service missing one does not start, and a run with no
+build pinned has nothing to go back to. The run compares each file's owner, group and mode with the
+table once the build is live, and warns, naming the command that sets it, where one differs.
 
 **Before the first run on a server, two more things:**
 
-- **The journal's two drop-ins are in place** ([section 7](#7-the-journals-age-limit)), since every
-  service logs to the journal from that run on.
-- **The `.env` beside the compose file holds nothing but `TAG`.** The run replaces the file with its
-  pin alone. `sed 's/=.*//' .env` lists its names without their values. Where it lists any other
-  name, settle where that setting belongs before the run.
+- **The journal's two drop-ins are in place** ([section 7](#7-the-journals-age-limit)). The run
+  refuses where the settings that hold differ from that section's, and warns where it cannot read
+  them.
+- **The `.env` beside the compose file holds `TAG` and nothing else but a `RESTORE_HOLD` line**
+  ([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)). The run writes its pin
+  and keeps that line. `sed 's/=.*//' .env` lists its names without their values.
 
 **A change to a stored shape deploys in
 [section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)'s order**, which holds the
@@ -76,35 +71,34 @@ A bare run deploys `sha-` and the first seven hex digits of the checkout's `HEAD
 publish job pushed for that commit; `./scripts/ops/deploy.sh sha-1a2b3c4` deploys a tag named. The
 pull is what brings the compose file and `nginx/` up to date. A run does this, in order:
 
-1. **It prunes every image no container references**, so the running build stays and the one before
+1. **It refuses where the journal's settings differ** from [section 7](#7-the-journals-age-limit)'s,
+   the stack unchanged.
+2. **It prunes every image no container references**, so the running build stays and the one before
    it goes. The build this run replaces stays on the host until the next deploy.
-2. **It pulls every image the tag runs with**, taking an image already on the host as it is. A pull
+3. **It pulls every image the tag runs with**, taking an image already on the host as it is. A pull
    that fails is a crash with the stack unchanged: a tag CI never pushed, the registry or the
    network, which Compose answers with the same 1 as a flag it does not hold.
-3. **It starts the build and waits up to 180 seconds for every service's healthcheck**
+4. **It starts the build and waits up to 180 seconds for every service's healthcheck**
    (`docker compose up --wait`). Compose recreates a service only where its definition or image
-   moved, so a deploy moving only the application images recreates those two, and nginx keeps
-   serving across the swap.
-4. **It reads every service's state once more**, since the wait judges each service once and a
+   moved, so a deploy moving only the application images recreates those two.
+5. **It reads every service's state once more**, since the wait judges each service once and a
    service can fail after it has passed. A service the compose file defines with no running
    container, or with a healthcheck reading anything but healthy, fails the deploy, named, before
    nginx is touched.
-5. **It tests nginx's configuration in the running container and reloads it**, then waits up to 15
-   seconds for nginx's master to log `start worker processes`. An `[emerg]`, `[alert]` or `[crit]`
-   line from the master, or neither within the wait, fails the deploy, the line shown. A worker's
-   line decides nothing, since a request can cause one.
-6. **It pins the tag as `TAG=` in the `.env` beside the compose file**, and names the build now live
+6. **It tests nginx's configuration in the running container, then restarts nginx on it** and reads
+   every service's state again. A configuration `nginx -t` refuses fails the deploy with nginx
+   untouched. Visitors meet the edge's error page for the second or two nginx is down.
+7. **It warns of every sign-in index the frontend could not build**, each line's code answered in
+   [section 14](#14-the-auth-databases-indexes), and of each secret file that differs from the
+   table.
+8. **It pins the tag as `TAG=` in the `.env` beside the compose file**, and names the build now live
    and the build before it. The pin is written to `.env.next` before the start, so a full disk or a
    permission ends the run with the stack unchanged, and only its rename into `.env` is left here.
 
-**A healthy verdict is container health and the reload, never a page.** The frontend answers a
-static file, the backend its liveness probe, the connector holds a tunnel connection, and nginx is
-running. A site whose every page errors can pass. So once the run ends:
-
-1. **Open the site.** Where it answers 502 or 1033 and the run said live, the tunnel routes
-   somewhere else (below).
-2. **In a release changing the sign-in store's indexes, read the frontend's index builds** with
-   [section 14](#14-the-auth-databases-indexes)'s command.
+**A healthy verdict is container health, never a page.** The frontend answers a static file, the
+backend its liveness probe, the connector holds a tunnel connection, and nginx answers itself. A
+site whose every page errors can pass. So once the run ends, **open the site**: where it answers 502
+or 1033 and the run said live, the tunnel routes somewhere else (below).
 
 **The tunnel's two routes name `nginx:80`.** In the Cloudflare dashboard, the tunnel's published
 application routes for `frankfurtleague.de` and `www.frankfurtleague.de` each have the service type
@@ -117,35 +111,36 @@ never one to nginx. `docker compose logs cloudflared` names the origin it dialle
 that fails goes back to the build it names. A pinned value that is not a `sha-` tag is warned about
 and counts as no pin.
 
-| Ending                             | Exit      | What stands afterwards                                                                                                               |
-| ---------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                                 |
-| Live, the pin unrenamed            | 1         | The new build, under this checkout's nginx configuration; `.env` pinning the previous build until the hand step is run               |
-| Failed, and went back              | 1         | The previous build's images, pinned; nginx on the configuration it had, unless the start recreated it or its reload went unconfirmed |
-| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                        |
-| Failed, and going back failed too  | 1         | The stack as Compose left it; `.env` pinning the previous build                                                                      |
-| Failed, went back, state unread    | 1         | The previous build, its services' state unknown; `.env` pinning it                                                                   |
-| Failed under `--no-rollback`       | 1         | The stack as it stands; `.env` pinning the new build                                                                                 |
-| Refused                            | 2         | The stack unchanged                                                                                                                  |
-| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                                 |
-| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved, or the new build's under `--no-rollback` once started                          |
+| Ending                             | Exit      | What stands afterwards                                                                                                        |
+| ---------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                          |
+| Live, the pin unrenamed            | 1         | The new build, under this checkout's nginx configuration; `.env` pinning the previous build until the hand step is run        |
+| Failed, and went back              | 1         | The previous build's images, pinned; nginx on the configuration it had, unless the start recreated it or the run restarted it |
+| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                 |
+| Failed, and going back failed too  | 1         | The stack as Compose left it; `.env` pinning the previous build                                                               |
+| Failed, went back, state unread    | 1         | The previous build, its services' state unknown; `.env` pinning it                                                            |
+| Failed under `--no-rollback`       | 1         | The stack as it stands; `.env` pinning the new build                                                                          |
+| Refused                            | 2         | The stack unchanged                                                                                                           |
+| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                          |
+| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved, or the new build's under `--no-rollback` once started                   |
 
 **Once the start has begun, every failure before the pin goes back**: the start itself, the read of
-every service's state, `nginx -t` and the reload, each named on the run's last line. **A pin that
-could not be renamed into `.env` after the reload does not go back**: the new build is live and
-whole under the configuration nginx has just loaded, which the build before would run under. The
-run's last line says so and names the hand step, `printf 'TAG=%s\n' <tag> > .env`, without which a
-later failing run would go back to the build before. **A refusal is a wrong argument, a machine that
-is not Linux, or Docker or its Compose plugin not answering.** **A crash comes before the start**: a
-`HEAD` git cannot read, a failed pull, or a pin that could not be written, the run's last lines
-saying the stack has not changed.
+every service's state, `nginx -t` and nginx's restart, each named on the run's last line. **A pin
+that could not be renamed into `.env` after the restart does not go back**: the new build is live
+and whole under the configuration nginx has just loaded, which the build before would run under. The
+run's last line says so and names the hand step, `mv -f .env.next .env`, without which a later
+failing run would go back to the build before. **A refusal is a wrong argument, a machine that is
+not Linux, Docker or its Compose plugin not answering, or the journal's settings differing from
+[section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git cannot
+read, a failed pull, or a pin that could not be written, the run's last lines saying the stack has
+not changed.
 
 **Going back moves the images alone.** The compose file and `nginx/` stay as the pull left them, and
-nginx is not reloaded, so it keeps the configuration it had before the run unless the start
-recreated it, or nginx confirmed neither taking nor refusing the run's reload, which the run's last
-line then says. **Where `nginx -t` refused the configuration**, the checkout still holds the refused
-files, which any later start of nginx, a reboot included, loads and fails on: pull a commit whose
-configuration nginx takes and deploy it.
+nginx is not restarted again, so it keeps the configuration it had before the run unless the start
+recreated it or the run restarted it on this checkout's, which the run's last line then says.
+**Where `nginx -t` refused the configuration**, the checkout still holds the refused files, which
+any later start of nginx, a reboot included, loads and fails on: pull a commit whose configuration
+nginx takes and deploy it.
 
 **`--no-rollback` is for a build the one before it must never run after**, such as one whose
 migration has already changed the data, a required field added to a stored shape among them. It pins
@@ -161,8 +156,8 @@ until a run ends 0.
    of each service that is not running and healthy. A refused nginx configuration shows nginx's own
    line, and a crash names the command and its exit status.
 2. **Find the line among [`spec.md`](spec.md) §3's symptoms and do its remedy.** A line naming a
-   secret file is [section 16](#16-the-secret-files)'s; one naming a variable is that package's
-   `.env`.
+   secret file is [section 16](#16-the-secret-files)'s; one naming a variable is
+   `docker-compose.yml`'s `environment:`, changed through a pull request.
 3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. A run that
    went back left the previous build serving meanwhile. After `--no-rollback`, or on a first run,
    the site stays down until a run ends 0.
@@ -181,15 +176,15 @@ then pin it:
 docker image ls ghcr.io/felzab/frankfurtleague-backend
 TAG=sha-1a2b3c4 docker compose up -d --wait
 TAG=sha-1a2b3c4 docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
-printf 'TAG=%s\n' sha-1a2b3c4 > .env
+sed -i 's/^TAG=.*/TAG=sha-1a2b3c4/' .env
 ```
 
 The first command lists the tags on the host, and the second starts the one named. **The wait's
 answer is no verdict**: it judges each service once, so a service can be starting or unhealthy when
 it answers. The third lists each running service. Pin only once it lists all four, each `running`
-and `healthy`, and nginx `running` with nothing after it. A service still `starting` is read again a
-minute later. The fourth command pins the build, so every later Compose command, and a later deploy
-that fails, reach it.
+and `healthy`. A service still `starting` is read again a minute later. The fourth command pins the
+build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays, and every later Compose
+command, and a later deploy that fails, reach it.
 
 **Going back leaves the change on `main`**, so the next bare deploy ships it again. Revert it on
 `main` through a pull request, or merge its repair, and deploy that tag once its `publish` job has
@@ -240,8 +235,8 @@ a few generated files, each counting what it changes before and after. What is w
 order, on the server in the checkout, the files of step 3 running from the owner's machine at a
 sitting ([section 23](#23-a-sitting-against-the-cluster)) that opens before step 1:
 
-1. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the server's `fl_frontend/.env`.
-   The new frontend reads it as it boots at step 4 ([below](#what-the-hold-stops)).
+1. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose
+   file. The new frontend reads it as it boots at step 4 ([below](#what-the-hold-stops)).
 2. **Stop the old release**, before pulling anything: `docker compose stop frontend backend`. Every
    page answers an error from here until step 4 ends.
 3. **Run the change's migration files** with `mongosh --file`
@@ -255,7 +250,7 @@ sitting ([section 23](#23-a-sitting-against-the-cluster)) that opens before step
    cannot read the renamed data (§1).
 5. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
    check the change's files hold for after the boot.
-6. **Lift the hold**: delete the line `RESTORE_HOLD=on` from `fl_frontend/.env`, then run
+6. **Lift the hold**: delete the line `RESTORE_HOLD=on` from that `.env`, then run
    `docker compose up -d --wait --force-recreate frontend`. The first hourly pass runs a minute
    after that boot.
 
@@ -348,9 +343,9 @@ shut while it is down.
 - **`grants` is written by hand for two things alone: the first owner, before anybody can sign in,
   and recovery when the owner cannot sign in.** Write it with a file run by `mongosh --file`
   ([section 23](#23-a-sitting-against-the-cluster)) into the `grants` collection of the application
-  database (`DB_BASE_NAME`, which `fl_backend/.env` names), and only into a database a boot of the
-  release carrying `grants` has reached, since that boot creates its unique indexes. The row holds
-  three fields: `address`, in the form the sign-in stores it
+  database (`DB_BASE_NAME`, which `docker-compose.yml` names), and only into a database a boot of
+  the release carrying `grants` has reached, since that boot creates its unique indexes. The row
+  holds three fields: `address`, in the form the sign-in stores it
   (`fl_backend/app/shared/folding.py :: sign_in_identifier`), trimmed and lower-case, ASCII
   throughout; `admin_tier`, `owner` or `administration`; and `effective_from`, `new Date()`. A
   recovery first clears every waiting handover's `owner_from` and deletes every addition still
@@ -900,21 +895,21 @@ docker compose logs --since 2h frontend | grep -E 'scheduler\.(pass|job_failed|p
 docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over|pass_cut)'
 ```
 
-| Line or count                                                                   | What it means                                                                 | What to do                                                                         |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| No ping, or `scheduler.pass_skipped` every hour                                 | The timer is stuck                                                            | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`     |
-| `scheduler.job_failed`                                                          | That job threw; every other job ran                                           | Read the job's own failure line beside it                                          |
-| `bewerbung.sweep_failed`, `registrierung.sweep_failed` or `saison.sweep_failed` | That half of the retention sweep failed for the season named                  | Read the backend's lines of that minute                                            |
-| `spielbestaetigung.sweep_failed`                                                | The fixture confirmations failed for the season named                         | Read the backend's lines of that minute                                            |
-| A `_failed` count above zero, or `<job> left <n>`                               | Rows passed over; the pass itself finished                                    | Find each in `transactions.row_passed_over` and repair its record                  |
-| `transactions.row_passed_over`                                                  | One row the pass could not write, named by id; it stays due                   | Repair the record its error names; the next pass takes it                          |
-| `transactions.pass_cut`                                                         | The pass reached its deadline; what it saved stands                           | Nothing: the next pass goes on from that row                                       |
-| `stored_data_invalid` naming pupils left out of the deletion                    | A stored address no request matches, which only a hand edit leaves            | Rewrite the address by hand, as below                                              |
-| `address_change.carry_failed`                                                   | A confirmed change's account was not carried                                  | Nothing: the next pass carries it                                                  |
-| `address_change.account_not_moved` at `WARN`, `reason: "occupied"`              | The new address held an account of its own                                    | Nothing: the person signs in there anew                                            |
-| `account.passkeys_failed`, or `account left <n>`                                | Passkeys at an address holding no grant were not deleted                      | Nothing: the next pass asks again                                                  |
-| `account.references_failed` carrying `no_owner`                                 | The backend reads no live `owner` grant, so the account sweep deletes nothing | Repair `DB_BASE_NAME` in `fl_backend/.env`, or write the `owner` grant (section 3) |
-| `outbox gave up <n>`                                                            | The drain gave mails up                                                       | Read the Postausgang's own lines for them                                          |
+| Line or count                                                                   | What it means                                                                 | What to do                                                                            |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| No ping, or `scheduler.pass_skipped` every hour                                 | The timer is stuck                                                            | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`        |
+| `scheduler.job_failed`                                                          | That job threw; every other job ran                                           | Read the job's own failure line beside it                                             |
+| `bewerbung.sweep_failed`, `registrierung.sweep_failed` or `saison.sweep_failed` | That half of the retention sweep failed for the season named                  | Read the backend's lines of that minute                                               |
+| `spielbestaetigung.sweep_failed`                                                | The fixture confirmations failed for the season named                         | Read the backend's lines of that minute                                               |
+| A `_failed` count above zero, or `<job> left <n>`                               | Rows passed over; the pass itself finished                                    | Find each in `transactions.row_passed_over` and repair its record                     |
+| `transactions.row_passed_over`                                                  | One row the pass could not write, named by id; it stays due                   | Repair the record its error names; the next pass takes it                             |
+| `transactions.pass_cut`                                                         | The pass reached its deadline; what it saved stands                           | Nothing: the next pass goes on from that row                                          |
+| `stored_data_invalid` naming pupils left out of the deletion                    | A stored address no request matches, which only a hand edit leaves            | Rewrite the address by hand, as below                                                 |
+| `address_change.carry_failed`                                                   | A confirmed change's account was not carried                                  | Nothing: the next pass carries it                                                     |
+| `address_change.account_not_moved` at `WARN`, `reason: "occupied"`              | The new address held an account of its own                                    | Nothing: the person signs in there anew                                               |
+| `account.passkeys_failed`, or `account left <n>`                                | Passkeys at an address holding no grant were not deleted                      | Nothing: the next pass asks again                                                     |
+| `account.references_failed` carrying `no_owner`                                 | The backend reads no live `owner` grant, so the account sweep deletes nothing | Repair `DB_BASE_NAME` in `docker-compose.yml`, or write the `owner` grant (section 3) |
+| `outbox gave up <n>`                                                            | The drain gave mails up                                                       | Read the Postausgang's own lines for them                                             |
 
 **A row passed over stays due, and every later pass names it again** until its record is repaired:
 `database_failed` is a write the database refused, `stored_data_invalid` a stored value the answer
@@ -1021,7 +1016,7 @@ mistaken erasure, for which the snapshot window is the only route back. The step
 are done, each explained below:
 
 1. **Write down the moment the snapshot to restore was taken.**
-2. **Hold the frontend**: add the line `RESTORE_HOLD=on` to the server's `fl_frontend/.env`, then
+2. **Hold the frontend**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose file, then
    run `docker compose up -d --wait --force-recreate frontend` in the checkout.
    `docker compose logs frontend | grep scheduler.held` prints one line once the hold has taken.
 3. **Where the snapshot predates a deploy whose migration files changed stored data, stop the
@@ -1038,7 +1033,7 @@ are done, each explained below:
 8. **Re-enter the squad rows and registrations written since the snapshot.**
 9. **Re-run every grant and ban change made inside the window.**
 10. **Activate again each season whose activation the snapshot predates.**
-11. **Lift the hold**: delete the line from `fl_frontend/.env`, then run
+11. **Lift the hold**: delete the line from that `.env`, then run
     `docker compose up -d --wait --force-recreate frontend`.
 12. **Write to the clubs and referees the window reached.**
 
@@ -1230,8 +1225,8 @@ built** (`fl_frontend/src/core/authIndexes.ts :: AUTH_INDEXES`). An index the bo
 is one `auth.index_unbuilt` line naming it, and only a line with no `code` is built again before the
 next boot, on the first heartbeat the store answers as a writable server. An index the store already
 holds builds nothing and succeeds, so a boot leaves one unbuilt only in a release changing the list
-or after an index was dropped by hand. After such a deploy
-([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), and after every restart below,
+or after an index was dropped by hand. A deploy prints any such line as a warning
+([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)). After every restart below,
 read the frontend's log for that event from the container's own start, since a restart keeps the
 container and the lines it logged before:
 
@@ -1353,13 +1348,9 @@ delivery events to production alone. Nor is `turnstile_secret_key`: outside prod
 verifies with Cloudflare's published passing secret, so the local stack hands the frontend the site
 key that secret passes, `TURNSTILE_SITE_KEY=1x00000000000000000000AA`
 ([Cloudflare's testing page](https://developers.cloudflare.com/turnstile/troubleshooting/testing/),
-read 2026-10-04). **Production holds the widget's own pair**, the site key in `fl_frontend/.env` and
-the secret in `secrets/turnstile_secret_key`, both from the Cloudflare dashboard's Turnstile widget,
-and refuses to boot on either published test key.
-
-**No line in either package's `.env` holds a value a secret file holds**: Compose hands every line
-to the container as a variable, which `docker inspect` prints. Delete such a line in an editor,
-never with `cat`.
+read 2026-10-04). **Production holds the widget's own pair**, the site key in `docker-compose.yml`
+and the secret in `secrets/turnstile_secret_key`, both from the Cloudflare dashboard's Turnstile
+widget, and refuses to boot on either published test key.
 
 **On the server, each file is owned by the user that reads it** ([`spec.md`](spec.md) §1.2): a new
 value is written without ever existing under another owner or mode, and without passing through the
