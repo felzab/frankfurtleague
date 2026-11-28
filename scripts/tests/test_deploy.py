@@ -473,6 +473,12 @@ def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged():
             "MaxRetentionSec is 1month, where docs/ops/runbooks.md section 7 sets 204h.",
             id="a-later-drop-in-overriding-the-age",
         ),
+        # Retention removes whole archived files, so a file kept open for journald's default month outlives the age.
+        pytest.param(
+            JOURNAL.replace("MaxFileSec=12h\n", ""),
+            "MaxFileSec is not set, where docs/ops/runbooks.md section 7 sets 12h.",
+            id="a-league-drop-in-without-the-file-age",
+        ),
     ],
 )
 def test_journald_set_otherwise_than_the_runbook_is_a_refusal_with_the_stack_unchanged(journal: str, said: str):
