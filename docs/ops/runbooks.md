@@ -32,7 +32,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step  |
 | [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing   |
 | [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, in order                    |
-| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each period the notice states is read once a year          |
+| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                |
 | [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                            |
 
 ---
@@ -421,7 +421,8 @@ the address the notice and every message send a reader to). Its mailbox is the l
 Workspace, which a board member reads and which passes each message on to a board member
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no ticket
 system: the mail thread is the record, and the action log records the writes you make rather than
-the request that asked for them.
+the request that asked for them. **Once its matter is closed, delete the thread from the league's
+mailbox by hand**, as the published notice promises: no setting deletes the league's mail.
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
 One person can hold several — a referee is a pupil, and a contact person can be both.
@@ -1614,10 +1615,10 @@ links says how and why. The accounts' own checks are
 
 ## 25. The providers' storage periods
 
-**Four periods the published notice states are set outside this repository**, three by a provider
-and one in the league's own Workspace. Read each once a year, at the start of a new season's
-application window, where the table says, and write the day into its row. Where a figure has
-changed, correct the notice (`fl_frontend/src/core/serverCopy.ts`), the notice's date and
+**Three periods the published notice states are set by a provider, outside this repository.** Read
+each once a year, at the start of a new season's application window, where the table says, and write
+the day into its row. Where a figure has changed, correct the notice
+(`fl_frontend/src/core/serverCopy.ts`), the notice's date and
 [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) in one change.
 
 | Period                         | The notice says                       | Read in                                                                                                   | Last read  |
@@ -1625,7 +1626,6 @@ changed, correct the notice (`fl_frontend/src/core/serverCopy.ts`), the notice's
 | Mail at the mail provider      | 30 days, in its backups 7 days longer | [Resend's GDPR page](https://resend.com/security/gdpr)                                                    | 2026-11-28 |
 | The database's snapshots       | about 8 days                          | [MongoDB's Flex backup page](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/) | 2026-11-28 |
 | The bot check's browser signal | 7 days                                | the Turnstile widget in Cloudflare's dashboard                                                            | 2026-11-28 |
-| Mail to the league             | 6 months                              | the Gmail auto-deletion setting in the Workspace admin console                                            | owed       |
 
 ## 26. When the league ends
 
