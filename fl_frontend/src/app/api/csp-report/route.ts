@@ -24,6 +24,8 @@ const ReportingApiBatchSchema = z
       body: z.object({
         documentURL: z.string().refine((value) => URL.canParse(value)),
         blockedURL: z.string().nullish(),
+        // The script or sheet that caused it, which tells a browser extension's `inline` or `data` from the site's.
+        sourceFile: z.string().nullish(),
         effectiveDirective: z.string(),
       }),
     }),
@@ -36,13 +38,14 @@ const LegacyReportSchema = z.object({
     .object({
       "document-uri": z.string().refine((value) => URL.canParse(value)),
       "blocked-uri": z.string().nullish(),
+      "source-file": z.string().nullish(),
       "effective-directive": z.string().optional(),
       "violated-directive": z.string().optional(),
     })
     .refine((report) => report["effective-directive"] !== undefined || report["violated-directive"] !== undefined),
 });
 
-type Violation = { route: string; directive: string; blocked: string | undefined };
+type Violation = { route: string; directive: string; blocked: string | undefined; source: string | undefined };
 
 /** The document's path without its query, which can carry what a visitor typed. */
 function routeOf(documentUrl: string): string {
@@ -50,7 +53,7 @@ function routeOf(documentUrl: string): string {
 }
 
 /** An http(s) address's origin, its path and query left out; otherwise the keyword or scheme the browser sent. */
-function blockedOf(sent: string | null | undefined): string | undefined {
+function addressOf(sent: string | null | undefined): string | undefined {
   if (sent === null || sent === undefined) return undefined;
   if (!URL.canParse(sent)) return sent.slice(0, WORD_MAX);
   const { protocol, origin } = new URL(sent);
@@ -66,7 +69,8 @@ function violationsOf(body: unknown): Violation[] | undefined {
     return batch.data.map(({ body: report }) => ({
       route: routeOf(report.documentURL),
       directive: report.effectiveDirective.slice(0, WORD_MAX),
-      blocked: blockedOf(report.blockedURL),
+      blocked: addressOf(report.blockedURL),
+      source: addressOf(report.sourceFile),
     }));
   }
   const legacy = LegacyReportSchema.safeParse(body);
@@ -74,7 +78,14 @@ function violationsOf(body: unknown): Violation[] | undefined {
     const report = legacy.data["csp-report"];
     // A `violated-directive` alone is the older spelling, its first token the directive's name.
     const directive = report["effective-directive"] ?? report["violated-directive"]?.split(" ")[0] ?? "";
-    return [{ route: routeOf(report["document-uri"]), directive: directive.slice(0, WORD_MAX), blocked: blockedOf(report["blocked-uri"]) }];
+    return [
+      {
+        route: routeOf(report["document-uri"]),
+        directive: directive.slice(0, WORD_MAX),
+        blocked: addressOf(report["blocked-uri"]),
+        source: addressOf(report["source-file"]),
+      },
+    ];
   }
   return undefined;
 }
@@ -110,14 +121,14 @@ export async function POST(request: NextRequest) {
   // A batch is mostly repeats, so each distinct violation is one line with its count.
   const counted = new Map<string, Violation & { count: number }>();
   for (const violation of violations) {
-    const key = JSON.stringify([violation.route, violation.directive, violation.blocked]);
+    const key = JSON.stringify([violation.route, violation.directive, violation.blocked, violation.source]);
     const seen = counted.get(key);
     if (seen === undefined) counted.set(key, { ...violation, count: 1 });
     else seen.count += 1;
   }
   const distinct = [...counted.values()];
-  for (const { route, directive, blocked, count } of distinct.slice(0, LINES_MAX)) {
-    logger.info("csp.violation_reported", { trace_id, route, directive, blocked, count });
+  for (const { route, directive, blocked, source, count } of distinct.slice(0, LINES_MAX)) {
+    logger.info("csp.violation_reported", { trace_id, route, directive, blocked, source, count });
   }
   const unlisted = distinct.slice(LINES_MAX).reduce((sum, { count }) => sum + count, 0);
   if (unlisted > 0) logger.info("csp.violations_unlisted", { trace_id, count: unlisted });

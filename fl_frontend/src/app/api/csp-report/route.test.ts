@@ -33,7 +33,8 @@ const IMAGE_LINE = {
 
 // A report carries every address with its query, which the line must leave out, and the browsers send two shapes.
 describe("POST /api/csp-report", () => {
-  it("writes one line per distinct violation of a Reporting API batch, with the path and the origin alone", async () => {
+  // The source tells the site's own violation from one an extension's script caused, which the browser sends as a scheme.
+  it("writes one line per distinct violation of a Reporting API batch, with the path and the origins alone", async () => {
     const image = {
       type: "csp-violation",
       url: "http://localhost/spiele?suche=hidden",
@@ -42,21 +43,24 @@ describe("POST /api/csp-report", () => {
         documentURL: "http://localhost/spiele?suche=hidden",
         referrer: "http://localhost/?from=hidden",
         blockedURL: "https://images.example.com/team.png?key=hidden",
+        sourceFile: "http://localhost/_next/static/chunks/page.js?v=hidden",
         effectiveDirective: "img-src",
         sample: "hidden",
       },
     };
+    const extensionImage = { type: "csp-violation", body: { ...image.body, sourceFile: "chrome-extension" } };
     const handler = {
       type: "csp-violation",
       body: { documentURL: "http://localhost/spiele", blockedURL: "inline", effectiveDirective: "script-src-attr" },
     };
 
-    const { status, lines } = await posted("application/reports+json", JSON.stringify([image, handler, image]));
+    const { status, lines } = await posted("application/reports+json", JSON.stringify([image, handler, image, extensionImage]));
 
     expect(status).toBe(204);
     expect(lines).toStrictEqual([
-      { ...IMAGE_LINE, count: 2 },
+      { ...IMAGE_LINE, source: "http://localhost", count: 2 },
       { ...IMAGE_LINE, directive: "script-src-attr", blocked: "inline", count: 1 },
+      { ...IMAGE_LINE, source: "chrome-extension", count: 1 },
     ]);
   });
 
@@ -66,6 +70,7 @@ describe("POST /api/csp-report", () => {
       "csp-report": {
         "document-uri": "http://localhost/spiele?suche=hidden",
         "blocked-uri": "https://images.example.com/team.png?key=hidden",
+        "source-file": "http://localhost/_next/static/chunks/page.js?v=hidden",
         "effective-directive": "img-src",
         "original-policy": "img-src 'self'",
       },
@@ -74,7 +79,7 @@ describe("POST /api/csp-report", () => {
     const { status, lines } = await posted("application/csp-report", JSON.stringify(report));
 
     expect(status).toBe(204);
-    expect(lines).toStrictEqual([{ ...IMAGE_LINE, count: 1 }]);
+    expect(lines).toStrictEqual([{ ...IMAGE_LINE, source: "http://localhost", count: 1 }]);
   });
 
   // A host of any length parses, so without the cut a stranger's origin is written as long as the edge's body allows.
