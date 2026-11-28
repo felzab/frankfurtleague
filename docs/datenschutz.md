@@ -98,9 +98,9 @@ stand in [section 11](#11-open-and-owed-a-decision). Other documents link sectio
   every record the address holds and marks its evidence `via` `mail` in a label's place, since the
   person read none of the league's words. It acts for the address the mail came from alone, and
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
-  is the procedure. One paste, run with the deploy that first serves the current wordings, re-points
-  every label stored before it to its consent's current wording. A record stamped before that deploy
-  therefore names words its person may not have been shown, which is
+  is the procedure. One migration, run with the deploy that first serves the current wordings,
+  re-points every label stored before it to its consent's current wording. A record stamped before
+  that deploy therefore names words its person may not have been shown, which is
   [section 11](#11-open-and-owed-a-decision)'s first question. A label stamped since names the words
   its person saw.
 - **Some refusals are taken by the code alone**, each before anything is written. Whether any meets
