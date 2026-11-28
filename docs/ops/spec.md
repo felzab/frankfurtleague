@@ -52,9 +52,8 @@ healthcheck on one set of timings (`docker-compose.yml :: x-healthcheck-timing`)
   Cloudflare, so a refused token restarting in a loop is never counted healthy. It starts once nginx
   is healthy.
 
-**The frontend and the backend run under Docker's init** (`init: true`), in both stacks
-(`scripts/checks/check_compose_model.py :: init_process`): a server running as PID 1 drops every
-signal it set no handler for and reaps no orphan, and neither image carries an init of its own.
+**The frontend and the backend run under Docker's init** (`init: true`), in both stacks, and neither
+image carries an init of its own.
 
 **Every image this repository does not build is pinned by tag and digest** (`name:tag@sha256:…`):
 each Dockerfile's `FROM`, each compose file's `image:`, and the two images
@@ -106,7 +105,8 @@ observes it.
 
 **Every service restarts `unless-stopped` and logs to the host's journal**, each line tagged with
 its container's name (`docker-compose.yml :: x-logging`). The journal's age limit is a host setting
-([`runbooks.md`](runbooks.md) §7), whose values a deploy checks before its pull (§1.7).
+([`runbooks.md`](runbooks.md) §7), whose values a deploy checks before its pull
+([`runbooks.md`](runbooks.md) §1).
 
 **A stopped application container lets every request it accepted end inside its bound** before the
 engine kills it, `docker-compose.yml`'s `stop_grace_period` set against each bound:
@@ -200,7 +200,8 @@ holds.
 (`scripts/checks/check_compose_model.py :: edge_mounts`). A bind-mounted file stays the inode it was
 created with, and a `git pull` writes a changed file as a new one, so a running container mounting
 the file would test the old one. A directory mount shows what the checkout holds, which the deploy's
-`nginx -t` tests in the running container before the deploy recreates nginx on it (§1.7).
+`nginx -t` tests in the running container before the deploy recreates nginx on it
+([`runbooks.md`](runbooks.md) §1).
 
 **Every credential the stack holds is a Compose file secret, and none is an environment variable**:
 `docker inspect` prints a container's environment, and never the contents of a mount. Each file has
@@ -742,20 +743,12 @@ deciding its row and its count of findings filling the row's column alone: an in
 a finding, a refusal and a crash. One map, `_lib.sh :: RANK_OF_CLASS`, ranks a class for the verbs
 and for that table alike.
 
-`deploy.sh` keeps the scale's meaning for a deploy: 1 a failed deploy, every failure once its start
-has begun going back to the build before but a pin left unrenamed after nginx's restart, which
-leaves the new build live, 2 a refusal and 3 or more a step before the start that crashed, each with
-the stack unchanged ([`runbooks.md`](runbooks.md) §1). **A host whose journald keeps other settings
-than runbook §7's is a refusal**: before its pull the deploy reads the effective `MaxRetentionSec`,
-`MaxFileSec` and `ForwardToSyslog`, the last assignment of each in `systemd-analyze cat-config`,
-since the privacy notice's days of server logs rest on them, and goes on with a warning where it
-cannot read them. **Once the start has passed, the deploy tests nginx's configuration in the running
-container and recreates nginx on it**, judged by its health check and a state read, so a
-configuration `nginx -t` refuses leaves the running nginx untouched. **It then warns of any sign-in
-index the new frontend could not build**, naming runbook §14, and of a secret file differing from
-§1.2's table. **A deploy pins no build its last read finds with a service not running and healthy,
-and a stopped one-off container names no service**: `scripts/tests/test_deploy.py` holds both,
-running `deploy.sh` behind a stand-in engine, and no real engine is driven.
+`deploy.sh` keeps the scale's meaning for a deploy: 1 a failed deploy, 2 a refusal and 3 or more a
+step before the start that crashed. Its steps, and what each ending leaves standing, are
+[`runbooks.md`](runbooks.md) §1's. **A deploy pins no build its last read finds with a service not
+running and healthy, and a stopped one-off container names no service**:
+`scripts/tests/test_deploy.py` holds both, running `deploy.sh` behind a stand-in engine, and no real
+engine is driven.
 
 **Colour is decided centrally, through `FL_GATE_COLOR` ahead of everything else**: the gate's own
 variable, how `verify.sh` hands each scope's run its answer without exporting one every tool would
@@ -862,7 +855,7 @@ A symptom only a development machine shows is in
 
 | Symptom                                                                                                  | Cause                                                                                                                                         | Remedy                                                                                                                                                       |
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Invalid environment variables: <NAMES>` then no traffic                                                 | The startup gate                                                                                                                              | Fix those names in `docker-compose.yml`'s `environment:`, or `RESTORE_HOLD` in the root `.env`, then recreate the service ([`runbooks.md`](runbooks.md) §16) |
+| `Invalid environment variables: <NAMES>` then no traffic                                                 | The startup gate                                                                                                                              | Fix those names in the `environment:` of a compose file, or `RESTORE_HOLD` in the root `.env`, then recreate that service ([`runbooks.md`](runbooks.md) §16) |
 | `Invalid secret files: <FILES>` then no traffic                                                          | A secret file is missing, or holds a value the gate refuses                                                                                   | Write the file named; its value is never printed                                                                                                             |
 | `Unreadable secret files: <PATH> (<ERRNO>)` then no traffic                                              | The service's user cannot read the file or `SECRETS_DIR`: `EACCES` its owner or mode, `EISDIR` a directory at its path, `ENOENT` no directory | Give it the user and mode §1.2 names, or write the file                                                                                                      |
 | The backend's `The environment could not be read: UnicodeDecodeError` then no traffic                    | A secret file holds bytes that are not UTF-8                                                                                                  | Write each secret file again as UTF-8; which one is not printed, since the error's text quotes it                                                            |

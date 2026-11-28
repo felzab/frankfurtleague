@@ -252,7 +252,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       (`directive`), the origin of what it blocked or else its scheme or keyword (`blocked`) and how
       often the post reported it (`count`), under the report request's trace
       (`fl_frontend/src/app/api/csp-report/route.ts`). No address, browser identifier or query
-      reaches the line;
+      reaches the line, though its `trace_id` joins it to the edge's access line for that request,
+      which holds the visitor's address;
     - in the browser, the session cookie, a passkey ceremony's cookie, a mailed or shared link's
       cookie holding its token for an hour (`fl_frontend/src/core/mailedLink.ts`), the theme in
       local storage and Turnstile's frame;
@@ -440,6 +441,7 @@ bound's conditions follow the table.
 | A sign-in code; the code counts              | 10 minutes; failed codes a day, requested codes an hour                                   | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                        |
 | A Postausgang row                            | 30 days after it is sent or given up                                                      | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
 | Mail to the league                           | As soon as its matter is closed                                                           | The hand of the board member who reads the league's mailbox; no setting deletes it                                                                                                       |
+| A vulnerability report at GitHub             | No period                                                                                 | Nothing here deletes it; a published advisory only GitHub Support                                                                                                                        |
 | A mailbox's document                         | An hour after the last press                                                              | `fl_backend/app/shared/schemas/bounds.py :: MAILBOX_ANCHOR_RETENTION_SECONDS`, `fl_backend/app/core/constraints.py :: TTL_INDEXES`                                                       |
 | The action log                               | 12 months a row                                                                           | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
 | The server's journal                         | The journal's own age limit                                                               | `docker-compose.yml :: x-logging`, `scripts/ops/deploy.sh :: JOURNAL_SETTINGS`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                            |
@@ -488,6 +490,10 @@ bound's conditions follow the table.
   secret lapses.
 - **Mail to the league** stays restorable for Google's own period after the deletion (section 7).
   The copy passed on to a member of the association's mailbox keeps that mailbox's own rule.
+- **A vulnerability report at GitHub** stays as GitHub, its controller, keeps it (section 7). GitHub
+  names one deletion, of a published advisory by contacting its Support
+  (<https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/deleting-a-repository-security-advisory>,
+  read 2026-11-28).
 - **A mailbox's document** holds a hash, never the address, and its hour runs from the last press
   with room to mail it.
 - **The server's journal** holds every service's lines, each tagged with its container's name: the
@@ -599,7 +605,8 @@ the host's, which rests on its signed agreement.
     maintain the repository are notified of a report, and GitHub adds its reporter to the advisory
     it proposes
     (<https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability>,
-    read 2026-11-28).
+    read 2026-11-28). The repository is deleted when the league ends
+    ([`ops/runbooks.md`](ops/runbooks.md#26-when-the-league-ends)).
   - Agreement: **none**; GitHub is a controller of its own. Its terms of service bind the
     repository's account together with its privacy statement, which names GitHub the data controller
     unless an organisation supplies the account under a data protection agreement
@@ -618,8 +625,8 @@ Beside the list:
 
 - **Resend keeps every message, its events and its logs for 30 days, its backups up to 7 days
   longer**, on its Free, Pro and Scale plans alike (<https://resend.com/security/gdpr>, read
-  2026-10-16); which plan this account is on is recorded nowhere here. No erasure reaches those
-  copies.
+  2026-10-16), and this account is on the Free plan (the owner, 2026-11-28). No erasure reaches
+  those copies.
 - **Google keeps a message deleted from the league's mailbox restorable for 30 days, and for 25 more
   by an administrator**
   (<https://knowledge.workspace.google.com/admin/support/troubleshooting/restore-a-users-permanently-deleted-email>,
@@ -657,7 +664,8 @@ Beside the list:
 
 ## 9. The deletion concept
 
-Every store of section 6 ends by one of four triggers, each with its mechanism:
+Every store of section 6 but a registration link's entry and a vulnerability report, which nothing
+here deletes, ends by one of four triggers, each with its mechanism:
 
 - **A clock from a stored day**: the database deletes the row by a TTL index
   (`fl_backend/app/core/constraints.py :: TTL_INDEXES`, the sign-in store's in
@@ -679,8 +687,7 @@ every pass back: `RESTORE_HOLD=on` in the `.env` beside the server's compose fil
 while a restore or a change to a stored shape is under way
 ([`ops/runbooks.md`](ops/runbooks.md#what-the-hold-stops)). While it holds, the heartbeat monitor
 alerts, since no pass pings it. A deletion takes the record outright, never nulling it, so no third
-state needs a clock. What a deletion cannot reach is section 5's list, each bounded by its own
-period.
+state needs a clock. What a deletion cannot reach is section 5's list.
 
 ## 11. Open, and owed a decision
 

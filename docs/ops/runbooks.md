@@ -156,8 +156,7 @@ until a run ends 0.
    of each service that is not running and healthy. A refused nginx configuration shows nginx's own
    line, and a crash names the command and its exit status.
 2. **Find the line among [`spec.md`](spec.md) §3's symptoms and do its remedy.** A line naming a
-   secret file is [section 16](#16-the-secret-files)'s; one naming a variable is
-   `docker-compose.yml`'s `environment:`, changed through a pull request.
+   secret file is [section 16](#16-the-secret-files)'s.
 3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. A run that
    went back left the previous build serving meanwhile. After `--no-rollback`, or on a first run,
    the site stays down until a run ends 0.
@@ -232,8 +231,10 @@ name, so a rename run beside it breaks every read of the field. A new release bo
 old name as missing. **This repository holds no migration runner and no migration**: the files
 belong to the change that needs them, and every migration here is run by hand against the cluster as
 a few generated files, each counting what it changes before and after. What is written here is the
-order, on the server in the checkout, the files of step 3 running from the owner's machine at a
-sitting ([section 23](#23-a-sitting-against-the-cluster)) that opens before step 1:
+order, begun once the change's `publish` job on `main` has succeeded (§1), since a tag never pushed
+fails step 4's pull with the site already stopped at step 2. It runs on the server in the checkout,
+the files of step 3 running from the owner's machine at a sitting
+([section 23](#23-a-sitting-against-the-cluster)) that opens before step 1:
 
 1. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose
    file. The new frontend reads it as it boots at step 4 ([below](#what-the-hold-stops)).
@@ -422,10 +423,7 @@ Workspace, which a board member reads and which passes each message on to a boar
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no ticket
 system: the mail thread is the record, and the action log records the writes you make rather than
 the request that asked for them. **Once its matter is closed, delete the thread from the league's
-mailbox by hand**, as the published notice promises: no setting deletes the league's mail. An
-erasure request's thread stays until every snapshot older than the erasure has aged out
-([section 25](#25-the-providers-storage-periods)), since a restore re-runs erasures from it
-([section 13](#13-after-a-restore-from-a-snapshot)).
+mailbox by hand**, as the published notice promises: no setting deletes the league's mail.
 
 **Establish who is asking and in which role, because the data sits somewhere different for each.**
 One person can hold several — a referee is a pupil, and a contact person can be both.
@@ -1105,6 +1103,12 @@ sudo journalctl -t "$(docker compose ps --format '{{.Name}}' backend)" --since "
 beside the lines for every request that arrived by mail. A line whose commit lost its answer may
 name an act that never landed, and running it again wrongs nobody, the person having asked for it.
 
+**A thread deleted once its matter closed is restored in the league's mailbox** (§5), a club's and a
+ban's below as well as a request's. Google keeps a deleted message restorable for 30 days, and the
+Workspace's administrator for 25 more
+([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)), longer than a snapshot's
+about 8 days.
+
 **Each withdrawal and Widerspruch is set again by a file run with `mongosh --file`**
 ([section 23](#23-a-sitting-against-the-cluster)), from the fields of its line, the person's
 evidence having gone with the lost window:
@@ -1596,45 +1600,47 @@ hours; closing them at its end returns the access list to the server alone at on
 ## 24. Setting up a server and its accounts
 
 **Each step is made once, on a new server or a rebuilt one**, in this order, and each section it
-links says how and why. The accounts' own checks are
-[`overview.md`](overview.md#the-host-and-the-accounts)'s.
+links says how and why.
 
 1. **The secret files**, each written as [section 16](#16-the-secret-files) says, the heartbeat's
    address and the mail provider's signing secret among them, since the frontend refuses to boot
    without either: [section 9](#9-checking-that-the-hourly-passes-have-run)'s steps 1 to 4 and
    [section 10](#10-the-mail-providers-dashboard)'s steps 1 to 3 make them.
-2. **The `.env` beside the compose file holding nothing but `TAG`**, and the journal's two drop-ins
-   ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)'s "Before the first run" and
-   [section 7](#7-the-journals-age-limit)).
-3. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
+2. **The `.env` beside the compose file and the journal's two drop-ins**, as
+   [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)'s "Before the first run" and
+   [section 7](#7-the-journals-age-limit) say.
+3. **The accounts' checks** ([`overview.md`](overview.md#the-host-and-the-accounts)), Atlas's access
+   list then naming this server's address and no other, since the backend's boot fails at its first
+   reach of the cluster otherwise.
+4. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
    the tunnel's two routes naming `nginx:80`, read in the dashboard as section 1 says.
-4. **The first owner's grant**, written by hand once that deploy has booted
+5. **The first owner's grant**, written by hand once that deploy has booted
    ([section 3](#3-granting-or-revoking-admin-access)).
-5. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
+6. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
    to 6), **the monitors** ([`spec.md`](spec.md) §1.9) and **the storage alert**
    ([section 19](#19-the-databases-storage-alert)).
-6. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
+7. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
    periods** read once with their day ([section 25](#25-the-providers-storage-periods)).
 
 ## 25. The providers' storage periods
 
-**Three periods the published notice states are set by a provider, outside this repository.** Read
+**Four periods the published notice states are set by a provider, outside this repository.** Read
 each once a year, at the start of a new season's application window, where the table says, and write
 the day into its row. Where a figure has changed, correct the notice
 (`fl_frontend/src/core/serverCopy.ts`), the notice's date and
 [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) in one change.
 
-| Period                         | The notice says                       | Read in                                                                                                   | Last read  |
-| ------------------------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------- |
-| Mail at the mail provider      | 30 days, in its backups 7 days longer | [Resend's GDPR page](https://resend.com/security/gdpr)                                                    | 2026-11-28 |
-| The database's snapshots       | about 8 days                          | [MongoDB's Flex backup page](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/) | 2026-11-28 |
-| The bot check's browser signal | 7 days                                | the Turnstile widget in Cloudflare's dashboard                                                            | 2026-11-28 |
+| Period                                 | The notice says                             | Read in                                                                                                                                     | Last read  |
+| -------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Mail at the mail provider              | 30 days, in its backups 7 days longer       | [Resend's GDPR page](https://resend.com/security/gdpr), and the account's plan in its dashboard                                             | 2026-11-28 |
+| The database's snapshots               | about 8 days                                | [MongoDB's Flex backup page](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/)                                   | 2026-11-28 |
+| The bot check's browser signal         | 7 days                                      | the Turnstile widget in Cloudflare's dashboard                                                                                              | 2026-11-28 |
+| Mail deleted from the league's mailbox | restorable 55 days, then deleted within 180 | Google's restore page and its addendum's section 6.1, as [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) links them | 2026-11-12 |
 
 ## 26. When the league ends
 
 **Nothing in the site deletes the league's data once no season follows**: a season ends only when
 the next one is activated, so the last season's records stay until someone removes them. When the
-league ends, delete the database with its snapshots, and the provider accounts holding the league's
-data as [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) lists them: the
-server at Hetzner, the cluster at Atlas, the mail provider's, Cloudflare's and the league's
-Workspace.
+league ends, delete the database with its snapshots, every provider account holding the league's
+data as [`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) lists them, and the
+public repository at GitHub.

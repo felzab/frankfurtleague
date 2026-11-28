@@ -14,7 +14,7 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
 | [Formats](#dates-and-numbers-go-through-the-formatting-module)            | How a date, a time, a number or a score is written                           |
 | [Punctuation](#punctuation-is-german-and-sparse)                          | Quotation marks, the ellipsis, the banned words                              |
 | [Mail](#a-mail-is-one-small-set-of-data)                                  | What a mail holds and how its lines are written                              |
-| [Legal text](#legal-text-keeps-its-own-rules)                             | What the privacy notice and the consent pages may do                         |
+| [Legal text](#legal-text-keeps-its-own-rules)                             | How long a consent's label is, and where its wording lives                   |
 
 ## A string lives in the catalogue and nowhere else
 
