@@ -252,7 +252,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       (`directive`), the origin of what it blocked or else its scheme or keyword (`blocked`) and how
       often the post reported it (`count`), under the report request's trace
       (`fl_frontend/src/app/api/csp-report/route.ts`). No address, browser identifier or query
-      reaches the line;
+      reaches the line, though its `trace_id` joins it to the edge's access line for that request,
+      which holds the visitor's address;
     - in the browser, the session cookie, a passkey ceremony's cookie, a mailed or shared link's
       cookie holding its token for an hour (`fl_frontend/src/core/mailedLink.ts`), the theme in
       local storage and Turnstile's frame;
