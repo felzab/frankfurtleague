@@ -30,6 +30,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                 |
 | [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                  |
 | [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step  |
+| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing   |
 
 ---
 
@@ -233,19 +234,20 @@ name, so a rename run beside it breaks every read of the field. A new release bo
 old name as missing. **This repository holds no migration runner and no migration**: the files
 belong to the change that needs them, and every migration here is run by hand against the cluster as
 a few generated files, each counting what it changes before and after. What is written here is the
-order, on the server in the checkout:
+order, on the server in the checkout, the files of step 3 running from the owner's machine at a
+sitting ([section 23](#23-a-sitting-against-the-cluster)) that opens before step 1:
 
 1. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the server's `fl_frontend/.env`.
    The new frontend reads it as it boots at step 4 ([below](#what-the-hold-stops)).
 2. **Stop the old release**, before pulling anything: `docker compose stop frontend backend`. Every
    page answers an error from here until step 4 ends.
-3. **Run the change's migration files** with `mongosh --file`, in their order, each ending on its
-   own check. A rename is written as a count of the rows still holding the old name, the rename, and
-   the same count again, which must read 0; an added field as a count of the rows lacking it, the
-   write, and the same count again, which must read 0. The rename's file drops any index the old
-   name held, by a `dropIndex` line: `createIndexes` refuses a name already held at different
-   options and creates nothing under a name it does not declare, so the boot would leave the old
-   index standing forever.
+3. **Run the change's migration files** with `mongosh --file`
+   ([section 23](#23-a-sitting-against-the-cluster)), in their order, each ending on its own check.
+   A rename is written as a count of the rows still holding the old name, the rename, and the same
+   count again, which must read 0; an added field as a count of the rows lacking it, the write, and
+   the same count again, which must read 0. The rename's file drops any index the old name held, by
+   a `dropIndex` line: `createIndexes` refuses a name already held at different options and creates
+   nothing under a name it does not declare, so the boot would leave the old index standing forever.
 4. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh --no-rollback`, since the build before it
    cannot read the renamed data (§1).
 5. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
@@ -342,18 +344,19 @@ administration is shut while it is down. Each of these is easy to get wrong:
   older than the handover holds nothing. An erasure removes an administrator's grant; the owner's
   own erasure is refused until a handover (`owner_erasure`).
 - **`grants` is written directly for two things alone: the first owner, before anybody can sign in,
-  and recovery when the owner cannot sign in.** Write it with a file run by `mongosh --file` in a
-  terminal, into the `grants` collection of the application database (`DB_BASE_NAME`, which
-  `fl_backend/.env` names). The row holds three fields: `address`, the address in the form the
-  sign-in stores it (`fl_backend/app/shared/folding.py :: sign_in_identifier`) — trimmed and
-  lower-case, ASCII throughout — which the application then reads as typed; `admin_tier`, `owner` or
-  `administration`; and `effective_from`, `new Date()`, which any sign-in after the write passes. A
-  recovery first clears every waiting handover's `owner_from` and deletes every addition still
-  waiting, or a thief's handover stays armed; it then demotes any other `owner` row, which
-  `uniq_grant_owner` otherwise refuses, and writes a new row rather than repointing the old one,
-  whose sign-in account stays at the old address. Removing the row by its folded address removes the
-  grant, and the account sweep's next hourly pass deletes that address's passkeys and the sessions
-  they made ([section 9](#9-checking-that-the-hourly-passes-have-run)), as it does after a
+  and recovery when the owner cannot sign in.** Write it with a file run by `mongosh --file`
+  ([section 23](#23-a-sitting-against-the-cluster)) in a terminal, into the `grants` collection of
+  the application database (`DB_BASE_NAME`, which `fl_backend/.env` names). The row holds three
+  fields: `address`, the address in the form the sign-in stores it
+  (`fl_backend/app/shared/folding.py :: sign_in_identifier`) — trimmed and lower-case, ASCII
+  throughout — which the application then reads as typed; `admin_tier`, `owner` or `administration`;
+  and `effective_from`, `new Date()`, which any sign-in after the write passes. A recovery first
+  clears every waiting handover's `owner_from` and deletes every addition still waiting, or a
+  thief's handover stays armed; it then demotes any other `owner` row, which `uniq_grant_owner`
+  otherwise refuses, and writes a new row rather than repointing the old one, whose sign-in account
+  stays at the old address. Removing the row by its folded address removes the grant, and the
+  account sweep's next hourly pass deletes that address's passkeys and the sessions they made
+  ([section 9](#9-checking-that-the-hourly-passes-have-run)), as it does after a
   `grants.passkeys_not_deleted` line: nothing is deleted by hand. A hand write mails nobody, which
   is why it serves these two cases alone. The statement itself is kept off this public repository.
 - **Write only into a database a boot of the release carrying `grants` has reached.** That boot
@@ -419,7 +422,8 @@ never counts the filtered set
 (`fl_backend/app/api/bewerbungen/admin_router.py :: get_bewerbungen_admin`). The Bewerbungen list
 shows the rows served and nothing of a cut, its search and filters reading those rows alone, so a
 flood reads as a list holding that many unconfirmed rows; a read-only count on
-`bewerbungen.saison_id`, run with `mongosh --file`, tells how many there are. Answering short is the
+`bewerbungen.saison_id`, run with `mongosh --file`
+([section 23](#23-a-sitting-against-the-cluster)), tells how many there are. Answering short is the
 deliberate choice over refusing past a threshold: these rows are written by an anonymous public
 form, so a hard failure would hand whoever writes them the power to decide when the page stops
 working.
@@ -502,11 +506,12 @@ Where each role's data is read:
 - **Pupil.**
   - `/admin/saisons/{saison}/spieler/{spieler}`, in each season the person holds a squad row.
   - A registration still awaiting its team, which no page of the administration lists: a read-only
-    query on `registrierungen.email` finds it, run with `mongosh --file`.
+    query on `registrierungen.email` finds it, run with `mongosh --file`
+    ([section 23](#23-a-sitting-against-the-cluster)).
   - Every match report entry naming them, a goal or a card with its colour and its minute
     (`spielberichte.bericht.scorers.spieler_id`, `spielberichte.bericht.cards.spieler_id`). No page
     lists these by person; a read-only query on those two fields finds them, run with
-    `mongosh --file`.
+    `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
   - Every remark describing them by shirt number (`spielberichte.bericht.remarks`), which their
     erasure does not reach and which stands until the season-end strip. Read it in the reports on
     their team's fixtures of each season they played for it, against their number then.
@@ -514,7 +519,7 @@ Where each role's data is read:
   - `/admin/schiedsrichter/{schiedsrichter_id}`, and every past fixture that embeds the name.
   - A fixture confirmation row for every fixture they were booked on and asked about
     (`spielbestaetigungen.party.schiedsrichter_id`). No page renders it; a read-only query on that
-    field finds it, run with `mongosh --file`.
+    field finds it, run with `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
   - The remarks, until the season-end strip, of every report on a fixture booked to them
     (`spiele.schiedsrichter.schiedsrichter_id`), which a referee booked before them may have
     written. A report names no writer, and its page shows it to the referee booked now alone, so a
@@ -530,7 +535,8 @@ Where each role's data is read:
   - Their address on every log row they wrote (`action_log.by`, `/admin/log`), and on a grant's row
     as the grantee (`action_log.label`).
   - The grants: their own in `grants`, and each notice naming them still owed in `outbox`
-    (`data.address`). A read-only query on those fields finds them, run with `mongosh --file`.
+    (`data.address`). A read-only query on those fields finds them, run with `mongosh --file`
+    ([section 23](#23-a-sitting-against-the-cluster)).
 - **Anyone else.**
   - The `auth` database's `verification` collection, which holds the address of whoever typed it
     into the sign-in form until the retention index removes the row (§14).
@@ -543,7 +549,7 @@ new address, a holder's to the owner alone, and is the one read serving it; the 
 that a change waits. A notice an ended change still owes either address sits in `outbox` (`to`), and
 an effect's owed account carry on the change itself (`address_changes.move.old`,
 `address_changes.move.new`); no page renders any of these, and a read-only query on those fields
-finds them, run with `mongosh --file`.
+finds them, run with `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
 
 **Anybody who has signed in is in the sign-in store too, and no erasure leaves their account
 behind.** A person's first sign-in writes their `user` row and a session in the `auth` database, a
@@ -1078,11 +1084,12 @@ their address is stored in that form. **No route repairs one**: the address tool
 page find a pupil by the folded address alone
 (`fl_backend/app/api/spieler/services.py :: build_self_pupil_filter`), so a change started for it
 finds nothing to move (`address_change_nothing`), and the tool takes no address the rule refuses.
-Rewrite it by hand with a file run by `mongosh --file`, kept in the operator's checklist (§2): a
-spelling that differs from its fold only in case, surrounding spaces or the domain's form to that
-fold, and an empty one or one the rule refuses to the folded address the person is established to
-hold, as [section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) establishes a
-lost mailbox's.
+Rewrite it by hand with a file run by `mongosh --file`
+([section 23](#23-a-sitting-against-the-cluster)), kept in the operator's checklist (§2): a spelling
+that differs from its fold only in case, surrounding spaces or the domain's form to that fold, and
+an empty one or one the rule refuses to the folded address the person is established to hold, as
+[section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) establishes a lost
+mailbox's.
 
 **Two promises rest on the address changes' pass**
 (`fl_frontend/src/features/address-change/sweep.ts :: runAddressChangeSweep`): the privacy notice's
@@ -1194,8 +1201,8 @@ declarations builds the block on a `saison_teams` row and on the `bewerbungen` d
 were collected on ([`../glossary.md`](../glossary.md#kontakte)). An open or declined application
 holds its own seats, and its acceptance moves them to the season row, emptying the application's.
 **The clear is run by hand against the cluster, as every migration here is** (§2): a file run with
-`mongosh --file` in a terminal, the backend image carrying no database shell. Four things decide
-whether that file is right:
+`mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)) in a terminal, the backend image
+carrying no database shell. Four things decide whether that file is right:
 
 - **Count before clearing, per seat and per collection, on the term the clear will use** — a date
   that is not null beside a `confirmed_at` that is null — and read the number of documents each
@@ -1297,8 +1304,9 @@ sudo journalctl -t "$(docker compose ps --format '{{.Name}}' backend)" --since "
 beside the lines for every request that arrived by mail. A line whose commit lost its answer may
 name an act that never landed, and running it again wrongs nobody, the person having asked for it.
 
-**Each withdrawal and Widerspruch is set again by a file run with `mongosh --file`**, from the
-fields of its line, the person's evidence having gone with the lost window:
+**Each withdrawal and Widerspruch is set again by a file run with `mongosh --file`**
+([section 23](#23-a-sitting-against-the-cluster)), from the fields of its line, the person's
+evidence having gone with the lost window:
 
 - **A withdrawal** is set again on its record; a seat's in the `einwilligung` of each seat its
   `seats` name, and no other.
@@ -1534,8 +1542,9 @@ surrounding blanks, and everything else in the file is part of the value.
 
 **Each machine has its own.** The internal keys and the sign-in secret authenticate one machine's
 processes to each other, so a development machine generates fresh ones and never copies
-production's. **A development machine holds no production login at all**: the local stack hands its
-services an inline config naming its own database, so the machine holds no database URI file.
+production's. **A development machine holds no production login outside a sitting**
+([section 23](#23-a-sitting-against-the-cluster)): the local stack hands its services an inline
+config naming its own database, so the machine holds no database URI file.
 
 On a development machine, in Git Bash at the checkout root, this writes every file the local stack
 reads, each readable by its writer alone, and prints nothing:
@@ -1726,3 +1735,33 @@ hung until it is restarted. For the other three monitors, in the checkout on the
 5. **Read the services again** as step 1 does, then the monitor once it next checks. A service that
    fails again after its restart has its fault in the build: [section 1](#when-a-run-fails)'s
    step 4.
+
+## 23. A sitting against the cluster
+
+**Every file run with `mongosh --file` runs from the owner's machine**, a migration, a read-only
+query or a hand write alike. The cluster's access list admits the server alone, and its two database
+users are the services' own, so a sitting opens a temporary way in and closes it again the same day.
+The cluster's address, the user's name and its password stay in the Atlas console and the password
+manager, never in a file or in this repository.
+
+1. **The shell answers**: in a terminal in the folder holding the sitting's files,
+   `mongosh --version` prints a version. Where it does not, install the MongoDB Shell from MongoDB's
+   download page and open the terminal again.
+2. **Let the machine in**: in the Atlas console's "Database & Network Access", "IP Access List", add
+   the current address as a temporary entry of at most six hours. The list then holds two entries,
+   the server's and this one, which reads active before the next step.
+3. **Add a temporary user**: on the same page's "Database Users", add a user with an autogenerated
+   password, kept in the password manager for the sitting alone. Give it the specific privileges the
+   files need and no built-in role: `read` on a database a file only reads, `readWrite` on one it
+   writes. The application database is the one `DB_BASE_NAME` names, and the sign-in store is
+   `auth`. Make it a temporary user of at most six hours.
+4. **Run each file** with the address the cluster's "Connect" dialog gives for the shell, which
+   holds no password, and the user of step 3:
+   `mongosh "<the address>" --username <the user> --file <file> --password`. The password is pasted
+   at its prompt. Each file's last line says whether it finished.
+5. **Close the way in**: delete the temporary user, then the temporary entry, then the password from
+   the password manager. The users' list holds the services' two users again, and the access list
+   the server's entry alone.
+
+**Both temporary entries expire by themselves**, so a sitting cut short still closes within six
+hours; closing them at its end returns the access list to the server alone at once.
