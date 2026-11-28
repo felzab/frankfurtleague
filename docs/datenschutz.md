@@ -614,6 +614,12 @@ Beside the list:
 - **Integrity and recovery.** Daily snapshots; the privacy lines naming what a restore undid
   ([`ops/runbooks.md`](ops/runbooks.md#13-after-a-restore-from-a-snapshot)); the breach procedure in
   [`ops/runbooks.md`](ops/runbooks.md#6-when-personal-data-has-been-exposed).
+- **Copies of production's data.** Production's snapshot of 2026-11-11, every database of the
+  cluster, was kept on the development machine to rehearse the migration, and its downloaded file,
+  its folder and the rehearsal's containers and volumes were deleted on 2026-11-12, the checkout's
+  empty `.local-db/` on 2026-11-13 and the local stack's database volume on 2026-11-16, though
+  whether that volume ever held the snapshot is not established; there is no other development
+  machine and no copy on any machine (the owner, 2026-11-16).
 
 ## 9. The deletion concept
 
@@ -642,9 +648,9 @@ bounded by its own period.
 
 ## 11. Open, and owed a decision
 
-Each question but the last goes to a Datenschutzexperte; the last is a fact this record owes. No
-question holds back a deploy: the site serves what each concerns while it is open. Until an answer,
-the notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they are.
+Each question goes to a Datenschutzexperte. No question holds back a deploy: the site serves what
+each concerns while it is open. Until an answer, the notice and the procedures in
+[`ops/runbooks.md`](ops/runbooks.md) stand as they are.
 
 1. **Re-pointing every stored consent's label to the current wording** (ruled 2026-11-04): whether a
    record then still proves, under Art. 7(1), a consent its person gave under words they were not
@@ -747,8 +753,3 @@ the notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as t
     where the notice stands. That lasts at most the application's 14 days and one, or a
     registration's deadline, unless an administrator sends the link. Whether that is the reasonable
     period of Art. 14(3)(a), its month being the outer limit.
-27. **Production's data on a development machine**: production's snapshot of 2026-11-11 is on a
-    development machine, as the downloaded file and as the local containers that restored it to
-    rehearse the migration, with their volumes. It holds every database of the cluster, the sign-in
-    store's among them. The owner deletes all three after the deploy it rehearses, and this record
-    then says how long the copy was kept and how it was deleted.
