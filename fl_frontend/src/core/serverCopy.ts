@@ -988,7 +988,7 @@ export const SERVER_COPY = catalogue({
         senders: (signIn: string, league: string) =>
           `Unsere E-Mails verschicken wir über Resend. Codes und Sicherheitshinweise kommen von ${signIn}, alle anderen von ${league}. Resend meldet uns, ob eine E-Mail ankommt. Das speichern wir bei der Nachricht.`,
         forwarding:
-          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter. Im Postfach der Liga löschen wir jede Nachricht 6\u00A0Monate nach ihrem Eingang.",
+          "E-Mails an die Liga kommen in ihr Postfach bei Google Workspace. Ein Mitglied des Vorstands liest dieses Postfach. Das Postfach leitet jede Nachricht an ein Mitglied des Vereins weiter. Im Postfach der Liga löschen wir jede Nachricht, sobald ihr Anliegen erledigt ist.",
         whatsapp:
           "Über WhatsApp schreiben wir dir nur, wenn du das erlaubt hast oder uns dort schreibst. Dann erhält WhatsApp deine Telefonnummer und die Nachrichten.",
       },
@@ -1024,9 +1024,9 @@ export const SERVER_COPY = catalogue({
       },
       /**
        * The retention table: each store's name, what it holds and how long. A bound the code holds is a parameter; a
-       * period a host script or a provider holds is written out. A declined item's days are `declinedDays`; where one
-       * figure stands for an unconfirmed and a declined item, the confirmation link's days stand for both, the
-       * backend's one `CONFIRMATION_DEADLINE_DAYS`.
+       * period a host script, a provider or a person's hand holds is written out. A declined item's days are
+       * `declinedDays`; where one figure stands for an unconfirmed and a declined item, the confirmation link's days
+       * stand for both, the backend's one `CONFIRMATION_DEADLINE_DAYS`.
        */
       retention: {
         heading: "Speicherdauer",
@@ -1135,7 +1135,7 @@ export const SERVER_COPY = catalogue({
           {
             name: "E-Mails an die Liga",
             content: "Absender, Inhalt, Anhänge",
-            period: "6\u00A0Monate; danach bei Google bis 55\u00A0Tage wiederherstellbar, dann binnen 180\u00A0Tagen gelöscht",
+            period: "bis ihr Anliegen erledigt ist; danach bei Google bis 55\u00A0Tage wiederherstellbar, dann binnen 180\u00A0Tagen gelöscht",
           },
           { name: "Turnstile bei Cloudflare", content: "Signale deines Browsers beim Absenden eines Formulars", period: "7\u00A0Tage" },
         ],
