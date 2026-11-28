@@ -641,12 +641,14 @@ The hourly scheduler (`fl_frontend/src/scheduler.ts :: armScheduler`) runs every
 heartbeat monitor, naming on `/fail` each job that threw or left a due deletion. A claim that a
 period was honoured rests on that and on each job's line in the log
 ([`ops/runbooks.md`](ops/runbooks.md#9-checking-that-the-hourly-passes-have-run)). One switch holds
-every pass back: `RESTORE_HOLD=on` in the server's `fl_frontend/.env`
-(`fl_frontend/src/core/config.ts :: RESTORE_HOLD`), set only while a restore or a change to a stored
-shape is under way ([`ops/runbooks.md`](ops/runbooks.md#what-the-hold-stops)). While it holds, the
-heartbeat monitor alerts, since no pass pings it. A deletion takes the record outright, never
-nulling it, so no third state needs a clock. What a deletion cannot reach is section 5's list, each
-bounded by its own period.
+every pass back: `RESTORE_HOLD=on` in the `.env` beside the server's compose file, which
+`docker-compose.yml` hands the frontend and a deploy keeps
+(`fl_frontend/src/core/config.ts :: RESTORE_HOLD`, `scripts/ops/deploy.sh :: stage_pin`), set only
+while a restore or a change to a stored shape is under way
+([`ops/runbooks.md`](ops/runbooks.md#what-the-hold-stops)). While it holds, the heartbeat monitor
+alerts, since no pass pings it. A deletion takes the record outright, never nulling it, so no third
+state needs a clock. What a deletion cannot reach is section 5's list, each bounded by its own
+period.
 
 ## 11. Open, and owed a decision
 
