@@ -1649,17 +1649,24 @@ the day into its row. Where a figure has changed, correct the notice
 
 **Nothing in the site deletes the league's data once no season follows**: a season ends only when
 the next one is activated, so the last season's records stay until someone removes them. When the
-league ends, delete the database with its snapshots, then each of these accounts, holding what
-[`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) says reaches it: Hetzner's,
-with the server; Atlas's, with the cluster; the mail provider's, at Resend; Cloudflare's; the
-league's Google Workspace; and the league's Instagram account. Then delete the two public image
-packages at ghcr.io, `ghcr.io/felzab/frankfurtleague-frontend` and
-`ghcr.io/felzab/frankfurtleague-backend`, each from its package settings page with "Delete this
-package". GitHub refuses that for a public package any version of which has more than 5,000
-downloads, and such a package is deleted by asking GitHub Support
-(<https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package>, read
-2026-11-28). Every frontend build in them carries the organisers' and the board's names, and
-GitHub's page on deleting a repository names no package. Delete the public repository at GitHub
-last, since it holds this runbook. A fork of it keeps the public history all the same
-(<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
-read 2026-11-28).
+league ends, take these steps in order. Each account holds what
+[`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties) says reaches it.
+
+1. **Delete the database with its snapshots, then these accounts**: Hetzner's, with the server;
+   Atlas's, with the cluster; the mail provider's, at Resend; Cloudflare's; and the league's
+   Instagram account.
+2. **Delete the two public image packages at ghcr.io**, `ghcr.io/felzab/frankfurtleague-frontend`
+   and `ghcr.io/felzab/frankfurtleague-backend`, each from its package settings page with "Delete
+   this package". GitHub refuses that for a public package any version of which has more than 5,000
+   downloads, and such a package is deleted by asking GitHub Support
+   (<https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package>,
+   read 2026-11-28). Every frontend build in them carries the organisers' and the board's names, and
+   GitHub's page on deleting a repository names no package.
+3. **Move the association's own papers, its minutes among them, out of the league's Google Workspace
+   to whoever keeps the association's records, then delete the Workspace.** The Workspace goes after
+   the accounts of step 1, since any of them may confirm its deletion or recover its sign-in through
+   a league address.
+4. **Delete the public repository at GitHub last**, since it holds this runbook. A fork of it keeps
+   the public history all the same
+   (<https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository>,
+   read 2026-11-28).
