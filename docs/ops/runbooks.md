@@ -1111,7 +1111,7 @@ name an act that never landed, and running it again wrongs nobody, the person ha
 ban's below as well as a request's. Google keeps a deleted message restorable for 30 days, and the
 Workspace's administrator for 25 more
 ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)), longer than a snapshot's
-about 8 days.
+about 8 days. Delete each from the mailbox again once the steps that read it are done (§5).
 
 **Each withdrawal and Widerspruch is set again by a file run with `mongosh --file`**
 ([section 23](#23-a-sitting-against-the-cluster)), from the fields of its line, the person's
