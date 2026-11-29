@@ -559,8 +559,26 @@ class _BracketWalk:
     by_nr: Mapping[int, FLSpielCommon]
     standings: Mapping[FLGruppenNames, DecidedStanding]
     opening_round_rank: int | None
+    shared_sources: frozenset[tuple[Any, ...]]
     memo: dict[int, ResolvedSides]
     faults: list[FLBracketFault]
+
+
+def _sources_feeding_two_spiele(spiele: Iterable[FLSpielCommon]) -> frozenset[tuple[Any, ...]]:
+    """Every source stored on more than one knockout fixture.
+
+    Counted once per fixture: one source on both sides of a fixture is `same_team`'s, and a
+    reference on a group fixture is followed by nobody.
+    """
+
+    counts = Counter(
+        key
+        for spiel in spiele
+        if spiel.saison_phase != "gruppenphase"
+        for key in {_quelle_key(quelle) for quelle in (spiel.team1_quelle, spiel.team2_quelle) if quelle is not None}
+    )
+
+    return frozenset(key for key, count in counts.items() if count > 1)
 
 
 def _opening_round_rank(spiele: Iterable[FLSpielCommon]) -> int | None:
@@ -586,6 +604,11 @@ def _is_followed(spiel: FLSpielCommon, quelle: FLSpielQuelle, walk: _BracketWalk
     # The schedule draws a group fixture's sides, so following a reference stored on one would
     # rewrite a match that was played.
     if spiel.saison_phase == "gruppenphase":
+        return False
+
+    # Followed into both, one source would field one club in two fixtures, and on one Spieltag
+    # refuse every result save of the season.
+    if _quelle_key(quelle) in walk.shared_sources:
         return False
 
     if isinstance(quelle, FLSpielQuelleGruppe):
@@ -782,6 +805,7 @@ def resolve_bracket(spiele: Iterable[FLSpielCommon], standings: Mapping[FLGruppe
         by_nr=by_nr,
         standings=standings,
         opening_round_rank=_opening_round_rank(by_nr.values()),
+        shared_sources=_sources_feeding_two_spiele(by_nr.values()),
         memo={},
         faults=[],
     )
