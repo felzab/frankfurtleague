@@ -1634,8 +1634,8 @@ links says how and why.
      root-level privileges, which the login user holds through `sudo` already.
    - Then admit Docker's repository to the automatic security updates, which take Ubuntu's own
      origins alone by default: `/etc/apt/apt.conf.d/51unattended-upgrades-docker` holds the one line
-     `Unattended-Upgrade::Allowed-Origins { "Docker:${distro_codename}"; };`, the origin and suite
-     Docker's `Release` file names (`Origin: Docker`, `Suite: resolute`).
+     `Unattended-Upgrade::Allowed-Origins { "Docker:${distro_codename}"; };`: Docker's `Release`
+     file names its origin `Docker` and its suite the release's own codename, which apt fills in.
 
    The step holds once `apt-cache policy docker-ce` names `download.docker.com` and
    `apt-config dump Unattended-Upgrade::Allowed-Origins` lists `"Docker:${distro_codename}"`, the
