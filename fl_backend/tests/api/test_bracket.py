@@ -439,6 +439,31 @@ class TestReportingAFault:
         assert faults(spiele) == [(29, "same_team")]
         assert resolved(spiele) == {}
 
+    @pytest.mark.parametrize("source", ["spiel", "gruppe"])
+    def test_a_source_feeding_two_spiele_is_reported_on_both(self, spiel_at: SpielFactory, side: SideFactory, source: str):
+        """Followed into both, it would field one club twice, and on one Spieltag refuse every result save of the season.
+
+        The placing is still undecided, so following it would empty both slots the stored clubs hold.
+        """
+
+        standings: Standings = {"A": DecidedStanding(eligible=2, is_complete=False, by_platz={})}
+        if source == "spiel":
+            spiele = [
+                spiel_at(25, team1=side(1, 3), team2=side(2, 1), ergebnis="3:1"),
+                spiel_at(29, team1=side(5), quelle1=sieger(25)),
+                spiel_at(30, team1=side(6), quelle1=sieger(25)),
+            ]
+            expected = [(29, "wiring"), (30, "wiring")]
+        else:
+            spiele = [
+                spiel_at(25, team1=side(1), quelle1=gruppenplatz("A", 1)),
+                spiel_at(26, team1=side(2), quelle1=gruppenplatz("A", 1)),
+            ]
+            expected = [(25, "wiring"), (26, "wiring")]
+
+        assert faults(spiele, standings) == expected
+        assert resolved(spiele, standings) == {}
+
     def test_a_reference_on_a_group_spiel_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
         """Following it would rewrite the sides of a match the schedule drew and void its result."""
 
