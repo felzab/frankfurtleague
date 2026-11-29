@@ -24,8 +24,6 @@
       "Edit(//**/certs/**)",
       "Read(//**/secrets/**)",
       "Edit(//**/secrets/**)",
-      "Read(//**/.local-db/**)",
-      "Edit(//**/.local-db/**)",
 
       "Bash(docker inspect*)",
       "Bash(docker exec*)",
