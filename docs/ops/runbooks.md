@@ -1621,24 +1621,41 @@ hours; closing them at its end returns the access list to the server alone at on
 **Each step is made once, on a new server or a rebuilt one**, in this order, and each section it
 links says how and why.
 
-1. **The secret files**, each written as [section 16](#16-the-secret-files) says, the heartbeat's
+1. **Docker Engine, from Docker's own `apt` repository**, as
+   [Docker's page](https://docs.docker.com/engine/install/ubuntu/) gives it:
+   - On a server holding any of Ubuntu's own Docker packages, first the page's "Uninstall old
+     versions" command, since the page calls those packages unofficial and in conflict with its own.
+   - Then its "Install using the `apt` repository": step 1 adds the repository and its key, step 2
+     installs the "Latest" packages (the engine, its command line, containerd, Buildx and Compose),
+     and step 3 runs `hello-world`.
+   - Then add the login user to the `docker` group and sign in again, as Docker's
+     [post-installation page](https://docs.docker.com/engine/install/linux-postinstall/) says, since
+     `scripts/ops/deploy.sh` calls `docker` without `sudo`. That page warns that the group grants
+     root-level privileges, which the login user holds through `sudo` already.
+
+   The step holds once `apt-cache policy docker-ce` names `download.docker.com`, the overview's
+   check ([`overview.md`](overview.md#the-host-and-the-accounts)), and
+   `docker version --format '{{.Server.Version}}'`, `docker compose version --short` and
+   `docker buildx version` each print a version, run without `sudo`.
+
+2. **The secret files**, each written as [section 16](#16-the-secret-files) says, the heartbeat's
    address and the mail provider's signing secret among them, since the frontend refuses to boot
    without either: [section 9](#9-checking-that-the-hourly-passes-have-run)'s steps 1 to 4 and
    [section 10](#10-the-mail-providers-dashboard)'s steps 1 to 3 make them.
-2. **The `.env` beside the compose file and the journal's two drop-ins**, as
+3. **The `.env` beside the compose file and the journal's two drop-ins**, as
    [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)'s "Before the first run" and
    [section 7](#7-the-journals-age-limit) say.
-3. **The accounts' checks** ([`overview.md`](overview.md#the-host-and-the-accounts)), Atlas's access
+4. **The accounts' checks** ([`overview.md`](overview.md#the-host-and-the-accounts)), Atlas's access
    list then naming this server's address and no other, since the backend's boot fails at its first
    reach of the cluster otherwise.
-4. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
+5. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
    the tunnel's two routes naming `nginx:80`, read in the dashboard as section 1 says.
-5. **The first owner's grant**, written by hand once that deploy has booted
+6. **The first owner's grant**, written by hand once that deploy has booted
    ([section 3](#3-granting-or-revoking-admin-access)).
-6. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
+7. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
    to 6), **the monitors** ([`spec.md`](spec.md) §1.9) and **the storage alert**
    ([section 19](#19-the-databases-storage-alert)).
-7. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
+8. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
    periods** read once with their day ([section 25](#25-the-providers-storage-periods)).
 
 ## 25. The providers' storage periods
