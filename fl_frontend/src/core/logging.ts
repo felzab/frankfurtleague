@@ -1,7 +1,7 @@
 import { loggedAt } from "./clock";
 import { getRequestTraceId } from "./requestScope";
 
-type Level = "DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL";
+type Level = "INFO" | "WARNING" | "ERROR" | "CRITICAL";
 
 export type LogMeta = Record<string, unknown>;
 
@@ -10,12 +10,21 @@ export type LogMeta = Record<string, unknown>;
 // The backend's `ADDRESS` spells the same classes in Python's syntax, and a fixture of addresses both
 // suites read holds the two to one answer. The domain ends in a label
 // opening with a letter, as every top-level domain does, so pnpm's `.pnpm/<name>@<version>/` in a stack
-// frame's path is left standing.
-const ADDRESS = /[\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.\p{L}[\p{L}\p{N}_-]*/gu;
+// frame's path is left standing. A run of local-part characters that no address ends is matched by the
+// second branch and kept, so the search goes on past it rather than from each of its characters, every one
+// of which would scan the run to its end for an `@`: the time grows with the text rather than with a run's
+// square.
+const ADDRESS =
+  /([\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.\p{L}[\p{L}\p{N}_-]*)|[\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+/gu;
+
+/** An address as `[address]`, and a run that holds none as it stands. */
+function addressScrubbed(run: string, address: string | undefined): string {
+  return address === undefined ? run : "[address]";
+}
 
 /** Every string scrubbed of an address, and an error written as its name, message and stack. */
 function scrubbed(_key: string, value: unknown): unknown {
-  if (typeof value === "string") return value.replaceAll(ADDRESS, "[address]");
+  if (typeof value === "string") return value.replaceAll(ADDRESS, addressScrubbed);
   return value instanceof Error ? { name: value.name, message: value.message, stack: value.stack } : value;
 }
 
@@ -31,17 +40,11 @@ function log(level: Level, message: string, { trace_id, error, ...fields }: LogM
     error,
   };
 
-  // The runtime's own flag: a production build, the image's or the local stack's, writes JSON; `next dev` a
-  // plain line, with the stack on the lines after it. Straight to the stream, never through `console`, which
-  // Next patches to read its request storage.
-  const stack = error instanceof Error ? `\n${String(scrubbed("", error.stack))}` : "";
-  const line =
-    process.env.NODE_ENV === "production" ? JSON.stringify(entry, scrubbed) : `${level} ${message} ${JSON.stringify(fields, scrubbed)}${stack}`;
-  process.stdout.write(`${line}\n`);
+  // Straight to the stream, never through `console`, which Next patches to read its request storage.
+  process.stdout.write(`${JSON.stringify(entry, scrubbed)}\n`);
 }
 
 export const logger = {
-  debug: (message: string, meta?: LogMeta) => log("DEBUG", message, meta),
   info: (message: string, meta?: LogMeta) => log("INFO", message, meta),
   warn: (message: string, meta?: LogMeta) => log("WARNING", message, meta),
   error: (message: string, error?: unknown, meta?: LogMeta) => log("ERROR", message, { ...meta, error }),

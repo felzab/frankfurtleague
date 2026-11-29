@@ -1,6 +1,8 @@
+import { describe, expect, it } from "vitest";
+
+import { ADMIN_EMAIL } from "@/test-support/authDoubles";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
-import { describe, expect, it } from "vitest";
 
 import type { FLPatchSchiedsrichterResponse, FLSchiedsrichterSingleResponse } from "@/core/generated/client/types";
 
@@ -15,7 +17,7 @@ const STORED = {
     id: SCHIEDSRICHTER_ID,
     name: "Erika Muster",
     schule: "Goethe-Gymnasium",
-    kontakt: { email: "erika@example.de", phone: "069 1234567" },
+    kontakt: { email: "erika@example.net", phone: "069 90009123" },
     default_payment: 25,
     version: 9,
   },
@@ -34,7 +36,7 @@ const backend = serveBackend(({ method, path }) => {
   if (method === "PATCH") return WRITTEN;
   return undefined;
 });
-// An administrator's session, made by passkey, which the save's guard admits.
+// An administrator's session, made by passkey a moment ago, which the save's guard and its touch admit.
 signedInRequest();
 
 const { saveSchiedsrichter } = await import("./saveSchiedsrichter");
@@ -43,7 +45,12 @@ describe("a referee's save", () => {
   // The write replaces the record whole: a field left alone sent as anything but stored erases it, and the save still
   // answers „Gespeichert“. The stored count in the editor's place would write over someone else's save.
   it("sends what it changes with the rest as stored, on the count the editor read", async () => {
-    const answer = await saveSchiedsrichter({ id: SCHIEDSRICHTER_ID, version: EDITOR_VERSION, changes: { name: "Erika Neu" } });
+    const answer = await saveSchiedsrichter({
+      id: SCHIEDSRICHTER_ID,
+      version: EDITOR_VERSION,
+      changes: { name: "Erika Neu" },
+      holder: ADMIN_EMAIL,
+    });
 
     expect(backend.sent.map(({ method, path, body }) => ({ method, path, body }))).toStrictEqual([
       { method: "GET", path: ENDPOINT, body: undefined },
@@ -53,7 +60,7 @@ describe("a referee's save", () => {
         body: {
           name: "Erika Neu",
           schule: "Goethe-Gymnasium",
-          kontakt: { email: "erika@example.de", phone: "069 1234567" },
+          kontakt: { email: "erika@example.net", phone: "069 90009123" },
           default_payment: 25,
           version: EDITOR_VERSION,
         },

@@ -13,7 +13,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.schemas import FLAufstellungEntry
-from app.api.teams.services import is_played
+from app.api.spiele.schemas import is_played
 from app.core.collections import Collection
 from app.core.crud import (
     aggregate_many_from_db,
@@ -45,8 +45,8 @@ async def write_aufstellung(
     # on an administrator's route, whose request bound them.
     by: str | None,
     team: str | None,
-    # How the Protokoll names the fixture.
-    label: str,
+    # The fixture's number, which the Protokoll names it by beside `saison_id`.
+    spiel_nr: int,
     # The save's own transaction, in which its caller judged the fixture, the squad and the lock.
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
@@ -76,7 +76,7 @@ async def write_aufstellung(
         )
     # After the line-up's own write, on every save: a draw's removal writes the season, so no line-up is left on a
     # fixture the removal took, and so does the activation ending it, which no save then outlives. The save's judgement
-    # of the season's status, asked again outside the transaction, leaves a gap before the commit this closes.
+    # of the season's status holds through its commit by this anchor.
     await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
 
     await record_act(
@@ -85,7 +85,8 @@ async def write_aufstellung(
         by=by,
         team=team,
         record_id=written["_id"],
-        label=label,
+        saison_id=saison_id,
+        spiel_nr=spiel_nr,
         session=session,
     )
 

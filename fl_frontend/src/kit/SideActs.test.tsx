@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { COPY } from "@/core/copy";
+import { COPY } from "@/core/copy/shared";
+import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { SeatRows } from "./SeatRows";
 import { SideActs } from "./SideActs";
@@ -11,9 +12,7 @@ import { Table } from "./Table";
 
 import type { SideAct } from "./SideActs";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined, push: () => undefined }) }));
-
-const SEND = COPY.shared.withObject(COPY.account.address.link, "send");
+const SEND = COPY.shared.withObject(COPY.shared.link, "send");
 const DISCARD = COPY.shared.verb.discard;
 const MORE = COPY.template.more;
 
@@ -26,8 +25,9 @@ describe("a row's side acts folded", () => {
   // The harm: a locked act's entry is one the keys pass over, as a disabled entry is, so nobody on a keyboard reaches
   // the reason under its label; or its press runs the act after all.
   it("keep a locked act's entry in the keys' reach, its press running nothing", async () => {
+    // Both forms are drawn, and jsdom applies no container query: the „⋯“ is the narrow form's alone.
     const edit = vi.fn();
-    render(
+    renderUnderNext(
       <SideActs
         acts={[
           { label: SEND, onPress: () => undefined },
@@ -48,21 +48,20 @@ describe("a row's side acts folded", () => {
   });
 });
 
-/** Each row's side acts, the row saying how many it carries, as every page builds its rows. */
+/** Each row's side acts, as every page builds its rows. */
 const LISTS = {
   table: (rows: ReadonlyArray<ReadonlyArray<SideAct>>) => (
     <Table
-      label={COPY.account.address.change}
-      nameLabel={COPY.admin.facts.before}
+      label={COPY.shared.addressChange.change}
+      nameLabel={COPY.shared.facts.before}
       columns={[]}
       rows={rows.map((acts, index) => ({
         id: String(index),
         name: { record: `person${String(index)}@example.org` },
         cells: {},
-        sideActs: acts.length,
         acts: <SideActs acts={acts} />,
       }))}
-      empty={{ kind: "none", plural: COPY.account.address.change }}
+      empty={{ kind: "none", plural: COPY.shared.addressChange.change }}
     />
   ),
   seats: (rows: ReadonlyArray<ReadonlyArray<SideAct>>) => (
@@ -73,7 +72,6 @@ const LISTS = {
         name: { record: `Person ${String(index)}` },
         chips: [],
         line: { record: `person${String(index)}@example.org` },
-        sideActs: acts.length,
         acts: <SideActs acts={acts} />,
       }))}
     />
@@ -85,7 +83,7 @@ describe.each(Object.entries(LISTS))("the side acts of a list's rows (%s)", (_, 
   // one shows; or a button's press runs nothing. Which form each width shows is the browser's to judge.
   it("are labelled buttons and one „⋯“ alike, a button's press running its act", async () => {
     const discard = vi.fn();
-    render(
+    renderUnderNext(
       listOf([
         [
           { label: SEND, onPress: () => undefined },
@@ -108,7 +106,7 @@ describe.each(Object.entries(LISTS))("the side acts of a list's rows (%s)", (_, 
   it("list a locked act in both forms with its reason, its press running nothing", async () => {
     const discard = vi.fn();
     const reason = COPY.shared.failure.stale;
-    render(
+    renderUnderNext(
       listOf([
         [
           { label: SEND, onPress: () => undefined },

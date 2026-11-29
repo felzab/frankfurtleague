@@ -1,10 +1,13 @@
 from collections.abc import Iterable, Mapping
+from http import HTTPStatus
 from typing import Any
 
 from pymongo import DESCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.core.crud import aggregate_many_from_db, pull_many_from_db
+from app.core.codes import Code
+from app.core.crud import pull_many_from_db, pull_whole_from_db
+from app.core.exceptions import FieldFault
 from app.core.readonly import ReadCollection
 from app.shared.folding import sign_in_identifier
 
@@ -21,9 +24,11 @@ async def read_ban_list(*, ban_list_collection: ReadCollection) -> list[Mapping[
     not at all.
     """
 
-    return await aggregate_many_from_db(
+    return await pull_whole_from_db(
         collection=ban_list_collection,
-        pipeline=[{"$sort": {"created_at": DESCENDING, "_id": DESCENDING}}, {"$project": dict(SERVED_FIELDS)}],
+        db_filter={},
+        sort_by=[("created_at", DESCENDING), ("_id", DESCENDING)],
+        projection=dict(SERVED_FIELDS),
     )
 
 
@@ -33,21 +38,30 @@ async def address_is_barred(
     address: str,
     session: AsyncClientSession | None = None,
 ) -> bool:
-    """Whether a ban holds this address, `uniq_ban_list_address` serving the equality.
+    """Whether a ban holds this address, asked of the one reader that folds it.
 
     A row's presence is the whole answer: the activation that runs past a ban removes it in the
     transaction moving the season.
     """
 
-    found = await pull_many_from_db(
-        collection=ban_list_collection,
-        db_filter={"address": sign_in_identifier(address)},
-        limit=1,
-        projection=["_id"],
-        session=session,
-    )
+    return bool(await read_barred_addresses([address], ban_list_collection=ban_list_collection, session=session))
 
-    return bool(found)
+
+async def find_address_barred_refusal(
+    *,
+    ban_list_collection: ReadCollection,
+    address: str,
+    session: AsyncClientSession | None,
+) -> FieldFault | None:
+    """`address_barred` on the ban's `email` box: a ban holds the address typed there.
+
+    Asked by the ban's own add, ahead of `uniq_ban_list_address`, which answers only a race.
+    """
+
+    if not await address_is_barred(ban_list_collection=ban_list_collection, address=address, session=session):
+        return None
+
+    return FieldFault(path=("email",), code=Code.ADDRESS_BARRED, status=HTTPStatus.CONFLICT)
 
 
 async def read_barred_addresses(
@@ -56,7 +70,10 @@ async def read_barred_addresses(
     ban_list_collection: ReadCollection,
     session: AsyncClientSession | None = None,
 ) -> set[str]:
-    """Which of these addresses a ban holds, each answered in the spelling it was asked in, in one read."""
+    """Which of these addresses a ban holds, each answered in the spelling it was asked in, in one read.
+
+    Folded here alone, so no reader asks a ban by a spelling it was not stored in; `uniq_ban_list_address` serves the `$in`.
+    """
 
     folded = {address: sign_in_identifier(address) for address in set(addresses)}
     if not folded:

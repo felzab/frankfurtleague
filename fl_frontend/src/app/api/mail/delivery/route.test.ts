@@ -1,13 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { inspect } from "node:util";
 
-import { configDouble } from "@/test-support/authDoubles.ts";
-import { networkFailure, refusal, serveBackend } from "@/test-support/backend.ts";
-import { doubleNextRequest } from "@/test-support/nextRequest.ts";
-import { captureLog } from "@/test-support/stdoutCapture.ts";
 import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Code, FLOutboxEventPayload } from "@/core/generated/client/types.ts";
+import { configDouble } from "@/test-support/authDoubles";
+import { networkFailure, refusal, serveBackend } from "@/test-support/backend";
+import { doubleNextRequest } from "@/test-support/nextRequest";
+import { captureLog } from "@/test-support/stdoutCapture";
+
+import type { Code, FLOutboxEventPayload } from "@/core/generated/client/types";
 
 /** Its own throwaway, minted per run: this file signs the events it verifies. */
 const webhookSecret = `whsec_${randomBytes(24).toString("base64")}`;
@@ -28,16 +29,16 @@ const backend = serveBackend(({ method, path }) => (method === "POST" && path ==
 const forwarded = (): FLOutboxEventPayload[] => backend.sent.map(({ body }) => body as FLOutboxEventPayload);
 
 // Varied per case: whether the deployment holds the webhook's key.
-vi.doMock("@/core/config.ts", () => configDouble({}, { resendWebhookSecret: () => heldSecret }));
+vi.doMock("@/core/config", () => configDouble({}, { resendWebhookSecret: () => heldSecret }));
 // The request's headers, which the real trace scope reads.
 doubleNextRequest();
 
-const { POST } = await import("./route.ts");
+const { POST } = await import("./route");
 const { NextRequest } = await import("next/server");
-const { Webhook } = await import("svix");
+const { Webhook } = await import("standardwebhooks");
 
 const ROW_ID = `${"b".repeat(23)}2`;
-const ADDRESS = "erika@schule.de";
+const ADDRESS = "erika@schule.example.org";
 
 /** The envelope's own instant, which orders events; `data.created_at` is the message's and repeats. */
 const EVENT_AT = "2026-09-08T10:15:00.000Z";
@@ -158,13 +159,7 @@ describe("what one delivery event leaves on its Postausgang row", () => {
   });
 
   it("answers 200 and forwards nothing for an event that leaves no state or names no row", async () => {
-    for (const event of [
-      eventFor("email.sent"),
-      eventFor("email.opened"),
-      eventFor("email.delivered", { tags: undefined }),
-      // A mail sent before the Postausgang carries the old path's tags alone.
-      eventFor("email.delivered", { tags: { bewerbung_id: `${"a".repeat(23)}1`, rollen: "trainer" } }),
-    ]) {
+    for (const event of [eventFor("email.sent"), eventFor("email.opened"), eventFor("email.delivered", { tags: undefined })]) {
       expect(await statusFor(event)).toBe(200);
     }
 
@@ -219,9 +214,9 @@ describe("POST /api/mail/delivery's signature", () => {
 });
 
 describe("POST /api/mail/delivery where the backend does not take the event", () => {
-  /* The endpoint answers a row gone or an event already answered with `angewendet: false`, so a failure is a route the
-     API does not serve mid-deploy, a credential or a body it does not take, a server error or a network failure: settled,
-     each would lose the event, where the provider's retry lands later. */
+  /* The endpoint answers a row gone or an event already answered with `applied: false`, so a failure is a route the
+     API does not serve mid-deploy, a server error or a network failure: settled, each would lose the event, where the
+     provider's retry lands later. */
   it("has every failure sent again, and writes one line", async () => {
     const answered = async (failure: Response) => {
       answer = () => failure;
@@ -229,17 +224,34 @@ describe("POST /api/mail/delivery where the backend does not take the event", ()
     };
     const badStatus = (status: number, code: Code | undefined) => refusal(code, { status });
 
+    // A 404 naming a protocol code and a 404 naming none, since a 404 is the likeliest failure to be misread as a row
+    // gone, then a server error; a network failure follows the loop.
     for (const [statusCode, code] of [
       [404, "no_route"],
-      [405, "method_not_served"],
       [404, undefined],
-      [401, "access_key_refused"],
-      [422, "payload_refused"],
       [500, undefined],
     ] as const) {
       expect(await answered(badStatus(statusCode, code)), `${String(code)} at ${String(statusCode)} settled the event`).toBe(503);
     }
     expect(await answered(networkFailure())).toBe(503);
     expect(new Set(log.lines().map(({ level, message }) => `${level} ${message}`))).toStrictEqual(new Set(["ERROR mail.delivery_unwritten"]));
+  });
+});
+
+describe("POST /api/mail/delivery's lines", () => {
+  /* The tag block carries the row's id and the body the recipient. Asserted over the whole document, so a field added
+     later, or the event handed to the logger as its error, cannot reopen it. */
+  it("names no recipient on any line it writes", async () => {
+    // The backend fails every event, which the route logs.
+    answer = () => networkFailure();
+    await POST(signed(JSON.stringify(eventFor("email.bounced", { bounce: { type: "Permanent" } }))));
+    await POST(signed(JSON.stringify(eventFor("email.delivered")), { headers: { "svix-signature": "v1,nope" } }));
+
+    const lines = log.lines();
+    assert.ok(lines.length >= 2, `expected a line for each of the two failures, saw ${String(lines.length)}`);
+    // The logger scrubs an address it meets, so a line carrying one reads as its placeholder.
+    for (const { raw } of lines) {
+      assert.ok(!raw.includes(ADDRESS) && !raw.includes("[address]"), `an address reached the stream: ${raw}`);
+    }
   });
 });

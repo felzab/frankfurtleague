@@ -6,34 +6,35 @@ result or a club for its answer. So one corpus seeds a fixture per kind, and bes
 a row about an Ansetzung its fixture has left, a fixture called off, another season's fixture, a decided application.
 """
 
-import asyncio
-import functools
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
-from fastapi import FastAPI
 from httpx2 import Response
-from pymongo import MongoClient
+from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.overview import _gaps
-from app.api.spiele.schemas import FLSpielJoinedInternal
+from app.api.saisons.overview import _gaps, fault_line
+from app.api.spiele.schemas import (
+    FLBracketFault,
+    FLBracketFaultClash,
+    FLBracketFaultGruppe,
+    FLBracketFaultOccupant,
+    FLBracketFaultQuelle,
+    FLBracketFaultSpiel,
+    FLSpielJoinedInternal,
+)
 from app.core.collections import Collection
-from app.core.config import API_VERSION
-from app.main import create_app
 from tests import documents
-from tests.app_client import app_client
+from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_AUTH, build_test_config, grants_for_the_suite
-from tests.database import a_clean_database_sync
-
-from .conftest import unwritten
+from tests.database import held_corpus
 
 SAISON = "2026"
 OTHER_SAISON = "2025"
-PATH = f"/api/v{API_VERSION}/saisons/{SAISON}/overview"
+PATH = f"/api/saisons/{SAISON}/overview"
 
 NOW = datetime(2026, 3, 15, 12, tzinfo=ZoneInfo("Europe/Berlin"))
 TODAY = "2026-03-15"
@@ -42,7 +43,7 @@ TODAY = "2026-03-15"
 OID = "6890a1b2c3d4e5f6079a{:04x}"
 HOME, AWAY, PICKED = ObjectId(OID.format(0x101)), ObjectId(OID.format(0x102)), ObjectId(OID.format(0x103))
 SPIELORT, SCHIEDSRICHTER = ObjectId(OID.format(0x201)), ObjectId(OID.format(0x202))
-NEW_SCHOOL, PICKED_CLUB, DECIDED = ObjectId(OID.format(0x301)), ObjectId(OID.format(0x302)), ObjectId(OID.format(0x303))
+NEW_SCHOOL, PICKED_TEAM, DECIDED = ObjectId(OID.format(0x301)), ObjectId(OID.format(0x302)), ObjectId(OID.format(0x303))
 CLASH_SPIELTAG = ObjectId(OID.format(0x400))
 
 # One fixture per kind, numbered so a failure names it.
@@ -74,7 +75,7 @@ def spiel(nr: int, date: str | None, *, saison_id: str = SAISON, **fields: Any) 
     return documents.spiel_document(spiel_id=ObjectId(OID.format(nr)), saison_id=saison_id, spiel_nr=nr, **{**set_for, **fields})
 
 
-def club_row(spiel: dict[str, Any], team_id: ObjectId, **fields: Any) -> dict[str, Any]:
+def team_row(spiel: dict[str, Any], team_id: ObjectId, **fields: Any) -> dict[str, Any]:
     return documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": team_id}, **fields)
 
 
@@ -100,11 +101,11 @@ SPIELE = {
 }
 
 ROWS = [
-    club_row(SPIELE[OVERDUE], HOME, deadline="2026-03-14", asked_at="2026-03-10"),
-    club_row(SPIELE[DUE_TODAY], AWAY, deadline=TODAY, asked_at=None),
+    team_row(SPIELE[OVERDUE], HOME, deadline="2026-03-14", asked_at="2026-03-10"),
+    team_row(SPIELE[DUE_TODAY], AWAY, deadline=TODAY, asked_at=None),
     # Minted for the day the fixture was set for before it moved: it speaks for an Ansetzung the fixture has left.
-    club_row({**SPIELE[MOVED], "date": "2026-03-22"}, HOME, deadline="2026-03-14", asked_at="2026-03-10"),
-    club_row(
+    team_row({**SPIELE[MOVED], "date": "2026-03-22"}, HOME, deadline="2026-03-14", asked_at="2026-03-10"),
+    team_row(
         SPIELE[PROPOSED],
         AWAY,
         deadline="2026-03-20",
@@ -112,7 +113,7 @@ ROWS = [
         answer={
             "kind": "declined",
             "at": "2026-03-14",
-            "by": {"kind": "kontakt", "rolle": "trainer"},
+            "by": {"kind": "kontakt", "seat": "trainer"},
             "vorschlag": {"date": "2026-03-27", "time": "16:00:00"},
             "reason": None,
         },
@@ -127,17 +128,21 @@ ROWS = [
     documents.spielbestaetigung_document(SPIELE[OVERDUE], party=REFEREE_PARTY, deadline="2026-03-14", asked_at="2026-03-10"),
     # The proposal's other club, asked and agreed, and its referee, never asked: an adoption has the pass tell the
     # first of the move and not the second.
-    club_row(
+    team_row(
         SPIELE[PROPOSED],
         HOME,
         deadline="2026-03-20",
         asked_at="2026-03-12",
-        answer={"kind": "agreed", "at": "2026-03-13", "by": {"kind": "kontakt", "rolle": "trainer"}, "vorschlag": None, "reason": None},
+        answer={"kind": "agreed", "at": "2026-03-13", "by": {"kind": "kontakt", "seat": "trainer"}, "vorschlag": None, "reason": None},
     ),
     documents.spielbestaetigung_document(SPIELE[PROPOSED], party=REFEREE_PARTY, deadline="2026-03-20", asked_at=None),
     # The referee alone still to answer, past the clubs' deadline: a referee answers until the kick-off, so nothing lapsed.
     documents.spielbestaetigung_document(SPIELE[REFEREE_OWED], party=REFEREE_PARTY, deadline="2026-03-12", asked_at="2026-03-05"),
 ]
+
+
+# The away club alone holds a confirmed seat, so it alone of the two clubs is mailed: the home club holds none.
+SEATS = {AWAY: documents.kontakte_document(trainer=documents.kontaktperson_document("Greta", confirmed_at="2026-03-01"))}
 
 
 def application(bewerbung_id: ObjectId, status: str, submitted_at: str, **fields: Any) -> dict[str, Any]:
@@ -153,63 +158,51 @@ def application(bewerbung_id: ObjectId, status: str, submitted_at: str, **fields
 
 
 @pytest.fixture(scope="module")
-def seeded_url(mongo_replica_set_url: str) -> Iterator[str]:
+async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     database_name = build_test_config().db_base_name
 
-    client = MongoClient(mongo_replica_set_url)
-    try:
-        with a_clean_database_sync(client, mongo_replica_set_url, database_name) as database:
-            database[Collection.GRANTS].insert_many(grants_for_the_suite())
-            database[Collection.SAISONS].insert_many(
-                [documents.saison_document(OTHER_SAISON, "past"), documents.saison_document(SAISON, "active")]
+    async def seed(database: AsyncDatabase) -> None:
+        await database[Collection.GRANTS].insert_many(grants_for_the_suite())
+        await database[Collection.SAISONS].insert_many(
+            [documents.saison_document(OTHER_SAISON, "past"), documents.saison_document(SAISON, "active")]
+        )
+        await database[Collection.TEAMS].insert_many(
+            [
+                documents.team_document(HOME, "Lessing", "LES"),
+                documents.team_document(AWAY, "Goethe", "GOE"),
+                documents.team_document(PICKED, "Schiller", "SCH"),
+            ]
+        )
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [
+                documents.saison_team_document(SAISON, team_id, name, name[:3].upper(), kontakte=SEATS.get(team_id))
+                for team_id, name in ((HOME, "Lessing"), (AWAY, "Goethe"), (PICKED, "Schiller"))
+            ]
+        )
+        await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost", default_mietpreis=40))
+        await database[Collection.SCHIEDSRICHTER].insert_one(
+            documents.schiedsrichter_document(
+                SCHIEDSRICHTER, email="anna.koerner@example.com", name="Anna Körner", default_payment=20, einwilligung=None
             )
-            database[Collection.TEAMS].insert_many(
-                [
-                    documents.team_document(HOME, "Lessing", "LES"),
-                    documents.team_document(AWAY, "Goethe", "GOE"),
-                    documents.team_document(PICKED, "Schiller", "SCH"),
-                ]
-            )
-            database[Collection.SAISON_TEAMS].insert_many(
-                [
-                    documents.saison_team_document(SAISON, team_id, name, name[:3].upper())
-                    for team_id, name in ((HOME, "Lessing"), (AWAY, "Goethe"), (PICKED, "Schiller"))
-                ]
-            )
-            database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost", default_mietpreis=40))
-            database[Collection.SCHIEDSRICHTER].insert_one(
-                documents.schiedsrichter_document(
-                    SCHIEDSRICHTER, email="anna.koerner@example.com", name="Anna Körner", default_payment=20, einwilligung=None
-                )
-            )
-            database[Collection.SPIELE].insert_many(list(SPIELE.values()))
-            database[Collection.SPIELBESTAETIGUNGEN].insert_many(ROWS)
-            database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(SPIELE[REPORTED]))
-            database[Collection.BEWERBUNGEN].insert_many(
-                [
-                    application(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")),
-                    application(PICKED_CLUB, "submitted", "2026-02-10", team_id=PICKED),
-                    application(DECIDED, "declined", "2026-01-20", schule=documents.new_schule_document("Westend")),
-                ]
-            )
+        )
+        await database[Collection.SPIELE].insert_many(list(SPIELE.values()))
+        await database[Collection.SPIELBESTAETIGUNGEN].insert_many(ROWS)
+        await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(SPIELE[REPORTED]))
+        await database[Collection.BEWERBUNGEN].insert_many(
+            [
+                application(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")),
+                application(PICKED_TEAM, "submitted", "2026-02-10", team_id=PICKED),
+                application(DECIDED, "declined", "2026-01-20", schule=documents.new_schule_document("Westend")),
+            ]
+        )
 
-            with unwritten(mongo_replica_set_url, database_name):
-                yield mongo_replica_set_url
-    finally:
-        client.close()
+    async with held_corpus(mongo_replica_set_url, database_name, seed):
+        yield mongo_replica_set_url
 
 
-@functools.cache
-def _served() -> FastAPI:
-    return create_app(build_test_config())
-
-
-def answered(uri: str, path: str) -> Response:
-    async def _answered() -> Response:
-        async with app_client(uri, app=_served(), now=NOW) as http:
-            return await http.get(path, headers=dict(ADMIN_AUTH))
-
-    return asyncio.run(_answered())
+async def answered(uri: str, path: str) -> Response:
+    async with app_client(uri, app=app_under_test(), now=NOW) as http:
+        return await http.get(path, headers=dict(ADMIN_AUTH))
 
 
 def placed(response: Response) -> dict[str, list[tuple[str, Any]]]:
@@ -223,10 +216,10 @@ def placed(response: Response) -> dict[str, list[tuple[str, Any]]]:
 
 @pytest.mark.db
 class TestEachKindLandsOnItsCard:
-    def test_every_kind_is_on_its_card_and_nothing_else_is(self, seeded_url: str):
+    async def test_every_kind_is_on_its_card_and_nothing_else_is(self, seeded_url: str):
         """A kind left out, one widened to another season or a stale row, or a fixture twice on a card changes a list here."""
 
-        response = answered(seeded_url, PATH)
+        response = await answered(seeded_url, PATH)
 
         assert response.status_code == 200
         assert placed(response) == {
@@ -245,7 +238,7 @@ class TestEachKindLandsOnItsCard:
             "bewerbungen": [("bewerbung", "Riedberg"), ("bewerbung", "Schiller")],
         }
 
-    def test_each_row_carries_what_its_act_writes(self, seeded_url: str):
+    async def test_each_row_carries_what_its_act_writes(self, seeded_url: str):
         """The acts' inputs: a proposal's row and its slot and whom each act mails, each owed party's row and name, an application's seats.
 
         A referee left off the owed parties cannot be entered from the page; a recipient the page guesses names a mail the
@@ -254,7 +247,7 @@ class TestEachKindLandsOnItsCard:
 
         rows = {
             (row["kind"], row["spiel"]["spiel_nr"] if "spiel" in row else row["name"]): row
-            for card in answered(seeded_url, PATH).json()["cards"]
+            for card in (await answered(seeded_url, PATH)).json()["cards"]
             for row in card["rows"]
         }
         proposed = rows[("vorschlag_open", PROPOSED)]
@@ -271,8 +264,9 @@ class TestEachKindLandsOnItsCard:
             {"kind": "team", "team_id": str(HOME)},
             {"kind": "schiedsrichter", "schiedsrichter_id": str(SCHIEDSRICHTER)},
         )
-        # Each recipient by the name its season row holds, so the questions name a party no fixture shows.
-        assert sorted(proposed["adoption_recipients"], key=str) == sorted([{**away, "name": "Goethe"}, {**home, "name": "Lessing"}], key=str)
+        # Each recipient by the name its season row holds, so the questions name a party no fixture shows; the home club,
+        # holding no confirmed seat, is mailed nothing, so no question names it.
+        assert proposed["adoption_recipients"] == [{**away, "name": "Goethe"}]
         assert proposed["discard_recipients"] == [{**away, "name": "Goethe"}]
         assert sorted(overdue["parties"], key=str) == sorted(
             [
@@ -298,6 +292,21 @@ class TestEachKindLandsOnItsCard:
         )
         assert (riedberg["bewerbung_id"], riedberg["seats_confirmed"], riedberg["seats"]) == (str(NEW_SCHOOL), 2, 3)
 
+    async def test_a_fault_row_serves_only_what_its_line_words(self, seeded_url: str):
+        """The club standing twice on the clash's matchday, by its season name: the fixture is the row's own, so nothing else is served."""
+
+        rows = {
+            (row["kind"], row["spiel"]["spiel_nr"]): row
+            for card in (await answered(seeded_url, PATH)).json()["cards"]
+            for row in card["rows"]
+            if "spiel" in row
+        }
+
+        assert [rows[("bracket_fault", nr)]["fault"] for nr in (CLASH_FIRST, CLASH_SECOND)] == [
+            {"reason": "fielded_twice", "team_name": "Lessing"},
+            {"reason": "fielded_twice", "team_name": "Lessing"},
+        ]
+
 
 def joined(**fields: Any) -> FLSpielJoinedInternal:
     """One fixture of the season as the read joins it, its two clubs named, every gap but those `fields` open closed."""
@@ -321,10 +330,63 @@ class TestWhatASpielStillLacks:
     def test_a_dated_spiel_with_no_time_still_lacks_its_date(self):
         assert _gaps(joined(time=None), today=TODAY) == ["appointment_missing"]
 
-    def test_a_knockout_side_awaiting_its_source_is_no_missing_club(self):
+    def test_a_knockout_side_awaiting_its_source_is_no_missing_team(self):
         """Its club arrives with the bracket's resolution: listed, it asks the administrator to pick a club the draw will place."""
 
         sourced = joined(saison_phase="halbfinale", team2=None, team2_quelle={"type": "gruppe", "gruppe": "A", "platz": 1})
         open_side = joined(saison_phase="halbfinale", team2=None)
 
         assert (_gaps(sourced, today=TODAY), _gaps(open_side, today=TODAY)) == ([], ["team_missing"])
+
+
+# Where a fault stands, which the line never words.
+AT = {"spiel_id": ObjectId(OID.format(0x600)), "spiel_nr": 1}
+
+
+@pytest.mark.parametrize(
+    ("fault", "line"),
+    [
+        pytest.param(
+            FLBracketFaultGruppe(reason="tie_unresolved", gruppe="A", platz=2, **AT),
+            {"reason": "tie_unresolved", "gruppe": "A", "platz": 2},
+            id="a tie",
+        ),
+        pytest.param(FLBracketFaultGruppe(reason="gruppe_not_run", gruppe="B", platz=1, **AT), {"reason": "wiring"}, id="a group not run"),
+        pytest.param(FLBracketFaultQuelle(reason="reference_cycle", quelle_spiel_nr=3, **AT), {"reason": "wiring"}, id="a cycle"),
+        pytest.param(FLBracketFaultSpiel(reason="same_team", **AT), {"reason": "wiring"}, id="one club on both sides"),
+        pytest.param(
+            FLBracketFaultOccupant(
+                reason="departed_occupant",
+                side="team1",
+                team_id=HOME,
+                team_name="Lessing",
+                austritt_type="rueckzug",
+                exited_since="2026-03-01",
+                spiel_date=TODAY,
+                **AT,
+            ),
+            {"reason": "departed_occupant", "team_name": "Lessing", "austritt_type": "rueckzug", "exited_since": "2026-03-01"},
+            id="a departed club",
+        ),
+        pytest.param(
+            FLBracketFaultClash(
+                reason="double_booked",
+                saison_id=SAISON,
+                booking="schiedsrichter",
+                name="Anna Körner",
+                other_spiel_id=ObjectId(OID.format(0x601)),
+                other_saison_id=SAISON,
+                other_spiel_nr=2,
+                other_date=TODAY,
+                other_time="15:00:00",
+                **AT,
+            ),
+            {"reason": "double_booked", "booking": "schiedsrichter"},
+            id="a double booking",
+        ),
+    ],
+)
+def test_a_fault_is_served_as_its_line_words_it(fault: FLBracketFault, line: dict[str, Any]):
+    """A reason the line words on its own keeps its values; every wiring shape folds into the one line no screen repairs."""
+
+    assert fault_line(fault).model_dump(mode="json") == line

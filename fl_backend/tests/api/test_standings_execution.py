@@ -1,21 +1,21 @@
-from collections.abc import Iterator, Mapping
+from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
 import pytest
 from bson import ObjectId
-from pymongo import MongoClient
-from pymongo.database import Database
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
 from app.api.spiele.schemas import FLSpiel
-from app.api.teams.schemas import FLTeamStatistik, FLTeamStatistikScope
-from app.api.teams.services import ZERO_STATISTIK, build_statistik_by_team, build_team_pipeline
+from app.api.teams.crud import pull_tabelle
+from app.api.teams.schemas import FLTeamStatistik
+from app.api.teams.services import build_statistik_by_team, build_team_pipeline
 from app.core.collections import Collection
 from app.shared.schemas.literals import FLSonderereignis, FLSpielerStufe
 from tests import documents
+from tests.database import held_corpus
+from tests.documents import AUSTRITT
 from tests.worker import worker_database
-
-from .conftest import AUSTRITT
 
 DATABASE_NAME = worker_database("fl_standings_test")
 
@@ -120,13 +120,13 @@ def spiel_documents() -> list[dict[str, Any]]:
         spiel_document(4, "gruppenphase", CARO, DIRK, None, None, ergebnis=None),
         # An `ergebnis` with no goal counts behind it, which would group as a 0:0 draw uncaught.
         spiel_document(5, "gruppenphase", ANNA, BODO, None, None, ergebnis="3:0"),
-        # The whole difference between the two scopes.
+        # A knockout result, which no figure of the table counts.
         spiel_document(6, "viertelfinale", ANNA, CARO, 5, 0, ergebnis="5:0"),
         spiel_document(7, "gruppenphase", CARO, DIRK, None, None, ergebnis=None, sonderereignis="ausgefallen"),
         spiel_document(8, "gruppenphase", DIRK, ANNA, None, None, ergebnis=None, sonderereignis="annulliert"),
         # Abandoned with the score that stood: played, and never an absage.
         spiel_document(9, "gruppenphase", ANNA, BODO, 4, 1, ergebnis="4:1", sonderereignis="abgebrochen"),
-        # An unfilled bracket slot, so a null side is proved against both derivations.
+        # An unfilled bracket slot, which the phase keeps out of the table with its null side.
         spiel_document(10, "viertelfinale", None, DIRK, None, None, ergebnis=None),
         # Last season: both sides hold 2026 season rows a 2025 fixture must not pick up.
         spiel_document(11, "gruppenphase", ANNA, BODO, 7, 0, ergebnis="7:0", saison_id=PRIOR_SAISON_ID),
@@ -137,18 +137,18 @@ def spiel_documents() -> list[dict[str, Any]]:
         # seed from a table the page never showed.
         spiel_document(13, "gruppenphase", BODO, BODO, 2, 2, ergebnis="2:2"),
         spiel_document(14, "gruppenphase", EMIL, EXTERN, 1, 1, ergebnis="1:1"),
-        # Called off in the knockout, so the absage obeys the scope like every figure beside it.
+        # Called off in the knockout, so the absage obeys the phase like every figure beside it.
         spiel_document(15, "halbfinale", FRIDA, EXTERN, None, None, ergebnis=None, sonderereignis="ausgefallen"),
     ]
 
 
-def season_in_scope(scope: FLTeamStatistikScope) -> list[FLSpiel]:
-    """The fixtures a caller of `build_statistik_by_team` must hand it: the `$lookup`'s `$match`, spelled as a filter."""
+def group_phase() -> list[FLSpiel]:
+    """The fixtures a caller of `build_statistik_by_team` must hand it: the season's group phase."""
 
     return [
         FLSpiel.model_validate(document)
         for document in spiel_documents()
-        if document["saison_id"] == SAISON_ID and (scope == "total" or document["saison_phase"] == "gruppenphase")
+        if document["saison_id"] == SAISON_ID and document["saison_phase"] == "gruppenphase"
     ]
 
 
@@ -165,7 +165,7 @@ def figures(played: int, won: int, drawn: int, lost: int, scored: int, conceded:
     )
 
 
-# Worked by hand from `spiel_documents` under `RULES`: what each club's row of the table reads, by scope.
+# Worked by hand from `spiel_documents` under `RULES`: what each club's row of the table reads.
 GRUPPENPHASE: Mapping[ObjectId, FLTeamStatistik] = {
     # Fixtures 1, 2 and 9 counted, 5 not; 8 annulled.
     ANNA: figures(3, 2, 1, 0, 9, 4, 10, 1),
@@ -180,84 +180,58 @@ GRUPPENPHASE: Mapping[ObjectId, FLTeamStatistik] = {
     EXTERN: figures(2, 0, 1, 1, 1, 3, 3, 0),
 }
 
-TOTAL: Mapping[ObjectId, FLTeamStatistik] = {
-    **GRUPPENPHASE,
-    # The Viertelfinale 5:0 added.
-    ANNA: figures(4, 3, 1, 0, 14, 4, 14, 1),
-    CARO: figures(3, 1, 1, 1, 4, 7, 7, 1),
-    # The bracket slot fixture 10 leaves Dirk as he was, and the Halbfinale called off counts for Extern and Frida.
-    EXTERN: figures(2, 0, 1, 1, 1, 3, 3, 1),
-    FRIDA: figures(0, 0, 0, 0, 0, 0, 0, 1),
-}
-
 
 class TestEachBranchOfTheCountingRule:
-    """Unmarked: `build_statistik_by_team` reads a list, and the differential below ties the pipeline to it."""
+    """Unmarked: `build_statistik_by_team` reads a list, and the Tabelle's read below hands it the season's group phase."""
 
-    @pytest.mark.parametrize(("scope", "table"), [("gruppenphase", GRUPPENPHASE), ("total", TOTAL)])
-    def test_each_club_reads_the_figures_worked_by_hand(self, scope: FLTeamStatistikScope, table: Mapping[ObjectId, FLTeamStatistik]):
-        """The derivation filters nothing, so the scope moves the figures only through the fixtures the caller hands it."""
+    def test_each_team_reads_the_figures_worked_by_hand(self):
+        """The derivation filters nothing, so the figures move only through the fixtures the caller hands it."""
 
-        derived = build_statistik_by_team(season_in_scope(scope), RULES)
+        derived = build_statistik_by_team(group_phase(), RULES)
 
-        assert {NAMES[team_id]: row for team_id, row in derived.items()} == {NAMES[team_id]: row for team_id, row in table.items()}
+        assert {NAMES[team_id]: row for team_id, row in derived.items()} == {NAMES[team_id]: row for team_id, row in GRUPPENPHASE.items()}
 
 
 @pytest.fixture(scope="module")
-def seeded(mongo_replica_set_url: str) -> Iterator[Database]:
-    """A database of this module's own, built once for its reads and dropped on the way out."""
+async def seeded(mongo_replica_set_url: str) -> AsyncIterator[AsyncDatabase]:
+    """A database of this module's own, seeded once for its reads, which no case writes."""
 
-    client = MongoClient(mongo_replica_set_url)
-    try:
-        client.drop_database(DATABASE_NAME)
-        database = client[DATABASE_NAME]
+    async def seed(database: AsyncDatabase) -> AsyncDatabase:
+        await database[Collection.TEAMS].insert_many([team_document(team_id) for team_id in NAMES])
+        await database[Collection.SAISON_TEAMS].insert_many([junction(team_id) for team_id in NAMES if team_id != EXTERN])
+        await database[Collection.SPIELE].insert_many(spiel_documents())
 
-        database[Collection.TEAMS].insert_many([team_document(team_id) for team_id in NAMES])
-        database[Collection.SAISON_TEAMS].insert_many([junction(team_id) for team_id in NAMES if team_id != EXTERN])
-        database[Collection.SPIELE].insert_many(spiel_documents())
+        return database
 
+    async with held_corpus(
+        mongo_replica_set_url, DATABASE_NAME, seed, stores_a_refused_shape="Anna's season row holds stale figures past its record model"
+    ) as database:
         yield database
-    finally:
-        client.drop_database(DATABASE_NAME)
-        client.close()
 
 
-def standings(database: Database, **scope: Any) -> dict[str, Mapping[str, Any]]:
-    return {row["name"]: row for row in database[Collection.TEAMS].aggregate(build_team_pipeline(saison_id=SAISON_ID, rules=RULES, **scope))}
+async def standings(database: AsyncDatabase) -> dict[str, Mapping[str, Any]]:
+    pipeline = build_team_pipeline(saison_id=SAISON_ID)
+
+    return {row["name"]: row for row in await (await database[Collection.TEAMS].aggregate(pipeline)).to_list(length=None)}
 
 
 @pytest.mark.db
-class TestTheTwoDerivationsAgree:
-    """The pipeline reads the collection and `build_statistik_by_team` reads a list; the bracket resolution trusts the second."""
+class TestTheTabelleRead:
+    async def test_each_row_reads_the_figures_worked_by_hand(self, seeded: AsyncDatabase):
+        """The read narrows the season's fixtures to its group phase itself, so the knockout ones seeded here count nowhere."""
 
-    @pytest.mark.parametrize(
-        ("scope", "pipeline_scope"),
-        [
-            ("gruppenphase", {"statistik_scope": "gruppenphase"}),
-            ("total", {"statistik_scope": "total"}),
-            # Named by no caller: a read forgetting the scope counts the league's own results alone.
-            pytest.param("gruppenphase", {}, id="the default"),
-        ],
-    )
-    def test_the_figures_match_the_pipelines_over_the_same_spiele(
-        self, seeded: Database, scope: FLTeamStatistikScope, pipeline_scope: dict[str, Any]
-    ):
-        rows = standings(seeded, **pipeline_scope)
+        tabelle = await pull_tabelle(
+            teams_collection=seeded[Collection.TEAMS], spiele_collection=seeded[Collection.SPIELE], saison_id=SAISON_ID, rules=RULES
+        )
 
-        derived = build_statistik_by_team(season_in_scope(scope), RULES)
+        rows = {row.name: row.statistik for gruppe in tabelle.values() for row in gruppe}
+        # Frida played only a knockout fixture, called off, so every figure of hers is zero.
+        assert rows == {NAMES[team_id]: GRUPPENPHASE.get(team_id, FLTeamStatistik()) for team_id in NAMES if team_id != EXTERN}
 
-        # Guarded rather than assumed: an empty read, or a table of zeros, would agree with anything.
-        assert set(rows) == {"Anna", "Bodo", "Caro", "Dirk", "Emil", "Frida"}
-        assert any(row["statistik"]["count_played_spiele"] > 0 for row in rows.values())
-
-        for row in rows.values():
-            expected = derived.get(row["_id"], ZERO_STATISTIK)
-            assert row["statistik"] == dict(expected), f"the two derivations disagree about {row['name']}"
-
-    def test_the_season_row_supplies_the_name_the_gruppe_and_the_whole_austritt(self, seeded: Database):
+    async def test_the_season_row_supplies_the_name_the_gruppe_and_the_whole_austritt(self, seeded: AsyncDatabase):
         """The club's own name is one it took later; the record travels whole, as a flag would pass a presence check."""
 
-        rows = standings(seeded)
+        rows = await standings(seeded)
 
         assert "Anna-Schule" not in rows
         assert (rows["Dirk"]["gruppe"], rows["Dirk"]["austritt"]) == ("B", AUSTRITT)

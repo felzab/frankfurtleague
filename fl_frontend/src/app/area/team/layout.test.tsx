@@ -1,20 +1,29 @@
 // @vitest-environment jsdom
 import { Suspense } from "react";
 
-import { serveBackend } from "@/test-support/backend";
-import { underNext } from "@/test-support/nextContexts";
-import { signedInRequest } from "@/test-support/session";
-import { seat, SEAT } from "@/test-support/subjectFixtures";
-import { wholeText } from "@/test-support/wholeText";
-import { act, render, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { COPY } from "@/core/copy";
+import { AREA_COPY } from "@/core/copy/area";
+import { COPY } from "@/core/copy/shared";
 import { formatPeriod } from "@/core/format";
 import { ROUTES } from "@/core/routes";
+import { serveBackend } from "@/test-support/backend";
+import { renderUnderNext } from "@/test-support/nextContexts";
+import { signedInRequest } from "@/test-support/session";
+import { seat, SEAT } from "@/test-support/subjectFixtures";
 
 import type { CalendarDay } from "@/core/format";
+
+/**
+ * A Testing Library text matcher for the element holding `text` whole, where the words stand in parts of their own, as
+ * an address standing as a name does (`fl_frontend/src/kit/AddressWords.tsx`): the default matcher reads an element's
+ * own text alone and finds none of them.
+ */
+function wholeText(text: string) {
+  return (_: string, node: Element | null) => node?.textContent === text && ![...node.children].some((part) => part.textContent === text);
+}
 
 const AHORN = "6890a1b2c3d4e5f607250011";
 const WEIDE = "6890a1b2c3d4e5f607250012";
@@ -36,7 +45,7 @@ const PERSON = {
         saison_status: "future",
         saison_start_date: "2026-09-01",
         saison_end_date: "2027-07-31",
-        rolle: "trainer",
+        seat: "trainer",
       }),
     ],
   },
@@ -56,7 +65,7 @@ const { default: TeamLayout } = await import("./layout");
  */
 async function renderAt(path: (team: string, saison: string) => string, team: string, saison: string) {
   const frame = TeamLayout({ children: <p>Seite</p> });
-  await act(async () => render(underNext(<Suspense>{frame}</Suspense>, { pathname: path(team, saison), params: { team, saison } })));
+  await act(async () => renderUnderNext(<Suspense>{frame}</Suspense>, { pathname: path(team, saison), params: { team, saison } }));
   // The frame holds no boundary of its own, so its page shows once every read it waits on is answered: a season
   // button looked for before then is absent for every team.
   await screen.findByText("Seite");
@@ -87,7 +96,7 @@ describe("a team's frame for a person holding two teams", () => {
 
     // Under the person's address: the Kürzel of the address's team and the seat held in the address's season.
     expect(screen.getByText(wholeText(PERSON.email)).nextElementSibling?.textContent).toBe(
-      COPY.area.team.accountLine({ record: "AHO" }, ["ansprechperson"]),
+      AREA_COPY.team.accountLine({ record: "AHO" }, ["ansprechperson"]),
     );
 
     const [button] = saisonButtons();
@@ -98,6 +107,26 @@ describe("a team's frame for a person holding two teams", () => {
       ROUTES.teamKader.path(AHORN, "2027"),
       ROUTES.teamKader.path(AHORN, "2026"),
     ]);
+  });
+
+  // The harm: on a page of the season the team's place does not open on, the account row reads the area's line and
+  // „Funktion wechseln“ marks no place, as if the page lay under none of the person's.
+  it("marks the team and names that season's seat in the account row on a page of its other season", async () => {
+    await renderAt(ROUTES.teamKader.path, AHORN, "2027");
+
+    const row = screen.getByText(wholeText(PERSON.email));
+    expect(row.nextElementSibling?.textContent).toBe(AREA_COPY.team.accountLine({ record: "AHO" }, ["trainer"]));
+
+    const opener = row.closest("button");
+    if (opener === null) throw new Error("the account row is no button");
+    await userEvent.click(opener);
+    await userEvent.click(screen.getByRole("menuitem", { name: COPY.shared.switchRole }));
+    expect(
+      screen
+        .getAllByRole("menuitemradio")
+        .filter((entry) => entry.getAttribute("aria-checked") === "true")
+        .map((entry) => entry.getAttribute("href")),
+    ).toEqual([ROUTES.teamOverview.path(AHORN, "2026")]);
   });
 
   it("offers no season on a team the person does not hold, whose address names none of theirs", async () => {

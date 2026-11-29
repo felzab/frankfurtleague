@@ -1,13 +1,15 @@
 import path from "node:path";
 
-import { filesUnder } from "@/test-support/treeWalk.ts";
 import { describe, expect, it } from "vitest";
 
-import { ROUTES } from "./routes.ts";
+import { filesUnder } from "@/test-support/treeWalk";
 
-import type { FLOutboxHandout } from "./generated/client/types.ts";
+import { MAILED_LINK_PAGES } from "./mailedLink";
+import { ROUTES } from "./routes";
 
-const { mailFor } = await import("./mailKinds.ts");
+import type { DataPerKind } from "./mailKinds";
+
+const { mailFor } = await import("./mailKinds");
 
 const APP = path.resolve(import.meta.dirname, "..", "app");
 
@@ -16,11 +18,8 @@ const ORIGIN = "http://localhost:3000";
 /** Made up, and spelled so no other part of a mail can hold it by chance. */
 const TOKEN = "example-mailed-link-token";
 
-type OutboxData = FLOutboxHandout["data"];
-type OutboxKind = OutboxData["kind"];
-
-/** The member whose `kind` admits `A`, as `core/mailKinds.ts` reads the union. */
-type Member<D, A> = D extends { kind: infer K } ? (A extends K ? D : never) : never;
+type OutboxKind = keyof DataPerKind;
+type OutboxData = DataPerKind[OutboxKind];
 
 const ANSETZUNG = { date: "2026-10-24", time: "16:00:00", team1: "Ahorn", team2: "Kastanie", spielort: "Sportpark Riedberg" };
 const APPOINTMENT = { date: "2026-10-24", time: "16:00:00", team1: "Ahorn", team2: "Kastanie" };
@@ -30,13 +29,20 @@ const APPOINTMENT = { date: "2026-10-24", time: "16:00:00", team1: "Ahorn", team
  * fails the type check here until it takes a row: the table is held to the contract rather than to how a builder
  * happens to spell its link.
  */
-const FACTS: { [A in OutboxKind]: Member<OutboxData, A> } = {
+const FACTS: DataPerKind = {
   sign_in_code: { kind: "sign_in_code" },
   passkey_added: { kind: "passkey_added", instant: "2026-10-17T10:00:00Z" },
   passkey_erased: { kind: "passkey_erased", instant: "2026-10-17T10:00:00Z" },
   account_erasure: { kind: "account_erasure" },
   ban: { kind: "ban", ban_reason: "Fake", barred_until_saison_id: "2728" },
-  grant: { kind: "grant", change: "granted", stage: "completed", address: null, new_address: null, effective_from: null },
+  grant: {
+    kind: "grant",
+    change: "handover",
+    stage: "completed",
+    address: "nora.neu@beispielschule.example.org",
+    new_address: null,
+    effective_from: null,
+  },
   address_change_link: { kind: "address_change_link", way: "account", holder: null },
   address_change_notice: { kind: "address_change_notice", way: "account", holder: null },
   address_change_effective: { kind: "address_change_effective", instant: "2026-10-17T10:00:00Z" },
@@ -61,59 +67,58 @@ const FACTS: { [A in OutboxKind]: Member<OutboxData, A> } = {
     team_id: "6890a1b2c3d4e5f607250011",
   },
   spiel_einteilung: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, moved_from: null },
-  spiel_moved: { kind: "spiel_moved", appointment: APPOINTMENT, moved_to: null, stays: false, asked_again: false, recipient: "team" },
+  spiel_moved: { kind: "spiel_moved", appointment: APPOINTMENT, moved_to: null, stays: false, recipient: "team" },
   spiel_cancelled: { kind: "spiel_cancelled", appointment: APPOINTMENT, recipient: "team", sonderereignis: "ausgefallen" },
   spiel_einteilung_lifted: { kind: "spiel_einteilung_lifted", appointment: APPOINTMENT },
   spiel_vorschlag_discarded: { kind: "spiel_vorschlag_discarded", appointment: APPOINTMENT },
   aufstellung_reminder: {
     kind: "aufstellung_reminder",
-    appointment: ANSETZUNG,
+    ansetzung: ANSETZUNG,
     due_at: "2026-10-23T14:00:00Z",
     saison_id: "2627",
     team: "Ahorn",
     team_id: "6890a1b2c3d4e5f607250011",
   },
   austritt_notice: { kind: "austritt_notice", saison_id: "2627", team: "Ahorn", spiele: [{ ...APPOINTMENT }] },
-  registrierung_confirmation: { kind: "registrierung_confirmation", saison_id: "2627", team: "Goethe-Gymnasium" },
+  registrierung_confirmation: { kind: "registrierung_confirmation", saison_id: "2627", team: "Goethe-Gymnasium", deadline: "2026-10-17" },
   registrierung_absage: { kind: "registrierung_absage", saison_id: "2627", team: "Goethe-Gymnasium", reason: null },
   invitation: { kind: "invitation", saison_id: "2627", team: "Goethe-Gymnasium" },
   bewerbung_received: {
     kind: "bewerbung_received",
     deadline: "2026-10-17",
     pending: ["stellvertretung"],
-    rollen: ["trainer"],
+    seats: ["trainer"],
     saison_id: "2627",
   },
   bewerbung_confirmation: {
     kind: "bewerbung_confirmation",
     deadline: "2026-10-17",
-    rollen: ["trainer"],
+    seats: ["trainer"],
     saison_id: "2627",
-    schule: "Lessing-Kolleg",
   },
-  bewerbung_reminder: { kind: "bewerbung_reminder", deadline: "2026-10-17", rollen: ["trainer"], saison_id: "2627", schule: "Lessing-Kolleg" },
+  bewerbung_reminder: { kind: "bewerbung_reminder", deadline: "2026-10-17", seats: ["trainer"], saison_id: "2627" },
   bewerbung_zusage: {
     kind: "bewerbung_zusage",
     gruppe: "A",
-    rollen: ["trainer"],
+    seats: ["trainer"],
     saison_id: "2627",
     shorthand: "LES",
     team: "Lessing",
     trikot_farbe: null,
   },
-  bewerbung_absage: { kind: "bewerbung_absage", reason: "Zu spät", rollen: ["trainer"], saison_id: "2627", team: "Lessing" },
+  bewerbung_absage: { kind: "bewerbung_absage", reason: "Zu spät", seats: ["trainer"], saison_id: "2627", team: "Lessing" },
   deletion_notice: { kind: "deletion_notice", saison_id: null },
   bewerbung_objection: {
     kind: "bewerbung_objection",
     deadline: "2026-10-17",
     declined: ["stellvertretung"],
-    rollen: ["trainer"],
+    seats: ["trainer"],
     saison_id: "2627",
   },
   kontakt_confirmation: {
     kind: "kontakt_confirmation",
     deadline: "2026-10-17",
-    rollen: ["ansprechperson"],
+    seats: ["ansprechperson"],
     row: "open",
     saison_id: "2627",
     schule: "Lessing-Kolleg",
@@ -132,7 +137,7 @@ function tokenLinksIn(value: unknown): string[] {
 
 /** Each kind's links carrying its credential, built through the drain's own `mailFor` with a made-up token and secret. */
 function tokenLinksOf(kind: OutboxKind): string[] {
-  const mail = mailFor(kind, FACTS[kind] as never, { token: TOKEN, secret: TOKEN, origin: ORIGIN });
+  const mail = mailFor(kind, FACTS[kind] as never, { token: TOKEN, secret: TOKEN, origin: ORIGIN, to: "kontakt@schule.example.org" });
   if (mail === undefined) throw new Error(`the kind ${kind} has no builder`);
   return tokenLinksIn(mail);
 }
@@ -167,12 +172,14 @@ describe("a mailed link's token", () => {
   });
 
   // A mailed link opens a page by its ROUTES row, whose row decides what robots.txt refuses and what the page names as
-  // its own address; a link to an address no page answers is a dead mail.
+  // its own address; a link to an address no page answers is a dead mail. The page reads its token from the cookie the
+  // proxy sets for the mailed-link table's pages alone, so a page missing from the table reads every link as spent.
   it.each(KINDS)("opens a page of its own ROUTES row, in a %s mail", (kind) => {
     for (const link of tokenLinksOf(kind)) {
       const { pathname } = new URL(link);
       expect(FIXED_ROUTES.has(pathname), `${pathname} is no ROUTES row`).toBe(true);
       expect(PAGES.has(pathname), `no page answers at ${pathname}`).toBe(true);
+      expect(MAILED_LINK_PAGES.includes(pathname), `${pathname} is not in the mailed-link table`).toBe(true);
     }
   });
 
@@ -189,7 +196,7 @@ describe("a mail's subject", () => {
   // A mail program shows and searches a subject as typed, and the journeys find a mail by its subject's start: a
   // no-break space from the catalogue's `boundBy` fails both with every page still reading the same.
   it.each([...KINDS.map((kind) => FACTS[kind]), MOVED_TO])("joins its words with plain spaces, in a $kind mail", (data) => {
-    const mail = mailFor(data.kind, data as never, { token: TOKEN, secret: TOKEN, origin: ORIGIN });
+    const mail = mailFor(data.kind, data as never, { token: TOKEN, secret: TOKEN, origin: ORIGIN, to: "kontakt@schule.example.org" });
     if (mail === undefined) throw new Error(`the kind ${data.kind} has no builder`);
     expect(mail.subjectLine).not.toContain("\u00A0");
   });

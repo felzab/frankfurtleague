@@ -1,20 +1,22 @@
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.schemas import (
-    FLAccountAddressChangeMintResponse,
     FLAccountAddressChangeOpen,
     FLAccountAddressChangePayload,
     FLAccountAddressChangeResponse,
     FLAccountEinwilligungenResponse,
 )
 from app.api.account.services import (
-    account_arms,
-    build_account_pipeline,
+    build_account_pupil_pipeline,
+    build_account_referee_pipeline,
+    build_self_bewerbung_pipeline,
+    build_self_registrierung_pipeline,
+    build_self_seat_pipeline,
     compose_bewerbung_seats_self,
     compose_registrierungen_self,
     compose_schiedsrichter_account,
@@ -22,6 +24,7 @@ from app.api.account.services import (
     compose_spieler_account,
 )
 from app.api.address_change.crud import (
+    Holdings,
     end_the_change_in_session,
     owe_the_notice_in_session,
     read_the_holdings,
@@ -42,38 +45,35 @@ from app.api.address_change.services import (
 from app.api.identity.crud import roles_from
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_schiedsrichter, is_own_spieler, may_grant_on_schiedsrichter
-from app.core.config import API_VERSION
-from app.core.crud import aggregate_many_from_db, refuse
+from app.core.concurrency import concurrently
+from app.core.crud import aggregate_many_from_db, refuse, refuse_faults
 from app.core.dependencies import (
     AddressChangeCollection,
     AddressChangeReadCollection,
     DBClient,
+    GermanDay,
+    GermanyNow,
     GrantsCollection,
     OutboxCollection,
-    SnapshotSession,
-    SpielerReadCollection,
-    get_german_date_str,
-    get_germany_now,
 )
 from app.core.exceptions import DocumentNotFoundError
-from app.core.readonly import ReadCollection
-from app.core.security import PersonIdentifier, get_person_identifier, verify_access_admin
-from app.core.transactions import transaction_session
+from app.core.routing import SAFE_WHEN, DryRun
+from app.core.security import PERSON_TIER, PersonIdentifier
+from app.core.transactions import transact
 from app.shared.folding import sign_in_identifier
 
 # Its one write is the address change, which crosses every record the address holds.
 router = APIRouter(
-    prefix=f"/api/v{API_VERSION}/account",
-    dependencies=[Depends(verify_access_admin), Depends(get_person_identifier)],
+    prefix="/account",
+    dependencies=PERSON_TIER,
 )
 
 
-@router.get("/einwilligungen", response_model=FLAccountEinwilligungenResponse, summary="A signed-in person's own consent records")
+@router.get("/einwilligungen", summary="A signed-in person's own consent records")
 async def get_einwilligungen(
     identifier: PersonIdentifier,
-    spieler_collection: SpielerReadCollection,
-    session: SnapshotSession,
-    today: str = Depends(get_german_date_str),
+    records: SubjectLookup,
+    today: GermanDay,
 ) -> FLAccountEinwilligungenResponse:
     """Every confirmed consent record the signed-in address holds, pending applications and registrations as withdraw-only.
 
@@ -81,15 +81,20 @@ async def get_einwilligungen(
     withdrawal stays open wherever a consent stands.
     """
 
-    # One aggregation, every kind of own record unioned and each joined to what it names, so the page costs one round trip;
-    # in a snapshot, so its arms and their joins are read as of one moment.
-    rows = await aggregate_many_from_db(collection=spieler_collection, pipeline=build_account_pipeline(identifier), session=session)
+    # One read per kind of own record, each joined to what it names and sent at once, so the page waits one round trip.
+    # No snapshot: each press is judged against the `evidence_state` its entry served, so an entry read a moment apart
+    # from the others refuses a stale press rather than writing it.
+    pupils, referees, seat_rows, bewerbung_rows, registrierung_rows = await concurrently(
+        aggregate_many_from_db(collection=records.spieler_collection, pipeline=build_account_pupil_pipeline(identifier)),
+        aggregate_many_from_db(collection=records.schiedsrichter_collection, pipeline=build_account_referee_pipeline(identifier)),
+        aggregate_many_from_db(collection=records.saison_teams_collection, pipeline=build_self_seat_pipeline(identifier)),
+        aggregate_many_from_db(collection=records.bewerbungen_collection, pipeline=build_self_bewerbung_pipeline(identifier)),
+        aggregate_many_from_db(collection=records.registrierungen_collection, pipeline=build_self_registrierung_pipeline(identifier)),
+    )
 
-    arms = account_arms(rows)
-    pupils, referees, seat_rows = arms["spieler"], arms["schiedsrichter"], arms["seats"]
     # From the rows read above, which the subject's own selections choose: a second read would answer the same.
     subject = roles_from(identifier, seat_rows=seat_rows, referee_rows=referees, pupil_rows=pupils)
-    teams = {team["_id"]: team for row in rows for team in row.get("teams", [])}
+    teams = {team["_id"]: team for row in registrierung_rows for team in row["teams"]}
 
     pupil = next((row for row in pupils if is_own_spieler(row)), None)
 
@@ -102,13 +107,13 @@ async def get_einwilligungen(
                 if is_own_schiedsrichter(row, identifier)
             ],
             "seats": compose_seats_self(seat_rows, identifier, seats_with_panel=subject.seats, today=today),
-            "bewerbungen": compose_bewerbung_seats_self(arms["bewerbungen"], identifier, teams=teams),
-            "registrierungen": compose_registrierungen_self(arms["registrierungen"], identifier, teams=teams),
+            "bewerbungen": compose_bewerbung_seats_self(bewerbung_rows, identifier),
+            "registrierungen": compose_registrierungen_self(registrierung_rows, identifier, teams=teams),
         }
     )
 
 
-def _pending_addresses(record: Mapping[str, Any], *, now: datetime) -> FLAccountAddressChangeOpen:
+def _open_change(record: Mapping[str, Any], *, now: datetime) -> FLAccountAddressChangeOpen:
     return FLAccountAddressChangeOpen(
         id=record["_id"],
         # The address the person typed here is theirs to see; one an administrator typed is shown recognisable alone.
@@ -121,65 +126,68 @@ def _pending_addresses(record: Mapping[str, Any], *, now: datetime) -> FLAccount
     )
 
 
-async def _address_change_answer(
-    identifier: str,
-    *,
-    address_changes_collection: ReadCollection,
-    now: datetime,
-    session: AsyncClientSession | None,
-) -> FLAccountAddressChangeResponse:
-    record = await address_changes_collection.find_one(build_address_filter(identifier), session=session)
-
-    return FLAccountAddressChangeResponse(open=None if record is None else _pending_addresses(record, now=now))
-
-
-@router.get("/address_change", response_model=FLAccountAddressChangeResponse, summary="The address change pending on a signed-in person")
+@router.get("/address_change", summary="The address change pending on a signed-in person")
 async def get_address_change(
     identifier: PersonIdentifier,
     address_changes_collection: AddressChangeReadCollection,
-    germany_now: datetime = Depends(get_germany_now),
+    germany_now: GermanyNow,
 ) -> FLAccountAddressChangeResponse:
     """The change pending on the signed-in address, null where none is.
 
     The pending address is served whole only where the person typed it, and masked where an administrator started the change.
     """
 
-    return await _address_change_answer(identifier, address_changes_collection=address_changes_collection, now=germany_now, session=None)
+    record = await address_changes_collection.find_one(build_address_filter(identifier))
+
+    return FLAccountAddressChangeResponse(open=None if record is None else _open_change(record, now=germany_now))
 
 
 @router.post(
     "/address_change",
-    response_model=FLAccountAddressChangeMintResponse,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Start a change of the signed-in person's address",
+    openapi_extra=SAFE_WHEN,
 )
 async def post_address_change(
     identifier: PersonIdentifier,
-    address_change_data: Annotated[FLAccountAddressChangePayload, Body()],
+    address_change_data: FLAccountAddressChangePayload,
     records: SubjectLookup,
     address_changes_collection: AddressChangeCollection,
     grants_collection: GrantsCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
-    germany_now: datetime = Depends(get_germany_now),
-) -> FLAccountAddressChangeMintResponse:
+    germany_now: GermanyNow,
+    dry_run: DryRun = False,
+) -> None:
     """Start a change of the address the person signs in on: the address on file is mailed a link, and its confirmation mails the new one.
 
     Everything the address holds moves once the new address confirms, after a wait where it holds a grant; declining
-    either link ends the change, and a live change of the address is replaced.
+    either link ends the change, and a live change of the address is replaced. A `dry_run` is refused as the start would
+    be, and writes nothing where it would land.
     """
 
     email = address_change_data.email
 
-    async def start_the_change(session: AsyncClientSession) -> FLAccountAddressChangeMintResponse:
-        # First: a press repeated inside the interval asks nothing of the records.
+    async def judge(session: AsyncClientSession) -> Holdings:
+        # Every refusal of the start, in its transaction or the dry run's snapshot alike. First: a press repeated inside
+        # the interval asks nothing of the records.
         live = await address_changes_collection.find_one(build_address_filter(identifier), {"valid_until": 1}, session=session)
-        restart = find_restart_refusal(live_valid_until=None if live is None else live["valid_until"], now=germany_now)
-        if restart is not None:
-            raise restart
+        refuse(find_restart_refusal(live_valid_until=None if live is None else live["valid_until"], now=germany_now))
         holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)
         refuse(find_nothing_refusal(empty=holdings.empty))
         # What the new address holds, another pupil or a grant, is never judged, so the start answers alike whatever it holds.
-        refuse(find_unchanged_refusal(address=identifier, folded=sign_in_identifier(email)))
+        refuse_faults(find_unchanged_refusal(address=identifier, folded=sign_in_identifier(email)))
+        return holdings
+
+    if dry_run:
+        # Opened here as `get_snapshot_session` opens one, not declared: the person's tier opens no snapshot, and the dry
+        # run alone reads outside a transaction.
+        async with db.start_session(snapshot=True) as session:
+            await judge(session)
+        return
+
+    async def start_the_change(session: AsyncClientSession) -> None:
+        holdings = await judge(session)
 
         record = compose_record(address=identifier, email=email, way="account", now=germany_now)
         # Replaces the address's live change, an administrator's too: a sign-in at the address on file proves the mailbox
@@ -204,15 +212,12 @@ async def post_address_change(
             session=session,
         )
 
-        return FLAccountAddressChangeMintResponse(id=address_change_id, valid_until=record["valid_until"], email=email)
-
-    async with transaction_session(db) as session:
-        return await session.with_transaction(start_the_change)
+    await transact(db, start_the_change)
 
 
 @router.delete(
     "/address_change",
-    response_model=FLAccountAddressChangeResponse,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Stop the address change pending on the signed-in person",
 )
 async def delete_address_change(
@@ -221,12 +226,12 @@ async def delete_address_change(
     grants_collection: GrantsCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
-    germany_now: datetime = Depends(get_germany_now),
-) -> FLAccountAddressChangeResponse:
+    germany_now: GermanyNow,
+) -> None:
     """Stop the change pending on the signed-in address at any step, its new address going; a holder's change in its wait tells every holder."""
 
     # Asks no fresh confirmation: a stop hands nothing over.
-    async def stop_the_change(session: AsyncClientSession) -> FLAccountAddressChangeResponse:
+    async def stop_the_change(session: AsyncClientSession) -> None:
         live = await address_changes_collection.find_one(build_address_filter(identifier), {"_id": 1}, session=session)
         if live is None:
             raise DocumentNotFoundError()
@@ -246,12 +251,4 @@ async def delete_address_change(
             session=session,
         )
 
-        return await _address_change_answer(
-            identifier,
-            address_changes_collection=address_changes_collection,
-            now=germany_now,
-            session=session,
-        )
-
-    async with transaction_session(db) as session:
-        return await session.with_transaction(stop_the_change)
+    await transact(db, stop_the_change)

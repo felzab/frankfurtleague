@@ -1,6 +1,7 @@
+import { describe, expect, it } from "vitest";
+
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
-import { describe, expect, it } from "vitest";
 
 import type { FLSpielberichtSchiedsrichterResponse } from "@/core/generated/client/types";
 import type { Option } from "@/kit/OptionList";
@@ -51,7 +52,7 @@ const READ: FLSpielberichtSchiedsrichterResponse = {
 // which withhold 2027. Any other read, another fixture's report among them, fails the case.
 serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
-  if (path === `/spielberichte/${SPIEL_ID}/bericht`) return READ;
+  if (path === `/spielberichte/spiele/${SPIEL_ID}`) return READ;
   if (path === "/saisons/frame") return { active_saison_id: null, saisons: [] };
   return undefined;
 });
@@ -64,11 +65,11 @@ async function offered() {
   const page = (await SpielberichtPage({ params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }) } as Parameters<
     typeof SpielberichtPage
   >[0])) as ReactElement<{
-    squads: Record<"team1" | "team2", Option[]>;
+    kader: Record<"team1" | "team2", Option[]>;
   }>;
-  const { squads } = page.props;
+  const { kader } = page.props;
   const of = (options: readonly Option[]) => options.map(({ id, isDisabled }) => ({ id, disabled: isDisabled === true }));
-  return { team1: of(squads.team1), team2: of(squads.team2) };
+  return { team1: of(kader.team1), team2: of(kader.team2) };
 }
 
 /* A side fielding another club since the report was written has emptied the rows naming the departed club's pupils, so

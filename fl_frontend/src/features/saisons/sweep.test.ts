@@ -1,117 +1,129 @@
-import { refusal, serveBackend } from "@/test-support/backend.ts";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { APIBadStatusError } from "@/core/errors.ts";
+import { APIBadStatusError } from "@/core/errors";
+import { networkFailure, refusal, serveBackend } from "@/test-support/backend";
+import { captureLog } from "@/test-support/stdoutCapture";
 
-const RUN = "/identity/erasure/sweep";
+import type { FLBewerbungSweepResponse, FLRegistrierungSweepResponse, FLSaisonRetentionResponse } from "@/core/generated/client/types";
 
-/** Each deletion call's answer, handed the place the call carried, null on a pass's first. */
-let runAnswer: (after: string | null) => unknown = () => ran(0, 0);
+/** One season half's answer, the rows it passed over counted. */
+const bewerbungPass = (failed = 0): FLBewerbungSweepResponse => ({ failed });
+const registrierungPass = (failed = 0): FLRegistrierungSweepResponse => ({ failed });
+const saisonPass = (failed = 0): FLSaisonRetentionResponse => ({ failed });
 
-/** One call of the pupils' deletion: whom it erased, who is still due after it, and where the pass goes on. */
-const ran = (spieler: number, remaining: number, after: string | null = null) => ({
-  completed_saison_id: "2526",
-  spieler,
-  saison_spieler: spieler,
-  registrierungen: 0,
-  skipped: 0,
-  failed: 0,
-  remaining,
-  after,
+/** The season listing, which the contract reads with a GET; every other call of the pass is a POST. */
+const LISTING = "GET /saisons/sweep";
+
+/** Each request's answer, by its method and path; a request no entry names fails the case. */
+let answers: Map<string, () => unknown>;
+
+/**
+ * Every season answered, each half's passed-over rows as `passedOver` names them, and each request `fails` names failed
+ * on the network.
+ */
+function seasons(saisonIds: string[], { passedOver = {}, fails = [] }: { passedOver?: Record<string, number>; fails?: string[] } = {}): void {
+  answers = new Map<string, () => unknown>([
+    [LISTING, () => ({ saison_ids: saisonIds })],
+    ...saisonIds.flatMap((saisonId): [string, () => unknown][] => [
+      [`POST /bewerbungen/saisons/${saisonId}/sweep`, () => bewerbungPass(passedOver[`/bewerbungen/saisons/${saisonId}/sweep`])],
+      [`POST /registrierungen/saisons/${saisonId}/sweep`, () => registrierungPass(passedOver[`/registrierungen/saisons/${saisonId}/sweep`])],
+      [`POST /saisons/${saisonId}/sweep`, () => saisonPass(passedOver[`/saisons/${saisonId}/sweep`])],
+    ]),
+  ]);
+  for (const failing of fails) answers.set(failing, networkFailure);
+}
+
+const backend = serveBackend(({ method, path }) => answers.get(`${method} ${path}`)?.());
+/** Every line the real logger writes, read off standard output. */
+const log = captureLog();
+
+const { runSaisonSweep } = await import("./sweep");
+
+/** Every request in the order sent. */
+const order = (): string[] => backend.sent.map(({ method, path }) => `${method} ${path}`);
+
+/** The trace a request was sent under, off the `traceparent` the backend read: `00-<trace>-<span>-<flags>`. */
+const traceOf = (call: string): string | undefined =>
+  backend.sent
+    .find(({ method, path }) => `${method} ${path}` === call)
+    ?.headers.get("traceparent")
+    ?.split("-")[1];
+
+beforeEach(() => {
+  seasons([]);
 });
 
-// The deletion's call and nothing else: any other request fails the case.
-const backend = serveBackend(({ method, path, search }) => (method === "POST" && path === RUN ? runAnswer(search.get("after")) : undefined));
-
-const { runErasureSweep } = await import("./sweep.ts");
-
-/** The query each deletion call carried, in the order sent. */
-const carried = (): Record<string, string>[] => backend.sent.map(({ search }) => Object.fromEntries(search));
-
-/** Places in the `_id` order, as the mirror demands them. */
-const ORT = `${"e".repeat(23)}5`;
-
-/** Answers each call with the next of `answers`, the last one standing for every call after it. */
-const inTurn = <T>(answers: T[]) => {
-  let turn = 0;
-  return (): T => answers[Math.min(turn++, answers.length - 1)] as T;
-};
-
-describe("one pass of the pupils' deletion", () => {
-  /* The pass is the caller's to hold: each call carries the place the call before it answered, and the first answer
-     naming none ends it, whatever `remaining` still counts. */
-  it("hands each call the place the last answer named, and calls no further once one names none", async () => {
-    // The list closes on an answer naming no place, so a loop that ignores the end fails on its count rather than hanging.
-    runAnswer = inTurn([ran(3, 2, ORT), ran(2, 1), ran(4, 4)]);
-
-    await runErasureSweep();
-
-    // A first call carrying no `after` at all, never a null one: present, the server reads it as an id.
-    expect(carried()).toStrictEqual([{}, { after: ORT }]);
-  });
-
-  /** Answers a call carrying no place with the failing front, and the call carrying `ORT` with the due pupil behind it. */
-  const frontThen = <T>(front: T, dahinter: T, end: T) => {
-    let withoutSpielort = 0;
-    // Bounded: a loop dropping the place ends on its fourth call rather than hanging.
-    return (after: string | null): T => (after === ORT ? dahinter : ++withoutSpielort <= 3 ? front : end);
-  };
-
-  /* A share's worth of failing pupils fills the front, so the call reaching them deletes nobody while a due pupil stands
-     behind them: a pass ending on that call, or reading the front again, never reaches that pupil. */
-  it("goes on past a call that deleted nobody to the due pupils behind it, answering the pupils it failed as left", async () => {
-    runAnswer = frontThen({ ...ran(0, 11, ORT), failed: 10 }, ran(1, 10), ran(0, 11));
-
-    expect(await runErasureSweep()).toStrictEqual({
-      count: {
-        completed_saison_id: "2526",
-        spieler: 1,
-        saison_spieler: 1,
-        registrierungen: 0,
-        skipped: 0,
-        failed: 10,
-        remaining: 10,
+describe("one pass of the seasons' job", () => {
+  /* What the heartbeat names: the rows a pass left owed, which only a sum over every season and every half tells
+     apart from a healthy pass. A season whose retention half went unasked would count none of its rows. */
+  it("leaves every row the halves passed over, each half counted", async () => {
+    seasons(["2526", "2627"], {
+      passedOver: {
+        "/bewerbungen/saisons/2526/sweep": 1,
+        "/bewerbungen/saisons/2627/sweep": 6,
+        "/registrierungen/saisons/2627/sweep": 8,
+        "/saisons/2526/sweep": 3,
+        "/saisons/2627/sweep": 1,
       },
-      open: 10,
+    });
+
+    expect(await runSaisonSweep()).toStrictEqual({
+      count: { bewerbung_failed: 7, registrierung_failed: 8, saison_failed: 4 },
+      open: 19,
+      error: undefined,
     });
   });
+});
 
-  /* A pass cut short knows no remainder, so its failures alone are what it left, and the call's failure goes with the
-     counts of what the calls before it erased. */
-  it("answers a pass cut short with what it erased, the pupils it failed and the call's failure", async () => {
-    runAnswer = (after) => (after === null ? { ...ran(3, 5, ORT), failed: 2 } : refusal(undefined, { status: 503 }));
+describe("a half that fails", () => {
+  /* The pass's one end where nothing can be swept: the scheduler files it under the job's name. */
+  it("rejects where the season list cannot be read", async () => {
+    answers.set(LISTING, () => refusal(undefined, { status: 503 }));
 
-    const { error, ...run } = (await runErasureSweep()) as { error?: unknown };
+    const error: unknown = await runSaisonSweep().catch((rejection: unknown) => rejection);
 
-    expect(run).toStrictEqual({
-      count: { completed_saison_id: "2526", spieler: 3, saison_spieler: 3, registrierungen: 0, skipped: 0, failed: 2 },
-      open: 2,
-    });
-    expect(error, "the pass dropped the call's failure").toBeInstanceOf(APIBadStatusError);
+    expect(error, "the pass dropped the listing's failure").toBeInstanceOf(APIBadStatusError);
     expect((error as APIBadStatusError).statusCode).toBe(503);
+    expect(order()).toStrictEqual([LISTING]);
   });
 
-  /* A place not past the one sent holds the pass, and every tick behind it, for ever. Each answer list ends on its third
-     answer, so a loop lacking the guard fails on its calls rather than hanging. */
-  for (const [how, spielort] of [
-    ["the same place", ORT],
-    ["a place before it", `${"e".repeat(23)}4`],
-  ] as const) {
-    it(`stops where a call answers ${how}, the deletions counted and the pass failing`, async () => {
-      runAnswer = inTurn([ran(3, 5, ORT), ran(1, 4, spielort), ran(0, 0)]);
+  /* Each half apart: a throw in the application's clocks skips no registration, whose rows hold a minor's name,
+     address and birthdate. The line's `trace_id` is what joins a half's failure line to the backend's own for that
+     request. */
+  it("runs every other half, files a line naming the half and the season, and then fails", async () => {
+    seasons(["2526", "2627"], { fails: ["POST /bewerbungen/saisons/2526/sweep", "POST /registrierungen/saisons/2627/sweep"] });
 
-      const run = await runErasureSweep();
+    expect((await runSaisonSweep()).error).toBeInstanceOf(AggregateError);
 
-      expect(carried()).toStrictEqual([{}, { after: ORT }]);
-      expect(run.count).toStrictEqual({
-        completed_saison_id: "2526",
-        spieler: 4,
-        saison_spieler: 4,
-        registrierungen: 0,
-        skipped: 0,
-        failed: 0,
-      });
-      expect(String("error" in run ? run.error : undefined)).toContain("The deletion answered a place not past the one it was sent.");
-    });
-  }
+    expect(order()).toStrictEqual([
+      LISTING,
+      "POST /bewerbungen/saisons/2526/sweep",
+      "POST /registrierungen/saisons/2526/sweep",
+      "POST /saisons/2526/sweep",
+      "POST /bewerbungen/saisons/2627/sweep",
+      "POST /registrierungen/saisons/2627/sweep",
+      "POST /saisons/2627/sweep",
+    ]);
+    const failures = log
+      .lines()
+      .filter(({ level }) => level === "ERROR")
+      .map(({ message, fields: { name, saison_id }, traceId }) => ({ message, name, trace_id: traceId, saison_id }));
+    expect(failures).toStrictEqual([
+      {
+        message: "bewerbung.sweep_failed",
+        name: "APINetworkError",
+        trace_id: traceOf("POST /bewerbungen/saisons/2526/sweep"),
+        saison_id: "2526",
+      },
+      {
+        message: "registrierung.sweep_failed",
+        name: "APINetworkError",
+        trace_id: traceOf("POST /registrierungen/saisons/2627/sweep"),
+        saison_id: "2627",
+      },
+    ]);
+    // Each request mints a trace of its own outside a request's scope, so the two lines carry two traces, neither the
+    // `SYSTEM` a line falls back to.
+    expect(new Set(failures.map(({ trace_id }) => trace_id)).size).toBe(2);
+  });
 });

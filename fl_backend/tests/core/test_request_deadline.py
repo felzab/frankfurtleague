@@ -1,68 +1,173 @@
 import asyncio
 import enum
 import functools
+import json
 import logging
 import re
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, Final, NamedTuple
 
 import pytest
 from bson import ObjectId
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import ExecutionTimeout
 
 from app.core import middlewares
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.config import API_VERSION
 from app.core.crud import post_one_to_db
-from app.core.db import CLOSE_TIMEOUT_S, collection_dependency
+from app.core.db import CLOSE_TIMEOUT_S, collection_dependency, new_client
 from app.core.logging import fl_logger
-from app.core.middlewares import REQUEST_DEADLINE_S
+from app.core.middlewares import PASS, PASS_DEADLINE_S, REQUEST_DEADLINE_S, TraceContextMiddleware
 from app.core.transactions import ABORT_GRACE_S, transaction_session
 from app.main import create_app, create_shell
 from app.shared.tokens import hash_token
 from tests.boot import image_command
 from tests.config import ADMIN_KEY, TEST_BASE_URL, build_test_config, grants_for_the_suite
-from tests.database import a_clean_database, on_the_seed_loop
+from tests.core.app_source import application
+from tests.database import LONGEST_WAIT_S, a_clean_database, held_corpus
 from tests.documents import kontaktperson_document, rules_document, saison_document, saison_team_document
 from tests.session_headers import StampedHeaders
 from tests.worker import worker_database
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
-FETCH_CEILING = re.compile(r"const FETCH_TIMEOUT_MS = (\d+);")
-FRONTEND_API = BACKEND_ROOT.parent / "fl_frontend" / "src" / "core" / "api.ts"
+# The frontend's bound on each call to this API, which the frontend's suite holds `FETCH_TIMEOUT_MS` to.
+FETCH_TIMEOUT_MS: Final[int] = json.loads((BACKEND_ROOT / "tests" / "shared" / "drain_bounds.json").read_bytes())["fetch_timeout_ms"]
+
+# The frontend's bound on each call to an operation marked `x-pass`, which the frontend's suite holds its own to.
+PASS_FETCH_TIMEOUT_MS: Final[int] = json.loads((BACKEND_ROOT / "tests" / "shared" / "pass_bounds.json").read_bytes())["pass_fetch_timeout_ms"]
 
 # Far under the stall's 60 s, what the case below would wait with no deadline, so an answer in time can
 # only be the deadline's doing.
-ANSWERED_WITHIN_S = REQUEST_DEADLINE_S + 10
+ANSWERED_WITHIN_S = LONGEST_WAIT_S
 
 ADMIN_HEADERS = StampedHeaders("admin@frankfurtleague.de", ADMIN_KEY)
 
 DATABASE_NAME = worker_database("fl_request_deadline_test")
+# The cuts' own, held for the module that reads what they answered while its other cases clear `DATABASE_NAME`.
+CUTS_DATABASE_NAME = worker_database("fl_request_deadline_cuts_test")
 
 
 class TestTheDeadlinesTheApplicationSets:
-    def test_it_is_positive_and_ends_before_the_page_stops_waiting(self):
+    @pytest.mark.parametrize(
+        ("deadline_s", "fetch_timeout_ms"),
+        [(REQUEST_DEADLINE_S, FETCH_TIMEOUT_MS), (PASS_DEADLINE_S, PASS_FETCH_TIMEOUT_MS)],
+        ids=["a request", "a pass"],
+    )
+    def test_it_is_positive_and_ends_before_the_caller_stops_waiting(self, deadline_s: float, fetch_timeout_ms: int):
         """The aborts' grace inside the margin the deadline leaves, since a request cut at its deadline answers only after its aborts.
 
         Those run one grace between them, as `app/core/middlewares.py :: RequestDeadline` counts it.
         """
 
-        ceiling = FETCH_CEILING.search(FRONTEND_API.read_text(encoding="utf-8"))
-        assert ceiling is not None, f"{FRONTEND_API} no longer declares `FETCH_TIMEOUT_MS` where `FETCH_CEILING` looks"
-
         # Positive, because pymongo reads a zero deadline as none at all.
-        assert 0 < REQUEST_DEADLINE_S < int(ceiling[1]) / 1000
-        assert 0 < ABORT_GRACE_S < int(ceiling[1]) / 1000 - REQUEST_DEADLINE_S
+        assert 0 < deadline_s < fetch_timeout_ms / 1000
+        assert 0 < ABORT_GRACE_S < fetch_timeout_ms / 1000 - deadline_s
+
+
+# Every hourly pass, by the operation the frontend's scheduler sends: each takes its rows one at a time for as long as
+# a pass's deadline allows.
+PASSES = {
+    ("POST", "/api/address_change/sweep"),
+    ("POST", "/api/bewerbungen/saisons/{saison_id}/sweep"),
+    ("POST", "/api/identity/erasure/sweep"),
+    ("POST", "/api/registrierungen/saisons/{saison_id}/sweep"),
+    ("POST", "/api/saisons/{saison_id}/sweep"),
+    ("POST", "/api/schiedsrichter/sweep"),
+    ("POST", "/api/spielbestaetigungen/saisons/{saison_id}/sweep"),
+}
+(PASS_KEY,) = PASS
+
+
+def _deadline_of(method: str, path: str) -> float:
+    """The deadline the application's own middleware sets a request to `path`, its stack built as the first request builds it."""
+
+    stack = application().build_middleware_stack()
+    assert isinstance(stack, TraceContextMiddleware)
+
+    return stack.deadline_s({"type": "http", "method": method, "path": path})
+
+
+class TestEachPassTakesItsOwnDeadline:
+    def test_the_contract_marks_the_passes_alone(self):
+        """A pass left unmarked is cut at the visitor's deadline, and the frontend aborts it at the visitor's bound."""
+
+        marked = {
+            (method.upper(), path)
+            for path, operations in application().openapi()["paths"].items()
+            for method, operation in operations.items()
+            if operation.get(PASS_KEY) is True
+        }
+
+        assert marked == PASSES
+
+    def test_every_marked_operation_is_a_system_tier_post(self):
+        """A visitor's or an administrator's call holding a worker a minute would answer a page nobody waits for."""
+
+        marked = [
+            (method, path, operation.get("security"))
+            for path, operations in application().openapi()["paths"].items()
+            for method, operation in operations.items()
+            if operation.get(PASS_KEY) is True
+        ]
+
+        assert marked, "no operation carries the mark, so this check judges nothing"
+        assert [entry for entry in marked if entry[0] != "post" or entry[2] != [{"SystemKey": []}]] == []
+
+    # One pass per path shape the middleware matches, a fixed path and one naming a season: the contract case above
+    # already turns red for any pass that loses its mark, which is what a case per pass would catch.
+    @pytest.mark.parametrize(
+        ("method", "path"),
+        sorted({min(p for p in PASSES if "{" not in p[1]), min(p for p in PASSES if "{" in p[1])}),
+        ids=lambda part: part,
+    )
+    def test_a_pass_runs_under_the_pass_s_deadline(self, method: str, path: str):
+        # A season's id where the operation takes one, as the scheduler sends it: a request names a season, never the template.
+        assert _deadline_of(method, path.format(saison_id="2026")) == PASS_DEADLINE_S
+
+    @pytest.mark.parametrize(
+        ("method", "path"),
+        [
+            # The drain's claim, whose lease is counted off the frontend's bound for every other call.
+            ("POST", "/api/outbox/handout"),
+            # The sign-in's read, which a visitor's page waits on.
+            ("POST", "/api/identity/sign_in"),
+            # The season listing the passes read first, a system read and no pass.
+            ("GET", "/api/saisons/sweep"),
+        ],
+    )
+    def test_any_other_system_call_keeps_the_request_s_deadline(self, method: str, path: str):
+        assert _deadline_of(method, path) == REQUEST_DEADLINE_S
+
+    async def test_the_deadline_chosen_is_the_one_the_request_runs_under(self):
+        """The choice reaching the request: the deadline the handler reads, and so the one `pymongo.timeout` holds it to."""
+
+        served = create_shell()
+
+        async def left() -> float:
+            deadline = middlewares.request_deadline_var.get()
+            assert deadline is not None
+            return deadline.at - time.monotonic()
+
+        served.add_api_route("/pass", left, methods=["POST"], openapi_extra=PASS)
+        served.add_api_route("/other", left, methods=["POST"])
+
+        transport = ASGITransport(app=served)
+        async with AsyncClient(transport=transport, base_url=TEST_BASE_URL) as http:
+            on_the_pass = (await http.post("/pass")).json()
+            on_the_other = (await http.post("/other")).json()
+
+        # Each within a second of its deadline: what the request spent before the handler read it.
+        assert PASS_DEADLINE_S - 1 < on_the_pass <= PASS_DEADLINE_S
+        assert REQUEST_DEADLINE_S - 1 < on_the_other <= REQUEST_DEADLINE_S
 
 
 COMPOSE_FILE = BACKEND_ROOT.parent / "docker-compose.yml"
@@ -99,13 +204,15 @@ def _backend_stop_grace() -> int:
     return int(grace[0])
 
 
+# Reads the compose file and the Dockerfile as text, where a test keeps to its own surface: the budgets
+# live in three files of three parts, so wherever this check stood it would read two of them as text.
 class TestAStoppedContainerOutlastsEveryRequest:
     """Four budgets nested, each inside the next, or the outer one cuts what the inner one allows."""
 
     def test_uvicorn_waits_out_a_request_s_whole_bound(self):
-        """A request cut at its deadline: the deadline, then the one grace its aborts share."""
+        """A request cut at its deadline, a pass's the longest: the deadline, then the one grace its aborts share."""
 
-        assert _uvicorn_s_graceful_wait() >= REQUEST_DEADLINE_S + ABORT_GRACE_S
+        assert _uvicorn_s_graceful_wait() >= max(REQUEST_DEADLINE_S, PASS_DEADLINE_S) + ABORT_GRACE_S
 
     def test_the_engine_kills_only_after_uvicorn_s_wait_and_the_client_s_close(self):
         """The lifespan closes the client once uvicorn's wait ends, and the process exits in what the close leaves: hence strictly."""
@@ -160,7 +267,7 @@ class _Transacted(NamedTuple):
 async def _transactions_held(url: str, session_ids: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     """Through a client of its own: the route's would hand this read the session it asks about, then listed as this read rather than idle."""
 
-    async with AsyncMongoClient(url) as probe:
+    async with new_client(url) as probe:
         listed = await probe.admin.aggregate(
             [
                 {"$currentOp": {"allUsers": True, "idleSessions": True}},
@@ -199,8 +306,8 @@ async def _transacted(url: str, cut: _Cut) -> _Transacted:
     On a client of its own, whose sessions no other cut's transaction can be handed once this one ends.
     """
 
-    async with AsyncMongoClient(url) as client:
-        written = client[DATABASE_NAME][Collection.ACTION_LOG]
+    async with new_client(url) as client:
+        written = client[CUTS_DATABASE_NAME][Collection.ACTION_LOG]
         mark = {"cut": cut.value}
 
         sessions: list[Mapping[str, Any]] = []
@@ -221,10 +328,13 @@ async def _transacted(url: str, cut: _Cut) -> _Transacted:
             async with transaction_session(client) as session:
                 await session.with_transaction(write_then_wait)
 
-        _TRANSACTION.set(transacting)
-        transport = ASGITransport(app=_served(), raise_app_exceptions=False)
-        async with AsyncClient(transport=transport, base_url=TEST_BASE_URL) as http:
-            response = await http.post("/transacting")
+        token = _TRANSACTION.set(transacting)
+        try:
+            transport = ASGITransport(app=_served(), raise_app_exceptions=False)
+            async with AsyncClient(transport=transport, base_url=TEST_BASE_URL) as http:
+                response = await http.post("/transacting")
+        finally:
+            _TRANSACTION.reset(token)
 
         held = await _transactions_held(url, sessions)
         error_code = None if response.status_code == 200 else response.json()["error_code"]
@@ -232,17 +342,18 @@ async def _transacted(url: str, cut: _Cut) -> _Transacted:
 
 
 @pytest.fixture(scope="module")
-def cut_transactions(mongo_replica_set_url: str) -> Mapping[_Cut, _Transacted]:
+async def cut_transactions(mongo_replica_set_url: str) -> AsyncIterator[Mapping[_Cut, _Transacted]]:
     """Every cut at once, each in a request of its own: each waits out the whole deadline, and together they wait it once."""
 
-    async def body() -> dict[_Cut, _Transacted]:
-        async with a_clean_database(mongo_replica_set_url, DATABASE_NAME, constraints=False):
-            cuts = list(_Cut)
-            transacted = await asyncio.gather(*(_transacted(mongo_replica_set_url, cut) for cut in cuts))
+    async def cut_each(_: AsyncDatabase) -> dict[_Cut, _Transacted]:
+        # A group rather than a gather, which leaves the other cuts running once one raises.
+        async with asyncio.TaskGroup() as group:
+            running = {cut: group.create_task(_transacted(mongo_replica_set_url, cut)) for cut in _Cut}
 
-            return dict(zip(cuts, transacted, strict=True))
+        return {cut: task.result() for cut, task in running.items()}
 
-    return on_the_seed_loop(body())
+    async with held_corpus(mongo_replica_set_url, CUTS_DATABASE_NAME, cut_each, constraints=False) as transacted:
+        yield transacted
 
 
 @pytest.mark.db
@@ -288,7 +399,7 @@ def _seeded_link(team_id: ObjectId) -> dict[str, Any]:
 
 
 def _junction_row(team_id: ObjectId) -> dict[str, Any]:
-    trainer = kontaktperson_document(TEAM_NAMES[team_id], confirmed_at="2026-03-20", last_name="Mustermann", phone="+49 69 1234567")
+    trainer = kontaktperson_document(TEAM_NAMES[team_id], confirmed_at="2026-03-20", last_name="Mustermann", phone="+49 69 90009123")
 
     return saison_team_document(
         SAISON_ID,
@@ -336,102 +447,82 @@ class _CommitOfUnknownOutcomeForOneTeam:
         return await self._collection.insert_one(document, **rest)
 
 
-Pressed = tuple[int, float, tuple[int, int, int], dict[ObjectId, list[ObjectId]], dict[ObjectId, ObjectId]]
+Pressed = tuple[int, float, tuple[int, int], dict[ObjectId, list[ObjectId]], dict[ObjectId, ObjectId]]
 
 
-DISPATCH_PATH = f"/api/v{API_VERSION}/saisons/{SAISON_ID}/invitations/dispatch"
+MAIL_PATH = f"/api/saisons/{SAISON_ID}/invitations/mail"
 
 
-@pytest.fixture(scope="module")
-def pressing_app() -> FastAPI:
-    """One app for every press.
+async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> Pressed:
+    """One press over ASGI on an app of its own, the route handed `stand_in` for its `invitations` collection.
 
-    The first request into a router branch builds it, and an app per press would pay that build inside every case. The
-    case that reaches the branch first pays it once, inside its deadline.
-    """
-
-    return create_app(build_test_config().model_copy(update={"db_base_name": DATABASE_NAME}))
-
-
-def _pressed(served: FastAPI, url: str, stand_in: Callable[[AsyncCollection], Any]) -> Pressed:
-    """One press over ASGI, the route handed `stand_in` for its `invitations` collection.
-
-    Answers the status, the time, the press's three counts, each team's live links and its seeded link.
+    Answers the status, the time, the press's two counts, each team's live links and its seeded link.
     """
 
     seeded = {team_id: _seeded_link(team_id) for team_id in TEAM_NAMES}
 
-    async def body() -> Pressed:
-        async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
-            await database[Collection.SAISONS].insert_one(
-                saison_document(
-                    SAISON_ID,
-                    "active",
-                    rules=rules_document(number_of_gruppen=2, max_kader_size=50, allowed_stufen=["E1"]),
-                    registrierung={"open": True, "end": "2026-04-30"},
-                )
+    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+        await database[Collection.SAISONS].insert_one(
+            saison_document(
+                SAISON_ID,
+                "active",
+                rules=rules_document(number_of_gruppen=2, max_kader_size=50, allowed_stufen=["E1"]),
+                registrierung={"open": True, "end": "2026-04-30"},
             )
-            await database[Collection.SAISON_TEAMS].insert_many([_junction_row(team_id) for team_id in TEAM_NAMES])
-            await database[Collection.GRANTS].insert_many(grants_for_the_suite())
-            await database[Collection.INVITATIONS].insert_many(list(seeded.values()))
+        )
+        await database[Collection.SAISON_TEAMS].insert_many([_junction_row(team_id) for team_id in TEAM_NAMES])
+        await database[Collection.GRANTS].insert_many(grants_for_the_suite())
+        await database[Collection.INVITATIONS].insert_many(list(seeded.values()))
 
-            # The tier's shared client: closing it belongs to `tests/database.py :: _release`.
-            served.state.db_client = client
-            invitations = collection_dependency(Collection.INVITATIONS)
-            served.dependency_overrides[invitations] = lambda: stand_in(database[Collection.INVITATIONS])
+        served = create_app(build_test_config().model_copy(update={"db_base_name": DATABASE_NAME}))
+        # The tier's shared client: closing it belongs to `tests/database.py :: close_the_shared_clients`.
+        served.state.db_client = client
+        served.dependency_overrides[collection_dependency(Collection.INVITATIONS)] = lambda: stand_in(database[Collection.INVITATIONS])
 
-            try:
-                transport = ASGITransport(app=served, raise_app_exceptions=False)
-                async with AsyncClient(transport=transport, base_url=TEST_BASE_URL) as http:
-                    started = time.monotonic()
-                    response = await http.post(DISPATCH_PATH, headers=ADMIN_HEADERS)
-                    elapsed = time.monotonic() - started
-            finally:
-                # The app outlives the case, so the stand-in goes with it.
-                del served.dependency_overrides[invitations]
+        transport = ASGITransport(app=served, raise_app_exceptions=False)
+        async with AsyncClient(transport=transport, base_url=TEST_BASE_URL) as http:
+            started = time.monotonic()
+            response = await http.post(MAIL_PATH, headers=ADMIN_HEADERS)
+            elapsed = time.monotonic() - started
 
-            answer = response.json()
-            live = {
-                team_id: [row["_id"] async for row in database[Collection.INVITATIONS].find({"team_id": team_id, "revoked_at": None})]
-                for team_id in TEAM_NAMES
-            }
+        answer = response.json()
+        live = {
+            team_id: [row["_id"] async for row in database[Collection.INVITATIONS].find({"team_id": team_id, "revoked_at": None})]
+            for team_id in TEAM_NAMES
+        }
 
-            return (
-                response.status_code,
-                elapsed,
-                (answer["mailed"], answer["skipped"], answer["failed"]),
-                live,
-                {team_id: row["_id"] for team_id, row in seeded.items()},
-            )
-
-    return on_the_seed_loop(body())
+        return (
+            response.status_code,
+            elapsed,
+            (answer["mailed"], answer["failed"]),
+            live,
+            {team_id: row["_id"] for team_id, row in seeded.items()},
+        )
 
 
 @pytest.mark.db
 class TestTheSendPastItsDeadline:
-    def test_no_team_is_revoked_after_the_page_has_stopped_waiting(self, pressing_app: FastAPI, mongo_replica_set_url: str):
+    async def test_no_team_is_revoked_after_the_page_has_stopped_waiting(self, mongo_replica_set_url: str):
         """The press whose database stops answering mid-loop: a link revoked after the deadline is one whose replacement nobody receives."""
 
-        status, elapsed, counts, live, seeded = _pressed(pressing_app, mongo_replica_set_url, _StallsOneTeam)
+        status, elapsed, counts, live, seeded = await _pressed(mongo_replica_set_url, _StallsOneTeam)
 
         assert status == 200
         assert elapsed < ANSWERED_WITHIN_S
-        assert counts == (1, 0, 2)
+        assert counts == (1, 2)
         # The control: the team before the stall WAS reached, so the two below are the deadline's doing.
         assert len(live[BEFORE_THE_STALL]) == 1 and live[BEFORE_THE_STALL] != [seeded[BEFORE_THE_STALL]]
         assert live[STALLED] == [seeded[STALLED]]
         assert live[AFTER_THE_DEADLINE] == [seeded[AFTER_THE_DEADLINE]]
 
-    def test_a_commit_of_unknown_outcome_is_logged_as_unknown(
-        self, pressing_app: FastAPI, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture
-    ):
+    async def test_a_commit_of_unknown_outcome_is_logged_as_unknown(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
         """Never as failed: that line tells the operator the earlier link still opens, where the commit may have revoked it."""
 
         with caplog.at_level(logging.ERROR, logger=fl_logger.name):
-            status, _, counts, _, _ = _pressed(pressing_app, mongo_replica_set_url, _CommitOfUnknownOutcomeForOneTeam)
+            status, _, counts, _, _ = await _pressed(mongo_replica_set_url, _CommitOfUnknownOutcomeForOneTeam)
 
         assert status == 200
-        assert counts == (2, 0, 1)
+        assert counts == (2, 1)
         assert [getattr(record, "error_code", None) for record in caplog.records if record.message == "saisons.invitation_unminted"] == [
             Code.UNKNOWN_OUTCOME
         ]

@@ -25,19 +25,20 @@ from bson import ObjectId
 from app.api.address_change.services import compose_record
 from app.api.bewerbungen.services import compose_confirmations, compose_einwilligung, confirmation_deadline_from
 from app.api.invitations.services import compose_invitation
-from app.api.outbox.schemas import FLBanData
+from app.api.outbox.schemas import FLBanData, FLOutboxData, FLOutboxReference
 from app.api.outbox.services import OwedMail, row_of
 from app.api.registrierungen.services import compose_confirmation, compose_confirmation_update, compose_registrierung
 from app.api.spielbestaetigungen.services import compose_ansetzung
 from app.api.teams.services import compose_kontakt_confirmation
 from app.core.clock import utc_stamp
-from app.core.collections import EDITED_COLLECTIONS, Collection
-from app.core.crud import VERSION_FIELD
+from app.core.collections import Collection
+from app.core.crud import ANCHOR_FIELD
 from app.readback import RECORD_MODELS
 from app.shared.einwilligung_evidence import CHOICES, EVIDENCE, TextVersions, compose_initial, compose_receipt
 from app.shared.folding import league_address
+from app.shared.mailbox import mailbox_anchor_ids
 from app.shared.schemas.einwilligung import FLMediaTextVersion, FLNameKaderTextVersion, FLNameSpielplanTextVersion, FLWhatsappTextVersion
-from app.shared.schemas.literals import KONTAKT_ROLLEN, FLAddressChangeWay
+from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeWay
 from app.shared.tokens import hash_token
 
 ADDRESS: Final[Mapping[str, str]] = {
@@ -48,10 +49,14 @@ ADDRESS: Final[Mapping[str, str]] = {
     "city": "Frankfurt am Main",
 }
 
+# A club's exit from a season, as its `saison_teams` row stores it. A dict rather than a model: Pydantic could not
+# express a row its record model rejects.
+AUSTRITT: Final[Mapping[str, Any]] = {"type": "disqualifikation", "reason": "Nicht angetreten zum Spieltag", "date": "2026-03-14"}
+
 _GERMANY: Final = ZoneInfo("Europe/Berlin")
 
 
-def _read_back(collection: Collection, document: dict[str, Any]) -> dict[str, Any]:
+def read_back_document(collection: Collection, document: dict[str, Any]) -> dict[str, Any]:
     """`document`, once `collection`'s record model has read it as the read-back does.
 
     The models ignore an unknown key at runtime, so a seed still writing a field its model dropped passes every case,
@@ -60,10 +65,6 @@ def _read_back(collection: Collection, document: dict[str, Any]) -> dict[str, An
 
     # The id the insert mints where the builder leaves one to it, as every stored document holds one.
     RECORD_MODELS[collection].model_validate({"_id": ObjectId(), **document}, extra="forbid")
-    # The read-back's rule beside the model, whose `version` defaults to 0 for the runtime reads: every write of an edited
-    # collection stores one.
-    if collection in EDITED_COLLECTIONS and VERSION_FIELD not in document:
-        raise ValueError(f"a {collection} document without `{VERSION_FIELD}`, which every write of it stores")
     return document
 
 
@@ -124,9 +125,9 @@ def rules_document(**overrides: Any) -> dict[str, Any]:
 
 
 def saison_document(saison_id: str, status: str, **fields: Any) -> dict[str, Any]:
-    """The first half of the id's year, which covers the schedule the default rules imply; no `schedule`, which is derived on read."""
+    """The first half of the id's year, which covers the matchdays the default rules imply."""
 
-    return _read_back(
+    return read_back_document(
         Collection.SAISONS,
         {
             "_id": saison_id,
@@ -142,10 +143,22 @@ def saison_document(saison_id: str, status: str, **fields: Any) -> dict[str, Any
     )
 
 
+def school_year_saison_document(saison_id: str, status: str) -> dict[str, Any]:
+    """A season named by its school year, `"2526"` running from August 2025 to June 2026, open to the two upper years."""
+
+    return saison_document(
+        saison_id,
+        status,
+        start_date=f"20{saison_id[:2]}-08-01",
+        end_date=f"20{saison_id[2:]}-06-30",
+        rules=rules_document(allowed_stufen=["Q1", "Q2"]),
+    )
+
+
 def team_document(team_id: Any, name: str, shorthand: str, **fields: Any) -> dict[str, Any]:
     """`inactive_since` is written null rather than omitted: a missing key matches a `None` filter, then fails response validation."""
 
-    return _read_back(
+    return read_back_document(
         Collection.TEAMS,
         {
             "_id": team_id,
@@ -154,7 +167,7 @@ def team_document(team_id: Any, name: str, shorthand: str, **fields: Any) -> dic
             "description": "",
             "full_name": f"{name}-Schule",
             # Off the shorthand, which spells a host whatever the name holds: a space in a name is no domain.
-            "website_url": f"https://{shorthand.lower()}.example.de",
+            "website_url": f"https://{shorthand.lower()}.example.net",
             "address": dict(ADDRESS),
             "schulform": None,
             "inactive_since": None,
@@ -167,7 +180,7 @@ def team_document(team_id: Any, name: str, shorthand: str, **fields: Any) -> dic
 def saison_team_document(saison_id: str, team_id: Any, name: str, shorthand: str, **fields: Any) -> dict[str, Any]:
     """The name and shorthand are the season's own copies, taken at entry."""
 
-    return _read_back(
+    return read_back_document(
         Collection.SAISON_TEAMS,
         {
             "saison_id": saison_id,
@@ -190,7 +203,7 @@ def spiel_document(*, spiel_id: Any, saison_id: str, spiel_nr: int, spieltag_id:
     `spiel_nr` has no default: `uniq_saison_id_spiel_nr` refuses a second fixture reusing one.
     """
 
-    return _read_back(
+    return read_back_document(
         Collection.SPIELE,
         {
             "_id": spiel_id,
@@ -227,7 +240,7 @@ def joined_spiel_document(spiel: Mapping[str, Any]) -> dict[str, Any]:
         return None if stored is None else {"name": "Carl-Schurz", "shorthand": "CSX", "austritt": None, "austritt_type": None, **stored}
 
     def ground(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
-        return None if stored is None else {"name": "Sportplatz Ost", "maps_link": "Sportplatz Ost, Frankfurt", **stored}
+        return None if stored is None else {"name": "Sportplatz Ost", "maps_query": "Sportplatz Ost, Frankfurt", **stored}
 
     def referee(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None if stored is None else {"name": "A. Referee", **stored}
@@ -244,12 +257,9 @@ def joined_spiel_document(spiel: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def spielbestaetigung_document(spiel: Mapping[str, Any], *, party: Mapping[str, Any], **fields: Any) -> dict[str, Any]:
-    """An open, unanswered row as the pass mints it, its snapshot composed from `spiel` by the composer the mint calls.
+    """An open, unanswered row as the pass mints it, its snapshot composed from `spiel` by the composer the mint calls."""
 
-    So its `digest` is that of its own values, which a hand-written one never is.
-    """
-
-    return _read_back(
+    return read_back_document(
         Collection.SPIELBESTAETIGUNGEN,
         {
             "_id": ObjectId(),
@@ -289,7 +299,7 @@ def spielbericht_sides(spiel: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def spielbericht_document(spiel: Mapping[str, Any], **fields: Any) -> dict[str, Any]:
-    return _read_back(
+    return read_back_document(
         Collection.SPIELBERICHTE,
         {
             "_id": ObjectId(),
@@ -305,7 +315,7 @@ def spielbericht_document(spiel: Mapping[str, Any], **fields: Any) -> dict[str, 
 def aufstellung_document(spiel: Mapping[str, Any], team_id: Any, *, starters: Sequence[Any] = (), bench: Sequence[Any] = ()) -> dict[str, Any]:
     """One club's line-up for `spiel` as its first save stores it, the starters ahead of the bench."""
 
-    return _read_back(
+    return read_back_document(
         Collection.AUFSTELLUNGEN,
         {
             "_id": ObjectId(),
@@ -320,24 +330,31 @@ def aufstellung_document(spiel: Mapping[str, Any], team_id: Any, *, starters: Se
     )
 
 
-def kontakt_answer_document(rolle: str, *, reason: str | None, at: str = "2026-04-01", **fields: Any) -> dict[str, Any]:
+def kontakt_answer_document(seat: str, *, reason: str | None, at: str = "2026-04-01", **fields: Any) -> dict[str, Any]:
     """A seat's decline as its link stores it, proposing another date."""
 
     return {
         "kind": "declined",
         "at": at,
-        "by": {"kind": "kontakt", "rolle": rolle},
+        "by": {"kind": "kontakt", "seat": seat},
         "vorschlag": {"date": "2026-04-25", "time": "14:00:00"},
         "reason": reason,
         **fields,
     }
 
 
-def outbox_document(key: str, *, to: str, now: datetime, **fields: Any) -> dict[str, Any]:
-    """One owed ban notice's row as the outbox stores it, its id minted here; `now` a century ahead, as the TTL index reads it."""
+def outbox_document(
+    key: str, *, to: str, now: datetime, data: FLOutboxData | None = None, reference: FLOutboxReference | None = None, **fields: Any
+) -> dict[str, Any]:
+    """One owed mail's row as the outbox stores it, its id minted here; `now` a century ahead, as the TTL index reads it.
 
-    owed = OwedMail(key=key, to=to, data=FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", barred_until_saison_id="2127"))
-    return _read_back(Collection.OUTBOX, {"_id": ObjectId(), **row_of(owed, now=now, secret=None, valid_until=None), **fields})
+    A ban notice about no record unless `data` and `reference` say otherwise.
+    """
+
+    if data is None:
+        data = FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", barred_until_saison_id="2127")
+    owed = OwedMail(key=key, to=to, data=data, reference=reference)
+    return read_back_document(Collection.OUTBOX, {"_id": ObjectId(), **row_of(owed, now=now, secret=None, valid_until=None), **fields})
 
 
 def invitation_document(
@@ -345,7 +362,7 @@ def invitation_document(
 ) -> dict[str, Any]:
     """One registration link as its mint stores it, live and minted for copying unless `sent_at` says it was mailed."""
 
-    return _read_back(
+    return read_back_document(
         Collection.INVITATIONS,
         {
             "_id": invitation_id,
@@ -358,7 +375,7 @@ def invitation_document(
 def spieltag_document(spieltag_id: Any, saison_id: str, position: int, **fields: Any) -> dict[str, Any]:
     """One matchday as the draw inserts it: of the group phase and undated."""
 
-    return _read_back(
+    return read_back_document(
         Collection.SPIELTAGE,
         {
             "_id": spieltag_id,
@@ -376,13 +393,13 @@ def spieltag_document(spieltag_id: Any, saison_id: str, position: int, **fields:
 def spielort_document(spielort_id: Any, name: str, *, default_mietpreis: int = 80, **fields: Any) -> dict[str, Any]:
     """One venue as its create stores it, live, searched for by its name in Frankfurt."""
 
-    return _read_back(
+    return read_back_document(
         Collection.SPIELORTE,
         {
             "_id": spielort_id,
             "name": name,
             "address": dict(ADDRESS),
-            "maps_link": f"{name}, Frankfurt",
+            "maps_query": f"{name}, Frankfurt",
             "default_mietpreis": default_mietpreis,
             "inactive_since": None,
             "version": 0,
@@ -394,7 +411,7 @@ def spielort_document(spielort_id: Any, name: str, *, default_mietpreis: int = 8
 def spieler_document(spieler_id: Any, first_name: str, last_name: str | None, **fields: Any) -> dict[str, Any]:
     """A person as their admission writes them, the record and the date their registration carried."""
 
-    return _read_back(
+    return read_back_document(
         Collection.SPIELER,
         {
             "_id": spieler_id,
@@ -432,7 +449,7 @@ def minted_confirmations(*, hashes: Mapping[str, str], today: str) -> dict[str, 
 def row_confirmations(*, hashes: Mapping[str, str], today: str) -> dict[str, Any]:
     """A season row's three seats as the hand-out of each seat's mail left them: one live link each, mailed `today`."""
 
-    return {seat: {**compose_kontakt_confirmation(today=today), "token_hashes": [hashes[seat]]} for seat in KONTAKT_ROLLEN}
+    return {seat: {**compose_kontakt_confirmation(today=today), "token_hashes": [hashes[seat]]} for seat in KONTAKT_SEATS}
 
 
 def bewerbung_document(
@@ -460,10 +477,10 @@ def bewerbung_document(
     confirmations = (
         fields.pop("confirmations")
         if "confirmations" in fields
-        else minted_confirmations(hashes={seat: hash_token(f"{prefix}-{seat}") for seat in KONTAKT_ROLLEN}, today=minted)
+        else minted_confirmations(hashes={seat: hash_token(f"{prefix}-{seat}") for seat in KONTAKT_SEATS}, today=minted)
     )
 
-    return _read_back(
+    return read_back_document(
         Collection.BEWERBUNGEN,
         {
             "_id": bewerbung_id,
@@ -506,11 +523,13 @@ def registrierung_document(
     nummer: str | None = None,
     stufe: str | None = None,
     confirmed: Mapping[str, Any] | None = None,
+    invitation_id: Any = None,
     **fields: Any,
 ) -> dict[str, Any]:
     """A registration as the submission leaves it and, given `confirmed`, as its pupil's own confirmation then does, through their composers.
 
-    `token` is the raw link its hash is minted from; `confirmed` the confirmation composer's keywords.
+    `token` is the raw link its hash is minted from; `confirmed` the confirmation composer's keywords. Through a link nobody
+    stores unless `invitation_id` names one, and keyed by its own id, a replay key no other row holds.
     """
 
     document = {
@@ -518,7 +537,7 @@ def registrierung_document(
         **compose_registrierung(
             saison_id=saison_id,
             team_id=team_id,
-            invitation_id=ObjectId(),
+            invitation_id=ObjectId() if invitation_id is None else invitation_id,
             first_name=first_name,
             last_name=last_name,
             email=email,
@@ -533,7 +552,7 @@ def registrierung_document(
     if confirmed is not None:
         document.update(compose_confirmation_update(**confirmed)["$set"])
 
-    return _read_back(Collection.REGISTRIERUNGEN, {**document, **fields})
+    return read_back_document(Collection.REGISTRIERUNGEN, {**document, **fields})
 
 
 def kontaktperson_document(
@@ -572,7 +591,7 @@ def kontaktperson_document(
         "first_name": first_name,
         "last_name": f"{first_name}-Mustermann",
         "email": f"{first_name.lower()}@example.com",
-        "phone": "+49 170 1234567",
+        "phone": "+49 171 3920000",
         "birth_date": None if confirmed_at is None else "1984-05-09",
         "einwilligung": block,
         **fields,
@@ -591,7 +610,7 @@ def ban_document(address: str, *, until: str, **fields: Any) -> dict[str, Any]:
     `until` has no default: an activation lapses the row on it, so each case names the bound it seeds.
     """
 
-    return _read_back(
+    return read_back_document(
         Collection.BAN_LIST,
         {
             "_id": ObjectId(),
@@ -604,10 +623,48 @@ def ban_document(address: str, *, until: str, **fields: Any) -> dict[str, Any]:
     )
 
 
+def grant_document(address: str, admin_tier: str, *, effective_from: datetime, **fields: Any) -> dict[str, Any]:
+    """One grant as an addition writes it, `owner_from` stored only while a handover waits, which `fields` then names."""
+
+    return read_back_document(
+        Collection.GRANTS,
+        {"_id": ObjectId(), "address": league_address(address), "admin_tier": admin_tier, "effective_from": effective_from, **fields},
+    )
+
+
+def action_log_document(action: str, *, by: str, at: datetime, **fields: Any) -> dict[str, Any]:
+    """One act's row as `app/core/recording.py :: record_act` writes it, about no record and no team unless `fields` names one."""
+
+    return read_back_document(
+        Collection.ACTION_LOG,
+        {
+            "_id": ObjectId(),
+            "at": at,
+            "by": by,
+            "team": None,
+            "action": action,
+            "record_id": None,
+            "saison_id": None,
+            "spiel_nr": None,
+            "label": None,
+            "count": None,
+            "trace_id": "made-up",
+            **fields,
+        },
+    )
+
+
+def mailbox_anchor_document(address: str, *, anchored_at: datetime) -> dict[str, Any]:
+    """The anchor one public press left on `address`'s mailbox, as `app/core/crud.py :: anchor_mailboxes_in_db` upserts it."""
+
+    (anchor_id,) = mailbox_anchor_ids(addresses=[address])
+    return read_back_document(Collection.MAILBOX_ANCHORS, {"_id": anchor_id, ANCHOR_FIELD: 1, "anchored_at": anchored_at})
+
+
 def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fields: Any) -> dict[str, Any]:
     """A live row carries an explicit null `inactive_since`, which is the shape a write leaves and what a `$match` reads."""
 
-    return _read_back(
+    return read_back_document(
         Collection.SAISON_SPIELER,
         {
             "spieler_id": spieler_id,
@@ -653,35 +710,80 @@ def own_einwilligung_document(*, text_versions: TextVersions, confirmed_at: str,
 def schiedsrichter_document(
     schiedsrichter_id: Any, *, email: str, name: str, default_payment: int, einwilligung: Mapping[str, Any] | None, **fields: Any
 ) -> dict[str, Any]:
-    """One referee row, `name` unique across the collection (`app/core/constraints.py :: uniq_schiedsrichter_name`)."""
+    """One referee row, `name` unique across the collection (`app/core/constraints.py :: uniq_schiedsrichter_name`).
 
-    return _read_back(
+    `einwilligung=None` is the row before the person's confirmation: `birth_date` and `einwilligung` null, which only
+    that confirmation writes. No link is owed and no clock runs unless `fields` names them.
+    """
+
+    return read_back_document(
         Collection.SCHIEDSRICHTER,
         {
             "_id": schiedsrichter_id,
             "name": name,
             "schule": None,
             "default_payment": default_payment,
-            "kontakt": {"phone": "+49 69 5550202", "email": email},
+            "kontakt": {"phone": "+49 69 90009202", "email": email},
             "inactive_since": None,
-            "birth_date": None,
+            "confirmation": None,
             "einwilligung": None if einwilligung is None else dict(einwilligung),
+            "birth_date": None,
+            "erase_at": None,
             "version": 0,
             **fields,
         },
     )
 
 
+def confirmed_referee_document(schiedsrichter_id: Any, email: str, name: str, *, confirmed_at: str, **fields: Any) -> dict[str, Any]:
+    """A referee who confirmed their own record at `confirmed_at`; `einwilligung=None` is one who never did."""
+
+    return schiedsrichter_document(
+        schiedsrichter_id,
+        email=email,
+        name=name,
+        default_payment=20,
+        **{"einwilligung": own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=confirmed_at), **fields},
+    )
+
+
 def kontakte_document(**seats: Any) -> dict[str, Any]:
     """A block of three seats, each empty unless named, and no seat held twice unless `trainer_is_also` says so."""
 
-    return {**dict.fromkeys(KONTAKT_ROLLEN), "trainer_is_also": None, **seats}
+    return {**dict.fromkeys(KONTAKT_SEATS), "trainer_is_also": None, **seats}
 
 
 def registrierung_confirmed(*, birth_date: str, today: str, at: str, scope: str, media: bool) -> dict[str, Any]:
     """`registrierung_document`'s `confirmed` for a pupil's confirmation."""
 
     return {"birth_date": birth_date, "scope": scope, "media": media, "text_versions": SPIELER_TEXT_VERSIONS, "today": today, "at": at}
+
+
+def pupils_registrierung_document(
+    registrierung_id: Any, email: str, *, saison_id: str, team_id: Any, token: str, confirmed: bool, **fields: Any
+) -> dict[str, Any]:
+    """One pupil's registration as the submission leaves it and, where `confirmed`, as their own confirmation then does."""
+
+    return registrierung_document(
+        registrierung_id,
+        email,
+        saison_id=saison_id,
+        team_id=team_id,
+        first_name="Rita",
+        last_name="Registriert",
+        token=token,
+        submitted_at="2026-01-02",
+        deadline="2026-01-09",
+        position="Mittelfeld",
+        nummer="17",
+        stufe="Q1",
+        confirmed=registrierung_confirmed(
+            birth_date="2009-05-04", today="2026-01-03", at="2026-01-03T08:00:00+00:00", scope="internal", media=False
+        )
+        if confirmed
+        else None,
+        **fields,
+    )
 
 
 def address_change_document(
@@ -702,7 +804,7 @@ def address_change_document(
     started = datetime.fromisoformat(f"{day}T12:00:00").replace(tzinfo=ZoneInfo("Europe/Berlin"))
     asked_first = way == "account"
 
-    return _read_back(
+    return read_back_document(
         Collection.ADDRESS_CHANGES,
         {
             **compose_record(address=address, email=email, way=way, now=started),

@@ -1,18 +1,17 @@
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any, NamedTuple
 
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.bewerbungen.services import SAISON_NOT_ENDED_FILTER, form_window_state, saison_takes_bewerbungen
+from app.api.bewerbungen.services import form_window_state, saison_takes_bewerbungen
 from app.api.saisons.schemas import FIRST_SAISON_RULES, FLSaisonRules
 from app.api.saisons.services import next_saison_id
-from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielJoinedInternalListAdapter
+from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternal, FLSpielJoinedInternalListAdapter, has_taken_place
 from app.api.spiele.services import build_spiele_pipeline
-from app.api.teams.services import TAKEN_PLACE_FIELDS, has_taken_place
-from app.core.crud import aggregate_many_from_db, pull_many_from_db, pull_one_from_db
+from app.core.crud import aggregate_many_from_db, pull_one_from_db, pull_whole_from_db
 from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
-from app.shared.schemas.bounds import SAISON_ID_LENGTH
+from app.shared.saison import SAISON_NOT_ENDED_FILTER
 
 CURRENT_SAISON_FILTER = {"status": "active"}
 
@@ -25,18 +24,25 @@ class CreateState(NamedTuple):
     future_stands: bool
 
 
+def listed_create_state(saisons_raw: Iterable[Mapping[str, Any]]) -> tuple[str, bool]:
+    """The id the next create mints and whether a `future` season stands, judged over every season by `pull_create_state`'s rule.
+
+    For the list, which already holds every season: the create reads its two facts in its own transaction instead.
+    """
+
+    seasons = list(saisons_raw)
+    newest = max((str(raw["_id"]) for raw in seasons), default=None)
+
+    return next_saison_id(newest), any(raw["status"] == "future" for raw in seasons)
+
+
 async def pull_create_state(*, saisons_collection: ReadCollection, session: AsyncClientSession | None = None) -> CreateState:
-    """What the create judges and makes, the list serving its id and its refusal off the same read.
+    """What the create judges and makes.
 
     The rules are the newest season's, the likeliest value, or the league's first season's where none is stored.
     """
 
-    # Among the ids that are a year alone, the greatest by string order being the newest: one stored row of another
-    # shape, written by hand, sorting after every year, would otherwise be read as the newest, whose id names no year to
-    # mint the next from, answering 500 for the list serving that id and for every create.
-    newest = await saisons_collection.find_one(
-        {"_id": {"$regex": f"^[0-9]{{{SAISON_ID_LENGTH}}}$"}}, projection={"_id": 1, "rules": 1}, sort=[("_id", -1)], session=session
-    )
+    newest = await saisons_collection.find_one({}, projection={"_id": 1, "rules": 1}, sort=[("_id", -1)], session=session)
     future = await saisons_collection.find_one({"status": "future"}, projection={"_id": 1}, session=session)
 
     return CreateState(
@@ -63,18 +69,16 @@ async def pull_governing_saison_id(saisons_collection: ReadCollection, session: 
 
 
 class LandingWindows(NamedTuple):
-    """The landing's three facts of the application windows, read off one list of seasons."""
+    """The landing's two facts of the application windows, read off one list of seasons."""
 
     # The season taking applications today, its window and status alone.
     open: Mapping[str, Any] | None
     # The day the next window opens.
     opens_on: str | None
-    # Whether a season not yet ended holds a window, in any state. False, nothing can reopen today: a pause can.
-    held: bool
 
 
 async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str) -> LandingWindows:
-    """The season taking applications today, the day the next window opens, each `None` where there is none, and whether any window stands.
+    """The season taking applications today and the day the next window opens, each `None` where there is none.
 
     Judged over every season not yet ended by the rules the submission refuses on and the form's page reads, and never
     by a filter restating them, so the landing cannot offer a window the submission refuses, nor word one otherwise
@@ -82,8 +86,11 @@ async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str
     an arbitrary pick would move between reads.
     """
 
-    candidates = await pull_many_from_db(
-        collection=saisons_collection, db_filter=SAISON_NOT_ENDED_FILTER, sort_by=[("_id", -1)], projection=["bewerbung", "status"]
+    candidates = await pull_whole_from_db(
+        collection=saisons_collection,
+        db_filter=SAISON_NOT_ENDED_FILTER,
+        sort_by=[("_id", -1)],
+        projection=["bewerbung", "status"],
     )
     windowed = [raw for raw in candidates if raw.get("bewerbung") is not None]
 
@@ -100,7 +107,6 @@ async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str
             ),
             default=None,
         ),
-        held=bool(windowed),
     )
 
 

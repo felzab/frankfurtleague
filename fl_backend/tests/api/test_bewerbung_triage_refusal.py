@@ -8,8 +8,8 @@ from app.api.bewerbungen.schemas import FLDeclineBewerbungPayload
 from app.api.bewerbungen.services import (
     compose_kontakt_seat_update,
     compose_resend_update,
-    find_new_club_refusal,
     find_seat_contact_refusal,
+    parse_new_team,
 )
 from app.core.codes import Code
 from tests.documents import kontaktperson_document
@@ -43,7 +43,7 @@ class TestOnlyTheSchoolsOwnFaultIsRefused:
         """The repair that refusal offers -- decline it and type the club in by hand -- is then the wrong one."""
 
         with pytest.raises(ZorbanaxBoom):
-            find_new_club_refusal(club_document=ExplodingSchule())
+            parse_new_team(composed_team=ExplodingSchule())
 
 
 class TestADeclinesReason:
@@ -72,7 +72,7 @@ class TestWhatASeatWriteMoves:
     SEAT = {"token_hashes": [], "sent_at": "2026-03-01", "deadline": "2026-03-15", "reminded_at": None, "declined_at": None}
 
     def written(self, seats: tuple[str, ...] = ("trainer",), /, **confirmations: Any) -> Mapping[str, Any]:
-        person = {"first_name": "Berta", "last_name": "Beispiel", "email": "berta@example.de", "phone": "069 1234567"}
+        person = {"first_name": "Berta", "last_name": "Beispiel", "email": "berta@example.net", "phone": "069 90009123"}
 
         return compose_kontakt_seat_update(seats=seats, person=person, today="2026-04-01", kontakte={}, confirmations=confirmations)["$set"]
 
@@ -141,21 +141,38 @@ class TestCorrectingOneContactAddress:
             "trainer_is_also": None,
         }
 
-        refusal = find_seat_contact_refusal(kontakte=seats, seats=("ansprechperson",), email="STELLAN@example.com", phone="069 7654321")
+        refusal = find_seat_contact_refusal(kontakte=seats, seats=("ansprechperson",), email="STELLAN@example.com", phone="069 90009765")
 
         # Naming the field, or the dialog has no box to say it on.
-        assert refusal is not None and (refusal.error_code, refusal.fields) == (Code.BEWERBUNG_KONTAKT_EMAIL_TAKEN, (("email",),))
+        assert [(fault.code, fault.path) for fault in refusal] == [(Code.KONTAKT_EMAIL_TAKEN, ("email",))]
 
     def test_another_spelling_of_the_number_another_person_is_reached_at_is_refused(self):
         """Stored, it reaches the season row at acceptance, where every later write on either person is refused `kontakt_phone_taken`."""
 
         seats = {
-            "trainer": kontaktperson_document("Quillhilde", phone="069 1000"),
-            "ansprechperson": kontaktperson_document("Ansgar", phone="069 2000"),
-            "stellvertretung": kontaktperson_document("Stellan", phone="069 3000"),
+            "trainer": kontaktperson_document("Quillhilde", phone="069 90009010"),
+            "ansprechperson": kontaktperson_document("Ansgar", phone="069 90009020"),
+            "stellvertretung": kontaktperson_document("Stellan", phone="069 90009030"),
             "trainer_is_also": None,
         }
 
-        refusal = find_seat_contact_refusal(kontakte=seats, seats=("ansprechperson",), email="ansgar@example.com", phone="+49 (0)69 3000")
+        refusal = find_seat_contact_refusal(kontakte=seats, seats=("ansprechperson",), email="ansgar@example.com", phone="+49 (0)69 90009030")
 
-        assert refusal is not None and (refusal.error_code, refusal.fields) == (Code.BEWERBUNG_KONTAKT_PHONE_TAKEN, (("phone",),))
+        assert [(fault.code, fault.path) for fault in refusal] == [(Code.KONTAKT_PHONE_TAKEN, ("phone",))]
+
+    def test_an_address_and_a_number_two_other_people_hold_are_both_refused_at_once(self):
+        """Asked one after the other, the number's fault waits for a press the address's already asked for."""
+
+        seats = {
+            "trainer": kontaktperson_document("Quillhilde", phone="069 90009010"),
+            "ansprechperson": kontaktperson_document("Ansgar", phone="069 90009020"),
+            "stellvertretung": kontaktperson_document("Stellan", phone="069 90009030"),
+            "trainer_is_also": None,
+        }
+
+        refusal = find_seat_contact_refusal(kontakte=seats, seats=("ansprechperson",), email="quillhilde@example.com", phone="069 90009030")
+
+        assert [(fault.code, fault.path) for fault in refusal] == [
+            (Code.KONTAKT_EMAIL_TAKEN, ("email",)),
+            (Code.KONTAKT_PHONE_TAKEN, ("phone",)),
+        ]

@@ -1,8 +1,6 @@
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
-from itertools import product
-from typing import Any
+from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -11,48 +9,36 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
-from app.api.saisons.admin_router import delete_spielplan, post_spielplan
-from app.api.saisons.schemas import (
-    FLGenerateSpielplanPayload,
-    FLGenerateSpielplanResponse,
-    FLUndrawSpielplanResponse,
-)
 from app.api.spiele.admin_router import patch_spiel
 from app.api.spiele.schemas import FLPatchSpielDataPayload
-from app.api.teams.services import offered_gruppen
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError
-from app.core.logging import trace_id_var
-from tests import documents
-from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, on_the_seed_loop
-from tests.isolation import InterleavedCollection, outcome_of
+from tests.database import DOCUMENT_VALIDATION_FAILED
+from tests.isolation import refused_code
+from tests.season_routes import (
+    BESIDE_A_NEIGHBOUR,
+    NEIGHBOUR_SAISON_ID,
+    SAISON_ID,
+    TODAY,
+    Body,
+    Seed,
+    a_record_of_each_kind_on_both_seasons,
+    call_draw,
+    call_undraw,
+    counts_now,
+    saison_document,
+    the_season_now,
+    watermark_now,
+)
+from tests.season_routes import on_a_seeded_saison as on_a_named_database
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_undraw_write_test")
 
-
-SAISON_ID = "2026"
-
-# A SECOND season, drawn beside the one under test and never asked to be undrawn: what a removal
-# that lost its `saison_id` would take with it.
-NEIGHBOUR_SAISON_ID = "2025"
-
-# Minted well clear of the subject rows, so only the filter can leave a neighbour standing.
-NEIGHBOUR_OID_OFFSET = 100
-
-# Fixed rather than the real day, so the watermark the draw leaves is a value this file chose.
-TODAY = "2026-08-21"
-# Noon of that day, the instant a match save reads its day from.
+# Noon of the draw's day, the instant a match save reads its day from.
 NOW = datetime(2026, 8, 21, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
-
-TRACE_ID = "0123456789abcdef0123456789abcdef"
-
-GROUPS = 4
-TEAMS_PER_GROUP = 4
-QUALIFIERS = 2
 
 
 # One field on one fixture, so nothing else about the season moves to reach a state
@@ -67,123 +53,21 @@ RECORDS_CLOSING_THE_WINDOW = (
 WATERMARK_REQUIRED: dict[str, Any] = {"$jsonSchema": {"bsonType": "object", "required": ["spielplan"]}}
 
 
-def saison_document(*, saison_id: str = SAISON_ID, status: str = "future", spielplan: dict[str, Any] | None = None) -> dict[str, Any]:
-    """`spielplan` is OMITTED where absent rather than nulled, which is the shape a season nobody has drawn carries."""
-
-    rules = documents.rules_document(qualifiers_per_gruppe=QUALIFIERS, number_of_gruppen=GROUPS, teams_per_gruppe=TEAMS_PER_GROUP)
-    document = documents.saison_document(saison_id, status, start_date="2026-01-01", end_date="2026-06-30", rules=rules)
-
-    return document if spielplan is None else {**document, "spielplan": spielplan}
+async def on_a_seeded_saison(url: str, body: Body, *, seed: Seed | None = None, mutates_schema: bool = False) -> Any:
+    return await on_a_named_database(url, DATABASE_NAME, body, seed=seed, mutates_schema=mutates_schema)
 
 
-def entry_rows(*, saison_id: str = SAISON_ID, offset: int = 0, groups: int = GROUPS, teams: int = TEAMS_PER_GROUP) -> list[dict[str, Any]]:
-    """Every club of a full season as its `saison_teams` row, so the draw below has a season to draw.
+class Drawn(NamedTuple):
+    """One season's matchdays and fixtures as its draw stored them."""
 
-    `offset` moves both ObjectId runs along, which is how a second season is seeded holding none of
-    the first's rows and none of its clubs.
-    """
-
-    return [
-        documents.saison_team_document(
-            saison_id,
-            ObjectId(f"6890a1b2c3d4e5f6078{index + offset:05d}"),
-            f"{gruppe}{seat + 1}-Schule",
-            f"{gruppe}S{chr(65 + seat)}",
-            _id=ObjectId(f"6890a1b2c3d4e5f6077{index + offset:05d}"),
-            gruppe=gruppe,
-        )
-        for index, (seat, gruppe) in enumerate(product(range(teams), offered_gruppen(groups)))
-    ]
+    spieltage: int
+    spiele: int
 
 
-@dataclass(frozen=True)
-class Seed:
-    """One season as the database holds it when the undraw is asked for, and a second beside it where a case asks for one."""
+async def draw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID) -> Drawn:
+    await call_draw(database, client, saison_id=saison_id)
 
-    saison: dict[str, Any] = field(default_factory=saison_document)
-    entered: list[dict[str, Any]] = field(default_factory=entry_rows)
-    #: Seeded only by a case about what a removal must NOT reach: a database holding one season
-    #: answers the same whether the removal was scoped or took the collection.
-    neighbour: dict[str, Any] | None = None
-    neighbour_entered: list[dict[str, Any]] = field(default_factory=list)
-
-
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-def on_a_seeded_saison(url: str, body: Body, *, seed: Seed | None = None, mutates_schema: bool = False) -> Any:
-    """The shipped unique indexes, so a document MongoDB would refuse in production fails here too.
-
-    `mutates_schema=True` where the body installs a validator (`tests/database.py :: a_clean_database`).
-    """
-
-    seeded = seed or Seed()
-
-    async def _run() -> Any:
-        async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
-            # `on_the_seed_loop` runs this in a task of its own, which copies the context, so nothing set here reaches another test.
-            trace_id_var.set(TRACE_ID)
-
-            await database[Collection.SAISONS].insert_one(seeded.saison)
-            await database[Collection.SAISON_TEAMS].insert_many(seeded.entered)
-
-            if seeded.neighbour is not None:
-                await database[Collection.SAISONS].insert_one(seeded.neighbour)
-                await database[Collection.SAISON_TEAMS].insert_many(seeded.neighbour_entered)
-
-            return await body(database, client)
-
-    return on_the_seed_loop(_run())
-
-
-async def call_draw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID) -> FLGenerateSpielplanResponse:
-    return await post_spielplan(
-        saison_id=saison_id,
-        saisons_collection=database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        spiele_collection=database[Collection.SPIELE],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
-        db=client,
-        spielplan_data=FLGenerateSpielplanPayload(),
-        today=TODAY,
-    )
-
-
-async def call_undraw(
-    database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, spielberichte_collection: Any = None
-) -> FLUndrawSpielplanResponse:
-    return await delete_spielplan(
-        saison_id=saison_id,
-        saisons_collection=database[Collection.SAISONS],
-        spiele_collection=database[Collection.SPIELE],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        spielberichte_collection=database[Collection.SPIELBERICHTE] if spielberichte_collection is None else spielberichte_collection,
-        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
-        db=client,
-    )
-
-
-async def counts_now(database: AsyncDatabase, *, saison_id: str = SAISON_ID) -> tuple[int, int]:
-    """One season's matchdays and fixtures, read outside any transaction -- what a later request would see.
-
-    Two numbers rather than one pair to compare: a neighbour half removed passes a single
-    comparison of the two together.
-    """
-
-    return (
-        await database[Collection.SPIELTAGE].count_documents({"saison_id": saison_id}),
-        await database[Collection.SPIELE].count_documents({"saison_id": saison_id}),
-    )
-
-
-async def watermark_now(database: AsyncDatabase) -> Any:
-    stored = await database[Collection.SAISONS].find_one({"_id": SAISON_ID})
-
-    return (stored or {}).get("spielplan")
+    return Drawn(*await counts_now(database, saison_id=saison_id))
 
 
 def server_code(failure: OperationFailure) -> Any:
@@ -194,57 +78,53 @@ def server_code(failure: OperationFailure) -> Any:
     return refused.get("code", failure.code)
 
 
-@dataclass(frozen=True)
-class UndrawnSeason:
-    """One committed undraw, read back four ways, so the assertions run outside the event loop."""
+class TestAnUndrawRemovesTheSeasonsDrawAndNothingElse:
+    """The fixtures, the matchdays, the watermark and every record naming a fixture, against a season standing beside it."""
 
-    drawn: FLGenerateSpielplanResponse
-    spieltage: int
-    spiele: int
-    watermark: Any
+    async def test_the_season_keeps_nothing_of_its_draw_and_the_neighbour_everything(self, mongo_replica_set_url: str):
+        """Drop any removal, or empty its `db_filter`, and this fails; with one season seeded, the filters' half never does."""
 
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            neighbour_drawn = await draw(database, client, saison_id=NEIGHBOUR_SAISON_ID)
+            # Demoted to `past` after its draw: what an unscoped removal takes from a finished season is
+            # the fixture set its league table is scored from on every read.
+            await database[Collection.SAISONS].update_one({"_id": NEIGHBOUR_SAISON_ID}, {"$set": {"status": "past"}})
+            await call_draw(database, client)
+            await a_record_of_each_kind_on_both_seasons(database)
 
-def an_undrawn_season(url: str) -> UndrawnSeason:
-    """Draw the season, then undraw it."""
+            await call_undraw(database, client)
 
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> UndrawnSeason:
-        drawn = await call_draw(database, client)
+            return neighbour_drawn, await the_season_now(database), await the_season_now(database, saison_id=NEIGHBOUR_SAISON_ID)
 
-        await call_undraw(database, client)
-        spieltage, spiele = await counts_now(database)
+        neighbour_drawn, subject, neighbour = await on_a_seeded_saison(mongo_replica_set_url, body, seed=BESIDE_A_NEIGHBOUR)
 
-        return UndrawnSeason(
-            drawn=drawn,
-            spieltage=spieltage,
-            spiele=spiele,
-            watermark=await watermark_now(database),
+        assert neighbour_drawn.spiele > 0, "the neighbour was drawn nothing, so its survival proves nothing"
+        assert subject == {
+            "spieltage": 0,
+            "spiele": 0,
+            "spielbestaetigungen": 0,
+            "spielberichte": 0,
+            "aufstellungen": 0,
+            "watermark": None,
+        }, (
+            "the season keeps part of its draw: an undraw is these rows GONE, a record naming a removed fixture would name "
+            "nothing, and a watermark left standing reads the season as drawn while it holds nothing"
         )
-
-    undrawn = on_a_seeded_saison(url, body)
-
-    assert undrawn.drawn.spiele > 0, "the draw wrote nothing, so the undraw had nothing to remove"
-
-    return undrawn
-
-
-class TestAnUndrawRemovesTheWholeSpielplan:
-    """The three, together: the fixtures, the matchdays and the watermark."""
-
-    def test_neither_collection_keeps_a_document_of_the_season(self, mongo_replica_set_url: str):
-        """Drop either removal and this fails: an undraw is these rows being GONE, never merely disowned by a watermark."""
-
-        undrawn = an_undrawn_season(mongo_replica_set_url)
-
-        assert (undrawn.spieltage, undrawn.spiele) == (0, 0)
-        # Left standing, the watermark reads the season as drawn while it holds nothing, which the rule prevents.
-        assert undrawn.watermark is None
+        assert neighbour == {
+            "spieltage": neighbour_drawn.spieltage,
+            "spiele": neighbour_drawn.spiele,
+            "spielbestaetigungen": 1,
+            "spielberichte": 1,
+            "aufstellungen": 1,
+            "watermark": {"generated_at": TODAY},
+        }, "the undraw reached the season beside it, whose finished table is scored off these rows"
 
 
 @dataclass(frozen=True)
 class AbortedUndraw:
     """An undraw that fell mid-flight, as the driver reported it and as a later request would find the season."""
 
-    drawn: FLGenerateSpielplanResponse
+    drawn: Drawn
     write_error: Any
     spieltage: int
     spiele: int
@@ -254,11 +134,11 @@ class AbortedUndraw:
 class TestAnAbortedUndrawLeavesAllThreeStanding:
     """The two removals and the watermark clear are ONE transaction, so a clear that falls takes both removals back."""
 
-    def test_the_season_keeps_its_spiele_its_matchdays_and_its_watermark(self, mongo_replica_set_url: str):
+    async def test_the_season_keeps_its_spiele_its_matchdays_and_its_watermark(self, mongo_replica_set_url: str):
         """Move the watermark clear outside the callback and this fails: the season is left holding no schedule while claiming one."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> AbortedUndraw:
-            drawn = await call_draw(database, client)
+            drawn = await draw(database, client)
 
             # Narrowed after the draw, so what falls is the `$unset` itself -- by which point both
             # removals have run.
@@ -277,7 +157,7 @@ class TestAnAbortedUndrawLeavesAllThreeStanding:
                 watermark=await watermark_now(database),
             )
 
-        aborted = on_a_seeded_saison(mongo_replica_set_url, body, mutates_schema=True)
+        aborted = await on_a_seeded_saison(mongo_replica_set_url, body, mutates_schema=True)
 
         # On the code, so this cannot pass because the undraw fell before it removed anything.
         assert aborted.write_error == DOCUMENT_VALIDATION_FAILED, f"expected the validator to refuse the write, got {aborted.write_error}"
@@ -286,267 +166,68 @@ class TestAnAbortedUndrawLeavesAllThreeStanding:
 
 
 @dataclass(frozen=True)
-class NeighbouringSeasons:
-    """Two drawn seasons, one of them undrawn, each collection counted for each season separately."""
-
-    neighbour_drawn: FLGenerateSpielplanResponse
-    neighbour_spieltage: int
-    neighbour_spiele: int
-    neighbour_watermark: Any
-
-
-def a_season_undrawn_beside_another(url: str) -> NeighbouringSeasons:
-    """Draw both seasons, close the neighbour, then undraw the subject alone."""
-
-    seed = Seed(
-        neighbour=saison_document(saison_id=NEIGHBOUR_SAISON_ID),
-        neighbour_entered=entry_rows(saison_id=NEIGHBOUR_SAISON_ID, offset=NEIGHBOUR_OID_OFFSET),
-    )
-
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> NeighbouringSeasons:
-        neighbour_drawn = await call_draw(database, client, saison_id=NEIGHBOUR_SAISON_ID)
-
-        # Demoted to `past` after its draw: what an unscoped removal takes from a finished season is
-        # the fixture set its league table is scored from on every read.
-        await database[Collection.SAISONS].update_one({"_id": NEIGHBOUR_SAISON_ID}, {"$set": {"status": "past"}})
-
-        await call_draw(database, client)
-        await call_undraw(database, client)
-
-        neighbour_spieltage, neighbour_spiele = await counts_now(database, saison_id=NEIGHBOUR_SAISON_ID)
-        neighbour_saison = await database[Collection.SAISONS].find_one({"_id": NEIGHBOUR_SAISON_ID})
-
-        return NeighbouringSeasons(
-            neighbour_drawn=neighbour_drawn,
-            neighbour_spieltage=neighbour_spieltage,
-            neighbour_spiele=neighbour_spiele,
-            neighbour_watermark=(neighbour_saison or {}).get("spielplan"),
-        )
-
-    neighbours = on_a_seeded_saison(url, body, seed=seed)
-
-    assert neighbours.neighbour_drawn.spiele > 0, "the neighbour was drawn nothing, so its survival proves nothing"
-
-    return neighbours
-
-
-class TestAnUndrawReachesNoOtherSeason:
-    """That the removals are bounded by their `saison_id`, proved against a season standing beside the one undrawn."""
-
-    def test_the_neighbours_spiele_matchdays_and_watermark_all_survive(self, mongo_replica_set_url: str):
-        """Empty either delete's `db_filter` and this fails; with one season seeded, the whole db tier stays green.
-
-        Each collection its own assertion, never a pair compared as one: `(spiele, spieltage) != (0, 0)` passes while half
-        the neighbour is gone. The `$unset` is keyed on `_id` and cannot lose its scope the same way; asserted so a season
-        left disowned is not read as intact.
-        """
-
-        neighbours = a_season_undrawn_beside_another(mongo_replica_set_url)
-
-        assert neighbours.neighbour_spiele == neighbours.neighbour_drawn.spiele
-        assert neighbours.neighbour_spieltage == neighbours.neighbour_drawn.spieltage
-        assert neighbours.neighbour_watermark is not None
-
-
-def a_confirmation(saison_id: str) -> dict[str, Any]:
-    """An open team row of one season's fixture, as the sweep mints it; the fixture itself need not exist for the removal's filter."""
-
-    home = ObjectId()
-    spiel = documents.spiel_document(
-        spiel_id=ObjectId(),
-        saison_id=saison_id,
-        spiel_nr=1,
-        spieltag_id=ObjectId(),
-        team1={"team_id": home, "tore": None},
-        team2={"team_id": ObjectId(), "tore": None},
-        date="2026-05-01",
-        time="18:00:00",
-    )
-
-    return documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": home})
-
-
-class TestAnUndrawTakesTheSeasonsConfirmations:
-    def test_the_seasons_rows_go_and_the_neighbours_stay(self, mongo_replica_set_url: str):
-        """Drop the undraw's confirmation delete and this fails: a row would name a fixture the undraw removed."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[int, int]:
-            await call_draw(database, client)
-            await database[Collection.SPIELBESTAETIGUNGEN].insert_many([a_confirmation(SAISON_ID), a_confirmation(NEIGHBOUR_SAISON_ID)])
-            await call_undraw(database, client)
-
-            confirmations = database[Collection.SPIELBESTAETIGUNGEN]
-            return (
-                await confirmations.count_documents({"saison_id": SAISON_ID}),
-                await confirmations.count_documents({"saison_id": NEIGHBOUR_SAISON_ID}),
-            )
-
-        assert on_a_seeded_saison(mongo_replica_set_url, body) == (0, 1)
-
-    def test_the_seasons_line_ups_go_and_the_neighbours_stay(self, mongo_replica_set_url: str):
-        """Drop the line-ups' removal and this fails: one would name pupils for a fixture the undraw removed."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> list[str]:
-            await call_draw(database, client)
-            await database[Collection.AUFSTELLUNGEN].insert_many(
-                [
-                    documents.aufstellung_document({"_id": ObjectId(), "saison_id": saison_id}, ObjectId(), starters=[ObjectId()])
-                    for saison_id in (SAISON_ID, NEIGHBOUR_SAISON_ID)
-                ]
-            )
-            await call_undraw(database, client)
-
-            return [row["saison_id"] async for row in database[Collection.AUFSTELLUNGEN].find()]
-
-        assert on_a_seeded_saison(mongo_replica_set_url, body) == [NEIGHBOUR_SAISON_ID]
-
-
-def a_report(saison_id: str) -> dict[str, Any]:
-    """A report document on no fixture, which no count of submitted reports joins: the removal's filter reads the season alone."""
-
-    return documents.spielbericht_document({"_id": ObjectId(), "saison_id": saison_id})
-
-
-async def report_a_drawn_spiel(database: AsyncDatabase) -> None:
-    """A submitted report on a fixture the draw holds: the refusal counts only a report whose fixture stands."""
-
-    spiel = await database[Collection.SPIELE].find_one({"saison_id": SAISON_ID})
-    assert spiel is not None, "the premise: the season is drawn"
-    await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(spiel))
-
-
-class TestAnUndrawTakesTheSeasonsReports:
-    def test_the_seasons_reports_go_and_the_neighbours_stay(self, mongo_replica_set_url: str):
-        """Drop the undraw's report delete and this fails: a report document would name a fixture no season holds.
-
-        The season's names no fixture the draw holds, so it refuses nothing; the neighbour's stands.
-        """
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[int, int]:
-            await call_draw(database, client)
-            await database[Collection.SPIELBERICHTE].insert_many([a_report(SAISON_ID), a_report(NEIGHBOUR_SAISON_ID)])
-            await call_undraw(database, client)
-
-            berichte = database[Collection.SPIELBERICHTE]
-            return (
-                await berichte.count_documents({"saison_id": SAISON_ID}),
-                await berichte.count_documents({"saison_id": NEIGHBOUR_SAISON_ID}),
-            )
-
-        assert on_a_seeded_saison(mongo_replica_set_url, body) == (0, 1)
-
-
-class TestASubmittedReportKeepsTheSpielplan:
-    """`spielplan_berichte_submitted` wired: the undraw counts the season's submitted reports in its transaction and again outside it."""
-
-    def test_the_undraw_is_refused_and_removes_nothing(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            drawn = await call_draw(database, client)
-            await report_a_drawn_spiel(database)
-            outcome = await outcome_of(call_undraw(database, client))
-
-            return drawn, outcome, await counts_now(database), await database[Collection.SPIELBERICHTE].count_documents({})
-
-        drawn, outcome, counts, berichte = on_a_seeded_saison(mongo_replica_set_url, body)
-
-        assert outcome == Code.SPIELPLAN_BERICHTE_SUBMITTED
-        assert (counts, berichte) == ((drawn.spieltage, drawn.spiele), 1)
-
-    def test_a_report_submitted_mid_undraw_is_counted_again_outside_it(self, mongo_replica_set_url: str):
-        """A document inserted with no write's anchor meets nothing the undraw writes: the count outside its transaction refuses it."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            drawn = await call_draw(database, client)
-            berichte = InterleavedCollection(database[Collection.SPIELBERICHTE], lambda: report_a_drawn_spiel(database), before="delete_many")
-            outcome = await outcome_of(call_undraw(database, client, spielberichte_collection=berichte))
-            berichte.assert_landed_inside(serially=0)
-
-            return drawn, outcome, await counts_now(database), berichte.passes
-
-        drawn, outcome, counts, passes = on_a_seeded_saison(mongo_replica_set_url, body)
-
-        assert (outcome, counts) == (Code.SPIELPLAN_BERICHTE_SUBMITTED, (drawn.spieltage, drawn.spiele))
-        # Once: the insert conflicts with nothing, so no retry met it.
-        assert passes == 1
-
-
-@dataclass(frozen=True)
 class RefusedUndraw:
     """An undraw refused before it removed anything, and the season it left standing."""
 
-    drawn: FLGenerateSpielplanResponse
+    drawn: Drawn
     error_code: str
     spieltage: int
     spiele: int
-    watermark: Any
 
 
-def an_undraw_refused_on(url: str, *, status: str | None = None, record: dict[str, Any] | None = None) -> RefusedUndraw:
-    """Draw the season, then close its window one way, then ask for the undraw."""
+async def an_undraw_refused_on(url: str, *, record: dict[str, Any]) -> RefusedUndraw:
+    """Draw the season, then close its window with `record` on one fixture, then ask for the undraw."""
 
     async def body(database: AsyncDatabase, client: AsyncMongoClient) -> RefusedUndraw:
-        drawn = await call_draw(database, client)
-        if status is not None:
-            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": status}})
-        if record is not None:
-            await database[Collection.SPIELE].update_one({"spiel_nr": 1}, {"$set": record})
+        drawn = await draw(database, client)
+        await database[Collection.SPIELE].update_one({"spiel_nr": 1}, {"$set": record})
 
-        with pytest.raises(APIError) as refused:
-            await call_undraw(database, client)
+        code = await refused_code(call_undraw(database, client))
 
         spieltage, spiele = await counts_now(database)
 
         return RefusedUndraw(
             drawn=drawn,
-            error_code=refused.value.error_code,
+            error_code=code,
             spieltage=spieltage,
             spiele=spiele,
-            watermark=await watermark_now(database),
         )
 
-    return on_a_seeded_saison(url, body)
+    return await on_a_seeded_saison(url, body)
 
 
 class TestTheWindowIsReachedThroughTheRoute:
-    """`spielplan_undraw_outside_its_window` WIRED: the endpoint reads the season's status and its own fixtures inside the transaction."""
-
-    @pytest.mark.parametrize("status", ["active"])
-    def test_a_season_outside_its_planning_keeps_its_whole_spielplan(self, mongo_replica_set_url: str, status: str):
-        """Wire the undraw past the window and this fails: a league mid-season would lose the schedule it is playing."""
-
-        refused = an_undraw_refused_on(mongo_replica_set_url, status=status)
-
-        assert refused.error_code == Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW
-        assert (refused.spieltage, refused.spiele) == (refused.drawn.spieltage, refused.drawn.spiele)
-        assert refused.watermark is not None
+    """`spielplan_undraw_outside_its_window` WIRED: the endpoint reads its fixtures' recorded facts inside the transaction."""
 
     @pytest.mark.parametrize("record", RECORDS_CLOSING_THE_WINDOW)
-    def test_a_single_recorded_spiel_keeps_the_whole_spielplan(self, mongo_replica_set_url: str, record: dict[str, Any]):
+    async def test_a_single_recorded_spiel_keeps_the_whole_spielplan(self, mongo_replica_set_url: str, record: dict[str, Any]):
         """Count these off anything but the stored rows and this fails; drop `note` from the projection and the last one does."""
 
-        refused = an_undraw_refused_on(mongo_replica_set_url, record=record)
+        refused = await an_undraw_refused_on(mongo_replica_set_url, record=record)
 
         assert refused.error_code == Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW
         assert (refused.spieltage, refused.spiele) == (refused.drawn.spieltage, refused.drawn.spiele)
 
 
 async def call_patch_spiel(database: AsyncDatabase, client: AsyncMongoClient, *, spiel_id: Any, payload: FLPatchSpielDataPayload) -> Any:
-    return await patch_spiel(
-        spiel_id=spiel_id,
-        spiel_data=payload,
-        db=client,
-        spiele_collection=database[Collection.SPIELE],
-        teams_collection=database[Collection.TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        spielorte_collection=database[Collection.SPIELORTE],
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        now=NOW,
-    )
+    async with client.start_session(snapshot=True) as session:
+        return await patch_spiel(
+            spiel_id=spiel_id,
+            spiel_data=payload,
+            db=client,
+            spiele_collection=database[Collection.SPIELE],
+            teams_collection=database[Collection.TEAMS],
+            saisons_collection=database[Collection.SAISONS],
+            saison_teams_collection=database[Collection.SAISON_TEAMS],
+            spieltage_collection=database[Collection.SPIELTAGE],
+            spielorte_collection=database[Collection.SPIELORTE],
+            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
+            spielberichte_collection=database[Collection.SPIELBERICHTE],
+            aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
+            spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
+            germany_now=NOW,
+            session=session,
+        )
 
 
 def seeding_payload(stored: dict[str, Any], team_id: ObjectId) -> FLPatchSpielDataPayload:
@@ -584,7 +265,7 @@ class SeededBracket:
     error_code: str
 
 
-def a_bracket_slot_seeded_by_hand(url: str) -> SeededBracket:
+async def a_bracket_slot_seeded_by_hand(url: str) -> SeededBracket:
     """Draw the season, seed its first knockout slot through the fixture patch, then ask for the undraw."""
 
     async def body(database: AsyncDatabase, client: AsyncMongoClient) -> SeededBracket:
@@ -601,8 +282,7 @@ def a_bracket_slot_seeded_by_hand(url: str) -> SeededBracket:
 
         await call_patch_spiel(database, client, spiel_id=slot["_id"], payload=seeding_payload(slot, entered["team_id"]))
 
-        with pytest.raises(APIError) as refused:
-            await call_undraw(database, client)
+        code = await refused_code(call_undraw(database, client))
 
         stored = await database[Collection.SPIELE].find_one({"_id": slot["_id"]})
 
@@ -610,10 +290,10 @@ def a_bracket_slot_seeded_by_hand(url: str) -> SeededBracket:
             seeded_team=entered["team_id"],
             stored_team1=(stored or {}).get("team1"),
             stored_team1_quelle=(stored or {}).get("team1_quelle"),
-            error_code=refused.value.error_code,
+            error_code=code,
         )
 
-    return on_a_seeded_saison(url, body)
+    return await on_a_seeded_saison(url, body)
 
 
 class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
@@ -623,13 +303,13 @@ class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
     exactly while the hand-seeded data it would destroy is most likely to exist.
     """
 
-    def test_the_undraw_is_refused(self, mongo_replica_set_url: str):
+    async def test_the_undraw_is_refused(self, mongo_replica_set_url: str):
         """Drop the four side fields from `RECORDED_FACT_FIELDS` and this fails: the undraw answers 200 and the seeding is gone.
 
         The pick is read back first: the ordinary write path supplies the precondition, rather than a hand edit at the database.
         """
 
-        seeded = a_bracket_slot_seeded_by_hand(mongo_replica_set_url)
+        seeded = await a_bracket_slot_seeded_by_hand(mongo_replica_set_url)
 
         assert seeded.stored_team1 is not None
         assert seeded.stored_team1["team_id"] == seeded.seeded_team
@@ -639,28 +319,29 @@ class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
 
 @dataclass(frozen=True)
 class UndrawOfNothing:
-    """One undraw of a season holding no fixture, and what it reported."""
+    """One undraw of a season holding no fixture, and what it left."""
 
-    response: FLUndrawSpielplanResponse
+    counts: tuple[int, int]
     watermark: Any
 
 
-def an_undraw_of(url: str, *, seed: Seed) -> UndrawOfNothing:
+async def an_undraw_of(url: str, *, seed: Seed) -> UndrawOfNothing:
     async def body(database: AsyncDatabase, client: AsyncMongoClient) -> UndrawOfNothing:
-        return UndrawOfNothing(response=await call_undraw(database, client), watermark=await watermark_now(database))
+        await call_undraw(database, client)
 
-    return on_a_seeded_saison(url, body, seed=seed)
+        return UndrawOfNothing(counts=await counts_now(database), watermark=await watermark_now(database))
+
+    return await on_a_seeded_saison(url, body, seed=seed)
 
 
 class TestAnUndrawOfASeasonHoldingNoSpielplan:
     """A DELETE answers the state asked for. Refusing one would fail a second press, and two admins make that ordinary."""
 
-    def test_a_watermark_standing_with_no_spiele_behind_it_is_cleared_and_reported(self, mongo_replica_set_url: str):
-        """Report the clear off the counts and this fails: the claim is what is removed, and the rule says report it."""
+    async def test_a_watermark_standing_with_no_spiele_behind_it_is_cleared(self, mongo_replica_set_url: str):
+        """The watermark is the one thing a season can hold with neither collection behind it, so the undraw clears it alone."""
 
         seed = Seed(saison=saison_document(spielplan={"generated_at": TODAY}))
-        undrawn = an_undraw_of(mongo_replica_set_url, seed=seed)
+        undrawn = await an_undraw_of(mongo_replica_set_url, seed=seed)
 
-        assert (undrawn.response.spieltage, undrawn.response.spiele) == (0, 0)
-        assert undrawn.response.watermark_cleared is True
+        assert undrawn.counts == (0, 0)
         assert undrawn.watermark is None

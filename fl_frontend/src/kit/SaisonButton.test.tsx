@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { underNext } from "@/test-support/nextContexts";
-import { act, render, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { COPY } from "@/core/copy";
+import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
+import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { RailFrame } from "./RailFrame";
 
@@ -29,7 +29,7 @@ const GROUPS: RailGroup[] = [
     entries: [
       { id: "overview", label: ROUTES.teamOverview.title, team: "teamOverview", icon: "overview" },
       { id: "spiele", label: ROUTES.teamSpiele.title, team: "teamSpiele", icon: "spielplan" },
-      { id: "kader", label: ROUTES.teamKader.title, team: "teamKader", icon: "spieler" },
+      { id: "kader", label: ROUTES.teamKader.title, team: "teamKader", icon: "teams" },
     ],
   },
 ];
@@ -50,17 +50,15 @@ const TEAMS = [
 /** The season button's entry for the season, from the team frame's rail at this address. */
 async function entryFor(saison: string, pathname: string, params: Record<string, string>) {
   await act(async () =>
-    render(
-      underNext(
-        <RailFrame
-          groups={GROUPS}
-          bar={["overview", "spiele", "kader"]}
-          saison={{ teams: Promise.resolve(TEAMS), home: "teamOverview" }}
-          foot={{ kind: "account", account: Promise.resolve(null) }}>
-          <p>Seite</p>
-        </RailFrame>,
-        { pathname, params },
-      ),
+    renderUnderNext(
+      <RailFrame
+        groups={GROUPS}
+        bar={["overview", "spiele", "kader"]}
+        saison={{ teams: Promise.resolve(TEAMS), home: "teamOverview" }}
+        foot={{ kind: "account", account: Promise.resolve(null) }}>
+        <p>Seite</p>
+      </RailFrame>,
+      { pathname, params },
     ),
   );
   // The rail's button, the first of the two the frame draws; the band's opens the same list.

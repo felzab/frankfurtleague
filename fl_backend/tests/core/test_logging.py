@@ -2,6 +2,7 @@ import json
 import logging
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
@@ -12,7 +13,7 @@ from starlette.responses import Response
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
-from app.core.logging import JSONFormatter, fl_logger, setup_logging
+from app.core.logging import JSONFormatter, TraceContextFilter, fl_logger, setup_logging, trace_id_var
 from app.core.middlewares import TraceContextMiddleware, record_error_code, resolve_trace_id
 
 TRACE = "a" * 32
@@ -32,6 +33,8 @@ def a_failure_record(message: str, *, failure: str = "refused anna.beispiel@exam
         raise ValueError(failure)
     except ValueError:
         record = fl_logger.makeRecord(fl_logger.name, logging.ERROR, __file__, 1, message, (), sys.exc_info(), extra=fields)
+    # Stamped as the service's handler stamps every record before its formatter reads it.
+    TraceContextFilter().filter(record)
     return record
 
 
@@ -89,6 +92,44 @@ def test_the_access_line_carries_the_code_the_request_was_refused_with(caplog):
     ] == [("http.answered", 409, "probe", TRACE)]
 
 
+@pytest.fixture
+def logging_as_it_was() -> Iterator[None]:
+    """Every logger as it stood, back after the case: `setup_logging` configures the process's own.
+
+    Left configured, the root would hand every later case on this worker an INFO level and a handler writing to the stream
+    it captured, so what a case logged would hang on which case ran before it.
+    """
+
+    loggers = [logging.getLogger(), *(logger for logger in logging.Logger.manager.loggerDict.values() if isinstance(logger, logging.Logger))]
+    saved = [(logger, logger.handlers[:], logger.level, logger.propagate, logger.disabled) for logger in loggers]
+    try:
+        yield
+    finally:
+        for logger, handlers, level, propagate, disabled in saved:
+            for added in set(logger.handlers) - set(handlers):
+                added.close()
+            logger.handlers[:] = handlers
+            logger.setLevel(level)
+            logger.propagate = propagate
+            logger.disabled = disabled
+
+
+@pytest.mark.usefixtures("logging_as_it_was")
+def test_a_line_the_service_s_handler_writes_carries_the_request_s_trace(capsys: pytest.CaptureFixture[str]):
+    """The handler stamps the trace its formatter writes, which reads no fallback: a record reaching it unstamped writes no line."""
+    setup_logging()
+
+    token = trace_id_var.set(TRACE)
+    try:
+        fl_logger.info("probe.logged")
+    finally:
+        trace_id_var.reset(token)
+
+    written = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [(line["message"], line["trace_id"]) for line in written] == [("probe.logged", TRACE)]
+
+
+@pytest.mark.usefixtures("logging_as_it_was")
 def test_uvicorn_s_own_handlers_are_taken_off_so_its_lines_reach_the_service_s():
     """What lets the image run uvicorn on its default configuration: a handler of its own left on would print plain text beside the JSON."""
     # Its configuration as the image runs it: the default, with the access log off.

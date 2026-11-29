@@ -1,16 +1,14 @@
 /**
  * E2E · an application as its people make it: the public form's five boxes, a seat's confirmation from its mailed link,
- * and an administrator's way to the application's review page. The planned season of `scripts/ops/seed/seed.js` is the
- * one its window is open for.
+ * and an administrator's way to the application's review page. The made-up seed's planned season is the one its window
+ * is open for.
  */
 import { expect } from "@playwright/test";
 
-import { box, choose, typeInto } from "./controls";
+import { box, choose, comboOptions, typeInto } from "./controls";
+import { PLANNED } from "./madeUpLeague";
 
 import type { Locator, Page } from "@playwright/test";
-
-/** The planned season the made-up seed holds open. */
-export const SAISON = "2028";
 
 /** Each seat's box on the form, by its title, in the form's order. */
 const SEAT_TITLE = { trainer: "Trainerin oder Trainer", ansprechperson: "Ansprechperson", stellvertretung: "Stellvertretung" };
@@ -25,12 +23,12 @@ type Person = { firstName: string; lastName: string; address: string; phone: str
 
 /** A mail's subject, by its season. */
 export const SUBJECT = {
-  received: `Bewerbung für die Saison ${SAISON} eingegangen`,
-  seat: `Eintrag für die Saison ${SAISON} bestätigen`,
-  accepted: `Zusage für die Saison ${SAISON}`,
-  declined: `Absage für die Saison ${SAISON}`,
-  objected: `Widerspruch zum Eintrag: Saison ${SAISON}`,
-  deleted: `Bewerbung für die Saison ${SAISON} gelöscht`,
+  received: `Bewerbung für die Saison ${PLANNED} eingegangen`,
+  seat: `Eintrag bestätigen: Saison ${PLANNED}`,
+  accepted: `Zusage für die Saison ${PLANNED}`,
+  declined: `Absage für die Saison ${PLANNED}`,
+  objected: `Widerspruch zum Eintrag: Saison ${PLANNED}`,
+  deleted: `Bewerbung für die Saison ${PLANNED} gelöscht`,
 };
 
 /** The person holding `seat` of `school`, whom no other seat or journey names. */
@@ -72,7 +70,7 @@ async function fillNewSchool(page: Page, school: string): Promise<void> {
 /** A school the form lists, picked by typing its name, as a person finds one among many. */
 async function pickSchool(page: Page, school: string): Promise<void> {
   await typeInto(box(page, "Schule").getByRole("combobox", { name: /^Schule/ }), school);
-  await page.getByRole("option", { name: school, exact: true }).click();
+  await (await comboOptions(page, school)).click();
 }
 
 /**
@@ -92,7 +90,7 @@ export async function apply(page: Page, school: string, { isListed }: { isListed
   await typeInto(team.getByRole("textbox", { name: /^Davon im Verein/ }), "3");
 
   await page.getByRole("main").getByRole("button", { name: "Bewerbung abschicken" }).click();
-  await expect(page.getByRole("main").getByRole("heading", { name: "Bewerbung abgeschickt" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { name: "Jede Kontaktperson bestätigt per E-Mail" })).toBeVisible();
 }
 
 /** Answers a seat's mailed link with a birthdate, as far as the page's own end. */
@@ -107,13 +105,14 @@ export async function confirmSeat(page: Page, link: string): Promise<void> {
   await birthDate.getByRole("spinbutton").or(birthDate.getByRole("textbox")).first().click();
   await page.keyboard.type("01011990");
   await main.getByRole("button", { name: "Eintrag bestätigen" }).click();
-  // By its exact title: the same link read again is titled with the day.
+  // On the done page the answer leads to, the link forgotten.
+  await expect(page).toHaveURL((url) => url.pathname === "/confirm/kontakt/done");
   await expect(main.getByRole("heading", { name: "Eintrag bestätigt", exact: true })).toBeVisible();
 }
 
 /** An administrator's way to one application: its row in the season's list, which opens its review page. */
 export async function openApplication(page: Page, school: string): Promise<void> {
-  await page.goto(`/admin/saisons/${SAISON}/bewerbungen`);
+  await page.goto(`/admin/saisons/${PLANNED}/bewerbungen`);
   await page.getByRole("main").getByRole("link", { name: school, exact: true }).click();
-  await expect(page.getByRole("banner").getByRole("heading", { level: 1, name: school })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: school })).toBeVisible();
 }

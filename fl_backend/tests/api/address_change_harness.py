@@ -7,12 +7,12 @@ what it changes: the address, the instant, the actor.
 
 import inspect
 from collections.abc import Awaitable, Callable, Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, get_args, get_type_hints
 from zoneinfo import ZoneInfo
 
-import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
@@ -23,28 +23,30 @@ from app.api.account.schemas import FLAccountAddressChangePayload
 from app.api.address_change.admin_router import (
     delete_address_change,
     get_address_changes,
-    invite_address_change,
     post_address_change_admin,
+    resend_confirmation,
 )
 from app.api.address_change.public_router import get_address_change_view, post_address_change_answer, post_address_change_stop
 from app.api.address_change.schemas import (
     FLAddressChangeAdminPayload,
     FLAddressChangeAnswerPayload,
-    FLAddressChangeSweepParams,
 )
+from app.api.address_change.services import build_address_filter
 from app.api.address_change.system_router import sweep_address_change
 from app.api.outbox.system_router import post_handout
 from app.core.collections import Collection
-from app.core.exceptions import APIError
-from app.core.recording import actor_var
+from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
 from app.shared.schemas.confirmation import FLTokenPayload
 from tests import documents
-from tests.config import ADMINISTRATORS, build_test_config, grants_for_the_suite
-from tests.database import a_clean_database, on_the_seed_loop
+from tests.acts import acting_as
+from tests.config import ADMINISTRATORS, GRANTED_FROM, build_test_config, grants_for_the_suite
+from tests.database import a_clean_database
+from tests.handles import wired
 from tests.outbox import claimable
 from tests.records import record_collections
 from tests.session_headers import verified_actor
+from tests.stored import the_row
 
 SAISON_ID = "2026"
 # A century ahead of the real clock: the TTL monitor deletes an expired tombstone or day's count at its next pass,
@@ -133,7 +135,7 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
                 einwilligung=documents.own_einwilligung_document(
                     text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2126-03-02"
                 ),
-                confirmation={"token_hashes": ["c" * 64], "sent_at": "2126-03-01", "deadline": "2126-03-15", "declined_at": None},
+                confirmation={"token_hashes": ["c" * 64], "sent_at": "2126-03-01", "deadline": "2126-03-15"},
             ),
             # Entered by an administrator under the same address and never confirmed: not this person's record yet.
             documents.schiedsrichter_document(UNCONFIRMED_REFEREE_OID, email=EMAIL, name="Lenore Q.", default_payment=20, einwilligung=None),
@@ -208,22 +210,19 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
 Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
 
-def on_a_person(
+async def on_a_person(
     url: str, database_name: str, body: Body, *, pupil: bool = True, records: bool = True, stores_a_refused_shape: str | None = None
 ) -> Any:
-    async def _run() -> Any:
-        async with a_clean_database(url, database_name, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
-            await _seed(database, pupil=pupil, records=records)
-            return await body(database, client)
-
-    return on_the_seed_loop(_run())
+    async with a_clean_database(url, database_name, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
+        await _seed(database, pupil=pupil, records=records)
+        return await body(database, client)
 
 
 async def granted(database: AsyncDatabase, address: str = EMAIL, *, admin_tier: str = "administration") -> ObjectId:
     """A grant at `address`, written as a hand-written grant is, before the clock's first sight of it."""
 
     grant_id = ObjectId()
-    await database[Collection.GRANTS].insert_one({**grants_for_the_suite()[1], "_id": grant_id, "address": address, "admin_tier": admin_tier})
+    await database[Collection.GRANTS].insert_one(documents.grant_document(address, admin_tier, effective_from=GRANTED_FROM, _id=grant_id))
 
     return grant_id
 
@@ -232,18 +231,23 @@ def call(handler: Callable[..., Awaitable[Any]], database: AsyncDatabase, client
     """The handler with every collection it names taken off `database` by its parameter's spelling, and the rest defaulted.
 
     An administrator's call acts as the suite's first administrator, signed in a minute ago, unless the case names another;
-    a person's as the suite's person, by passkey a minute ago.
+    a person's as the suite's person, by code a minute ago.
     """
 
     supplied: dict[str, Any] = {}
+    handles = wired(handler, database)
     parameters = inspect.signature(handler).parameters
     for name in parameters:
         if name in given:
             supplied[name] = given[name]
         elif name.endswith("_collection"):
-            supplied[name] = database[Collection[name.removesuffix("_collection").upper()]]
+            supplied[name] = handles[name]
         elif name == "records":
             supplied[name] = record_collections(database)
+        elif name == "collections":
+            # Built by the dependency the handler declares, so a handle it wires to the wrong collection fails here.
+            dependency = get_args(get_type_hints(handler, include_extras=True)[name])[1].dependency
+            supplied[name] = dependency(**wired(dependency, database))
         elif name == "db":
             supplied[name] = client
         elif name == "config":
@@ -256,20 +260,17 @@ def call(handler: Callable[..., Awaitable[Any]], database: AsyncDatabase, client
             supplied[name] = EMAIL
         elif name == "actor":
             # An administrator's handler names its operator beside its actor, and a person's names none.
-            supplied[name] = verified_actor(given.get("operator", ADMIN) if "operator" in parameters else EMAIL)
+            supplied[name] = verified_actor(given.get("operator", ADMIN)) if "operator" in parameters else verified_actor(EMAIL, lane="person")
 
     async def as_its_route_binds_it() -> Any:
-        token = actor_var.set(supplied["operator"]) if "operator" in supplied else None
-        try:
+        # A person's handler names no operator, and its route binds no administrator.
+        with acting_as(supplied["operator"]) if "operator" in supplied else nullcontext():
             if "session" in parameters and "session" not in given:
                 # The request's snapshot session (`app/core/dependencies.py :: SnapshotSession`), open for the handler's run.
                 async with client.start_session(snapshot=True) as session:
                     return await handler(**supplied, session=session)
 
             return await handler(**supplied)
-        finally:
-            if token is not None:
-                actor_var.reset(token)
 
     return as_its_route_binds_it()
 
@@ -284,20 +285,25 @@ _LINKS = {"address_change_link": "token", "address_change_notice": "stop_token"}
 
 @dataclass(frozen=True)
 class Minted:
-    """A write's answer, and the raw links the Postausgang's hand-out minted for the mails it owed, as the drain receives them.
+    """The change a write started or re-sent, and the raw links the hand-out minted for the mails it owed, as the drain receives them.
 
-    `None` where the write owed no such mail.
+    A link is `None` where the write owed no such mail.
     """
 
-    answer: Any
+    id: ObjectId
     token: str | None
     stop_token: str | None
 
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self.answer, name)
+
+async def the_live_change(database: AsyncDatabase, address: str) -> ObjectId:
+    """The one live change of `address`, read off the database, since a start answers no body."""
+
+    live = await database[Collection.ADDRESS_CHANGES].find_one(build_address_filter(sign_in_identifier(address)), {"_id": 1})
+    assert live is not None, "the start left no live change"
+    return live["_id"]
 
 
-async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: Any, *, now: datetime = NOW) -> Minted:
+async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, address_change_id: ObjectId, *, now: datetime = NOW) -> Minted:
     """The links owed at `now`, minted by the real hand-out and settled as sent; any other mail it claimed is left owed and free."""
 
     # Claim after claim until one holds nothing, each holding its rows past the next: a page of older mail comes first.
@@ -308,7 +314,7 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
             ban_list_collection=database[Collection.BAN_LIST],
             db=database,
             db_client=client,
-            now=claimable(now),
+            germany_now=claimable(now),
         )
     ).mails:
         mails += claim.mails
@@ -322,7 +328,7 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
             {"_id": {"$in": others}}, {"$set": {"lease": None, "leased_until": None}, "$inc": {"attempts": -1}}
         )
 
-    return Minted(answer=answer, token=links.get("token"), stop_token=links.get("stop_token"))
+    return Minted(id=address_change_id, token=links.get("token"), stop_token=links.get("stop_token"))
 
 
 async def start(database: AsyncDatabase, client: AsyncMongoClient, *, email: str = NEW_EMAIL, released: bool = True, **given: Any) -> Minted:
@@ -332,19 +338,15 @@ async def start(database: AsyncDatabase, client: AsyncMongoClient, *, email: str
     """
 
     now = given.get("germany_now", NOW)
-    started = await handed_out(
-        database,
-        client,
-        await call(post_address_change, database, client, address_change_data=FLAccountAddressChangePayload(email=email), **given),
-        now=now,
-    )
+    await call(post_address_change, database, client, address_change_data=FLAccountAddressChangePayload(email=email), **given)
+    started = await handed_out(database, client, await the_live_change(database, given.get("identifier", EMAIL)), now=now)
     if not released:
         return started
 
     await answer(database, client, started.stop_token, germany_now=now)
-    confirmed = await handed_out(database, client, started.answer, now=now)
+    confirmed = await handed_out(database, client, started.id, now=now)
 
-    return Minted(answer=started.answer, token=confirmed.token, stop_token=started.stop_token)
+    return Minted(id=started.id, token=confirmed.token, stop_token=started.stop_token)
 
 
 def stop_here(database: AsyncDatabase, client: AsyncMongoClient, **given: Any) -> Awaitable[Any]:
@@ -355,21 +357,13 @@ async def administrator_starts(
     database: AsyncDatabase, client: AsyncMongoClient, *, address: str = EMAIL, email: str = NEW_EMAIL, **given: Any
 ) -> Minted:
     payload = FLAddressChangeAdminPayload.model_validate({"address": address, "email": email})
-    return await handed_out(
-        database,
-        client,
-        await call(post_address_change_admin, database, client, address_change_data=payload, **given),
-        now=given.get("germany_now", NOW),
-    )
+    await call(post_address_change_admin, database, client, address_change_data=payload, **given)
+    return await handed_out(database, client, await the_live_change(database, address), now=given.get("germany_now", NOW))
 
 
 async def resend(database: AsyncDatabase, client: AsyncMongoClient, address_change_id: ObjectId, **given: Any) -> Minted:
-    return await handed_out(
-        database,
-        client,
-        await call(invite_address_change, database, client, address_change_id=address_change_id, **given),
-        now=given.get("germany_now", NOW),
-    )
+    await call(resend_confirmation, database, client, address_change_id=address_change_id, **given)
+    return await handed_out(database, client, address_change_id, now=given.get("germany_now", NOW))
 
 
 def running(database: AsyncDatabase, client: AsyncMongoClient, *, operator: str = ADMIN) -> Awaitable[Any]:
@@ -402,26 +396,12 @@ def view(database: AsyncDatabase, client: AsyncMongoClient, token: str | None, *
     return call(get_address_change_view, database, client, view_data=FLTokenPayload(token=_handed(token)), **given)
 
 
-def sweep(database: AsyncDatabase, client: AsyncMongoClient, *, after: Any = None, **given: Any) -> Awaitable[Any]:
-    return call(sweep_address_change, database, client, params=FLAddressChangeSweepParams(after=after), **given)
-
-
-async def refused_code(call: Awaitable[Any]) -> str:
-    with pytest.raises(APIError) as refused:
-        await call
-
-    return refused.value.error_code
-
-
-async def row(database: AsyncDatabase, collection: Collection, row_id: ObjectId) -> Mapping[str, Any]:
-    found = await database[collection].find_one({"_id": row_id})
-    assert found is not None, f"the {collection} row this case seeded is gone"
-
-    return found
+def sweep(database: AsyncDatabase, client: AsyncMongoClient, **given: Any) -> Awaitable[Any]:
+    return call(sweep_address_change, database, client, **given)
 
 
 async def change(database: AsyncDatabase, address_change_id: ObjectId) -> Mapping[str, Any]:
-    return await row(database, Collection.ADDRESS_CHANGES, address_change_id)
+    return await the_row(database, Collection.ADDRESS_CHANGES, address_change_id)
 
 
 async def owed(database: AsyncDatabase) -> list[dict[str, Any]]:
@@ -452,13 +432,13 @@ async def everything(database: AsyncDatabase) -> dict[str, Mapping[str, Any]]:
     """Every record the seed wrote for the person, by what it is."""
 
     return {
-        "pupil": await row(database, Collection.SPIELER, SPIELER_OID),
-        "referee": await row(database, Collection.SCHIEDSRICHTER, REFEREE_OID),
-        "unconfirmed referee": await row(database, Collection.SCHIEDSRICHTER, UNCONFIRMED_REFEREE_OID),
-        "season row": await row(database, Collection.SAISON_TEAMS, ROW_OID),
-        "confirmation": await row(database, Collection.SPIELBESTAETIGUNGEN, CONFIRMATION_OID),
-        "pending application": await row(database, Collection.BEWERBUNGEN, PENDING_OID),
-        "accepted application": await row(database, Collection.BEWERBUNGEN, ACCEPTED_OID),
-        "confirmed registration": await row(database, Collection.REGISTRIERUNGEN, CONFIRMED_REG_OID),
-        "unconfirmed registration": await row(database, Collection.REGISTRIERUNGEN, UNCONFIRMED_REG_OID),
+        "pupil": await the_row(database, Collection.SPIELER, SPIELER_OID),
+        "referee": await the_row(database, Collection.SCHIEDSRICHTER, REFEREE_OID),
+        "unconfirmed referee": await the_row(database, Collection.SCHIEDSRICHTER, UNCONFIRMED_REFEREE_OID),
+        "season row": await the_row(database, Collection.SAISON_TEAMS, ROW_OID),
+        "confirmation": await the_row(database, Collection.SPIELBESTAETIGUNGEN, CONFIRMATION_OID),
+        "pending application": await the_row(database, Collection.BEWERBUNGEN, PENDING_OID),
+        "accepted application": await the_row(database, Collection.BEWERBUNGEN, ACCEPTED_OID),
+        "confirmed registration": await the_row(database, Collection.REGISTRIERUNGEN, CONFIRMED_REG_OID),
+        "unconfirmed registration": await the_row(database, Collection.REGISTRIERUNGEN, UNCONFIRMED_REG_OID),
     }

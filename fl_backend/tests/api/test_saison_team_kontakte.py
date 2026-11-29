@@ -1,15 +1,16 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import bson
 import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.services import compose_einwilligung
 from app.api.outbox.schemas import FLOutboxStatus
+from app.api.teams.admin_router import put_kontakt_seat
+from app.api.teams.schemas import FLKontaktSeatPayload, FLKontaktSeatResponse
 from app.api.teams.services import (
     compose_kontakte_origin,
     compose_seat_block,
@@ -21,13 +22,13 @@ from app.api.teams.services import (
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
-from app.shared.schemas.literals import FLKontaktRolle
-from tests.database import a_clean_database, on_the_seed_loop
+from app.shared.schemas.literals import FLKontaktSeat
+from tests.database import a_clean_database
 from tests.documents import SEAT_TEXT_VERSIONS, kontaktperson_document, saison_document, saison_team_document
 from tests.erasure import erased, seats_cleared
 from tests.isolation import InterleavedCollection
 from tests.outbox import MAIL_NOW
-from tests.team_writes import BlockWritten, write_the_block
+from tests.stored import the_row
 from tests.worker import worker_database
 
 # Marked per class rather than for the module: what the composition decides is reached with no
@@ -36,9 +37,6 @@ from tests.worker import worker_database
 DATABASE_NAME = worker_database("fl_saison_team_kontakte_test")
 
 SAISON_ID = "2026"
-# A second season the SAME club holds a row in, seeded first so it is what a filter missing
-# `saison_id` would reach.
-OTHER_SAISON_ID = "2025"
 
 # Fixed rather than generated, so a failure names the same club every run.
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607240001")
@@ -54,7 +52,7 @@ AUSTRITT: dict[str, Any] = {"type": "rueckzug", "reason": "Keine Mannschaft mehr
 
 CONFIRMED_ON = "2026-03-15"
 # An edit to a seat that changes nothing about who holds it: `person` writes the other number.
-OTHER_PHONE = "+4915199999999"
+OTHER_PHONE = "+4917604069099"
 NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 TODAY = "2026-04-01"
 
@@ -65,13 +63,13 @@ BIRTH_DATE = "1990-05-17"
 
 # One number per person: two different people sharing one is a payload the save refuses.
 PHONE: dict[str, str] = {
-    "Ida": "+4915110000001",
-    "Jonas": "+4915110000002",
-    "Klara": "+4915110000003",
-    "Lea": "+4915110000004",
-    "Mika": "+4915110000005",
-    "Nils": "+4915110000006",
-    "Bert": "+4915110000008",
+    "Ida": "+4917604069001",
+    "Jonas": "+4917604069002",
+    "Klara": "+4917604069003",
+    "Lea": "+4917604069004",
+    "Mika": "+4917604069005",
+    "Nils": "+4917604069006",
+    "Bert": "+4917604069008",
 }
 
 
@@ -119,18 +117,6 @@ def as_stored(kontakte: dict[str, Any]) -> dict[str, Any]:
         seat: ({**value, "birth_date": None, "einwilligung": born(value)} if isinstance(value, dict) else value)
         for seat, value in kontakte.items()
     }
-
-
-def unconfirmed(einwilligung: dict[str, Any]) -> dict[str, Any]:
-    """A stored record held unconfirmed: the stamp nulled."""
-
-    return {**einwilligung, "confirmed_at": None}
-
-
-def as_kept(stored: dict[str, Any]) -> dict[str, Any]:
-    """A stored seat its unconfirmed person keeps through a save: the whole record, held unconfirmed."""
-
-    return {**stored, "einwilligung": unconfirmed(stored["einwilligung"])}
 
 
 # Three seats as the league seated them, nobody having answered.
@@ -181,41 +167,39 @@ def junction_document(saison_id: str, kontakte: dict[str, Any] | None) -> dict[s
 Body = Callable[[AsyncDatabase], Awaitable[Any]]
 
 
-def on_a_league(url: str, body: Body, *, seeded: dict[str, Any] | None = SEEDED_KONTAKTE) -> Any:
-    """`constraints=True`, so what the block's write stores is judged by the database's own indexes rather than by Pydantic alone."""
+async def on_a_league(url: str, body: Body, *, seeded: dict[str, Any] | None = SEEDED_KONTAKTE) -> Any:
+    """`constraints=True`, so what a seat's write stores is judged by the database's own indexes rather than by Pydantic alone."""
 
-    async def _run() -> Any:
-        async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
-            # The other season FIRST: `find_one_and_update` takes natural order, so this is the row a
-            # filter that forgot `saison_id` would write to.
-            # Read by the save, which mints no link for a season that has ended.
-            await database[Collection.SAISONS].insert_many([saison_document(OTHER_SAISON_ID, "past"), saison_document(SAISON_ID, "active")])
-            await database[Collection.SAISON_TEAMS].insert_one(junction_document(OTHER_SAISON_ID, None))
-            await database[Collection.SAISON_TEAMS].insert_one(junction_document(SAISON_ID, seeded))
+    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+        # Read by the save, which mints no link for a season that has ended.
+        await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
+        await database[Collection.SAISON_TEAMS].insert_one(junction_document(SAISON_ID, seeded))
 
-            return await body(database)
-
-    return on_the_seed_loop(_run())
+        return await body(database)
 
 
-async def write_kontakte(
-    database: AsyncDatabase,
-    kontakte: dict[str, Any],
-    *,
-    # The version the caller last read off the row, the seed's unless a case names another.
-    version: int = 0,
-    saison_teams_collection: Any = None,
-) -> BlockWritten:
-    return await write_the_block(
-        database,
-        kontakte,
-        team_id=TEAM_OID,
-        saison_id=SAISON_ID,
-        version=version,
-        today=TODAY,
-        germany_now=MAIL_NOW,
-        saison_teams_collection=saison_teams_collection,
-    )
+async def write_seat(
+    database: AsyncDatabase, seat: str, sent: Mapping[str, Any], *, version: int = 0, saison_teams_collection: Any = None
+) -> FLKontaktSeatResponse:
+    """`PUT .../kontakte/{seat}`, the one route writing a seat: the person the dialog sends, on the row's `version` it read."""
+
+    async with database.client.start_session(snapshot=True) as session:
+        written = await put_kontakt_seat(
+            team_id=TEAM_OID,
+            saison_id=SAISON_ID,
+            seat=seat,
+            seat_data=FLKontaktSeatPayload.model_validate({**sent, "version": version}),
+            saison_teams_collection=database[Collection.SAISON_TEAMS] if saison_teams_collection is None else saison_teams_collection,
+            saisons_collection=database[Collection.SAISONS],
+            outbox_collection=database[Collection.OUTBOX],
+            db=database.client,
+            today=TODAY,
+            germany_now=MAIL_NOW,
+            session=session,
+        )
+    # Only a dry run answers the bare 204, and this call asks none.
+    assert isinstance(written, FLKontaktSeatResponse)
+    return written
 
 
 async def erase_the_seats_person(database: AsyncDatabase) -> None:
@@ -224,55 +208,19 @@ async def erase_the_seats_person(database: AsyncDatabase) -> None:
     await erased(database, database.client, ERASED_EMAIL, germany_now=NOW)
 
 
-async def row_now(database: AsyncDatabase, saison_id: str = SAISON_ID) -> dict[str, Any]:
-    found = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM_OID, "saison_id": saison_id})
-    assert found is not None, f"the seeded row for {saison_id} is gone"
-
-    return found
-
-
-@pytest.mark.db
-class TestNothingElseOnTheRowMoves:
-    """Two editors write one row, so the block's write leaves every other field alone."""
-
-    def test_the_group_the_exit_and_the_kit_colour_are_left_exactly_as_seeded(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
-            await write_kontakte(database, NEW_KONTAKTE)
-
-            return await row_now(database)
-
-        stored = on_a_league(mongo_replica_set_url, body)
-
-        # By equality against the seed, not merely "not None": a wholesale `$set` would write the
-        # payload's absent keys as nulls, and a colour cleared reads as an admin's own choice.
-        assert stored["gruppe"] == GRUPPE
-        assert stored["austritt"] == AUSTRITT
-        assert stored["trikot_farbe"] == TRIKOT_FARBE
-        assert (stored["name"], stored["shorthand"]) == (TEAM_NAME, TEAM_SHORTHAND)
-
-    def test_the_same_clubs_other_season_is_not_the_row_that_moves(self, mongo_replica_set_url: str):
-        """`saison_id` is half the filter: without it the club's earliest row takes the write."""
-
-        async def body(database: AsyncDatabase) -> Any:
-            await write_kontakte(database, NEW_KONTAKTE)
-
-            return await row_now(database, OTHER_SAISON_ID), await row_now(database)
-
-        other, target = on_a_league(mongo_replica_set_url, body)
-
-        assert other["kontakte"] is None
-        assert target["kontakte"] == as_stored(NEW_KONTAKTE)
+async def row_now(database: AsyncDatabase) -> Mapping[str, Any]:
+    return await the_row(database, Collection.SAISON_TEAMS, {"team_id": TEAM_OID, "saison_id": SAISON_ID}, "the seeded row is gone")
 
 
 @pytest.mark.db
 class TestAnErasureLandingMidSaveIsNotUndone:
-    """Two administrators on one row: an erasure empties a seat while the editor holds the block it rendered.
+    """Two administrators on one row: an erasure empties a seat while the editor writes another.
 
-    The editor replaces the block whole, so its payload puts the seat back unless the write
-    judges the row first.
+    The seat write stores the whole block it composed off its read, so it puts the emptied seat back unless the write judges
+    the row as the erasure left it.
     """
 
-    def test_a_seat_erased_under_the_save_is_refused_rather_than_put_back(self, mongo_replica_set_url: str):
+    async def test_a_seat_erased_under_another_seats_write_is_refused_rather_than_put_back(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase) -> Any:
             erasures: list[Any] = []
 
@@ -283,34 +231,16 @@ class TestAnErasureLandingMidSaveIsNotUndone:
 
             junction = InterleavedCollection(database[Collection.SAISON_TEAMS], erase_between, before="find_one_and_update")
             with pytest.raises(APIError) as refused:
-                await write_kontakte(database, RESAVED_AS_RENDERED, saison_teams_collection=junction)
-            # An erasure committing first refuses the save at its read, before it reaches the write.
-            junction.assert_landed_inside(serially=0)
+                # The Trainer's own seat, the person kept and their number corrected, on the version the editor read.
+                await write_seat(database, "trainer", {**seat_sent("Ida"), "phone": OTHER_PHONE}, saison_teams_collection=junction)
 
             return erasures[0], refused.value, await row_now(database)
 
-        cleared, refusal, stored = on_a_league(mongo_replica_set_url, body)
+        cleared, refusal, stored = await on_a_league(mongo_replica_set_url, body)
 
         assert cleared == 1, "the interference emptied no seat, so the save had nothing to undo"
         assert refusal.error_code == Code.VERSION_STALE
         assert stored["kontakte"][ERASED_SEAT] is None, "the save put the person who asked to be forgotten back on the row"
-
-
-@pytest.mark.db
-class TestASaveComposedAgainstAnotherBlockIsRefused:
-    def test_the_row_keeps_what_it_held(self, mongo_replica_set_url: str):
-        """A refusal has to stop the write rather than accompany it."""
-
-        async def body(database: AsyncDatabase) -> Any:
-            with pytest.raises(APIError) as refused:
-                await write_kontakte(database, NEW_KONTAKTE, version=1)
-
-            return refused.value, await row_now(database)
-
-        refusal, stored = on_a_league(mongo_replica_set_url, body)
-
-        assert refusal.error_code == Code.VERSION_STALE
-        assert stored["kontakte"] == SEEDED_KONTAKTE
 
 
 class TestTheCompositionDecidesFromItsArguments:
@@ -377,7 +307,7 @@ class TestTheSeatWriteDecidesFromItsArguments:
         assert [kontakte[owed[0]]["email"] for owed in links_owed(kontakte=kontakte, stored=SEAT_BLOCK)] == ["ida@example.com"]
 
     @pytest.mark.parametrize("seat", ["trainer", "ansprechperson"])
-    def test_a_write_on_either_seat_of_a_pair_writes_both_under_one_link(self, seat: FLKontaktRolle):
+    def test_a_write_on_either_seat_of_a_pair_writes_both_under_one_link(self, seat: FLKontaktSeat):
         """One seat written alone would leave the pair naming two people, each holding the other's link."""
 
         proposed, seats = compose_seat_block(stored=PAIRED_BLOCK, seat=seat, sent=seat_sent("Lea"), today=TODAY)
@@ -391,11 +321,21 @@ class TestTheSeatWriteDecidesFromItsArguments:
     def test_a_number_another_seats_person_holds_in_another_spelling_is_refused_on_its_box(self):
         """The block's rule, which no payload can judge: the other seats are stored, not sent."""
 
-        kontakte, seats = compose_seat_block(stored=SEAT_BLOCK, seat="trainer", sent=seat_sent("Lea", phone="0151 10000002"), today=TODAY)
+        kontakte, seats = compose_seat_block(stored=SEAT_BLOCK, seat="trainer", sent=seat_sent("Lea", phone="0176 04069002"), today=TODAY)
         refusal = find_kontakt_taken_refusal(kontakte=kontakte, seats=seats)
 
-        assert refusal is not None
-        assert (refusal.error_code, refusal.fields) == (Code.KONTAKT_PHONE_TAKEN, (("phone",),))
+        assert [(fault.code, fault.path) for fault in refusal] == [(Code.KONTAKT_PHONE_TAKEN, ("phone",))]
+
+    def test_an_address_and_a_number_another_seats_person_holds_are_both_refused_at_once(self):
+        """Asked one after the other, the number's fault waits for a press the address's already asked for."""
+
+        sent = seat_sent("Lea", email="JONAS@example.com", phone="0176 04069002")
+        kontakte, seats = compose_seat_block(stored=SEAT_BLOCK, seat="trainer", sent=sent, today=TODAY)
+
+        assert [(fault.code, fault.path) for fault in find_kontakt_taken_refusal(kontakte=kontakte, seats=seats)] == [
+            (Code.KONTAKT_EMAIL_TAKEN, ("email",)),
+            (Code.KONTAKT_PHONE_TAKEN, ("phone",)),
+        ]
 
 
 class TestTheDateRidesWithThePerson:
@@ -407,7 +347,7 @@ class TestTheDateRidesWithThePerson:
         # The floor under the claim below: a date standing beside a stamp would prove a confirmation
         # survived rather than the identity match that carries the date.
         assert composed["trainer"]["einwilligung"]["confirmed_at"] is None, "the seed is confirmed, so this case proves nothing"
-        assert [composed[slot]["birth_date"] for slot in ("trainer", "ansprechperson", "stellvertretung")] == [BIRTH_DATE] * 3
+        assert [composed[seat]["birth_date"] for seat in ("trainer", "ansprechperson", "stellvertretung")] == [BIRTH_DATE] * 3
 
     def test_a_seat_handed_to_another_address_holds_no_date(self):
         handed = {**RESAVED_AS_RENDERED, "trainer": person("Ida", email="another.ida@example.com")}
@@ -474,9 +414,9 @@ class TestWhatASeatsLinkReads:
     GIVEN_UP = FLOutboxStatus(state="abandoned", delivery=None)
 
     def read(self, *, kontakte: dict[str, Any], confirmations: dict[str, Any], states: dict[tuple[Any, str | None], FLOutboxStatus]) -> Any:
-        team = {"memberships": [{"_id": self.ROW, "kontakte": {"trainer_is_also": None, **kontakte}, "confirmations": confirmations}]}
+        row = {"_id": self.ROW, "kontakte": {"trainer_is_also": None, **kontakte}, "confirmations": confirmations}
 
-        return with_link_state([team], today=self.TODAY, states=states)[0]["memberships"][0]["confirmations"]
+        return with_link_state(row, today=self.TODAY, states=states)["confirmations"]
 
     def link(self, deadline: str) -> dict[str, Any]:
         return {"token_hashes": [], "sent_at": "2026-03-18", "declined_at": None, "deadline": deadline}
@@ -495,6 +435,17 @@ class TestWhatASeatsLinkReads:
         )
 
         assert {seat: link["expired"] for seat, link in links.items()} == {"trainer": True, "ansprechperson": False, "stellvertretung": False}
+
+    def test_a_declined_seat_never_lapses(self):
+        """A decline is an answer too, so a declined seat past its deadline has nothing left to collect."""
+
+        links = self.read(
+            kontakte={"trainer": kontaktperson_document("Bramblewick")},
+            confirmations={"trainer": {**self.link(self.PAST), "declined_at": self.PAST}},
+            states={},
+        )
+
+        assert links["trainer"]["expired"] is False
 
     def test_each_seat_reads_the_mail_owed_about_it(self):
         links = self.read(
@@ -521,12 +472,11 @@ class TestWhatASeatsLinkReads:
 
 
 @pytest.mark.db
-class TestAKeptRecordKeepsItsEvidence:
-    """An unchanged person keeps their record whole: the payload spells none of its evidence, its media answer or its scope."""
+class TestASeatWriteMovesItsSeatAlone:
+    """Two editors write one row, so a seat's write leaves every other field and seat alone, and carries nothing of who left."""
 
-    def test_a_confirmed_seat_saved_unchanged_is_stored_byte_for_byte(self, mongo_replica_set_url: str):
-        """The data-loss path the record exists against: a block recomposed from the payload erases its evidence."""
-
+    async def test_a_seat_handed_on_is_born_afresh_and_the_rest_of_the_row_stands(self, mongo_replica_set_url: str):
+        # A Trainer who confirmed, evidence and choices included: what a record carried over would bring along.
         confirmed = {
             "scope": "kontakt_data_whatsapp",
             "date": "2026-03-01",
@@ -538,30 +488,26 @@ class TestAKeptRecordKeepsItsEvidence:
             },
         }
         seeded = {**PARTLY_CONFIRMED, "trainer": {**PARTLY_CONFIRMED["trainer"], "einwilligung": confirmed}}
-        # As the editor renders a confirmed seat and sends it back.
-        sent = {**RESAVED_AS_RENDERED, "trainer": {**person("Ida"), "phone": OTHER_PHONE}}
 
         async def body(database: AsyncDatabase) -> Any:
-            await write_kontakte(database, sent)
+            await write_seat(database, "trainer", seat_sent("Lea"))
 
             return await row_now(database)
 
-        stored = on_a_league(mongo_replica_set_url, body, seeded=seeded)
+        stored = await on_a_league(mongo_replica_set_url, body, seeded=seeded)
 
-        assert stored["kontakte"]["trainer"]["phone"] == OTHER_PHONE, "the edit itself did not land, so this case proves nothing"
-        assert bson.encode(stored["kontakte"]["trainer"]["einwilligung"]) == bson.encode(confirmed)
-
-    def test_a_seat_handed_to_another_person_is_born_afresh_by_the_league(self, mongo_replica_set_url: str):
-        """Nothing of the person who left travels: their evidence, scope and media answer go with their data."""
-
-        handed = {**RESAVED_AS_RENDERED, "trainer": person("Lea")}
-
-        async def body(database: AsyncDatabase) -> Any:
-            await write_kontakte(database, handed)
-
-            return await row_now(database)
-
-        stored = on_a_league(mongo_replica_set_url, body, seeded=PARTLY_CONFIRMED)
-
-        assert stored["kontakte"]["trainer"]["einwilligung"] == born(person("Lea"))
-        assert stored["kontakte"]["ansprechperson"] == as_kept(PARTLY_CONFIRMED["ansprechperson"])
+        assert stored["kontakte"]["trainer"]["einwilligung"] == born(person("Lea")), (
+            "the person seated holds the record of the one who left, their evidence, scope or media answer"
+        )
+        assert {seat: stored["kontakte"][seat] for seat in ("ansprechperson", "stellvertretung", "trainer_is_also")} == {
+            seat: seeded[seat] for seat in ("ansprechperson", "stellvertretung", "trainer_is_also")
+        }, "the write reached a seat it was not about"
+        # By equality against the seed, not merely "not None": a wholesale `$set` writes the payload's absent keys as
+        # nulls, and a colour cleared reads as an admin's own choice.
+        assert (stored["gruppe"], stored["austritt"], stored["trikot_farbe"], stored["name"], stored["shorthand"]) == (
+            GRUPPE,
+            AUSTRITT,
+            TRIKOT_FARBE,
+            TEAM_NAME,
+            TEAM_SHORTHAND,
+        ), "the write reached the row's own group, exit, colour or name"

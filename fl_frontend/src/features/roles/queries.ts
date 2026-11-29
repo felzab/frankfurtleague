@@ -6,9 +6,10 @@ import { dayOf, formatPeriod } from "@/core/format";
 import { schiedsrichterGetSelfSaisons, spielerGetSelfSaisons } from "@/core/generated/client/sdk";
 import { rolesOf } from "@/core/roles";
 import { getSubjectSession } from "@/core/subject";
-import { isRoleGone } from "@/features/roles/resolvers";
 import { getSaisonFrame } from "@/features/saisons/queries";
 import { runPersonRead } from "@/shared/utils/personRead";
+
+import { isRoleGone } from "./resolvers";
 
 import type { Role } from "@/core/roles";
 import type { Saisons } from "@/kit/FrameNav";
@@ -28,7 +29,6 @@ const OWN_SAISONS = { spieler: spielerGetSelfSaisons, schiedsrichter: schiedsric
  * A person whose Funktion the backend finds gone after the session's check is refused `role_not_held` here, for the
  * page to send on.
  */
-// `cache` memoizes per render pass. Never `"use cache"`, which keys on the arguments rather than the caller.
 export const readOwnSaisons = cache(async (kind: PersonKind): Promise<Saisons | null> => {
   const subject = await getSubjectSession();
   if (subject === null || !rolesOf(subject).roles.some((role) => role.kind === kind)) return null;

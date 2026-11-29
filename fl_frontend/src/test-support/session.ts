@@ -16,26 +16,26 @@
  *   answered it, and `answerTheLookup(() => null)` inside a case names an outage for that case alone.
  * - Every lookup and mail the helper answers is on the backend's `served`, beside the case's own `sent`.
  */
+import { beforeEach } from "vitest";
+
+import { asSignInIdentifier } from "@/core/emailAddress";
 import {
   ADMIN_EMAIL,
   answerTheLookup,
   GRANTED,
-  HOLDS_NOTHING,
   madeByPasskey,
   memoryAdapterDouble,
   memoryStore,
   ORIGIN,
   registerAuthDoubles,
   sessionByCode,
-} from "@/test-support/authDoubles.ts";
-import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest.ts";
-import { beforeEach } from "vitest";
+} from "@/test-support/authDoubles";
+import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
+import { NO_RECORDS } from "@/test-support/subjectFixtures";
 
-import { asSignInIdentifier } from "@/core/emailAddress.ts";
-
-import type { SubjectSession } from "@/core/subject.ts";
-import type { MemoryStore } from "@/test-support/authDoubles.ts";
-import type { LookupFixture } from "@/test-support/subjectFixtures.ts";
+import type { SubjectSession } from "@/core/subject";
+import type { MemoryStore } from "@/test-support/authDoubles";
+import type { LookupFixture } from "@/test-support/subjectFixtures";
 
 /**
  * Who a request arrives as: nobody, or a person signed in at `email` holding `records`, an administrator's grant
@@ -51,7 +51,7 @@ const STORE = "__flSignedInRequestStore";
 
 /** What the backend holds for `visitor`: an account, its records, and the grant where it is an administrator's. */
 const fixtureOf = ({ records = {}, admin = false }: NonNullable<Visitor>): LookupFixture => ({
-  ...(admin ? GRANTED : HOLDS_NOTHING),
+  ...(admin ? GRANTED : NO_RECORDS),
   ...records,
   account: true,
 });
@@ -87,18 +87,21 @@ export function signedInRequest(visitor: Visitor = ADMINISTRATOR): {
     }
 
     // Imported at the arrival, after every double above, so the library is the one the subject loads.
-    const { auth } = await import("@/core/auth/library.ts");
+    const { auth } = await import("@/core/auth/library");
     const { cookie, row } = await sessionByCode(auth, store, next.email);
     if (next.admin === true) madeByPasskey(store, row);
     arriveWith({ ...ORIGIN, cookie });
   };
 
   // After `doubleNextRequest`'s own, which empties the request first, and on an empty store, so no row of an earlier
-  // case answers this one.
+  // case answers this one. Bounded as the unit project bounds a case, past Vitest's ten seconds for a hook: the first
+  // arrival pays the sign-in library's cold import, which a whole run on a loaded machine stretches past ten, and the
+  // import cannot move ahead of this hook: it has to load after the doubles above, and a file calls this function
+  // without awaiting anything.
   beforeEach(async () => {
     for (const rows of Object.values(store)) rows.length = 0;
     await arriveAs(visitor);
-  });
+  }, 30_000);
 
   return { arriveAs, store, outbox };
 }

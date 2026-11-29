@@ -1,8 +1,6 @@
-import { SpielPopupEnd } from "@/kit/SpielHead";
-
-import { COPY } from "@/core/copy";
-import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { TO_HOME } from "@/kit/mailedLinkState";
+import { SpielPopupEnd } from "@/kit/SpielHead";
 
 /**
  * A pop-up whose match is not there, its id malformed or its season withheld: a match row pressed after its match was
@@ -15,10 +13,9 @@ import { SERVER_COPY } from "@/core/serverCopy";
 export default function NoPopupFound() {
   return (
     <SpielPopupEnd
-      beneath={ROUTES.saisons.path()}
       tone="info"
       title={SERVER_COPY.notFound}
-      next={{ label: COPY.shared.end.toHome, href: ROUTES.home.path() }}
+      next={TO_HOME}
     />
   );
 }

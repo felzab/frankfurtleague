@@ -1,46 +1,39 @@
 import { cache } from "react";
 
-import { mailedMetadata } from "@/kit/mailedLinkState";
-import { MailedPage, TO_ACCOUNT } from "@/kit/MailedPage";
-
-import { requires } from "@/core/action";
+import { boxRulesOf } from "@/core/action";
 import { MEDIA_MIN_AGE } from "@/core/bounds";
 import { now } from "@/core/clock";
-import { SEAT_WORDINGS } from "@/core/consentWordings";
-import { COPY, rollenText } from "@/core/copy";
+import { SEAT_TEXT_VERSIONS, SEAT_WORDINGS } from "@/core/consentWordings";
+import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
-import { dayIn, dayOf, formatDate } from "@/core/format";
-import { bewerbungenGetEinwilligungView } from "@/core/generated/client/sdk";
-import { BewerbungenPostEinwilligungBody } from "@/core/generated/zod/inputs";
+import { dayIn, dayOf } from "@/core/format";
+import { bewerbungenGetConfirmationView } from "@/core/generated/client/sdk";
+import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
+import { mailedMetadata } from "@/kit/mailedMetadata";
+import { MailedPage } from "@/kit/MailedPage";
 
 import { ConfirmationFields } from "../ConfirmationFields";
-import { linkViewOf } from "../linkView";
+import { END, LINK_INVALID } from "../ends";
+import { alreadyDone, linkViewOf } from "../linkView";
 import { answerKontakt, objectKontakt } from "./answerKontakt";
-import { END, TO_HOME } from "./ends";
 
 import type { Copy } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
-import type { FLBewerbungEinwilligungViewResponse } from "@/core/generated/client/types";
+import type { FLBewerbungEinwilligungViewSaisonPast, FLBewerbungEinwilligungViewValid } from "@/core/generated/client/types";
 import type { Fact } from "@/kit/Facts";
 import type { MailedState } from "@/kit/MailedPage";
-import type { Metadata, ResolvingMetadata } from "next";
+import type { Metadata } from "next";
 
-type Props = PageProps<"/confirm/kontakt">;
-
-/** A row no crawler fetches: the URL carries the link's token. */
-export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">, parent: ResolvingMetadata): Promise<Metadata> {
-  return mailedMetadata(parent, ROUTES.kontaktConfirmation, readState(searchParams));
+export async function generateMetadata(): Promise<Metadata> {
+  return mailedMetadata(ROUTES.kontaktConfirmation, readState());
 }
 
 const WORDS = SERVER_COPY.kontaktConfirmation;
 
-const INVALID: MailedState = { state: "invalid", next: TO_HOME };
-
-/** Whether the confirmation's write asks the date, which posts nothing while unanswered. */
-const BIRTH_DATE_REQUIRED = requires(BewerbungenPostEinwilligungBody.options[0].shape.birth_date, null);
+const INVALID: MailedState = { state: "end", ...LINK_INVALID };
 
 /**
  * `/confirm/kontakt`, the link a contact seat's mail carries, an application's or a team's season row's, on the
@@ -48,96 +41,79 @@ const BIRTH_DATE_REQUIRED = requires(BewerbungenPostEinwilligungBody.options[0].
  * objection alone; the done states; the link opened again, saying what the person did and on which day; and the link no
  * longer valid, an expired, mistyped or tampered link and a decided application's seat alike.
  */
-export default function KontaktConfirmationPage({ searchParams }: Props) {
-  return <MailedPage page={readState(searchParams)} />;
+export default function KontaktConfirmationPage() {
+  return <MailedPage page={readState()} />;
 }
 
 /** The link's own read; `null` for a token no seat holds or one the backend will not parse, a dead link either way. */
-// `cache` memoizes per render pass, for the tab's title and the page. Never `"use cache"`, which keys on the
-// arguments rather than the caller.
-const readView = cache(async (token: string): Promise<FLBewerbungEinwilligungViewResponse | null> =>
-  runWithIncomingTrace(() => linkViewOf(bewerbungenGetEinwilligungView({ token }))),
-);
+const readView = cache(async (token: string) => runWithIncomingTrace(() => linkViewOf(bewerbungenGetConfirmationView({ token }))));
 
-/** The link opened again after its answer: what the person did and on which day, with the one place to go next. */
-function alreadyDone(view: FLBewerbungEinwilligungViewResponse, kind: "confirmed" | "objected"): MailedState {
-  // The view serves the answer's day on these two states alone; one missing is a backend older than this page.
-  if (view.answered_at === null) return INVALID;
-  const day = dayOf(view.answered_at);
-  const { title } = END[kind];
-  return kind === "confirmed"
-    ? { state: "alreadyDone", title: COPY.shared.end.doneOn(title, day), next: TO_ACCOUNT }
-    : { state: "alreadyDone", title: COPY.shared.end.doneOn(title, day), next: TO_HOME, declined: true };
-}
+/** A view that still names its seat: the question's, and a closed row's objection. */
+type SeatView = FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast;
 
 /** Every seat one answer on this link writes, which the page names as the mail named them. */
-const rollenOf = ({ rolle, also_rolle: also }: FLBewerbungEinwilligungViewResponse) => ({
-  record: rollenText(also === null ? [rolle] : [rolle, also]),
-});
+const seatsOf = ({ seat, also_seat: also }: SeatView) => (also === null ? [seat] : [seat, also]);
 
-/** For whom the person stands, in which season and as what: a season row's seat is entered for a team. */
-const standsFor = (view: FLBewerbungEinwilligungViewResponse): Fact[] => [
-  {
-    label: view.quelle === "saison" ? COPY.shared.facts.team : COPY.shared.facts.school,
-    value: { record: view.schule },
-  },
+/**
+ * For whom the person stands, in which season and as what: a season row's seat is entered for a team, which the league
+ * named. An application's school is left out, as its mails leave it out: anyone sending the form types it.
+ */
+const standsFor = (view: SeatView): Fact[] => [
+  ...(view.record === "saison" ? [{ label: COPY.shared.facts.team, value: { record: view.schule } }] : []),
   { label: COPY.shared.saison, value: COPY.shared.saisonName(view.saison_id) },
-  { label: SERVER_COPY.mail.bewerbung.registeredAs, value: rollenOf(view) },
+  { label: SERVER_COPY.mail.bewerbung.registeredAs, value: COPY.team.seatsHeld(seatsOf(view)) },
 ];
 
 /** The objection's question, „Eintrag widersprechen?“, over what the page says an objection does to this seat. */
 const objection = (consequence: Copy) => ({ verb: "oppose", subject: COPY.shared.entry, consequence }) as const;
 
 /** A season row whose season ended or whose club left: it takes no confirmation, so the page offers the objection alone. */
-function closedRow(view: FLBewerbungEinwilligungViewResponse, token: string): MailedState {
+function closedRow(view: FLBewerbungEinwilligungViewSaisonPast, token: string): MailedState {
   const team = { record: view.schule };
   return {
     state: "question",
-    title: WORDS.closedTitle,
+    title: WORDS.ownEntry,
     facts: standsFor(view),
-    sentence: WORDS.text(
-      WORDS.opening.seasonRow(team, view.saison_id, rollenOf(view)),
+    sentence: SERVER_COPY.paragraph(
+      WORDS.opening.seasonRow(team, view.saison_id, COPY.team.seatsHeld(seatsOf(view))),
       WORDS.closedStored,
       view.row === "exited" ? WORDS.teamDeparted(team) : SERVER_COPY.refusalLine.saison_past,
       WORDS.objectionEffect.seasonRow,
     ),
     more: WORDS.more,
-    action: objectKontakt,
+    run: objectKontakt,
+    rules: boxRulesOf(objectKontakt),
     acts: { refusal: objection(WORDS.objectionEffect.seasonRow) },
     carry: { token },
   };
 }
 
 /** The question, in the words of the record the seat stands on: an application goes whole with one lapsed seat. */
-function question(view: FLBewerbungEinwilligungViewResponse, token: string, until: CalendarDay): MailedState {
-  const schule = { record: view.schule };
-  const onSeasonRow = view.quelle === "saison";
+function question(view: FLBewerbungEinwilligungViewValid, token: string, until: CalendarDay): MailedState {
+  // A season row's team, which the league named; an application's typed school is never shown.
+  const team = { record: view.schule };
+  const onSeasonRow = view.record === "saison";
+  const seats = COPY.team.seatsHeld(seatsOf(view));
   // Berlin's day, which the backend judges the age on.
   const today = dayIn(now());
   return {
     state: "question",
     title: COPY.page.entryConfirmation,
-    facts: [...standsFor(view), { label: WORDS.confirmBy, value: { record: formatDate(until) } }],
+    facts: standsFor(view),
     sentence: onSeasonRow
-      ? WORDS.text(
-          WORDS.opening.seasonRow(schule, view.saison_id, rollenOf(view)),
-          WORDS.stored,
-          WORDS.seatDeadline(until),
-          WORDS.objectionEffect.seasonRow,
-        )
-      : WORDS.text(
-          WORDS.opening.named(schule, view.saison_id, rollenOf(view)),
-          WORDS.stored,
-          WORDS.applicationDeadline(until),
-          WORDS.objectionEffect.application,
-        ),
+      ? SERVER_COPY.paragraph(WORDS.opening.seasonRow(team, view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.seasonRow)
+      : SERVER_COPY.paragraph(WORDS.opening.named(view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.application),
     more: WORDS.more,
-    action: answerKontakt,
+    // Last, as on every confirmation: the day the answer waits for.
+    sentenceAfter: onSeasonRow ? SERVER_COPY.entryConfirmation.deadline(until) : WORDS.applicationDeadline(until),
+    run: answerKontakt,
+    rules: boxRulesOf(answerKontakt),
     acts: {
       primary: COPY.page.entryConfirmation,
       refusal: objection(onSeasonRow ? WORDS.objectionEffect.seasonRow : WORDS.objectionEffect.application),
     },
-    carry: { token },
+    // The labels of the wordings the page draws, so a press after a rewording is refused rather than stamped.
+    carry: { token, "text_versions.scope": SEAT_TEXT_VERSIONS.scope, "text_versions.media": SEAT_TEXT_VERSIONS.media },
     children: (
       <ConfirmationFields
         consent={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
@@ -147,16 +123,14 @@ function question(view: FLBewerbungEinwilligungViewResponse, token: string, unti
         earliestBirth={bornAfter(today, view.maximum_age)}
         latestBirth={bornBy(today, view.minimum_age)}
         mediaLatestBirth={bornBy(today, MEDIA_MIN_AGE)}
-        isBirthDateRequired={BIRTH_DATE_REQUIRED}
       />
     ),
   };
 }
 
-async function readState(searchParams: Props["searchParams"]): Promise<MailedState> {
-  const { token } = await searchParams;
-  // A missing or repeated parameter is no link at all.
-  if (typeof token !== "string" || token === "") return INVALID;
+async function readState(): Promise<MailedState> {
+  const token = await mailedLinkToken();
+  if (token === null) return INVALID;
 
   const view = await readView(token);
   if (view === null) return INVALID;
@@ -165,13 +139,12 @@ async function readState(searchParams: Props["searchParams"]): Promise<MailedSta
     case "expired":
       return INVALID;
     case "confirmed":
-      return alreadyDone(view, "confirmed");
+      return alreadyDone(view.answered_at, "confirmed", END.confirmed);
     case "declined":
-      return alreadyDone(view, "objected");
+      return alreadyDone(view.answered_at, "objected", END.objected);
     case "saison_past":
       return closedRow(view, token);
-    // A standing seat always holds its day; one missing is a backend older than this page.
     case "valid":
-      return view.deadline === null ? INVALID : question(view, token, dayOf(view.deadline));
+      return question(view, token, dayOf(view.deadline));
   }
 }

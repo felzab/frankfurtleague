@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 
+import { COPY } from "@/core/copy/shared";
 import { ListTable } from "@/kit/ListTable";
-
-import { COPY } from "@/core/copy";
 
 import { RegistrierungDialog } from "./RegistrierungDialog";
 

@@ -1,8 +1,8 @@
-import { serveBackend } from "@/test-support/backend";
-import { signedInRequest } from "@/test-support/session";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { COPY } from "@/core/copy";
+import { COPY } from "@/core/copy/shared";
+import { serveBackend } from "@/test-support/backend";
+import { signedInRequest } from "@/test-support/session";
 
 import { UNKNOWN_PLAYER } from "./berichtValues";
 
@@ -52,9 +52,9 @@ const state = { read: READ };
 // The report's read and its write, each answered only at the match the case names: a save reaching for another match
 // goes unanswered and fails the case.
 const backend = serveBackend(({ method, path }) => {
-  if (path !== `/spielberichte/${SPIEL_ID}/bericht`) return undefined;
+  if (path !== `/spielberichte/spiele/${SPIEL_ID}`) return undefined;
   if (method === "GET") return state.read;
-  return method === "PUT" ? { ...state.read, version: 4 } : undefined;
+  return method === "PUT" ? { version: 4 } : undefined;
 });
 // A referee's session, through the real sign-in library: the read and the write run behind the person's guard.
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "64b0000000000000000000aa" }] } });
@@ -77,8 +77,8 @@ describe("the report's save", () => {
 
     expect(answer).toStrictEqual({ ok: true, value: 4 });
     expect(backend.sent.map(({ method, path }) => [method, path])).toStrictEqual([
-      ["GET", `/spielberichte/${SPIEL_ID}/bericht`],
-      ["PUT", `/spielberichte/${SPIEL_ID}/bericht`],
+      ["GET", `/spielberichte/spiele/${SPIEL_ID}`],
+      ["PUT", `/spielberichte/spiele/${SPIEL_ID}`],
     ]);
     expect(backend.sent.some(({ path }) => path.includes(OTHER_SPIEL_ID))).toBe(false);
     expect(sentPayload()?.version).toBe(3);
@@ -129,7 +129,27 @@ describe("each row the save sends", () => {
     };
     const answer = await saveBericht({ id: SPIEL_ID, version: 3, changes: { remarks: "Nachgetragen" } });
 
-    expect(answer).toStrictEqual({ ok: false, fieldErrors: { "changes.scorers.0.spieler_id": COPY.shared.field.required } });
+    expect(answer).toStrictEqual({
+      ok: false,
+      fieldErrors: { "changes.scorers.0.spieler_id": COPY.shared.field.required },
+      kinds: { "changes.scorers.0.spieler_id": "required" },
+    });
+    expect(writes()).toHaveLength(0);
+  });
+});
+
+// The harm: a shoot-out sent with one figure, which the write refuses as the stale-page line, the box left unmarked.
+describe("a shoot-out the save sends", () => {
+  it("is refused on the figure left blank once the other is typed, where the match takes one", async () => {
+    // A final with no report yet, so level: no goal on either side.
+    state.read = { ...READ, spiel: { ...READ.spiel, saison_phase: "finale" }, bericht: null };
+    const answer = await saveBericht({ id: SPIEL_ID, version: 3, changes: { shootOut1: "4", shootOut2: "" } });
+
+    expect(answer).toStrictEqual({
+      ok: false,
+      fieldErrors: { "changes.shootOut2": COPY.shared.field.required },
+      kinds: { "changes.shootOut2": "required" },
+    });
     expect(writes()).toHaveLength(0);
   });
 });

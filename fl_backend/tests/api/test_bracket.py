@@ -5,25 +5,14 @@ import pytest
 
 from app.api.spiele.schemas import FLBracketFaultQuelle, FLBracketFaultSlot, FLSpielListAdapter
 from app.api.spiele.services import find_gruppen_not_run, resolve_bracket
-from app.api.teams.services import DecidedStanding
+from app.api.teams.standings import DecidedStanding
 from app.shared.schemas.literals import FLGruppenNames, FLSonderereignis
+from tests.payloads import PayloadFactory, SpielFactory, gruppenplatz, sieger
 
 MATCH_ID = "6890a1b2c3d4e5f60718{:04d}"
 BRACKET_TEAM_ID = "6890a1b2c3d4e5f60719{:04d}"
 
-# Duplicated rather than imported: `--import-mode=importlib` is why `conftest.py` shares helpers as
-# fixtures, and one alias is not worth the exception.
-PayloadFactory = Callable[..., dict[str, Any]]
 SideFactory = Callable[..., dict[str, Any]]
-SpielFactory = Callable[..., dict[str, Any]]
-
-
-def sieger(spiel_nr: int) -> dict[str, Any]:
-    return {"type": "spiel", "spiel_nr": spiel_nr, "ausgang": "sieger"}
-
-
-def gruppenplatz(gruppe: str, platz: int) -> dict[str, Any]:
-    return {"type": "gruppe", "gruppe": gruppe, "platz": platz}
 
 
 Standings = Mapping[FLGruppenNames, DecidedStanding]
@@ -420,7 +409,7 @@ class TestReportingAFault:
     def test_a_spiel_naming_itself_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
         assert faults([spiel_at(29, team1=side(1), quelle1=sieger(29))]) == [(29, "reference_cycle")]
 
-    def test_two_sources_resolving_to_one_club_are_reported(self, spiel_at: SpielFactory, side: SideFactory):
+    def test_two_sources_resolving_to_one_team_are_reported(self, spiel_at: SpielFactory, side: SideFactory):
         spiele = [
             spiel_at(25, team1=side(1, 3), team2=side(2, 1), ergebnis="3:1"),
             spiel_at(29, quelle1=sieger(25), quelle2=sieger(25)),

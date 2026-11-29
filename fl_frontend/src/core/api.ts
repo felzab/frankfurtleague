@@ -1,14 +1,22 @@
 import "server-only";
 
 import { drainSoon } from "./afterResponse";
-import { dispatchRequest, sentRequestOf } from "./apiDispatch";
 import { frontend_config, internalApiKeyAdmin, internalApiKeyBase, internalApiKeySystem } from "./config";
-import { APIBadStatusError, APINetworkError, mayHaveWritten, UnattributedAdminCallError } from "./errors";
+import { APIBadStatusError, APINetworkError, asRefusal, mayHaveWritten } from "./errors";
 import { Code } from "./generated/client/types";
-import { boundCall, getRequestActor, getRequestTraceId, inBackground } from "./requestScope";
-import { ACTOR_HEADER, AUTH_FACTOR_HEADER, AUTH_TIME_HEADER, formatTraceparent, mintTraceId, TRACEPARENT_HEADER } from "./trace";
+import { ownKeyOf } from "./ownKeyOf";
+import { boundCall, getRequestActor, getRequestTraceId, inBackground, recordWriteSent } from "./requestScope";
+import { formatTraceparent, mintTraceId, TRACEPARENT_HEADER } from "./trace";
 
+import type { SentRequest } from "./errors";
 import type { FLRefusedField } from "./generated/client/types";
+
+// No proxied path reaches a backend write, so the actor is always the one the session set.
+const ACTOR_HEADER = "X-FL-Actor";
+
+// The actor's session beside its address, which the backend's window checks read.
+const AUTH_TIME_HEADER = "X-FL-Auth-Time";
+const AUTH_FACTOR_HEADER = "X-FL-Auth-Factor";
 
 /**
  * Past the backend's own deadline on a request, its `REQUEST_DEADLINE_S`, which bounds every database call it makes:
@@ -16,8 +24,14 @@ import type { FLRefusedField } from "./generated/client/types";
  */
 export const FETCH_TIMEOUT_MS = 15000;
 
+/**
+ * Past the backend's deadline on an hourly pass, its `PASS_DEADLINE_S`, by the same margin: the scheduler's calls to the
+ * operations the contract marks `x-pass`, each taking its rows for up to a minute.
+ */
+export const PASS_FETCH_TIMEOUT_MS = 65000;
+
 /** The path every endpoint is spelled under, as the contract writes it into each of its paths. */
-export const BASE_FETCH_PATH = "/api/v0";
+export const BASE_FETCH_PATH = "/api";
 
 /** Whether the URL parser left an endpoint's path as the call site spelled it. */
 function isPathAsSpelled(endpoint: string, builtPathname: string, basePathname: string): boolean {
@@ -32,13 +46,15 @@ function isPathAsSpelled(endpoint: string, builtPathname: string, basePathname: 
 
 export interface FetchOptions extends RequestInit {
   /** The key the call sends, which the operation's `security` names. */
-  authType: "base" | "system" | "admin" | "none";
+  authType: "base" | "system" | "admin";
   /**
    * A call changing nothing whatever its method says, such as a POST keeping a token out of the URL or
    * a dry run: its timeout is a read that failed, never a write of unknown outcome. Set by the operation's
    * transport from what the contract states, never by a call site.
    */
   readOnly?: true;
+  /** A call to an hourly pass, bounded by `PASS_FETCH_TIMEOUT_MS`. Set by the operation's transport from the contract's `x-pass`. */
+  pass?: true;
 }
 
 const getFetchHeaders = (type: FetchOptions["authType"]): Record<string, string> => {
@@ -47,8 +63,6 @@ const getFetchHeaders = (type: FetchOptions["authType"]): Record<string, string>
   };
 
   switch (type) {
-    case "none":
-      break;
     case "system":
       headers["Authorization"] = `Bearer ${internalApiKeySystem()}`;
       break;
@@ -67,7 +81,7 @@ const getFetchHeaders = (type: FetchOptions["authType"]): Record<string, string>
  * Whether a failure body's code is one the contract publishes. Judged here once, so every reader compares a `Code`, and
  * a comparison with a code the backend no longer answers fails the type check.
  */
-const isCode = (value: unknown): value is Code => typeof value === "string" && Object.hasOwn(Code, value);
+const isCode = (value: unknown) => typeof value === "string" && ownKeyOf(Code, value);
 
 /** Thrown for every status but a success: the code and the refused fields of the backend's own failure body. */
 const refusalOf = async ({ res, traceId }: { res: Response; traceId: string }) => {
@@ -96,6 +110,34 @@ const refusalOf = async ({ res, traceId }: { res: Response; traceId: string }) =
 };
 
 /**
+ * A call as the write test reads it: `fetch`'s own default method, upper-cased so the safe-method test
+ * reads any spelling alike, since `fetch` sends `patch` exactly as typed.
+ */
+const sentRequestOf = (method: string | undefined, readOnly: boolean | undefined): SentRequest => ({
+  method: (method ?? "GET").toUpperCase(),
+  readOnly: readOnly === true,
+});
+
+/**
+ * Sends one call, a write recorded as standing before `send` runs, since one whose answer never comes may still have
+ * landed, and taken back where `send` throws the backend's refusal of it.
+ */
+async function dispatchRequest<T>(sent: SentRequest, send: () => Promise<T>): Promise<T> {
+  if (!mayHaveWritten(sent)) return send();
+
+  const withdraw = recordWriteSent();
+  try {
+    return await send();
+  } catch (error) {
+    // Taken back only where the answer says the write did not stand. The backend's promise: a 4xx refuses the
+    // request. A 5xx promises nothing, since the server may fail after a commit, and a write that may stand answers
+    // `unknown_outcome` with a 500; neither does an answer naming no code, an edge's own page or an unreadable body.
+    if (asRefusal(error)?.serverErrorCode !== undefined) withdraw();
+    throw error;
+  }
+}
+
+/**
  * One call to the backend, answering its success body as the type the caller names: typed, never parsed, as the
  * generated types describe the backend's own answer.
  */
@@ -105,7 +147,7 @@ export async function sendToBackend<T>(endpoint: string, options: FetchOptions):
   // errors, never the returned value.
   const traceId = getRequestTraceId() ?? mintTraceId();
 
-  const { authType, readOnly, ...customOptions } = options;
+  const { authType, readOnly, pass, ...customOptions } = options;
 
   // Headers, never a spread: `RequestInit` admits a `Headers` or a `string[][]`, and spreading
   // either loses it silently -- `{...new Headers({a: "1"})}` is `{}`.
@@ -119,17 +161,13 @@ export async function sendToBackend<T>(endpoint: string, options: FetchOptions):
   headers.set(TRACEPARENT_HEADER, formatTraceparent(traceId));
   // Admin tier alone: a base or system call is the app acting as itself, and an actor on one would
   // attribute a machine read to a person. Omitted rather than sent empty, so an unattributed call
-  // reads as one everywhere it is inspected.
+  // reads as one everywhere it is inspected, and the backend refuses it as `missing_actor`.
   const actor = authType === "admin" ? getRequestActor() : undefined;
-  // Refused before it leaves: an admin-tier call opens under `runAdminRead` or an admin action's guard,
-  // which record the actor first.
-  if (authType === "admin" && !actor) throw new UnattributedAdminCallError(endpoint);
   // The session as the guard read it, set after the caller's own headers so none of them names
   // the actor. The backend believes these behind the admin key alone.
   if (actor) {
-    // Percent-encoded: a field value is a ByteString, which `Headers` refuses above U+00FF and sends as Latin-1 below it.
-    // The backend refuses any other spelling.
-    headers.set(ACTOR_HEADER, encodeURIComponent(actor.email));
+    // As written: every sign-in address passed the ASCII rule of `./emailAddress.ts`, and the backend refuses any other.
+    headers.set(ACTOR_HEADER, actor.email);
     headers.set(AUTH_TIME_HEADER, String(actor.authTime));
     headers.set(AUTH_FACTOR_HEADER, actor.factor);
   } else {
@@ -153,11 +191,11 @@ export async function sendToBackend<T>(endpoint: string, options: FetchOptions):
   const sent = sentRequestOf(customOptions.method, readOnly);
   // Bounds the body read too: `fetch` resolves on headers, and a stalled backend would otherwise hang the render on
   // `res.json()`.
-  const signal = boundCall(FETCH_TIMEOUT_MS);
+  const signal = boundCall(pass ? PASS_FETCH_TIMEOUT_MS : FETCH_TIMEOUT_MS);
 
   const asNetworkError = (error: unknown) =>
     new APINetworkError({
-      message: "Network request failed. Please check your connection.",
+      message: "The backend call failed before its answer was read.",
       traceId,
       originalError: error,
     });

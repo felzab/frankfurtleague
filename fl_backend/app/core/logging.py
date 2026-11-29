@@ -26,9 +26,18 @@ trace_id_var: ContextVar[str] = ContextVar("trace_id", default=NO_REQUEST_SENTIN
 # The frontend spells the same classes in JavaScript's syntax, `\w` being `[\p{L}\p{N}_]` here, and a
 # shared test case holds the two to one answer. The domain ends in a label opening with a letter, as
 # every top-level domain does, so a package store's `name@1.2.3` in a stack frame's path is left
-# standing.
-ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)*\.[^\W\d_][\w-]*")
+# standing. A run of local-part characters that no address ends is matched by the second branch and
+# kept, so the search goes on past it rather than from each of its characters, every one of which
+# would scan the run to its end for an `@`: the time grows with the text rather than with a run's
+# square.
+ADDRESS = re.compile(r"([\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)*\.[^\W\d_][\w-]*)|[\w.!#$%&'*+/=?^`{|}~-]+")
 SCRUBBED = "[address]"
+
+
+def _address_scrubbed(match: re.Match[str]) -> str:
+    """An address as `SCRUBBED`, and a run that holds none as it stands."""
+    return match[0] if match[1] is None else SCRUBBED
+
 
 # What every record carries, so whatever else a call passes in `extra=` is a field of its line.
 # uvicorn adds `color_message`, a copy of its message with terminal escapes in it.
@@ -55,7 +64,7 @@ def _scrubbed(value: object) -> object:
     """
 
     if isinstance(value, str):
-        return ADDRESS.sub(SCRUBBED, value)
+        return ADDRESS.sub(_address_scrubbed, value)
     if isinstance(value, Mapping):
         return {key: _scrubbed(item) for key, item in value.items()}
     if isinstance(value, list | tuple):
@@ -64,14 +73,16 @@ def _scrubbed(value: object) -> object:
 
 
 class JSONFormatter(logging.Formatter):
-    """The production line: one JSON document, in the envelope the frontend writes too."""
+    """The service's line: one JSON document, in the envelope the frontend writes too."""
 
     def format(self, record: logging.LogRecord) -> str:
         line: dict[str, object] = {
             "timestamp": datetime.fromtimestamp(record.created, tz=UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "level": record.levelname,
             "service": "fl_backend",
-            "trace_id": getattr(record, "trace_id", trace_id_var.get()),
+            # Stamped by `TraceContextFilter`, which the one handler formatting this line carries; read off the record's
+            # attributes as a `%(name)s` format reads one, since `LogRecord` declares none for it.
+            "trace_id": vars(record)["trace_id"],
             "message": record.getMessage(),
             "module": record.module,
             "line": record.lineno,
@@ -84,27 +95,15 @@ class JSONFormatter(logging.Formatter):
         return json.dumps(_scrubbed(line), ensure_ascii=False, default=lambda value: _scrubbed(str(value)))
 
 
-class PlainFormatter(logging.Formatter):
-    """The line a developer reads in a terminal."""
-
-    def format(self, record: logging.LogRecord) -> str:
-        fields = " ".join(f"{key}={value}" for key, value in {"trace_id": getattr(record, "trace_id", None), **_fields(record)}.items())
-        line = f"{record.levelname:<8} {self.formatTime(record)} {record.module}:{record.lineno} - {record.getMessage()} {fields}"
-        if record.exc_info:
-            line = f"{line}\n{self.formatException(record.exc_info)}"
-        return ADDRESS.sub(SCRUBBED, line)
-
-
 def setup_logging() -> None:
-    """Every record to stdout, ours and the libraries' alike, as JSON unless a person is reading the terminal."""
+    """Every record to stdout, ours and the libraries' alike, as one JSON document each, wherever the service runs."""
 
     logging.config.dictConfig(
         {
             "version": 1,
             "disable_existing_loggers": False,
             "filters": {"trace": {"()": TraceContextFilter}},
-            # A container has no terminal, so production writes JSON with no variable to set or forget.
-            "formatters": {"line": {"()": PlainFormatter if sys.stdout.isatty() else JSONFormatter}},
+            "formatters": {"line": {"()": JSONFormatter}},
             "handlers": {"stdout": {"class": "logging.StreamHandler", "stream": sys.stdout, "formatter": "line", "filters": ["trace"]}},
             "root": {"handlers": ["stdout"], "level": "INFO"},
             "loggers": {

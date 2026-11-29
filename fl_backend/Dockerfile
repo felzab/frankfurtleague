@@ -1,16 +1,10 @@
 # A named stage rather than a bare `COPY --from=<image>`: Dependabot's docker ecosystem scans FROM
 # lines alone, so this puts the installer's tag and digest under the same
 # review as every other base image here.
-FROM ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
 
 # The OS layer the build and the runtime share, so anything added here ships in the image.
-FROM python:3.14.10-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS base
-
-# tini for PID 1 signal routing -> the container shuts down gracefully.
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends tini && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
+FROM python:3.15.2-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928 AS base
 
 ENV PYTHONUNBUFFERED=1
 
@@ -48,16 +42,22 @@ RUN groupadd --system --gid 1002 fl_api && \
 
 ENV PATH="/app/.venv/bin:$PATH"
 
-COPY --from=builder --chown=fl_api_user:fl_api /app/.venv ./.venv
+# Root-owned, as the source below is: the server writes nothing under /app, so the running process
+# cannot rewrite the code it runs.
+COPY --from=builder /app/.venv ./.venv
 
 # This copies the whole build context, and fl_backend/.dockerignore is what narrows it.
-COPY --chown=fl_api_user:fl_api . .
+COPY . .
+
+# The source's bytecode, which the runtime user cannot write beside it: Python skips an unwritable
+# cache in silence and compiles every module again on each start.
+RUN python -m compileall -q app
 
 USER fl_api_user
 EXPOSE 8000
 
-# The version the deploy stamps on the image (`.github/workflows/verify.yml`'s build argument, the tag its
-# `org.opencontainers.image.version` label carries), which the start-up line logs. Last, so a new value per commit
+# The version CI builds the image with, as a build argument, its `sha-<commit>` tag and the value its
+# `org.opencontainers.image.version` label carries, which the start-up line logs. Last, so a new value per commit
 # rebuilds no layer above it. A build handed none sets the variable to the empty string, since an `ENV` cannot
 # leave it unset, and the settings read an empty variable as unset, so that build logs it as null.
 ARG APP_VERSION
@@ -72,9 +72,14 @@ ENV APP_VERSION=$APP_VERSION
 # stream.
 
 # --no-access-log because TraceContextMiddleware writes the request's one line, carrying the trace id
-# and a refusal's code uvicorn's could not. Importing the app takes uvicorn's own handlers off
-# (`app/core/logging.py :: setup_logging`), so what uvicorn still logs reaches the app's.
+# and a refusal's code uvicorn's could not. Importing the app takes uvicorn's own handlers off, so
+# what uvicorn still logs reaches the app's.
 
-# --timeout-graceful-shutdown at a request's whole bound, the deadline and its aborts' grace, so a
-# stop cancels no request still inside it; unset, uvicorn waits without limit.
-CMD ["tini", "--", "uvicorn", "app.asgi:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--timeout-graceful-shutdown", "11"]
+# --loop asyncio --http h11, the pure-Python pair bare uvicorn ships with, named so that no import
+# decides what the server runs on.
+
+# --timeout-graceful-shutdown at the longest request's whole bound, an hourly pass's deadline and its
+# aborts' grace, so a stop cancels no request still inside it; unset, uvicorn waits without limit.
+
+# No init of its own: Compose's `init: true` runs Docker's in front of it.
+CMD ["uvicorn", "app.asgi:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--loop", "asyncio", "--http", "h11", "--timeout-graceful-shutdown", "61"]

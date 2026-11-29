@@ -1,8 +1,9 @@
-import { serveBackend } from "@/test-support/backend";
-import { signedInRequest } from "@/test-support/session";
 import { describe, expect, it } from "vitest";
 
-import { COPY } from "@/core/copy";
+import { ADMIN_COPY } from "@/core/copy/admin";
+import { COPY } from "@/core/copy/shared";
+import { serveBackend } from "@/test-support/backend";
+import { signedInRequest } from "@/test-support/session";
 
 import type { FLOutboxStatus, FLSchiedsrichterSingleResponse } from "@/core/generated/client/types";
 import type { ReactElement } from "react";
@@ -19,15 +20,14 @@ const unanswered = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResp
     id: ID,
     name: "Mia Muster",
     schule: null,
-    birth_date: null,
     default_payment: 20,
     kontakt: { email: "mia@example.org", phone: null },
-    confirmation: { sent_at: "2026-11-01", deadline: "2026-11-15", declined_at: null },
+    confirmation: { sent_at: "2026-11-01", deadline: "2026-11-15" },
     einwilligung: null,
     inactive_since: null,
+    state: "valid",
     version: 2,
   },
-  confirmation_expired: false,
   delivery,
 });
 
@@ -38,13 +38,8 @@ const confirmed = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleRespo
     ...read,
     schiedsrichter: {
       ...read.schiedsrichter,
-      einwilligung: {
-        confirmed_at: "2026-11-03",
-        date: "2026-11-03",
-        evidence: { media: null, scope: null },
-        media: false,
-        scope: "internal",
-      },
+      state: "confirmed",
+      einwilligung: { confirmed_at: "2026-11-03", media: false, scope: "internal" },
     },
   };
 };
@@ -75,16 +70,16 @@ async function chipsFor(read: FLSchiedsrichterSingleResponse) {
 describe("the chips after a referee's name", () => {
   it("set the state's chip, then the mail's trouble", async () => {
     expect(await chipsFor(unanswered(barred))).toStrictEqual({
-      chip: { tone: "warn", label: COPY.admin.schiedsrichter.unconfirmed },
-      flag: { tone: "danger", label: COPY.admin.saison.addressBarred },
+      chip: { tone: "warn", label: COPY.shared.state.unconfirmed },
+      flag: { tone: "danger", label: ADMIN_COPY.saison.addressBarred },
     });
   });
 
   it("set the state's chip alone where the mail met none", async () => {
     expect(await chipsFor(unanswered(sent))).toStrictEqual({
-      chip: { tone: "warn", label: COPY.admin.schiedsrichter.unconfirmed },
+      chip: { tone: "warn", label: COPY.shared.state.unconfirmed },
       flag: undefined,
     });
-    expect(await chipsFor(confirmed(null))).toStrictEqual({ chip: { tone: "success", label: COPY.admin.confirmed }, flag: undefined });
+    expect(await chipsFor(confirmed(null))).toStrictEqual({ chip: { tone: "success", label: COPY.shared.state.confirmed }, flag: undefined });
   });
 });

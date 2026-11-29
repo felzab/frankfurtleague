@@ -8,7 +8,7 @@ import {
   formatInstant,
   formatInstantShort,
   formatTime,
-} from "./format.ts";
+} from "./format";
 
 describe("formatDate", () => {
   // Late evening UTC is already the next day in Berlin; the runtime's own zone would print the 24th.
@@ -21,12 +21,6 @@ describe("formatDateWithWeekdayAndYear", () => {
   // Late on New Year's Eve UTC it is already the new year in Berlin: its weekday and its year both.
   it("reads an instant on the league's clock, the year included", () => {
     expect(formatDateWithWeekdayAndYear(new Date("2026-12-31T23:30:00Z"))).toBe("Fr., 01.01.2027");
-  });
-});
-
-describe("formatTime", () => {
-  it("reads an instant in summer time on the league's clock", () => {
-    expect(formatTime(new Date("2026-07-01T17:30:00Z"))).toBe("19:30");
   });
 });
 
@@ -51,7 +45,7 @@ describe("formatInstant", () => {
 describe("formatInstantShort", () => {
   // Late evening UTC is the next day in Berlin, and a list's row must name the day the league's clock read.
   it("writes the numeric date and the time on the league's clock", () => {
-    expect(formatInstantShort(new Date("2026-11-07T23:04:00Z"))).toBe("08.11.2026, 00:04");
+    expect(formatInstantShort(new Date("2026-11-07T23:04:00Z"))).toBe("08.11.2026,\u00A000:04");
   });
 
   it("prints an unreadable stored instant as it was stored rather than throw and lose the page", () => {

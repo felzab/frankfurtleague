@@ -1,8 +1,6 @@
-import { ClassicStatusPage } from "@/kit/StatusCard";
-
-import { COPY } from "@/core/copy";
-import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { TO_HOME } from "@/kit/mailedLinkState";
+import { ClassicStatusPage } from "@/kit/StatusCard";
 
 /**
  * A record a classic page's address names and the league does not hold, inside the frame its layout drew. The root's
@@ -13,7 +11,7 @@ export default function ClassicNotFound() {
     <ClassicStatusPage
       tone="info"
       title={SERVER_COPY.notFound}
-      next={{ label: COPY.shared.end.toHome, href: ROUTES.home.path() }}
+      next={TO_HOME}
     />
   );
 }

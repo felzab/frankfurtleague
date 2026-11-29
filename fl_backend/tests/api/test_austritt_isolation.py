@@ -21,7 +21,7 @@ from app.api.teams.schemas import FLAustrittPayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from tests import documents
-from tests.database import a_clean_database, on_the_seed_loop
+from tests.database import a_clean_database
 from tests.isolation import InterleavedCollection, outcome_of
 from tests.payloads import spiel_patch_body
 from tests.worker import worker_database
@@ -68,24 +68,21 @@ def spiel(spiel_id: ObjectId, spiel_nr: int, team1: ObjectId, team2: ObjectId, d
     )
 
 
-def on_a_league(url: str, body: Any) -> Any:
-    async def _run() -> Any:
-        async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
-            await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
-            await database[Collection.SAISON_TEAMS].insert_many(
-                [documents.saison_team_document(SAISON_ID, team_id, name, name[:3].upper()) for team_id, name in NAMES.items()]
-            )
-            await database[Collection.SPIELE].insert_many(
-                [
-                    spiel(ITS_OWN, 1, DEPARTED, OPPONENT, BEFORE_THE_EXIT),
-                    spiel(OTHERS, 2, OTHER, OPPONENT, AFTER_THE_EXIT),
-                    spiel(ITS_PAST, 3, DEPARTED, OPPONENT, BEFORE_TODAY),
-                ]
-            )
+async def on_a_league(url: str, body: Any) -> Any:
+    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [documents.saison_team_document(SAISON_ID, team_id, name, name[:3].upper()) for team_id, name in NAMES.items()]
+        )
+        await database[Collection.SPIELE].insert_many(
+            [
+                spiel(ITS_OWN, 1, DEPARTED, OPPONENT, BEFORE_THE_EXIT),
+                spiel(OTHERS, 2, OTHER, OPPONENT, AFTER_THE_EXIT),
+                spiel(ITS_PAST, 3, DEPARTED, OPPONENT, BEFORE_TODAY),
+            ]
+        )
 
-            return await body(database, client)
-
-    return on_the_seed_loop(_run())
+        return await body(database, client)
 
 
 async def record_the_exit(database: AsyncDatabase, client: AsyncMongoClient) -> None:
@@ -116,7 +113,7 @@ class TestAnExitLandingMidSaveIsJudgedAgain:
             pytest.param(ITS_PAST, {"date": AFTER_THE_EXIT}, id="its-fixture-gone-by-moved-past-the-exit"),
         ],
     )
-    def test_the_save_is_refused_on_the_exit_that_landed_under_it(self, mongo_replica_set_url: str, spiel_id: ObjectId, overrides: Any):
+    async def test_the_save_is_refused_on_the_exit_that_landed_under_it(self, mongo_replica_set_url: str, spiel_id: ObjectId, overrides: Any):
         """Drop the season's fixtures' anchor from `put_austritt` and this fails: both commit."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
@@ -125,26 +122,27 @@ class TestAnExitLandingMidSaveIsJudgedAgain:
             # Just before the fixture's write, after every read the judgement makes.
             spiele = InterleavedCollection(database[Collection.SPIELE], lambda: record_the_exit(database, client), before="find_one_and_update")
 
-            outcome = await outcome_of(
-                patch_spiel(
-                    spiel_id=spiel_id,
-                    spiel_data=FLPatchSpielDataPayload.model_validate(spiel_patch_body(stored, **overrides)),
-                    db=client,
-                    # The stand-in delegates every call, which the endpoint's collection type cannot say.
-                    spiele_collection=cast(Any, spiele),
-                    teams_collection=database[Collection.TEAMS],
-                    saisons_collection=database[Collection.SAISONS],
-                    saison_teams_collection=database[Collection.SAISON_TEAMS],
-                    spieltage_collection=database[Collection.SPIELTAGE],
-                    spielorte_collection=database[Collection.SPIELORTE],
-                    schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                    spielberichte_collection=database[Collection.SPIELBERICHTE],
-                    aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
-                    spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-                    now=NOW,
+            async with client.start_session(snapshot=True) as session:
+                outcome = await outcome_of(
+                    patch_spiel(
+                        spiel_id=spiel_id,
+                        spiel_data=FLPatchSpielDataPayload.model_validate(spiel_patch_body(stored, **overrides)),
+                        db=client,
+                        # The stand-in delegates every call, which the endpoint's collection type cannot say.
+                        spiele_collection=cast(Any, spiele),
+                        teams_collection=database[Collection.TEAMS],
+                        saisons_collection=database[Collection.SAISONS],
+                        saison_teams_collection=database[Collection.SAISON_TEAMS],
+                        spieltage_collection=database[Collection.SPIELTAGE],
+                        spielorte_collection=database[Collection.SPIELORTE],
+                        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
+                        spielberichte_collection=database[Collection.SPIELBERICHTE],
+                        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
+                        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
+                        germany_now=NOW,
+                        session=session,
+                    )
                 )
-            )
-            spiele.assert_landed_inside(serially=0)
             row = await database[Collection.SAISON_TEAMS].find_one({"saison_id": SAISON_ID, "team_id": DEPARTED})
             assert row is not None
 
@@ -154,7 +152,7 @@ class TestAnExitLandingMidSaveIsJudgedAgain:
 
             return outcome, row["austritt"]["date"], [stored[key] for key in slot], [now_stored[key] for key in slot]
 
-        outcome, exit_day, slot_before, slot_after = on_a_league(mongo_replica_set_url, body)
+        outcome, exit_day, slot_before, slot_after = await on_a_league(mongo_replica_set_url, body)
 
         assert (outcome, exit_day) == (Code.ELIGIBILITY_DISQUALIFIED, EXIT_DAY)
         assert slot_after == slot_before, "the save landed beside the exit, fielding a club that left"

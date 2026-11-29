@@ -15,10 +15,10 @@ import type { RequestActor } from "./requestScope";
 /** Read-only to the depth a panel reaches: what the league holds is the endpoint's to change. */
 type SubjectRecords = {
   readonly seats: readonly Readonly<FLSubjectSeat>[];
-  readonly spieler: readonly Readonly<FLSubjectSpieler>[];
+  readonly spieler: Readonly<FLSubjectSpieler> | null;
   readonly schiedsrichter: readonly Readonly<FLSubjectSchiedsrichter>[];
-  // Beside the lists rather than read off them: the lookup drops every unconfirmed record, so empty
-  // lists alone cannot tell a person awaiting confirmation from one the league holds nothing for.
+  // Beside the records rather than read off them: the lookup drops every unconfirmed record, so empty
+  // records alone cannot tell a person awaiting confirmation from one the league holds nothing for.
   readonly unconfirmed: boolean;
   // The grant the address holds, stored and never derived: whether it may act as an administrator is
   // `SubjectSession["isAdmin"]`, which the session's factor and window narrow further.
@@ -33,23 +33,18 @@ type SubjectRecords = {
  */
 export type SubjectSession = { readonly email: string; readonly isAdmin: boolean; readonly records: SubjectRecords };
 
-// React's `cache`, never `"use cache"`, which would hand one request's session to another: a layout,
-// a guard and a page of one render pass share one session read, one lookup and one actor.
+// React's `cache`: a layout, a guard and a page of one render pass share one session read, one lookup and one
+// actor.
 const judgeSubjectSession = cache(async (): Promise<{ subject: SubjectSession; actor: RequestActor } | null> => {
   const served = await readRequestSession();
   // Both figures here as well as at `judgeAdminRequest`: a lane that skips them is a lane in which
   // the cap does not exist.
   if (!served || !isWithinPersonLifetime(served.session)) return null;
 
-  // One spelling per person, and none to fold is no session: the address as the session holds it
-  // names a second mailbox to the join, the actor and the log alike.
-  const email = served.user.email ? asSignInIdentifier(served.user.email) : "";
+  // One spelling per person: the address as the session holds it names a second mailbox to the join,
+  // the actor and the log alike.
+  const email = asSignInIdentifier(served.user.email);
 
-  // The library types this address as a string and the adapter answers whatever the row held, so an
-  // empty one is refused here rather than at the endpoint, which answers 422.
-  if (email === "") return null;
-
-  // The records and the grant, never the parsed body.
   const records = await lookUpSubject(email);
 
   // Built here rather than at the write: a person's route refuses a request naming no session.

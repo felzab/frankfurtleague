@@ -1,4 +1,10 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { beforeEach, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import { refusal, serveBackend } from "@/test-support/backend";
 
 /** How many drains the client asked for behind the response. */
 let drains = 0;
@@ -6,12 +12,9 @@ let drains = 0;
 /** The status the backend answers every call with, which a case sets. */
 let status = 200;
 
-vi.doMock("@/core/config.ts", () => ({
-  frontend_config: { API_URL: "http://backend.invalid" },
-  internalApiKeyBase: () => "base-key-double",
-  internalApiKeySystem: () => "system-key-double",
-  internalApiKeyAdmin: () => "admin-key-double",
-}));
+// Every call answered at the case's status with a refusal's coded body: each case holds the client's own reading of
+// it, whichever endpoint it calls.
+const backend = serveBackend(() => refusal("duplicate_key", { status }));
 // Next's `after`, recording rather than running what the client schedules behind the response: the real
 // `src/core/afterResponse.ts :: drainSoon` schedules each drain through it, and nothing else here does.
 vi.doMock("next/server", async (importOriginal) => ({
@@ -21,22 +24,48 @@ vi.doMock("next/server", async (importOriginal) => ({
   },
 }));
 
-const { sendToBackend } = await import("./api.ts");
-const { requestWriteMayStand, runInBackground, runWithRequestScope } = await import("./requestScope.ts");
+const { FETCH_TIMEOUT_MS, PASS_FETCH_TIMEOUT_MS, sendToBackend } = await import("./api");
+const { requestWriteMayStand, runInBackground, runWithRequestScope } = await import("./requestScope");
+const { systemKeyPassTransport, systemKeyTransport } = await import("./transport");
+const { saisonsGetTabelle } = await import("./generated/client/sdk");
+
+/** The pass's bound as the backend's deadline counts it; the backend's own tests hold the deadline's half. */
+const PASS_BOUNDS = z
+  .strictObject({ pass_fetch_timeout_ms: z.number() })
+  .parse(
+    JSON.parse(readFileSync(path.resolve(import.meta.dirname, "..", "..", "..", "fl_backend", "tests", "shared", "pass_bounds.json"), "utf8")),
+  );
 
 beforeEach(() => {
   drains = 0;
   status = 200;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ error_code: "duplicate_key" }, { status }));
+});
+
+/* A pass sent under the other calls' bound is aborted at 15 s while the backend takes its rows for a minute, its writes
+   landing after the scheduler reported the pass failed; a bound raised here alone lets the backend's deadline pass it. */
+it("bounds a pass's call by the pass's bound and every other call by its own", async () => {
+  const bounds = vi.spyOn(AbortSignal, "timeout");
+
+  await systemKeyPassTransport("/api/identity/erasure/sweep", { method: "POST" });
+  await systemKeyTransport("/api/outbox/handout", { method: "POST" });
+
+  expect(bounds.mock.calls.map(([ms]) => ms)).toStrictEqual([PASS_FETCH_TIMEOUT_MS, FETCH_TIMEOUT_MS]);
+  expect(PASS_FETCH_TIMEOUT_MS).toBe(PASS_BOUNDS.pass_fetch_timeout_ms);
 });
 
 /* `new URL` resolves `..` before any check runs, so an id spelling it would aim an authenticated call at another
    resource with nothing failing. */
 it("refuses an endpoint the URL parser rewrote, sending nothing", async () => {
-  const sent = vi.mocked(globalThis.fetch).mock.calls.length;
-
   await expect(sendToBackend("/bewerbungen/../teams", { authType: "base" })).rejects.toThrow("does not address");
-  expect(vi.mocked(globalThis.fetch).mock.calls.length).toBe(sent);
+  expect(backend.sent).toStrictEqual([]);
+});
+
+/* `isPathAsSpelled` cannot see an id carrying a plain `/`: it survives parsing untouched and reads as a nested endpoint,
+   so the generated path builder percent-encodes every parameter before the client sees it. */
+it("keeps an id carrying a slash one path segment, by the generator's `urlEncodeParameters`", async () => {
+  await saisonsGetTabelle("2027/teams");
+
+  expect(backend.sent.map(({ path }) => path)).toStrictEqual(["/saisons/2027%2Fteams/tabelle"]);
 });
 
 /* Every mail a write owes is written in that write's own transaction, so a write that asks for no drain leaves its mail

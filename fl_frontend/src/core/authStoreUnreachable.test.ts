@@ -1,5 +1,6 @@
-import { configDouble, registerAuthDoubles } from "@/test-support/authDoubles.ts";
 import { assert, describe, it } from "vitest";
+
+import { configDouble, registerAuthDoubles } from "@/test-support/authDoubles";
 
 /* The library builds its adapter inside its init, which `auth.$context` is the promise of: a factory refusing here
    rejects that promise, as a store unreachable at the first use does. */
@@ -17,9 +18,9 @@ registerAuthDoubles({
 });
 
 // Imported here rather than at the top: a static import resolves before the doubles above are registered.
-const { deleteAccountFor } = await import("./auth/accounts.ts");
-const { removePasskey } = await import("./auth/passkeys.ts");
-const { RolledBackError } = await import("./errors.ts");
+const { deleteAccountFor } = await import("./auth/accounts");
+const { removePasskey } = await import("./auth/passkeys");
+const { RolledBackError } = await import("./errors");
 
 /* Each caller reads anything but a rollback as a write that may have landed: the erasure has answered before the
    account's deletion, and the passkey's action records its write as sent before the removal. */
@@ -31,7 +32,7 @@ describe("a store whose context fails before any transaction opens", () => {
   });
 
   it("answers a passkey's removal as a rollback", async () => {
-    const answer = await removePasskey({ id: "an-account", isAdmin: false }, "a-passkey").catch((failed: unknown) => failed);
+    const answer = await removePasskey({ id: "an-account" }, "a-passkey").catch((failed: unknown) => failed);
 
     assert.ok(answer instanceof RolledBackError, `the caller was told ${String(answer)} rather than of a removal that never ran`);
   });

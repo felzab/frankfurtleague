@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { documentsWrittenByAsync } from "@/test-support/stdoutCapture.ts";
 import { MongoServerError } from "mongodb";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { logger } from "./logging.ts";
-import { runWithRequestScope } from "./requestScope.ts";
+import { documentsWrittenByAsync } from "@/test-support/stdoutCapture";
+
+import { logger } from "./logging";
+import { runWithRequestScope } from "./requestScope";
 
 // Looked for whole, never as any "@": a stack frame's path carries one wherever the package store
 // spells a version, as pnpm's `.pnpm/<name>@<version>/` does.
@@ -24,7 +25,6 @@ const LOG_ADDRESSES = z
     ),
   );
 
-// Run by the `unit-production` project under a production build's `NODE_ENV`, which writes the JSON line.
 describe("logger", () => {
   it("writes no address a store error or a field quoted, and keeps the error's frames", async () => {
     const duplicate = new MongoServerError({

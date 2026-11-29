@@ -4,14 +4,12 @@
  */
 import { expect } from "@playwright/test";
 
-import { box, labelOf, save, saveBar } from "./support/controls";
+import { box, enteredDialog, labelOf, save, saveBar, toast } from "./support/controls";
 import { test } from "./support/journey";
-import { declinePasskeyOffer, signInWithCode } from "./support/signIn";
+import { RUNNING } from "./support/madeUpLeague";
+import { expectLandedAt, signInWithCode } from "./support/signIn";
 
 import type { Locator, Page } from "@playwright/test";
-
-/** The running season of the made-up seed, which every seat of the journeys holds. */
-const RUNNING = "2027";
 
 /** A lone seat's landing, its team's Übersicht, under the team's id, which the seed mints anew on every run. */
 const TEAM_LANDING = new RegExp(`^/area/team/[0-9a-f]{24}/${RUNNING}$`);
@@ -21,7 +19,7 @@ const NAMED = 13;
 const STARTING = 11;
 
 /** The page's title, which every rail page writes in its strip, and on a phone at the top of its content. */
-const titleOf = (page: Page, name: string): Locator => page.getByRole("banner").getByRole("heading", { level: 1, name, exact: true });
+const titleOf = (page: Page, name: string): Locator => page.getByRole("main").getByRole("heading", { level: 1, name, exact: true });
 
 /**
  * One of the team's pages through the frame's menu: the rail on a desktop; on a phone the bar under the page, or the
@@ -36,18 +34,15 @@ async function openPage(page: Page, name: string): Promise<void> {
   if (await entry.isVisible()) await entry.click();
   else {
     await more.click();
-    await page.getByRole("dialog", { name: "Mehr" }).getByRole("link", { name, exact: true }).click();
+    await (await enteredDialog(page, "Mehr")).getByRole("link", { name, exact: true }).click();
   }
   await expect(titleOf(page, name)).toBeVisible();
 }
 
-/** The toast an act at once answers with, by its title. */
-const toast = (page: Page, title: string): Locator => page.getByRole("alertdialog", { name: title });
-
-test("a contact answers the date, admits the pupil and enters the line-up", async ({ page, contact: { address, fixture, pupil } }) => {
+test("a contact answers the date, admits the pupil and enters the line-up", async ({ page, contact: { address, team, fixture, pupil } }) => {
   await signInWithCode(page, address);
   // The seat is the person's one place, so the sign-in lands on its Übersicht.
-  await declinePasskeyOffer(page, TEAM_LANDING);
+  await expectLandedAt(page, TEAM_LANDING);
   await expect(titleOf(page, "Übersicht")).toBeVisible();
 
   // The open work: the date to answer, the line-up it owes, and the registration waiting on the team.
@@ -55,7 +50,8 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   const fixtureLink = page.getByRole("link", { name: fixture, exact: true });
   await expect(spielbestaetigungen.getByRole("link", { name: fixture, exact: true })).toBeVisible();
   await expect(box(page, "Aufstellungen").getByRole("link", { name: fixture, exact: true })).toBeVisible();
-  await expect(box(page, "Registrierungen").getByRole("link", { name: pupil, exact: true })).toBeVisible();
+  // The card names the pupil, and its title is the one link to the list.
+  await expect(box(page, "Registrierungen").getByText(pupil, { exact: true })).toBeVisible();
 
   // „Zusagen“ acts at once: its toast, and the answered date leaves the box. A card row carries no role, so the row is
   // the kit's marked one holding the fixture's link.
@@ -69,7 +65,7 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   await openPage(page, "Registrierungen");
   const registration = page.getByRole("main").getByRole("row").filter({ hasText: pupil });
   await registration.getByRole("button", { name: pupil, exact: true }).click();
-  await page.getByRole("dialog", { name: pupil }).getByRole("button", { name: "Aufnehmen", exact: true }).click();
+  await (await enteredDialog(page, pupil)).getByRole("button", { name: "Aufnehmen", exact: true }).click();
   await expect(toast(page, "Aufgenommen")).toBeVisible();
   await expect(registration).toHaveCount(0);
 
@@ -78,12 +74,13 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   await expect(page.getByRole("main").getByRole("row").filter({ hasText: pupil })).toContainText("Nachnominiert");
 
   // The answered date leaves the line-up as the one thing the match still needs from the club. A match row's link is
-  // named by everything it shows, its two clubs among it, as `spielplan.spec.ts` finds one.
+  // named by everything it shows, its two clubs among it.
   await openPage(page, "Spiele");
   const match = page.getByRole("main").getByRole("link", { name: new RegExp(fixture.replace(" vs. ", ".*")) });
   await expect(match).toContainText("Aufstellung fehlt");
   await match.click();
-  await expect(titleOf(page, fixture)).toBeVisible();
+  // The line-up is the club's own, so its title names the club, not the pairing.
+  await expect(titleOf(page, `Aufstellung ${team}`)).toBeVisible();
 
   const main = page.getByRole("main");
   const lineUp = main.getByRole("table", { name: "Aufstellung" });

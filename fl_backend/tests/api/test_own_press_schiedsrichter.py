@@ -14,14 +14,13 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.schiedsrichter.admin_router import patch_schiedsrichter
-from app.api.schiedsrichter.public_router import post_confirmation, post_decline
+from app.api.schiedsrichter.public_router import post_confirmation
 from app.api.schiedsrichter.schemas import FLPatchSchiedsrichterPayload, FLSchiedsrichterConfirmationPayload
 from app.api.schiedsrichter.services import compose_mint_update
 from app.core.collections import Collection
-from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.tokens import hash_token
 from tests import documents
-from tests.database import a_clean_database, on_the_seed_loop
+from tests.database import a_clean_database
 from tests.outbox import MAIL_NOW
 from tests.worker import worker_database
 
@@ -73,22 +72,16 @@ async def confirm(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     )
 
 
-async def decline(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    await post_decline(
-        decline_data=FLTokenPayload(token=TOKEN), schiedsrichter_collection=database[Collection.SCHIEDSRICHTER], db=client, today=TODAY
-    )
-
-
 Press = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[None]]
 
 
-def pressed_then_saved(url: str, press: Press) -> dict[str, Any]:
+async def pressed_then_saved(url: str, press: Press) -> dict[str, Any]:
     """The row after the person's press and then the editor's save of a new school on the version served before it."""
 
-    async def _run() -> dict[str, Any]:
-        async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
-            await database[Collection.SCHIEDSRICHTER].insert_one(referee_document())
-            await press(database, client)
+    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+        await database[Collection.SCHIEDSRICHTER].insert_one(referee_document())
+        await press(database, client)
+        async with client.start_session(snapshot=True) as session:
             await patch_schiedsrichter(
                 schiedsrichter_id=SCHIEDSRICHTER_OID,
                 schiedsrichter_data=FLPatchSchiedsrichterPayload.model_validate(
@@ -96,7 +89,7 @@ def pressed_then_saved(url: str, press: Press) -> dict[str, Any]:
                         "name": "Pierluigi Collina",
                         "schule": "Carl-Schurz-Schule",
                         "default_payment": 20,
-                        "kontakt": {"phone": "+49 69 5550202", "email": EMAIL},
+                        "kontakt": {"phone": "+49 69 90009202", "email": EMAIL},
                         "version": SERVED_VERSION,
                     }
                 ),
@@ -104,26 +97,19 @@ def pressed_then_saved(url: str, press: Press) -> dict[str, Any]:
                 outbox_collection=database[Collection.OUTBOX],
                 db=client,
                 today=TODAY,
-                now=MAIL_NOW,
+                germany_now=MAIL_NOW,
+                session=session,
             )
-            row = await database[Collection.SCHIEDSRICHTER].find_one({"_id": SCHIEDSRICHTER_OID})
-            assert row is not None
+        row = await database[Collection.SCHIEDSRICHTER].find_one({"_id": SCHIEDSRICHTER_OID})
+        assert row is not None
 
-            return row
-
-    return on_the_seed_loop(_run())
+        return row
 
 
 class TestTheEditorsSaveLandsOverTheAnswer:
-    def test_a_confirmation_stands_beside_the_save(self, mongo_replica_set_url: str):
-        row = pressed_then_saved(mongo_replica_set_url, confirm)
+    async def test_a_confirmation_stands_beside_the_save(self, mongo_replica_set_url: str):
+        row = await pressed_then_saved(mongo_replica_set_url, confirm)
 
         assert row["schule"] == "Carl-Schurz-Schule"
         assert (row["birth_date"], row["einwilligung"]["confirmed_at"], row["einwilligung"]["media"]) == (BIRTH_DATE, TODAY, True)
-        assert "erase_at" not in row
-
-    def test_an_objection_stands_beside_the_save(self, mongo_replica_set_url: str):
-        row = pressed_then_saved(mongo_replica_set_url, decline)
-
-        assert row["schule"] == "Carl-Schurz-Schule"
-        assert row["confirmation"]["declined_at"] == TODAY
+        assert row["erase_at"] is None

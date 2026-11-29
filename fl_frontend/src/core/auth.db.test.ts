@@ -1,37 +1,39 @@
 import { randomUUID } from "node:crypto";
 
+import { MongoServerError, ObjectId } from "mongodb";
+import { assert, beforeEach, describe, expect, it } from "vitest";
+
 import {
   ADMIN_EMAIL,
   Barrier,
   configDouble,
   cookieHeader,
-  GATE_BACKEND_CONFIG,
-  HOLDS_NOTHING,
   lastMailedCode,
   ORIGIN,
   overriding,
   registerAuthDoubles,
   signInByCode,
-} from "@/test-support/authDoubles.ts";
-import { serveBackend } from "@/test-support/backend.ts";
-import { replicaSetUrl, startJudgedReplicaSet } from "@/test-support/expiredTransactions.ts";
-import { captureLog } from "@/test-support/stdoutCapture.ts";
-import { answerAt, SEAT } from "@/test-support/subjectFixtures.ts";
-import { registrationFor } from "@/test-support/testAuthenticator.ts";
-import { MongoServerError } from "mongodb";
-import { assert, beforeEach, describe, expect, it } from "vitest";
+} from "@/test-support/authDoubles";
+import { serveBackend } from "@/test-support/backend";
+import { emptyStore } from "@/test-support/emptyStore";
+import { replicaSetUrl, startReplicaSet } from "@/test-support/replicaSet";
+import { signInIndexesForTheFile } from "@/test-support/signInIndexes";
+import { captureLog } from "@/test-support/stdoutCapture";
+import { answerAt, NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
+import { registrationFor } from "@/test-support/testAuthenticator";
 
-import type { LookupFixture } from "@/test-support/subjectFixtures.ts";
+import type { LookupFixture } from "@/test-support/subjectFixtures";
+import type { MongoClient } from "mongodb";
 
 // A replica set.
-const { mongod, closing } = await startJudgedReplicaSet();
+const { mongod, closing } = await startReplicaSet();
 
 // The set advertises its container-internal address, which topology discovery would follow and find nothing.
 const MONGO_URL = replicaSetUrl(mongod);
 
 // The real `fl_frontend/src/core/db.ts`, which the auth doubles replace by default: the client
 // under test is the one it builds.
-const PRODUCTION_DB = "@/core/db.ts";
+const PRODUCTION_DB = "@/core/db";
 
 type Method = (...args: unknown[]) => unknown;
 
@@ -132,37 +134,44 @@ let deletingAccounts: () => Promise<unknown> = async () => undefined;
 /** What runs as a user row is deleted, by the library or by a deletion's transaction. */
 let deletingUser: () => Promise<unknown> = async () => undefined;
 
+/** What the request a guard reads carries; a case sets it and `beforeEach` resets it. */
+let requestHeaders: Headers | undefined;
+
 const { sent } = registerAuthDoubles({
   // The admin key the person lane's erasure is sent under, beside the store's address.
   core: {
-    config: configDouble(GATE_BACKEND_CONFIG, { mongodbUri: () => MONGO_URL, internalApiKeyAdmin: () => "fabricated-admin-not-a-credential" }),
+    config: configDouble({}, { mongodbUri: () => MONGO_URL, internalApiKeyAdmin: () => "fabricated-admin-not-a-credential" }),
     db: DB_DOUBLE,
   },
+  specifiers: { "next/headers": { headers: () => Promise.resolve(requestHeaders) } },
 });
 
 /** What the sign-in gate's backend read answers every address; a case sets it and `beforeEach` resets it. */
 let gateAnswer: Pick<LookupFixture, "seats" | "barred" | "account"> = { seats: [], barred: false, account: false };
 
 /** The path a person's own erasure posts to, which the library's hook asks before it deletes the account. */
-const ERASURE_PATH = "/api/v0/identity/account/erasure";
+const ERASURE_PATH = "/api/identity/self/erasure";
 
 /** How many erasures the backend has been asked for. */
 let erasuresAsked = 0;
 
+/** A second administrator, for the account a credential the first holds is enrolled on again. */
+const SECOND_ADMIN_EMAIL = "zweite-verwaltung@example.org";
+
 // The backend alone: a request to any other host fails its case.
 serveBackend(({ path: endpoint, body }) => {
   // Under the base path the client sends it on, as the cases spell every path they compare.
-  const path = `/api/v0${endpoint}`;
+  const path = `/api${endpoint}`;
   if (path === ERASURE_PATH) {
     erasuresAsked += 1;
     return new Response(null, { status: 204 });
   }
 
-  // The grant is what makes `ADMIN_EMAIL` an administrator's; every other address holds none.
+  // The grant is what makes `ADMIN_EMAIL` and `SECOND_ADMIN_EMAIL` administrators'; every other address holds none.
   const { email } = (body ?? {}) as { email?: string };
-  const granted = email === ADMIN_EMAIL;
+  const granted = email === ADMIN_EMAIL || email === SECOND_ADMIN_EMAIL;
   return answerAt(path, {
-    ...HOLDS_NOTHING,
+    ...NO_RECORDS,
     admin_tier: granted ? "administration" : null,
     // Before every session a case makes.
     granted_since: granted ? "2026-01-01T00:00:00Z" : null,
@@ -186,37 +195,28 @@ const counting = new Barrier();
 
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
 const { toNextJsHandler } = await import("better-auth/next-js");
-const { auth } = await import("./auth/library.ts");
-const { carryAccount, deleteAccountFor, deleteOwnAccount, requestAccountDeletion } = await import("./auth/accounts.ts");
-const { endSessionsOfAddress } = await import("./auth/accountSessions.ts");
-const { buildAuthIndexes } = await import("./authIndexes.ts");
+const { auth, codeMailCapped } = await import("./auth/library");
+const { carryAccount, deleteAccountFor, deleteOwnAccount, requestAccountDeletion } = await import("./auth/accounts");
+const { endOtherSessions, endSessionsOfAddress } = await import("./auth/accountSessions");
+const { getAccountSession } = await import("./auth/guards");
+const authIndexes = await import("./authIndexes");
+const { MONGO_DB_NAME } = authIndexes;
 
-type Collection = {
-  find: (filter: object) => { toArray: () => Promise<Record<string, unknown>[]> };
-  updateMany: (filter: object, update: object) => Promise<unknown>;
-  deleteMany: (filter: object) => Promise<unknown>;
-};
-type RealClient = {
-  db: (name: string) => { dropDatabase: () => Promise<unknown>; collection: (name: string) => Collection };
-  close: () => Promise<void>;
-};
-
-const realClient = productionClient as RealClient;
+const realClient = productionClient as MongoClient;
 closing(() => realClient.close());
-const authDb = () => realClient.db("auth");
+const authDb = () => realClient.db(MONGO_DB_NAME);
+
+signInIndexesForTheFile(authIndexes, mongod);
 
 beforeEach(async () => {
   gateAnswer = { seats: [], barred: false, account: false };
+  requestHeaders = undefined;
   barrier.disarm();
   counting.disarm();
   atCommit = async () => undefined;
   deletingAccounts = async () => undefined;
   deletingUser = async () => undefined;
-  await authDb().dropDatabase();
-
-  // Production's indexes under every case, so the library is driven over what it meets there.
-  await buildAuthIndexes();
-  expect(eventsAt("ERROR"), "an index of the sign-in store was left unbuilt").toStrictEqual([]);
+  await emptyStore(authDb());
 });
 
 const handler = toNextJsHandler(auth);
@@ -269,9 +269,9 @@ const AUTHENTICATOR_A = Buffer.from("fl-auth-db-authenticator-a");
 /* The session a setup mints is written inside the transaction the plugin opens around a registration
    that signs in, so a setup the database refuses signs nobody in and nobody out. */
 describe("a passkey setup that signs in, against a real database", () => {
-  /* One authenticator twice: the loser's insert conflicts inside its transaction, and the run the
-     adapter retries meets the winner's row in the enrolment guard, whose refusal is a 404 and no line. */
-  it("mints one session for the winner of two setups at once, and refuses the loser, leaving it signed in by code", async () => {
+  /* One authenticator twice: both pass the hook, the loser's insert conflicts inside its transaction, and the run the
+     adapter retries meets the winner's row in the unique index on the credential, a duplicate no retry clears. */
+  it("mints one session for the winner of two setups at once, and refuses the loser on the index, leaving it signed in by code", async () => {
     const a = await offer(await signIn(ADMIN_EMAIL));
     const b = await offer(await signIn(ADMIN_EMAIL));
     const mailedBefore = sent.length;
@@ -284,8 +284,8 @@ describe("a passkey setup that signs in, against a real database", () => {
     barrier.disarm();
     assert.ok(await barrier.filled, "the setups were not both held at their first write, so no race was run");
 
-    expect(responses.map((response) => response.status).sort()).toStrictEqual([200, 404]);
-    expect([eventsAt("WARNING"), eventsAt("ERROR")]).toStrictEqual([[], []]);
+    expect(responses.map((response) => response.status).sort()).toStrictEqual([200, 500]);
+    expect([eventsAt("WARNING"), eventsAt("ERROR")]).toStrictEqual([["auth.passkey_enrolment_conflict"], []]);
     expect(sent.length - mailedBefore).toBe(1);
     const factors = (await sessionRows()).map(({ authFactor }) => authFactor).sort();
     expect(factors, "the refused setup minted a session or ended its caller's").toStrictEqual(["code", "passkey"]);
@@ -296,13 +296,12 @@ describe("a passkey setup that signs in, against a real database", () => {
   it("refuses a setup naming a credential another account holds as the plugin's failure, on the conflict's warning", async () => {
     const administrator = await offer(await signIn(ADMIN_EMAIL));
     expect((await verify(administrator, AUTHENTICATOR_A)).status, "the administrator holds no passkey, so nothing is named twice").toBe(200);
-    gateAnswer = { seats: [SEAT], barred: false, account: true };
-    const person = await offer(await signIn("zweites-konto@example.org"));
+    const other = await offer(await signIn(SECOND_ADMIN_EMAIL));
     // The administrator's own enrolment above is not the conflict read below.
     const warnedFrom = log.lines().length;
     const mailedBefore = sent.length;
 
-    const refused = await verify(person, AUTHENTICATOR_A, { createSession: true });
+    const refused = await verify(other, AUTHENTICATOR_A, { createSession: true });
 
     expect({
       status: refused.status,
@@ -315,7 +314,7 @@ describe("a passkey setup that signs in, against a real database", () => {
 });
 
 describe("what a ban ends, against a real database", () => {
-  it("deletes every session of the account at the folded address, and keeps the account and its passkeys", async () => {
+  it("deletes every session of the account at the folded address, and keeps the account", async () => {
     const { adapter } = await auth.$context;
     const person = await adapter.create<Record<string, unknown>, { id: string }>({
       model: "user",
@@ -334,19 +333,6 @@ describe("what a ban ends, against a real database", () => {
       authFactor: "code",
     });
     for (const userId of [person.id, person.id, other.id]) await adapter.create({ model: "session", data: session(userId) });
-    await adapter.create({
-      model: "passkey",
-      data: {
-        userId: person.id,
-        credentialID: "kept",
-        publicKey: "k",
-        counter: 0,
-        deviceType: "singleDevice",
-        backedUp: false,
-        transports: "",
-        createdAt: new Date(),
-      },
-    });
 
     await endSessionsOfAddress("Leser@XN--BCHER-KVA.example");
 
@@ -355,7 +341,33 @@ describe("what a ban ends, against a real database", () => {
       "a session of the barred account survived, or another account's was ended",
     ).toStrictEqual([other.id]);
     expect((await authDb().collection("user").find({}).toArray()).length).toBe(2);
-    expect((await passkeyRows()).length).toBe(1);
+  });
+});
+
+describe("ending every other session, against a real database", () => {
+  /** A person rather than an administrator, whose sessions by a mailed code the account page serves. */
+  const PERSON = "person@example.org";
+
+  /* Every other suite stands in for `endOtherSessions`: the adapter's conversion of both ids is met here alone. */
+  it("ends every other session and keeps its own", async () => {
+    gateAnswer = { seats: [SEAT], barred: false, account: true };
+    const kept = await signIn(PERSON);
+    requestHeaders = new Headers({ ...ORIGIN, cookie: kept });
+    await signIn(PERSON);
+    await signIn(PERSON);
+    const served = await getAccountSession();
+    assert.ok(served, "the account page refused the session");
+    const sessions = authDb().collection("session");
+    const owned = { userId: new ObjectId(served.user.id) };
+    expect(await sessions.countDocuments(owned), "fewer than three sessions stood, so the ending proves nothing").toBe(3);
+
+    await endOtherSessions(served.user.id, served.session.id);
+
+    const standing = await sessions.find(owned).toArray();
+    expect(
+      standing.map(({ _id }) => String(_id)),
+      "another device's session stood past the ending, or the kept one went",
+    ).toStrictEqual([served.session.id]);
   });
 });
 
@@ -455,6 +467,74 @@ describe("an address change carrying the account, against a real database", () =
   });
 });
 
+/* The Mongo adapter turns the holders' `in` on `id` and the deletion's `userId` into ObjectId queries of its own, which
+   the memory store never shows: a query matching nothing would leave every stray passkey signing in, the sweep's count
+   saying it found none. */
+describe("the account sweep's passkey step, against a real database", () => {
+  /** An account at `email`, holding a passkey where `passkey` is set, signed in by it and by a code. */
+  async function accountAt(email: string, passkey: boolean): Promise<void> {
+    const { adapter } = await auth.$context;
+    const account = await adapter.create<Record<string, unknown>, { id: string }>({
+      model: "user",
+      data: { email, emailVerified: true, name: "", createdAt: new Date(), updatedAt: new Date() },
+    });
+    if (passkey) {
+      await adapter.create({
+        model: "passkey",
+        data: {
+          userId: account.id,
+          credentialID: `credential-${email}`,
+          publicKey: "k",
+          counter: 0,
+          deviceType: "singleDevice",
+          backedUp: false,
+          transports: "",
+          createdAt: new Date(),
+        },
+      });
+    }
+    for (const authFactor of ["passkey", "code"]) {
+      await adapter.create({
+        model: "session",
+        data: {
+          userId: account.id,
+          token: randomUUID(),
+          expiresAt: new Date(Date.now() + 60_000),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          authFactor,
+        },
+      });
+    }
+  }
+
+  it("lists each passkey holder's address, and deletes one's passkeys and passkey sessions alone", async () => {
+    const { deletePasskeysAt, passkeyHolders } = await import("./auth/passkeys");
+    await accountAt("ehemalig-db@example.org", true);
+    await accountAt("verwaltung-db@example.org", true);
+    await accountAt("ohne-passkey-db@example.org", false);
+
+    expect((await passkeyHolders()).sort()).toStrictEqual(["ehemalig-db@example.org", "verwaltung-db@example.org"]);
+
+    await deletePasskeysAt("ehemalig-db@example.org");
+
+    expect(await passkeyHolders()).toStrictEqual(["verwaltung-db@example.org"]);
+    const addressOf = new Map((await authDb().collection("user").find({}).toArray()).map(({ _id, email }) => [String(_id), String(email)]));
+    expect(
+      (await sessionRows()).map(({ userId, authFactor }) => [addressOf.get(String(userId)), authFactor]).sort(),
+      "the deletion missed a passkey session, or took a code session or another account's",
+    ).toStrictEqual(
+      [
+        ["ehemalig-db@example.org", "code"],
+        ["verwaltung-db@example.org", "passkey"],
+        ["verwaltung-db@example.org", "code"],
+        ["ohne-passkey-db@example.org", "passkey"],
+        ["ohne-passkey-db@example.org", "code"],
+      ].sort(),
+    );
+  });
+});
+
 describe("an address's failures, against a real database", () => {
   async function failureRows(): Promise<Record<string, unknown>[]> {
     return authDb()
@@ -483,28 +563,6 @@ describe("an address's failures, against a real database", () => {
     const reached = answers.filter((answer) => answer !== "ADDRESS_ATTEMPTS_EXHAUSTED").length;
     assert.ok(reached <= 10, `${String(reached)} of 15 concurrent attempts reached the code`);
     assert.ok((await failureRows()).length <= 10);
-  });
-});
-
-/* The set-up that signs in mints inside the registration's transaction, so the gate refusing that mint
-   takes the passkey row back with it; the enrolment refuses a barred
-   person before any mint. */
-describe("a set-up the gate refuses, against a real database", () => {
-  it("writes no passkey for a person holding nothing by the set-up, and leaves them signed in by code", async () => {
-    const email = "ohne-sitz-spaeter@example.org";
-
-    gateAnswer = { seats: [SEAT], barred: false, account: true };
-    const cookie = cookieHeader(await signInByCode(auth, email));
-    expect((await sessionRows()).length, "the seated person was not signed in, so the case below proves nothing").toBe(1);
-
-    const offered = await offer(cookie);
-    gateAnswer = { seats: [], barred: false, account: false };
-    const refused = await verify(offered, AUTHENTICATOR_A, { createSession: true });
-
-    expect(refused.status, await refused.clone().text()).toBe(403);
-    expect(((await refused.clone().json()) as { code?: string }).code).toBe("SIGN_IN_REFUSED");
-    expect(await passkeyRows(), "the refused set-up left its passkey behind").toStrictEqual([]);
-    expect((await sessionRows()).map(({ authFactor }) => authFactor)).toStrictEqual(["code"]);
   });
 });
 
@@ -550,14 +608,14 @@ describe("a code sign-in through the mint, against a real database", () => {
    never test: an update matching nothing signs the reader out instead. */
 describe("a session only read, against a real database", () => {
   it("slides the stored row once past `updateAge` at the proxy, and never at a guard's read", async () => {
-    const { readServedSession } = await import("./auth/session.ts");
-    const { proxy } = await import("../proxy.ts");
+    const { readServedSession } = await import("./auth/session");
+    const { proxy } = await import("../proxy");
     const { NextRequest } = await import("next/server");
 
     gateAnswer = { seats: [SEAT], barred: false, account: true };
     const cookie = await signIn("leserin-mit-code@example.org");
-    const expiresIn = (auth.options.session?.expiresIn ?? Number.NaN) * 1000;
-    const updatedAt = new Date(Date.now() - (auth.options.session?.updateAge ?? Number.NaN) * 1000 - 60_000);
+    const expiresIn = auth.options.session.expiresIn * 1000;
+    const updatedAt = new Date(Date.now() - auth.options.session.updateAge * 1000 - 60_000);
     await authDb()
       .collection("session")
       .updateMany({}, { $set: { updatedAt, expiresAt: new Date(updatedAt.getTime() + expiresIn) } });
@@ -575,7 +633,11 @@ describe("a session only read, against a real database", () => {
   });
 });
 
-/** One signed-in address with every row the store keeps of it: a session, a passkey, a live code, a failed guess, three mails' counts and a deletion token. */
+/**
+ * One signed-in address with every row the store keeps of it: a session, a live code, a failed guess, three mails'
+ * counts, a deletion token, and a passkey, which only an administrator's account holds and every deletion of an
+ * account takes with it.
+ */
 async function seedAccount(email: string): Promise<{ cookie: string; userId: string; pending: string[]; token: string }> {
   gateAnswer = { seats: [SEAT], barred: false, account: true };
   const cookie = await signIn(email);
@@ -584,6 +646,8 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   const before = new Set((await authDb().collection("verification").find({}).toArray()).map((row) => String(row._id)));
 
   const headers = new Headers(ORIGIN);
+  // Counted, then sent, as the sign-in action asks for a code.
+  expect(await codeMailCapped(email)).toBe(false);
   await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers });
   const otp = lastMailedCode(sent, email);
   assert.ok(otp !== null, "the send mailed no code");
@@ -618,7 +682,6 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
 /** What the store still holds of a seeded account, by kind. */
 async function heldOf({ userId, pending }: { userId: string; pending: readonly string[] }) {
   const of = async (name: string, filter: object) => (await authDb().collection(name).find(filter).toArray()).length;
-  const { ObjectId } = await import("mongodb");
   return {
     user: await of("user", { _id: new ObjectId(userId) }),
     sessions: await of("session", { userId: new ObjectId(userId) }),
@@ -631,18 +694,15 @@ async function heldOf({ userId, pending }: { userId: string; pending: readonly s
    never shows: a row they miss stands here and nowhere else. */
 describe("an account deleted, against a real database", () => {
   it("leaves nothing of the address once its own link completes, and nothing of anybody else's goes", async () => {
-    const { runWithRequestScope } = await import("./requestScope.ts");
+    const { runWithRequestScope, setRequestActor } = await import("./requestScope");
     const bystander = await seedAccount("unbeteiligt-db@example.org");
     const person = await seedAccount("loeschende-db@example.org");
     const erasuresBefore = erasuresAsked;
 
-    const answer = await runWithRequestScope(
-      {
-        traceId: `${"0".repeat(31)}4`,
-        actor: { email: "loeschende-db@example.org", lane: "person", authTime: 0, factor: "code" },
-      },
-      () => deleteOwnAccount(person.token, new Headers({ ...ORIGIN, cookie: person.cookie })),
-    );
+    const answer = await runWithRequestScope({ traceId: `${"0".repeat(31)}4` }, () => {
+      setRequestActor({ email: "loeschende-db@example.org", lane: "person", authTime: 0, factor: "code" });
+      return deleteOwnAccount(person.token, new Headers({ ...ORIGIN, cookie: person.cookie }));
+    });
 
     expect([answer, erasuresAsked - erasuresBefore]).toStrictEqual(["deleted", 1]);
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
@@ -652,18 +712,15 @@ describe("an account deleted, against a real database", () => {
   /* Both deletion paths find an account by its user row, so the helper goes first: a failure at that row
      leaves it for them to find, and no passkey past their reach. */
   it("leaves the user row alone where the library's delete of it fails, its passkeys and pending rows gone", async () => {
-    const { runWithRequestScope } = await import("./requestScope.ts");
+    const { runWithRequestScope, setRequestActor } = await import("./requestScope");
     const person = await seedAccount("nutzerzeile-db@example.org");
     deletingUser = () => Promise.reject(new Error("planted: the user row's delete fails"));
 
     await expect(
-      runWithRequestScope(
-        {
-          traceId: `${"0".repeat(31)}5`,
-          actor: { email: "nutzerzeile-db@example.org", lane: "person", authTime: 0, factor: "code" },
-        },
-        () => deleteOwnAccount(person.token, new Headers({ ...ORIGIN, cookie: person.cookie })),
-      ),
+      runWithRequestScope({ traceId: `${"0".repeat(31)}5` }, () => {
+        setRequestActor({ email: "nutzerzeile-db@example.org", lane: "person", authTime: 0, factor: "code" });
+        return deleteOwnAccount(person.token, new Headers({ ...ORIGIN, cookie: person.cookie }));
+      }),
       // Past the library's spend of the link, so of an outcome the press cannot name, the planted failure its cause.
     ).rejects.toSatisfy(
       (thrown: Error) =>
@@ -686,7 +743,7 @@ describe("an account deleted, against a real database", () => {
   /* The first run's commit fails transiently and writes nothing, so the adapter runs the deletion again; that
      run fails before its commit, and the caller is told of the rollback it is rather than an unknown outcome. */
   it("answers a rollback where the run retried after a transient commit failure fails, and deletes nothing", async () => {
-    const { RolledBackError } = await import("./errors.ts");
+    const { RolledBackError } = await import("./errors");
     const person = await seedAccount("konto-zweiter-lauf-db@example.org");
     let commits = 0;
     atCommit = async (session) => {

@@ -4,10 +4,8 @@ How documents, names, comments, commit messages and pull requests are written he
 every Markdown file, markdownlint holds it to one style, and lychee resolves every link and
 `#fragment` inside the repository; the gate runs all three. This page holds what no tool checks.
 
-`docs/` describes the system. `.claude/` holds the working rules of the AI agents that build it, and
-nothing in the repository depends on it: deleting it leaves every check, CI job and build passing.
-No document outside `.claude/` addresses an agent, and only what [the map](README.md) lists names
-the folder.
+`docs/` describes the system, and [the AI agents' folder](README.md#the-ai-agents-folder) is
+described in the map. No document outside `.claude/` addresses an agent.
 
 ## Documents
 
@@ -23,11 +21,11 @@ the folder.
 - **Bold only for a run-in heading**, as here, and never capitals for emphasis.
 - **Spell every domain term as [the glossary](glossary.md) does**, and check its entry before first
   writing it. A new term's entry says what the word is and where it lives in the code, nothing more.
-- **A never that no check enforces is one line in [the decisions record](decisions.md)**, added in
-  the commit that takes it, whose body holds its date and argument; the line has no date.
+- **A never is one line in [the decisions record](decisions.md)**, added in the commit that takes
+  it, whose body holds its date and argument; the line has no date.
 - **A route's or a published model's docstring is its published description**: one or two sentences
-  of what a caller may rely on. It names no source path, rule id or refusal list, and never says how
-  the code is built.
+  of what a caller may rely on. It names no source path or rule id, and never says how the code is
+  built.
 
 ## Names
 
@@ -39,7 +37,7 @@ the folder.
   reads is copy, not a name.
 - **A page's or a mailed link's address** follows the rule segment by segment, save `/impressum` and
   `/datenschutz`, the words German law and a visitor look for
-  (`fl_frontend/src/core/routes.ts :: ADDRESS_WORDS`, which `routes.test.ts` holds each address to).
+  (`fl_frontend/src/core/routes.test.ts :: ADDRESS_WORDS`, to which that test holds each address).
 - **A stored or served name** follows it too: `saison_phase`, but `first_name`, never `vorname`. A
   stored name is renamed by a migration file the owner runs with `mongosh --file` in an outage,
   after the old release stops and before the new one boots, and the file drops an index naming it,
@@ -47,6 +45,9 @@ the folder.
   ([the order](ops/runbooks.md#2-before-deploying-a-change-to-a-stored-shape-or-an-index)). The
   record model (`fl_backend/app/readback.py :: RECORD_MODELS`) and the read-back change in the same
   commit.
+- **A new field holding a calendar day ends in `_on`, and one holding an instant in `_at`.** A
+  stored name already holding a day under `_at`, such as `einwilligung.confirmed_at`, keeps it,
+  since its rename is a migration.
 - **A name the production host or a deploy holds**, such as a secret or a header, follows it too,
   and its rename is an owner step. A Docker volume keeps its name: renamed, it is a new, empty one.
 - **A copy catalogue key is a name, never the copy it keys.** A page title's key is its route key,
@@ -56,7 +57,13 @@ the folder.
   A React component's file is PascalCase after its component (`LinkRows.tsx`), another TypeScript
   module camelCase after its main export (`signInGate.ts`). Python and shell files are snake_case,
   Markdown files and folders lowercase kebab-case, and a dynamic route segment its param
-  (`[saison]`). A test is named after its module; a name a tool looks for keeps it (`page.tsx`).
+  (`[saison]`). A name a tool looks for keeps it (`page.tsx`).
+- **A frontend test is named after the module it stands beside**, or, where it judges the tree
+  rather than one module, after what it judges (`errorBoundaryReports.test.ts`). A backend test file
+  is named after the behaviour it holds. Where one behaviour's cases split by kind, a suffix names
+  the kind, among them `_execution` for the write carried out against a database, `_refusal` for the
+  judgement that refuses it, `_read` for what a read serves and `_isolation` for a write a rival
+  write races (`test_gruppe_swap_execution.py` beside `test_gruppe_swap_refusal.py`).
 
 ## Comments
 

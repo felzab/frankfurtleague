@@ -1,5 +1,5 @@
-import type { FLSubjectSeat } from "@/core/generated/client/types.ts";
-import type { SubjectSession } from "@/core/subject.ts";
+import type { FLSubjectSeat } from "@/core/generated/client/types";
+import type { SubjectSession } from "@/core/subject";
 
 /**
  * `value` with every object and array under it frozen. Every subject a suite builds shares these, so
@@ -20,7 +20,7 @@ export function deepFrozen<T>(value: T): T {
  */
 export const NO_RECORDS: SubjectSession["records"] = deepFrozen({
   seats: [],
-  spieler: [],
+  spieler: null,
   schiedsrichter: [],
   unconfirmed: false,
   admin_tier: null,
@@ -59,7 +59,7 @@ export function answerAt(endpoint: string, held: LookupFixture): Record<string, 
 export const SEAT: FLSubjectSeat = deepFrozen({
   saison_id: "2526",
   team_id: "6890a1b2c3d4e5f607250011",
-  rolle: "ansprechperson",
+  seat: "ansprechperson",
   team_name: "Goethe-Gymnasium",
   team_shorthand: "GOE",
   saison_status: "active",

@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Match
 
 from app.core.codes import Code
-from app.core.exceptions import APIError, is_bound
+from app.core.exceptions import APIError, Bound, FieldLocation, FieldPath, is_bound
 from app.core.logging import fl_logger, trace_id_var
 from app.core.middlewares import record_error_code
 from app.core.routing import writes_nothing
@@ -52,11 +52,18 @@ def error_response(
 
 
 async def api_error_handler(request: Request, exc: APIError):
-    # The refusal's own code is each field's `kind`, where a `payload_refused` carries pydantic's error type, and its
-    # bounds each field's `ctx`, where a `payload_refused` carries a domain rule's context.
-    fields = [{"in": exc.location, "path": list(path), "kind": exc.error_code, "ctx": dict(exc.bounds)} for path in exc.fields]
+    # Each fault's own code is its field's `kind`, where a `payload_refused` carries pydantic's error type, and its
+    # bounds the field's `ctx`, where a `payload_refused` carries a domain rule's context. A gate names at most its
+    # subject, under the gate's own code.
+    fields = [_refused_entry("body", fault.path, fault.code, fault.bounds) for fault in exc.faults]
+    if exc.subject is not None:
+        fields.append(_refused_entry(exc.subject.location, exc.subject.path, exc.error_code, exc.subject.bounds))
 
     return error_response(exc.status_code, exc.error_code, headers=exc.headers, fields=fields)
+
+
+def _refused_entry(location: FieldLocation, path: FieldPath, kind: Code, bounds: Mapping[str, Bound]) -> dict[str, Any]:
+    return {"in": location, "path": list(path), "kind": kind, "ctx": dict(bounds)}
 
 
 async def routing_exception_handler(request: Request, exc: StarletteHTTPException):
@@ -80,11 +87,12 @@ def served_methods(request: Request) -> list[str]:
     alone, which leaves the other out where a read and a write router split one path.
     """
 
+    # Matched as each route is served, under the prefix its router was included with: the router's own route lacks it.
     return sorted(
         {
             method
             for context in iter_route_contexts(request.app.routes)
-            if context.route.matches(request.scope)[0] is Match.PARTIAL
+            if context.matches(request.scope)[0] is Match.PARTIAL
             for method in context.methods or ()
         }
     )
@@ -143,28 +151,6 @@ async def duplicate_key_exception_handler(request: Request, exc: DuplicateKeyErr
     """A unique index refused the write. 409, not a 500, and the index's name is never returned: it names a collection and its fields."""
 
     return error_response(status.HTTP_409_CONFLICT, Code.DUPLICATE_KEY)
-
-
-# Every failure status an operation answers; the 405 of a method no operation serves is none of them.
-FAILURE_STATUSES: Final = (
-    HTTPStatus.BAD_REQUEST,
-    HTTPStatus.UNAUTHORIZED,
-    HTTPStatus.FORBIDDEN,
-    HTTPStatus.NOT_FOUND,
-    HTTPStatus.CONFLICT,
-    HTTPStatus.GONE,
-    HTTPStatus.UNPROCESSABLE_CONTENT,
-    HTTPStatus.TOO_MANY_REQUESTS,
-    HTTPStatus.INTERNAL_SERVER_ERROR,
-    HTTPStatus.SERVICE_UNAVAILABLE,
-)
-FAILURE_RESPONSE_REF: Final = "#/components/responses/{status}"
-
-# Declared on every operation alike, each a reference to its status's one shared response: the body's
-# `error_code` is `Code`, so the document lists every code once rather than per operation.
-FAILURE_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
-    int(status): {"$ref": FAILURE_RESPONSE_REF.format(status=int(status))} for status in FAILURE_STATUSES
-}
 
 
 async def db_exception_handler(request: Request, exc: PyMongoError):

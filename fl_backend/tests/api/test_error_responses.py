@@ -1,8 +1,7 @@
-import asyncio
 import functools
 import logging
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Annotated, Any
 
 import pymongo
 import pytest
@@ -15,28 +14,23 @@ from pydantic import BaseModel, Field, ValidationError
 from pymongo.errors import BulkWriteError, ExecutionTimeout, PyMongoError
 
 from app.core.codes import Code
-from app.core.config import API_VERSION
 from app.core.exception_handlers import db_exception_handler, pydantic_validation_exception_handler
-from app.core.logging import JSONFormatter, TraceContextFilter
+from app.core.logging import FL_LOGGER_NAME, JSONFormatter
 from app.main import create_shell
 from app.shared.schemas.custom import PERSON_NAME_PATTERN, CustomObjectId
 from tests.app_client import app_client
 from tests.config import ADMIN_AUTH, BASE_AUTH, UNANSWERED_DEADLINE_S, UNANSWERED_URI
 from tests.core.app_source import application
 
-# Module level: building the app re-runs the logging dictConfig, which inside a test would strip the
-# handler caplog attaches at setup.
-APP = application()
-
 
 def client() -> TestClient:
     # No context manager, so the lifespan must not run: a client that never opens the database makes
-    # the first guarded read raise a real `no_database_client` rather than a hand-mocked exception.
-    return TestClient(APP, raise_server_exceptions=False)
+    # the first guarded read fail on the missing client, a real 500 `unhandled_crash` rather than a hand-mocked exception.
+    return TestClient(application(), raise_server_exceptions=False)
 
 
 # A base-tier read that reaches the database, so a request passing the key meets the missing client.
-GUARDED_READ = "/api/v0/saisons/frame"
+GUARDED_READ = "/api/saisons/frame"
 
 
 def error_records(caplog) -> list[logging.LogRecord]:
@@ -66,7 +60,7 @@ class NestedPayload(BaseModel):
     names: list[NamePayload]
 
 
-# A second app: `APP`'s routes all 503 on the database dependency before parsing can fail, so a
+# A second app: `client()`'s routes all fail on the database dependency before parsing can fail, so a
 # payload refusal needs a route that depends on nothing, and so does a success that writes its access line.
 VALIDATION_APP = create_shell()
 ANSWERED_PATH = "/answered"
@@ -94,7 +88,7 @@ class FilteredQuery(BaseModel):
 
 
 @VALIDATION_APP.get(FILTERED_PATH)
-async def read_the_query(filters: FilteredQuery = Depends()) -> dict[str, str]:
+async def read_the_query(filters: Annotated[FilteredQuery, Depends()]) -> dict[str, str]:
     """Names the type its `team_id` reached it as."""
 
     return {"team_id": type(filters.team_id).__name__}
@@ -125,6 +119,14 @@ class TestFailureBodies:
         assert (set(response.json()), response.json()["fields"]) == ({"error_code", "trace_id", "fields"}, [])
         # The exact set, so a message copied into any header, under any name, moves this.
         assert set(response.headers) == {"www-authenticate", "content-length", "content-type"}
+
+    def test_a_405_allows_every_method_the_path_serves_across_its_routers(self):
+        """One match's methods alone is Starlette's own answer, and RFC 9110's `Allow` must list them all."""
+
+        # Read on the base tier's router and saved on the administrator's.
+        response = client().put(f"/api/spiele/{QUERY_ID}")
+
+        assert (response.status_code, response.headers["allow"]) == (405, "GET, PATCH")
 
 
 def refused(body: object) -> dict[str, Any]:
@@ -194,14 +196,14 @@ REFUSED_BULK_INSERT_REPORT: dict[str, Any] = {
 }
 
 
-def database_crash_document(caplog, exc: PyMongoError) -> str:
+async def database_crash_document(caplog, exc: PyMongoError) -> str:
     """The line the database handler writes for one live exception."""
 
-    with caplog.at_level(logging.ERROR, logger="frankfurtleague"):
+    with caplog.at_level(logging.ERROR, logger=FL_LOGGER_NAME):
         try:
             raise exc
         except PyMongoError as live:
-            asyncio.run(db_exception_handler(Request({"type": "http", "method": "GET", "headers": []}), live))
+            await db_exception_handler(Request({"type": "http", "method": "GET", "headers": []}), live)
 
     return logged_document(caplog)
 
@@ -213,16 +215,16 @@ class TestAServerFaultsLineWithholdsTheValue:
     LOG, never the wire: the body carries no value, so a wire test passes whatever the handler writes.
     """
 
-    def test_a_refused_stored_document_names_its_field_and_never_its_value(self, caplog):
-        with caplog.at_level(logging.ERROR, logger="frankfurtleague"):
-            asyncio.run(pydantic_validation_exception_handler(Request({"type": "http", "method": "GET", "headers": []}), rejected_name_error()))
+    async def test_a_refused_stored_document_names_its_field_and_never_its_value(self, caplog):
+        with caplog.at_level(logging.ERROR, logger=FL_LOGGER_NAME):
+            await pydantic_validation_exception_handler(Request({"type": "http", "method": "GET", "headers": []}), rejected_name_error())
 
         document = logged_document(caplog)
         assert REJECTED_NAME not in document and REJECTED_MARKUP not in document
         assert "first_name" in document and "string_pattern_mismatch" in document and Code.STORED_DATA_INVALID in document
 
-    def test_a_bulk_write_s_refused_document_never_reaches_the_line(self, caplog):
-        document = database_crash_document(caplog, BulkWriteError(REFUSED_BULK_INSERT_REPORT))
+    async def test_a_bulk_write_s_refused_document_never_reaches_the_line(self, caplog):
+        document = await database_crash_document(caplog, BulkWriteError(REFUSED_BULK_INSERT_REPORT))
 
         assert REFUSED_SPIELER_OID not in document and REFUSED_FIRST_NAME not in document
         # Still the handler's own line, so this cannot pass by no line having been written.
@@ -241,7 +243,7 @@ class TestTraceContext:
 
 class TestAccessLine:
     def test_every_request_writes_one_line_with_its_trace_id_and_timing(self, caplog):
-        with caplog.at_level(logging.INFO, logger="frankfurtleague"):
+        with caplog.at_level(logging.INFO, logger=FL_LOGGER_NAME):
             TestClient(VALIDATION_APP).get(ANSWERED_PATH, headers={"traceparent": TRACEPARENT})
 
         lines = [record for record in caplog.records if getattr(record, "method", None) is not None]
@@ -296,9 +298,7 @@ CRASHES = [
 
 
 def _crashed(caplog: pytest.LogCaptureFixture, path: str) -> tuple[Response, list[Any]]:
-    # The filter the console handler stamps each line with, so a record carries the ids the sink would read.
-    caplog.handler.addFilter(TraceContextFilter())
-    with caplog.at_level(logging.INFO, logger="frankfurtleague"):
+    with caplog.at_level(logging.INFO, logger=FL_LOGGER_NAME):
         response = TestClient(_crashing_app(), raise_server_exceptions=False).get(path, headers={"traceparent": TRACEPARENT})
 
     return response, caplog.records
@@ -327,8 +327,8 @@ class TestACrashIsAnsweredInsideItsRequest:
 
 # A read served over POST, which its route marks safe, and a save its route marks safe when it is a dry run. Each meets the
 # database first in its guard's grant read, before its body is judged.
-CUT_READ = f"/api/v{API_VERSION}/action_log/view"
-CUT_SAVE = f"/api/v{API_VERSION}/spiele/{QUERY_ID}"
+CUT_READ = "/api/action_log/view"
+CUT_SAVE = f"/api/spiele/{QUERY_ID}"
 
 CUTS = [
     pytest.param("POST", CUT_READ, Code.DATABASE_FAILED, id="a read over POST, marked safe"),
@@ -340,19 +340,16 @@ CUTS = [
 
 
 @pytest.mark.parametrize(("method", "path", "code"), CUTS)
-def test_a_deadline_s_cut_is_of_unknown_outcome_only_where_the_request_could_write(method: str, path: str, code: Code):
+async def test_a_deadline_s_cut_is_of_unknown_outcome_only_where_the_request_could_write(method: str, path: str, code: Code):
     """A cut read answered unknown tells the person a view may have saved something.
 
     The frontend reads the same marks for its own lost answers. The driver's own timeout cuts the request, at a server
     that never answers.
     """
 
-    async def _answered() -> Response:
-        async with app_client(UNANSWERED_URI, app=APP) as http:
-            with pymongo.timeout(UNANSWERED_DEADLINE_S):
-                return await http.request(method, path, headers=ADMIN_AUTH)
-
-    response = asyncio.run(_answered())
+    async with app_client(UNANSWERED_URI, app=application()) as http:
+        with pymongo.timeout(UNANSWERED_DEADLINE_S):
+            response = await http.request(method, path, headers=ADMIN_AUTH)
 
     assert (response.status_code, response.json()["error_code"]) == (500, code)
 

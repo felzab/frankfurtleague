@@ -1,12 +1,13 @@
 import path from "node:path";
 
-import { serveBackend } from "@/test-support/backend.ts";
-import { signedInRequest } from "@/test-support/session.ts";
-import { filesUnder } from "@/test-support/treeWalk.ts";
 import { describe, expect, it } from "vitest";
 
-import { ROUTES } from "@/core/routes.ts";
-import { NOT_FOUND_METADATA } from "@/shared/utils/notFoundMetadata.ts";
+import { ROUTES } from "@/core/routes";
+import { NOT_FOUND_METADATA } from "@/shared/utils/notFoundMetadata";
+import { serveBackend } from "@/test-support/backend";
+import { signedInRequest } from "@/test-support/session";
+import { thrownRedirect } from "@/test-support/thrownRedirect";
+import { filesUnder } from "@/test-support/treeWalk";
 
 // No answer of its own: a malformed id leaves no read to send, so any request the page makes fails the case.
 const backend = serveBackend();
@@ -21,11 +22,11 @@ const RECORD_PAGES = filesUnder(ADMIN_DIR, (name) => name === "page.tsx", 10).fl
   return names.some((name) => name !== "saison") ? [{ file, params: Object.fromEntries(names.map((name) => [name, "nope"])) }] : [];
 });
 
-type Page = { generateMetadata: (props: unknown, parent: unknown) => Promise<unknown> };
+type Page = { generateMetadata: (props: unknown) => Promise<unknown> };
 
 const metadataOf = async ({ file, params }: (typeof RECORD_PAGES)[number]) => {
   const { generateMetadata } = (await import(/* @vite-ignore */ file)) as Page;
-  return generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve({}) }, Promise.resolve({}));
+  return generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve({}) });
 };
 
 describe("an admin page's malformed record id", () => {
@@ -37,7 +38,7 @@ describe("an admin page's malformed record id", () => {
     expect(RECORD_PAGES.length).toBeGreaterThan(0);
 
     for (const page of RECORD_PAGES) {
-      await expect(metadataOf(page), page.file).rejects.toHaveProperty("digest", expect.stringContaining(`;${ROUTES.signInLanding.path()};`));
+      expect((await thrownRedirect(metadataOf(page))).address, page.file).toBe(ROUTES.signInLanding.path());
     }
     // The guard read the signed-in person's records, which it reads for nobody signed out: the turn-away is the
     // missing grant's, not a missing session's.

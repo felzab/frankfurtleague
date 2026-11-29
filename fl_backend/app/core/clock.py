@@ -1,11 +1,13 @@
 """
 The one place the backend reads the wall clock and names the league's time zone.
 
-Ruff's `banned-api` refuses a read anywhere else. A request reads it through `get_germany_now`, which
-a test substitutes.
+Ruff's `banned-api` refuses a read anywhere else. A request reads the league's time through
+`get_germany_now`, which a test substitutes. A session's age and the action log's stamp read `now`
+directly: each is a real instant, and a session's sign-in time is stamped by another process on the
+real clock.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Final
 from zoneinfo import ZoneInfo
 
@@ -22,6 +24,10 @@ def german_day(instant: datetime) -> str:
     """The German day `instant` falls on, as every stored and served day is spelled."""
 
     return instant.astimezone(GERMANY).strftime("%Y-%m-%d")
+
+
+def days_after(*, day: str, days: int) -> str:
+    return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
 
 
 def german_instant(day: str, wall_time: str) -> datetime:

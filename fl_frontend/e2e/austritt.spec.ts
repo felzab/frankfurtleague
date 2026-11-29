@@ -1,39 +1,39 @@
 /**
- * E2E · J10, a club leaving mid-season, under each project, where no lower tier sees the opponent still to play it left
- * untold at the write. The booked referee, told by the scheduler, is `first-pass/firstPass.spec.ts`'s.
+ * E2E · a club leaving mid-season, under each project, where no lower tier sees the opponent still to play it left
+ * untold at the write. The scheduler tells the booked referee, in the first pass's journey.
  */
 import { expect } from "@playwright/test";
 
-import { typeInto } from "./support/controls";
+import { enteredDialog, typeInto } from "./support/controls";
 import { ADMINISTRATOR_STATE, test } from "./support/journey";
+import { PEOPLE, RUNNING } from "./support/madeUpLeague";
 import { filedMessages, mailedMessage } from "./support/mailSink";
 
 test.use({ storageState: ADMINISTRATOR_STATE });
 
-/** The running season of the made-up seed. */
-const SAISON = "2027";
+/** The Trainer of the one opponent holding a contact. */
+const OPPONENT = PEOPLE.austritt.opponent.address;
 
-/** The Trainer of the one opponent holding a contact (`scripts/ops/seed/seed.js`). */
-const OPPONENT = "berta.birkner@example.com";
-
-test("a club leaves the season, and its opponent is told at once", async ({ page, departing: { club, fixture } }) => {
-  await page.goto(`/admin/saisons/${SAISON}/teams`);
-  await page.getByRole("main").getByRole("link", { name: club }).click();
-  await expect(page.getByRole("banner").getByRole("heading", { level: 1, name: club })).toBeVisible();
+test("a club leaves the season, and its opponent is told at once", async ({ page, departing: { team, fixture } }) => {
+  await page.goto(`/admin/saisons/${RUNNING}/teams`);
+  await page.getByRole("main").getByRole("link", { name: team }).click();
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: team })).toBeVisible();
 
   // The dialog opens on a withdrawal from today: the reason is what it cannot know.
   const before = await filedMessages();
-  await page.getByRole("main").getByRole("button", { name: "Entfernen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Aus der Saison nehmen" });
+  await page.getByRole("main").getByRole("button", { name: "Eintragen", exact: true }).click();
+  const dialog = await enteredDialog(page, "Austritt eintragen");
   await typeInto(dialog.getByRole("textbox", { name: /^Grund/ }), "Das Team tritt nicht mehr an.");
-  await dialog.getByRole("button", { name: "Entfernen" }).click();
+  await dialog.getByRole("button", { name: "Eintragen", exact: true }).click();
   await expect(dialog).toBeHidden();
 
   // The club reads as gone, and no act on the page could bring it back.
-  await expect(page.getByRole("banner").getByText("Zurückgezogen", { exact: true })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("button", { name: "Entfernen" })).toHaveCount(0);
+  // The status chip in the title strip, beside the record's name, rather than the same word anywhere on the page.
+  const strip = page.getByRole("main").locator("header", { has: page.getByRole("heading", { level: 1 }) });
+  await expect(strip.getByText("Zurückgezogen", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: "Eintragen", exact: true })).toHaveCount(0);
 
   // The opponent's notice names the fixture still open between the two.
-  const notice = await mailedMessage(OPPONENT, `Ausgeschieden: ${club}`, before);
+  const notice = await mailedMessage(OPPONENT, `Ausgeschieden: ${team}`, before);
   expect(notice.join("\n"), "the fixture the opponent is told of").toContain(fixture);
 });
