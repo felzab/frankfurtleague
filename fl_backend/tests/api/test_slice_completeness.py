@@ -81,7 +81,7 @@ def faulted_saison(spiel: PayloadFactory) -> list[dict[str, Any]]:
     """One fixture per sweep, and only the last carries a `quelle`.
 
     The group it names is one this season does not run, so `resolve_bracket` is handed no standing
-    and reports nothing: every fault below is some sweep's own.
+    for it and reports the slot as wiring: the walk's one fault, and every other below is some sweep's own.
     """
 
     def one_spiel(nr: int, spieltag_id: str, team1: dict[str, Any] | None, team2: dict[str, Any], **overrides: Any) -> dict[str, Any]:
@@ -169,7 +169,7 @@ async def sweep(spiel: PayloadFactory) -> list[FLBracketFault]:
 
 
 class TestTheFaultSweepReportsWhatItsSweepsFound:
-    """That each sweep beside the walk is WIRED into the report.
+    """That the walk and each sweep beside it are WIRED into the report.
 
     `bracket_faults_of` feeds the Übersicht alone, so a sweep whose result never
     reaches the return value is a fault the one page built to surface it never shows.
@@ -186,6 +186,6 @@ class TestTheFaultSweepReportsWhatItsSweepsFound:
             ("double_booked", REFEREED_AN_HOUR_LATER),
             ("fielded_twice", CLASHING_FIRST),
             ("fielded_twice", CLASHING_SECOND),
-            ("gruppe_not_run", SEEDED_FROM_A_GROUP_NOT_RUN),
             ("retired_booking", AT_A_RETIRED_GROUND),
+            ("wiring", SEEDED_FROM_A_GROUP_NOT_RUN),
         ]
