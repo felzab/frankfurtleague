@@ -1632,9 +1632,14 @@ links says how and why.
      [post-installation page](https://docs.docker.com/engine/install/linux-postinstall/) says, since
      `scripts/ops/deploy.sh` calls `docker` without `sudo`. That page warns that the group grants
      root-level privileges, which the login user holds through `sudo` already.
+   - Then admit Docker's repository to the automatic security updates, which take Ubuntu's own
+     origins alone by default: `/etc/apt/apt.conf.d/51unattended-upgrades-docker` holds the one line
+     `Unattended-Upgrade::Allowed-Origins { "Docker:${distro_codename}"; };`, the origin and suite
+     Docker's `Release` file names (`Origin: Docker`, `Suite: resolute`).
 
-   The step holds once `apt-cache policy docker-ce` names `download.docker.com`, the overview's
-   check ([`overview.md`](overview.md#the-host-and-the-accounts)), and
+   The step holds once `apt-cache policy docker-ce` names `download.docker.com` and
+   `apt-config dump Unattended-Upgrade::Allowed-Origins` lists `"Docker:${distro_codename}"`, the
+   overview's checks ([`overview.md`](overview.md#the-host-and-the-accounts)), and
    `docker version --format '{{.Server.Version}}'`, `docker compose version --short` and
    `docker buildx version` each print a version, run without `sudo`.
 

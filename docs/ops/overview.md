@@ -115,8 +115,12 @@ follows is what must be true there, a check the owner makes.
 - **The server takes an SSH sign-in by key alone.**
   `sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '` prints `no` for
   both.
-- **Docker Engine updates with the system's packages**, from Docker's own repository:
-  `apt-cache policy docker-ce` names `download.docker.com`.
+- **Docker Engine updates with the system's packages**, from Docker's own repository, which a
+  drop-in admits among the origins the security updates install from:
+  - `apt-cache policy docker-ce` names `download.docker.com`.
+  - `apt-config dump Unattended-Upgrade::Allowed-Origins` lists `"Docker:${distro_codename}"`.
+  - Each such update restarts the engine, so the site is down for seconds at the hour it runs, and
+    the containers come back by their `unless-stopped` policy.
 - **Hetzner's firewall in front of the server admits SSH alone**: its rules in the Hetzner console
   name port 22 and nothing else.
 - **Atlas's access list names the server's address alone** outside a sitting against the cluster, in
