@@ -39,10 +39,9 @@ from app.api.spiele.schemas import (
     FLBracketFaultClash,
     FLBracketFaultGruppe,
     FLBracketFaultOccupant,
-    FLBracketFaultQuelle,
-    FLBracketFaultSlot,
     FLBracketFaultSpiel,
     FLBracketFaultSpieltag,
+    FLBracketFaultWiring,
     FLSpielbestaetigungParty,
     FLSpielJoinedAdmin,
     FLSpielJoinedInternal,
@@ -214,10 +213,8 @@ def fault_line(fault: FLBracketFault) -> FLOverviewFault:
     """One derived fault as its line words it: every shape of wiring the season cannot hold is one line, which no screen repairs."""
 
     if isinstance(fault, FLBracketFaultGruppe):
-        if fault.reason == "gruppe_too_small" or fault.reason == "tie_unresolved":
-            return FLOverviewFaultPlatz(reason=fault.reason, gruppe=fault.gruppe, platz=fault.platz)
-        return FLOverviewFaultWiring(reason="wiring")
-    if isinstance(fault, FLBracketFaultQuelle | FLBracketFaultSlot | FLBracketFaultSpiel):
+        return FLOverviewFaultPlatz(reason=fault.reason, gruppe=fault.gruppe, platz=fault.platz)
+    if isinstance(fault, FLBracketFaultWiring | FLBracketFaultSpiel):
         return FLOverviewFaultWiring(reason="wiring")
     if isinstance(fault, FLBracketFaultOccupant):
         return FLOverviewFaultDeparted(

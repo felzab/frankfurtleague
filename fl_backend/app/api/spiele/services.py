@@ -26,10 +26,9 @@ from app.api.spiele.schemas import (
     FLBracketFaultClash,
     FLBracketFaultGruppe,
     FLBracketFaultOccupant,
-    FLBracketFaultQuelle,
-    FLBracketFaultSlot,
     FLBracketFaultSpiel,
     FLBracketFaultSpieltag,
+    FLBracketFaultWiring,
     FLPatchSpielDataPayload,
     FLSpiel,
     FLSpielCommon,
@@ -532,12 +531,6 @@ class SlotAdvancement:
     voided_sonderereignis: FLSonderereignis | None
 
 
-def _source_spiel_nr(quelle: FLSpielQuelle | None) -> int | None:
-    """The match a slot is fed by. A `gruppe` reference answers `None`: only fixture edges cycle."""
-
-    return quelle.spiel_nr if isinstance(quelle, FLSpielQuelleSpiel) else None
-
-
 def _is_same_team(left: FLSpielTeamField | None, right: FLSpielTeamField | None) -> bool:
     """The same club, by id alone: a joined side's name and shorthand are its season row's, never part of its identity."""
 
@@ -545,36 +538,6 @@ def _is_same_team(left: FLSpielTeamField | None, right: FLSpielTeamField | None)
         return left is None and right is None
 
     return left.team_id == right.team_id
-
-
-def _spiele_depending_on_a_cycle(by_nr: Mapping[int, FLSpielCommon]) -> frozenset[int]:
-    """Every fixture depending, directly or transitively, on a cyclic chain: nothing downstream is derivable."""
-
-    IN_PROGRESS, DONE = 1, 2
-    state: dict[int, int] = {}
-    tainted: set[int] = set()
-
-    def visit(spiel_nr: int) -> bool:
-        if state.get(spiel_nr) == IN_PROGRESS:
-            return True
-        if state.get(spiel_nr) == DONE:
-            return spiel_nr in tainted
-
-        state[spiel_nr] = IN_PROGRESS
-        spiel = by_nr.get(spiel_nr)
-        sources = (_source_spiel_nr(spiel.team1_quelle), _source_spiel_nr(spiel.team2_quelle)) if spiel is not None else ()
-        depends_on_a_cycle = any(visit(source) for source in sources if source is not None)
-        state[spiel_nr] = DONE
-
-        if depends_on_a_cycle:
-            tainted.add(spiel_nr)
-        return depends_on_a_cycle
-
-    # Sorted, so the traversal and every memoised answer below it are decided by the input.
-    for spiel_nr in sorted(by_nr):
-        visit(spiel_nr)
-
-    return frozenset(tainted)
 
 
 @dataclass(frozen=True)
@@ -595,9 +558,7 @@ class _BracketWalk:
 
     by_nr: Mapping[int, FLSpielCommon]
     standings: Mapping[FLGruppenNames, DecidedStanding]
-    tainted: frozenset[int]
     opening_round_rank: int | None
-    shared_sources: frozenset[tuple[Any, ...]]
     memo: dict[int, ResolvedSides]
     faults: list[FLBracketFault]
 
@@ -614,30 +575,35 @@ def _opening_round_rank(spiele: Iterable[FLSpielCommon]) -> int | None:
     return min(ranks) if ranks else None
 
 
-def _sources_feeding_two_spiele(spiele: Iterable[FLSpielCommon]) -> frozenset[tuple[Any, ...]]:
-    """Every source whose slots span more than one fixture.
+def _is_followed(spiel: FLSpielCommon, quelle: FLSpielQuelle, walk: _BracketWalk) -> bool:
+    """Whether the walk follows this slot's reference: only wiring `find_wiring_refusal` lets a save store.
 
-    A source feeding both sides of one fixture is `same_team`'s, so widening this would report one
-    slot twice.
+    A `spiel` reference is followed only into a knockout fixture of a strictly earlier round, so the round falls along
+    every edge the walk follows: a cycle a hand write stores ends, and a dangling number raises no `KeyError` inside the
+    transaction of every result save.
     """
 
-    spiele_by_source: dict[tuple[Any, ...], set[int]] = {}
-    for spiel in spiele:
-        # A reference on a Gruppenphase fixture is followed by nobody, so counting it would freeze a
-        # knockout slot whose own wiring is right.
-        if spiel.saison_phase == "gruppenphase":
-            continue
+    # The schedule draws a group fixture's sides, so following a reference stored on one would
+    # rewrite a match that was played.
+    if spiel.saison_phase == "gruppenphase":
+        return False
 
-        for quelle in (spiel.team1_quelle, spiel.team2_quelle):
-            if quelle is not None:
-                spiele_by_source.setdefault(_quelle_key(quelle), set()).add(spiel.spiel_nr)
+    if isinstance(quelle, FLSpielQuelleGruppe):
+        # A group the season does not run is handed no standing, and only the round the bracket opens
+        # on is fed by a placing.
+        return quelle.gruppe in walk.standings and walk.opening_round_rank == PHASE_RANK[spiel.saison_phase]
 
-    return frozenset(key for key, spiel_nrs in spiele_by_source.items() if len(spiel_nrs) > 1)
+    source = walk.by_nr.get(quelle.spiel_nr)
+
+    # A group match is no bracket edge: its winner is the table's answer, and a group draw states no
+    # winner at all.
+    return source is not None and source.saison_phase != "gruppenphase" and PHASE_RANK[source.saison_phase] < PHASE_RANK[spiel.saison_phase]
 
 
 def _seed_from_gruppe(
     spiel: FLSpielCommon,
     quelle: FLSpielQuelleGruppe,
+    standing: DecidedStanding,
     walk: _BracketWalk,
 ) -> tuple[FLSpielTeamField | None, bool]:
     """The team a group placing seeds in, and whether that maintains the slot.
@@ -645,22 +611,6 @@ def _seed_from_gruppe(
     An undecided placing empties it: seeding from an earlier state of the table would hand a team
     back the moment a result stops supporting it.
     """
-
-    standing = walk.standings.get(quelle.gruppe)
-    if standing is None:
-        # Not a group with no teams, which arrives as a standing holding none: a group the season
-        # does not run is given none, and `find_gruppen_not_run` names it rather than this walk
-        # judging it on a size nothing states.
-        return None, False
-
-    # Only the round the bracket opens on is fed by a placing, so a slot below it keeps what it holds.
-    if walk.opening_round_rank is not None and walk.opening_round_rank < PHASE_RANK[spiel.saison_phase]:
-        walk.faults.append(
-            FLBracketFaultGruppe(
-                reason="seed_past_the_opening_round", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr, gruppe=quelle.gruppe, platz=quelle.platz
-            )
-        )
-        return None, False
 
     # A placing this group can never produce reads as a typo, so the slot keeps what it holds.
     if quelle.platz > standing.eligible:
@@ -687,7 +637,6 @@ def _seed_from_gruppe(
 
 def _occupant_of(
     spiel: FLSpielCommon,
-    side: FLSpielSide,
     stored: FLSpielTeamField | None,
     quelle: FLSpielQuelle | None,
     walk: _BracketWalk,
@@ -698,59 +647,14 @@ def _occupant_of(
     if quelle is None:
         return stored, False
 
-    # The schedule draws a group fixture's sides, so following a reference stored on one would
-    # rewrite a match that was played.
-    if spiel.saison_phase == "gruppenphase":
-        walk.faults.append(
-            FLBracketFaultSlot(reason="gruppenphase_spiel_wired", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr, side=side, quelle=quelle)
-        )
-        return stored, False
-
-    if isinstance(quelle, FLSpielQuelleSpiel):
-        # Neither a dangling number nor a cycle states an outcome, so neither removes a team -- and
-        # both are reported, because a slot nothing mentions is one an admin cannot discover.
-        if quelle.spiel_nr not in walk.by_nr:
-            walk.faults.append(
-                FLBracketFaultQuelle(reason="spiel_missing", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr, quelle_spiel_nr=quelle.spiel_nr)
-            )
-            return stored, False
-
-        if quelle.spiel_nr in walk.tainted:
-            walk.faults.append(
-                FLBracketFaultQuelle(reason="reference_cycle", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr, quelle_spiel_nr=quelle.spiel_nr)
-            )
-            return stored, False
-
-        source = walk.by_nr[quelle.spiel_nr]
-
-        # A group match is no bracket edge: its winner is the table's
-        # answer, and a group draw states no winner at all.
-        if source.saison_phase == "gruppenphase":
-            walk.faults.append(
-                FLBracketFaultQuelle(reason="gruppenphase_feeder", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr, quelle_spiel_nr=quelle.spiel_nr)
-            )
-            return stored, False
-
-        # Every edge points at a strictly earlier round, which is also what makes a cycle
-        # inexpressible through the write path.
-        if PHASE_RANK[source.saison_phase] >= PHASE_RANK[spiel.saison_phase]:
-            walk.faults.append(
-                FLBracketFaultQuelle(
-                    reason="feeder_not_played_first", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr, quelle_spiel_nr=quelle.spiel_nr
-                )
-            )
-            return stored, False
-
-    # After a `spiel` reference's own shape: a chain that closes is where the sharing downstream of it
-    # comes from, and reporting the sharing would leave the loop itself unnamed.
-    if _quelle_key(quelle) in walk.shared_sources:
-        walk.faults.append(
-            FLBracketFaultSlot(reason="source_feeds_another_spiel", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr, side=side, quelle=quelle)
-        )
+    # Wiring the save refuses states no outcome, so it removes no team -- and it is reported, because
+    # a slot nothing mentions is one an admin cannot discover.
+    if not _is_followed(spiel, quelle, walk):
+        walk.faults.append(FLBracketFaultWiring(reason="wiring", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr))
         return stored, False
 
     if isinstance(quelle, FLSpielQuelleGruppe):
-        return _seed_from_gruppe(spiel, quelle, walk)
+        return _seed_from_gruppe(spiel, quelle, walk.standings[quelle.gruppe], walk)
 
     return _outcome_of(quelle.spiel_nr, quelle.ausgang, walk), True
 
@@ -766,15 +670,8 @@ def _resolve_sides(spiel_nr: int, walk: _BracketWalk) -> ResolvedSides:
     an_occupant_changed = False
     a_side_is_maintained = False
 
-    # Annotated rather than inferred: a bare tuple literal widens each side's name to `str`, which
-    # `_occupant_of` then refuses.
-    seats: tuple[tuple[FLSpielSide, FLSpielTeamField | None, FLSpielQuelle | None], ...] = (
-        ("team1", spiel.team1, spiel.team1_quelle),
-        ("team2", spiel.team2, spiel.team2_quelle),
-    )
-
-    for side, stored, quelle in seats:
-        occupant, is_maintained = _occupant_of(spiel, side, stored, quelle, walk)
+    for stored, quelle in ((spiel.team1, spiel.team1_quelle), (spiel.team2, spiel.team2_quelle)):
+        occupant, is_maintained = _occupant_of(spiel, stored, quelle, walk)
         a_side_is_maintained = a_side_is_maintained or is_maintained
 
         if not is_maintained or _is_same_team(occupant, stored):
@@ -871,23 +768,20 @@ def _fault_order(fault: FLBracketFault) -> tuple[int, str, str, int]:
 
     if isinstance(fault, FLBracketFaultGruppe):
         return (fault.spiel_nr, fault.reason, fault.gruppe, fault.platz)
-    if isinstance(fault, FLBracketFaultQuelle):
-        return (fault.spiel_nr, fault.reason, "", fault.quelle_spiel_nr)
-    if isinstance(fault, FLBracketFaultSlot):
-        return (fault.spiel_nr, fault.reason, fault.side, 0)
     return (fault.spiel_nr, fault.reason, "", 0)
 
 
 def resolve_bracket(spiele: Iterable[FLSpielCommon], standings: Mapping[FLGruppenNames, DecidedStanding]) -> BracketResolution:
-    """Every fixture whose slots disagree with its wiring. Pass one season: `spiel_nr` repeats across seasons."""
+    """Every fixture whose slots disagree with its wiring. Pass one season: `spiel_nr` repeats across seasons.
+
+    Pass a standing for every group the season runs that a slot names: a group handed none reads as one it does not run.
+    """
 
     by_nr = {spiel.spiel_nr: spiel for spiel in spiele}
     walk = _BracketWalk(
         by_nr=by_nr,
         standings=standings,
-        tainted=_spiele_depending_on_a_cycle(by_nr),
         opening_round_rank=_opening_round_rank(by_nr.values()),
-        shared_sources=_sources_feeding_two_spiele(by_nr.values()),
         memo={},
         faults=[],
     )
@@ -917,27 +811,6 @@ def resolve_bracket(spiele: Iterable[FLSpielCommon], standings: Mapping[FLGruppe
     walk.faults.sort(key=_fault_order)
 
     return BracketResolution(advancements=advancements, bracket_faults=walk.faults)
-
-
-def find_gruppen_not_run(spiele: Iterable[FLSpielCommon], *, number_of_gruppen: int) -> list[FLBracketFaultGruppe]:
-    """Every bracket slot seeded from a group this season does not run.
-
-    Beside `resolve_bracket` rather than inside it: that walk is handed no standing here, so nothing
-    there tells one from a group whose table is short.
-    """
-
-    offered = offered_gruppen(number_of_gruppen)
-    faults = [
-        FLBracketFaultGruppe(reason="gruppe_not_run", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr, gruppe=quelle.gruppe, platz=quelle.platz)
-        for spiel in spiele
-        # A reference on a Gruppenphase fixture is followed by nobody, and `resolve_bracket` reports
-        # it as the fault it is; naming the group as well would fill the list twice over.
-        if spiel.saison_phase != "gruppenphase"
-        for quelle in (spiel.team1_quelle, spiel.team2_quelle)
-        if isinstance(quelle, FLSpielQuelleGruppe) and quelle.gruppe not in offered
-    ]
-
-    return sorted(faults, key=lambda fault: (fault.spiel_nr, fault.gruppe, fault.platz))
 
 
 @dataclass(frozen=True)

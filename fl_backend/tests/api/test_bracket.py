@@ -3,8 +3,8 @@ from typing import Any, get_args
 
 import pytest
 
-from app.api.spiele.schemas import FLBracketFaultQuelle, FLBracketFaultSlot, FLSpielListAdapter
-from app.api.spiele.services import find_gruppen_not_run, resolve_bracket
+from app.api.spiele.schemas import FLSpielListAdapter
+from app.api.spiele.services import resolve_bracket
 from app.api.teams.standings import DecidedStanding
 from app.shared.schemas.literals import FLGruppenNames, FLSonderereignis
 from tests.payloads import PayloadFactory, SpielFactory, gruppenplatz, sieger
@@ -276,7 +276,10 @@ class TestResolveBracket:
 
     @pytest.mark.parametrize("mistake", ["dangling", "cycle", "self_reference", "duplicate_reference", "gruppe_without_standings"])
     def test_no_mistake_shape_moves_a_season_at_rest(self, spiel_at: SpielFactory, side: SideFactory, mistake: str):
-        """Each shape injected into one resolved bracket: nothing moves, downstream included — the class the per-fixture cases cannot see."""
+        """Each shape injected into one resolved bracket: nothing moves, downstream included — the class the per-fixture cases cannot see.
+
+        A slot the walk does not follow keeps what it holds, and what comes after it is fed from that.
+        """
 
         def semi(quelle2: dict[str, Any]) -> dict[str, Any]:
             sides = {"team1": side(1, 1), "team2": side(3, 0)}
@@ -295,8 +298,8 @@ class TestResolveBracket:
                 spiele[2] = semi(sieger(99))
             case "cycle":
                 spiele += [
-                    spiel_at(40, team1=side(5), quelle1=sieger(41), saison_phase="halbfinale"),
-                    spiel_at(41, team1=side(6), quelle1=sieger(40), saison_phase="halbfinale"),
+                    spiel_at(40, team1=side(5, 2), team2=side(6, 0), quelle1=sieger(41), ergebnis="2:0", saison_phase="halbfinale"),
+                    spiel_at(41, team1=side(7), quelle1=sieger(40), saison_phase="halbfinale"),
                     spiel_at(42, team1=side(5), quelle1=sieger(40), saison_phase="finale"),
                 ]
             case "self_reference":
@@ -381,33 +384,29 @@ class TestReportingAFault:
     """Containment and reporting are separate properties, so every case pairs its fault with `resolved(...) == {}`."""
 
     def test_a_source_naming_no_match_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
+        """Followed, the number would raise a `KeyError` inside the transaction of every result save."""
+
         spiele = [
             spiel_at(25, team1=side(1, 3), team2=side(2, 1), ergebnis="3:1"),
             spiel_at(29, team1=side(1), quelle1=sieger(99)),
         ]
 
-        assert faults(spiele) == [(29, "spiel_missing")]
+        assert faults(spiele) == [(29, "wiring")]
         assert resolved(spiele) == {}
 
-        # The `isinstance` is the assertion: another variant carries the wrong fields.
-        reported = resolve_bracket(FLSpielListAdapter.validate_python(spiele), {}).bracket_faults[0]
-        assert isinstance(reported, FLBracketFaultQuelle)
-        assert reported.quelle_spiel_nr == 99
-
-    def test_every_spiel_a_cycle_reaches_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
-        """A report naming only the loop leaves the third fixture unexplained."""
+    def test_a_cycle_ends_and_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
+        """Followed, the loop would recurse until Python stopped it, inside the transaction of every result save."""
 
         spiele = [
-            spiel_at(29, quelle1=sieger(30)),
-            spiel_at(30, quelle1=sieger(29)),
-            spiel_at(31, team1=side(1), quelle1=sieger(29)),
+            spiel_at(29, team1=side(1), quelle1=sieger(30)),
+            spiel_at(30, team1=side(2), quelle1=sieger(29)),
         ]
 
-        assert faults(spiele) == [(29, "reference_cycle"), (30, "reference_cycle"), (31, "reference_cycle")]
+        assert faults(spiele) == [(29, "wiring"), (30, "wiring")]
         assert resolved(spiele) == {}
 
     def test_a_spiel_naming_itself_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
-        assert faults([spiel_at(29, team1=side(1), quelle1=sieger(29))]) == [(29, "reference_cycle")]
+        assert faults([spiel_at(29, team1=side(1), quelle1=sieger(29))]) == [(29, "wiring")]
 
     def test_two_sources_resolving_to_one_team_are_reported(self, spiel_at: SpielFactory, side: SideFactory):
         spiele = [
@@ -448,13 +447,8 @@ class TestReportingAFault:
             spiel_at(25, team1=side(3, 2), team2=side(4, 1), ergebnis="2:1"),
         ]
 
-        assert faults(spiele) == [(1, "gruppenphase_spiel_wired")]
+        assert faults(spiele) == [(1, "wiring")]
         assert resolved(spiele) == {}
-
-        # The variant carries the seat and the reference whole, which is what a toast has to name.
-        reported = resolve_bracket(FLSpielListAdapter.validate_python(spiele), {}).bracket_faults[0]
-        assert isinstance(reported, FLBracketFaultSlot)
-        assert (reported.side, reported.quelle.model_dump()) == ("team1", sieger(25))
 
     def test_a_source_in_the_group_phase_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
         """A decided group match names a winner, so this seeds a bracket slot from the table's own answer."""
@@ -464,31 +458,19 @@ class TestReportingAFault:
             spiel_at(29, team1=side(3), quelle1=sieger(1)),
         ]
 
-        assert faults(spiele) == [(29, "gruppenphase_feeder")]
+        assert faults(spiele) == [(29, "wiring")]
         assert resolved(spiele) == {}
 
     @pytest.mark.parametrize("feeder_nr", [30, 31], ids=["same-round", "later-round"])
     def test_a_source_not_played_first_is_reported(self, spiel_at: SpielFactory, side: SideFactory, feeder_nr: int):
-        """Both arms of the comparison, outside a cycle: the feeder references nothing back, so `reference_cycle` cannot cover either."""
+        """Both arms of the comparison, outside a cycle: the feeder references nothing back, so the cycle case cannot cover either."""
 
         spiele = [
             spiel_at(29, team1=side(1), quelle1=sieger(feeder_nr)),
             spiel_at(feeder_nr, team1=side(2, 3), team2=side(3, 1), ergebnis="3:1"),
         ]
 
-        assert faults(spiele) == [(29, "feeder_not_played_first")]
-        assert resolved(spiele) == {}
-
-    def test_a_source_feeding_two_spiele_is_reported_on_both(self, spiel_at: SpielFactory, side: SideFactory):
-        """One entry per slot, as `fielded_twice` keeps: which fixture the outcome belongs to is a competition decision."""
-
-        spiele = [
-            spiel_at(25, team1=side(1, 3), team2=side(2, 1), ergebnis="3:1"),
-            spiel_at(29, team1=side(5), quelle1=sieger(25)),
-            spiel_at(30, team1=side(6), quelle1=sieger(25)),
-        ]
-
-        assert faults(spiele) == [(29, "source_feeds_another_spiel"), (30, "source_feeds_another_spiel")]
+        assert faults(spiele) == [(29, "wiring")]
         assert resolved(spiele) == {}
 
     def test_a_placing_seeding_a_later_round_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
@@ -500,17 +482,16 @@ class TestReportingAFault:
         ]
         standings: Standings = {"A": DecidedStanding(eligible=2, is_complete=False, by_platz={})}
 
-        assert faults(spiele, standings) == [(31, "seed_past_the_opening_round")]
+        assert faults(spiele, standings) == [(31, "wiring")]
         assert resolved(spiele, standings) == {}
 
-    def test_a_group_the_season_does_not_run_is_reported_as_that(self, spiel_at: SpielFactory, side: SideFactory):
-        """Never as a table too short: the repair is the reference, where a short table's is the group's entrants."""
+    def test_a_group_handed_no_standing_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
+        """A group the season does not run, since the save hands a standing to every group it runs.
+
+        Never as a table too short: the repair is the reference, where a short table's is the group's entrants.
+        """
 
         spiele = [spiel_at(25, team1=side(1), quelle1=gruppenplatz("C", 1))]
-        reported = find_gruppen_not_run(FLSpielListAdapter.validate_python(spiele), number_of_gruppen=2)
 
-        assert [(fault.spiel_nr, fault.reason, fault.gruppe) for fault in reported] == [(25, "gruppe_not_run", "C")]
-
-        # The division of labour: no standing reaches the walk for such a group, so nothing there can
-        # report a size it was never given.
-        assert faults(spiele) == []
+        assert faults(spiele) == [(25, "wiring")]
+        assert resolved(spiele) == {}

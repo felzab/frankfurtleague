@@ -383,36 +383,21 @@ class _BracketFault(BaseModel):
 
 
 class FLBracketFaultGruppe(_BracketFault):
-    """One bracket slot whose `gruppe` reference names a placing no standing will hand it.
+    """One bracket slot whose `gruppe` reference names a placing its group's standing will not hand it.
 
-    `tie_unresolved` alone empties the slot: every other reason names wiring the season cannot hold,
+    `tie_unresolved` alone empties the slot: a placing the group can never produce reads as a typo,
     and a slot is never emptied over one.
     """
 
-    reason: Literal["gruppe_too_small", "gruppe_not_run", "seed_past_the_opening_round", "tie_unresolved"]
+    reason: Literal["gruppe_too_small", "tie_unresolved"]
     gruppe: FLGruppenNames
     platz: int = Field(gt=0)
 
 
-class FLBracketFaultQuelle(_BracketFault):
-    """One bracket slot whose `spiel` reference names a match that cannot feed it.
+class FLBracketFaultWiring(_BracketFault):
+    """One slot holding a reference the save refuses, which only a hand write stores; the slot is left as it stands."""
 
-    Each leaves the slot as it stands, and a cycle is reported on every fixture it reaches.
-    """
-
-    reason: Literal["spiel_missing", "reference_cycle", "gruppenphase_feeder", "feeder_not_played_first"]
-    quelle_spiel_nr: CustomSpielNr
-
-
-class FLBracketFaultSlot(_BracketFault):
-    """One slot carrying a reference it must not carry, whatever that reference names."""
-
-    # The reference travels whole rather than decomposed: it groups the entries of a shared source, and
-    # a toast arrives with no fixture to read it off.
-
-    reason: Literal["gruppenphase_spiel_wired", "source_feeds_another_spiel"]
-    side: FLSpielSide
-    quelle: FLSpielQuelle
+    reason: Literal["wiring"]
 
 
 class FLBracketFaultSpiel(_BracketFault):
@@ -491,12 +476,11 @@ class FLBracketFaultClash(_BracketFault):
     other_time: CustomTimeString
 
 
-# Discriminated, not flattened: a flat model expresses a cycle carrying a `platz`.
+# Discriminated, not flattened: a flat model expresses a wiring fault carrying a `platz`.
 type FLBracketFault = Annotated[
     FLBracketFaultGruppe
-    | FLBracketFaultQuelle
+    | FLBracketFaultWiring
     | FLBracketFaultSpiel
-    | FLBracketFaultSlot
     | FLBracketFaultOccupant
     | FLBracketFaultSpieltag
     | FLBracketFaultBooking
