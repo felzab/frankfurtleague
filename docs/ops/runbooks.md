@@ -1544,6 +1544,9 @@ repository's settings, the two packages' and his own account's, after any change
   refused or reported.
 - **The same page: private vulnerability reporting on**, since `SECURITY.md` sends a reporter to the
   form it opens.
+- **The same page: code scanning's default setup on**, chosen as "Default" beside "CodeQL analysis",
+  since no workflow file here configures one: it analyses each push to `main` and each pull request
+  into it.
 - **Actions, General: "Require approval for all external contributors"**, so a stranger's pull
   request runs no workflow unread.
 - **Actions, General, Workflow permissions: the read-only token, and "Allow GitHub Actions to create
