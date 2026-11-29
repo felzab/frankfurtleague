@@ -345,7 +345,9 @@ by what the request asks for (`nginx/shared/http.conf :: $edge_refusal_target`):
 sentence. Next hands a server action's caller a failed answer's body as the error only under exactly
 that type, and the frontend reads the sentence as a press that wrote nothing
 (`fl_frontend/src/kit/edgeRefusal.ts`); a `charset` would make every refused press read as an
-unclear save.
+unclear save. Cloudflare's tunnel hands both answers on unchanged, as a spent link-page zone showed
+on 2026-11-29: the sentence under exactly `Content-Type: text/plain`, and the page under
+`text/html; charset=utf-8`, each with the edge's own status and body.
 
 **Every upstream failure nginx raises itself leaves as a `503` with the edge's outage page**
 (`error_page 502 504 =503 @edge_outage_page`, inline beside the 429 page): a connection refused or
@@ -782,6 +784,9 @@ deliberately off.
   module map with no reference to that address, so no path a rule matches singles one out. The edge
   meters an action wherever it lands (§1.3), a status code being an answer the caller can read. An
   `/api/*` route answers a `fetch()` or the mail provider, neither of which can pass a challenge.
+- **Early Hints is on.** Cloudflare answers a page load with a `103` carrying the `Link` preloads
+  the page's last answer sent, which Next writes for the self-hosted fonts and the stylesheet, so
+  the browser fetches them while the page renders.
 - **Email Address Obfuscation is off.** It rewrites every address in a page's HTML behind a decoding
   script Cloudflare injects, so a reader without JavaScript sees `[email protected]` where the
   league's address stands.
@@ -908,8 +913,6 @@ Each gap is open, waiting on work, or accepted, with its reason.
 - **Nothing announces that a season rollover is due.** Accepted: nothing in the running application
   watches the season clock. The trigger to revisit is a rollover actually missed, which serves last
   season silently.
-- **Cloudflare may rewrite the edge's own 429.** Open: whether the tunnel passes the sentence, the
-  page and their `Content-Type` unchanged shows only in production, on a refusal (§1.3).
 - **CI's Python can be another patch release than the image's.** Accepted: uv takes every CI job's
   interpreter from the series `fl_backend/.python-version` names, while the image holds the release
   its tag names until Dependabot moves it.
