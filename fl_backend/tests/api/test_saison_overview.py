@@ -22,8 +22,8 @@ from app.api.spiele.schemas import (
     FLBracketFaultClash,
     FLBracketFaultGruppe,
     FLBracketFaultOccupant,
-    FLBracketFaultQuelle,
     FLBracketFaultSpiel,
+    FLBracketFaultWiring,
     FLSpielJoinedInternal,
 )
 from app.core.collections import Collection
@@ -351,8 +351,7 @@ AT = {"spiel_id": ObjectId(OID.format(0x600)), "spiel_nr": 1}
             {"reason": "tie_unresolved", "gruppe": "A", "platz": 2},
             id="a tie",
         ),
-        pytest.param(FLBracketFaultGruppe(reason="gruppe_not_run", gruppe="B", platz=1, **AT), {"reason": "wiring"}, id="a group not run"),
-        pytest.param(FLBracketFaultQuelle(reason="reference_cycle", quelle_spiel_nr=3, **AT), {"reason": "wiring"}, id="a cycle"),
+        pytest.param(FLBracketFaultWiring(reason="wiring", **AT), {"reason": "wiring"}, id="wiring the save refuses"),
         pytest.param(FLBracketFaultSpiel(reason="same_team", **AT), {"reason": "wiring"}, id="one club on both sides"),
         pytest.param(
             FLBracketFaultOccupant(

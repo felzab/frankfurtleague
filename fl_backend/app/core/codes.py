@@ -159,7 +159,7 @@ class Code(StrEnum):
     # 403 and not 409, `grant_only_owner`'s precedent: the refusal is about who asks. An administrator's
     # own records go through their account page, or through an owner (`admin_address`).
     OWN_ADDRESS = auto()
-    # Refused rather than warned of: with no owner nobody may name one again, and only a database paste
+    # Refused rather than warned of: with no owner nobody may name one again, and only a hand write
     # could hand the administration on.
     OWNER_ERASURE = auto()
     # 403 for who asks, as `own_address`: without it an administrator ends another's grant, which a revoke

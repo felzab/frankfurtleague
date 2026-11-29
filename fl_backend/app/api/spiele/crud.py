@@ -53,7 +53,6 @@ from app.api.spiele.services import (
     find_double_entries,
     find_eligibility_refusal,
     find_ergebnis_before_start_refusal,
-    find_gruppen_not_run,
     find_referee_to_anchor,
     find_result_removal_refusal,
     find_retired_bookings,
@@ -113,8 +112,8 @@ async def _resolve_one_saison(
         quelle.gruppe for spiel in spiele for quelle in (spiel.team1_quelle, spiel.team2_quelle) if isinstance(quelle, FLSpielQuelleGruppe)
     }
 
-    # The groups the season runs alone: a standing built for any other would have the walk report a
-    # reference to it as a table too short, where `find_gruppen_not_run` names the group.
+    # The groups the season runs alone: the walk reads a reference to a group handed no standing as
+    # wiring the save refuses, where a standing built for one would have it report a table too short.
     gruppen_to_decide = referenced_gruppen & set(offered_gruppen(rules.number_of_gruppen))
 
     standings: Mapping[FLGruppenNames, DecidedStanding] = {}
@@ -146,12 +145,7 @@ async def _resolve_one_saison(
             gruppen=gruppen_to_decide,
         )
 
-    resolution = resolve_bracket(spiele, standings)
-
-    return BracketResolution(
-        advancements=resolution.advancements,
-        bracket_faults=[*resolution.bracket_faults, *find_gruppen_not_run(spiele, number_of_gruppen=rules.number_of_gruppen)],
-    )
+    return resolve_bracket(spiele, standings)
 
 
 async def bracket_faults_of(

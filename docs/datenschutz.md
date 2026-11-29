@@ -8,8 +8,8 @@ commit that changes what it describes. The published notice at `/datenschutz` is
 
 Nothing here is a legal conclusion. A ruling marked **Datenschutzexperte consulted** was taken after
 consulting one; every other is open to a qualified reviewer's correction. The questions put to one
-stand in [section 11](#11-open-and-owed-a-decision). Other documents link sections 1, 2, 5, 6, 7 and
-11 by heading, and code comments cite sections 4 and 6 by number, so each keeps both.
+are linked from [section 11](#11-open-and-owed-a-decision). Other documents link sections 1, 2, 5,
+6, 7 and 11 by heading, and code comments cite sections 4 and 6 by number, so each keeps both.
 
 | Section                                                                                              | Answers                                                    |
 | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -100,11 +100,11 @@ stand in [section 11](#11-open-and-owed-a-decision). Other documents link sectio
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
   is the procedure. One migration, run with the deploy that first serves the current wordings,
   re-points every label stored before it to its consent's current wording. A record stamped before
-  that deploy therefore names words its person may not have been shown, which is
-  [section 11](#11-open-and-owed-a-decision)'s first question. A label stamped since names the words
-  its person saw.
+  that deploy therefore names words its person may not have been shown, which is a question put to a
+  Datenschutzexperte ([section 11](#11-open-and-owed-a-decision)). A label stamped since names the
+  words its person saw.
 - **Some refusals are taken by the code alone**, each before anything is written. Whether any meets
-  Art. 22 is [section 11](#11-open-and-owed-a-decision)'s question. They are:
+  Art. 22 is put to a Datenschutzexperte ([section 11](#11-open-and-owed-a-decision)). They are:
   - a birthdate outside a role's span;
   - an address the ban list holds, on a sign-in by any route, refused as its session would be
     created (`fl_frontend/src/core/auth/minting.ts :: refuseUnadmitted`);
@@ -716,109 +716,9 @@ state needs a clock. What a deletion cannot reach is section 5's list.
 
 ## 11. Open, and owed a decision
 
-Each question goes to a Datenschutzexperte. No question holds back a deploy: the site serves what
-each concerns while it is open. Until an answer, the notice and the procedures in
-[`ops/runbooks.md`](ops/runbooks.md) stand as they are.
-
-1. **Re-pointing every stored consent's label to the current wording** (ruled 2026-11-04): whether a
-   record then still proves, under Art. 7(1), a consent its person gave under words they were not
-   shown, and what is owed instead if it does not.
-2. **A card beside a named pupil of 16 or 17**: whether a booking's colour and minute may stand on
-   the public match page beside the name a pupil's consent publishes (section 4).
-3. **What carries a pupil's own consent from 16**: Art. 8(1) or the pupil's own Einsichtsfähigkeit,
-   or a guardian's beside it. The EDPB's consent guidelines (05/2020, paragraph 127) read Art. 8 for
-   a service offered directly to a child. Hesse's template for schools asks a parent's signature too
-   (both read 2026-09-22).
-4. **Whether the name's scope may be preselected**, and **whether one media switch over photographs,
-   videos and interviews, on two sites, is specific enough**. And whether the case law on revoking a
-   consent to one's image under the KUG changes the notice's promise that a withdrawal takes what is
-   published down from this site and the league's Instagram account.
-5. **A withdrawal from a page loaded before a wording changed is refused**, as a grant on Konto's
-   „Deine Einträge“ and a confirmation through a mailed link are, with the line that the page is out
-   of date, until the page is loaded again: whether that keeps Art. 7(3)'s "as easy to withdraw as
-   to give".
-6. **One act per choice as the proof**: whether the latest act and the grant a withdrawal ended
-   prove a consent. The log holds no act from before 2026-10-28 08:25 (Europe/Berlin), and a contact
-   seat's early WhatsApp grant carries evidence a hand paste copied from its confirmation's log row.
-7. **Art. 22**: whether any refusal of section 2 the code takes alone, Cloudflare's bot check among
-   them, meets Art. 22(1). If one does, which exception of Art. 22(2) it rests on, contract being
-   refused as a basis. The Working Party's WP251 rev.01 reaches access to education and does not say
-   whether a school league's place is it (read 2026-09-22). The notice says no automated decision is
-   taken.
-8. **The refusals the notice does not name**: an address that is not plain ASCII, and the code
-   sign-in's limits. Whether each is a limit of the service, named beside the full squad or not at
-   all, and whether a refusal the person is not told of can be offered a review.
-9. **The 18 for the two seats that commit a school**: whether that is contractual capacity at all.
-10. **The ban's surviving row**: the basis for keeping a plain address and a free-text reason past
-    the barred person's erasure. And whether up to about six years is proportionate for a pupil of
-    16 or 17, with no review on request.
-11. **14 days for an unconfirmed registration**
-    (`fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`): whether it is
-    proportionate.
-12. **The referees entered before the confirmation link**, whose names stood on fixtures until their
-    rows were deleted whole and who were never informed under Art. 14: whether Art. 14(5)(b) carries
-    it, with the notice as its measure.
-13. **A delivery state with no bound**, on an invite entry and on a declined seat's link entry:
-    whether it may stand, and whether a delivery record the provider can join to an address is still
-    that person's data.
-14. **A nameless slot**, with no name, number or record id (section 2): whether it is personal data,
-    and so needs a basis of its own, and whether section 2's weighing carries it for pupils of 16
-    and 17.
-15. **The notice's statements**:
-    - one legitimate interest for every processing, against Art. 13(1)(d);
-    - „als Chronik der Liga“ as a criterion under Art. 13(2)(a);
-    - Art. 13(2)(e)'s line on what is required, stated for the application alone;
-    - the transfer sentence covering Cloudflare, Resend and Google together;
-    - whether the sentence on the data protection officer can go (Art. 13(1)(b));
-    - the supervisory authority's postal address, Postfach 3163, 65021 Wiesbaden, read on its own
-      site 2026-11-04.
-16. **What the site stores in the browser, and Turnstile**: whether each is strictly necessary under
-    § 25(2) Nr. 2 TDDDG, and whether Cloudflare's own use of Turnstile's signals needs more than the
-    notice naming it. The notice's sentence that both are permitted without consent is a legal
-    conclusion that stands as written until the answer.
-17. **Cloudflare's own record of each request**, bounded by Cloudflare's plan rather than any
-    setting here, and the server journal's age limit, a setting on the server that each deploy
-    checks, refusing to start where it differs from
-    [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit).
-18. **Instagram**: whether the league shares control of anything Meta records about the account's
-    audience (C-210/16 held a Facebook page's operator a joint controller for its statistics), and
-    what publishing there counts as under Chapter V.
-19. **The board's full names in the Impressum**:
-    - whether § 18(1) MStV carries all four, whether § 5 DDG or § 18(2) MStV reaches this site at
-      all, and whether „e. V.“ in the name states the legal form;
-    - whether e-mail alone meets the duty of a rapid, direct means of contact (C-298/07), or a
-      telephone number or a form must stand beside it;
-    - whether the interviews the media consent foresees are journalistic-editorial content needing a
-      responsible person under § 18(2) MStV;
-    - which basis the notice and the page's description should cite, each citing § 5 DDG where this
-      record cites § 18(1) MStV first (`fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`'s
-      `description.legalNotice`, the page's description).
-20. **The objection line's place**: whether a footer of 12 px under the Impressum and privacy links
-    in each first-contact mail, and not on the confirmation page, is „presented clearly and
-    separately from any other information“ under Art. 21(4).
-21. **A Widerspruch and naming the person again**: after one, an administrator can seat the same
-    person or enter them as a referee again, and a new application can name them, which mails them
-    again. Nothing checks it, and only a record id stays in a line. Whether a Widerspruch must
-    prevent that, and whether a mark may be kept to do so.
-22. **An adult contact person's birthdate**: whether the one age check carries storing the date
-    until the end of the following season, or a note of the check is enough (Art. 5(1)(c), (e)).
-23. **The source under Art. 14(2)(f)**: the form stores nobody as having sent it, the page saying
-    „Du bist in der Bewerbung für die Saison {Saison} als {Sitze} genannt“ and naming no school, and
-    the notice „von der Person, die die Bewerbung einreicht“. Whether that is enough, recital 61's
-    general information being for various sources.
-24. **A Trainer of 16 or 17**: a contact person may be 16, can give the WhatsApp consent and decides
-    admissions to a squad, seeing other minors' names to do so. Whether the answers on pupils and on
-    the two 18 seats carry that too.
-25. **The Ansprechperson and the seat holders as recipients**: whether the mails naming the other
-    seats make the Ansprechperson a recipient under Art. 4(9), as section 3 and the notice treat
-    them. The same holds for every seat holder of a season row, whom section 3 and the notice name
-    as a recipient of the other seat holders' names, of the seats each holds and of whether each
-    confirmed. And if they are: an administrator can seat a person directly on a season row, and the
-    row's confirmed seat holders then read that person's name before the person has received any
-    mail, while the confirmation mail waits in the Postausgang or after its delivery failed. Whether
-    Art. 14(3)(c) owes the information before that first disclosure, or the name is held back until
-    the seat is confirmed.
-26. **A seat past the bound and Art. 14**: such a person is stored untold, the first mail being
-    where the notice stands. That lasts at most the application's 14 days and one, or a
-    registration's deadline, unless an administrator sends the link. Whether that is the reasonable
-    period of Art. 14(3)(a), its month being the outer limit.
+The questions put to a Datenschutzexperte are
+[issue 240](https://github.com/felzab/frankfurtleague/issues/240), one brief in German that states
+what the site does and asks each question beside it. No question holds back a deploy: the site
+serves what each concerns while it is open. Until an answer, the notice and the procedures in
+[`ops/runbooks.md`](ops/runbooks.md) stand as they are, and each answer lands in the commit that
+changes what it rules.

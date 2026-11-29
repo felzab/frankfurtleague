@@ -163,7 +163,8 @@ def played_up_to_the_finale(shape: Shape) -> tuple[tuple[FLSpiel, ...], dict[int
     """The drawn season with every knockout round before the Finale won 1:0 by `team1`, and each such match's `(loser, winner)`.
 
     Each side is the club its source names, so the walk keeps every stored result. The opening round's
-    clubs are any entered ones: no standing is handed in, which leaves a group-fed slot as it stands.
+    clubs are any entered ones, its group references cleared as an administrator's override does: no
+    standing is handed in, and the walk reports a placing with none as wiring.
     """
 
     groups, teams, _ = shape
@@ -192,6 +193,7 @@ def played_up_to_the_finale(shape: Shape) -> tuple[tuple[FLSpiel, ...], dict[int
                 "team1": {"team_id": one.team_id, "tore": 1},
                 "team2": {"team_id": other.team_id, "tore": 0},
                 "ergebnis": "1:0",
+                **{key: None for key in ("team1_quelle", "team2_quelle") if raw[key]["type"] == "gruppe"},
             }
         )
 
