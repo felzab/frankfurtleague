@@ -7,7 +7,7 @@ afterEach(() => {
 });
 
 describe("„Wer“", () => {
-  /* The option's id stands in the page's URL, which the edge's log, the next page's referer and Cloudflare's log keep. */
+  /* The option's id stands in the page's URL, which the edge's log and Cloudflare's log keep. */
   it("names an actor in the URL by nothing of the address, and reads it back", () => {
     const held = ["pia@example.org", "system"];
     const ids = byOptions(held).map(({ id }) => id);

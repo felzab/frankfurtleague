@@ -203,14 +203,6 @@ def joined(*networks: str) -> dict[str, Any]:
     return {"networks": dict.fromkeys(networks)}
 
 
-def env_file(*paths: str) -> dict[str, Any]:
-    """A service's environment as Compose resolves it from the gate's stand-ins for `paths`.
-
-    Each stand-in's own name is suffixed by its position here; the checker reads only the values.
-    """
-    return {"environment": {f"{checker.STAND_IN_READ}{position}": path for position, path in enumerate(paths, start=1)}}
-
-
 def rendered_stack(project: Path, conf_dir: str, **extra: dict[str, Any]) -> dict[str, Any]:
     """A stack as the gate renders it beside `project`, its edge mounting `conf_dir` and `nginx/shared` there.
 
@@ -222,8 +214,8 @@ def rendered_stack(project: Path, conf_dir: str, **extra: dict[str, Any]) -> dic
         {"type": "bind", "source": str(project / "nginx/shared"), "target": "/etc/nginx/shared"},
     ]
     nginx = {"volumes": edge_volumes, **joined(EDGE, APP)}
-    frontend = {"environment": env_file("fl_frontend/.env")["environment"] | {"APP_ENV": stack_name}} | joined(APP)
-    backend = env_file("fl_backend/.env") | joined(APP)
+    frontend = {"environment": {"APP_ENV": stack_name}} | joined(APP)
+    backend = {"environment": {}} | joined(APP)
     # The local stack's database, which its logins name.
     database = {"mongo": joined(APP)} if stack_name == "local" else {}
     stack = {"nginx": nginx, "frontend": frontend, "backend": backend, **database, **extra}
@@ -370,7 +362,7 @@ def test_an_edge_configuration_the_parser_cannot_read_exits_two():
 
 @pytest.mark.parametrize("stack", ["production", "local"])
 def test_a_frontend_under_another_deployment_name_or_none_fails(stack: str):
-    """Compose ranks `environment` above the package's file, so the name the compose file writes is the one that boots."""
+    """The name decides what the boot demands and whom the server mails, and no other name refuses anything."""
     project = new_root("fl-compose-deployment-")
     rendered = rendered_stack(project, "nginx/local" if stack == "local" else "nginx/prod")
 
@@ -379,39 +371,6 @@ def test_a_frontend_under_another_deployment_name_or_none_fails(stack: str):
         environment = rendered["services"]["frontend"]["environment"] | {"APP_ENV": said}
         changed = model(**rendered["services"] | {"frontend": {"environment": {k: v for k, v in environment.items() if v is not None}}})
         assert len(checker.deployment_name(changed, "s", stack)) == 1, said
-
-
-# --- the environment files each application service reads ---------------------------------------------
-
-
-@pytest.mark.parametrize("second", [".env"], ids=["the-checkout-s"])
-def test_a_second_file_beside_the_package_s_fails(second: str):
-    """A name the second file hands the container is one nobody reading the package's own file sees."""
-    rendered = model(frontend=env_file("fl_frontend/.env", second), backend=env_file("fl_backend/.env"))
-
-    found = checker.env_files(rendered, "p")
-
-    assert len(found) == 1 and "p: frontend reads the environment files" in found[0].detail, found
-
-
-def test_another_package_s_file_in_place_of_its_own_fails():
-    rendered = model(frontend=env_file("fl_backend/.env"), backend=env_file("fl_backend/.env"))
-
-    assert len(checker.env_files(rendered, "p")) == 1
-
-
-def test_a_model_whose_environment_compose_left_unresolved_fails():
-    """A render keeping `env_file` and resolving nothing, as later releases do under `--no-env-resolution`, is no evidence either way."""
-    kept = {"env_file": [{"path": "/render/fl_backend/.env", "required": True}, {"path": "/render/.env", "required": True}]}
-    rendered = model(frontend=kept, backend=kept)
-
-    assert len(checker.env_files(rendered, "p")) == 2
-
-
-def test_an_environment_that_is_no_mapping_refuses():
-    """Compose renders `environment` as a mapping; a list is a model written some other way, whose names this cannot read."""
-    with pytest.raises(checker.NotRendered, match="not its rendered model"):
-        checker.env_files(model(frontend={"environment": [f"{checker.STAND_IN_READ}1=fl_frontend/.env"]}, backend={}), "p")
 
 
 @pytest.mark.parametrize("networks", [{"frankfurtleague-net": None}, {}], ids=["unpinned", "no-network"])
@@ -663,6 +622,12 @@ def test_a_moved_name_in_an_environment_fails_in_any_case(variable: str):
     assert len(found) == 1 and f"p: backend is handed {variable}" in found[0].detail, found
 
 
+def test_an_environment_that_is_no_mapping_refuses():
+    """Compose renders `environment` as a mapping; a list's entries are no names, so judged they would pass a credential."""
+    with pytest.raises(checker.NotRendered, match="not its rendered model"):
+        checker.moved_names(model(backend={"environment": ["MONGODB_URI=x"]}), "p")
+
+
 def _bound(source: Path, target: str = "/mnt/x") -> dict[str, Any]:
     return {"volumes": [{"type": "bind", "source": str(source), "target": target}]}
 
@@ -716,18 +681,6 @@ def _staged_and_rendered() -> tuple[Path, list[str]]:
     done = run_shell(BASH, write_shell(root / "parent.sh", body), env=environment)
     assert done.returncode == 0, done.stdout + done.stderr
     return staged, (root / "argv.txt").read_text(encoding="utf-8").splitlines()
-
-
-def test_each_stand_in_names_itself_in_the_names_the_checker_reads():
-    """`env_files` judges a service by what its stand-ins resolved to, so a stand-in the checker cannot read judges nothing."""
-    staged, _ = _staged_and_rendered()
-
-    for number, env_file in enumerate(("fl_backend/.env", "fl_frontend/.env"), start=1):
-        text = (staged / env_file).read_bytes().decode()
-        assert text == f"{checker.STAND_IN_READ}{number}={env_file}\n", env_file
-    assert (staged / "docker-compose.yml").read_bytes() == (checker.REPO_ROOT / "docker-compose.yml").read_bytes()
-    for compose_file in ("docker-compose.yml", "docker-compose.local.yml", "docker-compose.e2e.yml"):
-        assert (staged / compose_file).read_bytes() == (checker.REPO_ROOT / compose_file).read_bytes(), compose_file
 
 
 def test_each_local_model_is_its_merge_and_no_render_skips_the_environment():

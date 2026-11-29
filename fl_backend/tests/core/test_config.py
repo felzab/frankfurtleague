@@ -40,7 +40,7 @@ KEYS = Withheld(
 # once, before any network is asked.
 NO_SERVER_URI = "mongodb://"
 
-# What a boot's environment carries beside its secrets: a container's, as Compose hands it the dotenv file's names.
+# What a boot's environment carries beside its secrets: a container's, as Compose hands it the compose file's settings.
 VARIABLES = {"DB_BASE_NAME": "fl_boot_test"}
 
 # The variable each file's credential is read from where the environment carries it: the name the settings look the
@@ -79,10 +79,6 @@ SHARED = {
 UNKNOWN_HOST = "made-up-host-7.invalid"
 UNKNOWN_HOST_URI = Withheld({MONGODB_URI_FILE: f"mongodb+srv://{UNKNOWN_HOST}"})
 
-# A pasted key's line keeping the dotenv shape, which makes its text the name the settings refuse as undeclared. Lower
-# case, as the settings report the name, so a refusal naming it is a leak this finds.
-PASTED = Withheld({"name": "made-up-pasted-key-7"})
-
 # A key file holding a byte UTF-8 cannot decode at its end: a decode error's text quotes what it failed on.
 UNDECODABLE = Withheld({"internal_api_key_base": a_key("Made-Up-Undecodable-7", INTERNAL_API_KEY_LENGTH - 1)})
 
@@ -94,7 +90,6 @@ BOOTS = {
     "misspelled": (Withheld({MONGODB_URI_FILE: NO_SERVER_URI, **KEYS}), {"DB_BASE_NAMES": VARIABLES["DB_BASE_NAME"]}),
     "unknown_host": (Withheld({**UNKNOWN_HOST_URI, **KEYS}), VARIABLES),
     **{pair: (Withheld({MONGODB_URI_FILE: NO_SERVER_URI, **keys}), VARIABLES) for pair, keys in SHARED.items()},
-    "undeclared": (Withheld({MONGODB_URI_FILE: NO_SERVER_URI, **KEYS}), VARIABLES),
     "undecodable": (
         Withheld({MONGODB_URI_FILE: NO_SERVER_URI, **KEYS, "internal_api_key_base": f"{UNDECODABLE['internal_api_key_base']}\udcff"}),
         VARIABLES,
@@ -112,8 +107,6 @@ async def boots(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Boot]:
     """Every case's boot at once, each from a folder of its own, so the file waits about as long as its slowest boot."""
 
     folders = {name: tmp_path_factory.mktemp(name) for name in BOOTS}
-    # The package's dotenv file, which the settings read from the folder a boot starts in.
-    (folders["undeclared"] / ".env").write_bytes(f"{PASTED['name']}=1\n".encode())
     (folders["directory"] / SECRETS_FOLDER / "internal_api_key_base").mkdir(parents=True)
 
     return await booted({name: (folders[name], files, variables) for name, (files, variables) in BOOTS.items()})
@@ -128,15 +121,6 @@ class TestARefusal:
         assert (boot.code, boot.events) == (BOOT_REFUSED, ["system.config_refused"])
         assert names(boot.record("system.config_refused")["refusal"], "Invalid secret files") == set(SECRET_FILES)
         assert boot.leaked(REFUSED) == []
-
-    def test_counts_an_undeclared_name_and_never_names_it(self, boots: dict[str, Boot]):
-        """The settings refuse an undeclared name by naming it, and a pasted key keeping the dotenv shape is that name."""
-
-        boot = boots["undeclared"]
-
-        assert (boot.code, boot.events) == (BOOT_REFUSED, ["system.config_refused"])
-        assert boot.record("system.config_refused")["refusal"] == "Undeclared environment variables: 1"
-        assert boot.leaked(PASTED) == []
 
     def test_names_an_undecodable_file_by_its_failure_alone(self, boots: dict[str, Boot]):
         """The settings' wrapper and the decode error under it each quote what they failed on, so neither text is logged."""
@@ -204,7 +188,7 @@ class TestTwoKeysHoldingOneValue:
 
 class TestAMisspelledVariable:
     def test_fails_the_boot(self, boots: dict[str, Boot]):
-        """Compose hands the container its dotenv file's names as variables, and the settings read declared names alone.
+        """Compose hands the container its settings as variables, and the settings read declared names alone.
 
         So a misspelling refuses the boot only where the name it misses has no default; one with a default boots on it.
         """

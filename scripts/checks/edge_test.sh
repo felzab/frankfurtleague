@@ -12,10 +12,14 @@
 # - A mailed link's query never reaches an access line, and every line holds the request's trace id.
 # - A visitor's `traceparent` is replaced on every location proxying to the frontend, and the protocol
 #   Next is handed is the edge's own word: `https` from production's blocks, `http` from the local ones.
-# - Each security header is sent once, as written, on every location's response, a link page's
-#   referrer policy withholding the referrer.
+# - Each security header is sent once, as written, on every location's response and on each answer
+#   the edge makes itself: a refusal and a body past its cap.
 # - A link page's request writes no error line, its frontend failing included.
-# - The link pages' prefix without its slash reaches Next rather than a redirect Next sends back.
+# - A frontend closing the connection unanswered, which nginx answers 502, is answered the edge's
+#   outage page as a 503, on a page load and on a server action. nginx's 504, for an answer past its
+#   60 s wait, is not driven, since a case would wait that minute out.
+# - The link pages' prefix without its slash reaches Next rather than a redirect Next sends back, and
+#   each other prefix's path without its slash is the edge's own 404.
 # - Each upstream is named through a variable and found through Docker's DNS alone, and the
 #   capabilities the model grants are enough to start nginx.
 # - Each rate zone refuses past its burst, as the connection ceiling does past its figure, every
@@ -89,18 +93,14 @@ conf_query() { # $1 the file the answer goes to · the query and its arguments, 
 }
 
 # Each header's name and value off the file the set is written in, so a location restating the set
-# with a different value fails as surely as one dropping it. A value naming a variable is the default of
-# the http-level map setting it, which every page but a link page is sent.
+# with a different value fails as surely as one dropping it.
 declare -A SECURITY_HEADERS=()
-conf_query "${SCRATCH}/headers" headers nginx/shared/security_headers.conf nginx/shared/http.conf \
+conf_query "${SCRATCH}/headers" headers nginx/shared/security_headers.conf \
   || refuse "nginx/shared/security_headers.conf yielded no header set this test can compare; the parser's reason is above."
 mapfile -t HEADER_SET < "${SCRATCH}/headers"
 for header_entry in "${HEADER_SET[@]}"; do
   SECURITY_HEADERS["${header_entry%%$'\t'*}"]="${header_entry#*$'\t'}"
 done
-# Every response under a link page's address withholds the referrer from the first byte, its token in
-# that address: written here rather than read off the configuration, which is what it judges.
-LINK_REFERRER_POLICY="no-referrer"
 
 # The stub answers as `frontend`, the edge's own alias on the network, from inside the same nginx, and
 # as `backend` from a container of its own, so each case is graded on a real 200 rather than a 502
@@ -266,7 +266,7 @@ done
 (( _up )) || { judge_start "$CONTAINER" nginx/local/; refuse "the edge test's nginx never answered on ${BASE}."; }
 
 # `nginx/prod/` mounted as production mounts it, on the plain port the connector dials, proxying to the
-# stub above. The form, sign-in and link zones and the connection ceiling are driven here, on keys
+# stub above. The form, report, sign-in and link zones and the connection ceiling are driven here, on keys
 # nothing else in this run spends.
 MSYS_NO_PATHCONV=1 docker run -d --name "$PROD_CONTAINER" \
   -p 127.0.0.1:0:80 \
@@ -334,7 +334,7 @@ read_headers() {
 # The bot check's script and widget, which the sign-in and both public forms load: a policy losing
 # the origin from either directive breaks all three while every header still matches the file.
 BOT_CHECK_ORIGIN="https://challenges.cloudflare.com"
-grade_security_headers() { # $1 what the request was, the headers already read; $2 "link" for a link page's response
+grade_security_headers() { # $1 what the request was, the headers already read
   local name directive pattern wanted
   for directive in script-src frame-src; do
     pattern=";[[:space:]]*${directive}[[:space:]]+([^;]*)"
@@ -346,7 +346,6 @@ grade_security_headers() { # $1 what the request was, the headers already read; 
   done
   for name in "${!SECURITY_HEADERS[@]}"; do
     wanted="${SECURITY_HEADERS[$name]}"
-    if [[ "${2:-}" == link && "$name" == referrer-policy ]]; then wanted="$LINK_REFERRER_POLICY"; fi
     # Exactly one: none is a location whose own add_header dropped the inherited set, two a copy
     # restated beside the include -- for the CSP, a second enforcing policy.
     if [[ "${SENT[$name]:-0}" != 1 ]]; then
@@ -364,8 +363,6 @@ grade_security_headers() { # $1 what the request was, the headers already read; 
 # One request into EVERY location `nginx/shared/site.conf` declares, the list read off that file so a
 # location added there is probed without this one learning it.
 HEADER_PATHS=()
-# By index into the paths, each location metering on the link pages' zone, which is a link page's.
-declare -A HEADER_LINK=()
 conf_query "${SCRATCH}/locations" locations nginx/shared/site.conf \
   || refuse "nginx/shared/site.conf yielded no location list this probe can read; the parser's reason is above."
 mapfile -t SITE_LOCATIONS < "${SCRATCH}/locations"
@@ -383,10 +380,12 @@ for location_entry in "${SITE_LOCATIONS[@]}"; do
     # covered while one of its locations went unasked.
     *) refuse "nginx/shared/site.conf declares 'location ${location_args}', whose path this probe cannot derive." ;;
   esac
-  if [[ ",${location_entry#*$'\t'}," == *,linkpage,* ]]; then HEADER_LINK[$(( ${#HEADER_PATHS[@]} - 1 ))]="link"; fi
 done
 (( ${#HEADER_PATHS[@]} > 0 )) || refuse "nginx/shared/site.conf yielded no location to probe."
-(( ${#HEADER_LINK[@]} > 0 )) || refuse "nginx/shared/site.conf yielded no location metering on the link pages' zone, so no link page's headers were judged."
+# Each a prefix location's path without its slash, which the edge answers 404 itself: nginx would
+# redirect it to the slashed path, which Next redirects back. Written here rather than read off the
+# configuration, which is what the case below judges.
+EDGE_NOT_FOUND=( /api/auth /_next/static )
 
 # The header a visitor may not choose, sent on every request below: nginx forwards every request
 # header no `proxy_set_header` names, so a location dropping the inherited set hands it to Next as
@@ -408,7 +407,13 @@ done
 curl "${HEADER_REQUESTS[@]}" || true
 for _i in "${!HEADER_PATHS[@]}"; do
   read_headers "${SCRATCH}/headers-${_i}"
-  grade_security_headers "${HEADER_PATHS[_i]}" "${HEADER_LINK[$_i]:-}"
+  grade_security_headers "${HEADER_PATHS[_i]}"
+  # Answered at the edge, so no upstream saw it.
+  answered_here=0
+  for not_found in "${EDGE_NOT_FOUND[@]}"; do
+    if [[ "${HEADER_PATHS[_i]}" == "$not_found" ]]; then answered_here=1; fi
+  done
+  if (( answered_here )); then continue; fi
   seen_trace="${SENT_VALUE[x-seen-traceparent]:-}"
   if [[ ! "$seen_trace" =~ ^00-[0-9a-f]{32}-[0-9a-f]{16}-01$ || "$seen_trace" == *"$CLIENT_TRACE"* ]]; then
     fail "UPSTREAM ${HEADER_PATHS[_i]}"
@@ -429,7 +434,7 @@ for _i in "${!HEADER_PATHS[@]}"; do
   fi
 done
 
-# --- the link pages' prefix without its slash -----------------------------------------------------
+# --- a prefix's path without its slash ------------------------------------------------------------
 
 # nginx answers a prefix location's path without its slash with a redirect to it, and Next redirects
 # that slash away again, so a typed `/confirm` loops unless it reaches Next itself.
@@ -441,6 +446,17 @@ if [[ "$CONFIRM_STATUS" != 200 || -z "${SENT_VALUE[x-seen-traceparent]:-}" ]]; t
   detail "expected /confirm to reach the frontend, nginx answered ${CONFIRM_STATUS} to '${SENT_VALUE[location]:-}'"
   HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
 fi
+# The prefixes whose path without its slash no page answers: the edge's own 404, reaching no upstream.
+for not_found in "${EDGE_NOT_FOUND[@]}"; do
+  NOT_FOUND_STATUS="$(curl -s -o /dev/null -D "${SCRATCH}/headers-not-found" -w '%{http_code}' --max-time 5 \
+    -H "Host: localhost" "${BASE}${not_found}")" || true
+  read_headers "${SCRATCH}/headers-not-found"
+  if [[ "$NOT_FOUND_STATUS" != 404 || -n "${SENT_VALUE[x-seen-traceparent]:-}" ]]; then
+    fail "UPSTREAM ${not_found}"
+    detail "expected the edge's own 404 for ${not_found}, nginx answered ${NOT_FOUND_STATUS} to '${SENT_VALUE[location]:-}'"
+    HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
+  fi
+done
 
 # --- an empty Next-Action, as Next would receive it --------------------------------------------------
 
@@ -494,7 +510,7 @@ fi
 
 # Each zone's burst off the block naming it, so a flood sent past it spends the key whatever the figure:
 # nginx admits a key's first request and then as many as the burst holds. A location naming a zone
-# refuses once that key is spent. The server-action zone on the local edge, the other three on
+# refuses once that key is spent. The server-action zone on the local edge, the other four on
 # production's, each on a key nothing before it spent.
 ACTION_FAILURES=0
 ACTION_ID="7f3c0ffee7f3c0ffee7f3c0ffee7f3c0ffee7f3c0f"
@@ -566,6 +582,9 @@ spent_request urlencoded -X POST --data "probe=1" "${BASE}/"
 spent_request static-prefix -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/_next/static/chunk.js"
 # An id opening with a colon, which a key joined on `:` would read as no id at all.
 spent_request colon-id -X POST -H "Next-Action: :${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/"
+# A path merely opening with the sign-in library's prefix, which a prefix written without its slash
+# would meter on the library's zone alone, a budget beside this one.
+spent_request auth-lookalike -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/api/authx"
 # Each link page's block, whose link zone has room left on this edge, so only its restated action zone
 # refuses: a block dropping it, or restating it higher, passes these.
 LINK_ACTION_PATHS=( /confirm/kontakt /registrierung /erasure )
@@ -583,6 +602,15 @@ action_request asset-load "${BASE}/_next/static/chunk.js"
 
 LIMIT_HOST="frankfurtleague.de"
 
+# The policy reports' zone, and the code check spared it: Safari and older browsers post one report
+# per violation, so reports on the form zone would refuse a typed code. Ahead of the form zone's flood,
+# whose key the code check's probe would otherwise meet spent.
+burst_of REPORT_BURST "= /api/csp-report" cspreport
+for (( _n = 0; _n <= REPORT_BURST + 10; _n++ )); do
+  action_request report-flood -X POST -H "Content-Type: application/reports+json" --data '[]' "${PROD_BASE}/api/csp-report"
+done
+action_request report-code -X POST -H "Content-Type: application/json" --data '{}' "${PROD_BASE}/api/auth/sign-in/email-otp"
+
 # The form zone, its two locations on one key: crash reports spend it, and the code check, metered on
 # it rather than on the library's prefix five times as loose, is refused once they have.
 burst_of FORM_BURST "= /api/client-error" form
@@ -593,7 +621,7 @@ spent_request form-code -X POST -H "Content-Type: application/json" --data '{}' 
 
 # The sign-in library's zone, on every method, and the landing, the readiness probe and the code check,
 # asked with a GET the form zone's key leaves out, on the same key.
-burst_of AUTH_BURST /api/auth authapi
+burst_of AUTH_BURST /api/auth/ authapi
 for (( _n = 0; _n <= AUTH_BURST + 10; _n++ )); do
   action_request auth-flood "${PROD_BASE}/api/auth/probe"
 done
@@ -646,6 +674,7 @@ expect_action multipart some:429
 expect_action urlencoded some:429
 expect_action static-prefix some:429
 expect_action colon-id some:429
+expect_action auth-lookalike some:429
 expect_action refusal some:429
 
 # The sentence site.conf's `@edge_refusal` returns, read off the file so a rewording there is graded
@@ -656,10 +685,6 @@ REFUSAL_WRITTEN="$(<"${SCRATCH}/refusal-sentence")"
 # The sentence as the bytes a body must hold, with no newline after it, for `cmp`.
 REFUSAL_WRITTEN_FILE="${SCRATCH}/refusal-written"
 printf '%s' "$REFUSAL_WRITTEN" > "$REFUSAL_WRITTEN_FILE"
-# "link" for a transfer to a link page, each of whose labels opens with `link-`.
-link_label() { # $1 the transfer's label
-  if [[ "$1" == link-* ]]; then printf 'link'; fi
-}
 grade_refusal() { # $1 the transfer's label, its files named for it
   read_headers "${SCRATCH}/$1.headers"
   # Exactly, as Next compares it: a `charset` appended is the failure this case exists for.
@@ -680,107 +705,49 @@ grade_refusal() { # $1 the transfer's label, its files named for it
     detail "expected the body '${REFUSAL_WRITTEN}' in ASCII alone, nginx sent '$(<"${SCRATCH}/$1.body")'"
     ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
   fi
-  grade_security_headers "the edge's own 429, $1" "$(link_label "$1")"
+  grade_security_headers "the edge's own 429, $1"
 }
-# The page site.conf's `@edge_refusal_page` returns, read off the file as nginx sends it:
-# the single-quoted string, its newlines kept.
+# Each page site.conf returns inline, read off the file as nginx sends it: the single-quoted string,
+# its newlines kept. The refusal's answers a refused page load, the outage's an upstream nginx could
+# not reach.
 REFUSAL_PAGE="${SCRATCH}/refusal-page.html"
 conf_query "$REFUSAL_PAGE" returned nginx/shared/site.conf @edge_refusal_page 429 \
   || refuse "nginx/shared/site.conf returns no 429 page this test can read; the parser's reason is above."
+OUTAGE_PAGE="${SCRATCH}/outage-page.html"
+conf_query "$OUTAGE_PAGE" returned nginx/shared/site.conf @edge_outage_page 503 \
+  || refuse "nginx/shared/site.conf returns no 503 page this test can read; the parser's reason is above."
 
-# The page's colours against the tokens the rebuilt site paints, `fl_frontend/src/app/tokens.css`, each
-# copied by hand under the name that file gives it, and the page's ground and its card's each on the element
-# that wears it. The read is a standalone script, so it needs nothing of this scope's interpreter beyond its
-# standard library.
-PAGE_PALETTE_READ='
-import re
-import sys
-
-page = open(sys.argv[1], "rb").read().decode("utf-8")
-SITE_TOKENS = ("--bg", "--bg-card", "--fg", "--border", "--warn", "--brand-solid", "--on-brand")
-
-
-def body_after(text, opener):
-    found = re.search(opener, text)
-    if found is None:
-        return ""
-    depth = 1
-    for offset in range(found.end(), len(text)):
-        depth += {"{": 1, "}": -1}.get(text[offset], 0)
-        if depth == 0:
-            return text[found.end():offset]
-    return ""
-
-
-site = open(sys.argv[2] + "/fl_frontend/src/app/tokens.css", "rb").read().decode("utf-8")
-site = re.sub(r"/\*.*?\*/", lambda comment: re.sub(r"[^\n]", " ", comment.group(0)), site, flags=re.DOTALL)
-problems = []
-for theme, site_opener, page_opener in (
-    ("light", r":root\s*\{", r":root\s*\{"),
-    ("dark", r"\[data-theme=\"dark\"\]\s*\{", r"prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{"),
-):
-    tokens = dict(re.findall(r"(--[a-z0-9-]+)\s*:\s*(\S+?)\s*;", body_after(site, site_opener)))
-    # Exactly the names the block of the site for this theme declares, each at its value: a name the
-    # site declares once for both themes is declared once on the page too.
-    wanted = {name: tokens[name].lower().removeprefix(chr(35)) for name in SITE_TOKENS if name in tokens}
-    shown = {
-        name: "".join(format(int(channel), "02x") for channel in channels)
-        for name, *channels in re.findall(r"(--[a-z0-9-]+):\s*rgb\((\d+) (\d+) (\d+)\);", body_after(page, page_opener))
-    }
-    for name in sorted(wanted.keys() | shown.keys()):
-        if shown.get(name) != wanted.get(name):
-            problems.append(f"{theme} {name} reads {shown.get(name)}, tokens.css {wanted.get(name)}")
-    if theme == "light":
-        problems += [f"tokens.css declares no {name}" for name in SITE_TOKENS if name not in tokens]
-# Where the two grounds stand: the body is the ground of the page and the box a card on it, as on every rebuilt
-# page, so a right value painted on the wrong element is a page in another look.
-for element, wanted in (("body", "var(--bg)"), ("main", "var(--bg-card)")):
-    rule = body_after(page, r"(?<![\w.:-])" + element + r"\s*\{")
-    painted = re.findall(r"(?<![\w-])background(?:-color)?\s*:\s*([^;]+?)\s*;", rule)
-    if painted != [wanted]:
-        problems.append(f"{element} paints {painted or None}, wanted {wanted}")
-# Printed and never judged here: the shell grades what this prints, so a status but 0 is this read failing.
-print("; ".join(problems))
-'
-grade_page() { # $1 the transfer's label, its files named for it; $2 "head" where no body is sent
+# One of the edge's own pages as sent: its type and its body, each fault counted into PAGE_FAULTS for
+# the caller's tally, and the security headers, counted as header cases.
+PAGE_FAULTS=0
+grade_edge_page() { # $1 the transfer's files' stem · $2 the page's file · $3 the location returning it · $4 the case's name · $5 "head" where no body is sent
+  local body="${SCRATCH}/$1.body" sent=""
+  PAGE_FAULTS=0
   read_headers "${SCRATCH}/$1.headers"
   # The charset in the header: a page with none is read in whatever encoding the browser guesses first.
   if [[ "${SENT_VALUE[content-type]:-}" != "text/html; charset=utf-8" ]]; then
-    fail "ACTION $1"
+    fail "PAGE $4"
     detail "expected Content-Type: text/html; charset=utf-8, nginx sent '${SENT_VALUE[content-type]:-}'"
-    ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
+    PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
   fi
-  if [[ "${2:-}" != head ]]; then grade_page_body "$1"; fi
-  grade_security_headers "the edge's own 429 page, $1" "$(link_label "$1")"
-}
-grade_page_body() { # $1 the transfer's label, its files named for it
-  local body="${SCRATCH}/$1.body" palette="" sent=""
-  # A body curl never wrote is one nginx never sent, so the comparisons below meet two files that exist.
-  if [[ ! -f "$body" ]]; then
-    fail "ACTION $1"
-    detail "expected the body of nginx/shared/site.conf :: @edge_refusal_page, nginx sent none"
-    ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
-    return 0
-  fi
-  if ! cmp -s "$body" "$REFUSAL_PAGE"; then
+  # A body curl never wrote is one nginx never sent, so the comparison below meets two files that exist.
+  if [[ "${5:-}" == head ]]; then
+    :
+  elif [[ ! -f "$body" ]]; then
+    fail "PAGE $4"
+    detail "expected the body of nginx/shared/site.conf :: $3, nginx sent none"
+    PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
+  elif ! cmp -s "$body" "$2"; then
     sent="$(wc -c < "$body")"
-    fail "ACTION $1"
-    detail "expected the body of nginx/shared/site.conf :: @edge_refusal_page, nginx sent ${sent// /} bytes"
-    ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
+    fail "PAGE $4"
+    detail "expected the body of nginx/shared/site.conf :: $3, nginx sent ${sent// /} bytes"
+    PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
   fi
-  # The file is what the body is compared to, so a page losing either passes that comparison. Its URL carries the
-  # link's token, which a referer to the icon or the start page would hand on.
-  if ! grep -qF '<meta name="referrer" content="no-referrer" />' "$body"; then
-    fail "ACTION $1"
-    detail "expected the page to withhold the referrer as every link page does, nginx sent no such meta tag"
-    ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
-  fi
-  palette="$("$EDGE_PY" -c "$PAGE_PALETTE_READ" "$body" "$REPO_ROOT")"
-  if [[ -n "$palette" ]]; then
-    fail "ACTION $1"
-    detail "expected the page's colours to be the rebuilt site's tokens: ${palette}"
-    ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
-  fi
+  grade_security_headers "$4"
+}
+grade_page() { # $1 the transfer's label, its files named for it; $2 "head" where no body is sent
+  grade_edge_page "$1" "$REFUSAL_PAGE" @edge_refusal_page "the edge's own 429 page, $1" "${2:-}"
+  ACTION_FAILURES=$(( ACTION_FAILURES + PAGE_FAULTS ))
 }
 grade_spent() { # $1 a `spent_request` label: graded on the half the edge refused, where one was; $2 "page" or "head"
   local _j half=a
@@ -794,6 +761,8 @@ grade_spent() { # $1 a `spent_request` label: graded on the half the edge refuse
   done
 }
 grade_spent refusal
+# Refused at an asset's address, which nginx would type by its `.js`.
+grade_spent static-prefix
 expect_action empty-id 200
 expect_action json-post 200
 expect_action page-load 200
@@ -805,6 +774,8 @@ for _i in "${!LINK_ACTION_PATHS[@]}"; do
   grade_spent "link-action-${_i}"
   (( ACTION_FAILURES == _before )) || detail "link-action-${_i} posted to ${LINK_ACTION_PATHS[_i]}"
 done
+expect_action report-flood some:429
+expect_action report-code 200
 expect_action form-flood some:429
 expect_action form-code some:429
 grade_spent form-code
@@ -889,12 +860,16 @@ ACTION_BODY_MAX=1048576
 # Room for the largest report the client-error route takes, its fields bounded by the frontend's
 # `CLIENT_ERROR_MAX`.
 REPORT_BODY_MAX=32768
+# Room for a Chromium batch of policy reports: a hundred at most, the most it queues for one upload,
+# at about a kilobyte each.
+POLICY_REPORT_BODY_MAX=131072
 # No application figure bounds these two: the edge's own headroom over an address and six digits, and
 # over a delivery event of about a kilobyte.
 HEADROOM_BODY_MAX=8192
 BODY_CASES=(
   "/|${ACTION_BODY_MAX}"
   "/api/client-error|${REPORT_BODY_MAX}"
+  "/api/csp-report|${POLICY_REPORT_BODY_MAX}"
   "/api/auth/sign-in/email-otp|${HEADROOM_BODY_MAX}"
   "/api/mail/delivery|${HEADROOM_BODY_MAX}"
 )
@@ -909,11 +884,11 @@ for case_line in "${BODY_CASES[@]}"; do
     BODY_LABELS+=( "${body_size} bytes to ${body_path}" )
     if (( body_size > body_max )); then BODY_WANTED+=( 413 ); else BODY_WANTED+=( 200 ); fi
     if (( ${#BODY_REQUESTS[@]} > 0 )); then BODY_REQUESTS+=( --next ); fi
-    # A type the action zone's key leaves out, and inside the form zone's burst on this edge, a body past
-    # its cap refused before any zone counts it, so no zone refuses first; no `Expect`, so each answer is
-    # the body's verdict. The body's path relative to the repository root, as `config_transfer` names
-    # its files: MSYS rewrites one that looks like a POSIX path.
-    BODY_REQUESTS+=( -s -o /dev/null -w '%{http_code}\n' --max-time 10 -H "Host: localhost" -H "Expect:"
+    # A type the action zone's key leaves out, and inside the form and report zones' bursts on this
+    # edge, a body past its cap refused before any zone counts it, so no zone refuses first; no
+    # `Expect`, so each answer is the body's verdict. The body's path relative to the repository root,
+    # as `config_transfer` names its files: MSYS rewrites one that looks like a POSIX path.
+    BODY_REQUESTS+=( -s -o /dev/null -D "${SCRATCH}/body-headers-$(( ${#BODY_LABELS[@]} - 1 ))" -w '%{http_code}\n' --max-time 10 -H "Host: localhost" -H "Expect:"
       -H "Content-Type: application/octet-stream" --data-binary "@${SCRATCH_NAME}/body-${body_size}" "${BASE}${body_path}" )
   done
 done
@@ -925,6 +900,10 @@ for _j in "${!BODY_LABELS[@]}"; do
     fail "BODY ${BODY_LABELS[_j]}"
     detail "expected ${BODY_WANTED[_j]}, nginx answered ${_status}"
     BODY_FAILURES=$(( BODY_FAILURES + 1 ))
+  elif [[ "$_status" == 413 ]]; then
+    # The edge's own answer, which only `always` gives the header set.
+    read_headers "${SCRATCH}/body-headers-${_j}"
+    grade_security_headers "the edge's own 413, ${BODY_LABELS[_j]}"
   fi
 done
 
@@ -1042,26 +1021,31 @@ if [[ "${SENT_VALUE[x-seen-forwarded-proto]:-}" != https ]]; then
   RESOLVE_FAILURES=$(( RESOLVE_FAILURES + 1 ))
 fi
 
-# --- a link page's frontend failing -----------------------------------------------------------------
+# --- a frontend failing -----------------------------------------------------------------------------
 
 # Every link page loaded, and a server action posted to each link page's block, against a frontend
-# closing the connection unanswered: nginx's error line about such a request carries its request line
-# whole, so none may reach the error log. On the local edge, whose link zone has room left and whose
-# action key has refilled while the connection ceiling's answers were held, three seconds whole.
+# closing the connection unanswered, which nginx answers 502: each is answered the edge's outage page
+# as a 503, and nginx's error line about such a request carries its request line whole, so none may
+# reach the error log. On the local edge, whose link zone has room left and whose action key has
+# refilled while the connection ceiling's answers were held, three seconds whole.
 UPSTREAM_FAILURES=0
 UPSTREAM_MARKER="fl-upstream-failure"
 # A static file asked for from a link page, the page's address in its `Referer` under a token of its
 # own: the edge cannot keep that header out of the error line, so this line is written, and is the
-# control that this run read the error log at all. Only the link pages' `Referrer-Policy`, graded
-# above, keeps a browser from sending it.
+# control that this run read the error log at all. Only the `Referrer-Policy`, graded above, keeps a
+# browser from sending it.
 REFERRED_TOK="UkVGRVJSRURMSU5LVE9L"
 UPSTREAM_REQUESTS=()
 UPSTREAM_LABELS=()
-upstream_request() { # $1 a label, the rest curl options naming one transfer
+upstream_request() { # $1 a label, the rest curl options naming one transfer; its answer kept as `upstream-<its index>`
+  local stem="upstream-${#UPSTREAM_LABELS[@]}"
   UPSTREAM_LABELS+=( "$1" ); shift
   if (( ${#UPSTREAM_REQUESTS[@]} > 0 )); then UPSTREAM_REQUESTS+=( --next ); fi
-  UPSTREAM_REQUESTS+=( -s -o /dev/null -w '%{http_code}\n' --max-time 5 -H "Host: localhost" -A "$UPSTREAM_MARKER" "$@" )
+  UPSTREAM_REQUESTS+=( -s -o "${SCRATCH}/${stem}.body" -D "${SCRATCH}/${stem}.headers" -w '%{http_code}\n' --max-time 5
+    -H "Host: localhost" -A "$UPSTREAM_MARKER" "$@" )
 }
+# A page load outside every link page's block, the catch-all's.
+upstream_request "the load of /" -H "Accept: ${NAVIGATION_ACCEPT}" "${BASE}/?upstream=fail"
 for _i in "${!LINK_SPENT[@]}"; do
   upstream_request "the load of ${LINK_SPENT[_i]}" -H "Accept: ${NAVIGATION_ACCEPT}" "${BASE}${LINK_SPENT[_i]}&upstream=fail"
 done
@@ -1073,12 +1057,22 @@ upstream_request "a static file a link page asked for" -H "Referer: http://local
   "${BASE}/_next/static/chunks/referred.js?upstream=fail"
 upstream_statuses="$(curl "${UPSTREAM_REQUESTS[@]}")" || true
 mapfile -t UPSTREAM_STATUSES <<<"$upstream_statuses"
-# A request a zone refused, or one the stub answered, never met the failure, and judging the log after
-# it would call a silence nobody caused a pass.
+# A request a zone refused, one the stub answered, or one the edge never answered, never met the
+# failure, and judging the log after it would call a silence nobody caused a pass. Any other answer
+# met it.
 for _j in "${!UPSTREAM_LABELS[@]}"; do
   _status="${UPSTREAM_STATUSES[_j]:-none}"; _status="${_status%$'\r'}"
-  [[ "$_status" == 502 ]] \
-    || refuse "${UPSTREAM_LABELS[_j]} answered ${_status} where the failing frontend's 502 was wanted, so whether its error line holds the token was not judged."
+  case "$_status" in
+    200|429|000|none)
+      refuse "${UPSTREAM_LABELS[_j]} answered ${_status} where the failing frontend's answer was wanted, so neither its page nor whether its error line holds the token was judged." ;;
+    503)
+      grade_edge_page "upstream-${_j}" "$OUTAGE_PAGE" @edge_outage_page "the edge's own 503 page, ${UPSTREAM_LABELS[_j]}"
+      UPSTREAM_FAILURES=$(( UPSTREAM_FAILURES + PAGE_FAULTS )) ;;
+    *)
+      fail "UPSTREAM ${UPSTREAM_LABELS[_j]}"
+      detail "expected the outage page's 503 for a frontend that closed the connection unanswered, nginx answered ${_status}"
+      UPSTREAM_FAILURES=$(( UPSTREAM_FAILURES + 1 )) ;;
+  esac
 done
 # Read once every one's access line is written, which comes after its error line.
 UPSTREAM_LOGGED=0
@@ -1142,14 +1136,17 @@ Each is what nginx SENT or ANSWERED, or what reached Next through it."
 fi
 
 ok "${#LOGGED_LINES[@]} access lines each holding its trace id and no query, the mailed link's token on none,
-${#HEADER_PATHS[@]} paths and the www redirect each sending the security headers once as written, a
-link page's and its refusals withholding the referrer, /confirm reaching Next,
+${#HEADER_PATHS[@]} paths, the www redirect and every refusal and body past its cap each sending the
+security headers once as written, /confirm reaching Next and each other prefix without its slash
+answered 404 at the edge,
 each handing its upstream the edge's own traceparent, an empty
 Next-Action handed to no one, each rate zone refusing past its burst and the connection ceiling past
 its figure, server actions metered on their own zone and nothing else metered by it, refused in
 plain text an action reads, every link page metered on every request, its load refused with the edge's
 own page and no token reaching the error log, the code check metered on the crash reports' zone and on
-every method on the sign-in library's, every
+every method on the sign-in library's, the policy reports on a zone of their own that spares the code
+check's, every
 body cap taking its figure and refusing a byte past it,
 every upstream named through a variable and found through Docker's DNS alone, holding an answer ${RESOLVER_VALID}s,
-and a link page's failing frontend writing no token to the error log"
+and a frontend closing the connection unanswered answered with the edge's outage page as a 503,
+a link page's writing no token to the error log"

@@ -1,15 +1,15 @@
 # The domain model
 
-**How the league fits together: what holds which collections true against each other, what a
-season's data may become at each stage of its life, and which of the rules governing it belong to
-the competition rather than to the code.**
+How the league fits together: what holds which collections true against each other, and what a
+season's data may become at each stage of its life. It also says which of the rules governing it
+belong to the competition rather than to the code.
 
 **The competition.** Schools apply to play a season, and the league enters each accepted club into
 one of that season's groups. Every group plays a single round robin; the best few of each group
-carry into a knockout bracket, which runs to a final. **Almost none of that shape is fixed in
-code**: how many groups, how big, how many qualify, what a win is worth, which figure separates two
-clubs level on points. A number that reads like a constant of this league is nearly always one some
-season chose for itself.
+carry into a knockout bracket, which runs to a final. Almost none of that shape is fixed in code:
+how many groups, how big, how many qualify, what a win is worth, which figure separates two clubs
+level on points. A number that reads like a constant of this league is nearly always one some season
+chose for itself.
 
 | Section                                                             | Answers                                                        |
 | ------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -18,7 +18,6 @@ season chose for itself.
 | [The competition's own rules](#the-competitions-own-rules)          | What would be different in another league                      |
 | [Stored and computed](#what-is-stored-and-what-is-computed)         | Which facts a document holds and which follow from the matches |
 | [What a write is checked against](#what-a-write-is-checked-against) | Why a rule lives in the model, the index or the endpoint       |
-| [Where the German misleads](#where-the-german-misleads)             | The trap that belongs to no single term                        |
 | [What the model permits](#what-the-model-permits-on-purpose)        | The states no write refuses, and why refusing would be wrong   |
 
 ---
@@ -79,7 +78,7 @@ What holds those writes to the season's rules is
 `fl_backend/app/api/teams/services.py :: find_entry_refusal`, which belongs to the season's boundary
 and is reused rather than restated.
 
-**A fixture confirmation is held true against nothing too, and is NOT in the season's boundary
+**A fixture confirmation is held true against nothing too, and is not in the season's boundary
 however close it sits.** A row states what one party answered about one Ansetzung, which stays true
 however the fixture moves afterwards. Membership would claim an invariant holding a row and its
 fixture true together, and the design holds none on purpose:
@@ -90,14 +89,14 @@ fixture true together, and the design holds none on purpose:
   rows with its fixtures;
 - the sweep closes a row a move overtook up to an hour later.
 
-What a reader may rely on is a comparison rather than a membership — the answer compares the row's
-stored `ansetzung` values against the fixture's at the press — and the one rule the collection holds
+What a reader may rely on is a comparison rather than a membership: the answer compares the row's
+stored `ansetzung` values against the fixture's at the press. The collection also holds one rule
 alone, one open row per party per Ansetzung.
 
 **A boundary is what must be true together; what must not outlive a person is a different
 question**, and the log answers it by holding no person: an erasure reaches in once, in its own
-transaction, for an administrator's address. `action_log.record_id` is a copied id that **nothing
-maintains**: the document it names may since have been edited, retired or removed outright, with no
+transaction, for an administrator's address. `action_log.record_id` is a copied id that nothing
+maintains: the document it names may since have been edited, retired or removed outright, with no
 row here brought up to date.
 
 ---
@@ -139,7 +138,7 @@ another club, and the row survives both.
 retires a row and clearing it revives one; a played fixture keeps the team name it recorded at the
 time. A new club, venue or referee whose shorthand or name a retired row holds is refused
 `duplicate_key`, while a registration's admission rewrites its person's retired squad row of that
-season. What a retired row loses is NEW work. A retired club is entered into no season
+season. What a retired row loses is new work. A retired club is entered into no season
 (`team_retired`). A retired venue or referee is assigned to no fixture that does not already hold
 it, nor kept on one a save makes unplayed again (`booking_unknown_resource`). Both judge the
 reference being made rather than one merely stored, and reopening a fixture makes its references
@@ -149,11 +148,11 @@ nothing: the retired row stays booked and is reported. `retire_blocked`, `spielo
 `schiedsrichter_still_assigned` are every refusal a retirement meets.
 
 **Where a document really is removed, the removal is what the operation is for.** A confirmed
-**replace** of a season's draw takes its matchdays and fixtures away and writes fresh ones. An
-**undraw** takes the same two sets away and writes nothing back, and what it is for is
-[the rules below](#what-freezes-a-seasons-rules-and-the-way-back). An **erasure** removes a pupil or
-a referee in one transaction that asks no retirement first, and judges each match they stand in by
-its kick-off. A played match keeps its shape: the booking, the line-up entry, the goal or the card
+replace of a season's draw takes its matchdays and fixtures away and writes fresh ones. An undraw
+takes the same two sets away and writes nothing back, and what it is for is
+[the rules below](#what-freezes-a-seasons-rules-and-the-way-back). An erasure removes a pupil or a
+referee in one transaction that asks no retirement first, and judges each match they stand in by its
+kick-off. A played match keeps its shape: the booking, the line-up entry, the goal or the card
 stands naming nobody, a null id in storage rather than a placeholder record, and every page reads it
 „anonym“. A match still to come loses the person, and the place is open to fill again.
 [Section 5 of the privacy record](datenschutz.md#5-erasure-reaches-everyone-who-asks) says what else
@@ -163,7 +162,7 @@ an erasure deletes.
 
 **What freezes the season's shape is the draw, never `status` alone**
 (`rules_shape_after_spielplan`). Once a season holds fixtures, the three numbers those fixtures were
-drawn from move only with the fixtures they produced, because the shape and the draw are ONE fact.
+drawn from move only with the fixtures they produced, because the shape and the draw are one fact.
 An `active` season is held to its shape and so is a `future` one.
 
 **The route back is an undraw, and it closes with the window below.** Past that window there is no
@@ -189,9 +188,10 @@ One freeze sits outside that one:
 
 - **A started season's scoring and seeding are frozen** (`rules_saison_started`) from its stored
   `start_date` (`fl_backend/app/api/saisons/services.py :: has_started`, the start every start lock
-  and the landing read). The points, the qualifiers per group and the tie-break order hold: the
-  table is derived from them on every read, and the bracket was seeded from the placings the order
-  decides. A `past` season stays frozen whatever its start date.
+  reads). The landing's countdown counts to that start, never to the season's opening match. The
+  points, the qualifiers per group and the tie-break order hold: the table is derived from them on
+  every read, and the bracket was seeded from the placings the order decides. A `past` season stays
+  frozen whatever its start date.
 
 **Every one of these judges the step and not the state it arrives in**, which is what keeps a season
 repairable: a date-only edit resubmits the whole `rules` object and passes whatever the stored
@@ -206,7 +206,7 @@ closed.
 ## The competition's own rules
 
 - **Nothing about scoring is a constant.** What a win, a draw and a loss are worth is the season's,
-  and the only bound on the three is their order: a season may make neither a draw the better result
+  and the only bound on the three is their order. A season may make neither a draw the better result
   than a win (`rules_unentschieden_outvalues_win`) nor a loss the better result than a draw
   (`rules_niederlage_outvalues_unentschieden`).
 - **A season runs a prefix of a closed group set**, whose members are [`glossary.md`](glossary.md)'s
@@ -225,7 +225,7 @@ closed.
   meet on the Finale's matchday, ahead of the final and under its phase, where the draw writes that
   match (`fl_backend/app/api/saisons/spielplan.py :: draw_spielplan`).
 - **A bracket fixture is drawn naming its sources rather than its teams.** A side is fed by a group
-  placing, or by which side came out of an earlier fixture — so the whole season is drawn end to end
+  placing, or by which side came out of an earlier fixture. So the whole season is drawn end to end
   before anybody has qualified for anything, and entering a result is what fills the slots
   downstream. A group's placings are decided on its last fixture's day, never while any of its
   fixtures is undated, and a podium place on its own match's day.
@@ -244,9 +244,12 @@ closed.
 - **No match takes a result before its season's start** (`ergebnis_before_saison_start`, judged by
   `has_started`): goals, a shoot-out, a no-show and an abandonment are refused, and a call-off or a
   strike-out, which records nothing, is saved. The save is what keeps a record off a fixture before
-  the start, so the group swap and a replacement, which the start locks, rewrite a side without
+  the start. So the group swap and a replacement, which the start locks, rewrite a side without
   handing anybody's goals to another club, and a result fixes the start date only once the season
   has begun.
+- **A club's line-up closes to its seats before kick-off.** The contact seats enter it until
+  `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
+  real hours, and from then on only the administration changes it (`aufstellung_locked`).
 
 ---
 
@@ -262,11 +265,11 @@ so recording either reaches every surface at once instead of needing a fan-out.
 **A match stores the ids of its teams, its venue and its referee, and no name.** Every read joins
 the names (`fl_backend/app/api/spiele/services.py :: build_spiele_pipeline`), so a rename reaches
 every fixture at once and nothing holds a copy to go stale. A side's name and shorthand are its
-club's row in the fixture's own season (`saison_teams`), so **a past season keeps the name a club
-played it under**. That is the competition's rule: a finished season is the record of the name it
-was played under. A venue's and a referee's are their rows' current names, neither being
-season-scoped; a venue that moves is a new venue record. A side whose club holds no row in the
-fixture's season is a state no write makes, and a read serving it fails.
+club's row in the fixture's own season (`saison_teams`), so a past season keeps the name a club
+played it under. That is the competition's rule: a finished season is the record of the name it was
+played under. A venue's and a referee's are their rows' current names, neither being season-scoped;
+a venue that moves is a new venue record. A side whose club holds no row in the fixture's season is
+a state no write makes, and a read serving it fails.
 
 **Two figures deliberately stay on the match beside the ids** — what this fixture paid for its
 venue, and what it paid its referee. Each is what _this fixture_ agreed rather than a copy of a
@@ -280,19 +283,25 @@ a matchday's match count follows from the season's rules and is held nowhere.
 
 ## What a write is checked against
 
-| Layer                        | Enforces                                                                        | Why not elsewhere                                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| **Pydantic models**          | Types, required keys, closed sets, ranges, patterns, lengths, cross-field shape | Every write passes its payload model, and every served read its response model, so a wrong value is loud |
-| **Unique indexes**           | One document per key (`fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`)   | Only the database sees two writes racing for one key                                                     |
-| **Refusals in the services** | Everything spanning more than one document                                      | No model sees more than one document                                                                     |
-| **The pages that offer**     | Offering only legal choices, and reporting permitted states                     | A page may never be the only enforcement — a direct API call bypasses it                                 |
+Each rule lives in the one layer that can see what it judges:
 
-Nothing in the database refuses a document of another shape, so a migration is followed by
-`python -m app.readback` (`fl_backend/app/readback.py`), which reads every stored document back
-through its record model and names each one it refuses. **The pages narrow the offer and name what
-they cannot narrow; they never replace the refusal.** The entry form disables a group it can see is
-full, and the endpoint still judges the entry, because a stale form and a direct request each reach
-it; on a public page the direct request is anyone's.
+- **The Pydantic models** hold types, required keys, closed sets, ranges, patterns, lengths and a
+  payload's cross-field shape. Every write passes its payload model, and every served read its
+  response model, so a wrong value is loud.
+- **The unique indexes** hold one document per key
+  (`fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`), since only the database sees two writes
+  racing for one key.
+- **The refusals in the services** hold everything spanning more than one document, which no model
+  sees.
+- **The pages that offer** offer only legal choices and report the permitted states. A page is never
+  the only enforcement, since a direct API call bypasses it.
+
+Nothing in the database refuses a document of another shape, so
+[a read-back follows every migration](backend/overview.md#data-access).
+
+The pages narrow the offer and name what they cannot narrow; they never replace the refusal. The
+entry form disables a group it can see is full, and the endpoint still judges the entry, because a
+stale form and a direct request each reach it; on a public page the direct request is anyone's.
 
 A refusal is a gate or a box's fault (`fl_backend/app/core/exceptions.py`). A gate is an `APIError`,
 which stops the write ahead of the boxes it makes meaningless, and a box's fault is a `FieldFault`.
@@ -303,34 +312,15 @@ caller raises a gate through `refuse`, and every independent fault in one `refus
 which names each of them in one answer. A gate that turns one boolean its one caller computed is
 raised where it is judged, `if taken: raise APIError(...)`.
 
-Every refusal reaches a client as a **code** and never as a message, the frontend writing every word
-a person reads; `fl_backend/app/core/codes.py :: Code` is each code's one spelling, and
-`fl_backend/openapi.json` lists them all once, as the failure body's `error_code`.
+Every refusal reaches a client as a code and never as a message, since the frontend writes every
+word a person reads ([the failure body](backend/overview.md#errors)).
 
-**The table above is about validity — may this value exist? Read visibility is a different question:
-may this caller see a value that legitimately does?** Neither the models nor the refusal functions
-can settle it, both judging a document and never a caller. The guard on the router decides who may
-make a read at all, and the response model decides what that read serves. Which tier is served which
-field is therefore the response models' to decide: a base-tier fixture read is served neither money
-figure, though the document holds both.
-
----
-
-## Where the German misleads
-
-Each term's own trap is [`glossary.md`](glossary.md)'s. One trap belongs to no single term and so
-lives here: **German compounds a term into a longer word meaning something else, so searching for a
-term as a substring attributes its facts to a different concept — and the hit count looks convincing
-while it does it.**
-
-- `spiel` is a match, and it sits inside `spieler`, `spielort`, `spieltag` and `spielplan` — a
-  person, a venue, a matchday and a season's whole draw, four different things.
-- `stufe` is a level on a squad row, and it sits inside `oberstufengymnasium` and `stufengroesse` —
-  a `schulform` value describing the school rather than any pupil in it, and an application's count
-  of one whole Abi-Jahrgang, two different things.
-
-**Search for the whole word, and classify every hit by the whole word around it.** A count of
-substring matches is evidence about nothing.
+**The layers above are about validity: may this value exist? Read visibility is a different
+question: may this caller see a value that legitimately does?** Neither the models nor the refusal
+functions can settle it, both judging a document and never a caller. The guard on the router decides
+who may make a read at all, and the response model decides what that read serves. Which tier is
+served which field is therefore the response models' to decide: a base-tier fixture read is served
+neither money figure, though the document holds both.
 
 ---
 

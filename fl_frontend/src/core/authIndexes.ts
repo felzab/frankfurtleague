@@ -99,7 +99,8 @@ function rebuildOnRecovery(): void {
 
 /**
  * The index and the server's code, never the message: a duplicate-key refusal quotes the duplicated
- * value, and on `user.email` that is an address.
+ * value, and on `user.email` that is an address. The deploy finds an unbuilt index by this event's
+ * name (`scripts/ops/deploy.sh :: warn_unbuilt_indexes`), so a rename reads there as every index built.
  */
 function logUnbuilt(index: string, failed: unknown): void {
   logger.error("auth.index_unbuilt", undefined, {

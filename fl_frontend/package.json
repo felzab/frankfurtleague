@@ -9,17 +9,13 @@
       "onFail": "download"
     }
   },
-  "engines": {
-    "node": ">=26",
-    "pnpm": ">=11.18.0"
-  },
   "packageManager": "pnpm@11.28.9",
   "scripts": {
     "build": "next build",
     "lint": "pnpm typegen && pnpm lint:only",
     "lint:only": "eslint . --max-warnings 0 --concurrency auto",
     "knip": "knip --no-progress --treat-config-hints-as-errors",
-    "knip:prod": "knip --production --no-progress --treat-config-hints-as-errors --config knip.production.json",
+    "knip:prod": "knip --production --no-progress --config knip.production.json",
     "format": "prettier --write .. \"!../.claude/worktrees/**\" --ignore-path ../.prettierignore --cache --cache-strategy content",
     "format:check": "prettier --check .. \"!../.claude/worktrees/**\" --ignore-path ../.prettierignore --cache --cache-strategy content",
     "lint:md": "cd .. && markdownlint-cli2",

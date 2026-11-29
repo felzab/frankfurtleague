@@ -507,6 +507,15 @@ class FLOutboxRow(BaseModel):
     delivery_reason: str | None
     delivery: FLOutboxDelivery | None
 
+    # The defaults above spare a settled row alone: the hand-out reads both keys off an open row, and one stored without
+    # either fails every claim behind it. Judged by the keys the stored row holds, as a default fills a missing one.
+    @model_validator(mode="after")
+    def an_open_row_stores_its_data_and_secret(self) -> Self:
+        if self.state == "open" and not {"data", "secret"} <= self.model_fields_set:
+            raise ValueError("An open row stores its data and its secret.")
+
+        return self
+
 
 class FLOutboxHandout(BaseReadModel):
     """One owed mail a claim hands out, server to server alone: it names its recipient and may carry a live link or secret."""

@@ -352,7 +352,6 @@ def a_mail(kind: str, *, to: str) -> dict[str, Any]:
         "key": f"{kind}/{ObjectId()}",
         "kind": kind,
         "to": to,
-        "secret": None,
         "reference": None,
         "link": None,
         "team": None,

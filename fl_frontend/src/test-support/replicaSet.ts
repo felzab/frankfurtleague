@@ -89,7 +89,15 @@ export async function startReplicaSet(): Promise<ReplicaSet> {
   // A race beside the library's bound rather than instead of it: `withStartupTimeout` waits on the
   // health check alone, and the Docker calls before it (the pull, the create, the start) carry none.
   const mongod = await settledWithin(
-    new MongoDBContainer(localStackMongo()).withStartupTimeout(HEALTHY_WITHIN_MS).start(),
+    new MongoDBContainer(localStackMongo())
+      // Data in memory, as `fl_backend/tests/conftest.py :: TMPFS_DATA_PATH` keeps the backend's: on the
+      // Docker VM's disk under the whole gate's load, one journaled write took 3.6 to 4.9 s, past
+      // `core/db.ts :: STAGE_BOUND_MS`. Sized, since an unsized tmpfs takes half the host's memory. The
+      // backend's `--oplogSize` cannot follow, since `MongoDBContainer.start` sets the whole command; a
+      // file's cases write kilobytes, far under the mount.
+      .withTmpFs({ "/data/db": "size=1g" })
+      .withStartupTimeout(HEALTHY_WITHIN_MS)
+      .start(),
     STARTED_WITHIN_MS,
     `this file's replica set did not start within ${String(STARTED_WITHIN_MS / 1000)} s: read Docker's state, then the image pull`,
   );

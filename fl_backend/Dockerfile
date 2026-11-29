@@ -1,16 +1,10 @@
 # A named stage rather than a bare `COPY --from=<image>`: Dependabot's docker ecosystem scans FROM
 # lines alone, so this puts the installer's tag and digest under the same
 # review as every other base image here.
-FROM ghcr.io/astral-sh/uv:0.13.8@sha256:5cc1805e2426484abca4ad46ea783bab281fdb225fd82d8ce6d66a81254bac85 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
 
 # The OS layer the build and the runtime share, so anything added here ships in the image.
 FROM python:3.15.2-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928 AS base
-
-# tini for PID 1 signal routing -> the container shuts down gracefully.
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends tini && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
 
 ENV PYTHONUNBUFFERED=1
 
@@ -48,10 +42,16 @@ RUN groupadd --system --gid 1002 fl_api && \
 
 ENV PATH="/app/.venv/bin:$PATH"
 
-COPY --from=builder --chown=fl_api_user:fl_api /app/.venv ./.venv
+# Root-owned, as the source below is: the server writes nothing under /app, so the running process
+# cannot rewrite the code it runs.
+COPY --from=builder /app/.venv ./.venv
 
 # This copies the whole build context, and fl_backend/.dockerignore is what narrows it.
-COPY --chown=fl_api_user:fl_api . .
+COPY . .
+
+# The source's bytecode, which the runtime user cannot write beside it: Python skips an unwritable
+# cache in silence and compiles every module again on each start.
+RUN python -m compileall -q app
 
 USER fl_api_user
 EXPOSE 8000
@@ -80,4 +80,6 @@ ENV APP_VERSION=$APP_VERSION
 
 # --timeout-graceful-shutdown at the longest request's whole bound, an hourly pass's deadline and its
 # aborts' grace, so a stop cancels no request still inside it; unset, uvicorn waits without limit.
-CMD ["tini", "--", "uvicorn", "app.asgi:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--loop", "asyncio", "--http", "h11", "--timeout-graceful-shutdown", "61"]
+
+# No init of its own: Compose's `init: true` runs Docker's in front of it.
+CMD ["uvicorn", "app.asgi:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--loop", "asyncio", "--http", "h11", "--timeout-graceful-shutdown", "61"]

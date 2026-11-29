@@ -9,17 +9,18 @@ type Organiser = { name: RecordText; role: Copy };
 
 const row = tv({
   slots: {
-    // The box's own width decides its columns: two, or four, so the eight people stand in rows that each fill, every
-    // entry under the one above it. Four turn where the widest entry fits whole: it needs at most 138 px (the 40-px
-    // mark, its 10-px gap and the longest name or role, as drawn), and four columns of it with their three 24-px gaps,
-    // 24-px padding and 1-px border fill 674 px, so 44 rem leaves each entry 145 px. A phone's 360 px holds two only at
-    // the 16-px inset, where a longer name is cut with „…“ rather than widening its column.
-    root: `grid grid-cols-2 gap-x-4 gap-y-4 ${cardSurface()} p-4 @min-[44rem]:grid-cols-4 @min-[44rem]:gap-x-6 @min-[44rem]:p-6`,
+    // The box's own width decides its columns: two, or three, so the nine people stand in three full rows once three
+    // fit, every entry under the one above it. Three turn at 32 rem: less their two 24-px gaps, 24-px padding and 1-px
+    // border, each entry keeps 138 px, the 40-px mark, its 10-px gap and 88 px of words, which hold the longest name
+    // („Maria-Lucia“, 78 px as drawn) whole. A phone's 360 px holds two of 139 px at the 16-px inset, the ninth alone in
+    // the last row.
+    root: `grid grid-cols-2 gap-x-4 gap-y-4 ${cardSurface()} p-4 @min-[32rem]:grid-cols-3 @min-[32rem]:gap-x-6 @min-[32rem]:p-6`,
     person: "flex min-w-0 items-center gap-2.5",
     avatar: "flex size-10 shrink-0 items-center justify-center rounded-full bg-bg-muted font-numeric text-sm font-semibold",
     words: "grid min-w-0",
     name: "truncate text-sm font-semibold",
-    role: "truncate text-xs text-fg-muted",
+    // An office runs to two words, so a role wraps, hyphenated in the document's German, rather than being cut.
+    role: "text-xs hyphens-auto text-fg-muted",
   },
 });
 

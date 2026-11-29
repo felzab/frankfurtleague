@@ -265,13 +265,16 @@ else
   else
     detail "compose could not list the services; its own account is above."
   fi
-  detail "If you see 'Invalid environment variables', fix those names in the .env files — that is" \
-         "the startup gate doing its job." \
+  detail "If you see 'Invalid environment variables', fix those names in the compose files'" \
+         "environment: (docker-compose.local.yml for this stack's own values), or RESTORE_HOLD in" \
+         "the root .env — that is the startup gate doing its job." \
          "'Invalid secret files: <FILES>' or 'Unreadable secret files: <PATH> (<ERRNO>)' names a" \
          "file under secrets/ to write, or to give its owner and mode." \
          "A line opening 'backend_mongodb_uri:' is the backend's other refusal, and its continuation says" \
          "which: the value yielded no server, the server refused to authenticate it, or nothing" \
-         "answered. Neither refusal prints a value, so the file it names is what to read." \
+         "answered. Neither refusal prints a value. On this stack that login is no file under" \
+         "secrets/ but docker-compose.local.yml's inline config, so the refusal means the mongo" \
+         "service did not answer." \
          "Each service's own lines:  ${BY_HAND} logs <service>" \
          "Stop what is left:  ${STOP_COMMAND}"
   finish
