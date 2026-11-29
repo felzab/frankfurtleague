@@ -3,9 +3,9 @@ name: verify
 on:
   pull_request:
   push:
-    # A push run is the one writer of its branch's caches, which every pull request into that branch
-    # restores, and on main alone it publishes.
-    branches: [main, follow-up]
+    # A push to main writes the caches every pull request restores, main being the default branch, and
+    # is the one run that publishes.
+    branches: [main]
 
 # Least privilege, declared here so a permissive repository default cannot silently widen what a
 # compromised dependency reaches. Only the publish job widens it, for its push.
@@ -26,8 +26,8 @@ env:
 
 concurrency:
   group: verify-${{ github.ref }}
-  # Supersede an in-flight run on a PR, but never on a push, whose run writes the caches its branch's
-  # pull requests restore, and on main publishes.
+  # Supersede an in-flight run on a PR, but never on a push, whose run writes the caches every pull
+  # request restores, and publishes.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Each job's `timeout-minutes` bounds a hang rather than predicting a duration: four times the job's
@@ -122,8 +122,8 @@ jobs:
         with:
           # The pnpm store's one writer, and on a push alone: every install rewrites the patched
           # dependency's record in the store, so pnpm/setup's check for an unchanged store never holds
-          # and every save is a new entry of about 225 MB. A pull request restores a store its base
-          # branch's push or main's wrote, both of which GitHub lets it read, and fetches what its own
+          # and every save is a new entry of about 225 MB. A pull request restores the store main's push
+          # wrote, which GitHub lets every branch read as the default branch's, and fetches what its own
           # lockfile adds on each of its runs.
           save-cache: ${{ github.event_name == 'push' }}
       - name: Run the frontend scope
@@ -215,7 +215,7 @@ jobs:
           APP_VERSION: ${{ steps.meta.outputs.version }}
           TARBALL_DIR: ${{ runner.temp }}
           # A push reads no cache, so no planted cache entry reaches an image a push publishes, and a
-          # push alone writes one, into its branch's scope. A pull request restores its own merge ref's
+          # push alone writes one, into main's scope. A pull request restores its own merge ref's
           # caches, its base branch's and the default branch's, so what it wrote would serve its own
           # later runs alone, each paying the export.
           READ_CACHE: ${{ github.event_name != 'push' }}
