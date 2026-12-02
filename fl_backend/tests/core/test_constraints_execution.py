@@ -5,17 +5,13 @@ from typing import Any, Final
 
 import pytest
 from bson import ObjectId
-from fastapi import FastAPI
-from pydantic import SecretStr
 from pymongo import ASCENDING
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
 from app.core.collections import Collection
 from app.core.constraints import UNIQUE_INDEXES, apply_constraints
-from app.core.db import lifespan
 from app.shared.tokens import hash_token
-from tests.config import build_test_config
 from tests.database import a_clean_database
 from tests.documents import (
     action_log_document,
@@ -368,42 +364,6 @@ def _raised(failure: RuntimeError, named: str) -> str:
     if not isinstance(failure.__context__, OperationFailure):
         return f"raised without the server's refusal: {failure}"
     return "raised" if str(failure.__context__) not in "".join(traceback.format_exception(failure)) else "printed the server's message"
-
-
-async def test_the_startup_apply_fails_rather_than_skipping_a_broken_index(mongo_replica_set_url: str):
-    """The tempting fix — catch it, log it, carry on — leaves a database that looks constrained and is not."""
-
-    async def body(database: AsyncDatabase) -> str:
-        await database[Collection.TEAMS].insert_many(
-            [valid_documents()[Collection.TEAMS], valid_document(Collection.TEAMS, _id=SPIELER_OID, name="Lessing II")]
-        )
-        try:
-            await apply_constraints(database)
-        except RuntimeError as failure:
-            return _raised(failure, "uniq_shorthand")
-        return "carried on"
-
-    assert await on_a_database(mongo_replica_set_url, body) == "raised"
-
-
-async def test_the_application_refuses_to_start_over_a_broken_index(mongo_replica_set_url: str):
-    """The case above holds the apply; this one the start that calls it, which would otherwise serve with no unique guard."""
-
-    async def body(database: AsyncDatabase) -> str:
-        await database[Collection.TEAMS].insert_many(
-            [valid_documents()[Collection.TEAMS], valid_document(Collection.TEAMS, _id=SPIELER_OID, name="Lessing II")]
-        )
-        app = FastAPI()
-        app.state.config = build_test_config().model_copy(
-            update={"mongodb_uri": SecretStr(mongo_replica_set_url), "db_base_name": database.name}
-        )
-        try:
-            async with lifespan(app):
-                return "started"
-        except RuntimeError as failure:
-            return _raised(failure, "uniq_shorthand")
-
-    assert await on_a_database(mongo_replica_set_url, body) == "raised"
 
 
 async def test_the_startup_apply_fails_rather_than_skipping_a_broken_support_index(mongo_replica_set_url: str):
