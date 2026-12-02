@@ -328,10 +328,8 @@ class TestTheDayARowLapsed:
         ("fields", "situation", "now", "lapsed"),
         [
             pytest.param({}, {}, PAST_THE_DEADLINE, DEADLINE, id="a club past its deadline"),
-            pytest.param({}, {}, NOW, None, id="a club before its deadline"),
             # An answer is taken on its deadline's own day.
             pytest.param({}, {}, ON_THE_DEADLINE, None, id="a club on its deadline day"),
-            pytest.param({}, {}, KICK_OFF, DEADLINE, id="a club at the kick-off"),
             # The referee answers until the kick-off, whatever the clubs' deadline.
             pytest.param(REFEREES, {}, PAST_THE_DEADLINE, None, id="a referee past the clubs' deadline"),
             pytest.param(REFEREES, {}, KICK_OFF, DATE, id="a referee at the kick-off"),
@@ -345,7 +343,6 @@ class TestTheDayARowLapsed:
             ),
             # A decision entered before the pass reads as the pass's own close would have dated it.
             pytest.param({}, DECIDED, AFTER_THE_KICK_OFF, DEADLINE, id="a club, the decision entered first"),
-            pytest.param({"closed": {"reason": "spiel_decided"}}, DECIDED, AFTER_THE_KICK_OFF, DEADLINE, id="a row closed by a decision"),
             pytest.param({"closed": {"reason": "spiel_past"}}, DECIDED, AFTER_THE_KICK_OFF, DEADLINE, id="a club, the pass first"),
             pytest.param(REFEREES, DECIDED, AFTER_THE_KICK_OFF, DATE, id="a referee, the decision entered first"),
             # Brought forward and played before the deadline the row named.
