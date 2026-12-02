@@ -8,18 +8,13 @@
 # also matches zero directories, so the root copy needs no second line.
 
 # Matched by shape, not inventory: a rule holds whether or not anything matches it now, because
-# a credential inside an image is a failure nobody sees until it ships. Kept identically in every
-# `.dockerignore` here, so no build context is weaker.
+# a credential inside an image is a failure nobody sees until it ships.
 **/.env
 **/.env.*
 **/*.pem
 **/*.key
 **/*.crt
 **/.npmrc
-# The mail sink a non-production deployment writes into, each file naming a real person with a live
-# sign-in code. Written under `fl_frontend/` alone; here because the two lists are held to what
-# `scripts/lib/_lib.sh :: IMAGE_CONTEXT_FIND` searches both images for.
-**/.tmp-*
 
 # The developer's virtualenv, built against another platform's interpreter. The image's own comes
 # from the builder stage.

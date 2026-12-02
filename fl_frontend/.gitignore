@@ -4,9 +4,7 @@
 /node_modules
 /.next/
 
-# Generated beside the source and derived from tracked files: tsc writes its incremental cache even
-# under --noEmit, and next rewrites next-env.d.ts on every build.
-*.tsbuildinfo
+# Generated beside the source and derived from tracked files: next rewrites it on every build.
 next-env.d.ts
 
 

@@ -261,7 +261,7 @@ type Lane<Schema extends z.ZodType, Value> = AdminLane<Schema, Value> | PersonLa
  * failure line, since reading the page again repairs none of them, and is judged by its code alone, whatever the
  * status it came with. A refused payload and an unreadable body, which mean a page older than the API, a record gone or
  * a version raised since the page was read, and every other code the catalogue does not word answer the stale-page
- * line.
+ * line, save `actor_not_admin`, which reads the line saying the grant is gone.
  */
 const NOT_A_REFUSAL: ReadonlySet<Code> = new Set<Code>([
   "access_key_refused",
@@ -513,12 +513,13 @@ function settled<Schema extends z.ZodType, Value>(declared: Declared<Schema>, an
 /**
  * The backend's refusal in the catalogue's words wherever this screen places them; else the shared failure line for a
  * code that refuses nothing the request asked (`NOT_A_REFUSAL`), and the stale-page line for every other: the screen
- * offered what the API now refuses, so the page read again shows the record as it stands.
+ * offered what the API now refuses, so the page read again shows the record as it stands. Of the codes the catalogue
+ * leaves unworded, `actor_not_admin` alone reads the line saying the grant is gone, lost between the guard's read and
+ * the backend's.
  */
 function refused<Schema extends z.ZodType>(declared: Declared<Schema>, code: Code, fields: readonly FLRefusedField[]): ActionAnswer<never> {
   const answer = worded(declared, code, fields);
   if (answer !== undefined) return answer;
-  // The grant went between the guard's read and the backend's.
   if (code === "actor_not_admin") return { ok: false, errorCode: code, reason: COPY.shared.failure.accessGone };
   return { ok: false, errorCode: code, reason: NOT_A_REFUSAL.has(code) ? COPY.shared.failure.unexpected : COPY.shared.failure.stale };
 }

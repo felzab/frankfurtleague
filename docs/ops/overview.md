@@ -29,8 +29,8 @@ graph TB
     internet --> cf
     cf --> connector
     connector --> nginx
-    nginx -->|"the two probes, is_live and is_ready"| be
-    nginx -->|"every path but the two probes"| fe
+    nginx -->|"the readiness probe, is_ready"| be
+    nginx -->|"every path but the readiness probe"| fe
     fe -->|"server-side fetch"| be
     fe -->|"auth database only"| mongo
     be --> mongo
@@ -63,9 +63,15 @@ visible from a configuration file in this repository.
   surface as a Cloudflare error code ([`spec.md`](spec.md) §1.8).
 - **The headers a visitor receives are whatever survives the proxy**, so they are a property to
   re-verify against `nginx/shared/security_headers.conf` rather than assume.
-- **Cloudflare compresses only what arrives uncompressed**, and its own compression measured _worse_
-  than the origin's on the same file, so Next keeps compressing at the origin, nginx passing its
-  answers on as they are, and brotli is never precompressed at build time (`docs/decisions.md`).
+- **Cloudflare encodes an HTML answer again and passes every other answer through.** Automatic HTTPS
+  Rewrites, which is on ([`spec.md`](spec.md#18-the-edges-declared-state)), rewrites each HTML
+  answer, and
+  [Cloudflare's compression page](https://developers.cloudflare.com/speed/optimization/content/compression/#content-recompression-due-to-dynamic-transformations)
+  lists it among the settings that make Cloudflare decompress such an answer and send it in the
+  visitor's encoding. Every other answer, cached or not, reaches the visitor in Next's gzip, which
+  on a static file measured smaller than Cloudflare's zstd (2026-08-01: 35,862 against 38,671 bytes
+  for one 330,847-byte file). So Next keeps compressing at the origin, nginx passing its answers on
+  as they are, and brotli is never precompressed at build time (`docs/decisions.md`).
 - **The AI-crawler opt-out is an enforcement in one edge setting and a request in a second.**
   Cloudflare's AI-bot controls block the AI-training crawlers. Its managed `robots.txt` puts their
   list before the rules `fl_frontend/src/app/robots.ts` writes, which each crawler chooses whether
@@ -100,8 +106,8 @@ the app with FastAPI's `openapi_url=None`, so the running app serves neither the
 **The origin is hardened even though a proxy sits above it**: the header set at [`spec.md`](spec.md)
 §1.4, and a default server answering an unknown `Host` with `421`.
 
-**The published unauthenticated writes are rate-limited at the edge**, and so is every page a mailed
-or shared link opens. A server action, the sign-in's among them, whose id ships in a client chunk,
+**The published unauthenticated writes are rate-limited at the edge**, and no page load but the
+sign-in's landing is. A server action, the sign-in's among them, whose id ships in a client chunk,
 is metered at whatever path it is posted to. Which location carries which zone, and what carries
 none, is [`spec.md`](spec.md) §1.3.
 

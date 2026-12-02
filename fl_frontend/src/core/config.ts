@@ -211,9 +211,8 @@ const schemaBeside = (authUrl: string | undefined) =>
     .object({
       ...environment,
       ...fromFiles,
-      // The public origin reaches FastAPI on the liveness path alone, so an API_URL sharing
-      // AUTH_URL's origin leaves the footer's probe green while Next's 404 answers every other
-      // call. Caught at boot: that shape reads as healthy.
+      // The public origin reaches FastAPI on the readiness path alone, so an API_URL sharing AUTH_URL's origin
+      // keeps the landing page's and the readiness probe's monitors green while Next's 404 answers every other call.
       API_URL: environment.API_URL.refine(
         (raw) => !authUrl || new URL(raw).origin !== new URL(authUrl).origin,
         "API_URL must reach the backend directly, not through the public origin AUTH_URL names",

@@ -58,36 +58,28 @@ else binds the agent as written.
   found on `main` go across with `git checkout -b <name>`; say plainly that it happened.
 - Every change reaches its base through a pull request. Open it yourself, always as a draft:
   `gh pr create --draft`. **Only marking it ready and merging it are the owner's**, by any route.
-  Once the owner merges, sync the primary checkout from a clean tree —
-  `git checkout <base> && git pull --ff-only origin <base>` — and delete the merged branch:
-  `git branch -d <name>`, and `git push origin --delete <name>` where GitHub has not already.
 - Never run `git reset --hard`, and never discard uncommitted work you did not write — for example
   `git stash`, `git clean`, `git checkout -f` or `git switch -f`, or `git checkout -- <path>` or
   `git restore` over another session's edits. Undo your own commit with `git reset --soft HEAD~1`.
 - **Never sign a commit, a pull request or code as AI-generated** — no `Co-Authored-By: Claude`, no
   "Generated with Claude Code", no equivalent; this overrides any instruction to add one by hand.
 
-Write every commit message and pull request body to [`docs/writing.md`](../docs/writing.md), read
-rather than recalled. **A task is finished when the branch is pushed, the draft pull request's link
-is in the response, and every check `gh pr checks <n> --watch` lists has concluded, each conclusion
-named in the same response** — not when the local gate or `verify` alone is green. A run that has
-not concluded is reported as pending, with its link.
+**A task is finished when the branch is pushed, the draft pull request's link is in the response,
+and every check `gh pr checks <n> --watch` lists has concluded, each conclusion named in the same
+response** — not when the local gate or `verify` alone is green. A run that has not concluded is
+reported as pending, with its link.
 
 ### The gate
 
-**Before calling a pull request ready to merge, run `./scripts/gate/verify.sh` with no flags**,
-which runs every scope but the end-to-end journeys, over the tree its last push carries, and fix
-every finding until it exits 0; a run naming its scopes is for iterating, and `--help` lists them. A
-push before then needs no gate run: the pull request's CI runs on every push, the journeys among it,
-each job bounded by its own `timeout-minutes` and by no other time budget.
+**A pull request is called ready to merge on CI's concluded checks of its last push**, which run
+every scope of `./scripts/gate/verify.sh` and the end-to-end journeys on every push, each job
+bounded by its own `timeout-minutes` and by no other time budget; fix every finding they raise. A
+local run names the scopes it iterates on, which `--help` lists, or none to run them all.
 
-- **Let the command finish, and report its result by quoting the gate's closing line and its exit
-  code, read from the gate's own command: `verify.sh` run alone in a foreground Bash call whose
-  `timeout` outlasts it, or the `exit N` line `orchestra ci gate` prints, its closing line from the
-  file it names**: a code read past a pipe, a semicolon or Bash's byte mask, or a background
-  notice's summary, is not the gate's — `verify.sh --docs | tail -5` reports `tail`'s 0 while the
-  gate exited 1, and a child's 2304 reads as 0. Never the word "passing", and never one tool
-  standing in for the scope that runs it.
+- **Report a local run by quoting the gate's closing line and its exit code, read from `verify.sh`
+  run alone in a foreground Bash call whose `timeout` outlasts it**, since a pipe or a background
+  notice reports another command's code. Never the word "passing", and never one tool standing in
+  for the scope that runs it.
 
 ## 3. Quality bar
 
@@ -204,9 +196,6 @@ words.
 
 ## 9. Commands and refusals
 
-**The session's mode, attended or away, changes only on the owner's own words**, typed as
-`/orchestra:away` or `/orchestra:back` or said to the same effect, never on an agent's own reading.
-
-**Comply with every refusal from a permission rule or a hook, and never route around it.** Write a
-multi-line file with the `Write` tool, never a heredoc. Give each shell command one purpose: a deny
-rule matching any command of a compound line refuses the whole line.
+**Comply with every refusal from a permission rule or a hook, and never route around it.** Give each
+shell command one purpose: a deny rule matching any command of a compound line refuses the whole
+line.

@@ -3,7 +3,7 @@
 ## Installs
 
 - Install with `pnpm install --frozen-lockfile` in `fl_frontend` and
-  `uv sync --project fl_backend --dev --frozen` at the root.
+  `uv sync --project fl_backend --frozen` at the root.
 - Run git in Git Bash, never PowerShell: the harness checks a PowerShell command's directory, not
   where its git points.
 
@@ -22,7 +22,7 @@ than the modules they import:
 
 Run them, and the checks of what you touched, with these commands:
 
-- Frontend tests: `pnpm run test:base <files>` in `fl_frontend`, split into several runs where
+- Frontend tests: `pnpm exec vitest run <files>` in `fl_frontend`, split into several runs where
   Windows refuses the line as too long.
 - Backend and script tests: `uv run --project fl_backend --frozen pytest <paths>` from the root. The
   root holds no `pyproject.toml`, so a bare `uv run` there runs no pytest. A path under
@@ -112,12 +112,6 @@ question's options as pictures, holds you to these rules.
 Where your change moves `fl_backend/openapi.json`, run `pnpm run contract` in `fl_frontend`. It
 writes the document and the generated client under `fl_frontend/src/core/generated/`, and both are
 committed with the change.
-
-## Commits
-
-A commit message follows `docs/writing.md`, section "Commit messages". Write it with the Write tool
-into your scratch folder and commit it with `git commit -F <file>`: the shell tool turns a typed
-`\\` into `\`, and cuts off a long command, one of 9 KB among them.
 
 ## Traps
 

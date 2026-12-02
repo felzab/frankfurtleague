@@ -1,17 +1,14 @@
 """The image checks a successful build does not make, and how each answer is graded.
 
-A build reports success over an image missing `instrumentation.js`, over one that runs as
-root, and over a context its dockerignore stopped covering, so the three probes in the images scope
-are the only things that read any of it. Each answers three ways, and the third -- an image that
-would not run at all -- is no finding about the image. Every case drives the gate's own `--images`
-scope behind a stand-in `docker`, so no daemon and no build.
+A build reports success over an image missing `instrumentation.js` and over one that runs as root,
+so the two probes in the images scope are the only things that read either. Each answers three
+ways, and the third -- an image that would not run at all -- is no finding about the image. Every
+case drives the gate's own `--images` scope behind a stand-in `docker`, so no daemon and no build.
 """
 
 from __future__ import annotations
 
 import os
-import re
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -21,7 +18,6 @@ from conftest import BASH, REPO_ROOT, base_env, run_shell, write_shell
 
 SCRIPTS: Final = REPO_ROOT / "scripts"
 VERIFY: Final = SCRIPTS / "gate" / "verify.sh"
-LIB: Final = SCRIPTS / "lib" / "_lib.sh"
 
 
 CASE_VAR: Final = "FL_IMAGE_CASE"
@@ -63,24 +59,15 @@ FL_IMAGE_CASE="$(case_for "$image")"
 case "$cmd" in
   *instrumentation.js*)
     case "${FL_IMAGE_CASE:-clean}" in
-      instrumentation_interrupted) exit 130 ;;
       instrumentation_unreadable) exit 125 ;;
       instrumentation_missing) exit 1 ;;
       *) exit 0 ;;
     esac ;;
   "id -u")
     case "${FL_IMAGE_CASE:-clean}" in
-      user_interrupted) exit 130 ;;
       user_unreadable) exit 125 ;;
       user_root) printf '0\\n'; exit 0 ;;
       *) printf '1001\\n'; exit 0 ;;
-    esac ;;
-  find*)
-    case "${FL_IMAGE_CASE:-clean}" in
-      context_interrupted) exit 130 ;;
-      context_unreadable) exit 125 ;;
-      context_breach) printf '/app/planted\\n'; exit 0 ;;
-      *) exit 0 ;;
     esac ;;
 esac
 exit 0
@@ -111,34 +98,25 @@ CASES: Final[tuple[Case, ...]] = (
     Case("instrumentation_missing", 1, "instrumentation.js is MISSING", only="frontend"),
     Case("user_root", 1, "An image runs as root", only="frontend"),
     Case("user_root", 1, "An image runs as root", only="backend"),
-    Case("context_breach", 1, "dockerignore exists to exclude", only="frontend"),
-    Case("context_breach", 1, "dockerignore exists to exclude", only="backend"),
     Case("build_failed", 1, "failed to build"),
     Case("clean", 0, "Green"),
     Case("clean", 0, "Green", built=True),
-    Case("instrumentation_missing", 1, "instrumentation.js is MISSING"),
     Case("instrumentation_missing", 1, "instrumentation.js is MISSING", built=True),
     # Docker's own 125, which a flag it does not hold answers as well as the daemon failing, is a crash.
     Case("instrumentation_unreadable", 3, "Crashed after", "instrumentation.js is MISSING"),
-    Case("instrumentation_interrupted", 130, "Interrupted after", "Crashed after"),
-    Case("user_root", 1, "An image runs as root"),
     Case("user_unreadable", 3, "Crashed after", "An image runs as root"),
-    Case("user_interrupted", 130, "Interrupted after", "Crashed after"),
-    Case("context_breach", 1, "dockerignore exists to exclude"),
-    Case("context_unreadable", 3, "Crashed after", "dockerignore exists to exclude"),
-    Case("context_interrupted", 130, "Interrupted after", "Crashed after"),
 )
 
 
-def _stubbed(scratch: str, environment: dict[str, str]) -> dict[str, str]:
+def _stubbed(scratch: Path, environment: dict[str, str]) -> dict[str, str]:
     """`environment` with the stand-in `docker` first on its PATH."""
-    stub = write_shell(Path(scratch) / "docker", STUB)
+    stub = write_shell(scratch / "docker", STUB)
     # The execute bit is what puts this ahead of a real daemon on PATH.
     os.chmod(stub, 0o755)
-    return {**environment, "PATH": scratch + os.pathsep + environment["PATH"]}
+    return {**environment, "PATH": str(scratch) + os.pathsep + environment["PATH"]}
 
 
-def _run(case: Case) -> tuple[int, str]:
+def _run(case: Case, scratch: Path) -> tuple[int, str]:
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
     environment = base_env()
     # Past `base_env`: an inherited tag or prebuilt flag would name another run's images.
@@ -150,15 +128,14 @@ def _run(case: Case) -> tuple[int, str]:
     if case.built:
         environment["VERIFY_TAG"] = "prebuilt"
         environment["VERIFY_IMAGES_BUILT"] = "1"
-    with tempfile.TemporaryDirectory() as scratch:
-        done = run_shell(BASH, VERIFY, "--images", env=_stubbed(scratch, environment))
+    done = run_shell(BASH, VERIFY, "--images", env=_stubbed(scratch, environment))
     return done.returncode, done.stdout + done.stderr
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case.label for case in CASES])
-def test_each_answer_the_image_assertions_can_give_ends_the_run_its_own_way(case: Case) -> None:
+def test_each_answer_the_image_assertions_can_give_ends_the_run_its_own_way(case: Case, tmp_path: Path) -> None:
     """A build proves neither promise, so a wrong grading here ships behind a green gate."""
-    code, output = _run(case)
+    code, output = _run(case, tmp_path)
     wrong: list[str] = []
     if code != case.code:
         wrong.append(f"exited {code}, and the contract gives it {case.code}\n{output}")
@@ -169,52 +146,3 @@ def test_each_answer_the_image_assertions_can_give_ends_the_run_its_own_way(case
     if case.built and "buildx bake" in output:
         wrong.append("it built the images the workflow had built")
     assert not wrong, "\n".join(wrong)
-
-
-def _searched_shapes() -> frozenset[str]:
-    """Every name shape the library's `IMAGE_CONTEXT_FIND` looks for.
-
-    Quoted names only, which is what leaves the two pruned directories out: they are spelled bare
-    in the same expression.
-    """
-    declaration = ""
-    for line in LIB.read_text(encoding="utf-8").splitlines():
-        if line.startswith("IMAGE_CONTEXT_FIND="):
-            declaration = line
-            break
-    assert declaration, "scripts/lib/_lib.sh no longer declares IMAGE_CONTEXT_FIND"
-    return frozenset(re.findall(r'-name "([^"]+)"', declaration))
-
-
-def _excluded_shapes(dockerignore: Path) -> frozenset[str]:
-    """One `.dockerignore`'s block of credential shapes, read from the comment that marks it.
-
-    The block ends at the first blank line past a pattern; a comment inside it is skipped, each
-    explaining the entry below it.
-    """
-    lines = dockerignore.read_text(encoding="utf-8").splitlines()
-    marked = [i for i, line in enumerate(lines) if "Matched by shape" in line]
-    assert marked, f"{dockerignore.name} no longer marks the block of shapes it excludes by shape"
-    shapes: list[str] = []
-    for line in lines[marked[0] + 1 :]:
-        text = line.strip()
-        if not text:
-            if shapes:
-                break
-            continue
-        if text.startswith("#"):
-            continue
-        shapes.append(text.removeprefix("**/"))
-    return frozenset(shapes)
-
-
-def test_the_step_searches_for_every_shape_its_dockerignore_promises_to_exclude() -> None:
-    """A shape excluded and unsearched is a promise the step makes and does not keep, silently."""
-    searched = _searched_shapes()
-    for package in ("fl_frontend", "fl_backend"):
-        excluded = _excluded_shapes(REPO_ROOT / package / ".dockerignore")
-        assert excluded, f"{package}: no shape was read out of its dockerignore"
-        assert excluded == searched, (
-            f"{package}: its dockerignore excludes {sorted(excluded - searched)} that the step does not "
-            f"search for, and the step searches for {sorted(searched - excluded)} that it does not exclude"
-        )

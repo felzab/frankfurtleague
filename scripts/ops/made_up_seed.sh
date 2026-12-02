@@ -11,9 +11,9 @@
 # seeded: the script refuses any stack not running the mongo service, and the seed any server but that one.
 # The seed reads every document through its record model before it empties anything. Exit 0 seeded; 1 an insert the
 # database refused, named by the seed's own account; 2 refused, Docker not responding, no backend running, another stack,
-# a frontend not stopped, another server, a state the seed does not hold, or a seed that could not load its settings or
-# write the database; 130 interrupted; 3 or more a step that crashed, a document its model refuses among them, its own
-# status kept where it is 3 or more.
+# another server, a state the seed does not hold, or a seed that could not load its settings or write the database; 130
+# interrupted; 3 or more a step that crashed, a document its model refuses among them, its own status kept where it is 3
+# or more.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
@@ -41,22 +41,16 @@ step "The stack the seed loads into"
 # service, and production runs none. `--all` lists a stopped container too, and a one-off one `docker compose run`
 # labels, which does none of its service's own work but writes as its service does.
 listed="$(docker compose ps --all --format '{{.Service}} {{.State}} {{.Label "com.docker.compose.oneoff"}}')"
-running=" "; frontend=""
+running=" "
 while IFS=' ' read -r service state oneoff; do
   if [[ "$state" == running && "${oneoff%$'\r'}" == False ]]; then running+="${service} "; fi
-  # A restarting frontend comes back and a paused one resumes: only an exited or a created one stays stopped.
-  if [[ "$service" == frontend && "$state" != exited && "$state" != created ]]; then frontend="$state"; fi
 done <<<"$listed"
 # Refused rather than failed at the first hand-in: with no backend running, nothing has been judged.
 [[ "$running" == *" backend "* ]] \
   || refuse "the stack's backend is not running, so there is nothing to seed. Start the stack first."
 [[ "$running" == *" mongo "* ]] \
   || refuse "the made-up seed loads only into the local or the end-to-end stack, and this one runs no mongo service."
-# The seed empties and refills one collection after another, and the frontend is the database's one other writer: its
-# passes and the requests it serves would write from a league half loaded.
-[[ -z "$frontend" ]] \
-  || refuse "the stack's frontend is ${frontend}, and the seed writes only a database nothing else writes. Stop it first."
-ok "the local or the end-to-end stack, its backend running and its frontend stopped"
+ok "the local or the end-to-end stack, its backend running"
 
 step "The made-up league${LANDING:+, the landing ${LANDING}}"
 # Through stdin and into the container's own /tmp, written as the container's user: a bind mount would differ between

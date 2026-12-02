@@ -32,17 +32,12 @@ OBJECT_ID_REGEX = "[0-9a-fA-F]{24}"
 
 
 def parse_object_id(value: str) -> ObjectId | None:
-    """`None` rather than a raise: a value bson refuses and one it decodes to something else are one answer to the payload type."""
+    """`None` rather than bson's `InvalidId`, which is no `ValueError` and so no validation error to pydantic."""
 
     try:
-        oid = ObjectId(value)
+        return ObjectId(value)
     except InvalidId:
         return None
-
-    # `bytes.fromhex` skips ASCII whitespace and bson re-checks no length, so a 24-character value
-    # holding two of them is kept as an eleven-byte id nobody sent. Folded, because bson
-    # lower-cases a well-formed upper-case id and that is not the defect.
-    return oid if str(oid).lower() == value.lower() else None
 
 
 class CustomObjectIdAnnotation:
@@ -52,8 +47,6 @@ class CustomObjectIdAnnotation:
         def validate_str_to_oid(v: str) -> ObjectId:
             oid = parse_object_id(v)
             if oid is None:
-                # No `from`: the reader answers `None` both for a value bson refused and for one
-                # it decoded to something else, so there is no single cause to chain.
                 raise ValueError("Invalid ObjectId")
 
             return oid

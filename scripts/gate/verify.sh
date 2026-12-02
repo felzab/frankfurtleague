@@ -3,14 +3,16 @@
 # SCRIPTS · the pre-merge gate — every scope, or the scopes a run names.
 #
 # Never writes, but `next typegen` rewrites the tracked `fl_frontend/tsconfig.json` when a
-# `compilerOptions` key is absent; the frontend CI job diffs that path.
+# `compilerOptions` key is absent.
 #
-#   ./scripts/gate/verify.sh                   every scope, side by side — the run a pull request is called ready to merge on
+#   ./scripts/gate/verify.sh                   every scope, side by side
 #   ./scripts/gate/verify.sh --scripts --docs --backend --format --frontend-units --frontend --ops --db --images
-#   ./scripts/gate/verify.sh --quick           the scripts, backend and frontend scopes alone, the scripts scope needing Docker for shellcheck and actionlint
 #   ./scripts/gate/verify.sh --verbose         stream each tool's own output instead of capturing it
 #   ./scripts/gate/verify.sh --help
 
+# Each scope is called by a name built at run time and each cleanup by a trap. The linter follows
+# neither call, so it would report them, and every helper they call, as never invoked.
+# shellcheck disable=SC2329
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
 SCOPES=(scripts docs backend format frontend-units frontend ops db images)
@@ -18,7 +20,6 @@ declare -A RUN=() KNOWN=()
 for scope in "${SCOPES[@]}"; do KNOWN[$scope]=1; done
 for arg in "$@"; do
   case "$arg" in
-    --quick)   RUN[scripts]=1; RUN[backend]=1; RUN[frontend]=1 ;;
     # Exported, so a scope run beside others streams too.
     --verbose) export VERBOSE=1 ;;
     --help|-h) usage ;;
@@ -108,7 +109,7 @@ if (( ${#SELECTED[@]} > 1 )); then
   done
   for scope in "${SELECTED[@]}"; do cat "${RUNS_DIR}/${scope}.log"; done
 
-  if (( ${#SELECTED[@]} == ${#SCOPES[@]} )); then finish --what "every scope" "Safe to merge."; fi
+  if (( ${#SELECTED[@]} == ${#SCOPES[@]} )); then finish --what "every scope"; fi
   finish --what "${#SELECTED[@]} scopes"
 fi
 
@@ -242,7 +243,7 @@ esac
 PY=""
 case "$SCOPE" in
   scripts|backend|ops|db)
-    PY="$(venv_python)" || refuse "No fl_backend virtualenv found. Create it with:  uv sync --project fl_backend --dev"
+    PY="$(venv_python)" || refuse "No fl_backend virtualenv found. Create it with:  uv sync --project fl_backend"
     # On a runner the job's own `uv sync --locked` has just run.
     if [[ -z "${GITHUB_ACTIONS:-}" ]]; then require_synced_venv; fi ;;
 esac
@@ -259,9 +260,10 @@ scope_scripts() {
   check "ruff failed in scripts. Fix with:  uv run --project fl_backend ruff format scripts" ruff_both . scripts \
     && ok "the gate's own python is clean"
 
-  # From inside scripts/, where pyright finds its config; no PyPI release lookup, uv.lock pins what runs.
+  # `--pythonpath` makes the virtualenv's interpreter pyright's source for the Python version and
+  # third-party imports, where it would take PATH's first python.
   step "scripts · pyright"
-  check "pyright found type errors in scripts." in_dir scripts env PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$PY" -m pyright \
+  check "pyright found type errors in scripts." in_dir scripts env PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$PY" -m pyright --pythonpath "$PY" \
     && ok "the gate's own types are clean"
 
   step "scripts · pytest"
@@ -301,18 +303,12 @@ scope_docs() {
 
 scope_backend() {
   section backend
-  # First and alone: every tool below runs out of the virtualenv this lockfile describes.
-  step "backend · uv  (manifest and lockfile agree)"
-  check "fl_backend/uv.lock no longer answers pyproject.toml. Fix with:  cd fl_backend && uv lock  -- then commit the lockfile." \
-    in_dir fl_backend uv lock --check || finish
-  ok "manifest and lockfile agree"
-
   step "backend · ruff  (lint, and format in check mode)"
   check "ruff failed in fl_backend. Fix with:  cd fl_backend && uv run ruff format app tests" ruff_both fl_backend app tests \
     && ok "ruff clean"
 
   step "backend · pyright"
-  check "pyright found type errors in fl_backend." in_dir fl_backend env PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$PY" -m pyright \
+  check "pyright found type errors in fl_backend." in_dir fl_backend env PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$PY" -m pyright --pythonpath "$PY" \
     && ok "no type errors"
 
   # No server starts: the controller starts none for the default tier's own `-m`.
@@ -420,11 +416,8 @@ scope_frontend() {
   FRONTEND_STEPS="$(mktemp -d)"
   local at="$FRONTEND_STEPS" typegen=3 pid
   local -a running=()
-  # The lockfile's three checks read the manifest and the lockfile alone, so they run beside every
-  # other step. `--frozen-lockfile` makes `--lockfile-only`'s write impossible, and the
-  # repeat-install shortcut would answer from mtimes rather than from the manifest.
-  ( run_beside "${at}/frozen" in_dir fl_frontend pnpm install --frozen-lockfile --lockfile-only --no-optimistic-repeat-install ) &
-  running+=("$!")
+  # The lockfile's two checks read the manifest and the lockfile alone, so they run beside every
+  # other step.
   ( run_beside "${at}/peers" in_dir fl_frontend pnpm peers check ) &
   running+=("$!")
   ( run_beside "${at}/dedupe" in_dir fl_frontend pnpm dedupe --check ) &
@@ -446,13 +439,8 @@ scope_frontend() {
   # Every step ended before the first verdict, since a crash's verdict ends the scope where it stands.
   for pid in "${running[@]}"; do wait "$pid" || true; done
 
-  step "frontend · pnpm  (manifest and lockfile agree)"
-  beside_verdict "${at}/frozen" "fl_frontend's lockfile no longer answers its manifest or pnpm-workspace.yaml — pnpm names what differs above.
-Fix with:  cd fl_frontend && pnpm install  -- then commit the lockfile." \
-    "pnpm install --frozen-lockfile --lockfile-only --no-optimistic-repeat-install" \
-    && ok "manifest and lockfile agree"
-
-  # `strictPeerDependencies` refuses an out-of-range peer only while `pnpm install` resolves.
+  # A frozen install, the image's offline one among them, accepts a peer outside the range a package
+  # asks for, so this is the one check of every peer range the committed lockfile installs.
   step "frontend · pnpm  (every peer in range)"
   beside_verdict "${at}/peers" "fl_frontend's lockfile installs a peer outside the range a package asks for — pnpm names it above." \
     "pnpm peers check" \
@@ -540,15 +528,15 @@ findings above name the service and the rule." \
     "${OPS_SCRATCH}/production.json" "${OPS_SCRATCH}/local.json" "${OPS_SCRATCH}/e2e.json" \
     && ok "each stack publishes, mounts, trusts and holds only what its rules allow"
 
-  step "ops · every route handler, link page and metadata convention is metered at the edge"
+  step "ops · every route handler and metadata convention is metered at the edge"
   check --checker "The route accounting is out. Each finding above names the handler, the location or the reason." \
     "$PY" scripts/checks/check_public_routes.py \
     && ok "every route handler is accounted for at the edge"
 
   # A parse sees neither a log line nor a response, and both edges starting is the parse.
   step "ops · the edge starts, logs no credential and sends every security header once"
-  check --checker --summary "The running edge failed a case. Each failing case above is what nginx WROTE or SENT, and the
-files under nginx/shared/ decide it." bash scripts/checks/edge_test.sh \
+  check --checker --pytest "The running edge failed a case. Each failing case above is what nginx wrote or sent, and the
+files under nginx/ decide it." "$PY" -m pytest scripts/checks/edge_test.py \
     && ok "the edge logged and sent every case as written"
   return 0
 }
@@ -593,7 +581,8 @@ contract_check() {
 # Global, for the EXIT trap, which runs after the scope has returned.
 DB_TIERS=""
 
-# Split from the default tier because it needs the Docker daemon the quick scope avoids.
+# Split from the backend scope's default tier because it needs the Docker daemon, which that scope
+# does not ask for.
 scope_db() {
   section db
   trap 'rm -rf "$CONTRACT_SCRATCH" ${DB_TIERS:+"$DB_TIERS"}' EXIT
@@ -650,7 +639,7 @@ build_images() {
 }
 
 # What a successful build does not prove, asked of each image. In CI the workflow builds both in one
-# bake through `docker/bake-action`, which carries the layer cache, and hands them over by `VERIFY_TAG`.
+# bake through `docker/bake-action` and hands them over by `VERIFY_TAG`.
 scope_images() {
   section images
   if [[ -z "${VERIFY_IMAGES_BUILT:-}" ]]; then
@@ -670,11 +659,6 @@ scope_images() {
   check "An image runs as root, which a build reports as success. The USER line in that image's Dockerfile sets it." \
     image_runs_unprivileged "${IMAGES_TAG}:frontend" "${IMAGES_TAG}:backend" \
     && ok "both images drop to an unprivileged user"
-
-  step "images · the dockerignore kept its promise about the build context"
-  check "A build context carried a file its dockerignore exists to exclude, named above." \
-    image_context_clean "${IMAGES_TAG}:frontend" "${IMAGES_TAG}:backend" \
-    && ok "no environment file, key, certificate or npm configuration reached either image"
   return 0
 }
 

@@ -3,28 +3,16 @@
 
 // At the top of this folder whatever moves below it: at the repository root it would become the
 // nearest configuration for `fl_backend/` too, and `include` is read relative to this file, so a
-// copy inside a category would type-check that category alone. `pythonVersion` is pinned so pyright
-// infers none per machine.
+// copy inside a category would type-check that category alone.
 
 // `extraPaths` names the directories a run puts on `sys.path` for itself, which pyright emulates
 // for none of them: `lib/` through each entry point's own insert, `checks/` because python seeds
 // the script's directory.
-
-// `venvPath` and `venv` name the backend's virtualenv, the one every python scope of the gate runs
-// in, so pytest's import resolves for the gate and for a plain `pyright` run from this folder alike.
-
-// `standard` is pyright's own default, and this folder is clean at it. The backend runs it too,
-// less the one rule its own block records, so the two settings are measured separately rather
-// than one following the other.
 
 // `reportDeprecated` refuses a use of what the stubs mark deprecated, as the backend's block does,
 // while its replacement stands beside it rather than at the release that removes it.
 {
   "include": ["."],
   "extraPaths": ["lib", "checks"],
-  "venvPath": "../fl_backend",
-  "venv": ".venv",
-  "typeCheckingMode": "standard",
-  "reportDeprecated": "error",
-  "pythonVersion": "3.15"
+  "reportDeprecated": "error"
 }

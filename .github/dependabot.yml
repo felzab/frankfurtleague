@@ -117,13 +117,12 @@ updates:
   # --- Base images ----------------------------------------------------------------------------
 
   # Both Dockerfiles pin their base image, and the backend's `FROM ghcr.io/astral-sh/uv ... AS uv`
-  # stage is a second image in the same file. CI's `images` job runs on the pull request itself, so
-  # a base-image bump proves both images build before it merges.
+  # stage is a second image in the same file, whose tag is the uv CI installs too. CI's `images` job
+  # runs on the pull request itself, so a base-image bump proves both images build before it merges.
   #
   # Each `FROM` names a tag and its digest, and this ecosystem rewrites the two together; the
   # compose ecosystem below does the same for every image either stack names. It moves the `FROM`
-  # line alone, so its pull request for a new Node or uv stays red until the pin moves on the same
-  # branch.
+  # line alone, so its pull request for a new Node stays red until the pin moves on the same branch.
   #
   # No security update reaches this ecosystem, so a Node or Python security release waits for this
   # schedule and its cooldown: weekly, so eight days at worst.

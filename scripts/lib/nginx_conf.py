@@ -1,22 +1,15 @@
 """nginx's configuration as a tree of directives, the one parser every check of the edge reads it through.
 
-A construct outside the subset this reader parses raises `NginxSyntax` rather than answering, and each
-query below refuses with the kernel's `EXIT_REFUSED` where the file does not say what it asks: a reader
-guessing past a spelling it cannot read would grade the edge on a figure nobody wrote.
-
-Run as a script, it answers the edge test's questions about the files it serves, each on stdout as bytes,
-so no Windows text stream adds a carriage return to a value the test compares.
+A construct outside the subset this reader parses raises `NginxSyntax` rather than answering, as does each
+query below where the file does not say what it asks, and its caller refuses: a reader guessing past a
+spelling it cannot read would grade the edge on a figure nobody wrote.
 """
 
 from __future__ import annotations
 
-import argparse
-import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-
-from checker_kernel import EXIT_OK, EXIT_REFUSED, run
 
 
 class NginxSyntax(Exception):
@@ -171,18 +164,14 @@ def headers(sent: tuple[Directive, ...], source: str) -> list[tuple[str, str]]:
     return found
 
 
-def figure(block: Directive, directive: str, zone: str, source: str) -> int:
-    """The burst of a block's `limit_req` on `zone`, or the figure of its `limit_conn` on it."""
+def figure(block: Directive, zone: str, source: str) -> int:
+    """The burst of a block's `limit_req` on `zone`."""
     for child in block.block or ():
-        if child.name != directive:
-            continue
-        if directive == "limit_req" and f"zone={zone}" in child.args:
+        if child.name == "limit_req" and f"zone={zone}" in child.args:
             bursts = [arg.removeprefix("burst=") for arg in child.args if arg.startswith("burst=")]
             if len(bursts) == 1 and bursts[0].isdigit():
                 return int(bursts[0])
-        if directive == "limit_conn" and len(child.args) == 2 and child.args[0] == zone and child.args[1].isdigit():
-            return int(child.args[1])
-    raise NginxSyntax(f"{source}:{block.line}: `location {' '.join(block.args)}` declares no {directive} figure on {zone} this reader can read")
+    raise NginxSyntax(f"{source}:{block.line}: `location {' '.join(block.args)}` declares no limit_req figure on {zone} this reader can read")
 
 
 def returned(block: Directive, status: str, source: str) -> str:
@@ -191,60 +180,3 @@ def returned(block: Directive, status: str, source: str) -> str:
     if len(found) != 1:
         raise NginxSyntax(f"{source}:{block.line}: `location {' '.join(block.args)}` returns no single {status} body")
     return found[0]
-
-
-def _emit(text: str) -> None:
-    sys.stdout.flush()
-    sys.stdout.buffer.write(text.encode("utf-8"))
-    sys.stdout.buffer.flush()
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Answer the edge test's questions about the configuration it serves.")
-    queries = parser.add_subparsers(dest="query", required=True)
-    one = queries.add_parser("headers", help="each security header as `name<TAB>value`")
-    one.add_argument("headers_file", type=Path)
-    one = queries.add_parser("locations", help="each top-level location as `arguments<TAB>zones`")
-    one.add_argument("file", type=Path)
-    one = queries.add_parser("figure", help="a location's limit_req burst or limit_conn figure on a zone")
-    one.add_argument("file", type=Path)
-    one.add_argument("location")
-    one.add_argument("directive", choices=("limit_req", "limit_conn"))
-    one.add_argument("zone")
-    one = queries.add_parser("returned", help="what a location's `return <status>` answers, as written")
-    one.add_argument("file", type=Path)
-    one.add_argument("location")
-    one.add_argument("status")
-    one = queries.add_parser("directives", help="every directive of each file as `file<TAB>name arguments`")
-    one.add_argument("files", type=Path, nargs="+")
-    args = parser.parse_args()
-    try:
-        if args.query == "headers":
-            _emit("".join(f"{name}\t{value}\n" for name, value in headers(read(args.headers_file), args.headers_file.name)))
-        elif args.query == "locations":
-            lines = []
-            for block in read(args.file):
-                if block.name == "location":
-                    zones = sorted(
-                        arg.removeprefix("zone=")
-                        for child in block.block or ()
-                        if child.name == "limit_req"
-                        for arg in child.args
-                        if arg.startswith("zone=")
-                    )
-                    lines.append(f"{' '.join(block.args)}\t{','.join(zones)}\n")
-            _emit("".join(lines))
-        elif args.query == "figure":
-            _emit(f"{figure(location(read(args.file), args.location, args.file.name), args.directive, args.zone, args.file.name)}\n")
-        elif args.query == "returned":
-            _emit(returned(location(read(args.file), args.location, args.file.name), args.status, args.file.name))
-        else:
-            _emit("".join(f"{path.as_posix()}\t{' '.join((one.name, *one.args))}\n" for path in args.files for one in walk(read(path))))
-    except (NginxSyntax, OSError, UnicodeDecodeError) as error:
-        print(f"      {error}", file=sys.stderr)
-        return EXIT_REFUSED
-    return EXIT_OK
-
-
-if __name__ == "__main__":
-    sys.exit(run(main))

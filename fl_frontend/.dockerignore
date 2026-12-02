@@ -30,12 +30,8 @@
 # Build output. The builder writes its own; the host's copy could only shadow it.
 .next/
 
-# tsc's cache would put `pnpm typecheck` into the layer key of the builder's whole-context COPY.
-# `**/`, as `.gitignore` spells it: tsc names the file after its config, so a nested config writes
-# a nested cache.
-**/*.tsbuildinfo
-
-# eslint's default cache, and the same layer-key dependence on whether anyone ran `eslint --cache`.
+# eslint's default cache, which would put whether anyone ran `eslint --cache` into the
+# builder's layer key.
 .eslintcache
 
 **/*.log
