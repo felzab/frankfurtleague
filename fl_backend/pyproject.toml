@@ -63,9 +63,8 @@ DEP002 = ["tzdata", "uvicorn"]
 # A release younger than a day is left out of every resolution, the day Dependabot's cooldown waits.
 # Relative, so it moves with the clock rather than freezing the graph at a date.
 exclude-newer = "1 day"
-# zizmor from a wheel alone: its sdist builds with a Rust toolchain and a build backend no hash in
-# the lockfile covers.
-no-build-package = ["zizmor"]
+# Every package from a wheel alone: a source build runs a build backend no hash in the lockfile covers.
+no-build = true
 
 [tool.ruff]
 line-length = 144
