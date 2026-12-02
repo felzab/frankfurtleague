@@ -19,8 +19,8 @@ captured on the local stack at 360 and 1440 CSS pixels in both themes; `docs/fro
    same block and the same pattern as on the neighbouring pages?
 5. Does a page lose a fact, a control or a flow step a person used, and is that loss on an owner's
    ruling?
-6. Did the change make a visible choice no ruling, card or standard settles, which the owner
-   decides, since no design detail is an agent's to decide?
+6. Did the change make a visible choice no ruling, standard or stated taste of the owner settles,
+   which the owner decides?
 7. Is the page still rich in the shared blocks, each used the same way wherever it stands and never
    a one-off, with each fact once?
 
