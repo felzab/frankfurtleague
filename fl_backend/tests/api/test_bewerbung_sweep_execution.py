@@ -306,16 +306,29 @@ def reminder_mail(to: str, seats: list[str]) -> dict[str, Any]:
 
 
 class TestTheReminderClock:
-    async def test_it_stamps_every_due_seat_and_owes_one_mail_a_person(self, mongo_replica_set_url: str):
-        """One mail for the double-seated person naming both seats; the deadline and the first links stand."""
+    async def test_it_stamps_every_due_seat_and_owes_one_mail_a_person_and_the_erasure_takes_exactly_the_due_application(
+        self, mongo_replica_set_url: str
+    ):
+        """One mail for the double-seated person naming both seats, its first links standing, and of the other rows only the due one goes."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await sweep(database, client, now=MAIL_NOW)
+            await sweep(database, client)
 
-            return await reminded(database), await owed(database, "bewerbung_reminder"), await stored(database, REMIND_OID)
+            return (
+                await reminded(database),
+                await owed(database, "bewerbung_reminder"),
+                await stored(database, REMIND_OID),
+                await stored(database, DELETE_OID),
+                await stored(database, OTHER_SEASON_OID),
+                await retention_rows(database),
+            )
 
-        chased, mails, document = await on_a_league(mongo_replica_set_url, body)
+        chased, mails, document, due, other, rows = await on_a_league(mongo_replica_set_url, body)
 
+        assert due is None
+        assert other is not None
+        # The decline clock's one write and this application's, each in its own transaction, naming nobody.
+        assert rows == [{"by": "system", "team": None, "record_id": None, "saison_id": SAISON_ID, "count": 1}] * 2
         assert chased == {REMIND_OID}
         assert mails == [
             reminder_mail("wraxlington@example.com", ["ansprechperson", "trainer"]),
@@ -420,26 +433,6 @@ class TestTheFourteenDayClock:
         ]
         # Nothing of the people outlives the application in the notice.
         assert LAST_NAME not in str(notices)
-
-    async def test_the_erasure_takes_exactly_the_due_application_and_writes_its_one_row(self, mongo_replica_set_url: str):
-        """An application still inside its deadline, or another season's, stands."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await sweep(database, client)
-
-            return (
-                await stored(database, DELETE_OID),
-                await stored(database, REMIND_OID),
-                await stored(database, OTHER_SEASON_OID),
-                await retention_rows(database),
-            )
-
-        due, kept, other, rows = await on_a_league(mongo_replica_set_url, body)
-
-        assert due is None
-        assert kept is not None and other is not None
-        # The decline clock's one write and this application's, each in its own transaction, naming nobody.
-        assert rows == [{"by": "system", "team": None, "record_id": None, "saison_id": SAISON_ID, "count": 1}] * 2
 
     async def test_an_objections_notice_stands_as_the_deletion_notice(self, mongo_replica_set_url: str):
         """It named the deletion day to the Ansprechperson, who confirmed and is owed no second notice."""
@@ -819,32 +812,27 @@ class TestTheSeasonsOwnEndClock:
 
         assert await on_a_league(mongo_replica_set_url, body) is not None
 
-    async def test_the_pass_offers_neither_a_reminder_nor_a_notice_for_a_row_this_clock_takes(self, mongo_replica_set_url: str):
-        """The order is the whole of it: run after either, and the caller mails about an application this pass has erased."""
+    async def test_the_pass_offers_neither_a_reminder_nor_a_notice_for_a_row_this_clock_takes_and_keeps_the_accepted_one(
+        self, mongo_replica_set_url: str
+    ):
+        """Run after either, the caller mails about an application this pass has erased; the accepted one waits on the next season."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await sweep(database, client, now=MAIL_NOW)
+            await sweep(database, client)
 
             return (
                 await reminded(database),
                 await stored(database, REMIND_OID),
                 await stored(database, DELETE_OID),
                 await database[Collection.OUTBOX].count_documents({}),
+                await taken_with_the_season(database),
             )
 
         # Both undecided rows go by this clock, the one the reminder would chase and the one the fourteen days would take.
-        assert await on_a_league(mongo_replica_set_url, body, status="past", next_status="active") == (set(), None, None, 0)
+        assert await on_a_league(mongo_replica_set_url, body, status="past", next_status="active") == (set(), None, None, 0, (False, False))
 
 
 class TestTheSeasonAndOneClock:
-    async def test_nothing_goes_while_the_next_season_runs(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await sweep(database, client)
-
-            return await taken_with_the_season(database)
-
-        assert await on_a_league(mongo_replica_set_url, body, status="past", next_status="active") == (False, False)
-
     async def test_the_application_goes_and_the_contact_block_empties_once_the_next_season_is_past(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await sweep(database, client)

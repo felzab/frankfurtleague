@@ -162,78 +162,6 @@ async def view(database: AsyncDatabase, token: str) -> Any:
     return await viewed(database, token, today=TODAY)
 
 
-class TestWhatASubmissionStores:
-    """The document the record model reads back, which is the only shape the triage can then read."""
-
-    async def test_a_picked_team_is_stored_as_an_undecided_application(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Mapping[str, Any]:
-            response = await submit(database)
-            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
-
-            assert stored is not None
-            return stored
-
-        stored = await on_a_league(mongo_replica_set_url, body)
-
-        assert stored["status"] == "submitted"
-        assert stored["submitted_at"] == TODAY
-        assert stored["team_id"] == EXISTING_OID
-        assert stored["schule"] is None
-        # Present and null, never absent: the record model requires the KEY, so an omitted one is a document the
-        # read-back refuses.
-        assert "decision" in stored and stored["decision"] is None
-
-    async def test_each_consent_is_the_one_the_server_composed(self, mongo_replica_set_url: str):
-        """Each seat's consent is the one the server composed: the contact scope, the day, no stamp and no media.
-
-        Nobody has confirmed yet.
-        """
-
-        async def body(database: AsyncDatabase) -> Mapping[str, Any]:
-            response = await submit(database)
-            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
-
-            assert stored is not None
-            return stored
-
-        stored = await on_a_league(mongo_replica_set_url, body)
-
-        for seat in ("trainer", "ansprechperson", "stellvertretung"):
-            # Born with the applicant's acknowledgement and no evidence: no person has set a choice
-            # yet.
-            assert stored["kontakte"][seat]["einwilligung"] == {
-                "scope": "kontakt_data",
-                "date": TODAY,
-                "confirmed_at": None,
-                "media": False,
-            }
-            # The key is present and null, as `wunschgegner`'s is: the confirmation fills it.
-            assert "birth_date" in stored["kontakte"][seat] and stored["kontakte"][seat]["birth_date"] is None
-
-    async def test_every_answer_is_stored_as_the_school_wrote_it(self, mongo_replica_set_url: str):
-        """The document is spelled field by field, so an answer lost here is lost in silence."""
-
-        answers = {
-            "team_id": None,
-            "schule": schule_block(),
-            "trikot": {"existing_set": "12 blaue Trikots", "wunschfarbe": "blau"},
-            "kader": {"expected_size": 17, "good_spieler": 5},
-            "stufengroesse": 118,
-            "wunschgegner": "Zorbanax-Gesamtschule",
-        }
-
-        async def body(database: AsyncDatabase) -> Mapping[str, Any]:
-            response = await submit(database, **answers)
-            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
-
-            assert stored is not None
-            return stored
-
-        stored = await on_a_league(mongo_replica_set_url, body)
-
-        assert {field: stored[field] for field in answers} == answers
-
-
 async def owed(database: AsyncDatabase) -> list[Mapping[str, Any]]:
     """Every mail the Postausgang holds, by key, as owed: its recipient and its facts."""
 
@@ -246,18 +174,39 @@ def deadline_from_today() -> str:
     return (date.fromisoformat(TODAY) + timedelta(days=CONFIRMATION_DEADLINE_DAYS)).isoformat()
 
 
-class TestWhatTheCreateOwes:
-    """One mail a person in the create's own transaction, and no link before its hand-out: the inbox is the one place a raw token exists."""
+class TestWhatASubmissionStores:
+    """The document the record model reads back, which is the only shape the triage can then read."""
 
-    async def test_each_person_is_owed_one_mail_and_no_seat_holds_a_link_yet(self, mongo_replica_set_url: str):
+    async def test_a_picked_team_is_stored_undecided_with_the_composed_consents_and_owes_each_person_one_mail(self, mongo_replica_set_url: str):
+        """One mail a person in the create's own transaction, and no link before its hand-out: the inbox is the one place a raw token exists."""
+
         async def body(database: AsyncDatabase) -> Any:
             response = await submit(database)
-            document = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
+            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
 
-            assert document is not None
-            return response.created_id, document, await owed(database)
+            assert stored is not None
+            return response.created_id, stored, await owed(database)
 
-        created_id, document, mails = await on_a_league(mongo_replica_set_url, body)
+        created_id, stored, mails = await on_a_league(mongo_replica_set_url, body)
+
+        assert stored["status"] == "submitted"
+        assert stored["submitted_at"] == TODAY
+        assert stored["team_id"] == EXISTING_OID
+        assert stored["schule"] is None
+        # Present and null, never absent: the record model requires the KEY, so an omitted one is a document the
+        # read-back refuses.
+        assert "decision" in stored and stored["decision"] is None
+
+        for seat in ("trainer", "ansprechperson", "stellvertretung"):
+            # Born with the applicant's acknowledgement and no evidence: nobody has confirmed or set a choice yet.
+            assert stored["kontakte"][seat]["einwilligung"] == {
+                "scope": "kontakt_data",
+                "date": TODAY,
+                "confirmed_at": None,
+                "media": False,
+            }
+            # The key is present and null, as `wunschgegner`'s is: the confirmation fills it.
+            assert "birth_date" in stored["kontakte"][seat] and stored["kontakte"][seat]["birth_date"] is None
 
         deadline = deadline_from_today()
         stem = f"{Collection.BEWERBUNGEN}/{created_id}"
@@ -294,7 +243,7 @@ class TestWhatTheCreateOwes:
                 },
             },
         ]
-        for entry in document["confirmations"].values():
+        for entry in stored["confirmations"].values():
             # The stored deadline is the one each mail above names, so the page and the mail tell one day.
             assert (entry["token_hashes"], entry["sent_at"], entry["reminded_at"], entry["declined_at"], entry["deadline"]) == (
                 [],
@@ -304,6 +253,31 @@ class TestWhatTheCreateOwes:
                 deadline,
             )
 
+    async def test_every_answer_is_stored_as_the_school_wrote_it(self, mongo_replica_set_url: str):
+        """The document is spelled field by field, so an answer lost here is lost in silence."""
+
+        answers = {
+            "team_id": None,
+            "schule": schule_block(),
+            "trikot": {"existing_set": "12 blaue Trikots", "wunschfarbe": "blau"},
+            "kader": {"expected_size": 17, "good_spieler": 5},
+            "stufengroesse": 118,
+            "wunschgegner": "Zorbanax-Gesamtschule",
+        }
+
+        async def body(database: AsyncDatabase) -> Mapping[str, Any]:
+            response = await submit(database, **answers)
+            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
+
+            assert stored is not None
+            return stored
+
+        stored = await on_a_league(mongo_replica_set_url, body)
+
+        assert {field: stored[field] for field in answers} == answers
+
+
+class TestWhatTheCreateOwes:
     async def test_each_handed_out_link_opens_its_seat_through_the_hashes_its_hand_out_minted(self, mongo_replica_set_url: str):
         """The link the drain sends is the one the confirmation page answers: the hand-out writes its hash where the lookup reads."""
 
