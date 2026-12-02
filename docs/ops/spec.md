@@ -796,12 +796,17 @@ deliberately off.
   script Cloudflare injects, so a reader without JavaScript sees `[email protected]` where the
   league's address stands.
 - **JavaScript Detections is off**, set through the API as `enable_js: false` in the zone's Bot
-  Management configuration on 2026-12-02. This plan's dashboard shows no switch for it, and it stood
-  on with Bot Fight Mode off, injecting `/cdn-cgi/challenge-platform/scripts/jsd/main.js` into every
-  HTML page, a script Cloudflare documents as issuing a `cf_clearance` cookie the privacy notice
-  does not name
+  Management configuration on 2026-12-02. The dashboard shows no switch for it, and it stood on with
+  Bot Fight Mode off, injecting `/cdn-cgi/challenge-platform/scripts/jsd/main.js` into every HTML
+  page, a script Cloudflare documents as issuing a `cf_clearance` cookie the privacy notice does not
+  name
   (<https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/>).
-  A `GET` of `/zones/<zone>/bot_management` reads it.
+  **Bot Fight Mode is off and stays off**: under it, the same page says, JavaScript Detections is on
+  and cannot be disabled. A `GET` of `/zones/<zone>/bot_management` reads the configuration. To set
+  `enable_js: false` again, `PUT` the whole body that `GET` returned to the same path with
+  `enable_js` alone changed, since Cloudflare's update page
+  (<https://developers.cloudflare.com/api/resources/bot_management/methods/update/>) does not say
+  that a field the body omits keeps its value.
 - **Cloudflare answers every plain-HTTP request itself** with a `301` to `https://` on the same host
   (observed 2026-10-20 as `Server: cloudflare` on that answer for both hostnames). Which setting
   answers is inferred rather than read: Always Use HTTPS fits, and a redirect rule would answer the
