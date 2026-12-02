@@ -26,6 +26,7 @@ from tests.database import a_clean_database
 from tests.documents import kontaktperson_document, rules_document, saison_document, saison_team_document, team_document
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW
+from tests.whole_database import where_held
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -278,32 +279,19 @@ def as_collection(stub: _InsertFailsForOneTeam) -> AsyncCollection:
 
 
 class TestWhatAMintStores:
-    async def test_the_raw_link_reaches_the_answer_and_no_stored_field(self, mongo_replica_set_url: str):
-        """A link recoverable from the row would make the admin read the place every live credential leaks from."""
+    async def test_the_raw_link_reaches_the_answer_and_nothing_stored(self, mongo_replica_set_url: str):
+        """A link recoverable from any stored row, its log row included, would make every read of the database a leak of it."""
 
         async def body(database: AsyncDatabase) -> Any:
             response = await mint(database, TWO_SEATS)
-            stored = await database[Collection.INVITATIONS].find_one({})
+            logged = await database[Collection.ACTION_LOG].count_documents({"action": "team.invitation_created"})
 
-            return response.token, repr(stored)
+            return response.token, logged, await where_held(database, response.token)
 
-        token, stored = await on_a_league(mongo_replica_set_url, body)
+        token, logged, held = await on_a_league(mongo_replica_set_url, body)
 
-        assert token
-        assert token not in stored
-
-    async def test_the_write_is_logged_without_the_raw_link(self, mongo_replica_set_url: str):
-        """The log is the second place a value survives a feature built to keep none."""
-
-        async def body(database: AsyncDatabase) -> Any:
-            response = await mint(database, TWO_SEATS)
-
-            return response.token, repr([row async for row in database[Collection.ACTION_LOG].find()])
-
-        token, recorded = await on_a_league(mongo_replica_set_url, body)
-
-        assert "team.invitation_created" in recorded, "the mint filed no log row at all, so the assertion below holds of nothing"
-        assert token not in recorded
+        assert logged == 1, "the mint filed no log row, so the search below holds of none"
+        assert held == {token: []}
 
     async def test_the_withdrawal_is_logged_under_the_team(self, mongo_replica_set_url: str):
         """A row naming only a season says nothing of whose link went, and a search by the club misses it."""
