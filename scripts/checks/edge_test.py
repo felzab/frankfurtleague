@@ -311,23 +311,28 @@ REPORTS: Final = {"Content-Type": "application/reports+json"}
 OTP: Final = "/api/auth/sign-in/email-otp"
 
 
+# Each zone's burst, read off the block naming it, so a flood spends the key whatever the figure. Read here, as every
+# other figure, so a burst the parser cannot read stops the module at collection, which pytest ends on 2.
+BURSTS: Final = {
+    zone: figure(location(SITE, spelled, "site.conf"), zone, "site.conf")
+    for spelled, zone in (("/", "action"), ("= /api/csp-report", "cspreport"), ("= /api/client-error", "form"), ("/api/auth/", "authapi"))
+}
+
+
 @pytest.fixture(scope="module")
 def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
     """Every zone flooded past its burst on production's edge, each on a key nothing before it spent, and asked again.
 
-    Each burst is read off the block naming the zone, so a flood spends the key whatever the figure. A spent key admits
-    one request per refill interval, which a lone probe can land on, so each probe is two requests back to back.
+    A spent key admits one request per refill interval, which a lone probe can land on, so each probe is two requests
+    back to back.
     """
     sent: dict[str, list[httpx2.Response]] = {}
 
     def send(label: str, times: int, method: str, path: str, headers: dict[str, str] | None = None, **body: Any) -> None:
         sent[label] = [prod.request(method, path, headers=headers, **body) for _ in range(times)]
 
-    def burst(spelled: str, zone: str) -> int:
-        return figure(location(SITE, spelled, "site.conf"), zone, "site.conf")
-
     # The server-action zone: thirty past the burst, inside the same seconds, spend the burst and its refill.
-    send("action-flood", burst("/", "action") + 31, "POST", "/", ACTION, content="[]")
+    send("action-flood", BURSTS["action"] + 31, "POST", "/", ACTION, content="[]")
     # A form's post carrying no `Next-Action`, as one sent before the page's script loads does: refused only where the
     # zone meters a POST by its method alone.
     send("multipart", 2, "POST", "/", files={"probe": (None, "1")})
@@ -345,15 +350,15 @@ def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
     # The policy reports' zone, which spares the code check: Safari and older browsers post one report per violation,
     # so reports on the form zone would refuse a typed code. Ahead of the form zone's flood, whose key the code check
     # would otherwise meet spent.
-    send("report-flood", burst("= /api/csp-report", "cspreport") + 11, "POST", "/api/csp-report", REPORTS, content="[]")
+    send("report-flood", BURSTS["cspreport"] + 11, "POST", "/api/csp-report", REPORTS, content="[]")
     send("report-code", 1, "POST", OTP, JSON, content="{}")
     # The form zone, its two locations on one key: crash reports spend it, and the code check, metered on it rather than
     # on the library's prefix five times as loose, is refused once they have.
-    send("form-flood", burst("= /api/client-error", "form") + 6, "POST", "/api/client-error", JSON, content="{}")
+    send("form-flood", BURSTS["form"] + 6, "POST", "/api/client-error", JSON, content="{}")
     send("form-code", 2, "POST", OTP, JSON, content="{}")
     # The sign-in library's zone, on every method, and the landing, the readiness probe and the code check, asked with
     # a GET the form zone's key leaves out, on the same key.
-    send("auth-flood", burst("/api/auth/", "authapi") + 11, "GET", "/api/auth/probe")
+    send("auth-flood", BURSTS["authapi"] + 11, "GET", "/api/auth/probe")
     send("auth-landing", 2, "GET", "/signin/continue", NAVIGATION_ACCEPT)
     send("auth-ready", 2, "GET", "/api/system/is_ready")
     send("auth-code", 2, "GET", OTP)
