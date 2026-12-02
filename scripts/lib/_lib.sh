@@ -574,7 +574,7 @@ and lockfile, or pnpm itself did not start (its own words are above). Fix with: 
 }
 
 # `--frozen`, so the virtualenv is held to the lockfile alone: whether the lockfile answers
-# pyproject.toml is the change's, which the backend scope's `uv lock --check` reports as a finding.
+# pyproject.toml is the change's, which CI's `uv sync --locked` refuses before any scope runs.
 require_synced_venv() {
   quietly uv sync --project "${REPO_ROOT}/fl_backend" --check --frozen \
     || refuse "fl_backend/.venv does not match fl_backend/uv.lock, so a finding here would be about this

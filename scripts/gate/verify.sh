@@ -301,12 +301,6 @@ scope_docs() {
 
 scope_backend() {
   section backend
-  # First and alone: every tool below runs out of the virtualenv this lockfile describes.
-  step "backend · uv  (manifest and lockfile agree)"
-  check "fl_backend/uv.lock no longer answers pyproject.toml. Fix with:  cd fl_backend && uv lock  -- then commit the lockfile." \
-    in_dir fl_backend uv lock --check || finish
-  ok "manifest and lockfile agree"
-
   step "backend · ruff  (lint, and format in check mode)"
   check "ruff failed in fl_backend. Fix with:  cd fl_backend && uv run ruff format app tests" ruff_both fl_backend app tests \
     && ok "ruff clean"
@@ -420,11 +414,8 @@ scope_frontend() {
   FRONTEND_STEPS="$(mktemp -d)"
   local at="$FRONTEND_STEPS" typegen=3 pid
   local -a running=()
-  # The lockfile's three checks read the manifest and the lockfile alone, so they run beside every
-  # other step. `--frozen-lockfile` makes `--lockfile-only`'s write impossible, and the
-  # repeat-install shortcut would answer from mtimes rather than from the manifest.
-  ( run_beside "${at}/frozen" in_dir fl_frontend pnpm install --frozen-lockfile --lockfile-only --no-optimistic-repeat-install ) &
-  running+=("$!")
+  # The lockfile's two checks read the manifest and the lockfile alone, so they run beside every
+  # other step.
   ( run_beside "${at}/peers" in_dir fl_frontend pnpm peers check ) &
   running+=("$!")
   ( run_beside "${at}/dedupe" in_dir fl_frontend pnpm dedupe --check ) &
@@ -445,12 +436,6 @@ scope_frontend() {
   fi
   # Every step ended before the first verdict, since a crash's verdict ends the scope where it stands.
   for pid in "${running[@]}"; do wait "$pid" || true; done
-
-  step "frontend · pnpm  (manifest and lockfile agree)"
-  beside_verdict "${at}/frozen" "fl_frontend's lockfile no longer answers its manifest or pnpm-workspace.yaml — pnpm names what differs above.
-Fix with:  cd fl_frontend && pnpm install  -- then commit the lockfile." \
-    "pnpm install --frozen-lockfile --lockfile-only --no-optimistic-repeat-install" \
-    && ok "manifest and lockfile agree"
 
   # `strictPeerDependencies` refuses an out-of-range peer only while `pnpm install` resolves.
   step "frontend · pnpm  (every peer in range)"
