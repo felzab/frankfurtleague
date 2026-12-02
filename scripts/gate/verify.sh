@@ -5,7 +5,7 @@
 # Never writes, but `next typegen` rewrites the tracked `fl_frontend/tsconfig.json` when a
 # `compilerOptions` key is absent; the frontend CI job diffs that path.
 #
-#   ./scripts/gate/verify.sh                   every scope, side by side — the run a pull request is called ready to merge on
+#   ./scripts/gate/verify.sh                   every scope, side by side
 #   ./scripts/gate/verify.sh --scripts --docs --backend --format --frontend-units --frontend --ops --db --images
 #   ./scripts/gate/verify.sh --verbose         stream each tool's own output instead of capturing it
 #   ./scripts/gate/verify.sh --help
