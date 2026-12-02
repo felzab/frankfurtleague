@@ -1,4 +1,3 @@
-from collections.abc import Mapping
 from dataclasses import dataclass
 from itertools import combinations
 from typing import Any
@@ -17,11 +16,8 @@ from tests.database import DOCUMENT_VALIDATION_FAILED
 from tests.isolation import refused_code
 from tests.season_routes import (
     BESIDE_A_NEIGHBOUR,
-    GROUPS,
     NEIGHBOUR_SAISON_ID,
-    QUALIFIERS,
     SAISON_ID,
-    TEAMS_PER_GROUP,
     TODAY,
     Body,
     Seed,
@@ -40,12 +36,6 @@ from tests.worker import worker_database
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_spielplan_write_test")
-
-
-# `(number_of_gruppen, teams_per_gruppe, qualifiers_per_gruppe)`: the ordinary season, and one whose odd
-# groups take a bye round and whose bracket opens at the semi-finals, the smallest the rules take.
-SHAPES: tuple[tuple[int, int, int], ...] = ((GROUPS, TEAMS_PER_GROUP, QUALIFIERS), (2, 3, 2))
-SHAPE_IDS = ("four groups of four into a quarter-final", "two odd groups into a semi-final")
 
 
 async def on_a_seeded_saison(url: str, body: Body, *, seed: Seed | None = None, mutates_schema: bool = False) -> Any:
@@ -90,127 +80,41 @@ def expected_counts(rules: FLSaisonRules) -> tuple[int, int]:
     return spieltage, group_phase_count(rules) + sum(bracket)
 
 
-@dataclass(frozen=True)
-class DrawnSeason:
-    """One committed draw, read back three ways, so the assertions run outside the event loop."""
-
-    saison: dict[str, Any]
-    entered: list[dict[str, Any]]
-    spieltage: list[dict[str, Any]]
-    spiele: list[dict[str, Any]]
-
-
-async def a_drawn_season(url: str, *, groups: int = GROUPS, teams: int = TEAMS_PER_GROUP, qualifiers: int = QUALIFIERS) -> DrawnSeason:
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> DrawnSeason:
-        await call_draw(database, client)
-
-        saison = await database[Collection.SAISONS].find_one({"_id": SAISON_ID})
-        assert saison is not None, f"the seed holds no season {SAISON_ID}"
-
-        return DrawnSeason(
-            saison=saison,
-            # The junction rows the draw itself read: what a stored side's club and name are checked against.
-            entered=await database[Collection.SAISON_TEAMS].find({}).to_list(length=None),
-            # Insertion order on both, which is playing order: the draw emits `spiel_nr` contiguously
-            # from 1 and every generated `_id` rises with the clock.
-            spieltage=await database[Collection.SPIELTAGE].find({}).sort("_id", 1).to_list(length=None),
-            spiele=await database[Collection.SPIELE].find({}).sort("spiel_nr", 1).to_list(length=None),
-        )
-
-    seed = Seed(
-        saison=saison_document(rules=rules_document(groups=groups, teams=teams, qualifiers=qualifiers)),
-        entered=entry_rows(groups=groups, teams=teams),
-    )
-
-    drawn = await on_a_seeded_saison(url, body, seed=seed)
-
-    # Every case below FILTERS these lists, and a filter over an empty one holds trivially. What the
-    # counts should be is `expected_counts`' judgement, not this one's.
-    assert drawn.spieltage and drawn.spiele, "the draw wrote nothing"
-
-    return drawn
-
-
-def junction_by_team(drawn: DrawnSeason) -> dict[Any, Mapping[str, Any]]:
-    """The `saison_teams` rows the draw read, keyed by club."""
-
-    return {row["team_id"]: row for row in drawn.entered}
-
-
-def side_from(junction_row: Mapping[str, Any]) -> dict[str, Any]:
-    """One side as a drawn fixture must store it: the club and no goals, its name joined at read off the row."""
-
-    return {"team_id": junction_row["team_id"], "tore": None}
-
-
-def group_spiele(drawn: DrawnSeason) -> list[dict[str, Any]]:
-    """This season's group fixtures, counted before they are handed back so no filter over them can pass on a short draw."""
-
-    rules = FLSaisonRules.model_validate(drawn.saison["rules"])
-    spiele = [row for row in drawn.spiele if row["saison_phase"] == "gruppenphase"]
-
-    assert len(spiele) == group_phase_count(rules)
-
-    return spiele
-
-
 class TestACleanDrawWritesTheWholeSeason:
-    @pytest.mark.parametrize(
-        ("groups", "teams", "qualifiers"),
-        SHAPES,
-        ids=SHAPE_IDS,
-    )
-    async def test_the_stored_counts_are_the_ones_the_rules_imply(self, mongo_replica_set_url: str, groups: int, teams: int, qualifiers: int):
-        """Both numbers read off the database, which is what the draw wrote rather than what it meant to."""
+    async def test_it_stores_the_counts_each_groups_round_robin_and_each_side(self, mongo_replica_set_url: str):
+        """Read off the database, which is what the draw wrote rather than what it meant to; the other shapes are the pure draw's to judge."""
 
-        drawn = await a_drawn_season(mongo_replica_set_url, groups=groups, teams=teams, qualifiers=qualifiers)
-        expected = expected_counts(FLSaisonRules.model_validate(drawn.saison["rules"]))
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+            await call_draw(database, client)
 
-        assert (len(drawn.spieltage), len(drawn.spiele)) == expected
+            return (
+                await database[Collection.SPIELTAGE].find({}).to_list(length=None),
+                await database[Collection.SPIELE].find({}).to_list(length=None),
+            )
 
+        spieltage, spiele = await on_a_seeded_saison(mongo_replica_set_url, body)
+        # The seed's own rows, which interleave the groups: a draw pairing by list position writes the right NUMBER of wrong fixtures.
+        gruppe_of = {row["team_id"]: row["gruppe"] for row in entry_rows()}
 
-class TestTheGroupPhaseIsEachGroupsOwnRoundRobin:
-    """What no count can see: a draw partitioning by list position rather than by `gruppe` writes the right NUMBER of wrong fixtures.
+        assert (len(spieltage), len(spiele)) == expected_counts(FLSaisonRules.model_validate(rules_document()))
 
-    `entry_rows` interleaves the groups so the two partitions disagree, and these are the assertions
-    that read the difference.
-    """
+        played: dict[str, list[frozenset[Any]]] = {}
+        for row in spiele:
+            if row["saison_phase"] == "gruppenphase":
+                sides = (row["team1"], row["team2"])
+                # The club and no goals, a drawn fixture having not happened, and no name, which every read joins off the row.
+                assert [side == {"team_id": side["team_id"], "tore": None} for side in sides] == [True, True], row["spiel_nr"]
+                played.setdefault(gruppe_of[row["team1"]["team_id"]], []).append(frozenset(side["team_id"] for side in sides))
 
-    async def test_each_group_plays_every_pair_of_its_own_teams_once(self, mongo_replica_set_url: str):
-        """The whole round robin, not merely a legal-looking one.
+        teams_by_gruppe: dict[str, list[Any]] = {}
+        for team_id, gruppe in gruppe_of.items():
+            teams_by_gruppe.setdefault(gruppe, []).append(team_id)
 
-        A repeated pair leaves two clubs that never meet, and a table neither of them was ranked by.
-        """
-
-        drawn = await a_drawn_season(mongo_replica_set_url)
-        junction = junction_by_team(drawn)
-
-        played: dict[Any, list[frozenset[Any]]] = {}
-        for row in group_spiele(drawn):
-            gruppe = junction[row["team1"]["team_id"]]["gruppe"]
-            played.setdefault(gruppe, []).append(frozenset((row["team1"]["team_id"], row["team2"]["team_id"])))
-
-        teams_by_gruppe: dict[Any, list[Any]] = {}
-        for row in drawn.entered:
-            teams_by_gruppe.setdefault(row["gruppe"], []).append(row["team_id"])
-
+        # The whole round robin: a repeated pair leaves two clubs that never meet, and a table neither was ranked by.
         for gruppe, ids in teams_by_gruppe.items():
             pairs = played.get(gruppe, [])
             assert len(pairs) == len(set(pairs)), f"gruppe {gruppe} draws a pair more than once"
             assert set(pairs) == {frozenset(pair) for pair in combinations(ids, 2)}
-
-    async def test_each_side_is_stored_as_the_team_the_junction_holds(self, mongo_replica_set_url: str):
-        """The club and no goals, a drawn fixture having not happened, and no name, which every read joins off the row."""
-
-        drawn = await a_drawn_season(mongo_replica_set_url)
-        junction = junction_by_team(drawn)
-
-        assert [
-            (row["spiel_nr"], slot)
-            for row in group_spiele(drawn)
-            for slot in ("team1", "team2")
-            if row[slot] != side_from(junction[row[slot]["team_id"]])
-        ] == []
 
 
 @dataclass(frozen=True)
