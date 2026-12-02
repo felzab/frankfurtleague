@@ -35,7 +35,7 @@ from app.shared.tokens import hash_token
 from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.bewerbung_routes import answered, resent, viewed
-from tests.config import ADMIN_AUTH, ADMIN_KEY, grants_for_the_suite
+from tests.config import ADMIN_KEY, grants_for_the_suite
 from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database
 from tests.delivery import a_mail_that_bounced
 from tests.documents import (
@@ -252,22 +252,13 @@ async def junction_rows(database: AsyncDatabase, **narrow: Any) -> list[Mapping[
 SEEDED_TEAMS = 2
 
 
-async def through_the_app(
-    url: str, bewerbung_id: ObjectId, endpoint: str, payload: Mapping[str, Any], *, actor: str | None = ADMIN_EMAIL
-) -> Any:
-    """One triage decision driven as a REAL request, exception handlers included.
-
-    `endpoint` is positional and required: the two decisions write different blocks, so a default
-    here would let a test claim to serve one while serving the other.
-    """
-
-    headers = {**ADMIN_AUTH} if actor is None else StampedHeaders(actor, ADMIN_KEY)
-    path = f"/api/bewerbungen/{bewerbung_id}/{endpoint}"
+async def accepted_through_the_app(url: str, bewerbung_id: ObjectId, payload: Mapping[str, Any]) -> Any:
+    """One acceptance driven as a REAL request, exception handlers included."""
 
     # A client of its own rather than the seeding one: the seeding client has to outlive the
     # request, every caller reading `database` afterwards to assert what the request wrote.
     async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-        return await http.post(path, json=dict(payload), headers=headers)
+        return await http.post(f"/api/bewerbungen/{bewerbung_id}/accept", json=dict(payload), headers=StampedHeaders(ADMIN_EMAIL, ADMIN_KEY))
 
 
 class TestAnAcceptanceEntersTheSchool:
@@ -595,10 +586,9 @@ class TestADuplicateShorthandIsAConflictAndNotHalfATeam:
         """Through a served request, so the refusal is read as the wire carries it, its box named."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            response = await through_the_app(
+            response = await accepted_through_the_app(
                 mongo_replica_set_url,
                 CLASHING_BEWERBUNG,
-                "accept",
                 {"gruppe": "A", "trikot_farbe": "rot", "shorthand": EXISTING_SHORTHAND, "version": 0},
             )
 
