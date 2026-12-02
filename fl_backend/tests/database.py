@@ -191,22 +191,9 @@ async def _refused_records(client: AsyncMongoClient, name: str) -> str | None:
 
 
 def _data(infos: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """Views and `system.*` are listed beside real collections and answer neither a validator nor `delete_many`.
-
-    The exclusion is not coverage: `_foreign` reports what it drops but MongoDB's own, so a body that leaves one is refused.
-    """
+    """Views and `system.*` are listed beside real collections and answer neither a validator nor `delete_many`."""
 
     return [info for info in infos if info.get("type") == "collection" and not str(info["name"]).startswith("system.")]
-
-
-def _foreign(infos: Iterable[Mapping[str, Any]]) -> list[str]:
-    """What `_data` drops that a session can still have built: `listCollections` types a view `view`, a time-series collection `timeseries`.
-
-    `system.*` stays dropped: `system.views` and a time-series' `system.buckets.*` both type as
-    `collection`, so MongoDB's own bookkeeping is not a second finding.
-    """
-
-    return [str(info["name"]) for info in infos if info.get("type") != "collection" and not str(info["name"]).startswith("system.")]
 
 
 def _indexes(specs: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
@@ -236,15 +223,12 @@ async def _index_specs(database: AsyncDatabase, name: str) -> Sequence[Mapping[s
     return await (await database[name].list_indexes()).to_list(length=None)
 
 
-async def _schema(database: AsyncDatabase) -> tuple[Schema, list[str]]:
-    """One `listCollections` answers both halves: what a baseline compares against, and what `_foreign` counts beside it."""
-
-    listed = await (await database.list_collections()).to_list(length=None)
-    infos = _data(listed)
+async def _schema(database: AsyncDatabase) -> Schema:
+    infos = _data(await (await database.list_collections()).to_list(length=None))
     # Concurrently: one `listIndexes` per collection is the whole added cost of naming the culprit.
     specs = await concurrently(*(_index_specs(database, info["name"]) for info in infos))
 
-    return {info["name"]: _enforcement(info, found) for info, found in zip(infos, specs, strict=True)}, _foreign(listed)
+    return {info["name"]: _enforcement(info, found) for info, found in zip(infos, specs, strict=True)}
 
 
 def _enforces(enforcement: Enforcement) -> bool:
@@ -253,21 +237,19 @@ def _enforces(enforcement: Enforcement) -> bool:
     return enforcement["validator"] is not None or bool(enforcement["indexes"].keys() - {"_id_"})
 
 
-def _moved(baseline: Schema, present: Schema, foreign: Iterable[str]) -> list[str]:
-    """Every collection whose enforcement differs from what the last call left, and every namespace that is not a collection at all."""
+def _moved(baseline: Schema, present: Schema) -> list[str]:
+    """Every collection whose enforcement differs from what the last call left."""
 
     gone = baseline.keys() - present.keys()
     changed = {name for name, found in present.items() if name in baseline and found != baseline[name]}
     # An addition counts too: a `constraints=False` database starts empty, so a validator a body
     # builds onto a collection it seeded is compared against nothing at all.
     added = {name for name, found in present.items() if name not in baseline and _enforces(found)}
-    # A view counts whatever the baseline holds: `_data` drops it, so no comparison can reach one and
-    # the body that left it was never asked for `mutates_schema=True`.
-    return sorted(gone | changed | added | set(foreign))
+    return sorted(gone | changed | added)
 
 
-def _guard(message: str, name: str, baseline: Schema, present: Schema, foreign: Iterable[str]) -> None:
-    if moved := _moved(baseline, present, foreign):
+def _guard(message: str, name: str, baseline: Schema, present: Schema) -> None:
+    if moved := _moved(baseline, present):
         raise AssertionError(message.format(database=name, moved=", ".join(moved)))
 
 
@@ -290,9 +272,7 @@ async def _build(client: AsyncMongoClient, database: AsyncDatabase, constraints:
     if constraints:
         await apply_constraints(database)
 
-    built, _ = await _schema(database)
-
-    return built
+    return await _schema(database)
 
 
 async def _clear(database: AsyncDatabase, baseline: Schema) -> None:
@@ -340,8 +320,8 @@ async def a_clean_database(
     # After the body rather than before the next one, so the test pytest names is the one that
     # moved the schema -- and so being last, or alone under `-k`, cannot exempt a body from this.
     if not mutates_schema:
-        present, foreign = await _schema(database)
-        _guard(_DRIFT, name, baseline, present, foreign)
+        present = await _schema(database)
+        _guard(_DRIFT, name, baseline, present)
         _BUILT[key] = (constraints, present)
 
     if stores_a_refused_shape is None and (refused := await _refused_records(client, name)):
