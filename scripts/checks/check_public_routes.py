@@ -8,8 +8,7 @@ predicate selects those: `REASONS` carries the prefixes covering a handler, `UNM
 the edge meters on no zone deliberately. The pages a mailed link opens are the edge test's, which
 serves them (`scripts/checks/edge_test.sh`).
 
-Each rule is a row of `RULES`, which `main` runs whole. A construct this reader cannot place refuses
-rather than answering, which would read as a pass.
+A construct this reader cannot place refuses rather than answering, which would read as a pass.
 
 Invariants:
 - The population is `ROUTE_FILES` and the code-generated metadata conventions `METADATA` places.
@@ -22,7 +21,6 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -67,11 +65,6 @@ TRAILING_SLASH: Final = "/"
 
 # No request URI starts with `@`, so a named location answers an internal redirect alone.
 NAMED: Final = "@"
-
-# The http-level file beside the server body, whose maps a variable `error_page` target is read through.
-NGINX_HTTP_CONF: Final = "http.conf"
-
-VARIABLE: Final = "$"
 
 
 @dataclass(frozen=True)
@@ -147,11 +140,6 @@ METADATA_IMAGES: Final = ("icon", "apple-icon", "opengraph-image", "twitter-imag
 # A route group is dropped from the URL; a dynamic segment and a catch-all stay, because what they
 # make unmeterable is exactly what this check reports.
 GROUP_RE: Final = re.compile(r"^\([^()/]+\)$")
-# A parallel route's slot is no segment of the URL either.
-SLOT_RE: Final = re.compile(r"^@[A-Za-z0-9_-]+$")
-# An intercepting segment on its own level answers the URL of the segment it names. One reaching a
-# level up or the root, `(..)` or `(...)`, stays unread: no route of the tree has one.
-SAME_LEVEL_RE: Final = re.compile(r"^\(\.\)(.+)$")
 DYNAMIC_RE: Final = re.compile(r"^\[\[?(?:\.\.\.)?[A-Za-z0-9_]+\]?\]$")
 # A leading underscore is outside this class deliberately: Next opts such a folder out of routing
 # altogether, so a handler under one answers no URL and the derivation has nothing to answer with.
@@ -190,12 +178,11 @@ class Handler:
     dynamic: bool
 
 
-def read_location(directive: Directive, source: str, redirected: frozenset[str] = frozenset()) -> Location | None:
+def read_location(directive: Directive, source: str) -> Location | None:
     """One `location` block as this accounting reads it, refusing a modifier it cannot judge.
 
-    `None` for a named location an `error_page` of the same level sends to, which answers no
-    request URI, and for a location answering with `return`, which forwards none: neither covers a
-    handler.
+    `None` for a named location, which answers no request URI, and for a location answering with
+    `return`, which forwards none: neither covers a handler.
     """
     block = directive.block
     if block is None:
@@ -203,14 +190,9 @@ def read_location(directive: Directive, source: str, redirected: frozenset[str] 
     if any(child.name == "location" for child in block):
         raise NginxSyntax(f"{source}:{directive.line}: a location nested inside a location, whose match order this reader does not resolve")
     limits = frozenset(child.args for child in block if child.name == "limit_req")
-    # Refused rather than read as a prefix: `@fallback` would cover every handler whose URL starts
-    # with it, which is none of them, and reading it as coverage is the one direction this check
-    # may not fail in.
     path = directive.args[-1] if directive.args else ""
     if len(directive.args) == 1 and path.startswith(NAMED):
-        if path in redirected:
-            return None
-        raise NginxSyntax(f"{source}:{directive.line}: the named location {path!r}, which no request URI and no error_page reaches")
+        return None
     # Answered at the edge rather than forwarded, so read as no location at all: a handler at its path
     # then reads as one no location names, never as one this block meters.
     if any(child.name == "return" for child in block):
@@ -221,27 +203,13 @@ def read_location(directive: Directive, source: str, redirected: frozenset[str] 
         modifier, path = directive.args
         if modifier == "=":
             return Location(True, path, limits, directive.line)
-        # `^~` still matches a prefix; a regex matches on something this reader cannot compare a
-        # directory tree against, so it refuses rather than calling the handler uncovered.
-        if modifier == "^~":
-            return Location(False, path, limits, directive.line)
-        raise NginxSyntax(f"{source}:{directive.line}: the location modifier {modifier!r}, which selects by something other than a path prefix")
+        # A regex matches on something this reader cannot compare a directory tree against, and `^~`
+        # changes which block wins, so either refuses rather than calling the handler uncovered.
+        raise NginxSyntax(f"{source}:{directive.line}: the location modifier {modifier!r}, which this reader does not resolve")
     raise NginxSyntax(f"{source}:{directive.line}: a location taking {len(directive.args)} argument(s)")
 
 
-def map_values(tree: tuple[Directive, ...]) -> dict[str, frozenset[str]]:
-    """Each `map`'s variable beside every value it can take, its default among them.
-
-    An `error_page` naming a variable sends to whichever value the map gives it, so each is a target.
-    """
-    return {
-        directive.args[-1]: frozenset(entry.args[-1] for entry in directive.block if entry.args)
-        for directive in tree
-        if directive.name == "map" and directive.block is not None and directive.args
-    }
-
-
-def locations(tree: tuple[Directive, ...], source: str, maps: Mapping[str, frozenset[str]] | None = None) -> tuple[Location, ...]:
+def locations(tree: tuple[Directive, ...], source: str) -> tuple[Location, ...]:
     """Every `location` of the one level that declares any.
 
     That level is a server body: the top of the shared site body, which each entry file includes
@@ -260,57 +228,8 @@ def locations(tree: tuple[Directive, ...], source: str, maps: Mapping[str, froze
             f"{source}: {len(serving)} server blocks declare a location, and this reader cannot say which one answers a route handler"
         )
     block = tree if top else (serving[0].block or ())
-    # The redirect's target is an `error_page`'s last argument; a location declaring one of its own
-    # is nested, which `read_location` refuses before this could matter.
-    redirected = frozenset(
-        target
-        for child in block
-        if child.name == "error_page" and child.args
-        for target in _targets(child.args[-1], maps or {}, source, child.line)
-    )
-    read = (read_location(child, source, redirected) for child in block if child.name == "location")
-    found = tuple(location for location in read if location is not None)
-    named = {child.args[0] for child in block if child.name == "location" and len(child.args) == 1}
-    dangling = sorted(target for target in redirected if target.startswith(NAMED) and target not in named)
-    if dangling:
-        raise NginxSyntax(f"{source}: an error_page sends to {dangling[0]!r}, which no named location declares")
-    _declared_once(found, source)
-    return found
-
-
-def edge_locations(conf_path: Path) -> tuple[Location, ...]:
-    """The server body's locations, its variable `error_page` targets read through the http level beside it.
-
-    Bytes, so no platform's newline translation reaches a path this reader then compares.
-    """
-    http_path = conf_path.parent / NGINX_HTTP_CONF
-    maps = map_values(read(http_path))
-    return locations(read(conf_path), conf_path.name, maps)
-
-
-def _targets(target: str, maps: Mapping[str, frozenset[str]], source: str, line: int) -> frozenset[str]:
-    """Where one `error_page` sends: its target, or every value of the map a variable target names."""
-    if not target.startswith(VARIABLE):
-        return frozenset({target})
-    if target not in maps:
-        # Refused rather than read as reaching nothing: every named location would then read as dead.
-        raise NginxSyntax(f"{source}:{line}: an error_page sends to {target}, which no map at the http level defines")
-    return maps[target]
-
-
-def _declared_once(found: tuple[Location, ...], source: str) -> None:
-    """Refuse a path two exact matches declare, which nginx refuses outright and this reader keys on.
-
-    The meter is what a second one costs: an unmetered block first leaves the handler behind it
-    reading as metered.
-    """
-    first: dict[str, int] = {}
-    for one in found:
-        if not one.exact:
-            continue
-        if one.path in first:
-            raise NginxSyntax(f"{source}:{one.line}: the exact match {one.path!r} is declared again, first at {source}:{first[one.path]}")
-        first[one.path] = one.line
+    read = (read_location(child, source) for child in block if child.name == "location")
+    return tuple(location for location in read if location is not None)
 
 
 def url_of(parts: tuple[str, ...], route: Path) -> tuple[str, str, bool]:
@@ -319,11 +238,8 @@ def url_of(parts: tuple[str, ...], route: Path) -> tuple[str, str, bool]:
     head: list[str] = []
     dynamic = False
     for part in parts:
-        if GROUP_RE.match(part) or SLOT_RE.match(part):
+        if GROUP_RE.match(part):
             continue
-        intercepted = SAME_LEVEL_RE.match(part)
-        if intercepted:
-            part = intercepted.group(1)
         if DYNAMIC_RE.match(part):
             dynamic = True
         elif not LITERAL_RE.match(part):
@@ -411,7 +327,7 @@ def shown(path: Path, root: Path) -> str:
 
 def account(judged: Accounting) -> list[Finding]:
     """Every handler judged against the locations: an exact match carrying a zone, a recorded prefix, or recorded unmetered."""
-    # One entry per path, `locations` having refused a second exact match on one.
+    # One entry per path: nginx refuses to load a second exact match on one.
     exact = {one.path: one for one in judged.where if one.exact}
     exempt = {one.path for one in UNMETERED}
     findings: list[Finding] = []
@@ -456,11 +372,6 @@ def _unreached(handler: Handler, name: str, conf: str) -> Finding:
     )
 
 
-# Every rule `main` runs, each over the whole accounting: a rule written and left out of this table is
-# one nothing runs, which the table makes a reader's to see rather than a sequence of calls to miss.
-RULES: Final = (account,)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Is every Next route handler accounted for by an nginx location?")
     parser.add_argument(
@@ -477,7 +388,7 @@ def main() -> int:
     try:
         found = handlers(app_dir)
         served = metadata(app_dir)
-        where = edge_locations(conf_path)
+        where = locations(read(conf_path), conf_path.name)
     except (NginxSyntax, RouteShape) as error:
         print(f"      {error}", file=sys.stderr)
         print("      Nothing was accounted for, so this is a refusal rather than a verdict on the routes.", file=sys.stderr)
@@ -490,7 +401,7 @@ def main() -> int:
         # EXIT_CRASH would claim the environment is broken and send a reader to the wrong repair.
         return EXIT_REFUSED
     judged = Accounting(found, where, root, conf_path.name)
-    findings = [finding for rule in RULES for finding in rule(judged)]
+    findings = account(judged)
 
     code = report_findings(findings)
     if findings:

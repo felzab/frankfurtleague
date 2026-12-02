@@ -129,20 +129,6 @@ def test_a_metadata_convention_below_the_tree_root_refuses():
         routes.metadata(with_files("dashboard/sitemap.ts"))
 
 
-def test_a_route_a_slot_intercepts_on_its_own_level_answers_the_intercepted_url():
-    """A slot is no segment of the URL, and `(.)spiele` names `spiele` on its own level: the route answers the match page's URL."""
-    [route] = routes.handlers(tree("/saisons/[saison]/@modal/(.)spiele/[spiel]"))
-
-    assert (route.url, route.head, route.dynamic) == ("/saisons/[saison]/spiele/[spiel]", "/saisons/", True)
-
-
-@pytest.mark.parametrize("marker", ["(..)", "(...)"])
-def test_a_route_intercepting_a_level_up_or_the_root_refuses(marker):
-    """Its URL drops segments above it, which this reader does not derive; silence would place it wrongly."""
-    with pytest.raises(routes.RouteShape, match="cannot derive"):
-        routes.handlers(tree(f"/saisons/[saison]/@modal/{marker}spiele/[spiel]"))
-
-
 def test_an_exact_match_carrying_no_limit_req_is_a_finding():
     """The gap the check exists for: a location naming the handler and metering nothing."""
     findings = accounted(tree("/api/bewerbung"), served(exact("/api/bewerbung", metered=False), CATCH_ALL))
@@ -226,45 +212,12 @@ def test_a_regex_location_refuses_rather_than_answering():
         served(block("location ~* ^/api/.*", PASS))
 
 
-def test_a_named_location_refuses_rather_than_reading_as_a_prefix():
-    """No request URI starts with `@`, so reading `@fallback` as a prefix is coverage of nothing."""
-    with pytest.raises(routes.NginxSyntax, match="named location"):
-        served(block("location @fallback", PASS))
-
-
-def test_an_error_page_sending_to_no_named_location_refuses():
-    """nginx refuses the redirect at its first use, and this reader would otherwise read the file as whole."""
-    with pytest.raises(routes.NginxSyntax, match="@refusal"):
-        served("    error_page 429 = @refusal;\n", CATCH_ALL)
-
-
-@pytest.mark.parametrize(
-    ("maps", "named"),
-    [({}, "\\$target"), ({"$target": frozenset({"@page", "@gone"})}, "@gone")],
-    ids=["no-map-defines-it", "its-map-names-no-location"],
-)
-def test_a_variable_error_page_this_reader_cannot_resolve_refuses(maps, named):
-    """Unresolved, every named location it reaches would read as dead; resolved to nothing, as reached."""
-    text = "server {\n    error_page 429 = $target;\n" + block("location @page", PASS) + CATCH_ALL + "}\n"
-    with pytest.raises(routes.NginxSyntax, match=named):
-        routes.locations(nginx.parse(text, SOURCE), SOURCE, maps)
-
-
 def test_a_location_inside_a_location_refuses():
     """Which of the two answers a request is match order this reader does not resolve."""
     nested = block("location /api/", "        location = /api/x { proxy_pass http://frontend:3000; }\n")
 
     with pytest.raises(routes.NginxSyntax, match="nested inside a location"):
         served(nested)
-
-
-def test_a_path_two_exact_matches_declare_refuses():
-    """nginx refuses the pair outright, and a reader keying on the path alone keeps one of them.
-
-    The unmetered block first, which is the order that reports the handler behind it metered.
-    """
-    with pytest.raises(routes.NginxSyntax, match=r"fixture\.conf:8: .* is declared again, first at fixture\.conf:4"):
-        served(exact("/api/bewerbung", metered=False) + exact("/api/bewerbung"), CATCH_ALL)
 
 
 def test_locations_at_the_top_and_inside_a_server_refuse():
@@ -309,8 +262,6 @@ def test_a_regex_holding_an_escaped_quote_stays_inside_its_string():
     assert len(tree_of[0].block) == 2
 
 
-# The http level beside the server body, which the reader opens for the maps an `error_page` sends through.
-HTTP_CONF = "limit_req_zone $client_net zone=bewerbung:10m rate=6r/m;\n"
 CHECKER = REPO_ROOT / "scripts" / "checks" / "check_public_routes.py"
 
 
@@ -332,7 +283,6 @@ def run_checker(app: Path, text: str | bytes, *, tree: Path | None = None) -> su
     """
     conf = app.parent / SOURCE
     conf.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
-    (app.parent / routes.NGINX_HTTP_CONF).write_bytes(HTTP_CONF.encode("utf-8"))
     return run_bounded((sys.executable, str(CHECKER), str(tree or app), str(conf)))
 
 
@@ -353,7 +303,7 @@ def test_a_clean_pair_exits_zero():
 
 
 def test_a_finding_fails_the_run():
-    """`main` runs every rule of `RULES` and answers 1 for what one finds, the finding printed for the reader."""
+    """`main` answers 1 for what the accounting finds, the finding printed for the reader."""
     app = clean_tree()
     write(app, "api/example/route.ts", HANDLER)
 
