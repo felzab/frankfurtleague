@@ -548,8 +548,7 @@ digest, so deleting one corrupts the tag it belongs to.
 ### 1.6 The verification gate
 
 `./scripts/gate/verify.sh --help` lists the scopes and their flags; a bare run starts every scope
-side by side and replays each one's output in the order below. `--quick` runs the scripts, backend
-and frontend scopes alone, of which the scripts scope needs Docker for shellcheck and actionlint.
+side by side and replays each one's output in the order below.
 
 | Scope              | Runs                                                                                                                                                                                                            | Needs                                                                                                                                          |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -642,8 +641,8 @@ cannot read is a refusal rather than a verdict (§1.7).
 
 **The images scope exists because code that compiles can still fail to build inside the image**, or
 be left out of the standalone output. Its frontend image runs the gate's one `next build`, which the
-frontend scope does not repeat, so `--quick` and a run without Docker build no Next. **Both test
-tiers run**: the `db`-marked tests need a real `mongod`, so they are a scope of their own.
+frontend scope does not repeat, so a run without the images scope builds no Next. **Both test tiers
+run**: the `db`-marked tests need a real `mongod`, so they are a scope of their own.
 
 ### 1.7 Script conventions
 
