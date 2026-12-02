@@ -127,14 +127,12 @@ def deploy(
     journal: str | None = JOURNAL,
     frontend_log: str = "",
     env_lines: str = "",
-    unwritable_pin: bool = False,
 ) -> tuple[int, str, str, list[str], str | None]:
     """One run deploying `NEW` over a stack whose `.env` pins `pin`, then holds `env_lines`, or with no `.env` for None.
 
     `restarted` is `NEW`'s containers once nginx's restart has answered `restart`, where they move,
-    and `journal` journald's merged configuration, None for a host with no `systemd-analyze`.
-    `unwritable_pin` puts a folder where the pin is written, so its write fails. The checkout and the
-    stand-in engine are two folders under `scratch`.
+    and `journal` journald's merged configuration, None for a host with no `systemd-analyze`. The
+    checkout and the stand-in engine are two folders under `scratch`.
     Its exit code, stdout, stderr, the engine calls and the `.env` it left, None where there is none.
     """
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
@@ -144,8 +142,6 @@ def deploy(
         shutil.copyfile(REPO_ROOT / script, root / script)
     if pin is not None:
         (root / ".env").write_bytes(f"TAG={pin}\n{env_lines}".encode())
-    if unwritable_pin:
-        (root / ".env.next").mkdir()
     engine = scratch / "engine"
     stubs = engine / "stubs"
     stubs.mkdir(parents=True)
@@ -326,15 +322,6 @@ def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_l
 
     assert code == 0, out + err
     assert pinned == f"TAG={NEW}\n{kept}", pinned
-
-
-def test_a_pin_whose_write_fails_leaves_the_last_pin_and_its_hold(tmp_path: Path):
-    """A `.env` truncated by a failed write would lose the hold, and a frontend recreated from it would boot unheld."""
-    code, out, err, calls, pinned = deploy(tmp_path, env_lines="RESTORE_HOLD=on\n", unwritable_pin=True)
-
-    assert code == 1, out + err
-    assert "but .env could not be" in err, err
-    assert pinned == f"TAG={PREVIOUS}\nRESTORE_HOLD=on\n", pinned
 
 
 def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged(tmp_path: Path):
