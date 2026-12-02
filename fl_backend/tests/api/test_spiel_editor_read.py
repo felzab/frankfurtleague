@@ -1,10 +1,11 @@
 """
-API · the match editor's confirmation rows and line-up marks: what each reads as, as the party's own pages judge it
+API · the match editor's confirmation rows and line-ups: what each reads as, as the party's own pages judge it
 
 The editor draws each party's answer by the state its row is served with, so the read must answer `state_of`'s own
 state, which a deadline alone does not decide: an answer given stands past its deadline, and a call-off or a club's
 exit ends a row still in time. It serves a standing proposal's acts as the Übersicht serves them. And it calls a
-line-up stored as every reader does (`aufstellung_stands`): one emptied stays due.
+line-up stored as every reader does (`aufstellung_stands`): one emptied stays due. A line-up is keyed by its club, so a
+fixture can hold one of a club no side fields any more: the editor's line must never count it for the side that club left.
 """
 
 from collections.abc import Mapping, Sequence
@@ -15,8 +16,9 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.api.aufstellungen.schemas import FLAufstellungSummary
 from app.api.saisons.overview import SPIELE_AS, FLOverviewVorschlagRow, build_overview_pipeline, overview_of
-from app.api.spiele.editor import FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, read_spiel_editor
+from app.api.spiele.editor import FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorAufstellungen, read_spiel_editor
 from app.api.spiele.schemas import FLSpielJoinedInternalListAdapter
 from app.core import clock
 from app.core.collections import Collection
@@ -211,6 +213,56 @@ async def test_a_line_up_holding_no_entry_reads_as_none_stored(mongo_replica_set
     marks = (await _read(mongo_replica_set_url, spiel, aufstellungen=aufstellungen)).aufstellung_marks
 
     assert [None if side is None else side.stored for side in (marks.team1, marks.team2)] == [True, False]
+
+
+REPLACED = ObjectId("6890a1b2c3d4e5f607460005")
+LINA, OLE, MIA, TOM = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (11, 12, 13, 14))
+
+
+async def test_each_side_counts_this_fixtures_line_up_of_the_club_it_fields_now(mongo_replica_set_url: str):
+    """Both sides stored, the home club's line-up of another fixture last; an open away slot; only the replaced club's line-up stored."""
+
+    def fixture(spiel_nr: int, team2: ObjectId | None) -> dict[str, Any]:
+        return documents.spiel_document(
+            spiel_id=ObjectId(f"6890a1b2c3d4e5f6074600{50 + spiel_nr:02d}"),
+            saison_id=SAISON_ID,
+            spiel_nr=spiel_nr,
+            spieltag_id=ObjectId("6890a1b2c3d4e5f607460031"),
+            team1={"team_id": HOME, "tore": None},
+            team2=None if team2 is None else {"team_id": team2, "tore": None},
+        )
+
+    both, elsewhere, open_slot, replaced = fixture(1, AWAY), fixture(2, REPLACED), fixture(3, None), fixture(4, AWAY)
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_many([both, elsewhere, open_slot, replaced])
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [
+                documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"),
+                documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET"),
+                documents.saison_team_document(SAISON_ID, REPLACED, "Gamma", "GAM"),
+            ]
+        )
+        await database[Collection.AUFSTELLUNGEN].insert_many(
+            [
+                documents.aufstellung_document(both, HOME, starters=[LINA, OLE], bench=[MIA]),
+                documents.aufstellung_document(both, AWAY, starters=[TOM], bench=[OLE]),
+                documents.aufstellung_document(open_slot, HOME, starters=[LINA]),
+                documents.aufstellung_document(replaced, REPLACED, starters=[TOM]),
+                # Stored last, so a read not keyed by the fixture keeps it for the home club.
+                documents.aufstellung_document(elsewhere, HOME, bench=[MIA, TOM]),
+            ]
+        )
+        fielded, open_answer, replaced_answer = [
+            (await _editor_read(database, spiel["_id"], now=clock.now())).aufstellungen for spiel in (both, open_slot, replaced)
+        ]
+
+    assert fielded == FLSpielEditorAufstellungen(
+        team1=FLAufstellungSummary(count=3, starters=2), team2=FLAufstellungSummary(count=2, starters=1)
+    )
+    assert open_answer == FLSpielEditorAufstellungen(team1=FLAufstellungSummary(count=1, starters=1), team2=None)
+    assert replaced_answer == FLSpielEditorAufstellungen(team1=None, team2=None)
 
 
 ZETA, OESTERBERG = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (3, 4))
