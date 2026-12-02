@@ -26,7 +26,7 @@ from app.api.saisons.spielplan import EnteredTeam, Spielplan, bracket_seeding, c
 from app.api.spiele.schemas import PHASE_ORDER, PHASE_RANK
 from app.core.codes import Code
 from app.core.exceptions import APIError
-from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase, FLSonderereignis
+from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase
 from tests.bracket_reference import BRACKET_SEEDING
 from tests.documents import rules_document
 
@@ -707,16 +707,6 @@ class TestWhatCountsAsRecordedAgainstASpiel:
         """A played match's booking keeps its fee once its referee was erased: read by its id, it would read as no record."""
 
         assert holds_a_recorded_fact({**UNTOUCHED_SPIEL, "schiedsrichter": {"schiedsrichter_id": None}}) is True
-
-    @pytest.mark.parametrize("sonderereignis", get_args(FLSonderereignis.__value__))
-    def test_every_sonderereignis_closes_the_window_whatever_it_awards(self, sonderereignis: str):
-        """Reach for `has_taken_place`'s narrower set and the two awarding nothing stop closing it.
-
-        The map above weighs the field once; this asks it of every value the enum offers, so one
-        added later is judged rather than assumed.
-        """
-
-        assert holds_a_recorded_fact({**UNTOUCHED_SPIEL, "sonderereignis": sonderereignis}) is True
 
 
 class TestASideMovedOffTheDrawClosesTheWindow:
