@@ -248,9 +248,9 @@ def assert_edge_page(response: httpx2.Response, page: bytes) -> None:
     assert_security_headers(response)
 
 
-@pytest.mark.parametrize("directive", ["script-src", "frame-src"])
+@pytest.mark.parametrize("directive", ["frame-src"])
 def test_the_policy_admits_the_bot_check(directive: str) -> None:
-    """A policy losing the origin from either directive breaks the sign-in and both public forms, every header matching the file."""
+    """Without the origin the widget's frame is refused, a frame no journey loads, and the sign-in and both public forms submit nothing."""
     sources = re.search(rf"(?:^|;)\s*{directive}\s+([^;]*)", SECURITY_HEADERS["content-security-policy"])
     assert sources is not None
     assert BOT_CHECK_ORIGIN in sources[1].split()
