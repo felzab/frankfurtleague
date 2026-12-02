@@ -7,7 +7,6 @@
 #
 #   ./scripts/gate/verify.sh                   every scope, side by side — the run a pull request is called ready to merge on
 #   ./scripts/gate/verify.sh --scripts --docs --backend --format --frontend-units --frontend --ops --db --images
-#   ./scripts/gate/verify.sh --quick           the scripts, backend and frontend scopes alone, the scripts scope needing Docker for shellcheck and actionlint
 #   ./scripts/gate/verify.sh --verbose         stream each tool's own output instead of capturing it
 #   ./scripts/gate/verify.sh --help
 
@@ -18,7 +17,6 @@ declare -A RUN=() KNOWN=()
 for scope in "${SCOPES[@]}"; do KNOWN[$scope]=1; done
 for arg in "$@"; do
   case "$arg" in
-    --quick)   RUN[scripts]=1; RUN[backend]=1; RUN[frontend]=1 ;;
     # Exported, so a scope run beside others streams too.
     --verbose) export VERBOSE=1 ;;
     --help|-h) usage ;;

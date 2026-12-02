@@ -145,7 +145,7 @@ SAFE: Final = "Safe to merge."
     ("flags", "closes"),
     [
         pytest.param((), "Green — every scope, no findings, ", id="every-scope"),
-        pytest.param(("--quick",), "Green — 3 scopes, no findings, ", id="quick"),
+        pytest.param(("--scripts", "--backend", "--frontend"), "Green — 3 scopes, no findings, ", id="three-scopes"),
     ],
 )
 def test_only_a_green_run_of_every_scope_is_safe_to_merge(flags: tuple[str, ...], closes: str) -> None:
