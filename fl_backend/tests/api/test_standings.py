@@ -205,12 +205,12 @@ class TestDirekterVergleich:
         assert order(teams, met, RULES) == ["Team 2", "Team 1"]
 
     def test_a_cycle_the_mini_table_cannot_split_falls_back_to_the_goal_keys(self, a_team: TeamFactory, played: MatchFactory):
-        """Every pair met, so the mini-table leads; each won one and lost one, so the criterion it led past decides."""
+        """Every pair met and each won one and lost one, so the goal keys decide, over teams listed out of that order."""
 
         teams = [
+            a_team(3, punkte=6, scored=6, conceded=7),
             a_team(1, punkte=6, scored=6, conceded=5),
             a_team(2, punkte=6, scored=6, conceded=6),
-            a_team(3, punkte=6, scored=6, conceded=7),
         ]
         cycle = [played(1, 1, 2, 1, 0), played(2, 2, 3, 1, 0), played(3, 3, 1, 1, 0)]
 
