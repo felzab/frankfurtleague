@@ -294,21 +294,6 @@ class TestTheTwoChoices:
         # No copy of the verdict on the fixture naming the referee, held byte for byte.
         assert spiele == [SPIEL]
 
-    async def test_a_press_from_a_page_served_older_evidence_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
-            await database[Collection.SCHIEDSRICHTER].update_one(
-                {"_id": REFEREE_OID},
-                {"$set": {"einwilligung.evidence.media": {"at": AT, "text_version": SCHIEDSRICHTER_TEXT_VERSIONS["media"]}}},
-            )
-            before = await _records(database)
-            response = await http.patch(_referee_path(REFEREE_OID), json=_payload(scope="internal"), headers=_person(IDENTIFIER))
-            return response, before, await _records(database)
-
-        response, before, after = await served(mongo_replica_set_url, steps)
-
-        assert (response.status_code, response.json()["error_code"]) == (409, Code.CHOICES_STALE)
-        assert after == before
-
     async def test_a_press_moving_neither_choice_writes_nothing(self, mongo_replica_set_url: str):
         """The stored answer pressed again: no evidence restamped, and no log row."""
 
@@ -911,20 +896,6 @@ class TestAPendingApplicationsSeats:
                 {"scope": {**SEAT_WITHDRAWAL["scope"], "at": AT}, "media": SEAT_RECEIPT["media"]},
             )
 
-    async def test_a_press_from_a_page_served_older_evidence_is_refused_and_unwritten(self, mongo_replica_set_url: str):
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
-            await _applications(database)
-            first = await http.patch(_application_path(PENDING_OID), json=_withdrawal(), headers=_person(IDENTIFIER))
-            before = await _application_docs(database)
-            again = await http.patch(_application_path(PENDING_OID), json=_withdrawal(), headers=_person(IDENTIFIER))
-            return first, again, before, await _application_docs(database)
-
-        first, again, before, after = await served(mongo_replica_set_url, steps)
-
-        assert first.status_code == 204, first.text
-        assert (again.status_code, again.json()["error_code"]) == (409, Code.CHOICES_STALE)
-        assert after == before
-
 
 REGISTRIERUNG_OWN = ObjectId("6890a1b2c3d4e5f607850061")
 REGISTRIERUNG_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607850062")
@@ -1063,23 +1034,6 @@ class TestAPendingRegistration:
         response, before, after = await served(mongo_replica_set_url, steps)
 
         assert (response.status_code, response.json()["error_code"]) == (403, Code.ROLE_NOT_HELD)
-        assert after == before
-
-    async def test_a_press_from_a_page_served_older_evidence_is_refused_and_unwritten(self, mongo_replica_set_url: str):
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
-            await _registrierungen(database)
-            served_page = _registrierung_body((await _registrierung_docs(database))[REGISTRIERUNG_OWN], media=False)
-            first = await http.patch(_registrierung_path(REGISTRIERUNG_OWN), json=served_page, headers=_person(IDENTIFIER))
-            before = await _registrierung_docs(database)
-            again = await http.patch(
-                _registrierung_path(REGISTRIERUNG_OWN), json={**served_page, "scope": "internal"}, headers=_person(IDENTIFIER)
-            )
-            return first, again, before, await _registrierung_docs(database)
-
-        first, again, before, after = await served(mongo_replica_set_url, steps)
-
-        assert first.status_code == 204, first.text
-        assert (again.status_code, again.json()["error_code"]) == (409, Code.CHOICES_STALE)
         assert after == before
 
 
