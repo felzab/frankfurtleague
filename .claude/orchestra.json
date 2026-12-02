@@ -123,6 +123,5 @@
     "relay": "^A scope job failed\\b",
     "findings": ["^\\s*(?P<text>\\S+\\(\\d+,\\d+\\): error TS\\d+: .+)$"],
     "cases": ["^\\s*FAIL\\s+(?:\\|[^|]+\\|\\s+|\\S+\\s{2,}(?=\\S))?(?P<name>\\S.*?)(?:\\s+\\[ [^\\]]+ \\])?\\s*$"]
-  },
-  "gate": { "run": ["bash", "./scripts/gate/verify.sh"] }
+  }
 }

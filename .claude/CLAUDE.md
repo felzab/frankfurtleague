@@ -75,19 +75,14 @@ not concluded is reported as pending, with its link.
 
 ### The gate
 
-**Before calling a pull request ready to merge, run `./scripts/gate/verify.sh` with no flags**,
-which runs every scope but the end-to-end journeys, over the tree its last push carries, and fix
-every finding until it exits 0; a run naming its scopes is for iterating, and `--help` lists them. A
-push before then needs no gate run: the pull request's CI runs on every push, the journeys among it,
-each job bounded by its own `timeout-minutes` and by no other time budget.
+**A pull request is called ready to merge on CI's concluded checks of its last push**, which run
+every scope of `./scripts/gate/verify.sh` and the end-to-end journeys on every push, each job
+bounded by its own `timeout-minutes` and by no other time budget; fix every finding they raise. A
+local run names its scopes, for iterating, and `--help` lists them.
 
-- **Let the command finish, and report its result by quoting the gate's closing line and its exit
-  code, read from the gate's own command: `verify.sh` run alone in a foreground Bash call whose
-  `timeout` outlasts it, or the `exit N` line `orchestra ci gate` prints, its closing line from the
-  file it names**: a code read past a pipe, a semicolon or Bash's byte mask, or a background
-  notice's summary, is not the gate's — `verify.sh --docs | tail -5` reports `tail`'s 0 while the
-  gate exited 1, and a child's 2304 reads as 0. Never the word "passing", and never one tool
-  standing in for the scope that runs it.
+- **Report a local run by quoting the gate's closing line and its exit code, read from `verify.sh`
+  run alone in a foreground Bash call whose `timeout` outlasts it.** Never the word "passing", and
+  never one tool standing in for the scope that runs it.
 
 ## 3. Quality bar
 
