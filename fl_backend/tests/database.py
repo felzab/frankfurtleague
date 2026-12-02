@@ -43,8 +43,8 @@ _CLIENTS: dict[str, AsyncMongoClient] = {}
 # clients, so a close would otherwise wait pymongo's selection timeout per client.
 _CLOSE_TIMEOUT_S = 2.0
 
-# The longest a case waits on purpose: the request deadline's own case presses and waits out a whole deadline, and
-# accepts an answer up to 10 s past it.
+# The longest a case waits on purpose: the request deadline's cuts wait out a whole deadline and the aborts' grace
+# after it, which these 10 s past the deadline hold.
 LONGEST_WAIT_S = REQUEST_DEADLINE_S + 10
 
 # MongoDB's default `transactionLifetimeLimitSeconds`, which the test servers keep

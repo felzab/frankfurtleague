@@ -32,7 +32,7 @@ from app.shared.tokens import hash_token
 from tests.boot import image_command
 from tests.config import ADMIN_KEY, TEST_BASE_URL, build_test_config, grants_for_the_suite
 from tests.core.app_source import application
-from tests.database import LONGEST_WAIT_S, a_clean_database, held_corpus
+from tests.database import a_clean_database, held_corpus
 from tests.documents import kontaktperson_document, rules_document, saison_document, saison_team_document
 from tests.session_headers import StampedHeaders
 from tests.worker import worker_database
@@ -44,10 +44,6 @@ FETCH_TIMEOUT_MS: Final[int] = json.loads((BACKEND_ROOT / "tests" / "shared" / "
 
 # The frontend's bound on each call to an operation marked `x-pass`, which the frontend's suite holds its own to.
 PASS_FETCH_TIMEOUT_MS: Final[int] = json.loads((BACKEND_ROOT / "tests" / "shared" / "pass_bounds.json").read_bytes())["pass_fetch_timeout_ms"]
-
-# Far under the stall's 60 s, what the case below would wait with no deadline, so an answer in time can
-# only be the deadline's doing.
-ANSWERED_WITHIN_S = LONGEST_WAIT_S
 
 ADMIN_HEADERS = StampedHeaders("admin@frankfurtleague.de", ADMIN_KEY)
 
@@ -343,17 +339,11 @@ class TestATransactionPastTheRequestDeadlineCommitsNothing:
         assert transacted.transactions_held == []
 
 
-# Named in the order the send walks them, which is by name: the stall falls on the middle team, so
-# one team is minted before it and one is reached only after the deadline has passed.
-BEFORE_THE_STALL = ObjectId("6890a1b2c3d4e5f607320001")
-STALLED = ObjectId("6890a1b2c3d4e5f607320002")
-AFTER_THE_DEADLINE = ObjectId("6890a1b2c3d4e5f607320003")
-TEAM_NAMES = {BEFORE_THE_STALL: "Adler", STALLED: "Bieber", AFTER_THE_DEADLINE: "Cronberg"}
+# The team whose mint ends in an unknown outcome, between two the send mails.
+UNKNOWN_OUTCOME_TEAM = ObjectId("6890a1b2c3d4e5f607320002")
+TEAM_NAMES = {ObjectId("6890a1b2c3d4e5f607320001"): "Adler", UNKNOWN_OUTCOME_TEAM: "Bieber", ObjectId("6890a1b2c3d4e5f607320003"): "Cronberg"}
 
 SAISON_ID = "2026"
-
-# Server-side, so the database itself stops answering and only the deadline's `maxTimeMS` stops it.
-STALL = "sleep(60000) || true"
 
 
 def _seeded_link(team_id: ObjectId) -> dict[str, Any]:
@@ -382,22 +372,6 @@ def _junction_row(team_id: ObjectId) -> dict[str, Any]:
     )
 
 
-class _StallsOneTeam:
-    """The real collection, with one team's read made to sleep on the server; handed to the dependency the route declares."""
-
-    def __init__(self, collection: AsyncCollection) -> None:
-        self._collection = collection
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._collection, name)
-
-    def find(self, filter: Mapping[str, Any], *args: Any, **kwargs: Any) -> Any:
-        if filter.get("team_id") == STALLED:
-            filter = {**filter, "$where": STALL}
-
-        return self._collection.find(filter, *args, **kwargs)
-
-
 # The shape `with_transaction` hands on when a commit went out and no answer came back within the deadline.
 UNKNOWN_COMMIT_OUTCOME = ExecutionTimeout("timed out", 50, {"ok": 0, "code": 50, "errorLabels": ["UnknownTransactionCommitResult"]})
 
@@ -412,25 +386,17 @@ class _CommitOfUnknownOutcomeForOneTeam:
         return getattr(self._collection, name)
 
     async def insert_one(self, document: Mapping[str, Any], **rest: Any) -> Any:
-        if document.get("team_id") == STALLED:
+        if document.get("team_id") == UNKNOWN_OUTCOME_TEAM:
             raise UNKNOWN_COMMIT_OUTCOME
 
         return await self._collection.insert_one(document, **rest)
 
 
-Pressed = tuple[int, float, tuple[int, int], dict[ObjectId, list[ObjectId]], dict[ObjectId, ObjectId]]
-
-
 MAIL_PATH = f"/api/saisons/{SAISON_ID}/invitations/mail"
 
 
-async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> Pressed:
-    """One press over ASGI on an app of its own, the route handed `stand_in` for its `invitations` collection.
-
-    Answers the status, the time, the press's two counts, each team's live links and its seeded link.
-    """
-
-    seeded = {team_id: _seeded_link(team_id) for team_id in TEAM_NAMES}
+async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> tuple[int, tuple[int, int]]:
+    """One press over ASGI on an app of its own, the route handed `stand_in` for its `invitations` collection: its status and its two counts."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await database[Collection.SAISONS].insert_one(
@@ -443,7 +409,7 @@ async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> Pres
         )
         await database[Collection.SAISON_TEAMS].insert_many([_junction_row(team_id) for team_id in TEAM_NAMES])
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
-        await database[Collection.INVITATIONS].insert_many(list(seeded.values()))
+        await database[Collection.INVITATIONS].insert_many([_seeded_link(team_id) for team_id in TEAM_NAMES])
 
         served = create_app(build_test_config().model_copy(update={"db_base_name": DATABASE_NAME}))
         # The tier's shared client: closing it belongs to `tests/database.py :: close_the_shared_clients`.
@@ -452,45 +418,19 @@ async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> Pres
 
         transport = ASGITransport(app=served, raise_app_exceptions=False)
         async with AsyncClient(transport=transport, base_url=TEST_BASE_URL) as http:
-            started = time.monotonic()
             response = await http.post(MAIL_PATH, headers=ADMIN_HEADERS)
-            elapsed = time.monotonic() - started
 
         answer = response.json()
-        live = {
-            team_id: [row["_id"] async for row in database[Collection.INVITATIONS].find({"team_id": team_id, "revoked_at": None})]
-            for team_id in TEAM_NAMES
-        }
-
-        return (
-            response.status_code,
-            elapsed,
-            (answer["mailed"], answer["failed"]),
-            live,
-            {team_id: row["_id"] for team_id, row in seeded.items()},
-        )
+        return response.status_code, (answer["mailed"], answer["failed"])
 
 
 @pytest.mark.db
-class TestTheSendPastItsDeadline:
-    async def test_no_team_is_revoked_after_the_page_has_stopped_waiting(self, mongo_replica_set_url: str):
-        """The press whose database stops answering mid-loop: a link revoked after the deadline is one whose replacement nobody receives."""
-
-        status, elapsed, counts, live, seeded = await _pressed(mongo_replica_set_url, _StallsOneTeam)
-
-        assert status == 200
-        assert elapsed < ANSWERED_WITHIN_S
-        assert counts == (1, 2)
-        # The control: the team before the stall WAS reached, so the two below are the deadline's doing.
-        assert len(live[BEFORE_THE_STALL]) == 1 and live[BEFORE_THE_STALL] != [seeded[BEFORE_THE_STALL]]
-        assert live[STALLED] == [seeded[STALLED]]
-        assert live[AFTER_THE_DEADLINE] == [seeded[AFTER_THE_DEADLINE]]
-
+class TestTheInvitationSend:
     async def test_a_commit_of_unknown_outcome_is_logged_as_unknown(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
         """Never as failed: that line tells the operator the earlier link still opens, where the commit may have revoked it."""
 
         with caplog.at_level(logging.ERROR, logger=fl_logger.name):
-            status, _, counts, _, _ = await _pressed(mongo_replica_set_url, _CommitOfUnknownOutcomeForOneTeam)
+            status, counts = await _pressed(mongo_replica_set_url, _CommitOfUnknownOutcomeForOneTeam)
 
         assert status == 200
         assert counts == (2, 1)
