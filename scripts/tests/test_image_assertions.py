@@ -1,9 +1,9 @@
 """The image checks a successful build does not make, and how each answer is graded.
 
-A build reports success over an image missing `instrumentation.js` and over one that runs as
-root, so the two probes in the images scope are the only things that read either. Each answers three ways, and the third -- an image that
-would not run at all -- is no finding about the image. Every case drives the gate's own `--images`
-scope behind a stand-in `docker`, so no daemon and no build.
+A build reports success over an image missing `instrumentation.js` and over one that runs as root,
+so the two probes in the images scope are the only things that read either. Each answers three
+ways, and the third -- an image that would not run at all -- is no finding about the image. Every
+case drives the gate's own `--images` scope behind a stand-in `docker`, so no daemon and no build.
 """
 
 from __future__ import annotations

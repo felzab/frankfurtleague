@@ -2,9 +2,9 @@
 
 What it compares: every image the three Dockerfiles, both compose files and the listed scripts name, against the pin
 form; and each image's toolchain against the one the checkout and CI run, the frontend's Node against `devEngines` and
-the lockfile, and the backend's Python against `.python-version`'s series.
-Each pair drifts in silence: a tag alone is a pointer its publisher can move, a hand edit can drop a
-digest, and Dependabot moves each file's pin on its own, so one side ships a version the other never ran.
+the lockfile, and the backend's Python against `.python-version`'s series. Each pair drifts in silence: a tag alone is
+a pointer its publisher can move, a hand edit can drop a digest, and Dependabot moves each file's pin on its own, so
+one side ships a version the other never ran.
 """
 
 from __future__ import annotations

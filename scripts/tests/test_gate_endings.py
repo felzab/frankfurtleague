@@ -3,8 +3,9 @@
 A scope ending on the wrong class prints every line it would have printed, so nobody reading its output sees it: a
 refusal reads as a finding to fix, or a finding as a crash, and a green run of some scopes as a run of every scope.
 Each case copies the gate and its library into a fixture tree with the three compose files and the tools file, a
-stand-in virtualenv whose interpreter, the edge test's pytest included, and zizmor answer what the case says, a stand-in
-self-check, and a stand-in `docker`, `uv` and `pnpm` first on PATH, so every scope runs with no daemon, no audit and no install.
+stand-in virtualenv whose interpreter, the edge test's pytest included, and zizmor answer what the case says, a
+stand-in self-check, and a stand-in `docker`, `uv` and `pnpm` first on PATH, so every scope runs with no daemon, no
+audit and no install.
 """
 
 from __future__ import annotations
