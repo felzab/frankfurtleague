@@ -195,6 +195,6 @@ words.
 
 ## 9. Commands and refusals
 
-**Comply with every refusal from a permission rule or a hook, and never route around it.** Write a
-multi-line file with the `Write` tool, never a heredoc. Give each shell command one purpose: a deny
-rule matching any command of a compound line refuses the whole line.
+**Comply with every refusal from a permission rule or a hook, and never route around it.** Give each
+shell command one purpose: a deny rule matching any command of a compound line refuses the whole
+line.
