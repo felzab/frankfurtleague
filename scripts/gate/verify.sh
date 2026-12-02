@@ -576,7 +576,8 @@ contract_check() {
 # Global, for the EXIT trap, which runs after the scope has returned.
 DB_TIERS=""
 
-# Split from the default tier because it needs the Docker daemon the quick scope avoids.
+# Split from the backend scope's default tier because it needs the Docker daemon, which that scope
+# does not ask for.
 scope_db() {
   section db
   trap 'rm -rf "$CONTRACT_SCRATCH" ${DB_TIERS:+"$DB_TIERS"}' EXIT
