@@ -475,7 +475,7 @@ class TestTheReactivation:
         # The answer names the mailbox the link went to, which the editor reports once the press is done.
         assert (response.to, response.answer.confirmation.email) == (EMAIL, EMAIL)
         assert row[CONFIRMATION_FIELD]["token_hashes"] == [hash_token(str(response.token))]
-        assert ERASE_AT_FIELD in row
+        assert row[ERASE_AT_FIELD].replace(tzinfo=UTC) == datetime(2026, 4, 15, 22, tzinfo=UTC)
 
     async def test_a_referee_who_confirmed_comes_back_unasked(self, mongo_replica_set_url: str):
         """A mint here replaces a confirmed person's block and starts the clock that deletes the entry they confirmed."""
