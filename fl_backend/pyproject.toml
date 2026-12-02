@@ -149,7 +149,7 @@ logger-objects = ["app.core.logging.fl_logger"]
 "pydantic.EmailStr".msg = "Type an address `app.shared.schemas.kontakt.CustomEmail`, which runs the league's address rule."
 "pydantic.networks.EmailStr".msg = "Type an address `app.shared.schemas.kontakt.CustomEmail`, which runs the league's address rule."
 
-[tool.pytest.ini_options]
+[tool.pytest]
 # importlib is pytest's recommended import mode for new suites: no sys.path manipulation, and test
 # modules sharing a basename across directories cannot collide. It is why tests/ needs no
 # __init__.py files.
@@ -166,10 +166,11 @@ logger-objects = ["app.core.logging.fl_logger"]
 # fail-point cases spread over workers take each other's. Without -n it changes nothing, xdist
 # reading the mode only where it starts workers.
 
-addopts = "--import-mode=importlib --strict-markers --strict-config -ra --showlocals -m \"not db\" --dist loadfile"
+addopts = ["--import-mode=importlib", "-ra", "--showlocals", "-m", "not db", "--dist", "loadfile"]
+strict = true
 testpaths = ["tests"]
 pythonpath = ["."]
-# --strict-markers turns an unregistered marker into an error, so this line is what makes
+# `strict` turns an unregistered marker into an error, so this line is what makes
 # @pytest.mark.db real rather than a silent typo.
 markers = [
     "db: needs a real mongod via testcontainers. Deselected by default; run with `pytest -m db`.",
