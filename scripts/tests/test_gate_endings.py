@@ -136,16 +136,10 @@ def _wrong(exited: int, output: str, code: int, says: str) -> list[str]:
     return wrong
 
 
-@pytest.mark.parametrize(
-    ("flags", "closes"),
-    [
-        pytest.param(("--scripts", "--backend", "--frontend"), "Green — 3 scopes, no findings, ", id="three-scopes"),
-    ],
-)
-def test_a_green_run_closes_on_what_ran(flags: tuple[str, ...], closes: str, tmp_path: Path) -> None:
+def test_a_green_run_closes_on_what_ran(tmp_path: Path) -> None:
     """A run naming fewer scopes counts them, and never closes as a run of every scope."""
-    exited, output = _gate(tmp_path, *flags, answers={})
-    wrong = _wrong(exited, output, 0, closes)
+    exited, output = _gate(tmp_path, "--scripts", "--backend", "--frontend", answers={})
+    wrong = _wrong(exited, output, 0, "Green — 3 scopes, no findings, ")
     assert not wrong, "\n".join(wrong) + "\n" + output
 
 
