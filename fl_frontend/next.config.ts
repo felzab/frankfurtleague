@@ -9,9 +9,8 @@ import type { NextConfig } from "next";
 const localeOptimization = optimizeLocales.turbopack({ locales: [SITE_LOCALE] });
 
 const nextConfig: NextConfig = {
-  // `compress` stays at its default, on: Cloudflare hands a cached static file to the visitor in Next's gzip,
-  // which measured smaller than its own zstd on the same file. A page it fetches fresh it decompresses and
-  // encodes again in the visitor's preferred encoding, so there Next's gzip shortens only the tunnel's leg.
+  // `compress` stays on: Cloudflare passes a static file on in Next's gzip, which measured smaller than its own zstd.
+
   // The image's version, from the image's build argument: a page opened before a deploy
   // loads the new build whole on its next navigation rather than asking the new server for the old
   // build's chunks and actions. A build handed none, the gate's and the local stack's, sets no id.
