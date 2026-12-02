@@ -10,9 +10,6 @@ allowBuilds:
   # the source build its binding.gyp offers, which nothing here needs.
   sharp: false
   ssh2: false
-  # Its script only finds the binding the lockfile already pins; refused, a missing binding fails
-  # loudly instead of being fetched with no integrity check.
-  unrs-resolver: false
 # A version published with weaker trust evidence than its package's earlier ones (a trusted CI
 # publisher replaced by a bare token) fails resolution: the shape of a hijacked maintainer account.
 trustPolicy: no-downgrade
