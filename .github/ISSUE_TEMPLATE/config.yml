@@ -1,5 +1,4 @@
-# Blank issues stay enabled: with no issue form left, a blank issue is the one way to file a
-# report here.
+# Blank issues stay enabled: they are the one way to file a report here.
 blank_issues_enabled: true
 
 contact_links:

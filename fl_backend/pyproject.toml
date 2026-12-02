@@ -14,14 +14,12 @@ dependencies = [
     "pydantic>=2.14.3",
     "pydantic-core>=2.50.4",
     "pydantic-settings>=2.16.2",
-    # The driver, through `AsyncMongoClient`. Also the home of `bson`, which app/ imports under
-    # that name. At least 4.20.0, whose `ObjectId` refuses a string that decodes to fewer than 12
-    # bytes, the one check `parse_object_id` relies on.
+    # At least 4.20.0, whose `ObjectId` refuses a string decoding to fewer than 12 bytes, the one
+    # check `parse_object_id` relies on.
     "pymongo>=4.20.0",
     "starlette>=1.10.0",
-    # The clock's `ZoneInfo("Europe/Berlin")` falls back to this package where the operating system
-    # holds no time-zone database, as on Windows; with neither, it raises `ZoneInfoNotFoundError`.
-    # Declared for every platform, as Python's `zoneinfo` documentation recommends for portable code.
+    # Where the system holds no zone database, as on Windows, `ZoneInfo` reads this package, declared
+    # for every platform as the `zoneinfo` documentation recommends.
     "tzdata>=2026.6",
     # The container's entrypoint -- the image's CMD runs uvicorn itself, so no module imports it and
     # nothing else would declare it. Bare: the CMD names the loop and the parser it runs on.

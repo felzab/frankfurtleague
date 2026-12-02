@@ -260,9 +260,8 @@ scope_scripts() {
   check "ruff failed in scripts. Fix with:  uv run --project fl_backend ruff format scripts" ruff_both . scripts \
     && ok "the gate's own python is clean"
 
-  # From inside scripts/, where pyright finds its config; no PyPI release lookup, uv.lock pins what runs.
-  # `--pythonpath` makes the virtualenv's interpreter pyright's source for the Python version and for
-  # third-party imports, in both scopes: without it pyright takes the first python on PATH.
+  # `--pythonpath` makes the virtualenv's interpreter pyright's source for the Python version and
+  # third-party imports, where it would take PATH's first python.
   step "scripts · pyright"
   check "pyright found type errors in scripts." in_dir scripts env PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$PY" -m pyright --pythonpath "$PY" \
     && ok "the gate's own types are clean"
@@ -536,7 +535,7 @@ findings above name the service and the rule." \
 
   # A parse sees neither a log line nor a response, and both edges starting is the parse.
   step "ops · the edge starts, logs no credential and sends every security header once"
-  check --checker --pytest "The running edge failed a case. Each failing case above is what nginx WROTE or SENT, and the
+  check --checker --pytest "The running edge failed a case. Each failing case above is what nginx wrote or sent, and the
 files under nginx/ decide it." "$PY" -m pytest scripts/checks/edge_test.py \
     && ok "the edge logged and sent every case as written"
   return 0
@@ -640,7 +639,7 @@ build_images() {
 }
 
 # What a successful build does not prove, asked of each image. In CI the workflow builds both in one
-# bake through `docker/bake-action`, which carries the layer cache, and hands them over by `VERIFY_TAG`.
+# bake through `docker/bake-action` and hands them over by `VERIFY_TAG`.
 scope_images() {
   section images
   if [[ -z "${VERIFY_IMAGES_BUILT:-}" ]]; then

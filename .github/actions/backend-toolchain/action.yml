@@ -25,9 +25,8 @@ inputs:
 runs:
   using: composite
   steps:
-    # Read from the backend image's `FROM ghcr.io/astral-sh/uv:` line, the one line Dependabot moves,
-    # so a uv bump is that line alone. setup-uv's `version-file` reads no Dockerfile, and with no
-    # version it installs that day's newest uv.
+    # Read from the backend image's `FROM ghcr.io/astral-sh/uv:` line, the one Dependabot moves, since
+    # setup-uv's `version-file` reads no Dockerfile.
     - name: Read the uv release the backend image copies in
       id: uv
       shell: bash

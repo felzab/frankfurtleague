@@ -30,7 +30,8 @@
 # Build output. The builder writes its own; the host's copy could only shadow it.
 .next/
 
-# eslint's default cache, and the same layer-key dependence on whether anyone ran `eslint --cache`.
+# eslint's default cache, which would put whether anyone ran `eslint --cache` into the
+# builder's layer key.
 .eslintcache
 
 **/*.log
