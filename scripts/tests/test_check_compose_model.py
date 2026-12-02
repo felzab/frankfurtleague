@@ -174,7 +174,7 @@ RESOLVED: Final = "resolver 127.0.0.11 valid=10s;\nlocation / { proxy_pass http:
         pytest.param(RESOLVED.replace(" valid=10s", ""), "no valid=", id="no-lifetime"),
     ],
 )
-def test_an_upstream_a_recreated_container_leaves_behind_fails(edge_conf: str, said: str):
+def test_a_literal_host_or_a_wrong_resolver_fails(edge_conf: str, said: str):
     """Each keeps nginx on a recreated container's old address, or asks a server that cannot find the new one."""
     found = checker.upstreams(edge_conf, "e")
 
