@@ -212,14 +212,14 @@ class TestTheSweepAsksAboutNothingItCannotHelp:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             listing = await get_sweep_saisons(saisons_collection=database[Collection.SAISONS], status="active")
             # As the timer runs it, and the past season asked directly as a mistyped call would.
-            answers = [await sweep(database, client, saison_id=saison_id) for saison_id in [*listing.saison_ids, PAST_SAISON_ID]]
+            for saison_id in [*listing.saison_ids, PAST_SAISON_ID]:
+                await sweep(database, client, saison_id=saison_id)
 
-            return listing.saison_ids, answers, sorted({(row["saison_id"], str(row["spiel_id"])) for row in await rows(database)})
+            return listing.saison_ids, sorted({(row["saison_id"], str(row["spiel_id"])) for row in await rows(database)})
 
-        listed, answers, asked = await on_a_league(mongo_replica_set_url, body, spiele=spiele, junctions=junctions)
+        listed, asked = await on_a_league(mongo_replica_set_url, body, spiele=spiele, junctions=junctions)
 
         assert listed == [SAISON_ID]
-        assert len(answers) == 2
         assert asked == [(SAISON_ID, str(SPIEL))]
 
     async def test_the_same_pass_twice_owes_each_mail_once(self, mongo_replica_set_url: str):
