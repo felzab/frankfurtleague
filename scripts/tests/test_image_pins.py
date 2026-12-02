@@ -2,7 +2,7 @@
 
 What it compares: every image the three Dockerfiles, both compose files and the listed scripts name, against the pin
 form; and each image's toolchain against the one the checkout and CI run, the frontend's Node against `devEngines` and
-the lockfile, and the backend's Python and both type checkers' `pythonVersion` against `.python-version`'s series.
+the lockfile, and the backend's Python and its manifest's `requires-python` against `.python-version`'s series.
 Each pair drifts in silence: a tag alone is a pointer its publisher can move, a hand edit can drop a
 digest, and Dependabot moves each file's pin on its own, so one side ships a version the other never ran.
 """
@@ -153,25 +153,14 @@ def test_devengines_the_lockfile_and_the_frontend_image_name_one_exact_node_rele
     )
 
 
-def test_the_backend_image_runs_the_python_series_ci_installs() -> None:
-    """Every CI job's interpreter comes from the file, production's from the image's tag."""
-    series = PYTHON_VERSION_FILE.read_text(encoding="utf-8").strip()
-    tags = _from_tags(DOCKERFILES[1], "python")
-    assert tags and all(tag == series or tag.startswith(f"{series}.") for tag in tags), (
-        f"{series} in fl_backend/.python-version, {tags} in the image"
-    )
-
-
-SCRIPTS_PYRIGHT: Final = REPO_ROOT / "scripts" / "pyrightconfig.json"
 BACKEND_PROJECT: Final = REPO_ROOT / "fl_backend" / "pyproject.toml"
 
 
-def test_both_type_checkers_judge_the_python_series_ci_installs() -> None:
-    """A pin left behind at a bump judges the code as the older language: pyright fails on syntax, never on a changed library."""
+def test_the_backend_image_runs_the_python_series_ci_installs() -> None:
+    """Every CI job's interpreter comes from the file, production's from the image's tag, and ruff's target from the floor."""
     series = PYTHON_VERSION_FILE.read_text(encoding="utf-8").strip()
-    # Read by its key rather than parsed: the file is JSON with comments, which `json` refuses.
-    scripts = re.findall(r'^\s*"pythonVersion":\s*"([^"]+)"', SCRIPTS_PYRIGHT.read_text(encoding="utf-8"), re.MULTILINE)
-    backend = tomllib.loads(BACKEND_PROJECT.read_text(encoding="utf-8"))["tool"]["pyright"]["pythonVersion"]
-    assert scripts == [series] and backend == series, (
-        f"{series} in fl_backend/.python-version, {scripts} in scripts/pyrightconfig.json, {backend} in fl_backend/pyproject.toml"
+    tags = _from_tags(DOCKERFILES[1], "python")
+    floor = tomllib.loads(BACKEND_PROJECT.read_text(encoding="utf-8"))["project"]["requires-python"]
+    assert tags and all(tag == series or tag.startswith(f"{series}.") for tag in tags) and floor == f">={series}", (
+        f"{series} in fl_backend/.python-version, {tags} in the image, {floor} in fl_backend/pyproject.toml's requires-python"
     )

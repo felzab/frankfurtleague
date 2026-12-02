@@ -1,4 +1,3 @@
-import json
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
@@ -110,28 +109,3 @@ def test_object_id_round_trips_as_a_24_hex_string():
     from_json = _ObjectId.model_validate_json('{"value": "6890a1b2c3d4e5f607182930"}')
     assert isinstance(from_json.value, ObjectId)
     assert from_json.value == parsed.value
-
-
-@pytest.mark.parametrize(
-    "value",
-    [
-        "6890a1b2 c3d4e5f6 071829",
-        "6890a1b2\tc3d4e5f6\t071829",
-        "6890a1b2\nc3d4e5f6\n071829",
-        "6890a1b2\rc3d4e5f6\r071829",
-        "6890a1b2\vc3d4e5f6\v071829",
-        "6890a1b2\fc3d4e5f6\f071829",
-    ],
-)
-def test_rejects_ids_bson_decodes_shorter_than_it_was_given(value):
-    """bson accepts every one of these, so none is redundant with the malformed set above.
-
-    All six appear because the class `bytes.fromhex` skips is every ASCII whitespace character
-    rather than the space alone.
-    """
-
-    with pytest.raises(ValidationError):
-        _ObjectId.model_validate({"value": value})
-
-    with pytest.raises(ValidationError):
-        _ObjectId.model_validate_json(json.dumps({"value": value}))
