@@ -77,10 +77,9 @@ bounded by its own `timeout-minutes` and by no other time budget; fix every find
 local run names the scopes it iterates on, which `--help` lists, or none to run them all.
 
 - **Report a local run by quoting the gate's closing line and its exit code, read from `verify.sh`
-  run alone in a foreground Bash call whose `timeout` outlasts it, or from the `exit N` line
-  `orchestra ci gate` prints, its closing line from the file it names**, since a pipe or a
-  background notice reports another command's code. Never the word "passing", and never one tool
-  standing in for the scope that runs it.
+  run alone in a foreground Bash call whose `timeout` outlasts it**, since a pipe or a background
+  notice reports another command's code. Never the word "passing", and never one tool standing in
+  for the scope that runs it.
 
 ## 3. Quality bar
 
