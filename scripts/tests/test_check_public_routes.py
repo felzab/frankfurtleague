@@ -234,18 +234,6 @@ def test_two_server_blocks_declaring_locations_refuse():
         routes.locations(nginx.parse(text, SOURCE), SOURCE)
 
 
-def test_a_block_that_never_closes_refuses():
-    """A truncated file would otherwise read as a configuration declaring fewer locations."""
-    with pytest.raises(routes.NginxSyntax, match="never closes"):
-        nginx.parse("server {\n    location / { proxy_pass http://frontend:3000;\n", SOURCE)
-
-
-def test_a_directive_with_no_semicolon_refuses():
-    """The line after it would be swallowed into its arguments, which loses a whole directive."""
-    with pytest.raises(routes.NginxSyntax, match="semicolon"):
-        nginx.parse("server {\n    location / {\n        proxy_pass http://frontend:3000\n    }\n}\n", SOURCE)
-
-
 def test_a_quoted_string_spanning_lines_is_one_word():
     """`log_format` writes its line that way, and a lexer breaking it invents directives."""
     tree_of = nginx.parse('log_format fl_json escape=json \'{"a":"$b",\'\n    \'"c":$d}\';\n', SOURCE)

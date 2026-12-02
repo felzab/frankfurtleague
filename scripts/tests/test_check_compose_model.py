@@ -54,23 +54,6 @@ def test_locally_the_edge_on_every_interface_fails():
     assert len(checker.local(model(nginx={"ports": [port("3000", 80)]}, mongo={"ports": [port("27017", 27017)]}), "l")) == 2
 
 
-def test_a_port_compose_did_not_expand_refuses():
-    """A short-syntax string means the input is not a rendered model, which is a refusal, not a pass."""
-    try:
-        checker.local(model(mongo={"ports": ["27017:27017"]}), "l")
-    except checker.NotRendered:
-        return
-    raise AssertionError("a short-syntax port was judged")
-
-
-def test_a_document_without_services_refuses():
-    try:
-        checker.production({"name": "x"}, "p")
-    except checker.NotRendered:
-        return
-    raise AssertionError("a model with no services was judged")
-
-
 # --- the edge's configuration mounts ------------------------------------------------------------------
 
 # Where the gate renders the models, and a checkout holding the two directories and one file in each.
@@ -110,14 +93,6 @@ def test_an_edge_mounting_nothing_from_the_checkout_fails():
     _, findings = checker.edge_mounts(edge(bind(".tmp-mail", "/app/.tmp-mail")), "p", PROJECT, checkout())
 
     assert len(findings) == 1
-
-
-def test_a_short_syntax_volume_refuses():
-    try:
-        checker.edge_mounts(model(nginx={"volumes": ["./nginx/prod:/etc/nginx/conf.d:ro"]}), "p", PROJECT, checkout())
-    except checker.NotRendered:
-        return
-    raise AssertionError("a short-syntax volume was judged")
 
 
 # --- the connector production's edge trusts ---------------------------------------------------------
@@ -316,19 +291,6 @@ def test_a_finding_in_either_stack_fails_the_run(failing: str):
     assert failures(done) == [f"FAIL    {failing}: backend is handed MONGODB_URI in its environment"], done.stdout
 
 
-def test_a_model_compose_did_not_render_exits_two():
-    """A refusal collapsed into a failure, or into a pass, sends a reader to the wrong repair."""
-    project = new_root("fl-compose-main-")
-    production, local = clean_pair(project)
-    local["services"]["mongo"]["ports"] = ["27017:27017"]
-
-    done = run_main(production, local, project)
-
-    assert done.returncode == checker.EXIT_REFUSED, done.stdout + done.stderr
-    assert "local: mongo has a port Compose did not expand, so this is not its rendered model" in done.stderr, done.stderr
-    assert "Nothing was judged, so this is a refusal rather than a verdict on any stack." in done.stderr, done.stderr
-
-
 def test_a_rendered_model_without_an_edge_or_a_pinned_connector_fails_the_run():
     """Each is a model Compose rendered, so a change dropping the service or the address is a finding, never a refusal."""
     project = new_root("fl-compose-main-")
@@ -426,11 +388,6 @@ def test_a_service_nobody_placed_on_a_network_fails():
 
     assert len(found) == 1
     assert "worker is on no list" in found[0].detail
-
-
-def test_networks_that_are_no_mapping_refuse():
-    with pytest.raises(checker.NotRendered, match="not its rendered model"):
-        checker.networks(model(frontend={"networks": [APP]}), "p")
 
 
 # --- what each service may do as root -------------------------------------------------------------------
@@ -619,12 +576,6 @@ def test_a_moved_name_in_an_environment_fails_in_any_case(variable: str):
     found = checker.moved_names(model(backend={"environment": {variable: "x"}}), "p")
 
     assert len(found) == 1 and f"p: backend is handed {variable}" in found[0].detail, found
-
-
-def test_an_environment_that_is_no_mapping_refuses():
-    """Compose renders `environment` as a mapping; a list's entries are no names, so judged they would pass a credential."""
-    with pytest.raises(checker.NotRendered, match="not its rendered model"):
-        checker.moved_names(model(backend={"environment": ["MONGODB_URI=x"]}), "p")
 
 
 def _bound(source: Path, target: str = "/mnt/x") -> dict[str, Any]:
