@@ -47,12 +47,6 @@ async def on_a_league(url: str, body: Body) -> Any:
         return await body(database)
 
 
-async def _no_body(_: AsyncDatabase) -> None:
-    """For a caller that wants the corpus and nothing else: the request below runs on a loop of its own."""
-
-    return None
-
-
 async def call_subject(database: AsyncDatabase, email: str) -> FLSubjectResponse:
     return await get_subject(
         subject_data=FLSubjectPayload(email=email),
@@ -85,13 +79,11 @@ async def test_a_seat_carries_its_own_season_s_status(mongo_replica_set_url: str
 async def served_over_http(url: str, email: str = IDENTIFIER) -> Response:
     """The corpus seeded, then one request through the MOUNTED route."""
 
-    await on_a_league(url, _no_body)
-
-    async def _answered() -> Response:
+    async def body(_: AsyncDatabase) -> Response:
         async with app_client(url, app=app_under_test(DATABASE_NAME)) as http:
             return await http.post(PATH, headers=SYSTEM_AUTH, json={"email": email})
 
-    return await _answered()
+    return await on_a_league(url, body)
 
 
 @pytest.mark.db

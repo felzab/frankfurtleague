@@ -181,16 +181,11 @@ def test_every_role_list_is_drawn_from_the_own_records():
 async def test_the_mounted_route_answers_the_four_flags_and_nothing_else(mongo_replica_set_url: str):
     """The whole body through the mounted route: a lookup bound to the wrong handle answers a flag false, which no keyword call can tell."""
 
-    async def _no_body(_: AsyncDatabase) -> None:
-        return None
-
-    await on_a_league(mongo_replica_set_url, _no_body)
-
-    async def _answered() -> Response:
+    async def body(_: AsyncDatabase) -> Response:
         async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME)) as http:
             return await http.post(PATH, headers=SYSTEM_AUTH, json={"email": REGISTERED.upper()})
 
-    response = await _answered()
+    response = await on_a_league(mongo_replica_set_url, body)
 
     assert response.status_code == 200
     assert response.json() == {"unconfirmed": False, "account": True, "barred": False, "admin_tier": None}
