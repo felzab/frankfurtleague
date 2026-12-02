@@ -25,10 +25,7 @@ Each fails silently. The ratified decisions for this surface are in `docs/decisi
   `fl_frontend/src/core/action.ts :: Touched` say why, and the hook's names the browsers the owner
   supports.
 - A journey presses a control inside an overlay through the overlay a helper of
-  `fl_frontend/e2e/support/controls.ts` answered, never by the control's own role off the page, a
-  button's or a text box's, which the lint's ban on looking up an overlay's role passes. Found that
-  way, the press can land on an overlay still entering: it fails Playwright's stability check, and
-  the retry scrolls the control into view, which closes a rising sheet or a combo box's list, and
-  only a journeys leg in CI shows it, now and then.
+  `fl_frontend/e2e/support/controls.ts` answered, never by its role off the page; found that way the
+  press fails now and then in CI alone (`settled` there says why).
 - Grep for render props before deleting a `"use client"`. A Server Component may not pass a function
   to a Client Component, and neither `tsc` nor the build catches it on a dynamic route.
