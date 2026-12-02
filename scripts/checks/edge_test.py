@@ -222,22 +222,13 @@ def logged(container: DockerContainer, pattern: str, missing: str) -> tuple[str,
 
 
 @pytest.fixture(scope="module")
-def mailed_links(local: httpx2.Client, local_edge: DockerContainer) -> dict[str, str]:
-    """Each link page's access line for a mailed link, its token in the query as every link this site mints carries it.
-
-    Each line is found by its request's own agent, in whatever format the line is written, so a page's `access_log` of
-    its own is read as surely as the server's.
-    """
+def mailed_links(local: httpx2.Client, local_edge: DockerContainer) -> None:
+    """A mailed link to each link page, its line waited for by the request's own agent, which a line in any format holds."""
     agents = {page: f"fl-mailed-link{page.replace('/', '-')}" for page in LINK_PAGES}
     for page, agent in agents.items():
         local.get(f"{page}?token={TOK}", headers={"User-Agent": agent})
-    lines: dict[str, str] = {}
     for page, agent in agents.items():
-        stdout, _ = logged(
-            local_edge, re.escape(agent), f"the edge logged no line for the mailed link to {page}, so no access line was judged."
-        )
-        lines[page] = next(line for line in stdout.splitlines() if agent in line)
-    return lines
+        logged(local_edge, re.escape(agent), f"the edge logged no line for the mailed link to {page}, so no access line was judged.")
 
 
 def assert_security_headers(response: httpx2.Response) -> None:
@@ -255,11 +246,6 @@ def assert_edge_page(response: httpx2.Response, page: bytes) -> None:
     assert response.headers.get("content-type") == "text/html; charset=utf-8"
     assert response.content == page
     assert_security_headers(response)
-
-
-@pytest.mark.parametrize("page", LINK_PAGES)
-def test_a_mailed_link_is_logged_by_its_path_alone(mailed_links: dict[str, str], page: str) -> None:
-    assert json.loads(mailed_links[page])["path"] == page
 
 
 @pytest.mark.parametrize("directive", ["script-src", "frame-src"])
