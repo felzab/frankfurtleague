@@ -243,7 +243,7 @@ def run_main(
 
 def failures(done: subprocess.CompletedProcess[str]) -> list[str]:
     """The first line of each finding the run printed, as a reader of the gate's output meets it."""
-    return [line.strip() for line in done.stdout.splitlines() if line.strip().startswith("FAIL")]
+    return [line.strip() for line in done.stdout.splitlines() if line.strip().startswith("✗")]
 
 
 def clean_pair(project: Path) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -274,7 +274,7 @@ def test_an_end_to_end_stack_publishing_off_loopback_fails_the_run():
     done = run_main(production, local, project, e2e)
 
     assert done.returncode == 1, done.stdout + done.stderr
-    assert failures(done) == ["FAIL    e2e: nginx publishes 3000->80 on every interface"], done.stdout
+    assert failures(done) == ["✗  e2e: nginx publishes 3000->80 on every interface"], done.stdout
 
 
 @pytest.mark.parametrize("failing", ["production", "local"])
@@ -288,7 +288,7 @@ def test_a_finding_in_either_stack_fails_the_run(failing: str):
     done = run_main(production, local, project)
 
     assert done.returncode == 1, done.stdout + done.stderr
-    assert failures(done) == [f"FAIL    {failing}: backend is handed MONGODB_URI in its environment"], done.stdout
+    assert failures(done) == [f"✗  {failing}: backend is handed MONGODB_URI in its environment"], done.stdout
 
 
 def test_a_rendered_model_without_an_edge_or_a_pinned_connector_fails_the_run():
@@ -302,8 +302,8 @@ def test_a_rendered_model_without_an_edge_or_a_pinned_connector_fails_the_run():
     done = run_main(production, local, project)
 
     assert done.returncode == 1, done.stdout + done.stderr
-    assert "FAIL    local: no nginx service, so it serves none of this checkout's edge" in failures(done), done.stdout
-    assert "FAIL    production: cloudflared has 0 static addresses, not one, so neither edge's trust in it was compared" in failures(done), (
+    assert "✗  local: no nginx service, so it serves none of this checkout's edge" in failures(done), done.stdout
+    assert "✗  production: cloudflared has 0 static addresses, not one, so neither edge's trust in it was compared" in failures(done), (
         done.stdout
     )
 

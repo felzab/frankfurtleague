@@ -36,16 +36,16 @@ class Finding:
     detail: str
 
 
-# The column `report_findings` leaves after its `FAIL` tag, so a finding's second line lands under
-# its first.
-CONTINUATION: Final = " " * 14
+# The column `report_findings` leaves after its `✗` tag, so a finding's second line lands under its
+# first, as a bash script's finding does in the gate's output.
+CONTINUATION: Final = " " * 6
 
 
 def report_findings(findings: Iterable[Finding]) -> int:
-    """Print every finding and answer the run's exit code."""
+    """Print every finding in the gate's own form and answer the run's exit code."""
     collected = list(findings)
     for finding in collected:
-        print(f"      FAIL    {finding.detail}")
+        print(f"   ✗  {finding.detail}")
     return EXIT_FINDINGS if collected else EXIT_OK
 
 

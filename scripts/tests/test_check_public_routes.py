@@ -93,7 +93,7 @@ def test_a_handler_recorded_unmetered_is_no_finding_and_its_neighbour_still_is()
     done = run_checker(app, clean(exact(recorded, metered=False)))
 
     assert done.returncode == 1, done.stdout + done.stderr
-    assert failures(done) == [f"FAIL    app/{recorded.strip('/')}2/route.ts answers {recorded}2, and no location in {SOURCE} names it"]
+    assert failures(done) == [f"✗  app/{recorded.strip('/')}2/route.ts answers {recorded}2, and no location in {SOURCE} names it"]
 
 
 def test_a_handler_filed_as_a_tsx_route_is_walked_too():
@@ -160,7 +160,7 @@ def test_a_prefix_covering_a_handler_needs_a_recorded_reason():
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert failures(done) == [
-        "FAIL    app/api/example/one/route.ts answers /api/example/one, covered by the prefix location /api/example/ and by no recorded reason"
+        "✗  app/api/example/one/route.ts answers /api/example/one, covered by the prefix location /api/example/ and by no recorded reason"
     ]
 
 
@@ -276,7 +276,7 @@ def run_checker(app: Path, text: str | bytes, *, tree: Path | None = None) -> su
 
 def failures(done: subprocess.CompletedProcess[str]) -> list[str]:
     """The first line of each finding the run printed, as a reader of the gate's output meets it."""
-    return [line.strip() for line in done.stdout.splitlines() if line.strip().startswith("FAIL")]
+    return [line.strip() for line in done.stdout.splitlines() if line.strip().startswith("✗")]
 
 
 REFUSED = "Nothing was accounted for, so this is a refusal rather than a verdict on the routes."
@@ -298,7 +298,7 @@ def test_a_finding_fails_the_run():
     done = run_checker(app, clean())
 
     assert done.returncode == 1, done.stdout + done.stderr
-    assert failures(done) == [f"FAIL    app/api/example/route.ts answers /api/example, and no location in {SOURCE} names it"]
+    assert failures(done) == [f"✗  app/api/example/route.ts answers /api/example, and no location in {SOURCE} names it"]
 
 
 def test_a_construct_it_cannot_parse_exits_two():
