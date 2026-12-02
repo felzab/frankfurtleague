@@ -372,21 +372,6 @@ async def test_a_save_judges_its_names_against_the_kader_and_the_stored_line_up(
     assert await on_a_season(mongo_replica_set_url, body) == (Code.SPIELER_NOT_IN_KADER, ["Weg"])
 
 
-async def test_the_seat_reads_the_version_the_save_answered(mongo_replica_set_url: str):
-    """So the editor's next save, sent on the answered version, is judged against the line-up this save left."""
-
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[FLVersionResponse, FLAufstellungResponse]:
-        await seat_saves(database, client, _payload(LINA))
-        saved = await seat_saves(database, client, _payload(LINA, OLE, starters=2, version=0))
-        return saved, await seat_reads(database, client)
-
-    saved, read = await on_a_season(mongo_replica_set_url, body)
-
-    assert (saved.version, read.version) == (1, 1)
-    assert [(entry.spieler_id, entry.starts) for entry in read.spieler] == [(LINA, True), (OLE, True)]
-    assert read.saison_status == "active"
-
-
 async def the_season_ends(database: AsyncDatabase) -> None:
     await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "past"}})
 
@@ -617,14 +602,14 @@ async def stored_line_ups(database: AsyncDatabase) -> list[tuple[ObjectId, list[
 
 
 async def test_the_other_teams_first_save_for_the_same_fixture_stands_beside_it(mongo_replica_set_url: str):
-    """And its save and its read answer its own line-up, never the home club's written before it."""
+    """And its save and its read answer its own line-up, never the home club's written before it, which its second save replaced."""
 
     async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
         await seat_saves(database, client, _payload(LINA))
-        await seat_saves(database, client, _payload(LINA, version=0))
+        resaved = await seat_saves(database, client, _payload(LINA, OLE, version=0))
         answer = await seat_saves(database, client, _payload(AWAY_PUPIL), seat=AWAY_SEAT, team_id=AWAY)
         read = await seat_reads(database, client, seat=AWAY_SEAT, team_id=AWAY)
 
-        return answer.version, [entry.spieler_id for entry in read.spieler], await stored_line_ups(database)
+        return (resaved.version, answer.version), [entry.spieler_id for entry in read.spieler], await stored_line_ups(database)
 
-    assert await on_a_season(mongo_replica_set_url, body) == (0, [AWAY_PUPIL], [(HOME, [LINA], 1), (AWAY, [AWAY_PUPIL], 0)])
+    assert await on_a_season(mongo_replica_set_url, body) == ((1, 0), [AWAY_PUPIL], [(HOME, [LINA, OLE], 1), (AWAY, [AWAY_PUPIL], 0)])
