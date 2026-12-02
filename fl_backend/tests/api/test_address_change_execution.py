@@ -303,17 +303,6 @@ class TestTheLinks:
 
         assert await on_a_person(mongo_replica_set_url, body) == (waits_on, previous, email, deadline, wait_ends)
 
-    async def test_the_address_on_file_s_lapsed_question_names_no_address(self, mongo_replica_set_url: str):
-        """Past its deadline the page offers no confirmation the press refuses `link_expired`, as the new mailbox's link does."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            minted = await start(database, client, released=False)
-            seen = await view(database, client, minted.stop_token, germany_now=AFTER_THE_DEADLINE)
-            pressed = await refused_code(answer(database, client, minted.stop_token, germany_now=AFTER_THE_DEADLINE))
-            return seen.state, seen.email, pressed
-
-        assert await on_a_person(mongo_replica_set_url, body) == ("release_expired", None, Code.LINK_EXPIRED)
-
     async def test_an_ended_change_s_links_answer_how_it_ended_and_take_nothing_more(self, mongo_replica_set_url: str):
         """Each link answers truthfully after the end, for as long as the record is kept."""
 
@@ -398,13 +387,16 @@ class TestTheAddressOnFileConfirmsFirst:
         assert (previous.way, previous.released_on) == ("account", None)
 
     async def test_past_its_deadline_it_confirms_nothing_and_still_declines(self, mongo_replica_set_url: str):
+        """Its page offers no confirmation the press refuses `link_expired`, and names no address, as the new mailbox's link does."""
+
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             minted = await start(database, client, released=False)
+            seen = await view(database, client, minted.stop_token, germany_now=AFTER_THE_DEADLINE)
             late = await refused_code(answer(database, client, minted.stop_token, germany_now=AFTER_THE_DEADLINE))
             declined = await answer(database, client, minted.stop_token, "declined", germany_now=AFTER_THE_DEADLINE)
-            return late, declined.answer, (await change(database, minted.id))["token_hashes"]
+            return seen.state, seen.email, late, declined.answer, (await change(database, minted.id))["token_hashes"]
 
-        assert await on_a_person(mongo_replica_set_url, body) == (Code.LINK_EXPIRED, "declined", [])
+        assert await on_a_person(mongo_replica_set_url, body) == ("release_expired", None, Code.LINK_EXPIRED, "declined", [])
 
     async def test_answered_once_it_takes_no_second_answer(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
