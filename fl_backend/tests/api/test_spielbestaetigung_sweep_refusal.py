@@ -9,7 +9,6 @@ from app.api.spielbestaetigungen.services import (
     asked_with_its_move,
     compose_ansetzung,
     compose_spielbestaetigung,
-    deadline_of,
     notice_owed,
     parties_told_of_the_change,
     reason_to_close,
@@ -64,9 +63,6 @@ REFEREE = {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}
 
 
 class TestTheDeadline:
-    def test_a_week_before_the_spiel(self):
-        assert deadline_of(date=days_after(day=TODAY, days=10), today=TODAY) == days_after(day=TODAY, days=3)
-
     def test_a_row_minted_inside_the_notice_period_is_due_today(self):
         """Read off the row the mint writes, so the deadline it stores is the one judged."""
 

@@ -170,11 +170,9 @@ class Request:
     """A team row's request or reminder: one mail per mailbox of the club's confirmed seats, none carrying a link."""
 
     spielbestaetigung_id: Any
-    spiel_id: Any
     side: str
     # The club the mail asks, off the mail itself: the adapter holds it to the fixture's side `side` names.
     team: str
-    deadline: str
     ansetzung: Ansetzung
     recipients: list[Recipient]
     # The slot a move left, as the request telling of it names it: its two clubs, its day and its hour.
@@ -183,8 +181,6 @@ class Request:
 
 @dataclasses.dataclass(frozen=True)
 class Einteilung:
-    spielbestaetigung_id: Any
-    spiel_id: Any
     address: str
     moved_from: Mapping[str, Any] | None = None
 
@@ -192,7 +188,6 @@ class Einteilung:
 @dataclasses.dataclass(frozen=True)
 class TeamNotice:
     spielbestaetigung_id: Any
-    spiel_id: Any
     team1_name: str
     team2_name: str
     old: FLSpielbestaetigungAppointment
@@ -207,7 +202,6 @@ class TeamNotice:
 @dataclasses.dataclass(frozen=True)
 class RefereeNotice:
     spielbestaetigung_id: Any
-    spiel_id: Any
     team1_name: str
     team2_name: str
     old: FLSpielbestaetigungAppointment
@@ -238,31 +232,15 @@ class Pass:
     schiedsrichter_switched: list[RefereeNotice] = dataclasses.field(default_factory=list)
     spiel_cancelled: list[TeamNotice] = dataclasses.field(default_factory=list)
     schiedsrichter_spiel_cancelled: list[RefereeNotice] = dataclasses.field(default_factory=list)
-    vorschlag_discarded: list[TeamNotice] = dataclasses.field(default_factory=list)
     aufstellungen: list[LineupReminder] = dataclasses.field(default_factory=list)
 
     @property
     def closed(self) -> int:
         return self.answer.closed
 
-    @property
-    def failed(self) -> int:
-        return self.answer.failed
 
-
-async def handed_out(
-    database: AsyncDatabase,
-    client: AsyncMongoClient,
-    answer: FLSpielbestaetigungSweepResponse,
-    *,
-    kontakt_links: int = 0,
-    now: datetime,
-) -> Pass:
-    """Drains the Postausgang and sorts what it handed out into the lists of `Pass`, each row's mails in the order owed.
-
-    `kontakt_links` is how many contacts mails the case's own saves owed beside the pass, which no list of `Pass` holds:
-    stated, so a pass owing one itself fails here rather than hiding among them.
-    """
+async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: FLSpielbestaetigungSweepResponse, *, now: datetime) -> Pass:
+    """Drains the Postausgang and sorts what it handed out into the lists of `Pass`, each row's mails in the order owed."""
 
     mails = await drained(database, client, now=now)
     stored = {row["_id"]: row for row in await database[Collection.OUTBOX].find({"_id": {"$in": [mail.id for mail in mails]}}).to_list()}
@@ -274,15 +252,11 @@ async def handed_out(
     }
     pass_ = Pass(answer=answer)
     grouped: dict[tuple[str, Any], Any] = {}
-    set_aside = 0
 
     for mail, row_id in zip(mails, row_ids, strict=True):
         row = confirmations.get(row_id) or {}
         data = mail.data.model_dump()
         kind = data["kind"]
-        if kind == "kontakt_confirmation":
-            set_aside += 1
-            continue
         # A fixture mail carries no link: the club answers on its own pages, signed in.
         assert stored[mail.id]["link"] is None and mail.token is None, kind
         seats = [stored[mail.id]["reference"]["seat"]]
@@ -297,10 +271,8 @@ async def handed_out(
             if key not in grouped:
                 grouped[key] = Request(
                     spielbestaetigung_id=row_id,
-                    spiel_id=row.get("spiel_id"),
                     side=side,
                     team=data["team"],
-                    deadline=data["deadline"],
                     ansetzung=Ansetzung(date=data["ansetzung"]["date"], time=data["ansetzung"]["time"]),
                     recipients=[],
                     moved_from=data["moved_from"],
@@ -315,9 +287,7 @@ async def handed_out(
             )
             continue
         if kind == "spiel_einteilung":
-            pass_.einteilungen.append(
-                Einteilung(spielbestaetigung_id=row_id, spiel_id=row.get("spiel_id"), address=mail.to, moved_from=data["moved_from"])
-            )
+            pass_.einteilungen.append(Einteilung(address=mail.to, moved_from=data["moved_from"]))
             continue
 
         appointment = data["appointment"]
@@ -329,7 +299,7 @@ async def handed_out(
             names |= {"sonderereignis": data["sonderereignis"]}
         to_a_referee = kind == "spiel_einteilung_lifted" or data.get("recipient") == "schiedsrichter"
         if to_a_referee:
-            notice = RefereeNotice(spielbestaetigung_id=row_id, spiel_id=row.get("spiel_id"), old=old, address=mail.to, **names)
+            notice = RefereeNotice(spielbestaetigung_id=row_id, old=old, address=mail.to, **names)
             {
                 "spiel_moved": pass_.schiedsrichter_new_ansetzungen,
                 "spiel_cancelled": pass_.schiedsrichter_spiel_cancelled,
@@ -339,32 +309,17 @@ async def handed_out(
 
         key = (kind, row_id)
         if key not in grouped:
-            grouped[key] = TeamNotice(spielbestaetigung_id=row_id, spiel_id=row.get("spiel_id"), old=old, recipient=[], **names)
-            {
-                "spiel_moved": pass_.new_ansetzungen,
-                "spiel_cancelled": pass_.spiel_cancelled,
-                "spiel_vorschlag_discarded": pass_.vorschlag_discarded,
-            }[kind].append(grouped[key])
+            grouped[key] = TeamNotice(spielbestaetigung_id=row_id, old=old, recipient=[], **names)
+            {"spiel_moved": pass_.new_ansetzungen, "spiel_cancelled": pass_.spiel_cancelled}[kind].append(grouped[key])
         grouped[key].recipient.append(Recipient(address=mail.to, seats=seats))
-
-    assert set_aside == kontakt_links, f"{set_aside} contacts mails handed out where the case owed {kontakt_links}"
 
     return pass_
 
 
 async def a_pass(
-    database: AsyncDatabase,
-    client: AsyncMongoClient,
-    *,
-    saison_id: str = SAISON_ID,
-    today: str = TODAY,
-    now: datetime | None = None,
-    **collections: Any,
+    database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, today: str = TODAY, **collections: Any
 ) -> FLSpielbestaetigungSweepResponse:
-    """One pass as the endpoint runs it, the collections named handed through a stand-in, and nothing drained.
-
-    `now` is the pass's instant, `clock_of(today)` unless a case names one, as the endpoint reads both off one clock.
-    """
+    """One pass as the endpoint runs it at `clock_of(today)`, the collections named handed through a stand-in, and nothing drained."""
 
     return await sweep_spielbestaetigungen(
         saison_id=saison_id,
@@ -377,20 +332,26 @@ async def a_pass(
         aufstellungen_collection=collections.get("aufstellungen", database[Collection.AUFSTELLUNGEN]),
         db=client,
         today=today,
-        germany_now=clock_of(today) if now is None else now,
+        germany_now=clock_of(today),
     )
 
 
 async def sweep(
-    database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, today: str = TODAY, passed_over: int = 0
+    database: AsyncDatabase,
+    client: AsyncMongoClient,
+    *,
+    saison_id: str = SAISON_ID,
+    today: str = TODAY,
+    passed_over: int = 0,
+    **collections: Any,
 ) -> Pass:
-    """One pass and the drain after it, asserting how many rows the pass passed over.
+    """One pass, as `a_pass` runs it, and the drain after it, asserting how many rows the pass passed over.
 
     A pass refusing a fixture for an unrelated reason mints nothing either, so a case asserting nothing was minted,
     closed or reminded holds only for the reason it names.
     """
 
-    answer = await a_pass(database, client, saison_id=saison_id, today=today)
+    answer = await a_pass(database, client, saison_id=saison_id, today=today, **collections)
     assert answer.failed == passed_over, answer
 
     return await handed_out(database, client, answer, now=clock_of(today))

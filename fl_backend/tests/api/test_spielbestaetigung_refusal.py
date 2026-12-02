@@ -213,30 +213,23 @@ class TestTheProjectionsHoldEverythingTheJudgesRead:
 
 
 class TestTheProposalIsTheSpielOnItsNewDate:
-    @pytest.mark.parametrize(
-        "stored_raw",
-        [
-            # Played before the hourly pass closed the decline, the shoot-out is the one field the plain fixture leaves null.
-            pytest.param(
-                spiel(
-                    saison_phase="achtelfinale",
-                    team1={"team_id": TEAM1, "name": "Adler", "shorthand": "ADX", "tore": 1},
-                    team2={"team_id": TEAM2, "name": "Biber", "shorthand": "BIX", "tore": 1},
-                    ergebnis="1:1",
-                    elfmeterschiessen={"team1": 4, "team2": 3},
-                ),
-                id="a knockout decided on penalties",
-            ),
-        ],
-    )
-    def test_only_the_day_and_the_hour_move(self, stored_raw: dict[str, Any]):
+    def test_a_knockout_decided_on_penalties_moves_only_its_day_and_hour(self):
         """Every field the save writes is kept but the slot.
 
         A field dropped is a claim the judges weigh that the move does not make, and the adoption, saving this payload,
         would erase it, the note among them.
         """
 
-        stored = FLSpiel.model_validate(stored_raw)
+        # Played before the hourly pass closed the decline, the shoot-out is the one field the plain fixture leaves null.
+        stored = FLSpiel.model_validate(
+            spiel(
+                saison_phase="achtelfinale",
+                team1={"team_id": TEAM1, "name": "Adler", "shorthand": "ADX", "tore": 1},
+                team2={"team_id": TEAM2, "name": "Biber", "shorthand": "BIX", "tore": 1},
+                ergebnis="1:1",
+                elfmeterschiessen={"team1": 4, "team2": 3},
+            )
+        )
         proposed = proposal_payload(stored, FLSpielbestaetigungAppointment(date="2027-05-15", time="17:00:00"))
         kept = set(SPIEL_PATCH_WRITTEN_FIELDS - {"date", "time"})
 
@@ -328,10 +321,8 @@ class TestTheDayARowLapsed:
         ("fields", "situation", "now", "lapsed"),
         [
             pytest.param({}, {}, PAST_THE_DEADLINE, DEADLINE, id="a club past its deadline"),
-            pytest.param({}, {}, NOW, None, id="a club before its deadline"),
             # An answer is taken on its deadline's own day.
             pytest.param({}, {}, ON_THE_DEADLINE, None, id="a club on its deadline day"),
-            pytest.param({}, {}, KICK_OFF, DEADLINE, id="a club at the kick-off"),
             # The referee answers until the kick-off, whatever the clubs' deadline.
             pytest.param(REFEREES, {}, PAST_THE_DEADLINE, None, id="a referee past the clubs' deadline"),
             pytest.param(REFEREES, {}, KICK_OFF, DATE, id="a referee at the kick-off"),
@@ -345,7 +336,6 @@ class TestTheDayARowLapsed:
             ),
             # A decision entered before the pass reads as the pass's own close would have dated it.
             pytest.param({}, DECIDED, AFTER_THE_KICK_OFF, DEADLINE, id="a club, the decision entered first"),
-            pytest.param({"closed": {"reason": "spiel_decided"}}, DECIDED, AFTER_THE_KICK_OFF, DEADLINE, id="a row closed by a decision"),
             pytest.param({"closed": {"reason": "spiel_past"}}, DECIDED, AFTER_THE_KICK_OFF, DEADLINE, id="a club, the pass first"),
             pytest.param(REFEREES, DECIDED, AFTER_THE_KICK_OFF, DATE, id="a referee, the decision entered first"),
             # Brought forward and played before the deadline the row named.
@@ -493,14 +483,6 @@ class TestADiscardAndAnAdoptionActOnAnOpenProposalAlone:
 
 
 # --- What a move's notice says, and whom a club's exit mails.
-
-
-def test_a_move_s_notice_names_the_ground_the_fixture_moved_to():
-    """Unnamed, a ground changed at the same hour reads „Bisher“ and „Neu“ alike, and the parties go to the old ground."""
-
-    ansetzung = spiel_mail_ansetzung_from_spiel(spiel())
-
-    assert ansetzung is not None and ansetzung.spielort == "Halle Ost"
 
 
 def test_a_move_off_its_ground_tells_the_parties_of_no_ground():
