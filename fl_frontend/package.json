@@ -9,7 +9,7 @@
       "onFail": "download"
     }
   },
-  "packageManager": "pnpm@11.28.9",
+  "packageManager": "pnpm@11.28.10",
   "scripts": {
     "build": "next build",
     "lint": "pnpm typegen && pnpm lint:only",
