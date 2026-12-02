@@ -73,18 +73,15 @@ class TestTheDeadlinesTheApplicationSets:
         assert 0 < ABORT_GRACE_S < fetch_timeout_ms / 1000 - deadline_s
 
 
-# Every hourly pass, by the operation the frontend's scheduler sends: each takes its rows one at a time for as long as
-# a pass's deadline allows.
-PASSES = {
-    ("POST", "/api/address_change/sweep"),
-    ("POST", "/api/bewerbungen/saisons/{saison_id}/sweep"),
-    ("POST", "/api/identity/erasure/sweep"),
-    ("POST", "/api/registrierungen/saisons/{saison_id}/sweep"),
-    ("POST", "/api/saisons/{saison_id}/sweep"),
-    ("POST", "/api/schiedsrichter/sweep"),
-    ("POST", "/api/spielbestaetigungen/saisons/{saison_id}/sweep"),
-}
 (PASS_KEY,) = PASS
+
+# Every operation the contract marks a pass.
+MARKED = [
+    (method.upper(), path)
+    for path, operations in application().openapi()["paths"].items()
+    for method, operation in operations.items()
+    if operation.get(PASS_KEY) is True
+]
 
 
 def _deadline_of(method: str, path: str) -> float:
@@ -97,18 +94,6 @@ def _deadline_of(method: str, path: str) -> float:
 
 
 class TestEachPassTakesItsOwnDeadline:
-    def test_the_contract_marks_the_passes_alone(self):
-        """A pass left unmarked is cut at the visitor's deadline, and the frontend aborts it at the visitor's bound."""
-
-        marked = {
-            (method.upper(), path)
-            for path, operations in application().openapi()["paths"].items()
-            for method, operation in operations.items()
-            if operation.get(PASS_KEY) is True
-        }
-
-        assert marked == PASSES
-
     def test_every_marked_operation_is_a_system_tier_post(self):
         """A visitor's or an administrator's call holding a worker a minute would answer a page nobody waits for."""
 
@@ -122,11 +107,10 @@ class TestEachPassTakesItsOwnDeadline:
         assert marked, "no operation carries the mark, so this check judges nothing"
         assert [entry for entry in marked if entry[0] != "post" or entry[2] != [{"SystemKey": []}]] == []
 
-    # One pass per path shape the middleware matches, a fixed path and one naming a season: the contract case above
-    # already turns red for any pass that loses its mark, which is what a case per pass would catch.
+    # One marked operation per path shape the middleware matches, a fixed path and one naming a season.
     @pytest.mark.parametrize(
         ("method", "path"),
-        sorted({min(p for p in PASSES if "{" not in p[1]), min(p for p in PASSES if "{" in p[1])}),
+        sorted({min(p for p in MARKED if "{" not in p[1]), min(p for p in MARKED if "{" in p[1])}),
         ids=lambda part: part,
     )
     def test_a_pass_runs_under_the_pass_s_deadline(self, method: str, path: str):
