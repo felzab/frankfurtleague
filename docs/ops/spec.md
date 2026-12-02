@@ -251,24 +251,24 @@ Both edges serve `nginx/shared/site.conf`, wrapped by `nginx/prod/prod.conf` for
 `nginx/local/local.conf` for the local stack. nginx picks an exact match first and then the longest
 prefix; order in the file decides nothing.
 
-| Location                            | Upstream                     | Meter                                           | Body cap |
-| ----------------------------------- | ---------------------------- | ----------------------------------------------- | -------- |
-| `= /signin/continue`                | `frontend`                   | `authapi`                                       | 1m       |
-| `= /api/client-error`               | `frontend`                   | `form`                                          | 32k      |
-| `= /api/csp-report`                 | `frontend`                   | `cspreport`                                     | 128k     |
-| `= /api/auth/sign-in/email-otp`     | `frontend`                   | `authapi`, and `form`                           | 8k       |
-| `= /api/mail/delivery`              | `frontend`                   | none                                            | 8k       |
-| `/api/auth/`                        | `frontend`                   | `authapi`                                       | 1m       |
-| `= /api/auth` and `= /_next/static` | none, the edge answers `404` | none                                            | —        |
-| `= /api/system/is_live`             | `backend`                    | none                                            | 1m       |
-| `= /api/system/is_ready`            | `backend`                    | `authapi`                                       | 1m       |
-| `/_next/static/`                    | `frontend`                   | `action`                                        | 1m       |
-| `/confirm/`                         | `frontend`                   | `linkpage`, `action` and the connection ceiling | 1m       |
-| `= /registrierung` and `= /erasure` | `frontend`                   | `linkpage`, `action` and the connection ceiling | 1m       |
-| `= /confirm`                        | `frontend`                   | `action` and the connection ceiling             | 1m       |
-| `/`                                 | `frontend`                   | `action` and the connection ceiling             | 1m       |
+| Location                            | Upstream                     | Meter                 | Body cap |
+| ----------------------------------- | ---------------------------- | --------------------- | -------- |
+| `= /signin/continue`                | `frontend`                   | `authapi`             | 1m       |
+| `= /api/client-error`               | `frontend`                   | `form`                | 32k      |
+| `= /api/csp-report`                 | `frontend`                   | `cspreport`           | 128k     |
+| `= /api/auth/sign-in/email-otp`     | `frontend`                   | `authapi`, and `form` | 8k       |
+| `= /api/mail/delivery`              | `frontend`                   | none                  | 8k       |
+| `/api/auth/`                        | `frontend`                   | `authapi`             | 1m       |
+| `= /api/auth` and `= /_next/static` | none, the edge answers `404` | none                  | —        |
+| `= /api/system/is_live`             | `backend`                    | none                  | 1m       |
+| `= /api/system/is_ready`            | `backend`                    | `authapi`             | 1m       |
+| `/_next/static/`                    | `frontend`                   | `action`              | 1m       |
+| `/confirm/`                         | `frontend`                   | `action`              | 1m       |
+| `= /registrierung` and `= /erasure` | `frontend`                   | `action`              | 1m       |
+| `= /confirm`                        | `frontend`                   | `action`              | 1m       |
+| `/`                                 | `frontend`                   | `action`              | 1m       |
 
-**The five zones each price one kind of work, per visitor network** (`nginx/shared/http.conf`):
+**The four zones each price one kind of work, per visitor network** (`nginx/shared/http.conf`):
 
 - `form`, 6 a minute, POST alone: the two public writes a route handler answers, a typed sign-in
   code's check and a crash report.
@@ -278,15 +278,14 @@ prefix; order in the file decides nothing.
   reports.
 - `authapi`, 30 a minute, every method: the sign-in library's routes, its landing and the readiness
   probe, each reading a database. The code check spends it too, so a GET there meets a meter.
-- `linkpage`, 30 a minute, every method: every page a mailed or shared link opens.
 - `action`, 60 a minute: every server action, which Next runs for a POST carrying a `Next-Action`
   header or either form content type, at any path. Every other request's key is empty, so it meters
   no page load, asset or JSON post. No location raises its burst, which would raise every action's
   ceiling, the sign-in's among them.
 
-**Every refusal is a `429`**, a zone's and the connection ceiling's alike, so one access line's
-`status` means the same thing whichever refused. `scripts/checks/edge_test.sh` drives each past the
-figure it reads off the configuration it judges.
+**Every refusal is a `429`**, so one access line's `status` means the same thing whichever zone
+refused. `scripts/checks/edge_test.sh` drives each past the figure it reads off the configuration it
+judges.
 
 **`$remote_addr` is the visitor rather than the connector**: nginx takes `CF-Connecting-IP` from the
 one address it trusts, the connector's, and from nothing else
@@ -300,27 +299,23 @@ the connector's own address stands, and every visitor shares one key.
 (`nginx/shared/http.conf :: map $remote_addr $client_net`), since a /64 is the smallest block anyone
 is allocated.
 
-**`location /` takes a connection ceiling rather than a rate zone on every request**:
-`limit_conn conn 50` per network, a backstop rather than a per-visitor control. **The 50 was never
-measured against a real page load**: `scripts/checks/edge_test.sh` proves the ceiling refuses past
-it, never that a visitor's page load stays under it.
-
-**Every page a mailed or shared link opens is metered on every request and every method**, on
-`linkpage`. `fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES` names them, and nothing
-compares it with nginx's locations. **`/confirm/` is a prefix because every page under it is a link
-page** or the done page its answer leads to, so a page added there is metered the day it exists; a
-link page anywhere else needs an exact match, as `/registrierung` and `/erasure` have. **The burst
-is sized for the largest squad a season may set**
-(`fl_backend/app/shared/schemas/bounds.py :: KADER_SIZE_MAX`), which `nginx/shared/site.conf`'s
-`location /confirm/` derives it from.
+**A page load meets no meter at this edge**, a link page's included: a zone keyed on every request
+would stall page loads, so one network fetching pages fast shows as a slow site for as long as it
+lasts.
 
 **A link page's location writes no error line at all** (`error_log /dev/null`), its frontend failing
 included, which `scripts/checks/edge_test.sh` holds. nginx writes every error line with the request
 line whole, the query and the referrer with it, and the open-source build has no switch over what a
 line carries, so a failing frontend or a body past the cap would write a live token. Its access line
 still carries the path, the status, both durations and the trace id. **A refusal writes no error
-line anywhere**, `limit_req_log_level` and `limit_conn_log_level` sitting below the error log's own
-level. **Every other error line repeats its request line**, an upstream failure's among them.
+line anywhere**, `limit_req_log_level` sitting below the error log's own level. **Every other error
+line repeats its request line**, an upstream failure's among them.
+
+**`/confirm/` is a prefix because every page under it is a link page** or the done page its answer
+leads to, so a page added there writes no error line the day it exists; a link page anywhere else
+needs an exact match, as `/registrierung` and `/erasure` have.
+`fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES` names the link pages, and nothing compares
+it with nginx's locations.
 
 **Every route handler is accounted for against these locations, public or not**
 (`scripts/checks/check_public_routes.py`): an exact match metering it, a prefix recorded at
@@ -342,8 +337,8 @@ by what the request asks for (`nginx/shared/http.conf :: $edge_refusal_target`):
 sentence. Next hands a server action's caller a failed answer's body as the error only under exactly
 that type, and the frontend reads the sentence as a press that wrote nothing
 (`fl_frontend/src/kit/edgeRefusal.ts`); a `charset` would make every refused press read as an
-unclear save. Cloudflare's tunnel hands both answers on unchanged, as a spent link-page zone showed
-on 2026-11-29: the sentence under exactly `Content-Type: text/plain`, and the page under
+unclear save. Cloudflare's tunnel hands both answers on unchanged, as a refused link page showed on
+2026-11-29: the sentence under exactly `Content-Type: text/plain`, and the page under
 `text/html; charset=utf-8`, each with the edge's own status and body.
 
 **Every upstream failure nginx raises itself leaves as a `503` with the edge's outage page**
@@ -523,9 +518,8 @@ images, and CI loads the ones the `images` job built. The stack has:
 - its keys generated under `.tmp-e2e/` on every start rather than read from `secrets/`, readable by
   the containers' own users on a Linux runner;
 - the made-up seed on an empty volume every start;
-- the local edge with every rate and connection limit counting and refusing nothing
-  (`nginx/e2e/e2e.conf`), since every journey arrives from one address.
-  `scripts/checks/edge_test.sh` proves the limits instead.
+- the local edge with every rate limit counting and refusing nothing (`nginx/e2e/e2e.conf`), since
+  every journey arrives from one address. `scripts/checks/edge_test.sh` proves the limits instead.
 
 Both stacks publish ports 3000 and 27017, so one runs at a time. `--e2e --down` deletes the volume
 and `.tmp-e2e/`. The journeys run against it with `pnpm run e2e` in the `fl_frontend` of the
@@ -636,7 +630,7 @@ log, and grades what each wrote, sent and answered:
 - a link page writing no error line, its frontend failing included;
 - the outage page for a failing frontend, as a `503`;
 - each upstream named through a variable and found through Docker's DNS;
-- every zone and the connection ceiling refusing past their figure;
+- every zone refusing past its figure;
 - every body cap, taking its figure and refusing a byte past it.
 
 `scripts/checks/check_compose_model.py` reads the models `docker compose config` renders:
@@ -882,7 +876,7 @@ A symptom only a development machine shows is in
 | A monitor alerts                                                                                         | What its monitor watches failed (§1.9)                                                                                                        | Do [`runbooks.md`](runbooks.md#22-when-a-monitor-alerts) §22                                                                                                 |
 | The uptime monitor 404s while the backend container reports healthy                                      | The monitor asks a probe's address that no exact location matches, so `location /` takes it and Next answers                                  | Point the monitor at `/api/system/is_live` or `/api/system/is_ready` (§1.9)                                                                                  |
 | Uptime monitor shows green during a backend outage                                                       | The error page streams after headers, so the edge status is 200                                                                               | Monitor the liveness probe (§1.9)                                                                                                                            |
-| Sign-in or a link page answers `429`                                                                     | Working as intended: one network spent its zone (§1.3)                                                                                        | Nothing: a retry passes once the zone refills                                                                                                                |
+| Sign-in or a server action answers `429`                                                                 | Working as intended: one network spent its zone (§1.3)                                                                                        | Nothing: a retry passes once the zone refills                                                                                                                |
 | Reference data stale after a hand edit                                                                   | Working as intended: a change no save makes clears no cached entry                                                                            | Wait out the lifetime ([`runbooks.md`](runbooks.md) §20)                                                                                                     |
 | League table or fixtures stale after a season edit                                                       | Same cause: a season decides the default season and the points                                                                                | Same remedy                                                                                                                                                  |
 

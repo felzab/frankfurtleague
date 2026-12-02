@@ -100,10 +100,10 @@ the app with FastAPI's `openapi_url=None`, so the running app serves neither the
 **The origin is hardened even though a proxy sits above it**: the header set at [`spec.md`](spec.md)
 §1.4, and a default server answering an unknown `Host` with `421`.
 
-**The published unauthenticated writes are rate-limited at the edge**, and so is every page a mailed
-or shared link opens. A server action, the sign-in's among them, whose id ships in a client chunk,
-is metered at whatever path it is posted to. Which location carries which zone, and what carries
-none, is [`spec.md`](spec.md) §1.3.
+**The published unauthenticated writes are rate-limited at the edge**, and no page load is. A server
+action, the sign-in's among them, whose id ships in a client chunk, is metered at whatever path it
+is posted to. Which location carries which zone, and what carries none, is [`spec.md`](spec.md)
+§1.3.
 
 ## The host and the accounts
 
