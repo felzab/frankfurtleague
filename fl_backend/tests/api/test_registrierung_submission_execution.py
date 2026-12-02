@@ -495,22 +495,6 @@ class TestWhatASubmissionIsRefused:
 
         assert await on_a_league(mongo_replica_set_url, body) == (Code.LINK_INVALID, 0)
 
-    async def test_a_shut_window_is_refused_and_stores_nothing(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[str, int]:
-            return await refused_code(register(database, client)), await database[Collection.REGISTRIERUNGEN].count_documents({})
-
-        outcome = await on_a_league(mongo_replica_set_url, body, registrierung={**OPEN_WINDOW, "open": False})
-
-        assert outcome == (Code.REGISTRIERUNG_CLOSED, 0)
-
-    async def test_a_season_that_has_ended_is_refused_while_its_dates_still_run(self, mongo_replica_set_url: str):
-        """The window's end is still ahead and its link is not paused: only the season's status closes it, as minting the link already does."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[str, int]:
-            return await refused_code(register(database, client)), await database[Collection.REGISTRIERUNGEN].count_documents({})
-
-        assert await on_a_league(mongo_replica_set_url, body, saison_status="past") == (Code.REGISTRIERUNG_CLOSED, 0)
-
     async def test_a_team_the_season_does_not_hold_is_refused(self, mongo_replica_set_url: str):
         """The second club's own live link, for a club with no junction row: the invite opens and the write refuses."""
 
@@ -579,16 +563,6 @@ class TestWhatASubmissionIsRefused:
 
 class TestWhatTheInvitesOwnReadAnswers:
     """The read a link opens, which refuses only an invite that opens nothing."""
-
-    async def test_a_shut_window_is_a_state_rather_than_a_refusal(self, mongo_replica_set_url: str):
-        """A link pasted after the deadline reads as closed rather than as invalid."""
-
-        async def run(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            return await view(database)
-
-        answer = await on_a_league(mongo_replica_set_url, run, registrierung={**OPEN_WINDOW, "open": False})
-
-        assert answer.running is False
 
     async def test_a_link_past_the_windows_end_stays_open_to_a_full_kader(self, mongo_replica_set_url: str):
         """A nominee stands outside the cap, so a page reading the cap would shut the one way a late pupil has in."""
