@@ -197,7 +197,7 @@ read_failure() {
   fi
 }
 
-# The checks below report on a build already judged live, so each warns and none ends the run.
+# The check below reports on a build already judged live, so it warns and never ends the run.
 
 # The frontend serves over an index of the sign-in store it could not build, logging an
 # `auth.index_unbuilt` line for each, which only a reader of its log sees. Read from this run's start,
@@ -216,83 +216,6 @@ docs/ops/runbooks.md section 14."
   warn "the frontend serves without an index of the sign-in store it could not build. Each line's code
 says what to do in docs/ops/runbooks.md section 14:
 ${unbuilt}"
-}
-
-# Each secret file's owner, group and mode against docs/ops/spec.md section 1.2's table, read from the
-# spec itself so that no copy of the table can part from it. Compose mounts the host file as it is,
-# so a file readable beyond its holders boots normally and nothing else reports it. `stat` reads the
-# inode alone, which secrets/, listable by every user, gives the deploying user without sudo.
-SPEC=docs/ops/spec.md
-# A row as `| files | owner | mode |`, each file a name of lower-case letters, digits and underscores.
-SECRET_ROW_RE='^\|([^|]*)\|[[:space:]]*(uid and gid ([0-9]+)|root, group ([0-9]+))[^|]*\|[^0-9|]*([0-7]{3,4})[^0-9|]*\|$'
-SECRET_NAME_RE='[a-z][a-z0-9_]*'
-warn_secret_modes() {
-  local line cells name want have listing
-  local -i in_section=0 rows=0 listed=1
-  local -a wrong=() unnamed=()
-  local -A named=()
-  if [[ -r "$SPEC" ]]; then
-    while IFS= read -r line || [[ -n "$line" ]]; do
-      if [[ "$line" == '### '* ]]; then
-        in_section=0
-        if [[ "$line" == '### 1.2 '* ]]; then in_section=1; fi
-        continue
-      fi
-      if (( ! in_section )) || [[ ! "$line" =~ $SECRET_ROW_RE ]]; then continue; fi
-      rows+=1
-      cells="${BASH_REMATCH[1]}"
-      # "uid and gid N" is N for both, and "root, group N" uid 0.
-      if [[ -n "${BASH_REMATCH[3]}" ]]; then
-        want="${BASH_REMATCH[3]}:${BASH_REMATCH[3]} ${BASH_REMATCH[5]}"
-      else
-        want="0:${BASH_REMATCH[4]} ${BASH_REMATCH[5]}"
-      fi
-      while [[ "$cells" =~ $SECRET_NAME_RE ]]; do
-        name="${BASH_REMATCH[0]}"
-        cells="${cells#*"$name"}"
-        named[$name]=1
-        # stat's own reason, past its last colon: a secrets/ this user cannot search fails stat as an
-        # absent file does, and writing such a file again by section 16 replaces one that is there.
-        if ! have="$(stat -L -c '%u:%g %a' "secrets/${name}" 2>&1)"; then
-          wrong+=("secrets/${name}: ${have##*: }, where the table names ${want}
-  missing: docs/ops/runbooks.md section 16 writes it; permission denied:  sudo chmod o+rx secrets")
-        elif [[ "$have" != "$want" ]]; then
-          wrong+=("secrets/${name}: ${have}, where the table names ${want}
-  sudo chown ${want% *} secrets/${name} && sudo chmod ${want#* } secrets/${name}")
-        fi
-      done
-    done < "$SPEC"
-  fi
-  if (( ! rows )); then
-    warn "${SPEC} holds no row of section 1.2's table of secret files this deploy can read, so no secret
-file's owner, group and mode was checked."
-    return 0
-  fi
-  # A secret added to the compose file without its row would otherwise pass every deploy unchecked.
-  # ls rather than a glob, which a secrets/ this user can search but not read leaves unexpanded, as if
-  # the folder held nothing; -A lists a dotfile too, such as an editor's copy of a secret.
-  if ! listing="$(ls -A secrets 2>&1)"; then
-    listed=0
-    warn "secrets/ could not be listed: ${listing##*: }. So no file that no row of ${SPEC} section 1.2's
-table names was looked for. Let every user list it:  sudo chmod o+rx secrets"
-  else
-    while IFS= read -r name; do
-      if [[ -n "$name" && -z "${named[$name]-}" ]]; then unnamed+=("secrets/${name}"); fi
-    done <<<"$listing"
-  fi
-  if (( ${#wrong[@]} )); then
-    warn "a secret file differs from ${SPEC} section 1.2's table, as owner:group mode. Each line names the
-file, then how to set it as the table names:
-${wrong[*]}"
-  fi
-  if (( ${#unnamed[@]} )); then
-    warn "no row of ${SPEC} section 1.2's table names these files, so their owner, group and mode were not
-checked. A secret the compose file mounts takes its row there:
-${unnamed[*]}"
-  fi
-  if (( listed && ! ${#wrong[@]} && ! ${#unnamed[@]} )); then
-    ok "every secret file has the owner, group and mode ${SPEC} section 1.2 names"
-  fi
 }
 
 # Moved by a healthy verdict alone, so a run ending without one, an interrupt included, leaves it on
@@ -337,9 +260,8 @@ loads and fails on. Pull a commit whose configuration nginx takes and deploy it.
       fi
       if (( read_rc == 0 )); then
         ok "every service is running and healthy"
-        step "The frontend's index builds and the secret files"
+        step "The frontend's index builds"
         warn_unbuilt_indexes
-        warn_secret_modes
         if (( ROLLBACK )); then
           step "Pinning ${tag}"
           # Not gone back: the build is live and whole under the configuration nginx has just loaded, which going
