@@ -78,7 +78,8 @@ not obvious: the constraint, the trap, or the alternative that was rejected. Del
 
 **A comment or a function's docstring is one sentence, two lines at most**, save a route's or a
 published model's, which [Documents](#documents) sizes. The argument for a design goes to the commit
-body.
+body, save two that stay whole: a comment at a line a [decision](decisions.md) governs, and a
+docstring another document names as the home of a fact or its reason.
 
 ## Commit messages
 
