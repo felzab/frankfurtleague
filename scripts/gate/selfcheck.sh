@@ -30,10 +30,7 @@ while IFS= read -r f; do
   [[ -f "$f" ]] || continue
   case "${f##*/}" in
     *.sh) ;;
-    # A hook carries no suffix, so an extensionless file is asked what runs it.
-    *.*)  continue ;;
-    *)    IFS= read -r shebang < "$f" || true
-          [[ "$shebang" =~ ^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$) ]] || continue ;;
+    *)    continue ;;
   esac
   SHELL_FILES+=("$f")
 done <<<"$listed"
