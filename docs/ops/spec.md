@@ -902,9 +902,10 @@ Each gap is open, waiting on work, or accepted, with its reason.
 
 - **A deploy's verdict reads no page.** Accepted: health is each container's healthcheck, nginx's
   included, so a site whose every page errors can pass ([`runbooks.md`](runbooks.md) §1).
-- **Going back moves the images alone.** Accepted: the compose file and `nginx/` stay as pulled, so
-  the newer configuration fronts the older build wherever nginx loads it: a start that recreated
-  nginx, the run's restart of nginx, and any later restart.
+- **Going back moves the images alone.** Accepted: going back is a deploy of the earlier build's
+  tag, which leaves the compose file and `nginx/` as pulled, so the newer configuration fronts the
+  older build wherever nginx loads it: a start that recreated nginx, that deploy's restart of nginx,
+  and any later restart.
 - **A `sha-` tag can be pushed over by whoever can push to the repository**, and the deploy pulls by
   tag. Accepted while the owner alone can push: on the day a second person can, the publish job
   attests each image it pushes (`actions/attest-build-provenance`), and the deploy refuses an image
