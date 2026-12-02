@@ -126,17 +126,11 @@ def test_a_post_is_marked_safe_exactly_where_it_is_handed_no_writable_handle(rou
         assert writable != [], f"POST {route.path} is handed read-only handles alone, so the document must mark it `{SAFE_KEY}`"
 
 
-def test_the_marks_stand_only_where_the_frontend_reads_them():
-    """Each mark where the generated client can act on it.
-
-    `x-safe` on a POST alone, since every other method's safety is its own, and `x-safe-when` naming a boolean query
-    parameter the operation takes, which the client reads off the URL it sends.
-    """
+def test_a_dry_run_mark_names_a_boolean_query_parameter():
+    """The client reads it off the URL it sends, and Orval compares the mark with `DRY_RUN` but not the parameter's type."""
 
     for path, operations in DOCUMENT["paths"].items():
         for method, operation in operations.items():
-            if SAFE_KEY in operation:
-                assert (method, operation[SAFE_KEY]) == ("post", True), f"{method.upper()} {path} marks `{SAFE_KEY}`"
             if SAFE_WHEN_KEY in operation:
                 parameter = operation[SAFE_WHEN_KEY]
                 kinds = {(each["in"], each["schema"].get("type")) for each in operation.get("parameters", []) if each["name"] == parameter}

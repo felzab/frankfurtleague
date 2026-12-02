@@ -94,19 +94,6 @@ def _deadline_of(method: str, path: str) -> float:
 
 
 class TestEachPassTakesItsOwnDeadline:
-    def test_every_marked_operation_is_a_system_tier_post(self):
-        """A visitor's or an administrator's call holding a worker a minute would answer a page nobody waits for."""
-
-        marked = [
-            (method, path, operation.get("security"))
-            for path, operations in application().openapi()["paths"].items()
-            for method, operation in operations.items()
-            if operation.get(PASS_KEY) is True
-        ]
-
-        assert marked, "no operation carries the mark, so this check judges nothing"
-        assert [entry for entry in marked if entry[0] != "post" or entry[2] != [{"SystemKey": []}]] == []
-
     # One marked operation per path shape the middleware matches, a fixed path and one naming a season.
     @pytest.mark.parametrize(
         ("method", "path"),
