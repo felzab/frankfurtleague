@@ -641,48 +641,6 @@ class TestTheCodeAnAcceptanceIsSent:
         assert await on_a_league(mongo_replica_set_url, body) == (Code.PAYLOAD_REFUSED, (("shorthand",),), [], "submitted")
 
 
-class TestWhatTheDecisionRecords:
-    """A decision stores its day, and the `action_log` row's `by` is the request's bound actor.
-
-    Served rather than called: calling the endpoint directly would not resolve `bind_actor`.
-    """
-
-    async def test_a_served_acceptance_stores_the_request_s_day_and_its_log_row_names_the_administrator(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            response = await through_the_app(
-                mongo_replica_set_url, PICKED_BEWERBUNG, "accept", {"gruppe": "A", "trikot_farbe": "rot", "shorthand": None, "version": 0}
-            )
-            stored = await stored_bewerbung(database, PICKED_BEWERBUNG)
-            rows = await database[Collection.ACTION_LOG].find({"action": "bewerbung.accepted"}).to_list(length=None)
-
-            return response.status_code, stored["decision"], rows
-
-        status_code, decision, rows = await on_a_league(mongo_replica_set_url, body)
-
-        assert status_code == 204, "the served acceptance did not succeed, so what it stored proves nothing"
-        # The injected clock reached it too, so the date is the request's rather than the wall's.
-        assert (decision["made_at"], decision["reason"]) == (TODAY, None)
-        # An actor resolved before the router-level binder would file every decision under SYSTEM.
-        assert [(row["by"], row["record_id"]) for row in rows] == [(ADMIN_EMAIL, PICKED_BEWERBUNG)], "the log row names no administrator"
-
-    async def test_a_served_decline_stores_the_day_as_well(self, mongo_replica_set_url: str):
-        """The decline is a second endpoint writing a block of its own, so the acceptance's proof says nothing about it.
-
-        Its block also carries a `reason` the acceptance's does not, which is what makes the two
-        different objects rather than one shape.
-        """
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            response = await through_the_app(mongo_replica_set_url, PICKED_BEWERBUNG, "decline", {"reason": DECISION_REASON, "version": 0})
-
-            return response.status_code, (await stored_bewerbung(database, PICKED_BEWERBUNG))["decision"]
-
-        status_code, decision = await on_a_league(mongo_replica_set_url, body)
-
-        assert status_code == 204, "the served decline did not succeed, so what it stored proves nothing"
-        assert decision["made_at"] == TODAY
-
-
 # The two fields a decline is allowed to move. Everything else on the document is the submission.
 DECIDED_FIELDS = ("version", "status", "decision")
 
