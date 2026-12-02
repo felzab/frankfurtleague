@@ -575,8 +575,8 @@ one scope (`scripts/tests/test_gate_jobs.py`). Beside them:
   a job missing from its `needs:`.
 - **`publish`**, on a push to `main` that `verify` passed, pushes both images the `images` job built
   and checked under their `sha-` tags, building nothing again. A change's read-back runs against
-  production after the deploy that puts it live ([`runbooks.md`](runbooks.md) §2), which keeps the
-  build before it to go back to.
+  production from the published image before the deploy that puts it live and again after it
+  ([`runbooks.md`](runbooks.md) §2), and the deploy keeps the build before it to go back to.
 
 **Every CI job that needs the backend virtualenv creates it through
 `.github/actions/backend-toolchain/action.yml`**, on the uv the backend image copies in (§1.1).

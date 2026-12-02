@@ -215,9 +215,8 @@ name is read by nothing, and the new name, never written, reads as an empty coll
 refused. Only the migration's own counts prove that a rename ran.
 
 **Never run it inside the old image**: it judges stored documents against the models of the image it
-runs in, so a run there reads the old shape clean. After the migration and the deploy it runs as
-above; before the deploy, the check-only sitting of step 1 below alone runs it, in the new image,
-where its refusals must match the counting file's figure.
+runs in, so a run there reads the old shape clean. After the migration it runs in the new image:
+from its published image before the deploy (step 4 below), and as above after it.
 
 **A stored name is renamed by a migration file the owner runs with `mongosh --file` in an outage,
 after the old release stops and before the new one boots.** The old release reads and writes the old
@@ -226,15 +225,23 @@ old name as missing. **This repository holds no migration runner and no migratio
 belong to the change that needs them, and every migration here is run by hand against the cluster as
 a few generated files, each counting what it changes before and after. What is written here is the
 order, begun once the change's `publish` job on `main` has succeeded (§1), since a tag never pushed
-fails step 5's pull with the site already stopped at step 3. It runs on the server in the checkout,
-the files of steps 1 and 4 running from the owner's machine at two sittings
-([section 23](#23-a-sitting-against-the-cluster)): step 1's, whose every file only reads, and the
-deploy's, which opens before step 2:
+fails step 4's read-back with the site already stopped at step 2. It runs on the server in the
+checkout, the files of step 3 running from the owner's machine at a sitting
+([section 23](#23-a-sitting-against-the-cluster)) opened before step 1:
 
-1. **Check the files against production at a check-only sitting**, a sitting of its own held before
-   the deploy's, the old release serving. Run the change's read-only counting file with
-   `mongosh --file`, then at once, on the server in the checkout, the new build's read-back from its
-   published image, `sha-1a2b3c4` standing for the tag step 5 deploys:
+1. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose
+   file. The new frontend reads it as it boots at step 5 ([below](#what-the-hold-stops)).
+2. **Stop the old release**, before pulling anything: `docker compose stop frontend backend`. Every
+   page answers an error from here until step 5 ends.
+3. **Run the change's migration files** with `mongosh --file`
+   ([section 23](#23-a-sitting-against-the-cluster)), in their order, each ending on its own check.
+   A rename is written as a count of the rows still holding the old name, the rename, and the same
+   count again, which must read 0; an added field as a count of the rows lacking it, the write, and
+   the same count again, which must read 0. The rename's file drops any index the old name held, by
+   a `dropIndex` line: `createIndexes` refuses a name already held at different options and creates
+   nothing under a name it does not declare, so the boot would leave the old index standing forever.
+4. **The new build's read-back, from its published image**, `sha-1a2b3c4` standing for the tag step
+   5 deploys:
 
    ```bash
    docker run --rm --group-add 1003 -e DB_BASE_NAME=fl_main \
@@ -243,24 +250,11 @@ deploy's, which opens before step 2:
    ```
 
    The group, the database's name and the secret files are the backend service's in
-   `docker-compose.yml`, and the read-back's exit is 1 wherever it refuses a document. **The check
-   is one equality, read off two lines printed back to back: the read-back's refused count equals
-   the figure the counting file printed, every refusal in a collection the files change.** The two
-   are read one straight after the other, since the old release keeps writing during the sitting.
-   Where they differ, the files do not fit the data production holds, and nothing below runs until
-   corrected files pass this check.
+   `docker-compose.yml`. **Its exit code alone decides**: 0, refusing nothing, lets the deploy go
+   on, and anything else stops it here. A 1 closing on its count lists each document the files did
+   not move: correct the files, run them again, since each is safe to run twice, then the read-back
+   again, until it ends 0. Any other code judged no document, as above.
 
-2. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose
-   file. The new frontend reads it as it boots at step 5 ([below](#what-the-hold-stops)).
-3. **Stop the old release**, before pulling anything: `docker compose stop frontend backend`. Every
-   page answers an error from here until step 5 ends.
-4. **Run the change's migration files** with `mongosh --file`
-   ([section 23](#23-a-sitting-against-the-cluster)), in their order, each ending on its own check.
-   A rename is written as a count of the rows still holding the old name, the rename, and the same
-   count again, which must read 0; an added field as a count of the rows lacking it, the write, and
-   the same count again, which must read 0. The rename's file drops any index the old name held, by
-   a `dropIndex` line: `createIndexes` refuses a name already held at different options and creates
-   nothing under a name it does not declare, so the boot would leave the old index standing forever.
 5. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
    names is never run, since the build before cannot read the renamed data (§1).
 6. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
@@ -269,7 +263,7 @@ deploy's, which opens before step 2:
    `docker compose up -d --wait --force-recreate frontend`. The first hourly pass runs a minute
    after that boot.
 
-**Where a file stops at step 4, boot nothing.** What it changed before stopping may be what the old
+**Where a file stops at step 3, boot nothing.** What it changed before stopping may be what the old
 release cannot read, so run it again once its stop is understood: a migration file is written to be
 run again, as below. Only where the stop says nothing was changed may the old release start again,
 with `docker compose start frontend backend`, nothing having been pulled yet. That starts the

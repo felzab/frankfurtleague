@@ -20,12 +20,12 @@ Each fails silently. The ratified decisions for this surface are in `docs/decisi
   `ObjectId()`, is safe to run twice and `print`s its own report, which holds counts and never
   names, since `mongosh --file` prints nothing for a bare last expression. No file asks the owner to
   compare figures by eye or to remember a value. Each is proven on a throwaway database of
-  production's version and shape. Beside its writing files a change hands one read-only file that
-  counts what they will change, and at a check-only sitting on production, in the runbook's order,
-  the owner runs that file and the new image's read-back, whose refused count must equal the
-  counting file's figure, every refusal in a collection the files change. Only a file that computes
-  a new value from stored ones is first run on the latest daily snapshot, restored to a throwaway
-  cluster.
+  production's version and shape. A change hands no counting file beside its writing files and no
+  figure for the owner to compare: in the runbook's order the new image's read-back runs after the
+  files and before the deploy and decides by its exit code alone, 0 letting the deploy go on and any
+  refusal sending the owner back to run the corrected files and the read-back again. Only a file
+  that computes a new value from stored ones is first run on the latest daily snapshot, restored to
+  a throwaway cluster.
 - Declare a newly added stored field required in its record model, with no default, and hand the
   owner the migration file that writes it into every stored document of its collection. A default
   spared a migration hides a missing key the runtime then misreads, and the read-back passes a
