@@ -245,15 +245,20 @@ checkout, the files of step 3 running from the owner's machine at a sitting
 
    ```bash
    docker run --rm --group-add 1003 -e DB_BASE_NAME=fl_main \
-     -v "$PWD/secrets:/run/secrets:ro" \
+     -v "$PWD/secrets/backend_mongodb_uri:/run/secrets/backend_mongodb_uri:ro" \
+     -v "$PWD/secrets/internal_api_key_base:/run/secrets/internal_api_key_base:ro" \
+     -v "$PWD/secrets/internal_api_key_system:/run/secrets/internal_api_key_system:ro" \
+     -v "$PWD/secrets/internal_api_key_admin:/run/secrets/internal_api_key_admin:ro" \
      ghcr.io/felzab/frankfurtleague-backend:sha-1a2b3c4 python -m app.readback
    ```
 
-   The group, the database's name and the secret files are the backend service's in
-   `docker-compose.yml`. **Its exit code alone decides**: 0, refusing nothing, lets the deploy go
-   on, and anything else stops it here. A 1 closing on its count lists each document the files did
-   not move: correct the files, run them again, since each is safe to run twice, then the read-back
-   again, until it ends 0. Any other code judged no document, as above.
+   The group, the database's name and the four secret files are the backend service's in
+   `docker-compose.yml`, each file mounted on its own as Compose mounts it, so the `secrets`
+   folder's mode, which [section 16](#16-the-secret-files) closes to other users, never reaches the
+   container. **Its exit code alone decides**: 0, refusing nothing, lets the deploy go on, and
+   anything else stops it here. A 1 closing on its count lists each document the files did not move:
+   correct the files, run them again, since each is safe to run twice, then the read-back again,
+   until it ends 0. Any other code judged no document, as above.
 
 5. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
    names is never run, since the build before cannot read the renamed data (§1).
