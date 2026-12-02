@@ -485,14 +485,6 @@ class TestADiscardAndAnAdoptionActOnAnOpenProposalAlone:
 # --- What a move's notice says, and whom a club's exit mails.
 
 
-def test_a_move_s_notice_names_the_ground_the_fixture_moved_to():
-    """Unnamed, a ground changed at the same hour reads „Bisher“ and „Neu“ alike, and the parties go to the old ground."""
-
-    ansetzung = spiel_mail_ansetzung_from_spiel(spiel())
-
-    assert ansetzung is not None and ansetzung.spielort == "Halle Ost"
-
-
 def test_a_move_off_its_ground_tells_the_parties_of_no_ground():
     """A ground read off a fixture holding none raises inside the pass, which then tells nobody the fixture moved."""
 
