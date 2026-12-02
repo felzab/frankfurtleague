@@ -1,4 +1,3 @@
-import functools
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
@@ -154,9 +153,8 @@ async def _ask(url: str, identifiers: list[str]) -> tuple[int, Mapping[str, Any]
     return response.status_code, response.json()
 
 
-@functools.cache
 async def answered(url: str) -> tuple[int, Mapping[str, Any]]:
-    """One pass's batch through the MOUNTED route over the whole league, which every case reads.
+    """One pass's batch through the MOUNTED route over the whole league.
 
     One request rather than one per address: a judgement mixing two addresses of one batch shows only in a batch.
     """
