@@ -25,16 +25,26 @@ inputs:
 runs:
   using: composite
   steps:
+    # Read from the backend image's `FROM ghcr.io/astral-sh/uv:` line, the one line Dependabot moves,
+    # so a uv bump is that line alone. setup-uv's `version-file` reads no Dockerfile, and with no
+    # version it installs that day's newest uv.
+    - name: Read the uv release the backend image copies in
+      id: uv
+      shell: bash
+      run: |
+        mapfile -t releases < <(sed -n -E 's|^FROM ghcr\.io/astral-sh/uv:([^@[:space:]]+)@.*$|\1|p' fl_backend/Dockerfile)
+        if (( ${#releases[@]} != 1 )); then
+          echo "::error file=fl_backend/Dockerfile::read ${#releases[@]} 'FROM ghcr.io/astral-sh/uv:<release>@<digest>' lines, where CI installs the one release such a line names"
+          exit 1
+        fi
+        printf 'release=%s\n' "${releases[0]}" >> "$GITHUB_OUTPUT"
     - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         enable-cache: true
         # One writer: on a miss every saving job archives the whole cache at job end and all but the
         # first fail to reserve its key. An exact hit, the only restore setup-uv makes, saves nothing.
         save-cache: ${{ inputs.save-cache }}
-        # The release the backend image's `FROM ghcr.io/astral-sh/uv:` tag names. Neither unset nor
-        # `version-file` serves: each installs that day's newest uv, fl_backend's `required-version`
-        # being a range.
-        version: "0.13.9"
+        version: ${{ steps.uv.outputs.release }}
     # `--locked`: a bare sync REWRITES uv.lock in the working tree, so a branch with a stale
     # committed lockfile passes every later check against the rewritten file. `--locked` refuses
     # it; `--frozen` would accept it. `--only-group dev` where no step imports the application, leaving
