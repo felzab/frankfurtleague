@@ -85,13 +85,9 @@ _RANK_ADVISORY=2
 
 # Bash's own clock, not `date`: a process spawn per step is the expensive part on Windows.
 _now_ms() {
-  local t="${EPOCHREALTIME:-}"
-  if [[ -n "$t" ]]; then
-    # The separator is the locale's, and `10#` stops a leading zero being read as octal.
-    printf '%s' "$(( ${t%%[.,]*} * 1000 + 10#${t#*[.,]} / 1000 ))"
-  else
-    printf '%s' "$(( SECONDS * 1000 ))"
-  fi
+  local t="$EPOCHREALTIME"
+  # The separator is the locale's, and `10#` stops a leading zero being read as octal.
+  printf '%s' "$(( ${t%%[.,]*} * 1000 + 10#${t#*[.,]} / 1000 ))"
 }
 
 # Rounded once, before the arms branch: rounding inside the seconds arm puts 119.7 s past its own
