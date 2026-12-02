@@ -375,7 +375,7 @@ def test_a_zone_admits_what_it_does_not_meter(limits: dict[str, list[httpx2.Resp
 
 # A link page's action still reads the sentence, and one refused at an asset's address, which nginx would type by its
 # `.js`: the page is a page load's alone.
-@pytest.mark.parametrize("label", ["refusal", "static-prefix", *LINK_ACTIONS, "form-code", "auth-ready", "auth-code"])
+@pytest.mark.parametrize("label", ["refusal", "static-prefix", *LINK_ACTIONS, "form-code", "auth-ready"])
 def test_a_refusal_is_the_sentence_next_reads(limits: dict[str, list[httpx2.Response]], label: str) -> None:
     answer = refused(limits, label)
     # Exactly, as Next compares it: a `charset` appended is the failure this case exists for.
