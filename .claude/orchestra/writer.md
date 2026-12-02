@@ -54,8 +54,8 @@ Run them, and the checks of what you touched, with these commands:
   `./scripts/gate/verify.sh --docs` from your worktree's root. Each reads the whole tree, so a
   finding naming a file you do not own is someone else's.
 
-`--docs` is the one scope of `./scripts/gate/verify.sh` you run; the gate's other scopes and its
-whole run are the coordinator's.
+`--docs` is the one scope of `./scripts/gate/verify.sh` you run; its other scopes are the
+coordinator's.
 
 ## Looks, pages and boards
 
@@ -112,11 +112,6 @@ question's options as pictures, holds you to these rules.
 Where your change moves `fl_backend/openapi.json`, run `pnpm run contract` in `fl_frontend`. It
 writes the document and the generated client under `fl_frontend/src/core/generated/`, and both are
 committed with the change.
-
-## Commits
-
-A commit message follows `docs/writing.md`, section "Commit messages", and is passed by file, since
-the shell cuts off a command of about 9 KB.
 
 ## Traps
 

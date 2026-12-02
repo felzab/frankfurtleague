@@ -6,8 +6,8 @@ read, rules to know, checks and minutes" and "The gate, CI, the site and the dat
 efficient; no code bloat", and the figures the programme measures at its start and again at its end
 by the same commands; a figure that grows fails no check.
 
-**Read first.** The programme's list of figures and the targets set for them, with the scripts each
-figure names; the session's base commit.
+**Read first.** What the brief names: the figures, their targets and ceilings, and the command that
+measures each, and where it names none, ask before measuring; then the session's base commit.
 
 **Checklist.**
 

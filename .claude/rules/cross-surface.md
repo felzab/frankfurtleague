@@ -18,8 +18,9 @@ Each fails silently. The ratified decisions for the seams are in `docs/decisions
   `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`'s `refusalLine` and `ruleLine`, for a
   sentence, place them. The docstrings of `fl_frontend/src/core/action.ts :: refused` and
   `:: NOT_A_REFUSAL` say which line a code the catalogue does not word reads: the stale-page line or
-  the shared failure line. A code saying the record already holds an end, the one the request asked
-  or another, refuses the act the request asked, so it is a refusal and never joins `NOT_A_REFUSAL`,
+  the shared failure line, while `refused` itself sends `actor_not_admin` to the line saying the
+  grant is gone. A code saying the record already holds an end, the one the request asked or
+  another, refuses the act the request asked, so it is a refusal and never joins `NOT_A_REFUSAL`,
   whose shared failure line would send the person to repeat an act the standing end refuses. An end
   is an answer, a decision or an erasure the record keeps. A page a mail opens has its action catch
   every such code and reach one of the page's end states, as
