@@ -109,16 +109,16 @@ async def _editor_read(database: AsyncDatabase, spiel_id: Any, *, now: datetime)
     )
 
 
-async def test_an_answer_stands_past_its_deadline_and_a_team_out_by_the_match_day_lapses_in_time(mongo_replica_set_url: str):
-    """The home club agreed before its deadline passed; the away club's row is still in time, but the club leaves before the day.
+async def test_each_row_is_judged_by_its_stored_deadline_its_clubs_exit_and_its_closing(mongo_replica_set_url: str):
+    """The home club agreed, its deadline since passed; the away club's row is in time, but the club leaves before the day.
 
-    Neither lapsed, so neither is dated. The referee's row about the slot the match left on 25 April lapsed at that
-    kick-off, unanswered: dated by that day, which the clubs' deadline before it is not.
+    The referee's row about the slot the match left on 25 April closed at that kick-off, unanswered. How each reads is
+    the default tier's; read here is what only the database hands the judges: the exit, the closed row and the deadline.
     """
 
     spiel = _spiel()
-    agreed = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": HOME}, answer=AGREED)
-    left = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": AWAY}, deadline="2026-04-29")
+    agreed = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": HOME}, answer=AGREED, asked_at=ASKED)
+    left = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": AWAY}, deadline="2026-04-29", asked_at=ASKED)
     referees = documents.spielbestaetigung_document(
         {**spiel, "date": "2026-04-25"},
         party={"kind": "schiedsrichter", "schiedsrichter_id": REFEREE},
@@ -128,54 +128,11 @@ async def test_an_answer_stands_past_its_deadline_and_a_team_out_by_the_match_da
 
     answer = await _read(mongo_replica_set_url, spiel, rows=[agreed, left, referees])
 
-    assert {_party_id(row): (row.state, row.lapsed_on, row.due_by) for row in answer.spielbestaetigungen} == {
-        HOME: ("agreed", None, "2026-04-25"),
-        AWAY: ("expired", None, "2026-04-29"),
-        REFEREE: ("expired", "2026-04-25", "2026-04-25"),
+    assert {_party_id(row): (row.state, row.lapsed_on, row.due_by, row.enterable) for row in answer.spielbestaetigungen} == {
+        HOME: ("agreed", None, "2026-04-25", False),
+        AWAY: ("expired", None, "2026-04-29", False),
+        REFEREE: ("expired", "2026-04-25", "2026-04-25", False),
     }
-
-
-async def test_a_row_an_exit_or_a_move_ended_before_its_answer_was_due_is_dated_by_nothing(mongo_replica_set_url: str):
-    """Read the day after the match, every deadline gone by: the away club left on 1 May, its own deadline that day.
-
-    The home club's row is about the slot of 25 April the match left. Dated, either would read „Abgelaufen am …“ for an
-    answer nobody owed: the exit and the move ended each row before it was due.
-    """
-
-    spiel = _spiel()
-    left = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": AWAY}, deadline="2026-05-01")
-    moved = documents.spielbestaetigung_document(
-        {**spiel, "date": "2026-04-25"}, party={"kind": "team", "team_id": HOME}, deadline="2026-04-18", closed={"reason": "ansetzung_changed"}
-    )
-
-    answer = await _read(mongo_replica_set_url, spiel, rows=[left, moved], today="2026-05-03")
-
-    assert {_party_id(row): (row.state, row.lapsed_on) for row in answer.spielbestaetigungen} == {
-        AWAY: ("expired", None),
-        HOME: ("invalid", None),
-    }
-
-
-async def test_a_lapsed_row_takes_a_zusage_and_one_an_exit_ended_takes_none(mongo_replica_set_url: str):
-    """Two unanswered rows read as lapsed: one past its deadline, one its club's exit ended before its match.
-
-    The home club's deadline passed before a match on 30 April, the day before the away club leaves, and the away
-    club's row is about a match on 2 May, after it has left. The Zusage's write refuses nothing for a deadline gone by,
-    so the league enters one the club gave by telephone; it refuses a row the exit ends. Offered on the state alone,
-    the editor would hide the first act or offer the second.
-    """
-
-    before_the_exit = {**_spiel(), "date": "2026-04-30"}
-    after_the_exit = _spiel()
-    lapsed = documents.spielbestaetigung_document(
-        before_the_exit, party={"kind": "team", "team_id": HOME}, deadline="2026-04-25", asked_at=ASKED
-    )
-    left = documents.spielbestaetigung_document(after_the_exit, party={"kind": "team", "team_id": AWAY}, deadline="2026-04-29", asked_at=ASKED)
-
-    (lapsed_row,) = (await _read(mongo_replica_set_url, before_the_exit, rows=[lapsed])).spielbestaetigungen
-    (left_row,) = (await _read(mongo_replica_set_url, after_the_exit, rows=[left])).spielbestaetigungen
-
-    assert [(row.state, row.enterable) for row in (lapsed_row, left_row)] == [("expired", True), ("expired", False)]
 
 
 async def test_an_open_row_on_a_called_off_match_reads_cancelled(mongo_replica_set_url: str):
