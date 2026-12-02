@@ -26,7 +26,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import address_change_document, spiel_document, spieler_document
-from tests.erasure import erased_on_request, what_the_erasure_took
+from tests.erasure import what_the_erasure_took
 from tests.erasure_corpus import (
     FIRST_NAME,
     IDENTIFIER,
@@ -95,14 +95,6 @@ def erasure_of(email: str = TYPED, reason: str = REASON) -> dict[str, str]:
 
 def view_of(email: str = TYPED) -> dict[str, str]:
     return {"email": email}
-
-
-async def erased_by_the_handler(
-    database: AsyncDatabase, client: AsyncMongoClient, *, email: str = TYPED, reason: str = REASON, **replaced: Any
-) -> None:
-    """The route's own function outside a request, as `OPERATOR`, for a case driving the driver itself."""
-
-    await erased_on_request(database, client, email=email, reason=reason, by=OPERATOR, germany_now=NOW, **replaced)
 
 
 def _object_ids(value: Any) -> Iterator[ObjectId]:
