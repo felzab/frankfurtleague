@@ -261,7 +261,7 @@ type Lane<Schema extends z.ZodType, Value> = AdminLane<Schema, Value> | PersonLa
  * failure line, since reading the page again repairs none of them, and is judged by its code alone, whatever the
  * status it came with. A refused payload and an unreadable body, which mean a page older than the API, a record gone or
  * a version raised since the page was read, and every other code the catalogue does not word answer the stale-page
- * line.
+ * line, save `actor_not_admin`, which reads the line saying the grant is gone.
  */
 const NOT_A_REFUSAL: ReadonlySet<Code> = new Set<Code>([
   "access_key_refused",

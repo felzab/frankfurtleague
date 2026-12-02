@@ -54,8 +54,8 @@ Run them, and the checks of what you touched, with these commands:
   `./scripts/gate/verify.sh --docs` from your worktree's root. Each reads the whole tree, so a
   finding naming a file you do not own is someone else's.
 
-`--docs` is the one scope of `./scripts/gate/verify.sh` you run; its other scopes are the
-coordinator's.
+`--docs` is the one scope of `./scripts/gate/verify.sh` you run; the gate's other scopes and its
+whole run are the coordinator's.
 
 ## Looks, pages and boards
 
