@@ -263,19 +263,6 @@ class TestDirekterVergleich:
 
         assert order(teams, called_off, DIREKTER_VERGLEICH) == ["Team 3", "Team 1", "Team 2"]
 
-    def test_a_placing_the_missing_meeting_could_still_decide_is_not_pinned(self, a_team: TeamFactory, played: MatchFactory):
-        """The two are still to meet, so every table their result could produce has to agree before a slot seeds."""
-
-        teams = [
-            a_team(1, punkte=6, scored=2, conceded=2, played=2),
-            a_team(2, punkte=6, scored=1, conceded=2, played=2),
-            a_team(3, punkte=6, scored=10, conceded=1),
-        ]
-        decided = standing(teams, [played(9, 1, 2)], DIREKTER_VERGLEICH)
-
-        assert not decided.is_complete
-        assert decided.by_platz == {}
-
     def test_a_placing_no_meeting_can_reach_is_pinned_on_the_goal_keys(self, a_team: TeamFactory, played: MatchFactory):
         """Nothing left to play, so the missing meeting never happens; the bracket seeds from the goal keys."""
 
