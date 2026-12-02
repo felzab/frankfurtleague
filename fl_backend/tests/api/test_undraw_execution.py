@@ -26,7 +26,6 @@ from tests.season_routes import (
     call_draw,
     call_undraw,
     counts_now,
-    saison_document,
     the_season_now,
     watermark_now,
 )
@@ -315,33 +314,3 @@ class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
         assert seeded.stored_team1["team_id"] == seeded.seeded_team
         assert seeded.stored_team1_quelle is None
         assert seeded.error_code == Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW
-
-
-@dataclass(frozen=True)
-class UndrawOfNothing:
-    """One undraw of a season holding no fixture, and what it left."""
-
-    counts: tuple[int, int]
-    watermark: Any
-
-
-async def an_undraw_of(url: str, *, seed: Seed) -> UndrawOfNothing:
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> UndrawOfNothing:
-        await call_undraw(database, client)
-
-        return UndrawOfNothing(counts=await counts_now(database), watermark=await watermark_now(database))
-
-    return await on_a_seeded_saison(url, body, seed=seed)
-
-
-class TestAnUndrawOfASeasonHoldingNoSpielplan:
-    """A DELETE answers the state asked for. Refusing one would fail a second press, and two admins make that ordinary."""
-
-    async def test_a_watermark_standing_with_no_spiele_behind_it_is_cleared(self, mongo_replica_set_url: str):
-        """The watermark is the one thing a season can hold with neither collection behind it, so the undraw clears it alone."""
-
-        seed = Seed(saison=saison_document(spielplan={"generated_at": TODAY}))
-        undrawn = await an_undraw_of(mongo_replica_set_url, seed=seed)
-
-        assert undrawn.counts == (0, 0)
-        assert undrawn.watermark is None

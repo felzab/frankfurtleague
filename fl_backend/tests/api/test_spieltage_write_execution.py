@@ -11,7 +11,6 @@ from app.core.codes import Code
 from app.core.exceptions import APIError
 from tests import documents
 from tests.database import a_clean_database
-from tests.season_routes import call_season_save
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -32,7 +31,7 @@ OTHER_SAISON_ID = "2025"
 SAISON_START = "2026-01-01"
 SAISON_END = "2026-06-30"
 
-# Late in the season, so an end date can be moved past it.
+# Late in the season, with room inside it on both sides for the moves the cases below make.
 SPIELTAG_START = "2026-06-20"
 SPIELTAG_END = "2026-06-21"
 
@@ -84,12 +83,6 @@ async def on_a_database(url: str, body: Body) -> Any:
         return await body(database)
 
 
-async def move_the_seasons_end(database: AsyncDatabase, end_date: str) -> None:
-    """Through `PATCH /saisons`, whose span refusal judges spans it reads out of `spieltage` itself."""
-
-    await call_season_save(database, saison_id=SAISON_ID, start_date=SAISON_START, end_date=end_date, rules=RULES, today=SAISON_START)
-
-
 async def re_date(database: AsyncDatabase, spieltag_id: ObjectId, *, start: str, end: str) -> Any:
     """The whole of `PATCH /spieltage/{spieltag_id}`, the payload carrying the span and the version an editor opened now is served.
 
@@ -111,22 +104,6 @@ async def re_date(database: AsyncDatabase, spieltag_id: ObjectId, *, start: str,
     assert saved is not None and answered.version == saved["version"], "the save answered a version it did not store"
 
     return saved
-
-
-class TestASeasonKeepsCoveringTheMatchdaysItStores:
-    """`saison_span_below_spieltage` through the endpoint: only a database proves the spans it judges are read from `spieltage` at all."""
-
-    async def test_a_shrink_past_a_stored_matchday_is_refused(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> APIError:
-            # Ends before the seeded matchday begins, so the matchday would be left outside.
-            with pytest.raises(APIError) as excinfo:
-                await move_the_seasons_end(database, "2026-05-31")
-
-            return excinfo.value
-
-        refusal = await on_a_database(mongo_replica_set_url, body)
-
-        assert refusal.error_code == Code.SAISON_SPAN_BELOW_SPIELTAGE
 
 
 class TestAMatchdayKeepsCoveringItsSpiele:

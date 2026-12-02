@@ -13,7 +13,7 @@ from tests import documents
 from tests.database import a_clean_database
 from tests.worker import worker_database
 
-VACATED_DATABASE_NAME = worker_database("fl_saisons_landing_view_vacated_test")
+DATABASE_NAME = worker_database("fl_saisons_landing_view_test")
 
 SAISON = "2026"
 TODAY = "2026-03-05"
@@ -54,10 +54,10 @@ def match(
     )
 
 
-async def landing_over(url: str, database_name: str, collections: dict[str, list[dict[str, Any]]]) -> Any:
+async def landing_over(url: str, collections: dict[str, list[dict[str, Any]]]) -> Any:
     """The landing, over the season the site is on and these documents."""
 
-    async with a_clean_database(url, database_name) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON, "active", start_date="2026-01-01"))
         for name, rows in collections.items():
             await database[name].insert_many(rows)
@@ -78,7 +78,6 @@ async def test_a_place_decided_after_its_team_left_is_served_vacant_and_the_seas
     cara = ObjectId("6890a1b2c3d4e5f607440004")
     landed = await landing_over(
         mongo_replica_set_url,
-        VACATED_DATABASE_NAME,
         {
             Collection.SAISON_TEAMS: [
                 *(
@@ -108,24 +107,21 @@ GROUP_DAY = ObjectId("6890a1b2c3d4e5f607440011")
 
 @pytest.mark.db
 @pytest.mark.parametrize(
-    ("database_name", "spiele", "recent", "upcoming"),
+    ("spiele", "recent", "upcoming"),
     [
         pytest.param(
-            worker_database("fl_saisons_landing_view_past_test"),
             [match(1, GROUP_DAY, "2026-02-01", (2, 0)), match(2, GROUP_DAY, "2026-03-01", (3, 2)), match(3, GROUP_DAY, "2026-02-15", (1, 1))],
             [2, 3],
             [],
             id="no coming match serves the two latest results",
         ),
         pytest.param(
-            worker_database("fl_saisons_landing_view_coming_test"),
             [match(1, GROUP_DAY, "2026-04-01", None), match(2, GROUP_DAY, "2026-03-20", None), match(3, GROUP_DAY, "2026-03-10", None)],
             [],
             [3, 2],
             id="no past match serves the two next matches",
         ),
         pytest.param(
-            worker_database("fl_saisons_landing_view_both_test"),
             [
                 match(1, GROUP_DAY, "2026-02-15", (1, 1)),
                 match(2, GROUP_DAY, "2026-03-01", (3, 2)),
@@ -139,11 +135,10 @@ GROUP_DAY = ObjectId("6890a1b2c3d4e5f607440011")
     ],
 )
 async def test_a_running_season_serves_two_matches_the_nearest_first(
-    mongo_replica_set_url: str, database_name: str, spiele: list[dict[str, Any]], recent: list[int], upcoming: list[int]
+    mongo_replica_set_url: str, spiele: list[dict[str, Any]], recent: list[int], upcoming: list[int]
 ):
     landed = await landing_over(
         mongo_replica_set_url,
-        database_name,
         {
             Collection.SAISON_TEAMS: [
                 documents.saison_team_document(SAISON, team_id, name, name[:3].upper()) for team_id, name in ((ALPHA, "Alpha"), (BETA, "Beta"))
@@ -158,8 +153,6 @@ async def test_a_running_season_serves_two_matches_the_nearest_first(
     assert type(saison) is FLLandingRunning
     assert ([spiel.spiel_nr for spiel in saison.recent], [spiel.spiel_nr for spiel in saison.upcoming]) == (recent, upcoming)
 
-
-FIGURES_DATABASE_NAME = worker_database("fl_saisons_landing_view_figures_test")
 
 # The finished season before the one the site is on, and the planned one after it, which the public may not read.
 PAST_SAISON, PLANNED_SAISON = "2025", "2027"
@@ -188,7 +181,6 @@ async def test_the_figures_count_the_seasons_the_public_reads_and_the_teams_thei
 
     landed = await landing_over(
         mongo_replica_set_url,
-        FIGURES_DATABASE_NAME,
         {
             Collection.SAISONS: [
                 documents.saison_document(PAST_SAISON, "past"),

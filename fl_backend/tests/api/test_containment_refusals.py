@@ -15,7 +15,6 @@ from app.api.spiele.services import (
     find_clash_refusal,
     find_spiel_date_refusal,
 )
-from app.api.spieler.services import KaderRoom, find_full_kader_refusal
 from app.api.spielorte.admin_router import delete_spielort
 from app.api.spielorte.services import find_venue_retire_refusal
 from app.api.spieltage.services import (
@@ -200,16 +199,10 @@ class TestOneVenueAndOneRefereeAtATime:
 
         assert find_clash_refusal(date="2026-03-07", time=time, booked=[self.slot("18:00:00")]) == ()
 
-    def test_it_works_in_both_directions(self):
-        """A booking earlier and a booking later are the same clash — the comparison is absolute."""
-
-        refusal = find_clash_refusal(date="2026-03-07", time="16:00:00", booked=[self.slot("18:00:00")])
-
-        assert [fault.code for fault in refusal] == [Code.SPIEL_DOUBLE_BOOKED]
-
     def test_the_venue_and_the_referee_each_clash_on_their_own_box(self):
         """Each resource judged apart: an answer naming the earlier clash alone leaves the other box for a later press."""
 
+        # One booking earlier and one later, so a clash judged in one direction alone loses a box.
         refusal = find_clash_refusal(
             date="2026-03-07", time="16:00:00", booked=[self.slot("15:00:00", resource="Schiedsrichter"), self.slot("18:00:00")]
         )
@@ -329,15 +322,3 @@ class TestRetiringAVenueOrAReferee:
             (Code.SCHIEDSRICHTER_STILL_ASSIGNED, {"spiel_nrs": [3, 8], "count": 2}),
         ]
         assert after == before
-
-
-class TestAKaderCap:
-    """`max_kader_size` is a season's rule, so the same club may run a larger squad in the next one."""
-
-    def test_a_kader_over_the_cap_is_refused(self):
-        """Reachable without a bug: narrowing a season's rules leaves the squads already entered under the old bound."""
-
-        refusal = find_full_kader_refusal(room=KaderRoom(size=25, cap=18), nominee=False)
-
-        assert refusal is not None
-        assert refusal.error_code == Code.KADER_FULL

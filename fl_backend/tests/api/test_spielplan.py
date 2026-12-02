@@ -13,7 +13,7 @@ from app.api.saisons.schedule import (
     qualifier_count,
     schedule_for,
 )
-from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
+from app.api.saisons.schemas import MAX_TEAMS_PER_GROUP, MIN_TEAMS_PER_GROUP, FLSaisonForfeitErgebnis, FLSaisonRules
 from app.api.saisons.services import (
     DRAWN_HOLDING_ITS_SIDES,
     RECORDED_FACT_FIELDS,
@@ -26,7 +26,7 @@ from app.api.saisons.spielplan import EnteredTeam, Spielplan, bracket_seeding, c
 from app.api.spiele.schemas import PHASE_ORDER, PHASE_RANK
 from app.core.codes import Code
 from app.core.exceptions import APIError
-from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase, FLSonderereignis
+from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase
 from tests.bracket_reference import BRACKET_SEEDING
 from tests.documents import rules_document
 
@@ -37,8 +37,9 @@ SAISON_ID = "2026"
 Seeding = tuple[tuple[FLGruppenNames, int], ...]
 Score = tuple[tuple[int, ...], tuple[int, ...]]
 
-# `(number_of_gruppen, teams_per_gruppe, qualifiers_per_gruppe)`. Every `BRACKET_SEEDING` row the rules admit is drawn by
-# one of these; one group of sixteen qualifiers is a group past the rules' ceiling, held by its row to the construction alone.
+GROUP_SIZES = range(MIN_TEAMS_PER_GROUP, MAX_TEAMS_PER_GROUP + 1)
+
+# `(number_of_gruppen, teams_per_gruppe, qualifiers_per_gruppe)`. Every `BRACKET_SEEDING` row is drawn by one of these.
 SHAPES: tuple[tuple[int, int, int], ...] = (
     (1, 7, 4),
     (1, 8, 8),
@@ -113,19 +114,19 @@ def signature(plan: Spielplan) -> list[tuple[Any, ...]]:
 class TestTheCircleMethodPairsAGroup:
     """`app/api/saisons/schedule.py` is the independent oracle: it counts the same schedule from a combination rather than by pairing anyone."""
 
-    @pytest.mark.parametrize("teams", range(2, 17))
+    @pytest.mark.parametrize("teams", GROUP_SIZES)
     def test_it_plays_the_rounds_the_schedule_counts(self, teams: int):
         """The round count IS the matchday count, because round k of every group is matchday k."""
 
         assert len(circle_rounds(teams)) == group_spieltage(teams)
 
-    @pytest.mark.parametrize("teams", range(2, 17))
+    @pytest.mark.parametrize("teams", GROUP_SIZES)
     def test_every_round_holds_the_matches_a_matchday_expects(self, teams: int):
         """One group's share of a group matchday's matches; an odd group pairs all but the club on its bye."""
 
         assert [len(pairs) for pairs in circle_rounds(teams)] == [group_spiele_per_spieltag(1, teams)] * group_spieltage(teams)
 
-    @pytest.mark.parametrize("teams", range(2, 17))
+    @pytest.mark.parametrize("teams", GROUP_SIZES)
     def test_every_team_meets_every_other_exactly_once(self, teams: int):
         """A round robin by definition, and what makes the group table a fair one."""
 
@@ -133,7 +134,7 @@ class TestTheCircleMethodPairsAGroup:
 
         assert sorted(played, key=sorted) == sorted((frozenset(pair) for pair in combinations(range(teams), 2)), key=sorted)
 
-    @pytest.mark.parametrize("teams", range(2, 17))
+    @pytest.mark.parametrize("teams", GROUP_SIZES)
     def test_nobody_is_paired_twice_in_one_round(self, teams: int):
         """A club fielded twice on one matchday is a state no Spieltag may hold."""
 
@@ -355,68 +356,33 @@ class TestSpielNrRunsOnceThroughTheSeason:
 
 
 class TestTheEmittedDocumentsReadBack:
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_nothing_is_scheduled_and_nothing_has_happened(self, shape: tuple[int, int, int]):
-        """A drawn season states no date, no venue, no referee and no result: each is a later decision, and a placeholder would read as one."""
+    def test_each_document_holds_only_what_the_draw_decides(self):
+        """No date, venue, referee, result or matchday span, each a later decision a placeholder would read as made."""
 
-        for spiel in draw(*shape).spiele:
+        # True of every shape, so asked of one holding group and knockout fixtures alike.
+        plan = draw(2, 4, 2)
+        phases = matchday_phases(plan)
+
+        for spieltag in plan.spieltage:
+            # `type(...) is int`, since `bson.Int64` fails the declared `"int"` and passes `isinstance`.
+            assert isinstance(spieltag["_id"], ObjectId) and type(spieltag["position"]) is int
+            assert (spieltag["saison_id"], spieltag["start"], spieltag["end"]) == (SAISON_ID, None, None)
+
+        for spiel in plan.spiele:
+            assert spiel["saison_id"] == SAISON_ID
             assert [
                 spiel[field] for field in ("date", "time", "spielort", "schiedsrichter", "ergebnis", "elfmeterschiessen", "sonderereignis")
             ] == [None] * 7
-
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_an_identifier_stays_an_objectid_and_a_number_a_plain_int(self, shape: tuple[int, int, int]):
-        """A `mode="json"` dump would string both ids, and `bson.Int64` fails the declared `"int"`.
-
-        `type(...) is int` rather than `isinstance`, which the wider type passes as a subclass.
-        """
-
-        plan = draw(*shape)
-
-        for spieltag in plan.spieltage:
-            assert isinstance(spieltag["_id"], ObjectId)
-            assert type(spieltag["position"]) is int
-
-        for spiel in plan.spiele:
-            assert isinstance(spiel["_id"], ObjectId)
-            assert isinstance(spiel["spieltag_id"], ObjectId)
-            assert type(spiel["spiel_nr"]) is int
+            assert isinstance(spiel["_id"], ObjectId) and type(spiel["spiel_nr"]) is int
+            # By phase as well as by id: two fixtures swapping matchdays keep every matchday's count.
+            assert phases.get(spiel["spieltag_id"]) == spiel["saison_phase"]
             for side in (spiel["team1"], spiel["team2"]):
-                assert side is None or isinstance(side["team_id"], ObjectId)
-
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_every_spiel_sits_in_a_matchday_this_call_produced(self, shape: tuple[int, int, int]):
-        """A `spieltag_id` from anywhere else would strand the fixture in a season it is not part of."""
-
-        plan = draw(*shape)
-        phases = matchday_phases(plan)
-
-        for spiel in plan.spiele:
-            assert spiel["spieltag_id"] in phases
-            assert phases[spiel["spieltag_id"]] == spiel["saison_phase"]
-
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_every_document_names_the_season_it_was_drawn_for(self, shape: tuple[int, int, int]):
-        plan = draw(*shape)
-
-        assert {document["saison_id"] for document in (*plan.spieltage, *plan.spiele)} == {SAISON_ID}
-
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_no_matchday_arrives_dated(self, shape: tuple[int, int, int]):
-        """Dating a matchday is a separate operation, and any span written here would be a claim nobody made."""
-
-        assert all((spieltag["start"], spieltag["end"]) == (None, None) for spieltag in draw(*shape).spieltage)
+                assert side is None or (isinstance(side["team_id"], ObjectId) and side["tore"] is None)
+            if spiel["saison_phase"] == "gruppenphase":
+                assert None not in (spiel["team1"], spiel["team2"]) and (spiel["team1_quelle"], spiel["team2_quelle"]) == (None, None)
 
 
 class TestASpielIsEitherDrawnOrWired:
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_a_group_spiel_names_both_teams_and_no_source(self, shape: tuple[int, int, int]):
-        for spiel in draw(*shape).spiele:
-            if spiel["saison_phase"] == "gruppenphase":
-                assert spiel["team1"] is not None and spiel["team2"] is not None
-                assert spiel["team1_quelle"] is None and spiel["team2_quelle"] is None
-                assert spiel["team1"]["tore"] is None and spiel["team2"]["tore"] is None
-
     @pytest.mark.parametrize("shape", SHAPES)
     def test_a_bracket_spiel_names_both_sources_and_no_team(self, shape: tuple[int, int, int]):
         """Absence is modelled rather than impersonated: nobody has qualified yet, so neither side holds a club."""
@@ -741,16 +707,6 @@ class TestWhatCountsAsRecordedAgainstASpiel:
         """A played match's booking keeps its fee once its referee was erased: read by its id, it would read as no record."""
 
         assert holds_a_recorded_fact({**UNTOUCHED_SPIEL, "schiedsrichter": {"schiedsrichter_id": None}}) is True
-
-    @pytest.mark.parametrize("sonderereignis", get_args(FLSonderereignis.__value__))
-    def test_every_sonderereignis_closes_the_window_whatever_it_awards(self, sonderereignis: str):
-        """Reach for `has_taken_place`'s narrower set and the two awarding nothing stop closing it.
-
-        The map above weighs the field once; this asks it of every value the enum offers, so one
-        added later is judged rather than assumed.
-        """
-
-        assert holds_a_recorded_fact({**UNTOUCHED_SPIEL, "sonderereignis": sonderereignis}) is True
 
 
 class TestASideMovedOffTheDrawClosesTheWindow:

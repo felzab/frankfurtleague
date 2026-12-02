@@ -1,5 +1,5 @@
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal
+from typing import Literal
 
 import pytest
 from bson import ObjectId
@@ -10,9 +10,9 @@ from app.api.saisons.admin_router import get_saison_admin
 from app.api.saisons.schemas import FLSaisonAdminResponse
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError
 from tests.database import a_clean_database
 from tests.documents import saison_document, saison_team_document, spiel_document, spielbericht_document
+from tests.isolation import COMMITTED, outcome_of
 from tests.season_routes import call_activate, call_draw, call_undraw
 from tests.worker import worker_database
 
@@ -37,15 +37,6 @@ async def read(database: AsyncDatabase) -> FLSaisonAdminResponse:
         invitations_collection=database[Collection.INVITATIONS],
         today=TODAY,
     )
-
-
-async def refused_by(write: Awaitable[Any]) -> Code | None:
-    try:
-        await write
-    except APIError as refusal:
-        return refusal.error_code
-
-    return None
 
 
 # A season of sixteen clubs, four groups of four as the default rules ask, drawn by the draw itself, then put in one state.
@@ -97,15 +88,15 @@ async def dated_beside_an_unfinished_season(database: AsyncDatabase) -> None:
     )
 
 
-async def pressed(act: Act, database: AsyncDatabase, client: AsyncMongoClient) -> Code | None:
+async def pressed(act: Act, database: AsyncDatabase, client: AsyncMongoClient) -> str:
     """The act's own write, as its button presses it: a redraw confirmed with no shape, the season's stored one."""
 
     if act == "activate":
-        return await refused_by(call_activate(database, client, SAISON_ID))
+        return await outcome_of(call_activate(database, client, SAISON_ID))
     if act == "undraw":
-        return await refused_by(call_undraw(database, client, saison_id=SAISON_ID))
+        return await outcome_of(call_undraw(database, client, saison_id=SAISON_ID))
 
-    return await refused_by(call_draw(database, client, saison_id=SAISON_ID, replace=act == "recreate", today=TODAY))
+    return await outcome_of(call_draw(database, client, saison_id=SAISON_ID, replace=act == "recreate", today=TODAY))
 
 
 class TestTheEditorSaysAFixtureHasTakenPlace:
@@ -183,7 +174,7 @@ class TestTheEditorsActsAreRefusedAsTheirWritesRefuse:
                 await call_draw(database, client, saison_id=SAISON_ID, today=TODAY)
             await state(database)
 
-            served = getattr((await read(database)).refusals, act)
+            served = getattr((await read(database)).refusals, act) or COMMITTED
             answered = await pressed(act, database, client)
 
-        assert (served, answered) == (refused, refused)
+        assert (served, answered) == (refused or COMMITTED,) * 2

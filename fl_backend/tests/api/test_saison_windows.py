@@ -28,6 +28,12 @@ class TestTheApplicationWindow:
     def test_a_day_outside_the_span_takes_none(self, today: str):
         assert self.runs(today=today) is False
 
+    @pytest.mark.parametrize("today", [START, END], ids=["the first day", "the last day"])
+    def test_each_bound_day_takes_one(self, today: str):
+        """A bound read as excluded turns away a school applying on the day the league named."""
+
+        assert self.runs(today=today) is True
+
     def test_a_paused_window_takes_none_inside_its_span(self):
         """The dates still run, and the pause is the whole answer: a paused form taking a submission is a pause doing nothing."""
 

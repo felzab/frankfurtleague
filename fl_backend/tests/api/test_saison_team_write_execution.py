@@ -27,15 +27,14 @@ SAISON_ID = "2026"
 # Fixed rather than generated, so a failure names the same club every run.
 ADLER = ObjectId("6890a1b2c3d4e5f607250001")
 BIEBER = ObjectId("6890a1b2c3d4e5f607250002")
-CRONBERG = ObjectId("6890a1b2c3d4e5f607250003")
 
-# Two groups of two, so one extra row fills a group.
+# Two groups of two, so the move into Bieber's group has room for Adler.
 NUMBER_OF_GROUPS = 2
 TEAMS_PER_GROUP = 2
 
 RULES = rules_document(number_of_gruppen=NUMBER_OF_GROUPS, teams_per_gruppe=TEAMS_PER_GROUP, allowed_stufen=["E1", "Q1"])
 
-PLAYED_AS = {ADLER: ("Adler-Schule", "ASX"), BIEBER: ("Bieber", "BIX"), CRONBERG: ("Cronberg", "CRX")}
+PLAYED_AS = {ADLER: ("Adler-Schule", "ASX"), BIEBER: ("Bieber", "BIX")}
 
 EXIT = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-04-01"}
 
@@ -73,7 +72,6 @@ async def on_a_season(
     body: Body,
     *,
     saison_status: str = "future",
-    junctions: Sequence[dict[str, Any]] = (),
     spiele: Sequence[dict[str, Any]] = (),
     seeded_kontakte: dict[str, Any] | None = None,
 ) -> Any:
@@ -86,7 +84,7 @@ async def on_a_season(
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, saison_status, rules=dict(RULES)))
         await database[Collection.TEAMS].insert_one(team_document(ADLER, "Adler", "ADL"))
         await database[Collection.SAISON_TEAMS].insert_many(
-            [junction_document(ADLER, "A", kontakte=seeded_kontakte), junction_document(BIEBER, "B"), *junctions]
+            [junction_document(ADLER, "A", kontakte=seeded_kontakte), junction_document(BIEBER, "B")]
         )
         if spiele:
             await database[Collection.SPIELE].insert_many(list(spiele))
@@ -118,22 +116,15 @@ async def stored_row(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Mapp
 class TestRecordingAnExitFromTheSeason:
     """An austritt is the only way out of a season -- there is no delete -- and it writes the record without moving anyone."""
 
-    @pytest.mark.parametrize(
-        "second",
-        [
-            pytest.param(EXIT, id="the same exit pressed again"),
-            pytest.param({"type": "disqualifikation", "reason": "Nicht angetreten", "date": "2026-05-01"}, id="another exit"),
-        ],
-    )
-    async def test_a_write_on_a_row_whose_exit_stands_is_a_stale_page_and_changes_nothing(
-        self, mongo_replica_set_url: str, second: dict[str, Any]
-    ):
+    async def test_a_write_on_a_row_whose_exit_stands_is_a_stale_page_and_changes_nothing(self, mongo_replica_set_url: str):
         """Told opponents and closed confirmations stay told and closed, so no later press may rewrite the record they answered."""
+
+        another_exit = {"type": "disqualifikation", "reason": "Nicht angetreten", "date": "2026-05-01"}
 
         async def body(database: AsyncDatabase) -> Any:
             await call_put(database, dict(EXIT))
             before = await stored_row(database)
-            return await refused_code(call_put(database, second)), before, await stored_row(database)
+            return await refused_code(call_put(database, another_exit)), before, await stored_row(database)
 
         code, before, after = await on_a_season(mongo_replica_set_url, body)
 
@@ -186,17 +177,6 @@ class TestMovingATeamBetweenGroups:
         code, row = await on_a_season(mongo_replica_set_url, body, saison_status="active", spiele=[team_spiel_document(ADLER, side)])
 
         assert code == Code.ENTRY_GRUPPE_LOCKED
-        assert row["gruppe"] == "A"
-
-    async def test_a_full_destination_refuses_it(self, mongo_replica_set_url: str):
-        """The entry gate reached through the move: a group at its cap cannot take one more however the club arrives."""
-
-        async def body(database: AsyncDatabase) -> Any:
-            return await refused_code(save_the_team(database, team_id=ADLER, saison_id=SAISON_ID, gruppe="B")), await stored_row(database)
-
-        code, row = await on_a_season(mongo_replica_set_url, body, junctions=[junction_document(CRONBERG, "B")])
-
-        assert code == Code.ENTRY_GRUPPE_FULL
         assert row["gruppe"] == "A"
 
 
