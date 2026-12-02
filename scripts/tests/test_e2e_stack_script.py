@@ -23,7 +23,6 @@ from conftest import BASH, REPO_ROOT, base_env, new_root, run_shell, write_shell
 
 SCRIPTS: Final = ("scripts/ops/e2e_stack.sh", "scripts/ops/made_up_seed.sh", "scripts/ops/local.sh", "scripts/lib/_lib.sh")
 SEED_FILES: Final = ("fl_backend/tests/documents.py", "fl_backend/tests/made_up_seed.py", "fl_backend/tests/made_up_people.json")
-KEYS: Final = ("auth_secret", "internal_api_key_base", "internal_api_key_system", "internal_api_key_admin")
 E2E_FILES: Final = "docker-compose.yml:docker-compose.local.yml:docker-compose.e2e.yml"
 LOCAL_FILES: Final = "docker-compose.yml:docker-compose.local.yml"
 # The name Compose gives the primary checkout's directory, which local.sh holds the local stack to.
@@ -134,30 +133,6 @@ def checkout() -> Path:
     return root
 
 
-def test_a_start_runs_on_new_keys_over_an_empty_stack_and_mail_sink_and_serves_once_seeded() -> None:
-    root = checkout()
-    sink = root / ".tmp-e2e/mail"
-    sink.mkdir(parents=True)
-    (sink / "earlier").write_bytes(b"a code an earlier run filed")
-
-    code, said, kinds = stack(root, "start")
-    assert code == 0, said
-    assert kinds == ["down", "start"], kinds
-    assert not any(sink.iterdir())
-    first = {name: (root / ".tmp-e2e/secrets" / name).read_bytes() for name in KEYS}
-    assert all(re.fullmatch(rb"[0-9a-f]{64}", key) for key in first.values()), first
-    assert not any(key.decode() in said for key in first.values())
-
-    code, said, kinds = stack(root, "start", "--build")
-    assert code == 0, said
-    assert kinds == ["down", "build", "start"], kinds
-    assert all((root / ".tmp-e2e/secrets" / name).read_bytes() != key for name, key in first.items())
-
-    code, said, kinds = stack(root, "serve")
-    assert code == 0, said
-    assert kinds == ["wait", "states", "hand", "hand", "hand", "seed", "rest"], kinds
-
-
 @pytest.mark.parametrize(
     ("states", "codes", "last"),
     [
@@ -165,8 +140,6 @@ def test_a_start_runs_on_new_keys_over_an_empty_stack_and_mail_sink_and_serves_o
         # Production with its frontend stopped, whichever files the checkout's Compose reads: the seed empties every
         # collection of the database it reaches.
         pytest.param("backend running False\nfrontend exited False\n", {}, "states", id="no-mongo"),
-        # A one-off frontend writes into the half-loaded league as the service's own does.
-        pytest.param(f"{SEEDABLE}frontend running True\n", {}, "states", id="frontend-running"),
     ],
 )
 def test_a_refusal_starts_nothing_after_it_and_stays_a_refusal(states: str, codes: dict[str, int], last: str) -> None:

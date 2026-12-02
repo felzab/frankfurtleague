@@ -7,9 +7,8 @@
 # module-scope `AUTH_URL` read failing in the builder stage, which no test run of the source can.
 #
 #   ./scripts/ops/local.sh               build changed layers, start, wait for health
-#   ./scripts/ops/local.sh --fresh       ALSO delete the volumes, and with them Next's build cache and the
-#                                    local database — for when the stack behaves in a way the code
-#                                    does not explain
+#   ./scripts/ops/local.sh --fresh       ALSO delete the volumes, and with them the local database — for
+#                                    when the stack behaves in a way the code does not explain
 #   ./scripts/ops/local.sh --seed-made-up
 #                                    ALSO replace the local database's records with the made-up
 #                                    league in fl_backend/tests/made_up_seed.py; the sign-in store stays
@@ -115,6 +114,19 @@ Stop what is left:  ${STOP_COMMAND}" \
     "${REPO_ROOT}/scripts/ops/e2e_stack.sh" "$@"
 }
 
+# The four keys docker-compose.local.yml mounts from `secrets/`, each written only where it is missing, so a machine
+# keeps its `auth_secret` and with it its sign-ins. `secrets/` is gitignored. Nothing prints a value.
+LOCAL_KEYS=(auth_secret internal_api_key_base internal_api_key_system internal_api_key_admin)
+write_missing_keys() {
+  local -
+  set +x
+  local name=""
+  mkdir -p "${REPO_ROOT}/secrets"
+  for name in "${LOCAL_KEYS[@]}"; do
+    [[ -e "${REPO_ROOT}/secrets/${name}" ]] || openssl rand -hex 32 | tr -d '\r\n' > "${REPO_ROOT}/secrets/${name}"
+  done
+}
+
 # Whether a line of `$2` is `$1` whole, a carriage return a Windows tool ends it with aside.
 holds_line() { # $1 the line · $2 the text
   [[ $'\n'"${2//$'\r'/}"$'\n' == *$'\n'"$1"$'\n'* ]]
@@ -138,7 +150,7 @@ if (( DOWN )); then
     step "Stopping the local stack and removing volumes"
     quietly docker compose down -v --remove-orphans
     rm -rf "${MAIL_SINK:?}"
-    ok "stopped — Next's cache rebuilds, and the database and the withheld mail are gone"
+    ok "stopped — the database and the withheld mail are gone"
   else
     step "Stopping the local stack"
     # `--remove-orphans` here as well as on the way up: a service deleted from the compose file
@@ -205,7 +217,7 @@ section "preflight"
 if (( FRESH )); then
   step "Tearing down, including volumes"
   quietly docker compose down -v --remove-orphans
-  ok "volumes removed — Next's cache rebuilds and the database starts empty; --seed-made-up fills it"
+  ok "volumes removed — the database starts empty; --seed-made-up fills it"
 fi
 
 # Emptied on every start, so a code an earlier run filed never reads as current.
@@ -216,6 +228,10 @@ rm -rf "${MAIL_SINK:?}"
 # frontend writes as `nextjs`.
 mkdir -p "$MAIL_SINK"
 ok "emptied — this run's withheld mail lands in ${MAIL_SINK#"$REPO_ROOT"/}"
+
+step "The keys the stack reads from secrets/"
+write_missing_keys
+ok "each in place — a missing one written anew, none printed"
 
 section "build"
 
@@ -265,17 +281,7 @@ else
   else
     detail "compose could not list the services; its own account is above."
   fi
-  detail "If you see 'Invalid environment variables', fix those names in the compose files'" \
-         "environment: (docker-compose.local.yml for this stack's own values), or RESTORE_HOLD in" \
-         "the root .env — that is the startup gate doing its job." \
-         "'Invalid secret files: <FILES>' or 'Unreadable secret files: <PATH> (<ERRNO>)' names a" \
-         "file under secrets/ to write, or to give its owner and mode." \
-         "A line opening 'backend_mongodb_uri:' is the backend's other refusal, and its continuation says" \
-         "which: the value yielded no server, the server refused to authenticate it, or nothing" \
-         "answered. Neither refusal prints a value. On this stack that login is no file under" \
-         "secrets/ but docker-compose.local.yml's inline config, so the refusal means the mongo" \
-         "service did not answer." \
-         "Each service's own lines:  ${BY_HAND} logs <service>" \
+  detail "Each service's own lines:  ${BY_HAND} logs <service>" \
          "Stop what is left:  ${STOP_COMMAND}"
   finish
 fi

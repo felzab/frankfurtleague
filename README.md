@@ -69,7 +69,7 @@ vocabulary in the code is German (`Spiel`, `Spieltag`, `Saison`, `Kader`), and
 ## Feedback
 
 Found a bug, or have an idea for the site? I'd be glad to hear about it through the
-[issue forms](https://github.com/felzab/frankfurtleague/issues/new/choose). I work on this alongside
+[issues](https://github.com/felzab/frankfurtleague/issues/new/choose). I work on this alongside
 other things, so a reply can take a few days, and I'm not taking pull requests for now. Questions
 about the league itself go to [the contact page](https://frankfurtleague.de/contact).
 

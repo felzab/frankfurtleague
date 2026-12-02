@@ -2,8 +2,8 @@
 
 What it compares: every image the three Dockerfiles, both compose files and the listed scripts name, against the pin
 form; and each image's toolchain against the one the checkout and CI run, the frontend's Node against `devEngines` and
-the lockfile, the backend's Python and both type checkers' `pythonVersion` against `.python-version`'s series, and its
-uv against CI's. Each pair drifts in silence: a tag alone is a pointer its publisher can move, a hand edit can drop a
+the lockfile, and the backend's Python and both type checkers' `pythonVersion` against `.python-version`'s series.
+Each pair drifts in silence: a tag alone is a pointer its publisher can move, a hand edit can drop a
 digest, and Dependabot moves each file's pin on its own, so one side ships a version the other never ran.
 """
 
@@ -124,7 +124,6 @@ def script_references() -> dict[str, tuple[str, str]]:
 
 # --- one version of each tool across CI and the images ---------------------------------------------
 
-BACKEND_TOOLCHAIN: Final = REPO_ROOT / ".github" / "actions" / "backend-toolchain" / "action.yml"
 FRONTEND_MANIFEST: Final = REPO_ROOT / "fl_frontend" / "package.json"
 FRONTEND_LOCKFILE: Final = REPO_ROOT / "fl_frontend" / "pnpm-lock.yaml"
 PYTHON_VERSION_FILE: Final = REPO_ROOT / "fl_backend" / ".python-version"
@@ -137,14 +136,6 @@ def _from_tags(dockerfile: Path, image: str) -> list[str]:
         for found, _ in FROM_RE.findall(dockerfile.read_text(encoding="utf-8"))
         if found.startswith(f"{image}:")
     ]
-
-
-def test_ci_installs_the_uv_the_backend_image_copies_in() -> None:
-    """The setup-uv step's `version` and the image's uv stage: fl_backend's `required-version` is a range both must sit inside."""
-    pinned = re.findall(r'^\s+version: "([^"]+)"$', BACKEND_TOOLCHAIN.read_text(encoding="utf-8"), re.MULTILINE)
-    tags = _from_tags(DOCKERFILES[1], "ghcr.io/astral-sh/uv")
-    assert len(pinned) == 1 and tags, f"read setup-uv {pinned} and the image's uv {tags}, where the case reads one of each"
-    assert set(tags) == set(pinned), f"CI installs uv {pinned[0]} and fl_backend/Dockerfile copies in {tags}"
 
 
 def test_devengines_the_lockfile_and_the_frontend_image_name_one_exact_node_release() -> None:

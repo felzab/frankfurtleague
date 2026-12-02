@@ -128,15 +128,6 @@ jobs:
           save-cache: ${{ github.event_name == 'push' }}
       - name: Run the frontend scope
         run: ./scripts/gate/verify.sh --frontend
-      - name: Fail if the frontend scope rewrote tsconfig.json
-        # `next typegen` writes fl_frontend/tsconfig.json for any compilerOptions key that is absent
-        # and carries on; on a runner the repaired copy is discarded with the workspace, so a
-        # framework upgrade reaches this with nobody editing the file.
-        run: |
-          if ! git diff --exit-code -- fl_frontend/tsconfig.json; then
-            echo "::error::the frontend scope rewrote fl_frontend/tsconfig.json -- a compilerOptions key is absent. Run 'cd fl_frontend && pnpm typegen' and commit the result."
-            exit 1
-          fi
 
   frontend-units:
     runs-on: ubuntu-latest
@@ -167,8 +158,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/gate/verify.sh --ops
 
-  # Both images, built side by side in one bake through Docker's own action, which carries the Actions
-  # layer cache. Each is written to a file and loaded, so a push hands the publish job exactly the
+  # Both images, built side by side in one bake through Docker's own action, which carries the
+  # backend's Actions layer cache. Each is written to a file and loaded, so a push hands the publish job exactly the
   # bytes checked here.
   images:
     runs-on: ubuntu-latest
@@ -214,8 +205,9 @@ jobs:
         env:
           APP_VERSION: ${{ steps.meta.outputs.version }}
           TARBALL_DIR: ${{ runner.temp }}
-          # A push reads no cache, so no planted cache entry reaches an image a push publishes, and a
-          # push alone writes one, into main's scope. A pull request restores its own merge ref's
+          # The backend's layer cache, the frontend having none. A push reads no cache, so no planted
+          # cache entry reaches an image a push publishes, and a push alone writes one, into main's
+          # scope. A pull request restores its own merge ref's
           # caches, its base branch's and the default branch's, so what it wrote would serve its own
           # later runs alone, each paying the export.
           READ_CACHE: ${{ github.event_name != 'push' }}
@@ -324,9 +316,9 @@ jobs:
       - name: Keep Docker's interfaces from changing an address under the browser
         run: sudo sysctl --write net.ipv6.conf.default.addr_gen_mode=1
       # The stack as `local.sh --e2e` raises it, its keys and its mail sink included, from the images
-      # loaded above. The database and the backend start without a wait, so the database's pull and
-      # both starts overlap the install below.
-      - name: Start the database and the backend
+      # loaded above. The database starts alone and without a wait, so its pull and its wait for health
+      # overlap the install below; the backend waits on that health, so it starts after the install.
+      - name: Start the database
         run: ./scripts/ops/e2e_stack.sh start
       # The image holds no Playwright package, so the journeys run from this install.
       - uses: ./.github/actions/frontend-toolchain

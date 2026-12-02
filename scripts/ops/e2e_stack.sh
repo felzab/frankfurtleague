@@ -3,12 +3,12 @@
 # SCRIPTS · raise the end-to-end stack (docker-compose.e2e.yml) with keys of its own and the made-up league in it.
 #
 #   ./scripts/ops/e2e_stack.sh start [--build]  new keys, an empty stack and mail sink, with --build its images built
-#                                               from source, then the database and the backend started without a wait
+#                                               from source, then the database started alone without a wait
 #   ./scripts/ops/e2e_stack.sh serve            the database and the backend waited for, the made-up league loaded
 #                                               (scripts/ops/made_up_seed.sh), then the rest started
 #   ./scripts/ops/e2e_stack.sh --help
 #
-# Two calls, so a caller can run something of its own while the database and the backend start. Without --build, the
+# Two calls, so a caller can run something of its own while the database starts and turns healthy. Without --build, the
 # images are the ones docker-compose.e2e.yml names, and no image is built. Exit 0 up; 1 something to correct, the seed's
 # among them, and any failure of the build or of a start that waits, Compose answering a service that never came up
 # healthy and its own error alike; 2 refused, the seed's refusal among them; 130 interrupted; 3 or more a step that
@@ -87,15 +87,17 @@ if [[ "$PHASE" == start ]]; then
     ok "images built"
   fi
 
-  # No wait, so a caller's own work runs while the database is pulled and both start.
-  step "The database and the backend, starting"
-  quietly docker compose up -d --no-build --remove-orphans mongo backend
+  # The database alone and no wait, so a caller's own work runs while it is pulled and turns healthy: Compose starts
+  # the backend only once the database is healthy, so naming it here would hold this call until then.
+  step "The database, starting"
+  quietly docker compose up -d --no-build --remove-orphans mongo
   ok "started"
   exit 0
 fi
 
 # After the backend's boot, which gives every collection its indexes, so each insert meets them as it lands. The `up`
-# recreates neither container, since `up` recreates one only for a changed configuration or image.
+# creates the backend and leaves the database's container as `start` made it, since `up` recreates one only for a
+# changed configuration or image.
 step "The database and the backend, healthy"
 quietly docker compose up -d --no-build --wait --wait-timeout 180 mongo backend \
   || die "the database and the backend did not both come up healthy; compose's own account is above."
