@@ -640,9 +640,9 @@ wrote, sent and answered:
 - every zone refusing past its figure;
 - every body cap, taking its figure and refusing a byte past it.
 
-A run that judged nothing ends on pytest's 2, a refusal rather than a verdict (§1.7): a model
-Compose cannot render, a figure the parser cannot read, a log line a case waits for that never
-comes, and a failing frontend that a request never reached.
+A run that judged nothing ends on pytest's 2, a refusal rather than a verdict (§1.7): any module
+that fails to collect, a figure the parser cannot read among them, a model Compose cannot render, a
+log line a case waits for that never comes, and a failing frontend that a request never reached.
 
 `scripts/checks/check_compose_model.py` reads the models `docker compose config` renders:
 production's alone and the merged local pair, each held to every rule of its `:: RULES`, which the
@@ -728,15 +728,17 @@ itself: pnpm answers 1 for a registry it could not reach as for a finding, so it
 `ERR_PNPM_META_FETCH_FAIL`, `NO_OFFLINE_META` and `FETCH_<status>` codes are a refusal, and its
 `ERR_PNPM_NO_SCRIPT`, where no tool ran, a crash.
 
-**A refusal is the guards' and the checkers' to raise.** A guard, a function of `_lib.sh`'s Guards
-section asking one question of the machine (Docker answering, a plugin installed, pnpm starting, the
-virtualenv synced), refuses on any failure. A checker of ours answers 2 for an input it could not
-judge, on `scripts/lib/checker_kernel.py`'s scale, which fixes 0, 1, 2 and 3 in one place and
-answers an exception escaping a checker 3; the gate reads that 2 as a refusal only where a step
-names the program on this contract (`check --checker`), and a script calling another reads it
-through `run_contract`. A checker that fails to import answers Python's own 1, a finding with its
-traceback on screen, and the run is red either way. The made-up seed answers on the same scale, and
-so does `docker compose exec`, which runs it and answers its own failure 1.
+**A refusal is the guards', the checkers' and the edge test's to raise.** A guard, a function of
+`_lib.sh`'s Guards section asking one question of the machine (Docker answering, a plugin installed,
+pnpm starting, the virtualenv synced), refuses on any failure. A checker of ours answers 2 for an
+input it could not judge, on `scripts/lib/checker_kernel.py`'s scale, which fixes 0, 1, 2 and 3 in
+one place and answers an exception escaping a checker 3; the gate reads that 2 as a refusal only
+where a step names the program on this contract (`check --checker`), and a script calling another
+reads it through `run_contract`. A checker that fails to import answers Python's own 1, a finding
+with its traceback on screen, and the run is red either way. The made-up seed answers on the
+checkers' scale, and so does `docker compose exec`, which runs it and answers its own failure 1. The
+edge test answers on pytest's scale instead, whose 2 is also any module that fails to collect, so an
+import it breaks reads as a refusal, its traceback on screen (§1.6).
 
 **A command run bare is plain bash under strict mode**: any status but 0 is a crash through the
 error trap, which names the line. Bash suspends `set -e` and that trap for every command a function
