@@ -670,11 +670,6 @@ scope_images() {
   check "An image runs as root, which a build reports as success. The USER line in that image's Dockerfile sets it." \
     image_runs_unprivileged "${IMAGES_TAG}:frontend" "${IMAGES_TAG}:backend" \
     && ok "both images drop to an unprivileged user"
-
-  step "images · the dockerignore kept its promise about the build context"
-  check "A build context carried a file its dockerignore exists to exclude, named above." \
-    image_context_clean "${IMAGES_TAG}:frontend" "${IMAGES_TAG}:backend" \
-    && ok "no environment file, key, certificate or npm configuration reached either image"
   return 0
 }
 

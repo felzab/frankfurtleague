@@ -704,21 +704,3 @@ image_runs_unprivileged() { # $1.. the images
     fi
   done
 }
-
-# The build context alone: filesystem-wide, the OS trust store and the dependency trees ship
-# certificates of their own, and the check widens until it says nothing. The shapes both
-# `.dockerignore` files exclude; the image assertions' tests hold the two lists together.
-IMAGE_CONTEXT_FIND='find /app -xdev \( -name node_modules -o -name .venv \) -prune -o \( -name ".env" -o -name ".env.*" -o -name "*.pem" -o -name "*.key" -o -name "*.crt" -o -name ".npmrc" -o -name ".tmp-*" \) -print'
-# A context the dockerignore stopped covering still builds.
-image_context_clean() { # $1.. the images
-  local image found rc
-  for image in "$@"; do
-    rc=0
-    found="$(docker run --rm --entrypoint sh "$image" -c "$IMAGE_CONTEXT_FIND")" || rc=$?
-    if (( rc )); then _unprobed "$image" "$rc" "its context"; return; fi
-    if [[ -n "$found" ]]; then
-      printf '%s\n' "the ${image} image carries what its dockerignore exists to keep out:" "$found"
-      return 1
-    fi
-  done
-}

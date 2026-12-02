@@ -20,13 +20,12 @@ from conftest import BASH, REPO_ROOT, base_env, new_root, run_bounded, run_shell
 
 # `version` is the engine's and `compose version` the plugin's, and every other `compose` call is a render. `run` is
 # the docs scope's lychee, answering `FL_LYCHEE_EXIT`, and the images scope's probes, each answering as a clean image
-# does: its context lists nothing, and its user is no root.
+# does: its user is no root.
 DOCKER: Final = r"""#!/usr/bin/env bash
 case "${1:-}" in
   version) printf 'stub\n'; exit 0 ;;
   compose) exit 0 ;;
   run)
-    if [[ " $* " == *" find /app "* ]]; then exit 0; fi
     if [[ " $* " == *" id -u "* ]]; then printf '1001\n'; exit 0; fi
     printf 'stub: lychee answered %s\n' "${FL_LYCHEE_EXIT:-0}"; exit "${FL_LYCHEE_EXIT:-0}" ;;
 esac

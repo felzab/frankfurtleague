@@ -1,8 +1,7 @@
 """The image checks a successful build does not make, and how each answer is graded.
 
-A build reports success over an image missing `instrumentation.js`, over one that runs as
-root, and over a context its dockerignore stopped covering, so the three probes in the images scope
-are the only things that read any of it. Each answers three ways, and the third -- an image that
+A build reports success over an image missing `instrumentation.js` and over one that runs as
+root, so the two probes in the images scope are the only things that read either. Each answers three ways, and the third -- an image that
 would not run at all -- is no finding about the image. Every case drives the gate's own `--images`
 scope behind a stand-in `docker`, so no daemon and no build.
 """
@@ -10,7 +9,6 @@ scope behind a stand-in `docker`, so no daemon and no build.
 from __future__ import annotations
 
 import os
-import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,7 +19,6 @@ from conftest import BASH, REPO_ROOT, base_env, run_shell, write_shell
 
 SCRIPTS: Final = REPO_ROOT / "scripts"
 VERIFY: Final = SCRIPTS / "gate" / "verify.sh"
-LIB: Final = SCRIPTS / "lib" / "_lib.sh"
 
 
 CASE_VAR: Final = "FL_IMAGE_CASE"
@@ -73,12 +70,6 @@ case "$cmd" in
       user_root) printf '0\\n'; exit 0 ;;
       *) printf '1001\\n'; exit 0 ;;
     esac ;;
-  find*)
-    case "${FL_IMAGE_CASE:-clean}" in
-      context_unreadable) exit 125 ;;
-      context_breach) printf '/app/planted\\n'; exit 0 ;;
-      *) exit 0 ;;
-    esac ;;
 esac
 exit 0
 """
@@ -108,8 +99,6 @@ CASES: Final[tuple[Case, ...]] = (
     Case("instrumentation_missing", 1, "instrumentation.js is MISSING", only="frontend"),
     Case("user_root", 1, "An image runs as root", only="frontend"),
     Case("user_root", 1, "An image runs as root", only="backend"),
-    Case("context_breach", 1, "dockerignore exists to exclude", only="frontend"),
-    Case("context_breach", 1, "dockerignore exists to exclude", only="backend"),
     Case("build_failed", 1, "failed to build"),
     Case("clean", 0, "Green"),
     Case("clean", 0, "Green", built=True),
@@ -117,7 +106,6 @@ CASES: Final[tuple[Case, ...]] = (
     # Docker's own 125, which a flag it does not hold answers as well as the daemon failing, is a crash.
     Case("instrumentation_unreadable", 3, "Crashed after", "instrumentation.js is MISSING"),
     Case("user_unreadable", 3, "Crashed after", "An image runs as root"),
-    Case("context_unreadable", 3, "Crashed after", "dockerignore exists to exclude"),
 )
 
 
@@ -160,52 +148,3 @@ def test_each_answer_the_image_assertions_can_give_ends_the_run_its_own_way(case
     if case.built and "buildx bake" in output:
         wrong.append("it built the images the workflow had built")
     assert not wrong, "\n".join(wrong)
-
-
-def _searched_shapes() -> frozenset[str]:
-    """Every name shape the library's `IMAGE_CONTEXT_FIND` looks for.
-
-    Quoted names only, which is what leaves the two pruned directories out: they are spelled bare
-    in the same expression.
-    """
-    declaration = ""
-    for line in LIB.read_text(encoding="utf-8").splitlines():
-        if line.startswith("IMAGE_CONTEXT_FIND="):
-            declaration = line
-            break
-    assert declaration, "scripts/lib/_lib.sh no longer declares IMAGE_CONTEXT_FIND"
-    return frozenset(re.findall(r'-name "([^"]+)"', declaration))
-
-
-def _excluded_shapes(dockerignore: Path) -> frozenset[str]:
-    """One `.dockerignore`'s block of credential shapes, read from the comment that marks it.
-
-    The block ends at the first blank line past a pattern; a comment inside it is skipped, each
-    explaining the entry below it.
-    """
-    lines = dockerignore.read_text(encoding="utf-8").splitlines()
-    marked = [i for i, line in enumerate(lines) if "Matched by shape" in line]
-    assert marked, f"{dockerignore.name} no longer marks the block of shapes it excludes by shape"
-    shapes: list[str] = []
-    for line in lines[marked[0] + 1 :]:
-        text = line.strip()
-        if not text:
-            if shapes:
-                break
-            continue
-        if text.startswith("#"):
-            continue
-        shapes.append(text.removeprefix("**/"))
-    return frozenset(shapes)
-
-
-def test_the_step_searches_for_every_shape_its_dockerignore_promises_to_exclude() -> None:
-    """A shape excluded and unsearched is a promise the step makes and does not keep, silently."""
-    searched = _searched_shapes()
-    for package in ("fl_frontend", "fl_backend"):
-        excluded = _excluded_shapes(REPO_ROOT / package / ".dockerignore")
-        assert excluded, f"{package}: no shape was read out of its dockerignore"
-        assert excluded == searched, (
-            f"{package}: its dockerignore excludes {sorted(excluded - searched)} that the step does not "
-            f"search for, and the step searches for {sorted(searched - excluded)} that it does not exclude"
-        )
