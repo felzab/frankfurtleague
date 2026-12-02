@@ -127,7 +127,7 @@ workers their temp directories, and `SETUID` and `SETGID` make the workers their
 `NET_BIND_SERVICE` is not among them: a container's `net.ipv4.ip_unprivileged_port_start` is 0,
 which lets every user bind below 1024 (read 2026-09-27, on engine 29.8.0).
 `scripts/checks/check_compose_model.py :: privileges` holds both stacks to this, and
-`scripts/checks/edge_test.sh` starts nginx with what the model grants, which proves the three
+`scripts/checks/edge_test.py` starts nginx with what the model grants, which proves the three
 enough.
 
 **Traffic between containers is plain HTTP**, the admin key and the actor headers among it: it
@@ -273,7 +273,7 @@ prefix; order in the file decides nothing.
   code's check and a crash report.
 - `cspreport`, 30 a minute, POST alone: the trial policy's reports (§1.4). They stay off `form`
   because Safari and older browsers post one report per violation, so a page's reports would refuse
-  a typed code, and `scripts/checks/edge_test.sh` holds the code check answering after a flood of
+  a typed code, and `scripts/checks/edge_test.py` holds the code check answering after a flood of
   reports.
 - `authapi`, 30 a minute, every method: the sign-in library's routes, its landing and the readiness
   probe, each reading a database. The code check spends it too, so a GET there meets a meter.
@@ -283,7 +283,7 @@ prefix; order in the file decides nothing.
   action's ceiling, the sign-in's among them.
 
 **Every refusal is a `429`**, so one access line's `status` means the same thing whichever zone
-refused. `scripts/checks/edge_test.sh` drives each past the figure it reads off the configuration it
+refused. `scripts/checks/edge_test.py` drives each past the figure it reads off the configuration it
 judges.
 
 **`$remote_addr` is the visitor rather than the connector**: nginx takes `CF-Connecting-IP` from the
@@ -303,7 +303,7 @@ would stall page loads, so one network fetching pages fast shows as a slow site 
 lasts.
 
 **A link page's location writes no error line at all** (`error_log /dev/null`), its frontend failing
-included, which `scripts/checks/edge_test.sh` holds. nginx writes every error line with the request
+included, which `scripts/checks/edge_test.py` holds. nginx writes every error line with the request
 line whole, the query and the referrer with it, and the open-source build has no switch over what a
 line carries, so a failing frontend or a body past the cap would write a live token. Its access line
 still carries the path, the status, both durations and the trace id. **A refusal writes no error
@@ -375,7 +375,7 @@ Every response carries six, each sent with `always`, from `nginx/shared/security
 in each location adding a header of its own, because `add_header` in a location replaces the
 inherited set, and `nginx/prod/prod.conf`'s www redirect includes it too. The file also drops an
 upstream's copy of each of the six, so a response carries the edge's alone and never a second
-policy, enforced or reported. `scripts/checks/edge_test.sh` asks every location and the www redirect
+policy, enforced or reported. `scripts/checks/edge_test.py` asks every location and the www redirect
 for each header, and compares its value with the file's.
 
 **The Report-Only policy is a trial of narrower directives**, reported rather than enforced, so what
@@ -415,7 +415,7 @@ shell cannot carry. So is a hash of their style text, which changes with each li
 **Cloudflare's `https://challenges.cloudflare.com` stands in `script-src` and in `frame-src`, and in
 no other directive**, the trial's `frame-src` naming it alone: the bot check on the sign-in and the
 two public forms loads its script from there and renders its widget in a frame of that origin.
-`scripts/checks/edge_test.sh` fails a response whose enforced policy loses it from either. A trial
+`scripts/checks/edge_test.py` fails a response whose enforced policy loses it from either. A trial
 policy losing it would block nothing, and its reports would show the loss. Cloudflare's own list for
 the check adds `connect-src 'self'` for pre-clearance alone, which the widget does not use
 (<https://developers.cloudflare.com/turnstile/reference/content-security-policy/>, read 2026-10-04).
@@ -520,7 +520,7 @@ images, and CI loads the ones the `images` job built. The stack has:
   the containers' own users on a Linux runner;
 - the made-up seed on an empty volume every start;
 - the local edge with every rate limit counting and refusing nothing (`nginx/e2e/e2e.conf`), since
-  every journey arrives from one address. `scripts/checks/edge_test.sh` proves the limits instead.
+  every journey arrives from one address. `scripts/checks/edge_test.py` proves the limits instead.
 
 Both stacks publish ports 3000 and 27017, so one runs at a time. `--e2e --down` deletes the volume
 and `.tmp-e2e/`. The journeys run against it with `pnpm run e2e` in the `fl_frontend` of the
@@ -558,7 +558,7 @@ side by side and replays each one's output in the order below.
 | `--format`         | Prettier in check mode over the whole repository, then markdownlint over every Markdown file, then no conflict marker, whitespace error or invisible character in any tracked file                            | pnpm install                                                                                                                  |
 | `--frontend-units` | the unit tests `fl_frontend/package.json`'s `test` script finds under `fl_frontend/`                                                                                                                          | pnpm install                                                                                                                  |
 | `--frontend`       | the peer and dedupe checks, `next typegen`, tsc, eslint and both knip runs                                                                                                                                    | pnpm install                                                                                                                  |
-| `--ops`            | zizmor audits `.github/`; the three stacks parse; `check_compose_model.py` judges their models; `check_public_routes.py` accounts for every route; `edge_test.sh` starts both edges and drives them           | Docker with its Compose plugin, refused at start-up without it, and the backend virtualenv with its dev group                 |
+| `--ops`            | zizmor audits `.github/`; the three stacks parse; `check_compose_model.py` judges their models; `check_public_routes.py` accounts for every route; `edge_test.py` starts both edges and drives them           | Docker with its Compose plugin, refused at start-up without it, and the backend virtualenv with its dev group                 |
 | `--db`             | the contract and its client generated into an ignored scratch folder and compared with the committed ones, `pytest -m db` over the backend and `pnpm run test:db` over `*.db.test.ts`, the three side by side | venv + pnpm install + Docker                                                                                                  |
 | `--images`         | both images baked from `docker-bake.hcl`, CI's own definition, then what a build does not prove: `instrumentation.js` present, and neither image running as uid 0                                             | Docker                                                                                                                        |
 
@@ -624,9 +624,11 @@ top; `pyrightconfig.json`'s `extraPaths` lists that fact again for the type chec
 `scripts/pytest.ini`'s `pythonpath` for the tests, which import a checker as the gate runs it.
 
 **The ops scope exists because the compose files and the nginx configuration have no compiler.** A
-parse sees no response, so `scripts/checks/edge_test.sh` starts the checkout's own edges as
-`docker-compose.yml` starts nginx, fails a configuration either refuses to start on with nginx's own
-log, and grades what each wrote, sent and answered:
+parse sees no response, so `scripts/checks/edge_test.py`, a pytest module, starts the checkout's own
+edges as the compose files start nginx, each mounting `nginx/local` or `nginx/prod` and
+`nginx/shared` as directories, beside one stub container answering as both `frontend` and `backend`.
+It fails a configuration either edge refuses to start on with nginx's own log, and grades what each
+wrote, sent and answered:
 
 - no mailed link's query in an access line, and every access line holding its request's trace id;
 - a visitor's `traceparent` replaced;
@@ -669,8 +671,8 @@ prefix names the class, the stem names the subject, and the extension names the 
 | `.mjs`      | node, taken only where the subject needs a parser bash and Python do not have               |
 
 Two names the scheme does not classify: `scripts/lib/checker_kernel.py`, which every checker
-imports, and `scripts/lib/nginx_conf.py`, which the compose and route checkers import and the edge
-test runs, so neither the `_` of a sourced script nor the bare name of one run directly says what it
+imports, and `scripts/lib/nginx_conf.py`, which the compose and route checkers and the edge test
+import, so neither the `_` of a sourced script nor the bare name of one run directly says what it
 is.
 
 **The output standard.** One vocabulary, one verb per meaning, and no script writes formatting of
@@ -754,7 +756,7 @@ variable, how `verify.sh` hands each scope's run its answer without exporting on
 take as an instruction.
 
 **`--verbose` streams each tool's own output instead of capturing it**, the one thing a captured run
-cannot give back afterwards; `verify.sh` and `scripts/checks/edge_test.sh` take it.
+cannot give back afterwards; `verify.sh` takes it.
 
 ### 1.8 The edge's declared state
 
