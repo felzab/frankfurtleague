@@ -15,8 +15,9 @@ dependencies = [
     "pydantic-core>=2.50.4",
     "pydantic-settings>=2.16.2",
     # The driver, through `AsyncMongoClient`. Also the home of `bson`, which app/ imports under
-    # that name.
-    "pymongo>=4.19.0",
+    # that name. At least 4.20.0, whose `ObjectId` refuses a string that decodes to fewer than 12
+    # bytes, the one check `parse_object_id` relies on.
+    "pymongo>=4.20.0",
     "starlette>=1.10.0",
     # The clock's `ZoneInfo("Europe/Berlin")` falls back to this package where the operating system
     # holds no time-zone database, as on Windows; with neither, it raises `ZoneInfoNotFoundError`.
