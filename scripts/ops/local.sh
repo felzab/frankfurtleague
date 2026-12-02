@@ -7,9 +7,8 @@
 # module-scope `AUTH_URL` read failing in the builder stage, which no test run of the source can.
 #
 #   ./scripts/ops/local.sh               build changed layers, start, wait for health
-#   ./scripts/ops/local.sh --fresh       ALSO delete the volumes, and with them Next's build cache and the
-#                                    local database — for when the stack behaves in a way the code
-#                                    does not explain
+#   ./scripts/ops/local.sh --fresh       ALSO delete the volumes, and with them the local database — for
+#                                    when the stack behaves in a way the code does not explain
 #   ./scripts/ops/local.sh --seed-made-up
 #                                    ALSO replace the local database's records with the made-up
 #                                    league in fl_backend/tests/made_up_seed.py; the sign-in store stays
@@ -151,7 +150,7 @@ if (( DOWN )); then
     step "Stopping the local stack and removing volumes"
     quietly docker compose down -v --remove-orphans
     rm -rf "${MAIL_SINK:?}"
-    ok "stopped — Next's cache rebuilds, and the database and the withheld mail are gone"
+    ok "stopped — the database and the withheld mail are gone"
   else
     step "Stopping the local stack"
     # `--remove-orphans` here as well as on the way up: a service deleted from the compose file
@@ -218,7 +217,7 @@ section "preflight"
 if (( FRESH )); then
   step "Tearing down, including volumes"
   quietly docker compose down -v --remove-orphans
-  ok "volumes removed — Next's cache rebuilds and the database starts empty; --seed-made-up fills it"
+  ok "volumes removed — the database starts empty; --seed-made-up fills it"
 fi
 
 # Emptied on every start, so a code an earlier run filed never reads as current.

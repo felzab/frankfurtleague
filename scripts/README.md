@@ -26,8 +26,7 @@ prints it. On Windows, run them from Git Bash.
 **`deploy.sh` is the one script that reaches production.** Every other script stays on the machine
 it runs on, and `made_up_seed.sh`, which empties the database it seeds, refuses every stack but the
 local and the end-to-end ones, as the seed refuses every database server but theirs.
-`local.sh --fresh` deletes the local stack's volumes, and with them its database and Next's build
-cache.
+`local.sh --fresh` deletes the local stack's volumes, and with them its database.
 
 ## When a local run fails
 
