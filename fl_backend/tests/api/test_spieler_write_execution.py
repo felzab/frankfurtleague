@@ -113,12 +113,12 @@ async def save(
     )
 
 
-async def edit(database: AsyncDatabase, spieler_id: ObjectId, *, nummer: str | None = None, rolle: Any = None) -> FLSaisonSpielerRow:
+async def edit(database: AsyncDatabase, spieler_id: ObjectId, *, rolle: Any = None) -> FLSaisonSpielerRow:
     """The save over a row whose person a case has not seeded, answering the row as stored."""
 
     if await database.spieler.find_one({"_id": spieler_id}) is None:
         await database.spieler.insert_one(spieler_document(spieler_id, "Max", "Mustermann", birth_date=BIRTH_DATE))
-    await save(database, spieler_id, nummer=nummer, rolle=rolle)
+    await save(database, spieler_id, rolle=rolle)
     return FLSaisonSpielerRow.model_validate(await database.saison_spieler.find_one({"spieler_id": spieler_id, "saison_id": SAISON_ID}))
 
 
@@ -141,24 +141,6 @@ async def hand_the_junction_row_over(database: AsyncDatabase, team_id: ObjectId)
     """The state `POST /teams/{team_id}/saisons/{saison_id}/replace` leaves: the row is repointed, so this club holds none in the season."""
 
     await database.saison_teams.update_one({"saison_id": SAISON_ID, "team_id": team_id}, {"$set": {"team_id": INCOMING_TEAM_OID}})
-
-
-class TestTheConsentRecordSurvivesTheOneWriteThatCouldReachIt:
-    """Through the endpoint, because only a database shows what a `$set` leaves standing."""
-
-    async def test_correcting_a_name_leaves_the_consent_record_standing(self, mongo_replica_set_url: str):
-        """`$set` names only the payload's keys, so the sub-document is left alone rather than replaced -- against a real update."""
-
-        async def body(database: AsyncDatabase) -> Any:
-            await database.spieler.insert_one(person_row(spieler_number=92))
-            await database.saison_spieler.insert_one(kader_row(spieler_id=spieler_id_for(92), team_id=HOME_TEAM_OID))
-            await save(database, spieler_id_for(92), first_name="Maximilian")
-            return await database.spieler.find_one({"_id": spieler_id_for(92)})
-
-        stored = await on_a_database(mongo_replica_set_url, body)
-
-        assert stored["first_name"] == "Maximilian"
-        assert stored["einwilligung"] == EINWILLIGUNG
 
 
 class TestTheOneSave:
@@ -214,16 +196,23 @@ class TestTheOneSave:
         assert code == Code.VERSION_STALE
         assert person["first_name"] == "Max"
 
-    async def test_a_corrected_birthdate_lands(self, mongo_replica_set_url: str):
-        """Written through a list of the person's fields, so a date falling out of it answers the save and keeps the wrong day."""
+    async def test_both_halves_land_and_leave_the_consent_record_and_the_marker_standing(self, mongo_replica_set_url: str):
+        """Each half's `$set` names only the payload's keys, the person's from a list a field can fall out of, against a real update."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            spieler_id = await self.seated(database)
-            await save(database, spieler_id, birth_date="2008-05-18")
+        async def body(database: AsyncDatabase) -> tuple[Any, Any]:
+            spieler_id = spieler_id_for(90)
+            await database.spieler.insert_one(person_row(spieler_number=90))
+            await database.saison_spieler.insert_one(kader_row(spieler_id=spieler_id, team_id=HOME_TEAM_OID, nominee=True))
+            await save(database, spieler_id, first_name="Maximilian", birth_date="2008-05-18", nummer="9")
 
-            return await database.spieler.find_one({"_id": spieler_id})
+            return await database.spieler.find_one({"_id": spieler_id}), await database.saison_spieler.find_one({"spieler_id": spieler_id})
 
-        assert (await on_a_database(mongo_replica_set_url, body))["birth_date"] == "2008-05-18"
+        person, row = await on_a_database(mongo_replica_set_url, body)
+
+        assert person["first_name"] == "Maximilian", "the person's half did not land"
+        assert person["einwilligung"] == EINWILLIGUNG, "the save replaced the consent record"
+        assert person["birth_date"] == "2008-05-18", "the birth date did not land"
+        assert (row["nummer"], row["is_nachnominiert"]) == ("9", True), "the row's edit did not land or replaced the marker"
 
     async def test_a_part_left_as_stored_is_not_written(self, mongo_replica_set_url: str):
         """Written anyway, every name's correction would log a squad edit nobody made, and every squad edit a person's change."""
@@ -419,17 +408,3 @@ class TestAFinishedSeasonsKaderRow:
         code, row = await on_a_database(mongo_replica_set_url, body)
 
         assert (code, row["inactive_since"]) == (Code.SAISON_PAST, "2026-03-01")
-
-
-class TestTheStoredMarker:
-    async def test_an_edit_leaves_the_marker_standing(self, mongo_replica_set_url: str):
-        """The edit carries no marker, so what the entry stored is never replaced by what an editor's page believed."""
-
-        async def body(database: AsyncDatabase) -> Any:
-            await database.saison_spieler.insert_one(kader_row(spieler_id=spieler_id_for(90), team_id=HOME_TEAM_OID, nominee=True))
-            echoed = await edit(database, spieler_id_for(90), nummer="9")
-            stored = await database.saison_spieler.find_one({"spieler_id": spieler_id_for(90)})
-
-            return echoed.is_nachnominiert, stored["is_nachnominiert"] if stored else None
-
-        assert await on_a_database(mongo_replica_set_url, body) == (True, True)
