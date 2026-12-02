@@ -113,11 +113,6 @@ Where your change moves `fl_backend/openapi.json`, run `pnpm run contract` in `f
 writes the document and the generated client under `fl_frontend/src/core/generated/`, and both are
 committed with the change.
 
-## Commits
-
-A commit message follows `docs/writing.md`, section "Commit messages", and is passed by file, since
-the shell cuts off a command of about 9 KB.
-
 ## Traps
 
 - No package is added or moved. `fl_frontend/pnpm-workspace.yaml :: minimumReleaseAge` and
