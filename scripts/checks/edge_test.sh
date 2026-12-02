@@ -20,8 +20,8 @@
 #   60 s wait, is not driven, since a case would wait that minute out.
 # - The link pages' prefix without its slash reaches Next rather than a redirect Next sends back, and
 #   each other prefix's path without its slash is the edge's own 404.
-# - Each upstream is named through a variable and found through Docker's DNS alone, and the
-#   capabilities the model grants are enough to start nginx.
+# - Production's block reaches the frontend by its name on the network, and the capabilities the
+#   model grants are enough to start nginx.
 # - Each rate zone refuses past its burst, every location naming a zone refusing once its key is
 #   spent. No rate is held.
 # - Every body cap takes its figure and refuses a byte past it.
@@ -764,67 +764,11 @@ if [[ "$UNKNOWN_STATUS" != 421 ]]; then
   HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
 fi
 
-# --- the upstreams, found by name while both edges serve --------------------------------------------
+# --- the frontend, found by name through production's block ----------------------------------------
 
+# How the configuration names its upstreams and the one resolver it asks are the compose checker's,
+# `scripts/checks/check_compose_model.py :: upstreams`, over every file each edge mounts.
 RESOLVE_FAILURES=0
-RESOLVER_HOME="nginx/shared/http.conf"
-# The configuration's own part of finding a recreated upstream; the re-resolution itself is nginx's
-# documented behaviour for a `proxy_pass` naming a variable.
-judge_resolver() { # $1 the file, relative to the root, $2 its resolver line
-  local file="$1" line="$2" token valid=""
-  local -a tokens addresses=()
-  # A directive's words, where `_lib.sh`'s repo-wide IFS splits on newlines and tabs alone.
-  local IFS=$' \t'
-  # Any other `resolver` replaces the shared one for what it wraps, or is refused at load beside it.
-  if [[ "$file" != "$RESOLVER_HOME" ]]; then
-    fail "RESOLVER ${file}"
-    detail "'${line#"${line%%[![:space:]]*}"}' is not ${RESOLVER_HOME}'s, the one resolver either edge may name"
-    RESOLVE_FAILURES=$(( RESOLVE_FAILURES + 1 ))
-    return
-  fi
-  read -ra tokens <<< "${line%%;*}"
-  for token in "${tokens[@]:1}"; do
-    case "$token" in
-      valid=*) valid="${token#valid=}" ;;
-      *=*) ;;
-      *) addresses+=( "$token" ) ;;
-    esac
-  done
-  # Docker's embedded DNS alone: a second address is asked in turn and cannot find `frontend`.
-  if [[ "${addresses[*]}" != "127.0.0.11" ]]; then
-    fail "RESOLVER ${file}"
-    detail "expected Docker's embedded DNS, 127.0.0.11, alone; the line names '${addresses[*]}'"
-    RESOLVE_FAILURES=$(( RESOLVE_FAILURES + 1 ))
-  fi
-  if [[ -z "$valid" ]]; then
-    fail "RESOLVER ${file}"
-    detail "names no valid=, so nothing in the configuration bounds how long a worker keeps a recreated container's old address"
-    RESOLVE_FAILURES=$(( RESOLVE_FAILURES + 1 ))
-  fi
-}
-# Every directive at every depth, each as `<file>\t<name and arguments>`: a line-anchored read passes a
-# one-line location's `proxy_pass`.
-CONF_FILES=()
-for conf in nginx/shared/*.conf nginx/local/*.conf nginx/prod/*.conf; do
-  if [[ -f "$conf" ]]; then CONF_FILES+=( "$conf" ); fi
-done
-conf_query "${SCRATCH}/directives" directives "${CONF_FILES[@]}" \
-  || refuse "the directives of nginx/'s configuration could not be read, so no upstream or resolver was judged; the parser's reason is above."
-CONF_DIRECTIVES="$(<"${SCRATCH}/directives")"
-# A literal upstream is a server group, which a variable naming the same host and port matches before
-# the resolver is asked: one such directive pins every location naming that upstream to its address at load.
-while IFS=$'\t' read -r conf directive; do
-  case "$directive" in
-    "resolver "*) judge_resolver "$conf" "$directive" ;;
-    "proxy_pass "*)
-      [[ "$directive" =~ ^proxy_pass\ http://\$(frontend|backend)_upstream$ ]] && continue
-      fail "UPSTREAM ${conf}"
-      detail "'${directive}' names no upstream variable, so nginx resolves it once, as it loads"
-      RESOLVE_FAILURES=$(( RESOLVE_FAILURES + 1 ))
-      ;;
-  esac
-done <<< "$CONF_DIRECTIVES"
-
 # The production block reaching the frontend: a `resolver` of its own there replaces the shared one
 # for every location it wraps, and a public one finds no `frontend`.
 PROD_STATUS="$(curl -s -o /dev/null -D "${SCRATCH}/headers-prod-site" -w '%{http_code}' --max-time 10 \
