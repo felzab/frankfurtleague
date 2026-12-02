@@ -1319,10 +1319,13 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheFixtureLeft:
 
             # The close's read judging its rows is the pass's first, and the read inside the row's own transaction its second.
             interleaved = ThenTheRivalAfterTheNthJoinedRead(database[Collection.SPIELE], move_on, nth=2)
-            return await a_pass_through(database, client, spiele=cast(Any, interleaved))
+            return await a_pass_through(database, client, spiele=cast(Any, interleaved)), interleaved.passes
 
-        passed = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK, schiedsrichter=None)])
+        passed, reads = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK, schiedsrichter=None)])
 
+        # The premise: the move landed in the row's transaction, whose read ran again after the conflict; landed outside
+        # it, the pass reads six.
+        assert reads == 7
         assert passed.new_ansetzungen == []
         assert sorted((request.ansetzung.date, (request.moved_from or {}).get("date")) for request in passed.requests) == [
             (LATER, NEXT_WEEK),
@@ -1337,10 +1340,13 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheFixtureLeft:
             # A fresh league: the close reads no row and so no fixture, the mint's read of the window is the first, and the
             # read inside the fixture's own transaction the second.
             interleaved = ThenTheRivalAfterTheNthJoinedRead(database[Collection.SPIELE], move_on, nth=2)
-            return await a_pass_through(database, client, spiele=cast(Any, interleaved)), await rows(database)
+            return await a_pass_through(database, client, spiele=cast(Any, interleaved)), await rows(database), interleaved.passes
 
-        passed, stored = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK, schiedsrichter=None)])
+        passed, stored, reads = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK, schiedsrichter=None)])
 
+        # The premise: the move landed in the fixture's transaction, whose read ran again after the conflict; landed
+        # outside it, the pass reads three.
+        assert reads == 4
         assert [request.ansetzung.date for request in passed.requests] == [LATER, LATER]
         assert [row["ansetzung"]["date"] for row in stored] == [LATER, LATER]
 
