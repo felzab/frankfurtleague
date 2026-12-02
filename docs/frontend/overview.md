@@ -87,7 +87,7 @@ outside a request ([`../ops/runbooks.md`](../ops/runbooks.md#20-after-a-hand-edi
 **The backend's contract is generated** into `fl_frontend/src/core/generated/` from
 `fl_backend/openapi.json` by `fl_frontend/orval.config.ts`: the wire types, one SDK function per
 operation sent through `fl_frontend/src/core/transport.ts` with the key tier its `security` names,
-and Zod schemas for request bodies and parameters alone. The Zod module opens with
+and Zod schemas for request bodies and path parameters alone. The Zod module opens with
 `import 'server-only'`, and the SDK is server-only through the transport it imports, so no client
 component can send a call. The types module holds only the document's types and value lists, which a
 client component imports like any other module. A change to the backend's routes or models
