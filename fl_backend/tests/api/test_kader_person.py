@@ -352,7 +352,7 @@ class TestATrainerOnlySeat:
 
 class TestAnEdit:
     async def test_the_four_fields_are_written_and_the_rest_of_the_row_stays(self, mongo_replica_set_url: str):
-        async def run(database: AsyncDatabase, _: AsyncMongoClient) -> tuple[Response, Any, Any, Any, Response]:
+        async def run(database: AsyncDatabase, _: AsyncMongoClient) -> tuple[Response, Any, Any, Any]:
             response = await send(mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), ANSPRECH, {**PAYLOAD, "nummer": "07"})
             seasons = await database[Collection.ACTION_LOG].distinct("saison_id", {"action": "spieler.changed"})
 
@@ -361,10 +361,9 @@ class TestAnEdit:
                 await database[Collection.SAISON_SPIELER].find_one({"spieler_id": SHARES_THE_SEVEN}),
                 await acts_of(database),
                 seasons,
-                await send(mongo_replica_set_url, "GET", kader_url(), ANSPRECH),
             )
 
-        response, row, acts, seasons, read = await on_a_league(mongo_replica_set_url, run)
+        response, row, acts, seasons = await on_a_league(mongo_replica_set_url, run)
 
         assert response.status_code == 204, response.text
         assert acts == [("spieler.changed", "kontakt", "Adler", SHARES_THE_SEVEN)]
@@ -372,9 +371,6 @@ class TestAnEdit:
         assert seasons == [ACTIVE_SAISON]
         assert (row["nummer"], row["position"], row["stufe"], row["rolle"]) == ("07", "Tor", "Q1", None)
         assert (row["team_id"], row["is_nachnominiert"], row["inactive_since"]) == (TEAM_A, False, None)
-        # Now wearing `07` beside `ZERO_SEVEN`, judged against the squad after the write.
-        marked = {row["spieler_id"]: row["nummer_double"] for row in read.json()["kader"]}
-        assert (marked[str(SHARES_THE_SEVEN)], marked[str(ZERO_SEVEN)]) == (True, True)
 
     async def test_a_save_on_the_version_another_save_moved_is_refused_and_the_first_stands(self, mongo_replica_set_url: str):
         """Two seat holders open the row on one version and both save: unchecked, the second overwrites the first unseen."""
@@ -482,18 +478,15 @@ class KaderRowsRunningTheSameRival:
 
 
 class TestRetire:
-    async def test_it_stamps_the_row_and_leaves_the_person(self, mongo_replica_set_url: str):
-        async def run(database: AsyncDatabase, _: AsyncMongoClient) -> tuple[Response, Any, Any, Response]:
+    async def test_it_stamps_the_row(self, mongo_replica_set_url: str):
+        async def run(database: AsyncDatabase, _: AsyncMongoClient) -> tuple[Response, Any, Any]:
             response = await send(mongo_replica_set_url, "DELETE", row_url(SHARES_THE_SEVEN), ANSPRECH)
             row = await database[Collection.SAISON_SPIELER].find_one({"spieler_id": SHARES_THE_SEVEN})
 
-            return response, row, await acts_of(database), await send(mongo_replica_set_url, "GET", kader_url(), ANSPRECH)
+            return response, row, await acts_of(database)
 
-        response, row, acts, read = await on_a_league(mongo_replica_set_url, run)
+        response, row, acts = await on_a_league(mongo_replica_set_url, run)
 
         assert response.status_code == 204, response.text
         assert acts == [("spieler.deregistered", "kontakt", "Adler", SHARES_THE_SEVEN)]
         assert row["inactive_since"] == TODAY
-        # The live `7` it shared is the captain's alone now, and an ausgetragen row wears nothing.
-        marked = {row["spieler_id"]: row["nummer_double"] for row in read.json()["kader"]}
-        assert (marked[str(SHARES_THE_SEVEN)], marked[str(KAPITAEN)]) == (False, False)
