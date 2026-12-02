@@ -29,8 +29,8 @@ graph TB
     internet --> cf
     cf --> connector
     connector --> nginx
-    nginx -->|"the two probes, is_live and is_ready"| be
-    nginx -->|"every path but the two probes"| fe
+    nginx -->|"the readiness probe, is_ready"| be
+    nginx -->|"every path but the readiness probe"| fe
     fe -->|"server-side fetch"| be
     fe -->|"auth database only"| mongo
     be --> mongo

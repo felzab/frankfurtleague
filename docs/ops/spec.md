@@ -260,7 +260,6 @@ prefix; order in the file decides nothing.
 | `= /api/mail/delivery`              | `frontend`                   | none                  | 8k       |
 | `/api/auth/`                        | `frontend`                   | `authapi`             | 1m       |
 | `= /api/auth` and `= /_next/static` | none, the edge answers `404` | none                  | —        |
-| `= /api/system/is_live`             | `backend`                    | none                  | 1m       |
 | `= /api/system/is_ready`            | `backend`                    | `authapi`             | 1m       |
 | `/_next/static/`                    | `frontend`                   | `action`              | 1m       |
 | `/confirm/`                         | `frontend`                   | `action`              | 1m       |
@@ -354,9 +353,9 @@ seconds old (`nginx/shared/http.conf :: resolver`), which `scripts/checks/edge_t
 recreated container comes back at another address with no reload; until the cached answer lapses, a
 request sent to the old address is answered with the outage page.
 
-**Every `/api/...` path but the two probes and `/api/auth` itself reaches Next**, some through a
-location naming it and the rest through `location /`, which answers Next's 404 where nothing routes
-the path, and the edge answers `/api/auth` itself with its own `404`.
+**Every `/api/...` path but the readiness probe and `/api/auth` itself reaches Next**, some through
+a location naming it and the rest through `location /`, which answers Next's 404 where nothing
+routes the path, and the edge answers `/api/auth` itself with its own `404`.
 
 ### 1.4 Security headers
 
@@ -835,17 +834,17 @@ deliberately off.
 Every monitor is made in Better Stack's dashboard, which no file here can read, so this is what must
 be true there, a check the owner makes in its list of monitors:
 
-- **Four monitors watch production.**
+- **Three monitors watch production.**
   - **The landing page**, `https://frankfurtleague.de/`, fails where the edge, the connector or the
     frontend does. A page whose league read failed still answers 200, so it never sees a database
     outage.
-  - **The liveness probe**, `GET https://frankfurtleague.de/api/system/is_live`, fails where the
-    backend does. Every page answers 200 even then, its error page streaming after the headers. It
-    names the apex host and no trailing slash, which would redirect and read green, and asks with
-    `GET`, a `HEAD` being answered 405 (`fl_backend/app/api/system/router.py :: check_is_live`).
-  - **The readiness probe**, `GET https://frankfurtleague.de/api/system/is_ready`, answers 503 where
-    the backend reaches no database. It asks no oftener than every two seconds, its location's zone
-    allowing no more (§1.3).
+  - **The readiness probe**, `GET https://frankfurtleague.de/api/system/is_ready`, fails where the
+    backend does, the edge answering 503 for a backend that does not answer, and answers 503 where
+    the backend reaches no database. Every page answers 200 even then, its error page streaming
+    after the headers. It names the apex host and no trailing slash, which would redirect and read
+    green, and asks with `GET`, a `HEAD` being answered 405
+    (`fl_backend/app/api/system/router.py :: check_is_ready`). It asks no oftener than every two
+    seconds, its location's zone allowing no more (§1.3).
   - **The heartbeat** fails where an hourly pass fails or none runs ([`runbooks.md`](runbooks.md)
     §9).
 - **Every monitor alerts the owner's personal address, and nobody else.**
@@ -874,8 +873,8 @@ A symptom only a development machine shows is in
 | Container unhealthy, health log empty, `FailingStreak: 0`                                                | The app died before the first probe, usually on a setting or a secret file its boot refuses                                                   | `docker compose logs <service>`                                                                                                                              |
 | A response without the security headers                                                                  | A `location` block set a header and dropped the inherited set                                                                                 | Include `nginx/shared/security_headers.conf` in that block                                                                                                   |
 | A monitor alerts                                                                                         | What its monitor watches failed (§1.9)                                                                                                        | Do [`runbooks.md`](runbooks.md#22-when-a-monitor-alerts) §22                                                                                                 |
-| The uptime monitor 404s while the backend container reports healthy                                      | The monitor asks a probe's address that no exact location matches, so `location /` takes it and Next answers                                  | Point the monitor at `/api/system/is_live` or `/api/system/is_ready` (§1.9)                                                                                  |
-| Uptime monitor shows green during a backend outage                                                       | The error page streams after headers, so the edge status is 200                                                                               | Monitor the liveness probe (§1.9)                                                                                                                            |
+| The uptime monitor 404s while the backend container reports healthy                                      | The monitor asks a probe's address that no exact location matches, so `location /` takes it and Next answers                                  | Point the monitor at `/api/system/is_ready` (§1.9)                                                                                                           |
+| Uptime monitor shows green during a backend outage                                                       | The error page streams after headers, so the edge status is 200                                                                               | Monitor the readiness probe (§1.9)                                                                                                                           |
 | Sign-in or a server action answers `429`                                                                 | Working as intended: one network spent its zone (§1.3)                                                                                        | Nothing: a retry passes once the zone refills                                                                                                                |
 | Reference data stale after a hand edit                                                                   | Working as intended: a change no save makes clears no cached entry                                                                            | Wait out the lifetime ([`runbooks.md`](runbooks.md) §20)                                                                                                     |
 | League table or fixtures stale after a season edit                                                       | Same cause: a season decides the default season and the points                                                                                | Same remedy                                                                                                                                                  |
