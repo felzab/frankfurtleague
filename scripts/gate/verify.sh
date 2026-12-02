@@ -529,7 +529,7 @@ findings above name the service and the rule." \
     "${OPS_SCRATCH}/production.json" "${OPS_SCRATCH}/local.json" "${OPS_SCRATCH}/e2e.json" \
     && ok "each stack publishes, mounts, trusts and holds only what its rules allow"
 
-  step "ops · every route handler, link page and metadata convention is metered at the edge"
+  step "ops · every route handler and metadata convention is metered at the edge"
   check --checker "The route accounting is out. Each finding above names the handler, the location or the reason." \
     "$PY" scripts/checks/check_public_routes.py \
     && ok "every route handler is accounted for at the edge"
