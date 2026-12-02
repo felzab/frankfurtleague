@@ -1332,20 +1332,14 @@ async def reseat(
     return await write_seat(database, client, seat, {**RESEAT_PERSON, "email": email}, bewerbung_id=RESEAT_BEWERBUNG, version=version)
 
 
-async def answer_for(database: AsyncDatabase, client: AsyncMongoClient, token: str, **answer: Any) -> Any:
+async def answer_for(database: AsyncDatabase, client: AsyncMongoClient, token: str) -> Any:
     """A hand-built block would let this suite agree with itself while disagreeing with the endpoint.
 
     The state a reseat runs on is whatever the Widerspruch actually leaves
     (`fl_backend/app/api/bewerbungen/public_router.py :: post_confirmation`).
     """
 
-    return await answered(
-        database,
-        client,
-        {"token": token, **({"whatsapp": False, "media": False, **answer} if answer else {"answer": "declined"})},
-        today=TODAY,
-        germany_now=NOW,
-    )
+    return await answered(database, client, {"token": token, "answer": "declined"}, today=TODAY, germany_now=NOW)
 
 
 async def seed_an_application_a_seat_was_declined_on(database: AsyncDatabase, client: AsyncMongoClient, *, mirrored: bool = False) -> None:
