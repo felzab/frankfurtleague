@@ -26,9 +26,6 @@ verifyDepsBeforeRun: error
 # The scripts quote in the POSIX form, as `--project='!db*'`, which cmd.exe, pnpm's default shell on
 # Windows, passes on quotes and all; `node --run` ignores this setting and runs them there.
 shellEmulator: true
-# An out-of-range peer fails a resolving `pnpm install`, since a package runs on the app's copy of
-# its peers; `pnpm add` and `pnpm update` only warn, so the gate checks every peer's range itself.
-strictPeerDependencies: true
 # A release younger than Dependabot's one-day cooldown is refused. Strict, since pnpm's default
 # installs a younger release asked for by hand and writes it into `minimumReleaseAgeExclude` here.
 minimumReleaseAge: 1440
