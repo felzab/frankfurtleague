@@ -60,9 +60,6 @@ dev = [
 DEP002 = ["tzdata", "uvicorn"]
 
 [tool.uv]
-# The floor stays at or below the uv Dependabot relocks with, which fails outside this range; the
-# ceiling stops before the next minor release, the only kind that may change the lockfile's schema.
-required-version = ">=0.12.18,<0.14"
 # A release younger than a day is left out of every resolution, the day Dependabot's cooldown waits.
 # Relative, so it moves with the clock rather than freezing the graph at a date.
 exclude-newer = "1 day"
