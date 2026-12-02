@@ -494,6 +494,27 @@ class TestTheReactivation:
         assert row[ERASE_AT_FIELD] is None
 
 
+class TestTheRetirePressKeepsTheDayItFinds:
+    """Driven through the endpoint, since what keeps the day is the retire write's own filter."""
+
+    async def test_a_press_after_an_earlier_retirement_leaves_that_day(self, mongo_replica_set_url: str):
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            # Pressed on `TODAY`, later than the seeded day, so a stamp that moved reads as this press's.
+            await delete_schiedsrichter(
+                schiedsrichter_id=SCHIEDSRICHTER_OID,
+                schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
+                spiele_collection=database[Collection.SPIELE],
+                db=client,
+                today=TODAY,
+            )
+
+            return await stored(database)
+
+        row = await on_a_league(mongo_replica_set_url, body, referees=[referee_document(**RETIRED)])
+
+        assert row["inactive_since"] == RETIRED["inactive_since"]
+
+
 class TestTheConfirmation:
     async def test_it_writes_the_birthdate_and_the_record_in_one_update(self, mongo_replica_set_url: str):
         """The consent's evidence names the wording each choice was given under, and the clock goes with the answer.

@@ -9,7 +9,6 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.schiedsrichter.admin_router import (
-    delete_schiedsrichter,
     patch_schiedsrichter,
 )
 from app.api.schiedsrichter.schemas import (
@@ -63,13 +62,6 @@ NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 # `get_german_date_str`'s answer for `NOW`, written out rather than computed, which would agree with any conversion.
 TODAY = "2126-04-01"
-
-# A day the endpoints here are never handed, so a stamp found unmoved cannot be one they wrote.
-AN_EARLIER_RETIREMENT = "2125-11-20"
-
-# Handed to the retire endpoint alone, and later than every other day here: a stamp that moved is
-# then unmistakable rather than equal to what another write would have left.
-A_LATER_PRESS = "2126-05-04"
 
 # The day the seeded links were minted, earlier than every press here, so a block found carrying it
 # is the seed's rather than one a case wrote.
@@ -225,18 +217,6 @@ async def erase_the_referee(database: AsyncDatabase, client: AsyncMongoClient, s
     await erased(database, client, KONTAKT[schiedsrichter_id]["email"], germany_now=NOW)
 
 
-async def call_retirement(database: AsyncDatabase, client: AsyncMongoClient, *, today: str) -> None:
-    """Every seeded fixture of this referee is PLAYED, so `find_referee_retire_refusal` refuses nothing and a case below fails on the date."""
-
-    return await delete_schiedsrichter(
-        schiedsrichter_id=SCHIEDSRICHTER_OID,
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        spiele_collection=database[Collection.SPIELE],
-        db=client,
-        today=today,
-    )
-
-
 # A day after `NOW`, and one before it.
 TO_COME, KICKED_OFF = "2126-04-15", "2126-03-29"
 
@@ -345,21 +325,3 @@ async def test_a_match_to_come_does_not_stop_the_erasure_and_loses_the_booking_b
     }
     # Every count raised, so an editor read before the erasure is refused rather than booking the referee back.
     assert {spiele[spiel_id]["version"] for spiel_id in [*OWING_A_RESULT, *SPIEL_OIDS[SCHIEDSRICHTER_OID]]} == {1}
-
-
-class TestTheRetirePressKeepsTheDayItFinds:
-    """Driven through the endpoint, since what keeps the day is the write's own filter (`app/core/crud.py :: set_inactive_since`)."""
-
-    @pytest.mark.db
-    async def test_a_press_after_an_earlier_retirement_leaves_that_day(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database[Collection.SCHIEDSRICHTER].update_one(
-                {"_id": SCHIEDSRICHTER_OID}, {"$set": {"inactive_since": AN_EARLIER_RETIREMENT}}
-            )
-            await call_retirement(database, client, today=A_LATER_PRESS)
-
-            return await stored_referees(database)
-
-        referees = await on_a_league(mongo_replica_set_url, body)
-
-        assert referees[SCHIEDSRICHTER_OID]["inactive_since"] == AN_EARLIER_RETIREMENT
