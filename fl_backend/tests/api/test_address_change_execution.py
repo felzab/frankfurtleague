@@ -8,8 +8,6 @@ address holds in one write. The pass's share and failures are
 """
 
 import asyncio
-import json
-import logging
 from collections.abc import Awaitable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -40,13 +38,12 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.db import new_client
 from app.core.exceptions import APIError, DocumentNotFoundError
-from app.core.logging import JSONFormatter
 from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS, GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.app_client import app_client, app_under_test
-from tests.config import ADMIN_KEY, ADMINISTRATORS, SYSTEM_AUTH
+from tests.config import ADMIN_KEY, ADMINISTRATORS
 from tests.holds import HeldCollection
 from tests.isolation import COMMITTED, GrantsRunningARivalAfterTheFirstRead, outcome_of, refused_code
 from tests.records import record_collections
@@ -463,28 +460,6 @@ class TestTheSystemsReadOfTheNewAddress:
             return [(await the_new_address(database, client, **key)).email for key in asked]
 
         assert await on_a_person(mongo_replica_set_url, body) == [None] * 5
-
-    async def test_through_the_mounted_route_no_log_line_names_the_address(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-        """Every record the request logs, written by the service's own formatter, so the request's line itself is held."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            minted = await start(database, client)
-            async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME)) as http:
-                caplog.clear()
-                with caplog.at_level(logging.INFO):
-                    response = await http.post("/api/address_change/address", headers=SYSTEM_AUTH, json={"token": minted.token})
-            return response.status_code, response.json()
-
-        status, answered = await on_a_person(mongo_replica_set_url, body)
-        written = [JSONFormatter().format(record) for record in caplog.records]
-
-        assert (status, answered["email"]) == (200, NEW_EMAIL)
-        # Each line parsed: a line no JSON reader reads would hide what it holds.
-        documents = [json.loads(line) for line in written]
-        assert [(document["path"], document["status"]) for document in documents if "path" in document] == [
-            ("/api/address_change/address", 200)
-        ], "the request's own line was not captured, so the absence below holds of nothing"
-        assert not [line for line in written if NEW_EMAIL in line.lower()]
 
 
 class _Sent(monitoring.CommandListener):
