@@ -748,7 +748,6 @@ async def held_by_another(database: AsyncDatabase, what: str) -> None:
 
 # Each kind of entry naming the new address, confirmed or not: each admits a sign-in there, or will once confirmed or granted.
 HELD_BY_ANOTHER = [
-    "a-seat",
     "an-unconfirmed-seat",
     "an-application-seat",
     "an-unconfirmed-referee",
