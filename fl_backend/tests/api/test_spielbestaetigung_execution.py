@@ -835,18 +835,8 @@ class TestADiscardAndASeatHoldersErasureCross:
             # Ahead of the row's write rather than the anchor, so the race stands whether or not the anchor is there; the
             # erasure writes the season row and never this row, whose answer came from another seat.
             confirmations = ConfirmationsRunningARivalBeforeTheWrite(database[Collection.SPIELBESTAETIGUNGEN], erase_the_ansprechperson)
-            # The stand-in delegates every call, which the endpoint's collection type cannot say.
-            stand_in: Any = confirmations
             # Not refused: the proposal still stands once the erasure has committed, so the run again closes it.
-            await discard_spielbestaetigung(
-                spielbestaetigung_id=ROW1,
-                spielbestaetigungen_collection=stand_in,
-                spiele_collection=database[Collection.SPIELE],
-                saison_teams_collection=database[Collection.SAISON_TEAMS],
-                outbox_collection=database[Collection.OUTBOX],
-                db=client,
-                germany_now=NOW,
-            )
+            await discard_row(database, client, ROW1, spielbestaetigungen=confirmations)
             told = await database[Collection.OUTBOX].find({"kind": "spiel_vorschlag_discarded"}, {"to": 1, "_id": 0}).to_list()
 
             return (await row_now(database, ROW1))["closed"], sorted(mail["to"] for mail in told)
