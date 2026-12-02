@@ -391,8 +391,10 @@ async def the_season_ends(database: AsyncDatabase) -> None:
     await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "past"}})
 
 
-async def nothing_written(database: AsyncDatabase) -> tuple[Any, list[Any]]:
-    return await database[Collection.AUFSTELLUNGEN].find_one({}), await acts_of(database)
+async def nothing_saved(database: AsyncDatabase) -> tuple[Any, list[Any]]:
+    """The line-up and the save's own acts: an erasure records its own."""
+
+    return await database[Collection.AUFSTELLUNGEN].find_one({}), [act for act in await acts_of(database) if act[0] == "aufstellung.saved"]
 
 
 async def test_a_finished_seasons_line_up_is_read_only_for_the_administrator(mongo_replica_set_url: str):
@@ -402,7 +404,7 @@ async def test_a_finished_seasons_line_up_is_read_only_for_the_administrator(mon
         await the_season_ends(database)
         refused = await refusal_of(admin_saves(database, client, _payload(LINA)))
         read = await admin_reads(database, client)
-        return refused, read.saison_status, await nothing_written(database)
+        return refused, read.saison_status, await nothing_saved(database)
 
     assert await on_a_season(mongo_replica_set_url, body) == ((Code.SAISON_PAST, []), "past", (None, []))
 
@@ -505,12 +507,6 @@ async def lina_is_erased(database: AsyncDatabase, client: AsyncMongoClient) -> N
 
 async def the_fixture_is_undated(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await database[Collection.SPIELE].update_one({"_id": SPIEL}, {"$set": {"date": None, "time": None}})
-
-
-async def nothing_saved(database: AsyncDatabase) -> tuple[Any, list[Any]]:
-    """The line-up and the save's own acts: an erasure records its own."""
-
-    return await database[Collection.AUFSTELLUNGEN].find_one({}), [act for act in await acts_of(database) if act[0] == "aufstellung.saved"]
 
 
 class TestWhatTheSaveAnchorsMovingInsideItIsRefusedInItsTransaction:
