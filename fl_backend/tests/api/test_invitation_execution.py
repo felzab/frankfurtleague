@@ -15,7 +15,7 @@ from app.api.invitations.services import (
     owed_invitation_mails,
 )
 from app.api.outbox.services import enqueue_mails, final_update
-from app.api.saisons.admin_router import get_saison_admin, post_invitations_mail
+from app.api.saisons.admin_router import post_invitations_mail
 from app.api.teams.admin_router import delete_invitation, get_team_saison_admin, post_invitation, post_invitation_mail
 from app.core import clock
 from app.core.codes import Code
@@ -34,7 +34,6 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_invitation_test")
 
 SAISON_ID = "2026"
-ADMIN = "admin@frankfurtleague.de"
 TODAY = "2026-04-01"
 CONFIRMED_ON = "2026-03-20"
 
@@ -202,22 +201,6 @@ async def read_state(database: AsyncDatabase, team_id: ObjectId) -> Any:
             today=TODAY,
             germany_now=clock.german_instant(TODAY, "12:00:00"),
         )
-
-
-async def editor(database: AsyncDatabase) -> Any:
-    """The season editor's read, whose registration links' rows are the press's own plan."""
-
-    return await get_saison_admin(
-        saison_id=SAISON_ID,
-        saisons_collection=database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        spiele_collection=database[Collection.SPIELE],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        teams_collection=database[Collection.TEAMS],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-        invitations_collection=database[Collection.INVITATIONS],
-        today=TODAY,
-    )
 
 
 async def press(database: AsyncDatabase) -> Any:

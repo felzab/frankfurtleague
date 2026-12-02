@@ -30,9 +30,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.shared.tokens import hash_token
 from tests import documents
-from tests.bans import ban_through_the_route
 from tests.bewerbung_routes import answered, viewed
-from tests.config import grants_for_the_suite
 from tests.database import a_clean_database
 from tests.erasure import erased
 from tests.isolation import InterleavedCollection, refused_code
@@ -62,7 +60,6 @@ INCOMING_TEAM_OID = ObjectId("6890a1b2c3d4e5f607a50003")
 
 TEAM_NAME = "Adler"
 AN_ADULTS_BIRTHDATE = "1984-05-09"
-ADMIN = "admin@frankfurtleague.de"
 
 PHONE = {"Ida": "+491713920001", "Jonas": "+491713920002", "Klara": "+491713920003", "Lea": "+491713920004"}
 
@@ -136,8 +133,6 @@ async def on_a_league(
     """The season, its club, and the club's row holding `kontakte`; `rows` seeded FIRST, so a filter missing the row reaches them."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
-        # A ban entered through its route re-judges its actor's grant.
-        await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         # Starting the day after `TODAY`, so the club's replacement is still open to it.
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, saison_status, start_date="2026-04-02"))
         for team_id, name, shorthand in (
@@ -283,10 +278,6 @@ async def answer(
         germany_now=NOW,
         saisons_collection=database[Collection.SAISONS] if saisons is None else saisons,
     )
-
-
-async def ban(database: AsyncDatabase, client: AsyncMongoClient, email: str) -> Any:
-    return await ban_through_the_route(database, client, email=email, ban_reason="Wiederholte Falschangaben", by=ADMIN, today=TODAY)
 
 
 async def row_now(database: AsyncDatabase, row_id: ObjectId = ROW_OID) -> Mapping[str, Any]:
