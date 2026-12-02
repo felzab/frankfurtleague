@@ -158,8 +158,7 @@ any later start of nginx, a reboot included, loads and fails on.
 **Going back moves the images alone.** The compose file and `nginx/` stay as the checkout holds
 them, so the build gone back to runs under this checkout's configuration. **Where nginx refused it
 or a read found nginx failing, the start's included**, a deploy of the older tag meets the same
-failure: revert the change on `main` or merge its fix, then, once its `publish` job has succeeded,
-`git pull` and deploy it.
+failure, so the way back is a new commit on `main`, as the paragraph after the commands below says.
 
 **`./scripts/ops/deploy.sh <older tag>` needs the registry**: its prune removes the older build's
 images, which no container references, and its pull fetches them again. **Without the registry**,
