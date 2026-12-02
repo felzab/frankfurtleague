@@ -2,8 +2,9 @@
 API · a referee's link, from the writes that mint it to the person's answer through it
 
 Each case is one whose failure no page shows: a link left live in a mailbox the entry no longer names, a person mailed
-who was not to be asked, an answer stored against the rules it is judged by, or an entry outliving the fourteen days
-the privacy notice gives it. Served against the shipped indexes, every write one transaction.
+who was not to be asked, an answer stored against the rules it is judged by, an answered entry's sign-in moved by an
+editor's save, or an entry outliving the fourteen days the privacy notice gives it. Served against the shipped indexes,
+every write one transaction.
 """
 
 import dataclasses
@@ -148,13 +149,13 @@ async def create(database: AsyncDatabase, client: AsyncMongoClient, *, email: st
     return await mailed(database, client, answer)
 
 
-async def correct(database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None, today: str = TODAY) -> Mailed:
+async def correct(database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None, today: str = TODAY, **changes: Any) -> Mailed:
     # The version an editor opened now would be served, as the save sends it back.
     version = (await stored(database))["version"]
     async with client.start_session(snapshot=True) as session:
         answer = await patch_schiedsrichter(
             schiedsrichter_id=SCHIEDSRICHTER_OID,
-            schiedsrichter_data=FLPatchSchiedsrichterPayload.model_validate({**payload_body(email=email), "version": version}),
+            schiedsrichter_data=FLPatchSchiedsrichterPayload.model_validate({**payload_body(email=email), **changes, "version": version}),
             schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
             outbox_collection=database[Collection.OUTBOX],
             db=client,
@@ -344,6 +345,29 @@ class TestACorrectedAddressReMintsAndRetiresTheOldLink:
         assert row[ERASE_AT_FIELD] == clock
 
 
+class TestTheSaveOnAConfirmedReferee:
+    """`schiedsrichter_address_only_per_change`: a confirmed referee's address is who signs in as them, and the save moves it never."""
+
+    async def test_a_save_moving_it_is_refused_and_nothing_of_the_save_lands(self, mongo_replica_set_url: str):
+        """Landing the rest, an editor stale on the address would lose its other fields unseen."""
+
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            minted = await resend(database, client)
+            await confirm(database, client, minted.token)
+            before = await stored(database)
+
+            # A changed payment beside the address, so a save that lands the rest shows as a moved payment, not a moved version alone.
+            with pytest.raises(APIError) as refused:
+                await correct(database, client, email=CORRECTED_EMAIL, default_payment=DEFAULT_PAYMENT + 5)
+
+            return refused.value, before, await stored(database)
+
+        refused, before, row = await on_a_league(mongo_replica_set_url, body)
+
+        assert refused.error_code == Code.SCHIEDSRICHTER_ADDRESS_ONLY_PER_CHANGE
+        assert row == before
+
+
 class TestTheReSend:
     async def test_a_second_re_send_replaces_the_block_whole(self, mongo_replica_set_url: str):
         """Every earlier link stops at the re-send: one left live answers beside the link the person was last sent."""
@@ -451,7 +475,7 @@ class TestTheReactivation:
         # The answer names the mailbox the link went to, which the editor reports once the press is done.
         assert (response.to, response.answer.confirmation.email) == (EMAIL, EMAIL)
         assert row[CONFIRMATION_FIELD]["token_hashes"] == [hash_token(str(response.token))]
-        assert ERASE_AT_FIELD in row
+        assert row[ERASE_AT_FIELD].replace(tzinfo=UTC) == datetime(2026, 4, 15, 22, tzinfo=UTC)
 
     async def test_a_referee_who_confirmed_comes_back_unasked(self, mongo_replica_set_url: str):
         """A mint here replaces a confirmed person's block and starts the clock that deletes the entry they confirmed."""
@@ -468,6 +492,27 @@ class TestTheReactivation:
         assert (response.token, response.answer.confirmation) == (None, None)
         assert row[CONFIRMATION_FIELD]["token_hashes"] == [hash_token(str(first.token))]
         assert row[ERASE_AT_FIELD] is None
+
+
+class TestTheRetirePressKeepsTheDayItFinds:
+    """Driven through the endpoint, since what keeps the day is the retire write's own filter."""
+
+    async def test_a_press_after_an_earlier_retirement_leaves_that_day(self, mongo_replica_set_url: str):
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            # Pressed on `TODAY`, later than the seeded day, so a stamp that moved reads as this press's.
+            await delete_schiedsrichter(
+                schiedsrichter_id=SCHIEDSRICHTER_OID,
+                schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
+                spiele_collection=database[Collection.SPIELE],
+                db=client,
+                today=TODAY,
+            )
+
+            return await stored(database)
+
+        row = await on_a_league(mongo_replica_set_url, body, referees=[referee_document(**RETIRED)])
+
+        assert row["inactive_since"] == RETIRED["inactive_since"]
 
 
 class TestTheConfirmation:

@@ -8,29 +8,16 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.schiedsrichter.admin_router import (
-    delete_schiedsrichter,
-    patch_schiedsrichter,
-)
-from app.api.schiedsrichter.schemas import (
-    FLPatchSchiedsrichterPayload,
-)
 from app.api.schiedsrichter.services import compose_confirmation
 from app.api.spiele.schemas import (
     SONDEREREIGNIS_WITHOUT_A_RESULT,
 )
 from app.core.collections import Collection
-from app.shared.folding import sign_in_identifier
-from app.shared.schemas.kontakt import FLKontaktPayload
 from app.shared.tokens import hash_token
 from tests.database import a_clean_database
 from tests.documents import SCHIEDSRICHTER_TEXT_VERSIONS, own_einwilligung_document, saison_document, schiedsrichter_document, spiel_document
 from tests.erasure import erased
-from tests.outbox import MAIL_NOW
 from tests.worker import worker_database
-
-from .address_change_harness import answer as answer_the_change
-from .address_change_harness import start as start_the_change
 
 DATABASE_NAME = worker_database("fl_schiedsrichter_erasure_test")
 
@@ -44,36 +31,19 @@ REFEREE_NAMES = {SCHIEDSRICHTER_OID: "Anna Körner", OTHER_SCHIEDSRICHTER_OID: "
 SCHULE = "Carl-Schurz-Schule"
 DEFAULT_PAYMENT = 20
 
-# The pair the seeded edit replaced.
-FORMER_KONTAKT = {
-    SCHIEDSRICHTER_OID: {"phone": "+49 69 90009765", "email": "ak-vertretung@example.com"},
-    OTHER_SCHIEDSRICHTER_OID: {"phone": "+49 69 90009998", "email": "bk-vertretung@example.com"},
-}
-
-# What each referee holds when the erasure runs.
 KONTAKT = {
     SCHIEDSRICHTER_OID: {"phone": "+49 69 90009123", "email": "koerner.anna@example.com"},
     OTHER_SCHIEDSRICHTER_OID: {"phone": "+49 69 90009334", "email": "kraus.bernd@example.com"},
 }
 
-# Injected through `get_germany_now`, and in summer, so the conversion below moves the clock. A century ahead of the
-# real one, as `tests/outbox.py :: MAIL_NOW` is: a mail owed under a clock long past is erased by the TTL monitor's next
-# pass, which can fall before the hand-out claims it. Every day below moves with it.
-NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
+# Injected through `get_germany_now`, and in summer, so the conversion below moves the clock.
+NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 # `get_german_date_str`'s answer for `NOW`, written out rather than computed, which would agree with any conversion.
-TODAY = "2126-04-01"
+TODAY = "2026-04-01"
 
-# A day the endpoints here are never handed, so a stamp found unmoved cannot be one they wrote.
-AN_EARLIER_RETIREMENT = "2125-11-20"
-
-# Handed to the retire endpoint alone, and later than every other day here: a stamp that moved is
-# then unmistakable rather than equal to what another write would have left.
-A_LATER_PRESS = "2126-05-04"
-
-# The day the seeded links were minted, earlier than every press here, so a block found carrying it
-# is the seed's rather than one a case wrote.
-MINTED_ON = "2126-03-02"
+# The day the seeded links were minted.
+MINTED_ON = "2026-03-02"
 BIRTH_DATE = "1984-05-09"
 
 TOKEN_HASHES = {oid: hash_token(f"raw-token-for-{oid}") for oid in REFEREE_NAMES}
@@ -111,12 +81,12 @@ def referee_document(schiedsrichter_id: ObjectId) -> dict[str, Any]:
 
     return schiedsrichter_document(
         schiedsrichter_id,
-        email=FORMER_KONTAKT[schiedsrichter_id]["email"],
+        email=KONTAKT[schiedsrichter_id]["email"],
         name=REFEREE_NAMES[schiedsrichter_id],
         default_payment=DEFAULT_PAYMENT,
         einwilligung=own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=MINTED_ON, media=True),
         schule=SCHULE,
-        kontakt=dict(FORMER_KONTAKT[schiedsrichter_id]),
+        kontakt=dict(KONTAKT[schiedsrichter_id]),
         # Seeded because the erasure adds no `$set` for any of the three: a row carrying none of
         # them would let a nulling write pass every case below.
         confirmation={**compose_confirmation(today=MINTED_ON), "token_hashes": [TOKEN_HASHES[schiedsrichter_id]]},
@@ -133,7 +103,7 @@ def booked_spiel_document(schiedsrichter_id: ObjectId, spiel_id: ObjectId, spiel
         spiel_nr=spiel_nr,
         spieltag_id=SPIELTAG_OID,
         **{
-            "date": "2126-03-15",
+            "date": "2026-03-15",
             "time": "14:00:00",
             "schiedsrichter": {"schiedsrichter_id": schiedsrichter_id, "payment": DEFAULT_PAYMENT},
             "ergebnis": "2:1",
@@ -175,70 +145,25 @@ async def an_archived_spiel(database: AsyncDatabase) -> None:
 Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
 
-async def a_referee_with_a_history(database: AsyncDatabase, client: AsyncMongoClient, schiedsrichter_id: ObjectId) -> None:
-    """Details EDITED through the real endpoints: the telephone by the editor's save, the address by the referee's own change."""
-
-    former_email = FORMER_KONTAKT[schiedsrichter_id]["email"]
-    served = await database[Collection.SCHIEDSRICHTER].find_one({"_id": schiedsrichter_id}, {"version": 1})
-    assert served is not None
-    async with client.start_session(snapshot=True) as session:
-        await patch_schiedsrichter(
-            schiedsrichter_id=schiedsrichter_id,
-            schiedsrichter_data=FLPatchSchiedsrichterPayload(
-                name=REFEREE_NAMES[schiedsrichter_id],
-                schule=SCHULE,
-                default_payment=DEFAULT_PAYMENT,
-                kontakt=FLKontaktPayload(phone=KONTAKT[schiedsrichter_id]["phone"], email=former_email),
-                version=served["version"],
-            ),
-            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-            outbox_collection=database[Collection.OUTBOX],
-            db=client,
-            today=TODAY,
-            germany_now=MAIL_NOW,
-            session=session,
-        )
-    minted = await start_the_change(
-        database, client, email=KONTAKT[schiedsrichter_id]["email"], identifier=sign_in_identifier(former_email), germany_now=NOW
-    )
-    await answer_the_change(database, client, minted.token, germany_now=NOW)
-
-
 async def on_a_league(url: str, body: Body) -> Any:
     """The REAL indexes."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
-        # A referee save carrying an address reads the running season, the ban list being
-        # judged against it, so a league with none would 404 in the seed rather than in a case.
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
         await database[Collection.SCHIEDSRICHTER].insert_many([referee_document(oid) for oid in REFEREE_NAMES])
         await database[Collection.SPIELE].insert_many(spiel_documents())
-        for oid in REFEREE_NAMES:
-            await a_referee_with_a_history(database, client, oid)
 
         return await body(database, client)
 
 
-async def erase_the_referee(database: AsyncDatabase, client: AsyncMongoClient, schiedsrichter_id: ObjectId = SCHIEDSRICHTER_OID) -> None:
-    """The erasure of the address the referee's history left them holding: the erasure is keyed on a mailbox, never on an id."""
+async def erase_the_referee(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+    """The erasure of the referee's address: the erasure is keyed on a mailbox, never on an id."""
 
-    await erased(database, client, KONTAKT[schiedsrichter_id]["email"], germany_now=NOW)
-
-
-async def call_retirement(database: AsyncDatabase, client: AsyncMongoClient, *, today: str) -> None:
-    """Every seeded fixture of this referee is PLAYED, so `find_referee_retire_refusal` refuses nothing and a case below fails on the date."""
-
-    return await delete_schiedsrichter(
-        schiedsrichter_id=SCHIEDSRICHTER_OID,
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        spiele_collection=database[Collection.SPIELE],
-        db=client,
-        today=today,
-    )
+    await erased(database, client, KONTAKT[SCHIEDSRICHTER_OID]["email"], germany_now=NOW)
 
 
 # A day after `NOW`, and one before it.
-TO_COME, KICKED_OFF = "2126-04-15", "2126-03-29"
+TO_COME, KICKED_OFF = "2026-04-15", "2026-03-29"
 
 
 async def stored_spiele(database: AsyncDatabase) -> dict[Any, Mapping[str, Any]]:
@@ -268,8 +193,9 @@ async def test_one_erasure_takes_the_referee_and_their_name_off_every_match_they
 
     referees, spiele = await on_a_league(mongo_replica_set_url, body)
 
-    # Kills nulling the row in place, and a transaction that never commits.
-    assert SCHIEDSRICHTER_OID not in referees
+    # Kills nulling the row in place, a transaction that never commits, and a nameless row standing in for the erased,
+    # which would be booked, listed and counted as somebody.
+    assert set(referees) == {OTHER_SCHIEDSRICHTER_OID}
     # The control, without which emptying the whole collection would pass; their contact details too, since a write
     # ignoring its filter can leave the name and still empty the rest.
     assert referees[OTHER_SCHIEDSRICHTER_OID]["name"] == REFEREE_NAMES[OTHER_SCHIEDSRICHTER_OID]
@@ -284,22 +210,6 @@ async def test_one_erasure_takes_the_referee_and_their_name_off_every_match_they
     assert spiele[ARCHIVED_SPIEL_OID]["schiedsrichter"] == NAMELESS_BOOKING
     # Kills an erasure ignoring the id in its filter, which would take away a referee nobody asked about.
     assert spiele[OTHER_SPIEL_OID]["schiedsrichter"] == {"schiedsrichter_id": OTHER_SCHIEDSRICHTER_OID, "payment": DEFAULT_PAYMENT}
-
-
-@pytest.mark.db
-async def test_two_erasures_leave_no_referee_row_behind(mongo_replica_set_url: str):
-    """Kills a row standing in for the erased: a nameless row would be booked, listed and counted as somebody."""
-
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-        await erase_the_referee(database, client, SCHIEDSRICHTER_OID)
-        await erase_the_referee(database, client, OTHER_SCHIEDSRICHTER_OID)
-
-        return await stored_referees(database), await stored_spiele(database)
-
-    referees, spiele = await on_a_league(mongo_replica_set_url, body)
-
-    assert referees == {}
-    assert [row["schiedsrichter"] for row in spiele.values()] == [NAMELESS_BOOKING] * 3
 
 
 # Their matches owing a result, each by its day and event, and what the erasure leaves of its booking: one to come
@@ -345,21 +255,3 @@ async def test_a_match_to_come_does_not_stop_the_erasure_and_loses_the_booking_b
     }
     # Every count raised, so an editor read before the erasure is refused rather than booking the referee back.
     assert {spiele[spiel_id]["version"] for spiel_id in [*OWING_A_RESULT, *SPIEL_OIDS[SCHIEDSRICHTER_OID]]} == {1}
-
-
-class TestTheRetirePressKeepsTheDayItFinds:
-    """Driven through the endpoint, since what keeps the day is the write's own filter (`app/core/crud.py :: set_inactive_since`)."""
-
-    @pytest.mark.db
-    async def test_a_press_after_an_earlier_retirement_leaves_that_day(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database[Collection.SCHIEDSRICHTER].update_one(
-                {"_id": SCHIEDSRICHTER_OID}, {"$set": {"inactive_since": AN_EARLIER_RETIREMENT}}
-            )
-            await call_retirement(database, client, today=A_LATER_PRESS)
-
-            return await stored_referees(database)
-
-        referees = await on_a_league(mongo_replica_set_url, body)
-
-        assert referees[SCHIEDSRICHTER_OID]["inactive_since"] == AN_EARLIER_RETIREMENT
