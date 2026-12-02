@@ -225,7 +225,7 @@ if up; then
     step "nginx's configuration"
     failure="nginx did not take this checkout's configuration and still runs the one it had"
     # nginx reads the checkout's files at any restart, so going back to an earlier build keeps them.
-    way_back="Pull a commit whose configuration nginx takes and deploy it."
+    way_back="Pull a commit whose configuration nginx takes and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
     if ! quietly docker compose exec -T nginx nginx -t; then
       warn "nginx -t did not pass this checkout's nginx/, its own account above. Where nginx refused it, the
 checkout still holds the configuration nginx refused, which a restart of nginx, a reboot included,
