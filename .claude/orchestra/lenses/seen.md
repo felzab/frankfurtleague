@@ -1,9 +1,9 @@
 # Lens: seen
 
 **Question.** Is each page and mail the change touches at least as good as before in how it looks,
-how it is used and how it feels, on a phone and on a desktop? The owner's floor: "the qualitya
-should never decrease!! Thats means ui ux and general feeling"; a person meets a lowered page that
-no test fails.
+how it is used and how it feels, on a phone and on a desktop? The owner's floor: "the quality should
+never decrease!! That means ui ux and general feeling"; a person meets a lowered page that no test
+fails.
 
 **Read first.** The changed routes, kit blocks and mails; the same pages at the change's base,
 captured on the local stack at 360 and 1440 CSS pixels in both themes; `docs/frontend/copy.md`.
