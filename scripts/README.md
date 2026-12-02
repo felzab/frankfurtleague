@@ -18,7 +18,7 @@ prints it. On Windows, run them from Git Bash.
 | `scripts/lib/_lib.sh`                   | —                 | Strict mode, the traps, the output verbs and the exit contract; sourced, never run                         |
 | `scripts/lib/checker_kernel.py`         | —                 | The repository root and the exit contract every checker shares                                             |
 | `scripts/lib/nginx_conf.py`             | —                 | nginx's configuration as a tree, for the compose and route checkers; the edge test runs it for each figure |
-| `scripts/tests/`                        | any               | pytest over the gate's scripts, the checkers and the deploy                                                |
+| `scripts/tests/`                        | any               | pytest over the gate, the checkers, the stack scripts, the deploy, the image pins and the patched packages |
 | `scripts/pytest.ini`                    | —                 | pytest's configuration for `scripts/tests/`                                                                |
 | `scripts/ruff.toml`                     | —                 | ruff's configuration for the Python below this folder                                                      |
 | `scripts/pyrightconfig.json`            | —                 | pyright's configuration for the Python below this folder                                                   |
@@ -30,14 +30,12 @@ local and the end-to-end ones, as the seed refuses every database server but the
 
 ## When a local run fails
 
-| Symptom                                                        | Cause                                                                      | Remedy                                                      |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `failed to connect to the docker API at npipe:...`             | Docker Desktop is not running                                              | Start it and wait for it to settle                          |
-| `./scripts/ops/local.sh` reports `mongo` unhealthy             | The local database has not elected itself primary, so no transaction opens | Read the lines the script prints under `mongo`'s step       |
-| A db-tier run reports a wall of failures naming unique indexes | A second `pytest -m db` ran beside it on the same machine                  | Re-run with nothing else on the tier                        |
-| A directory appeared named `something;C`                       | MSYS rewrote a POSIX-looking path in a hand-typed `docker run -v`          | Delete it, and prefix the command with `MSYS_NO_PATHCONV=1` |
+| Symptom                                            | Cause                                                                      | Remedy                                                      |
+| -------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `failed to connect to the docker API at npipe:...` | Docker Desktop is not running                                              | Start it and wait for it to settle                          |
+| `./scripts/ops/local.sh` reports `mongo` unhealthy | The local database has not elected itself primary, so no transaction opens | Run the `logs` command the script prints under it           |
+| A directory appeared named `something;C`           | MSYS rewrote a POSIX-looking path in a hand-typed `docker run -v`          | Delete it, and prefix the command with `MSYS_NO_PATHCONV=1` |
 
-- **A db-tier run beside another proves nothing either way**, the green one included.
 - **No other process may hold port 3000 while the local stack runs.**
 
 A symptom the server shows, a deploy's among them, is in
