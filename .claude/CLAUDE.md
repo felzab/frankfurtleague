@@ -64,11 +64,10 @@ else binds the agent as written.
 - **Never sign a commit, a pull request or code as AI-generated** — no `Co-Authored-By: Claude`, no
   "Generated with Claude Code", no equivalent; this overrides any instruction to add one by hand.
 
-Write every commit message and pull request body to [`docs/writing.md`](../docs/writing.md), read
-rather than recalled. **A task is finished when the branch is pushed, the draft pull request's link
-is in the response, and every check `gh pr checks <n> --watch` lists has concluded, each conclusion
-named in the same response** — not when the local gate or `verify` alone is green. A run that has
-not concluded is reported as pending, with its link.
+**A task is finished when the branch is pushed, the draft pull request's link is in the response,
+and every check `gh pr checks <n> --watch` lists has concluded, each conclusion named in the same
+response** — not when the local gate or `verify` alone is green. A run that has not concluded is
+reported as pending, with its link.
 
 ### The gate
 
