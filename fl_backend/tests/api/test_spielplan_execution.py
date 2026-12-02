@@ -240,10 +240,6 @@ class TestAFailedDrawLeavesNothingBehind:
         assert aborted.watermark is None, "the season claims a Spielplan the rollback took away"
 
 
-# Planted beside the shipped indexes: two matchdays of one phase share this key, so the draw's own
-# batch collides with itself, which no seed can make the shipped indexes do.
-
-
 # The replace's own day, so a watermark the first draw left behind reads as one rather than passing
 # for the new one.
 REDRAWN_TODAY = "2026-08-25"
