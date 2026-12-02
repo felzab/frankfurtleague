@@ -117,8 +117,8 @@ export default defineConfig({
         header: SERVER_ONLY,
         zod: {
           version: 4,
-          // Untrusted input alone: a response is typed, never parsed.
-          generate: { param: true, query: true, header: false, body: true, response: false },
+          // What an action parses alone, a body and a path id: no action parses a query, and a response is typed, never parsed.
+          generate: { param: true, query: false, header: false, body: true, response: false },
         },
       },
     },

@@ -10,15 +10,6 @@ import * as zod from "zod";
  * be, and writes nothing where it would land.
  * @summary Start a change of the signed-in person's address
  */
-export const accountPostAddressChangeQueryDryRunDefault = false;
-
-export const AccountPostAddressChangeQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(accountPostAddressChangeQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
 export const accountPostAddressChangeBodyEmailMin = 1;
 export const accountPostAddressChangeBodyEmailMax = 254;
 
@@ -88,15 +79,6 @@ export const ActionLogGetActionLogBody = zod
  * writes nothing.
  * @summary Start an address change for a person who says they cannot sign in
  */
-export const addressChangePostAddressChangeAdminQueryDryRunDefault = false;
-
-export const AddressChangePostAddressChangeAdminQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(addressChangePostAddressChangeAdminQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
 export const addressChangePostAddressChangeAdminBodyAddressMin = 1;
 export const addressChangePostAddressChangeAdminBodyAddressMax = 254;
 
@@ -350,15 +332,6 @@ export const AufstellungenPutAufstellungBody = zod
  * `dry_run` is refused as the ban would be, and answers 204 and writes nothing where it would land.
  * @summary Ban an email address
  */
-export const banListPostBanListEntryQueryDryRunDefault = false;
-
-export const BanListPostBanListEntryQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(banListPostBanListEntryQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
 export const banListPostBanListEntryBodyBanReasonMin = 1;
 export const banListPostBanListEntryBodyBanReasonMax = 500;
 
@@ -384,16 +357,6 @@ export const banListDeleteBanListEntryPathBanListEntryIdRegExp = new RegExp("^[0
 
 export const BanListDeleteBanListEntryParams = zod.object({
   ban_list_entry_id: zod.string().regex(banListDeleteBanListEntryPathBanListEntryIdRegExp),
-});
-
-/**
- * The season's applications, newest first, holding nothing of a person, and what an acceptance would meet there.
- *
- * A long list is cut, but every application with a confirmed seat is served past the cut.
- * @summary One Saison's Bewerbungen for its list
- */
-export const BewerbungenGetBewerbungenAdminQueryParams = zod.object({
-  saison_id: zod.string(),
 });
 
 /**
@@ -863,15 +826,6 @@ export const BewerbungenPostKontaktSeatParams = zod.object({
   seat: zod.string(),
 });
 
-export const bewerbungenPostKontaktSeatQueryDryRunDefault = false;
-
-export const BewerbungenPostKontaktSeatQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(bewerbungenPostKontaktSeatQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
 export const bewerbungenPostKontaktSeatBodyEmailMin = 1;
 export const bewerbungenPostKontaktSeatBodyEmailMax = 254;
 
@@ -925,12 +879,6 @@ export const BewerbungenResendKontaktConfirmationParams = zod.object({
  * addition would be, and answers 204 and writes nothing where it would land.
  * @summary Add an administrator
  */
-export const grantsPostGrantQueryDryRunDefault = false;
-
-export const GrantsPostGrantQueryParams = zod.object({
-  dry_run: zod.boolean().default(grantsPostGrantQueryDryRunDefault).describe("Judge this write as it would be judged, and write nothing"),
-});
-
 export const grantsPostGrantBodyEmailMin = 1;
 export const grantsPostGrantBodyEmailMax = 254;
 
@@ -971,12 +919,6 @@ export const grantsPostHandoverPathGrantIdRegExp = new RegExp("^[0-9a-fA-F]{24}$
 
 export const GrantsPostHandoverParams = zod.object({
   grant_id: zod.string().regex(grantsPostHandoverPathGrantIdRegExp),
-});
-
-export const grantsPostHandoverQueryDryRunDefault = false;
-
-export const GrantsPostHandoverQueryParams = zod.object({
-  dry_run: zod.boolean().default(grantsPostHandoverQueryDryRunDefault).describe("Judge this write as it would be judged, and write nothing"),
 });
 
 /**
@@ -1075,12 +1017,6 @@ export const IdentityGetSubjectBody = zod
  * writes nothing and answers the same report.
  * @summary Enter a withdrawal of the consents an address holds, on that person's request by mail
  */
-export const identityPostWithdrawalQueryDryRunDefault = false;
-
-export const IdentityPostWithdrawalQueryParams = zod.object({
-  dry_run: zod.boolean().default(identityPostWithdrawalQueryDryRunDefault).describe("Report what this entry would end, and write nothing"),
-});
-
 export const identityPostWithdrawalBodyChoicesMin = 1;
 
 export const identityPostWithdrawalBodyEmailMax = 254;
@@ -1421,14 +1357,6 @@ export const SaisonsPostSaisonBody = zod.object({
 });
 
 /**
- * Every season's id, or every one of `status` where one is given, oldest first, for the caller to sweep one at a time.
- * @summary List the seasons an hourly pass visits
- */
-export const SaisonsGetSweepSaisonsQueryParams = zod.object({
-  status: zod.union([zod.enum(["past", "active", "future"]), zod.null()]).optional(),
-});
-
-/**
  * What the season editor shows in one read: its season, clubs, shapes and matchdays, its acts' states and its links.
  *
  * The season is served a `future` one included, and every flag and every refusal is judged as the write it stands for
@@ -1703,15 +1631,6 @@ export const SaisonsGetTeamParams = zod.object({
  * writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
-export const schiedsrichterPostSchiedsrichterQueryDryRunDefault = false;
-
-export const SchiedsrichterPostSchiedsrichterQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(schiedsrichterPostSchiedsrichterQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
 export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin = 0;
 
 export const schiedsrichterPostSchiedsrichterBodyKontaktEmailMin = 1;
@@ -1862,15 +1781,6 @@ export const schiedsrichterPatchSchiedsrichterPathSchiedsrichterIdRegExp = new R
 
 export const SchiedsrichterPatchSchiedsrichterParams = zod.object({
   schiedsrichter_id: zod.string().regex(schiedsrichterPatchSchiedsrichterPathSchiedsrichterIdRegExp),
-});
-
-export const schiedsrichterPatchSchiedsrichterQueryDryRunDefault = false;
-
-export const SchiedsrichterPatchSchiedsrichterQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(schiedsrichterPatchSchiedsrichterQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
 });
 
 export const schiedsrichterPatchSchiedsrichterBodyDefaultPaymentMin = 0;
@@ -2203,16 +2113,6 @@ export const SpielbestaetigungenEnterSpielbestaetigungBody = zod
   );
 
 /**
- * Every matchday and knockout round of one season, a planned one included, its matches in the admin shape, in play order.
- *
- * `current_spieltag_id` is the matchday to open on: the first holding a match still to be played, else the last.
- * @summary One Saison's Spiele by matchday, for the admin Spiele list
- */
-export const SpieleGetSpieleSpielplanQueryParams = zod.object({
-  saison_id: zod.string().describe("The season whose matchdays and knockout rounds the list shows"),
-});
-
-/**
  * The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
  *
  * Beside it come the venues and referees to book, the clubs a knockout fixture may field, and the fixture's report,
@@ -2238,21 +2138,6 @@ export const spielePatchSpielPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$")
 
 export const SpielePatchSpielParams = zod.object({
   spiel_id: zod.string().regex(spielePatchSpielPathSpielIdRegExp),
-});
-
-export const spielePatchSpielQueryAdoptsBerichtOneMin = 0;
-
-export const spielePatchSpielQueryDryRunDefault = false;
-
-export const SpielePatchSpielQueryParams = zod.object({
-  adopts_bericht: zod
-    .union([zod.int().min(spielePatchSpielQueryAdoptsBerichtOneMin), zod.null()])
-    .optional()
-    .describe("The `version` of the fixture's Spielbericht the editor was seeded from, to stamp it adopted"),
-  dry_run: zod
-    .boolean()
-    .default(spielePatchSpielQueryDryRunDefault)
-    .describe("Report what this payload would move and destroy, and write nothing"),
 });
 
 export const spielePatchSpielBodyDateOneRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
@@ -2415,16 +2300,6 @@ export const SpielePatchSpielBody = zod.object({
         ),
     )
     .optional(),
-});
-
-/**
- * Every squad row of the season, live and ausgetragen alike, each named and with its club.
- *
- * `nummer_double` marks a live row whose number another live row of its own squad wears, compared as stored.
- * @summary One Saison's squad rows for its list
- */
-export const SpielerGetSpielerAdminQueryParams = zod.object({
-  saison_id: zod.string(),
 });
 
 /**
@@ -2775,19 +2650,6 @@ export const SpieltagePatchSpieltagBody = zod.object({
   end: zod.string().regex(spieltagePatchSpieltagBodyEndRegExp),
   start: zod.string().regex(spieltagePatchSpieltagBodyStartRegExp),
   version: zod.int().min(spieltagePatchSpieltagBodyVersionMin),
-});
-
-/**
- * One season's clubs, a `future` season's included, each with its state, and what entering another offers.
- *
- * `state=retired` reads past the season's rows to every retired club, which is the way back to one, and `entry.closed`
- * is true where the season, not being `future`, takes no entry.
- * @summary One season's Teams list and what its create dialog offers
- */
-export const TeamsGetTeamsAdminQueryParams = zod.object({
-  saison_id: zod.string(),
-  gruppe: zod.union([zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]), zod.null()]).optional(),
-  state: zod.union([zod.enum(["active", "departed", "retired"]), zod.null()]).optional(),
 });
 
 /**
@@ -3181,12 +3043,6 @@ export const TeamsPutKontaktSeatParams = zod.object({
   team_id: zod.string().regex(teamsPutKontaktSeatPathTeamIdRegExp),
   saison_id: zod.string(),
   seat: zod.string(),
-});
-
-export const teamsPutKontaktSeatQueryDryRunDefault = false;
-
-export const TeamsPutKontaktSeatQueryParams = zod.object({
-  dry_run: zod.boolean().default(teamsPutKontaktSeatQueryDryRunDefault).describe("Judge this write as it would be judged, and write nothing"),
 });
 
 export const teamsPutKontaktSeatBodyEmailMin = 1;
