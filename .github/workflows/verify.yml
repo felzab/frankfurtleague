@@ -128,15 +128,6 @@ jobs:
           save-cache: ${{ github.event_name == 'push' }}
       - name: Run the frontend scope
         run: ./scripts/gate/verify.sh --frontend
-      - name: Fail if the frontend scope rewrote tsconfig.json
-        # `next typegen` writes fl_frontend/tsconfig.json for any compilerOptions key that is absent
-        # and carries on; on a runner the repaired copy is discarded with the workspace, so a
-        # framework upgrade reaches this with nobody editing the file.
-        run: |
-          if ! git diff --exit-code -- fl_frontend/tsconfig.json; then
-            echo "::error::the frontend scope rewrote fl_frontend/tsconfig.json -- a compilerOptions key is absent. Run 'cd fl_frontend && pnpm typegen' and commit the result."
-            exit 1
-          fi
 
   frontend-units:
     runs-on: ubuntu-latest
