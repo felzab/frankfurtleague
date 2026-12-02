@@ -16,17 +16,14 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.public_router import post_confirmation
 from app.api.bewerbungen.schemas import FLBewerbungEinwilligungDeclined
-from app.api.identity.services import build_erasure_seat_pipeline
-from app.api.kontakte.crud import erase_kontaktperson_in_session
 from app.api.teams.services import compose_kontakt_confirmation
 from app.core.collections import Collection
-from app.core.crud import aggregate_many_from_db
-from app.core.transactions import transaction_session
 from app.shared.schemas.literals import KONTAKT_SEATS
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.config import build_test_config, grants_for_the_suite
 from tests.database import a_clean_database
+from tests.erasure import erased
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -122,26 +119,9 @@ async def on_a_league(url: str, body: Write) -> Any:
 
 
 async def erase_the_trainer(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-    """The erasure's seat step, given the rows the person erasure reads for it."""
+    """The Trainer's own erasure, through the person route's function."""
 
-    identifier = "ida@example.com"
-
-    async def in_session(session: Any) -> Any:
-        rows = await aggregate_many_from_db(
-            collection=database[Collection.SAISON_TEAMS], pipeline=build_erasure_seat_pipeline(identifier), session=session
-        )
-        await erase_kontaktperson_in_session(
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            bewerbungen_collection=database[Collection.BEWERBUNGEN],
-            spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-            identifier=identifier,
-            saison_team_rows=rows,
-            bewerbung_rows=[],
-            session=session,
-        )
-
-    async with transaction_session(client) as session:
-        return await session.with_transaction(in_session)
+    return await erased(database, client, "ida@example.com", germany_now=NOW)
 
 
 async def contradict(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
