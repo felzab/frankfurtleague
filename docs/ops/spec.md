@@ -620,7 +620,8 @@ the backend's configuration and empties its banned list alone, whose bans guard 
 `scripts/pyrightconfig.json` pins no Python version, since the gate hands pyright the virtualenv's
 interpreter to read it from (`--pythonpath`), where pyright alone would take the first `python` on
 `PATH`. **A checker resolves `scripts/lib/` for itself**, each entry point inserting it at its own
-top, and `pyrightconfig.json`'s `extraPaths` is the second listing of that fact.
+top; `pyrightconfig.json`'s `extraPaths` lists that fact again for the type checker, and
+`scripts/pytest.ini`'s `pythonpath` for the tests, which import a checker as the gate runs it.
 
 **The ops scope exists because the compose files and the nginx configuration have no compiler.** A
 parse sees no response, so `scripts/checks/edge_test.sh` starts the checkout's own edges as
