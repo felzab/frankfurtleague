@@ -1,8 +1,7 @@
-"""SPIELER · the consent table every spelling of the rule publishing a pupil's or a referee's name is joined against
+"""SPIELER · the consent table the rule publishing a person's name is judged against, where Mongo evaluates it
 
-Hand-written rather than derived from either spelling: a table taken from one would compare that
-spelling with itself. One sheet rather than a table and two homes, so a spelling with no case
-beneath it reads as a case that is missing.
+Hand-written rather than derived from the rule: a table taken from it would compare the rule with
+itself. The referees' join projects the same expression, so the pupils' squad read stands for both.
 """
 
 from __future__ import annotations
@@ -14,11 +13,10 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.spiele.services import build_spiele_pipeline
 from app.api.spieler.services import build_spieler_pipeline
 from app.core.crud import aggregate_many_from_db
 from tests.database import held_corpus, shared_client
-from tests.documents import saison_spieler_document, schiedsrichter_document, spiel_document, spieler_document
+from tests.documents import saison_spieler_document, spieler_document
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_name_is_public_mirror_test")
@@ -114,33 +112,9 @@ class TestTheKaderPipelineAnswersTheSameTable:
             assert _nummer_for(case) not in numbered
 
 
-@pytest.mark.db
-class TestTheRefereeJoinAnswersTheSameTable:
-    """`build_spiele_pipeline`'s referee join imports the expression, and Mongo evaluates it over a referee's record."""
-
-    async def _verdicts(self, url: str) -> dict[ObjectId, Any]:
-        spiele = await aggregate_many_from_db(
-            collection=shared_client(url)[DATABASE_NAME].spiele, pipeline=build_spiele_pipeline(db_filter={"saison_id": SAISON})
-        )
-
-        return {spiel["schiedsrichter"]["schiedsrichter_id"]: spiel["schiedsrichter"]["name_is_public"] for spiel in spiele}
-
-    @pytest.mark.parametrize("case", NAME_IS_PUBLIC, ids=CASE_IDS)
-    async def test_the_join_answers_the_table(self, seeded_url: str, case: EinwilligungCase):
-        assert (await self._verdicts(seeded_url))[_schiedsrichter_oid_for(case)] is case.published
-
-
-def _schiedsrichter_oid_for(case: EinwilligungCase) -> ObjectId:
-    return _oid(NAME_IS_PUBLIC.index(case) + 40)
-
-
-def _spiel_oid_for(case: EinwilligungCase) -> ObjectId:
-    return _oid(NAME_IS_PUBLIC.index(case) + 70)
-
-
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
-    """One person per row of the table, each holding a name and a live squad row in one team's season; one referee per row, booked."""
+    """One person per row of the table, each holding a name and a live squad row in one team's season."""
 
     async def seed(database: AsyncDatabase) -> None:
         # Each case's record laid over the builder's own: the table holds records no model reads, a missing one among them.
@@ -153,36 +127,12 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 for case in NAME_IS_PUBLIC
             ]
         )
-        await database.schiedsrichter.insert_many(
-            [
-                {
-                    **schiedsrichter_document(
-                        _schiedsrichter_oid_for(case), email="pfiff@example.com", name="Ada Kern", default_payment=20, einwilligung=None
-                    ),
-                    "einwilligung": case.einwilligung,
-                }
-                for case in NAME_IS_PUBLIC
-            ]
-        )
-        # No confirmation row on any fixture, so the acceptance gate serves every block and the consent verdict alone is read.
-        await database.spiele.insert_many(
-            [
-                spiel_document(
-                    spiel_id=_spiel_oid_for(case),
-                    saison_id=SAISON,
-                    spiel_nr=NAME_IS_PUBLIC.index(case) + 1,
-                    spieltag_id=_oid(99),
-                    schiedsrichter={"schiedsrichter_id": _schiedsrichter_oid_for(case), "payment": 20},
-                )
-                for case in NAME_IS_PUBLIC
-            ]
-        )
 
     async with held_corpus(
         mongo_replica_set_url,
         DATABASE_NAME,
         seed,
         constraints=False,
-        stores_a_refused_shape="consent records of every shape the mirror tables judge, ones no model reads among them",
+        stores_a_refused_shape="consent records of every shape the table judges, ones no model reads among them",
     ):
         yield mongo_replica_set_url

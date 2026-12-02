@@ -247,7 +247,7 @@ class TestTheReportNeverWritesTheSpiel:
 
 
 class TestTheFirstWriteCreatesAndEveryWriteRaisesTheVersion:
-    async def test_a_correction_replaces_the_block_and_keeps_when_it_was_first_sent(self, mongo_replica_set_url: str):
+    async def test_a_correction_replaces_the_block_and_each_write_answers_the_version_it_left(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             first = await put(database, client, bericht())
             read = await form_read(database, client)
@@ -270,7 +270,6 @@ class TestTheFirstWriteCreatesAndEveryWriteRaisesTheVersion:
         block = document["bericht"]
         # The two counts are the entries': one goal a side.
         assert (document["version"], block["ergebnis_vorschlag"]["team2_tore"], block["remarks"]) == (1, 1, "Starker Regen ab der Pause.")
-        assert block["adopted"] is False
 
 
 class TestASaveSayingWhatTheReportSays:

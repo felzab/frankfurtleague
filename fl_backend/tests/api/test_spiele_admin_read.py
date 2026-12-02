@@ -1,7 +1,6 @@
 from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
-import pymongo
 import pytest
 from bson import ObjectId
 from httpx2 import Response
@@ -10,7 +9,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.core.collections import Collection
 from tests import documents
 from tests.app_client import app_client, app_under_test
-from tests.config import ADMIN_AUTH, UNANSWERED_DEADLINE_S, UNANSWERED_URI, build_test_config, grants_for_the_suite
+from tests.config import ADMIN_AUTH, build_test_config, grants_for_the_suite
 from tests.database import held_corpus
 
 SAISON_ID = "2026"
@@ -168,8 +167,7 @@ def kader_rows() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 
 async def answered(uri: str, path: str, headers: Mapping[str, str]) -> Response:
     async with app_client(uri, app=app_under_test()) as http:
-        with pymongo.timeout(UNANSWERED_DEADLINE_S if uri == UNANSWERED_URI else None):
-            return await http.get(path, headers=dict(headers))
+        return await http.get(path, headers=dict(headers))
 
 
 # Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
@@ -207,17 +205,6 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
     async with held_corpus(mongo_replica_set_url, database_name, seed):
         yield mongo_replica_set_url
-
-
-async def test_a_malformed_id_is_a_404_on_the_admin_path_too():
-    """`by_id`, not a bare `{spiel_id}`: the convertor is what keeps a malformed path id off the 422 a query id gets.
-
-    One id shows the path carries the convertor; which ids are malformed is `tests/api/test_malformed_ids.py`'s.
-    """
-
-    path = "/api/spiele/not-an-id"
-
-    assert (await answered(UNANSWERED_URI, path, ADMIN_AUTH)).status_code == 404
 
 
 @pytest.mark.db

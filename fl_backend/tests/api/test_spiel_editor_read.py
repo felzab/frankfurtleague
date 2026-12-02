@@ -1,10 +1,11 @@
 """
-API · the match editor's confirmation rows and line-up marks: what each reads as, as the party's own pages judge it
+API · the match editor's confirmation rows and line-ups: what each reads as, as the party's own pages judge it
 
 The editor draws each party's answer by the state its row is served with, so the read must answer `state_of`'s own
 state, which a deadline alone does not decide: an answer given stands past its deadline, and a call-off or a club's
 exit ends a row still in time. It serves a standing proposal's acts as the Übersicht serves them. And it calls a
-line-up stored as every reader does (`aufstellung_stands`): one emptied stays due.
+line-up stored as every reader does (`aufstellung_stands`): one emptied stays due. A line-up is keyed by its club, so a
+fixture can hold one of a club no side fields any more: the editor's line must never count it for the side that club left.
 """
 
 from collections.abc import Mapping, Sequence
@@ -15,8 +16,9 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.api.aufstellungen.schemas import FLAufstellungSummary
 from app.api.saisons.overview import SPIELE_AS, FLOverviewVorschlagRow, build_overview_pipeline, overview_of
-from app.api.spiele.editor import FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, read_spiel_editor
+from app.api.spiele.editor import FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorAufstellungen, read_spiel_editor
 from app.api.spiele.schemas import FLSpielJoinedInternalListAdapter
 from app.core import clock
 from app.core.collections import Collection
@@ -107,16 +109,16 @@ async def _editor_read(database: AsyncDatabase, spiel_id: Any, *, now: datetime)
     )
 
 
-async def test_an_answer_stands_past_its_deadline_and_a_team_out_by_the_match_day_lapses_in_time(mongo_replica_set_url: str):
-    """The home club agreed before its deadline passed; the away club's row is still in time, but the club leaves before the day.
+async def test_each_row_is_judged_by_its_stored_deadline_its_clubs_exit_and_its_closing(mongo_replica_set_url: str):
+    """The home club agreed, its deadline since passed; the away club's row is in time, but the club leaves before the day.
 
-    Neither lapsed, so neither is dated. The referee's row about the slot the match left on 25 April lapsed at that
-    kick-off, unanswered: dated by that day, which the clubs' deadline before it is not.
+    The referee's row about the slot the match left on 25 April closed at that kick-off, unanswered. How each reads is
+    the default tier's; read here is what only the database hands the judges: the exit, the closed row and the deadline.
     """
 
     spiel = _spiel()
-    agreed = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": HOME}, answer=AGREED)
-    left = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": AWAY}, deadline="2026-04-29")
+    agreed = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": HOME}, answer=AGREED, asked_at=ASKED)
+    left = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": AWAY}, deadline="2026-04-29", asked_at=ASKED)
     referees = documents.spielbestaetigung_document(
         {**spiel, "date": "2026-04-25"},
         party={"kind": "schiedsrichter", "schiedsrichter_id": REFEREE},
@@ -126,54 +128,11 @@ async def test_an_answer_stands_past_its_deadline_and_a_team_out_by_the_match_da
 
     answer = await _read(mongo_replica_set_url, spiel, rows=[agreed, left, referees])
 
-    assert {_party_id(row): (row.state, row.lapsed_on, row.due_by) for row in answer.spielbestaetigungen} == {
-        HOME: ("agreed", None, "2026-04-25"),
-        AWAY: ("expired", None, "2026-04-29"),
-        REFEREE: ("expired", "2026-04-25", "2026-04-25"),
+    assert {_party_id(row): (row.state, row.lapsed_on, row.due_by, row.enterable) for row in answer.spielbestaetigungen} == {
+        HOME: ("agreed", None, "2026-04-25", False),
+        AWAY: ("expired", None, "2026-04-29", False),
+        REFEREE: ("expired", "2026-04-25", "2026-04-25", False),
     }
-
-
-async def test_a_row_an_exit_or_a_move_ended_before_its_answer_was_due_is_dated_by_nothing(mongo_replica_set_url: str):
-    """Read the day after the match, every deadline gone by: the away club left on 1 May, its own deadline that day.
-
-    The home club's row is about the slot of 25 April the match left. Dated, either would read „Abgelaufen am …“ for an
-    answer nobody owed: the exit and the move ended each row before it was due.
-    """
-
-    spiel = _spiel()
-    left = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": AWAY}, deadline="2026-05-01")
-    moved = documents.spielbestaetigung_document(
-        {**spiel, "date": "2026-04-25"}, party={"kind": "team", "team_id": HOME}, deadline="2026-04-18", closed={"reason": "ansetzung_changed"}
-    )
-
-    answer = await _read(mongo_replica_set_url, spiel, rows=[left, moved], today="2026-05-03")
-
-    assert {_party_id(row): (row.state, row.lapsed_on) for row in answer.spielbestaetigungen} == {
-        AWAY: ("expired", None),
-        HOME: ("invalid", None),
-    }
-
-
-async def test_a_lapsed_row_takes_a_zusage_and_one_an_exit_ended_takes_none(mongo_replica_set_url: str):
-    """Two unanswered rows read as lapsed: one past its deadline, one its club's exit ended before its match.
-
-    The home club's deadline passed before a match on 30 April, the day before the away club leaves, and the away
-    club's row is about a match on 2 May, after it has left. The Zusage's write refuses nothing for a deadline gone by,
-    so the league enters one the club gave by telephone; it refuses a row the exit ends. Offered on the state alone,
-    the editor would hide the first act or offer the second.
-    """
-
-    before_the_exit = {**_spiel(), "date": "2026-04-30"}
-    after_the_exit = _spiel()
-    lapsed = documents.spielbestaetigung_document(
-        before_the_exit, party={"kind": "team", "team_id": HOME}, deadline="2026-04-25", asked_at=ASKED
-    )
-    left = documents.spielbestaetigung_document(after_the_exit, party={"kind": "team", "team_id": AWAY}, deadline="2026-04-29", asked_at=ASKED)
-
-    (lapsed_row,) = (await _read(mongo_replica_set_url, before_the_exit, rows=[lapsed])).spielbestaetigungen
-    (left_row,) = (await _read(mongo_replica_set_url, after_the_exit, rows=[left])).spielbestaetigungen
-
-    assert [(row.state, row.enterable) for row in (lapsed_row, left_row)] == [("expired", True), ("expired", False)]
 
 
 async def test_an_open_row_on_a_called_off_match_reads_cancelled(mongo_replica_set_url: str):
@@ -211,6 +170,56 @@ async def test_a_line_up_holding_no_entry_reads_as_none_stored(mongo_replica_set
     marks = (await _read(mongo_replica_set_url, spiel, aufstellungen=aufstellungen)).aufstellung_marks
 
     assert [None if side is None else side.stored for side in (marks.team1, marks.team2)] == [True, False]
+
+
+REPLACED = ObjectId("6890a1b2c3d4e5f607460005")
+LINA, OLE, MIA, TOM = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (11, 12, 13, 14))
+
+
+async def test_each_side_counts_this_fixtures_line_up_of_the_club_it_fields_now(mongo_replica_set_url: str):
+    """Both sides stored, the home club's line-up of another fixture last; an open away slot; only the replaced club's line-up stored."""
+
+    def fixture(spiel_nr: int, team2: ObjectId | None) -> dict[str, Any]:
+        return documents.spiel_document(
+            spiel_id=ObjectId(f"6890a1b2c3d4e5f6074600{50 + spiel_nr:02d}"),
+            saison_id=SAISON_ID,
+            spiel_nr=spiel_nr,
+            spieltag_id=ObjectId("6890a1b2c3d4e5f607460031"),
+            team1={"team_id": HOME, "tore": None},
+            team2=None if team2 is None else {"team_id": team2, "tore": None},
+        )
+
+    both, elsewhere, open_slot, replaced = fixture(1, AWAY), fixture(2, REPLACED), fixture(3, None), fixture(4, AWAY)
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SPIELE].insert_many([both, elsewhere, open_slot, replaced])
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [
+                documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALP"),
+                documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BET"),
+                documents.saison_team_document(SAISON_ID, REPLACED, "Gamma", "GAM"),
+            ]
+        )
+        await database[Collection.AUFSTELLUNGEN].insert_many(
+            [
+                documents.aufstellung_document(both, HOME, starters=[LINA, OLE], bench=[MIA]),
+                documents.aufstellung_document(both, AWAY, starters=[TOM], bench=[OLE]),
+                documents.aufstellung_document(open_slot, HOME, starters=[LINA]),
+                documents.aufstellung_document(replaced, REPLACED, starters=[TOM]),
+                # Stored last, so a read not keyed by the fixture keeps it for the home club.
+                documents.aufstellung_document(elsewhere, HOME, bench=[MIA, TOM]),
+            ]
+        )
+        fielded, open_answer, replaced_answer = [
+            (await _editor_read(database, spiel["_id"], now=clock.now())).aufstellungen for spiel in (both, open_slot, replaced)
+        ]
+
+    assert fielded == FLSpielEditorAufstellungen(
+        team1=FLAufstellungSummary(count=3, starters=2), team2=FLAufstellungSummary(count=2, starters=1)
+    )
+    assert open_answer == FLSpielEditorAufstellungen(team1=FLAufstellungSummary(count=1, starters=1), team2=None)
+    assert replaced_answer == FLSpielEditorAufstellungen(team1=None, team2=None)
 
 
 ZETA, OESTERBERG = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (3, 4))

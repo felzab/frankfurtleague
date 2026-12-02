@@ -378,6 +378,8 @@ class TestTheBookingRefusalIsReachedThroughTheRoute:
 
 # An hour after the group fixtures' kick-off, at 18:00 in Berlin on their day.
 AFTER_THE_GROUP_KICK_OFF = datetime(2026, 3, 15, 19, tzinfo=clock.GERMANY)
+# The day before, while they are still to come.
+BEFORE_THE_GROUP_DAY = datetime(2026, 3, 14, 12, tzinfo=clock.GERMANY)
 
 
 class TestARefereeAndLineUpEntriesNamingNobody:
@@ -452,6 +454,23 @@ class TestARefereeAndLineUpEntriesNamingNobody:
 
         held, filling = an_unbooked_spieltag()
         assert await on_a_seeded_season(mongo_replica_set_url, body, spiele=[held, filling]) == ("20:00:00", [named])
+
+    async def test_the_referees_erasure_inside_a_save_newly_booking_them_refuses_the_booking(self, mongo_replica_set_url: str):
+        """The erasure reads no booking the save has yet to commit, so only the save's write to the referee's row makes the two conflict."""
+
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            spiel_data = await payload_for(database, GRUPPE_FILLING, schiedsrichter=assignment(SCHIEDSRICHTER))
+
+            async def erase() -> None:
+                await erased(database, client, f"schiedsrichter.{SCHIEDSRICHTER}@example.com", germany_now=BEFORE_THE_GROUP_DAY)
+
+            # After the save's judgement read the referee's row, before its first write.
+            interleaved = InterleavedCollection(database[Collection.SPIELE], erase, before="find_one_and_update")
+            outcome = await outcome_of(call_patch(database, client, GRUPPE_FILLING, spiel_data, now=BEFORE_THE_GROUP_DAY, spiele=interleaved))
+
+            return outcome, (await spiele_now(database))[GRUPPE_FILLING_NR]["schiedsrichter"]
+
+        assert await on_a_seeded_season(mongo_replica_set_url, body, spiele=an_unbooked_spieltag()) == (Code.BOOKING_UNKNOWN_RESOURCE, None)
 
 
 class TestTheStateRefusalIsReachedThroughTheRoute:
