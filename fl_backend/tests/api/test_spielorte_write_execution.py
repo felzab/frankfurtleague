@@ -11,11 +11,10 @@ from app.core.collections import Collection
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, grants_for_the_suite
 from tests.database import a_clean_database
+from tests.documents import ADDRESS, spielort_document
 from tests.session_headers import StampedHeaders
 from tests.worker import worker_database
 
-# Module level, as `tests/api/test_bewerbung_triage_execution.py` marks its suite: every case below
-# reaches a real mongod.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_spielorte_write_test")
@@ -32,33 +31,10 @@ RETIRED_NAME = "Sportplatz Süd"
 
 RETIRED_SINCE = "2026-03-01"
 
-ADDRESS = {
-    "street": "Hanauer Landstraße",
-    "house_number": "12a",
-    "postcode": "60314",
-    "district": "Ostend",
-    "city": "Frankfurt am Main",
-}
-
 # `ADDRESS` as a `maps_query` spells it.
 ADDRESS_LINE = "Hanauer Landstraße 12a, 60314 Ostend Frankfurt am Main"
 
 NEW_NAME = "Halle Nord"
-
-
-def venue_document() -> dict[str, Any]:
-    """Every key `FLSpielort` requires, so the seed is a shape the venue reads serve."""
-
-    return {
-        "_id": RETIRED_OID,
-        "name": RETIRED_NAME,
-        "address": dict(ADDRESS),
-        "maps_query": f"{RETIRED_NAME}, Hanauer Landstraße 12a, 60314 Ostend Frankfurt am Main, Deutschland",
-        "default_mietpreis": 80,
-        "inactive_since": RETIRED_SINCE,
-        # As the create stamps it.
-        "version": 0,
-    }
 
 
 async def retire(url: str) -> Response:
@@ -76,7 +52,11 @@ async def on_a_league[T](url: str, body: Callable[[AsyncDatabase], Awaitable[T]]
 
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
-        await database[Collection.SPIELORTE].insert_one(venue_document())
+        await database[Collection.SPIELORTE].insert_one(
+            spielort_document(
+                RETIRED_OID, RETIRED_NAME, maps_query=f"{RETIRED_NAME}, {ADDRESS_LINE}, Deutschland", inactive_since=RETIRED_SINCE
+            )
+        )
 
         return await body(database)
 
