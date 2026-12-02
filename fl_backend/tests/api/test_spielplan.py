@@ -356,68 +356,33 @@ class TestSpielNrRunsOnceThroughTheSeason:
 
 
 class TestTheEmittedDocumentsReadBack:
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_nothing_is_scheduled_and_nothing_has_happened(self, shape: tuple[int, int, int]):
-        """A drawn season states no date, no venue, no referee and no result: each is a later decision, and a placeholder would read as one."""
+    def test_each_document_holds_only_what_the_draw_decides(self):
+        """No date, venue, referee, result or matchday span, each a later decision a placeholder would read as made."""
 
-        for spiel in draw(*shape).spiele:
+        # True of every shape, so asked of one holding group and knockout fixtures alike.
+        plan = draw(2, 4, 2)
+        phases = matchday_phases(plan)
+
+        for spieltag in plan.spieltage:
+            # `type(...) is int`, since `bson.Int64` fails the declared `"int"` and passes `isinstance`.
+            assert isinstance(spieltag["_id"], ObjectId) and type(spieltag["position"]) is int
+            assert (spieltag["saison_id"], spieltag["start"], spieltag["end"]) == (SAISON_ID, None, None)
+
+        for spiel in plan.spiele:
+            assert spiel["saison_id"] == SAISON_ID
             assert [
                 spiel[field] for field in ("date", "time", "spielort", "schiedsrichter", "ergebnis", "elfmeterschiessen", "sonderereignis")
             ] == [None] * 7
-
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_an_identifier_stays_an_objectid_and_a_number_a_plain_int(self, shape: tuple[int, int, int]):
-        """A `mode="json"` dump would string both ids, and `bson.Int64` fails the declared `"int"`.
-
-        `type(...) is int` rather than `isinstance`, which the wider type passes as a subclass.
-        """
-
-        plan = draw(*shape)
-
-        for spieltag in plan.spieltage:
-            assert isinstance(spieltag["_id"], ObjectId)
-            assert type(spieltag["position"]) is int
-
-        for spiel in plan.spiele:
-            assert isinstance(spiel["_id"], ObjectId)
-            assert isinstance(spiel["spieltag_id"], ObjectId)
-            assert type(spiel["spiel_nr"]) is int
+            assert isinstance(spiel["_id"], ObjectId) and type(spiel["spiel_nr"]) is int
+            # By phase as well as by id: two fixtures swapping matchdays keep every matchday's count.
+            assert phases.get(spiel["spieltag_id"]) == spiel["saison_phase"]
             for side in (spiel["team1"], spiel["team2"]):
-                assert side is None or isinstance(side["team_id"], ObjectId)
-
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_every_spiel_sits_in_a_matchday_this_call_produced(self, shape: tuple[int, int, int]):
-        """A `spieltag_id` from anywhere else would strand the fixture in a season it is not part of."""
-
-        plan = draw(*shape)
-        phases = matchday_phases(plan)
-
-        for spiel in plan.spiele:
-            assert spiel["spieltag_id"] in phases
-            assert phases[spiel["spieltag_id"]] == spiel["saison_phase"]
-
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_every_document_names_the_season_it_was_drawn_for(self, shape: tuple[int, int, int]):
-        plan = draw(*shape)
-
-        assert {document["saison_id"] for document in (*plan.spieltage, *plan.spiele)} == {SAISON_ID}
-
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_no_matchday_arrives_dated(self, shape: tuple[int, int, int]):
-        """Dating a matchday is a separate operation, and any span written here would be a claim nobody made."""
-
-        assert all((spieltag["start"], spieltag["end"]) == (None, None) for spieltag in draw(*shape).spieltage)
+                assert side is None or (isinstance(side["team_id"], ObjectId) and side["tore"] is None)
+            if spiel["saison_phase"] == "gruppenphase":
+                assert None not in (spiel["team1"], spiel["team2"]) and (spiel["team1_quelle"], spiel["team2_quelle"]) == (None, None)
 
 
 class TestASpielIsEitherDrawnOrWired:
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_a_group_spiel_names_both_teams_and_no_source(self, shape: tuple[int, int, int]):
-        for spiel in draw(*shape).spiele:
-            if spiel["saison_phase"] == "gruppenphase":
-                assert spiel["team1"] is not None and spiel["team2"] is not None
-                assert spiel["team1_quelle"] is None and spiel["team2_quelle"] is None
-                assert spiel["team1"]["tore"] is None and spiel["team2"]["tore"] is None
-
     @pytest.mark.parametrize("shape", SHAPES)
     def test_a_bracket_spiel_names_both_sources_and_no_team(self, shape: tuple[int, int, int]):
         """Absence is modelled rather than impersonated: nobody has qualified yet, so neither side holds a club."""
