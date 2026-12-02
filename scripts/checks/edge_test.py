@@ -19,7 +19,7 @@ import subprocess
 import tempfile
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
-from typing import Any, Final
+from typing import Any, Final, NoReturn
 
 import httpx2
 import pytest
@@ -98,6 +98,11 @@ STUB: Final = "\n".join(
 ).encode()
 
 
+def unjudged(reason: str) -> NoReturn:
+    """Ends a run that judged nothing on the gate's refusal, 2, where pytest's 1 for an error would read as a finding."""
+    pytest.exit(reason, returncode=2)
+
+
 @pytest.fixture(scope="module")
 def nginx_service() -> dict[str, Any]:
     """nginx as the local stack's model starts it, rendered from a copy of the compose files, so no `.env` beside them reaches it."""
@@ -110,8 +115,12 @@ def nginx_service() -> dict[str, Any]:
             ("docker", "compose", "-f", "docker-compose.yml", "-f", "docker-compose.local.yml", "config", "--format", "json"),
             cwd=staged,
             env=os.environ | {"TAG": "gate"},
-            stdout=subprocess.PIPE,
-            check=True,
+            capture_output=True,
+            check=False,
+        )
+    if rendered.returncode != 0:
+        unjudged(
+            f"compose could not render the local stack's model, so the edge's image is unknown: {rendered.stderr.decode(errors='replace')}"
         )
     return json.loads(rendered.stdout)["services"]["nginx"]
 
@@ -199,9 +208,15 @@ def prod(prod_edge: DockerContainer) -> Iterator[httpx2.Client]:
         yield opened
 
 
-def logged(container: DockerContainer, pattern: str) -> tuple[str, str]:
-    """The container's stdout and stderr once either holds `pattern`: Docker carries a line after the answer has left."""
-    LogMessageWaitStrategy(pattern).with_poll_interval(0.1).with_startup_timeout(10).wait_until_ready(container)
+def logged(container: DockerContainer, pattern: str, missing: str) -> tuple[str, str]:
+    """The container's stdout and stderr once either holds `pattern`: Docker carries a line after the answer has left.
+
+    A line that never comes leaves the case reading it nothing to judge, so the run ends on `missing`.
+    """
+    try:
+        LogMessageWaitStrategy(pattern).with_poll_interval(0.1).with_startup_timeout(10).wait_until_ready(container)
+    except TimeoutError:
+        unjudged(missing)
     stdout, stderr = container.get_logs()
     return stdout.decode(), stderr.decode()
 
@@ -210,7 +225,11 @@ def logged(container: DockerContainer, pattern: str) -> tuple[str, str]:
 def mailed_link(local: httpx2.Client, local_edge: DockerContainer) -> str:
     """The access line of a mailed link's request, its token in the query as every link this site mints carries it."""
     local.get(f"/confirm/kontakt?token={TOK}", headers={"User-Agent": "fl-mailed-link"})
-    stdout, _ = logged(local_edge, re.escape('"user_agent":"fl-mailed-link"'))
+    stdout, _ = logged(
+        local_edge,
+        re.escape('"user_agent":"fl-mailed-link"'),
+        "the edge logged no line for the mailed link's request, so no access line was judged.",
+    )
     return next(line for line in stdout.splitlines() if '"user_agent":"fl-mailed-link"' in line)
 
 
@@ -446,7 +465,16 @@ FAILING: Final = {
 def failing_frontend(local: httpx2.Client, local_edge: DockerContainer) -> tuple[dict[str, httpx2.Response], str]:
     """Each request's answer, and the local edge's stderr once the control's error line is in it."""
     answers = {label: local.request(method, path, headers=sent, content=body) for label, (method, path, sent, body) in FAILING.items()}
-    _, stderr = logged(local_edge, re.escape(REFERRED["Referer"]))
+    # A request a zone refused, or one the stub answered, never met the failure, and the error log's silence about it
+    # would pass.
+    unmet = [f"{label} answered {answer.status_code}" for label, answer in answers.items() if answer.status_code in (200, 429)]
+    if unmet:
+        unjudged(f"{'; '.join(unmet)}, where the failing frontend's answer was wanted, so whether an error line holds a token was not judged.")
+    _, stderr = logged(
+        local_edge,
+        re.escape(REFERRED["Referer"]),
+        "the failing frontend's static file wrote no error line holding its Referer, so no error line was judged.",
+    )
     return answers, stderr
 
 
