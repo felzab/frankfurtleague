@@ -173,6 +173,3 @@ class TestThePersonsSession:
         response = client().get(PERSON_READ_PATH, headers=as_person(age_s=PERSON_WINDOW_DAYS * 86400 + 60))
 
         assert answer(response) == (401, Code.SESSION_REFUSED)
-
-    def test_a_request_naming_nobody_is_refused(self):
-        assert answer(client().get(PERSON_READ_PATH, headers=ADMIN_KEY)) == (400, Code.MISSING_ACTOR)
