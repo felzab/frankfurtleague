@@ -54,6 +54,8 @@ from tests.session_headers import StampedHeaders
 from tests.stored import the_row
 from tests.worker import worker_database
 
+pytestmark = pytest.mark.db
+
 DATABASE_NAME = worker_database("fl_bewerbung_triage_test")
 
 
@@ -268,7 +270,6 @@ async def through_the_app(
         return await http.post(path, json=dict(payload), headers=headers)
 
 
-@pytest.mark.db
 class TestAnAcceptanceEntersTheSchool:
     """The three writes, against a real mongod: a club where the school is new, the junction row, and the application."""
 
@@ -336,7 +337,6 @@ class TestAnAcceptanceEntersTheSchool:
         assert (row["trikot_farbe"], stored["trikot"]["wunschfarbe"]) == ("gruen", "rot"), "the wish stood in for the assigned colour"
 
 
-@pytest.mark.db
 class TestTheSeasonsOwnEntryRulesReachTheAcceptance:
     """`find_entry_refusal` is REUSED rather than restated, so these prove the reuse arrives.
 
@@ -432,7 +432,6 @@ def confirmed_kontakte(*, open_seat: str | None) -> dict[str, Any]:
     return block
 
 
-@pytest.mark.db
 class TestASeasonsColourIsOneTeams:
     """Two teams in one kit colour is a fixture nobody can tell apart, and the row's write is what would store it."""
 
@@ -456,7 +455,6 @@ class TestASeasonsColourIsOneTeams:
         assert await on_a_league(mongo_replica_set_url, body) == (Code.TRIKOT_FARBE_TAKEN, (("trikot_farbe",),), 1, 2)
 
 
-@pytest.mark.db
 class TestAcceptanceWaitsForEverySeat:
     """`bewerbung_kontakte_unconfirmed` reaching the acceptance, inside its transaction."""
 
@@ -523,7 +521,6 @@ async def seed_the_unusable_school(database: AsyncDatabase) -> Mapping[str, Any]
     return await stored_bewerbung(database, UNUSABLE_BEWERBUNG)
 
 
-@pytest.mark.db
 class TestASchoolNoTeamCanBeCreatedFrom:
     """`bewerbung_schule_unusable` reaching the acceptance, which is the last point that can still answer 409.
 
@@ -550,7 +547,6 @@ class TestASchoolNoTeamCanBeCreatedFrom:
         assert (teams, rows, status) == (SEEDED_TEAMS, [], "submitted")
 
 
-@pytest.mark.db
 class TestAPartialAcceptanceCommitsNothing:
     """One transaction over three writes: a club created without its junction row is a school in no season that nothing reports."""
 
@@ -589,7 +585,6 @@ class TestAPartialAcceptanceCommitsNothing:
         assert (stored["status"], stored["team_id"], stored["decision"]) == ("submitted", None, None)
 
 
-@pytest.mark.db
 class TestADuplicateShorthandIsAConflictAndNotHalfATeam:
     """A code another club holds is refused on its box before the club is written: a 409, and no half-written season.
 
@@ -621,7 +616,6 @@ class TestADuplicateShorthandIsAConflictAndNotHalfATeam:
         assert (teams, rows, status) == (SEEDED_TEAMS, [], "submitted")
 
 
-@pytest.mark.db
 class TestTheCodeAnAcceptanceIsSent:
     """Refused on the box before anything is written: the wrong side of the rule creates no club under a code nobody chose."""
 
@@ -647,7 +641,6 @@ class TestTheCodeAnAcceptanceIsSent:
         assert await on_a_league(mongo_replica_set_url, body) == (Code.PAYLOAD_REFUSED, (("shorthand",),), [], "submitted")
 
 
-@pytest.mark.db
 class TestWhatTheDecisionRecords:
     """A decision stores its day, and the `action_log` row's `by` is the request's bound actor.
 
@@ -704,7 +697,6 @@ def submission_bytes(stored: Mapping[str, Any]) -> bytes:
     return encode({key: value for key, value in stored.items() if key not in DECIDED_FIELDS})
 
 
-@pytest.mark.db
 class TestADeclineTouchesNothingElse:
     """What the school wrote stays the record the decision was taken against."""
 
@@ -724,7 +716,6 @@ class TestADeclineTouchesNothingElse:
         assert (after["team_id"], rows) == (EXISTING_OID, []), "the decline wrote a season row or moved the club"
 
 
-@pytest.mark.db
 class TestWhoADeclineMails:
     async def test_a_seat_never_mailed_hears_nothing(self, mongo_replica_set_url: str):
         """That person has heard of no application, and an administrator declining down a flood would mail them once a row."""
@@ -772,7 +763,6 @@ DECISION_PAIRS = [
 ]
 
 
-@pytest.mark.db
 class TestADecisionIsNotTakenTwice:
     """`bewerbung_already_decided` against a real mongod: a refusal that exists is not a refusal that is reached."""
 
@@ -803,7 +793,6 @@ class TestADecisionIsNotTakenTwice:
 OTHER_DECISION_REASON = "Die Anmeldefrist für diese Saison ist verstrichen."
 
 
-@pytest.mark.db
 class TestTwoDeclinesAtOnce:
     """The loser of the race mails the applicants nothing, and the winner's `reason` and name stand.
 
@@ -875,7 +864,6 @@ class _ReadSpy(monitoring.CommandListener):
         """Required by the listener interface; a failed read is still one this spy has seen started."""
 
 
-@pytest.mark.db
 class TestTheAcceptanceJudgesWhatItReadsInsideTheTransaction:
     """That the session reaches the SERVER, which is what the callback's docstring claims.
 
@@ -926,7 +914,6 @@ def without_the_id(document: Mapping[str, Any]) -> dict[str, Any]:
     return {field: value for field, value in document.items() if field != "_id"}
 
 
-@pytest.mark.db
 class TestOneSchoolMakesOneTeamWhicheverPathCreatesIt:
     """The entry's `found_a_team` and an acceptance are two ways to the same collection, so they store one document for one school."""
 
@@ -968,7 +955,6 @@ class TestOneSchoolMakesOneTeamWhicheverPathCreatesIt:
         assert created["website_url"] == "https://wirbelknoten.example.net/path"
 
 
-@pytest.mark.db
 class TestADeclineLandingInsideAnAcceptance:
     """One snapshot serves the acceptance's judged reads and its last write, so a decline between them costs a write conflict."""
 
@@ -1103,7 +1089,6 @@ async def seed_a_bounced_application(database: AsyncDatabase, client: AsyncMongo
     )
 
 
-@pytest.mark.db
 class TestCorrectingOneContactAddress:
     """The one repair there is for a link the provider will not carry, and the one field of a submitted application it rewrites."""
 
@@ -1265,7 +1250,6 @@ async def resend(database: AsyncDatabase, seat: str, *, bewerbungen: Any = None)
     return await resent(database, RESEND_BEWERBUNG, seat, today=TODAY, germany_now=MAIL_NOW, bewerbungen_collection=collection)
 
 
-@pytest.mark.db
 class TestAResend:
     async def test_an_objection_landing_inside_it_stands_and_the_resend_is_refused(self, mongo_replica_set_url: str):
         """The objection commits between the re-send's read and its write, so the write conflicts and its retry reads the objection.
@@ -1338,7 +1322,6 @@ class TestAResend:
         assert after == before
 
 
-@pytest.mark.db
 class TestAFinishedSeasonTakesNoFreshLink:
     """Its undecided applications go at the season's end, so a link mailed then would ask a person to answer for nothing."""
 
@@ -1430,7 +1413,6 @@ async def seed_an_application_a_seat_was_declined_on(database: AsyncDatabase, cl
     await answer_for(database, client, "ansprechperson")
 
 
-@pytest.mark.db
 class TestSeatingAnotherPersonInAnEmptiedSeat:
     """The seat a Widerspruch emptied is the one an administrator may put somebody else in, against a real document."""
 

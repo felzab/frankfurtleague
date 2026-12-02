@@ -26,7 +26,6 @@ from tests.outbox import MAIL_NOW, drained
 from tests.stored import the_row
 from tests.worker import worker_database
 
-# Module level, as the submission suite marks its own: every test below reaches a real mongod.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_bewerbung_einwilligung_test")

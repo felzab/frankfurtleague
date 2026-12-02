@@ -40,7 +40,6 @@ from tests.outbox import MAIL_NOW, drained
 from tests.passes import refuse_writes_breaking
 from tests.worker import worker_database
 
-# Module level, as the other execution suites mark theirs: every test below reaches a real mongod.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_bewerbung_sweep_test")

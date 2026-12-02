@@ -115,9 +115,8 @@ async def view_one(database: Any, bewerbung_id: ObjectId) -> Any:
     )
 
 
+@pytest.mark.db
 class TestTheReviewPagesRead:
-    pytestmark = pytest.mark.db
-
     async def test_it_says_what_the_list_says_of_a_duplicate(self, mongo_replica_set_url: str):
         """A row's one chip can hide the Dublette, so this read is where an administrator deciding on it learns of the collision."""
 
@@ -156,10 +155,9 @@ class TestTheReviewPagesRead:
         }
 
 
+@pytest.mark.db
 class TestTheSeasonsListRead:
     """The list page's one read: what its rows and its dialogs need, off one request, and no person's details."""
-
-    pytestmark = pytest.mark.db
 
     async def test_a_row_holds_the_list_and_nobody_s_details(self, mongo_replica_set_url: str):
         """The list shows counts, so an address here is personal data served to a page that never shows it."""
