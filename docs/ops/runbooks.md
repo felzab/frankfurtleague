@@ -151,6 +151,11 @@ nginx takes and deploy it.
 
 ### Going back by hand
 
+**Going back moves the images alone.** The compose file and `nginx/` stay as the checkout holds
+them, so the build gone back to runs under this checkout's configuration. Where `nginx -t` refused
+it, a deploy of the older tag meets the same refusal: pull a commit whose configuration nginx takes
+and deploy it instead.
+
 **`./scripts/ops/deploy.sh <older tag>` needs the registry**: its prune removes the older build's
 images, which no container references, and its pull fetches them again. **Without the registry**,
 start the build the last deploy replaced, whose images are still on the host, read its services,
