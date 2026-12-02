@@ -3,7 +3,7 @@
 # SCRIPTS · the pre-merge gate — every scope, or the scopes a run names.
 #
 # Never writes, but `next typegen` rewrites the tracked `fl_frontend/tsconfig.json` when a
-# `compilerOptions` key is absent; the frontend CI job diffs that path.
+# `compilerOptions` key is absent.
 #
 #   ./scripts/gate/verify.sh                   every scope, side by side
 #   ./scripts/gate/verify.sh --scripts --docs --backend --format --frontend-units --frontend --ops --db --images
