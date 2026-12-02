@@ -22,9 +22,6 @@
 {
   "include": ["."],
   "extraPaths": ["lib", "checks"],
-  "venvPath": "../fl_backend",
-  "venv": ".venv",
   "typeCheckingMode": "standard",
-  "reportDeprecated": "error",
-  "pythonVersion": "3.15"
+  "reportDeprecated": "error"
 }
