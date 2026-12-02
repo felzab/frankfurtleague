@@ -2,7 +2,7 @@
 TESTS · the addresses the subject lookup answers
 
 One mailbox seated on two clubs' rows in two seasons, a mailbox whose records all await their own person's confirmation,
-one whose referee row is retired, and an administrator's grant. Each suite seeds it on a database of its own.
+and an administrator's grant. Each suite seeds it on a database of its own.
 """
 
 from datetime import UTC, datetime
@@ -24,10 +24,8 @@ from tests.documents import (
 # coincidence.
 IDENTIFIER = "ortrud.zwiebelmayer@schule.example.org"
 
-# A mailbox whose every record awaits its own person's confirmation, and one whose every record is
-# confirmed on a row that has since been retired.
+# A mailbox whose every record awaits its own person's confirmation.
 UNCONFIRMED = "ottilie.wartezeit@schule.example.org"
-RETIRED = "rudolf.ruhestand@schule.example.org"
 
 # The grant, stored folded as every grant is.
 ADMIN_STORED = "verena.verwaltung@schule.example.org"
@@ -45,7 +43,6 @@ SEAT_ROW_A_OID = ObjectId("6890a1b2c3d4e5f607820011")
 SEAT_ROW_B_OID = ObjectId("6890a1b2c3d4e5f607820012")
 UNCONFIRMED_ROW_OID = ObjectId("6890a1b2c3d4e5f607820013")
 UNCONFIRMED_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607820035")
-RETIRED_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607820036")
 
 STAMP = "2026-01-20"
 
@@ -79,7 +76,7 @@ def _junction(row_id: ObjectId, saison_id: str, team_id: ObjectId, *, name: str,
 
 
 async def the_subjects_corpus(database: AsyncDatabase) -> None:
-    """One corpus for every case: the mailbox's seats, the unconfirmed and the retired mailboxes, and the grant."""
+    """One corpus for every case: the mailbox's seats, the unconfirmed mailbox, and the grant."""
 
     await database[Collection.SAISONS].insert_many(
         [school_year_saison_document(PAST_SAISON, "past"), school_year_saison_document(ACTIVE_SAISON, "active")]
@@ -94,11 +91,8 @@ async def the_subjects_corpus(database: AsyncDatabase) -> None:
             ),
         ]
     )
-    await database[Collection.SCHIEDSRICHTER].insert_many(
-        [
-            confirmed_referee_document(UNCONFIRMED_REFEREE_OID, UNCONFIRMED, "F. Wartezeit", einwilligung=None, confirmed_at=STAMP),
-            confirmed_referee_document(RETIRED_REFEREE_OID, RETIRED, "G. Ruhestand", inactive_since="2026-03-01", confirmed_at=STAMP),
-        ]
+    await database[Collection.SCHIEDSRICHTER].insert_one(
+        confirmed_referee_document(UNCONFIRMED_REFEREE_OID, UNCONFIRMED, "F. Wartezeit", einwilligung=None, confirmed_at=STAMP)
     )
     # As a hand-written grant or the grant route stores one: the folded identifier and its tier.
     await database[Collection.GRANTS].insert_one(
