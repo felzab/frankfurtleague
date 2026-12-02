@@ -1,5 +1,5 @@
-# Blank issues stay enabled: a report that fits no form is better filed shapelessly than not filed
-# at all.
+# Blank issues stay enabled: with no issue form left, a blank issue is the one way to file a
+# report here.
 blank_issues_enabled: true
 
 contact_links:
