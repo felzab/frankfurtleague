@@ -25,7 +25,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can         |
 | [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own              |
 | [17. Clearing an address's code lock](#17-clearing-an-addresss-code-lock)                                                     | Who meets it, when it lifts, and what clearing it costs          |
-| [18. The Node a checkout runs](#18-the-node-a-checkout-runs)                                                                  | What `pnpm install` fetches, and how a new release lands         |
+| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and where its hand step is named    |
 | [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it          |
 | [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                 |
 | [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                  |
@@ -1447,20 +1447,34 @@ sentence on asking for a code met the cap, and one who met it on typing a code m
 cap's rows can be lifted sooner the same way, by deleting every row whose `identifier` starts with
 `sign-in-mail-`, which gives every address its hour back.
 
-## 18. The Node a checkout runs
+## 18. A Dependabot pull request or alert
 
-**`pnpm install` in `fl_frontend/` downloads the exact Node release
-`fl_frontend/package.json :: devEngines` names, which `fl_frontend/pnpm-lock.yaml` records, and
-every `pnpm run` and `pnpm exec` in that checkout runs it**, whatever Node the machine has
-installed; `pnpm exec node --version` there prints the pinned release. The same release is the
-frontend image's `FROM node:` tag, so a new Node is one branch editing `devEngines`, that tag and
-its digest together, then running `pnpm install` to rewrite the lockfile:
-`scripts/tests/test_image_pins.py` refuses a manifest, lockfile and tag naming different releases.
-Once it merges, a machine needs nothing more than the next `pnpm install`.
+**Dependabot opens a pull request for each update `.github/dependabot.yml` schedules, and for each
+alert a security update can fix.** Each runs the whole of CI, and none merges by itself.
 
-**A Dependabot pull request moving Node stays red until `devEngines` and the lockfile move on its
-branch**, as [`spec.md`](spec.md#11-service-inventory)'s "The toolchain an image bakes in is the one
-the checkout declares" says. Push that edit to the bot's branch.
+- **A green pull request is merged**, and deployed by
+  [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) once its `publish` job on
+  `main` has succeeded.
+- **A red one waits on a hand step**, which a comment in `.github/dependabot.yml` names. Push the
+  step to the bot's branch:
+  - a new Node: `fl_frontend/package.json :: devEngines` moved to the image's tag, then
+    `pnpm install` to rewrite the lockfile, as [`spec.md`](spec.md#11-service-inventory)'s "The
+    toolchain an image bakes in is the one the checkout declares" says. Each checkout's next
+    `pnpm install` downloads that release;
+  - Playwright or orval: the journeys' Playwright image pin, or `pnpm run contract`;
+  - a package a `patchedDependencies` entry keys: the patch, read again and moved by hand;
+  - a frontend security update under a day old: nothing but a re-run of its failed job a day on.
+- **A pull request Dependabot cannot update**, its log under Insights, Dependency graph, Dependabot
+  naming an error such as "Dependabot can't resolve your JavaScript dependency files", is carried by
+  hand: the same releases on a branch of its own. Dependabot closes its pull request once `main`
+  holds them
+  ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-errors),
+  read 2026-12-02).
+- **An alert on a package production runs** is fixed by its security update, merged and deployed as
+  above, or by hand where Dependabot opens none.
+- **An alert on a development-only package whose fix the package pulling it in does not yet admit**
+  is dismissed as a tolerable risk, its comment naming that package, whose own update brings the
+  fix. GitHub's preset auto-triage rule is on, and left such an alert open on 2026-12-02.
 
 ## 19. The database's storage alert
 
