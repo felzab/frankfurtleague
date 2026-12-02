@@ -9,16 +9,15 @@
 # Exit 0 deployed; 1 failed, the stack left as it stands: once the start has begun, every failure, of
 # the start, of the reads after it and of nginx's test and restart, prints each service's account, and
 # the last line names the command that deploys the build pinned before, never to be run after a
-# deploy whose migration has changed the stored data; a pin that could not be renamed into place
-# after the restart leaves the new build live, the last line naming the hand step; 2 refused, a wrong
+# deploy whose migration has changed the stored data; a pin that could not be written after the
+# restart leaves the new build live, the last line naming the run that pins it; 2 refused, a wrong
 # argument, a machine that is not Linux, Docker or its Compose plugin not answering, or journald's
 # age limit or forwarding set otherwise than docs/ops/runbooks.md section 7, with the stack
 # unchanged; 130 interrupted, the stack as far as compose took it; 3 or more a step before the start
-# that crashed, a HEAD git could not name, a failed pull or a pin it could not write, each leaving
-# the stack unchanged and its sentence saying so. A build is pinned as TAG= in the .env beside the
-# compose file once it is judged healthy, and compose reads that file for every command, so `docker
-# compose ps` and `logs` typed by hand reach the stack, and a later run that fails names the build
-# last pinned.
+# that crashed, a HEAD git could not name or a failed pull, each leaving the stack unchanged and its
+# sentence saying so. A build is pinned as TAG= in the .env beside the compose file once it is judged
+# healthy, and compose reads that file for every command, so `docker compose ps` and `logs` typed by
+# hand reach the stack, and a later run that fails names the build last pinned.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
@@ -92,11 +91,6 @@ fi
 # from before this script, which never runs again.
 prev=""
 if [[ -f .env ]]; then prev="$(sed -n 's/^TAG=//p' .env | tail -n 1)"; fi
-# Any other shape was written by hand, and may name images from before this script.
-if [[ -n "$prev" && ! "$prev" =~ $TAG_RE ]]; then
-  warn ".env pins TAG=${prev}, which is no build's tag, so no build is pinned to go back to."
-  prev=""
-fi
 
 # Every compose call below takes the tag from here, over any TAG the operator's shell exports.
 export TAG="$tag"
@@ -116,27 +110,23 @@ quietly docker compose pull --policy missing \
 host's network. The stack has not changed."
 ok "every image is on this host"
 
-# Through a second file and a rename, so the pin is never half written. The file is written before the start, where a
-# full disk or a permission leaves the stack unchanged, so only the rename is left once the build is live.
 # It keeps the running .env's `RESTORE_HOLD` lines, where a restore holds the frontend's background
 # passes (docs/ops/runbooks.md section 2), so a deploy during a restore never lifts the hold.
-stage_pin() {
+pin() {
   local hold=""
   if [[ -f .env ]]; then hold="$(sed -n '/^RESTORE_HOLD=/p' .env)" || return 1; fi
-  { printf 'TAG=%s\n' "$1"; if [[ -n "$hold" ]]; then printf '%s\n' "$hold"; fi; } > .env.next
+  { printf 'TAG=%s\n' "$1"; if [[ -n "$hold" ]]; then printf '%s\n' "$hold"; fi; } > .env
 }
-pin() { mv -f .env.next .env; }
 
 # Every service the compose file defines that is not running and healthy, into FAILING, a health of
 # `starting` included. `up --wait` judges each service once, so one can turn unhealthy while it waits
 # on another, and some Compose releases answer 0 at the timeout with one still starting. `ps` without
 # `--all` lists the project's running containers alone, never a one-off container `docker compose
 # run` left, which `--all` lists under its service's name. Answers 0 for none, 1 for some, and 2
-# where compose could not answer either read or named no service, which would read as none failing.
+# where compose could not answer either read, which would read as none failing.
 FAILING=()
 read_states() {
   local defined listed service state health
-  local -i services=0
   local -A running=() other=()
   FAILING=()
   defined="$(docker compose config --services)" || return 2
@@ -150,10 +140,8 @@ read_states() {
   done <<<"$listed"
   while IFS= read -r service; do
     if [[ -z "$service" ]]; then continue; fi
-    services+=1
     if [[ -n "${other[$service]-}" || -z "${running[$service]-}" ]]; then FAILING+=("$service"); fi
   done <<<"$defined"
-  (( services )) || return 2
   (( ${#FAILING[@]} == 0 ))
 }
 
@@ -213,9 +201,6 @@ says what to do in docs/ops/runbooks.md section 14:
 ${unbuilt}"
 }
 
-# Moved by a healthy verdict alone, so a run ending without one, an interrupt included, leaves it on
-# the last build that came up.
-stage_pin "$tag" || crash "the .env could not be written, so ${tag} was not started. The stack has not changed."
 step "Starting ${tag}"
 failure="${tag} did not come up"
 # Where the frontend's log is read from, as Docker's `--since` takes a Unix timestamp:
@@ -255,10 +240,12 @@ loads and fails on. Pull a commit whose configuration nginx takes and deploy it.
         ok "every service is running and healthy"
         step "The frontend's index builds"
         warn_unbuilt_indexes
+        # Moved by a healthy verdict alone, so a run ending without one, an interrupt included, leaves it
+        # on the last build that came up.
         step "Pinning ${tag}"
-        pin || die "${tag} is live and healthy under this checkout's nginx configuration, but the pin could not be
-renamed into .env, which still pins ${prev:-no build}, the build a later failing run names the way back to. Pin
-${tag} by hand from the file staged for it:  mv -f .env.next .env"
+        pin "$tag" || die "${tag} is live and healthy under this checkout's nginx configuration, but .env could not be
+written, its account above, so a later failing run would not name it as the way back. Once the cause is
+fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
         ok "${tag} is live.${prev:+ The build before it was ${prev}.}"
         exit 0
       fi

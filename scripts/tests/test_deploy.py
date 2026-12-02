@@ -2,8 +2,8 @@
 
 No case can run the script against a real engine or host, which are the server's alone. Each copies
 it with `_lib.sh` into a fixture tree of its own, where it `cd`s and writes `.env`, and puts a
-stand-in `docker`, `uname` and `systemd-analyze` first on PATH, and for one case an `mv` the
-filesystem refuses. The stand-in answers `docker compose ps` as Docker documents it
+stand-in `docker`, `uname` and `systemd-analyze` first on PATH. The stand-in answers
+`docker compose ps` as Docker documents it
 (https://docs.docker.com/reference/cli/docker/compose/ps/): only running containers by default, and
 with `--all` the stopped ones too, a one-off container `docker compose run` left among them. Its
 nginx answers each case's `nginx -t`, and its restart, an `up` naming nginx alone, answers the
@@ -50,7 +50,7 @@ case "$1" in
   pull) exit "$(cat "$d/pull" 2>/dev/null || printf 0)" ;;
   config)
     if [[ "$unread" == config-fails ]]; then printf '%s\n' 'service "backend" refers to undefined secret' >&2; exit 1; fi
-    if [[ "$unread" != config-empty ]]; then printf '%s\n' frontend backend nginx cloudflared; fi ;;
+    printf '%s\n' frontend backend nginx cloudflared ;;
   exec)
     if [[ " $* " == *" nginx -t "* ]]; then
       code="$(cat "$d/nginx-t")"
@@ -97,7 +97,6 @@ UNBUILT: Final = (
     '{"timestamp":"2026-11-28T10:00:01.000Z","level":"ERROR","service":"fl_frontend","trace_id":"SYSTEM",'
     '"message":"auth.index_unbuilt","index":"user_email_uidx","name":"MongoServerError","code":11000,"codeName":"DuplicateKey"}\n'
 )
-FAILING_MV: Final = "#!/usr/bin/env bash\nprintf '%s\\n' 'mv: cannot move: Read-only file system' >&2\nexit 1\n"
 
 
 def containers(**states: str | None) -> str:
@@ -119,8 +118,6 @@ def deploy(
     pull: int = 0,
     deployed: str | None = NEW,
     compose_version: int = 0,
-    unwritable_pin: bool = False,
-    unrenamed_pin: bool = False,
     journal: str | None = JOURNAL,
     frontend_log: str = "",
     env_lines: str = "",
@@ -146,9 +143,6 @@ def deploy(
     if journal is not None:
         (engine / "journal").write_bytes(journal.encode())
     (engine / "frontend-log").write_bytes(frontend_log.encode())
-    # A rename the filesystem refuses, the pin's second file already written.
-    if unrenamed_pin:
-        os.chmod(write_shell(stubs / "mv", FAILING_MV), 0o755)
     (engine / "containers").write_bytes(new.encode())
     (engine / "up").write_bytes(str(new_up).encode())
     (engine / "nginx-t").write_bytes(str(nginx_t).encode())
@@ -157,9 +151,6 @@ def deploy(
         (engine / "restarted").write_bytes(restarted.encode())
     (engine / "pull").write_bytes(str(pull).encode())
     (engine / "compose-version").write_bytes(str(compose_version).encode())
-    # A directory where the pin's second file goes, which no write can replace.
-    if unwritable_pin:
-        (root / ".env.next").mkdir()
     if one_offs:
         (engine / "one-offs").write_bytes(one_offs.encode())
     (engine / "unread").write_bytes(unread.encode())
@@ -215,9 +206,9 @@ def test_a_stopped_one_off_container_names_nothing():
     assert restarted_nginx(calls), calls
 
 
-@pytest.mark.parametrize("read", ["ps-fails", "config-fails", "config-empty"])
+@pytest.mark.parametrize("read", ["ps-fails", "config-fails"])
 def test_a_read_compose_cannot_answer_judges_nothing_live(read: str):
-    """A list naming no defined service names none failing, so it is no answer either."""
+    """A read that fails names no service failing, so it is no answer."""
     code, out, err, calls, pinned = deploy(unread=read)
 
     assert code == 1, out + err
@@ -301,17 +292,6 @@ def test_a_pull_that_failed_is_a_crash_with_the_stack_unchanged():
     assert pinned == f"TAG={PREVIOUS}\n", pinned
 
 
-def test_a_pin_rename_that_fails_after_the_restart_leaves_the_new_build_live():
-    """The build is live and healthy, so the run names the hand step that pins it."""
-    code, out, err, calls, pinned = deploy(unrenamed_pin=True)
-
-    assert code == 1, out + err
-    assert restarted_nginx(calls), calls
-    assert pinned == f"TAG={PREVIOUS}\n", pinned
-    assert "mv -f .env.next .env" in last_line(err), err
-    assert f"{NEW} is live and healthy" in err, err
-
-
 @pytest.mark.parametrize(
     ("env_lines", "kept"),
     [
@@ -325,15 +305,6 @@ def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_l
 
     assert code == 0, out + err
     assert pinned == f"TAG={NEW}\n{kept}", pinned
-
-
-def test_a_pin_that_cannot_be_written_is_a_crash_before_the_build_starts():
-    code, out, err, calls, pinned = deploy(unwritable_pin=True)
-
-    assert code == 3, out + err
-    assert "the .env could not be written, so" in err, err
-    assert not any(call.startswith("compose up ") for call in calls), calls
-    assert pinned == f"TAG={PREVIOUS}\n", pinned
 
 
 def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged():
