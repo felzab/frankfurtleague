@@ -25,18 +25,18 @@ group "default" {
 
 target "docker-metadata-action" {}
 
-# One cache scope per image, buildx overwriting rather than merging a key, and `version` left to
-# buildx, which picks the live cache service.
+# No layer cache: a hit downloads the 354 MB dependency layer in about the time a cold fetch takes,
+# and `next build` runs in full either way, where exporting it costs every push 64 to 76 s.
 target "frontend" {
-  inherits   = ["docker-metadata-action"]
-  context    = "fl_frontend"
-  tags       = ["${VERIFY_TAG}:frontend", "${FRONTEND_IMAGE}:${APP_VERSION}"]
-  args       = { APP_VERSION = APP_VERSION }
-  output     = ["type=docker,dest=${TARBALL_DIR}/frontend.tar"]
-  cache-from = READ_CACHE ? ["type=gha,scope=frontend"] : []
-  cache-to   = WRITE_CACHE ? ["type=gha,scope=frontend,mode=max"] : []
+  inherits = ["docker-metadata-action"]
+  context  = "fl_frontend"
+  tags     = ["${VERIFY_TAG}:frontend", "${FRONTEND_IMAGE}:${APP_VERSION}"]
+  args     = { APP_VERSION = APP_VERSION }
+  output   = ["type=docker,dest=${TARBALL_DIR}/frontend.tar"]
 }
 
+# A cache scope of its own, buildx overwriting rather than merging a key, and `version` left to
+# buildx, which picks the live cache service.
 target "backend" {
   inherits   = ["docker-metadata-action"]
   context    = "fl_backend"

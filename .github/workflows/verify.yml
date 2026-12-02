@@ -158,8 +158,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/gate/verify.sh --ops
 
-  # Both images, built side by side in one bake through Docker's own action, which carries the Actions
-  # layer cache. Each is written to a file and loaded, so a push hands the publish job exactly the
+  # Both images, built side by side in one bake through Docker's own action, which carries the
+  # backend's Actions layer cache. Each is written to a file and loaded, so a push hands the publish job exactly the
   # bytes checked here.
   images:
     runs-on: ubuntu-latest
@@ -205,8 +205,9 @@ jobs:
         env:
           APP_VERSION: ${{ steps.meta.outputs.version }}
           TARBALL_DIR: ${{ runner.temp }}
-          # A push reads no cache, so no planted cache entry reaches an image a push publishes, and a
-          # push alone writes one, into main's scope. A pull request restores its own merge ref's
+          # The backend's layer cache, the frontend having none. A push reads no cache, so no planted
+          # cache entry reaches an image a push publishes, and a push alone writes one, into main's
+          # scope. A pull request restores its own merge ref's
           # caches, its base branch's and the default branch's, so what it wrote would serve its own
           # later runs alone, each paying the export.
           READ_CACHE: ${{ github.event_name != 'push' }}
