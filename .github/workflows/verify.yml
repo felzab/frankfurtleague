@@ -147,7 +147,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The checkers' interpreter, which needs no package, and zizmor beside it.
+      # The checkers' interpreter, with zizmor and the edge test's pytest, httpx2 and testcontainers.
       - uses: ./.github/actions/backend-toolchain
         with:
           application: false

@@ -3,8 +3,8 @@
 A scope ending on the wrong class prints every line it would have printed, so nobody reading its output sees it: a
 refusal reads as a finding to fix, or a finding as a crash, and only a green run of every scope may call itself safe to
 merge. Each case copies the gate and its library into a fixture tree with the three compose files and the tools file, a
-stand-in virtualenv whose interpreter and zizmor answer what the case says, a stand-in edge test and self-check, and a
-stand-in `docker`, `uv` and `pnpm` first on PATH, so every scope runs with no daemon, no audit and no install.
+stand-in virtualenv whose interpreter, the edge test's pytest included, and zizmor answer what the case says, a stand-in
+self-check, and a stand-in `docker`, `uv` and `pnpm` first on PATH, so every scope runs with no daemon, no audit and no install.
 """
 
 from __future__ import annotations
@@ -54,18 +54,15 @@ def _answers(variable: str) -> str:
     return f'#!/usr/bin/env bash\nexit "${{{variable}:-0}}"\n'
 
 
-# The virtualenv's interpreter, every module answering 0. Under `FL_CONTRACT=written` the document generator writes the
-# committed document.
+# The virtualenv's interpreter, every module answering 0 but the edge test's pytest, which ends as `FL_EDGE` says, its
+# refusal as `pytest.exit` ends one. Under `FL_CONTRACT=written` the document generator writes the committed document.
 PYTHON: Final = r"""#!/usr/bin/env bash
 if [[ "${1:-} ${2:-}" == "-m app.openapi_document" && "${FL_CONTRACT:-}" == written ]]; then cp openapi.json "$3"; fi
+if [[ "$*" == "-m pytest scripts/checks/edge_test.py" && "${FL_EDGE:-pass}" == refusal ]]; then
+  printf 'stub: could not start the pinned nginx for the edge test.\n'
+  exit 2
+fi
 exit 0
-"""
-
-# A script on the library, as the edge test is, ending as `FL_EDGE` says.
-EDGE: Final = r"""#!/usr/bin/env bash
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh"
-if [[ "${FL_EDGE:-pass}" == refusal ]]; then refuse "could not start the pinned nginx for the edge test."; fi
-ok "the edge passed"
 """
 
 # The self-check, a script on the library too, passing.
@@ -106,8 +103,6 @@ def _gate(scratch: Path, *scopes: str, answers: dict[str, str], committed: bool 
     for path in COPIED:
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / path, root / path)
-    (root / "scripts" / "checks").mkdir()
-    write_shell(root / "scripts" / "checks" / "edge_test.sh", EDGE)
     write_shell(root / "scripts" / "gate" / "selfcheck.sh", SELFCHECK)
     (root / "fl_frontend" / "src" / "core" / "generated").mkdir(parents=True)
     write_shell(root / "fl_frontend" / "src" / "core" / "generated" / "client.ts", "export {};\n")
