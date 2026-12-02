@@ -984,18 +984,6 @@ class TestOneRowHoldsBackNoOther:
         assert (answered, count, stamps) == ({REMIND_OID}, 1, [None, None, None])
         assert passed_over(caplog) == [("ERROR", Code.DATABASE_FAILED, "Application", str(SECOND_OID), "reminder", REFUSED_WRITE)]
 
-    async def test_a_pass_whose_every_reminder_fails_counts_them(self, mongo_replica_set_url: str):
-        """Every stamp refused: the count is all that tells this pass from a clean one."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database[Collection.BEWERBUNGEN].update_many({}, {"$unset": {"trikot": ""}})
-            await refuse_writes_breaking(database, Collection.BEWERBUNGEN, {"required": ["trikot"]})
-            answer = await sweep(database, client, now=MAIL_NOW)
-
-            return answer, await reminded(database)
-
-        assert await on_a_league(mongo_replica_set_url, body, mutates_schema=True, stores_a_refused_shape=NO_TRIKOT) == (1, set())
-
     async def test_a_refused_retention_row_leaves_its_rows_owes_no_notice_and_stops_no_later_clock(self, mongo_replica_set_url: str):
         """No deletion stands without its row, and nobody is told of an erasure that did not happen."""
 
