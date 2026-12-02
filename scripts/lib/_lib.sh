@@ -6,6 +6,8 @@
 # one never reaches `on_error`. It exits with its own status — 1, which the exit contract spells
 # "findings" — rather than the crash floor of 3.
 set -Eeuo pipefail
+# So a name holding a space stays one word. A list joined by `${list[*]}` is then joined with a newline,
+# so test whether it holds a name by walking the list, never by matching the joined string.
 IFS=$'\n\t'
 
 # Until the ERR trap below is installed, a failing step here would exit with its own status, 1 among
