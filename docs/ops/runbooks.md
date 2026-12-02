@@ -108,27 +108,28 @@ never one to nginx. `docker compose logs cloudflared` names the origin it dialle
 `docker compose ps`, `logs` and `exec` typed in the checkout reach the build that runs. A later run
 that fails names the command that deploys the build it pins.
 
-| Ending                             | Exit      | What stands afterwards                                                                                                       |
-| ---------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                         |
-| Live, the pin unwritten            | 1         | The new build, under this checkout's nginx configuration; `.env` as the failed write left it until the tag is deployed again |
-| Failed                             | 1         | The stack as Compose left it; `.env` pinning the previous build, which the last line names                                   |
-| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                |
-| Refused                            | 2         | The stack unchanged                                                                                                          |
-| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                         |
-| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                         |
+| Ending                             | Exit      | What stands afterwards                                                                                                            |
+| ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                              |
+| Live, the pin unwritten            | 1         | The new build, under this checkout's nginx configuration; `.env` still pinning the previous build until the tag is deployed again |
+| Failed                             | 1         | The stack as Compose left it; `.env` pinning the previous build, which the last line names                                        |
+| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                     |
+| Refused                            | 2         | The stack unchanged                                                                                                               |
+| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                              |
+| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                              |
 
 **Once the start has begun, every failure leaves the stack as it stands**: the start itself, the
 read of every service's state, `nginx -t` and nginx's restart, each named on the run's last line.
 That line names the command that deploys the build pinned before, which
-[When a run fails](#when-a-run-fails) says when to run. **A pin that could not be written into
-`.env` after the restart** leaves the new build live and whole, under the configuration nginx has
-just loaded. The run's last line says so and names the run that pins it once the cause is fixed,
-`./scripts/ops/deploy.sh <tag>`, without which a later failing run would name the build before. **A
-refusal is a wrong argument, a machine that is not Linux, Docker or its Compose plugin not
-answering, or the journal's settings differing from [section 7](#7-the-journals-age-limit)'s.** **A
-crash comes before the start**: a `HEAD` git cannot read or a failed pull, the run's last lines
-saying the stack has not changed.
+[When a run fails](#when-a-run-fails) says when to run; from nginx's test on, it names a commit
+whose configuration nginx takes instead, as [Going back by hand](#going-back-by-hand) says. **A pin
+that could not be written into `.env` after the restart** leaves the new build live and whole, under
+the configuration nginx has just loaded. The run's last line says so and names the run that pins it
+once the cause is fixed, `./scripts/ops/deploy.sh <tag>`, without which a later failing run would
+name the build before. **A refusal is a wrong argument, a machine that is not Linux, Docker or its
+Compose plugin not answering, or the journal's settings differing from
+[section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git cannot
+read or a failed pull, the run's last lines saying the stack has not changed.
 
 **Where `nginx -t` refused the configuration**, the checkout still holds the refused files, which
 any later start of nginx, a reboot included, loads and fails on: pull a commit whose configuration
@@ -144,7 +145,9 @@ nginx takes and deploy it.
 3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. Nothing goes
    back by itself, so the site stays on the failed build, or down, until a run ends 0. To serve
    sooner, run the command the last line names, which deploys the build pinned before: **never after
-   a deploy whose migration changed the stored data**, which that build cannot read.
+   a deploy whose migration changed the stored data**, which that build cannot read. After a failure
+   at nginx's test or restart the last line names no such command, since the earlier build meets the
+   same configuration.
 4. **Where the fault is in the build itself**, revert its change on `main` or merge its fix, and
    deploy that tag ([below](#going-back-by-hand)). Going back is the section below, never past its
    floor.
@@ -1368,8 +1371,8 @@ production's. **A development machine holds no production login outside a sittin
 config naming its own database, so the machine holds no database URI file.
 
 **On a development machine, `./scripts/ops/local.sh` writes each file the local stack reads where it
-is missing**, from `openssl rand -hex 32`, and prints none. A file already there is kept, so the
-machine keeps its `auth_secret` and with it its sign-ins.
+is missing or empty**, from `openssl rand -hex 32`, and prints none. A file holding a key is kept,
+so the machine keeps its `auth_secret` and with it its sign-ins.
 
 `openssl rand -hex 32` is the 64 characters every key's floor or length demands. Neither of the
 provider's keys is written: nothing outside production sends mail, and the provider sends its
