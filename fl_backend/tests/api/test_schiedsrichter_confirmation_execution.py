@@ -356,7 +356,7 @@ class TestTheSaveOnAConfirmedReferee:
             await confirm(database, client, minted.token)
             before = await stored(database)
 
-            # A second field beside the address, so the unchanged row shows that nothing of the save landed.
+            # A changed payment beside the address, so a save that lands the rest shows as a moved payment, not a moved version alone.
             with pytest.raises(APIError) as refused:
                 await correct(database, client, email=CORRECTED_EMAIL, default_payment=DEFAULT_PAYMENT + 5)
 
