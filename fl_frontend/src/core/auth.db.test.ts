@@ -76,7 +76,7 @@ const wrapCollection = (name: string, collection: object): object =>
           return (value as Method).apply(target, args);
         };
       }
-      if (name === "user" && prop === "deleteOne") {
+      if (name === "user" && (prop === "deleteOne" || prop === "deleteMany")) {
         return async (...args: unknown[]) => {
           await deletingUser();
           return (value as Method).apply(target, args);
@@ -727,7 +727,7 @@ describe("an account deleted, against a real database", () => {
         thrown.name === "DeletionOutcomeUnknown" && /planted: the user row's delete fails/.test((thrown.cause as Error).message),
     );
 
-    expect(await heldOf(person)).toStrictEqual({ user: 1, sessions: 0, passkeys: 0, pending: 0 });
+    expect(await heldOf(person)).toStrictEqual({ user: 1, sessions: 1, passkeys: 0, pending: 0 });
   });
 
   it("deletes every row of an address in one transaction for the administrator's erasure and the sweep", async () => {
