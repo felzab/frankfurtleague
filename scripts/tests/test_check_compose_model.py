@@ -16,7 +16,7 @@ from typing import Any, Final
 
 import check_compose_model as checker
 import pytest
-from conftest import BASH, REPO_ROOT, base_env, new_root, run_bounded, run_shell, write_shell
+from conftest import BASH, REPO_ROOT, base_env, run_bounded, run_shell, write_shell
 
 
 def model(**services: dict[str, Any]) -> dict[str, Any]:
@@ -60,8 +60,7 @@ def test_locally_the_edge_on_every_interface_fails():
 PROJECT = Path("/render")
 
 
-def checkout() -> Path:
-    root = new_root("fl-compose-mounts-")
+def checkout(root: Path) -> Path:
     for directory in ("nginx/prod", "nginx/shared"):
         (root / directory).mkdir(parents=True)
     (root / "nginx/prod/prod.conf").write_bytes(b"# the edge\n")
@@ -80,17 +79,17 @@ def edge(*volumes: dict[str, Any]) -> dict[str, Any]:
 DIRECTORIES = (bind("nginx/prod", "/etc/nginx/conf.d"), bind("nginx/shared", "/etc/nginx/shared"))
 
 
-def test_a_single_file_mount_fails_whichever_syntax_wrote_it():
+def test_a_single_file_mount_fails_whichever_syntax_wrote_it(tmp_path: Path):
     """The rendered model is the same for `./nginx/prod/prod.conf:...` and a long-syntax `source:`, which is why it is read here."""
     rendered = edge(bind("nginx/prod/prod.conf", "/etc/nginx/conf.d/default.conf"), DIRECTORIES[1])
-    _, findings = checker.edge_mounts(rendered, "p", PROJECT, checkout())
+    _, findings = checker.edge_mounts(rendered, "p", PROJECT, checkout(tmp_path))
 
     assert len(findings) == 1
     assert "nginx/prod/prod.conf" in findings[0].detail
 
 
-def test_an_edge_mounting_nothing_from_the_checkout_fails():
-    _, findings = checker.edge_mounts(edge(bind(".tmp-mail", "/app/.tmp-mail")), "p", PROJECT, checkout())
+def test_an_edge_mounting_nothing_from_the_checkout_fails(tmp_path: Path):
+    _, findings = checker.edge_mounts(edge(bind(".tmp-mail", "/app/.tmp-mail")), "p", PROJECT, checkout(tmp_path))
 
     assert len(findings) == 1
 
@@ -134,9 +133,8 @@ def test_trust_widened_beside_the_connector_fails():
     assert len(checker.trusted_connector(widened, CONNECTOR, "c")) == 1
 
 
-def mounted(prod: str, shared: str) -> Path:
-    """A checkout whose two mounted directories hold one file each."""
-    root = new_root("fl-compose-trust-")
+def mounted(root: Path, prod: str, shared: str) -> Path:
+    """A checkout at `root` whose two mounted directories hold one file each."""
     for directory, text in (("nginx/prod", prod), ("nginx/shared", shared)):
         (root / directory).mkdir(parents=True)
         (root / directory / "edge.conf").write_bytes(text.encode())
@@ -146,16 +144,16 @@ def mounted(prod: str, shared: str) -> Path:
 PAIRS = [("nginx/prod", "/etc/nginx/conf.d"), ("nginx/shared", "/etc/nginx/shared")]
 
 
-def test_trust_an_entry_file_adds_beside_the_shared_one_fails():
+def test_trust_an_entry_file_adds_beside_the_shared_one_fails(tmp_path: Path):
     """A server block's own `set_real_ip_from` replaces the shared list for that server, so any other address there is trusted."""
-    widened = mounted("server {\n    set_real_ip_from 173.245.48.0/20;\n}\n", conf())
+    widened = mounted(tmp_path, "server {\n    set_real_ip_from 173.245.48.0/20;\n}\n", conf())
 
     assert len(checker.trusted_connector(checker.edge_configuration(PAIRS, widened), CONNECTOR, "c")) == 1
 
 
-def test_a_mounted_directory_the_checkout_lacks_is_left_to_the_mount_check():
+def test_a_mounted_directory_the_checkout_lacks_is_left_to_the_mount_check(tmp_path: Path):
     """`edge_mounts` reports it as a finding; reading it here would turn that finding into a refusal."""
-    root = mounted("", conf())
+    root = mounted(tmp_path, "", conf())
     missing = [*PAIRS, ("nginx/absent", "/etc/nginx/absent")]
 
     assert checker.trusted_connector(checker.edge_configuration(missing, root), CONNECTOR, "c") == []
@@ -271,51 +269,46 @@ def clean_pair(project: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     return rendered_stack(project, "nginx/prod", cloudflared=CONNECTED), rendered_stack(project, "nginx/local")
 
 
-def test_a_clean_pair_exits_zero():
+def test_a_clean_pair_exits_zero(tmp_path: Path):
     """The contract's passing arm, and what keeps the finding case below from passing on a run that fails anyway."""
-    project = new_root("fl-compose-main-")
-
-    done = run_main(*clean_pair(project), project)
+    done = run_main(*clean_pair(tmp_path), tmp_path)
 
     assert done.returncode == 0, done.stdout + done.stderr
 
 
-def test_an_end_to_end_stack_publishing_off_loopback_fails_the_run():
+def test_an_end_to_end_stack_publishing_off_loopback_fails_the_run(tmp_path: Path):
     """The end-to-end file can override a port the local stack binds to loopback, and its database asks no login either."""
-    project = new_root("fl-compose-main-")
-    production, local = clean_pair(project)
+    production, local = clean_pair(tmp_path)
     e2e = json.loads(json.dumps(local))
     e2e["services"]["nginx"]["ports"] = [port("3000", 80)]
 
-    done = run_main(production, local, project, e2e)
+    done = run_main(production, local, tmp_path, e2e)
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert failures(done) == ["✗  e2e: nginx publishes 3000->80 on every interface"], done.stdout
 
 
 @pytest.mark.parametrize("failing", ["production", "local"])
-def test_a_finding_in_either_stack_fails_the_run(failing: str):
+def test_a_finding_in_either_stack_fails_the_run(failing: str, tmp_path: Path):
     """`main` runs `RULES` over both stacks and answers 1 for what one finds, the finding printed for the reader."""
-    project = new_root("fl-compose-main-")
-    production, local = clean_pair(project)
+    production, local = clean_pair(tmp_path)
     stack = {"production": production, "local": local}[failing]
     stack["services"]["backend"]["environment"]["MONGODB_URI"] = "x"
 
-    done = run_main(production, local, project)
+    done = run_main(production, local, tmp_path)
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert failures(done) == [f"✗  {failing}: backend is handed MONGODB_URI in its environment"], done.stdout
 
 
-def test_a_rendered_model_without_an_edge_or_a_pinned_connector_fails_the_run():
+def test_a_rendered_model_without_an_edge_or_a_pinned_connector_fails_the_run(tmp_path: Path):
     """Each is a model Compose rendered, so a change dropping the service or the address is a finding, never a refusal."""
-    project = new_root("fl-compose-main-")
-    production, local = clean_pair(project)
+    production, local = clean_pair(tmp_path)
     del local["services"]["nginx"]
     # Replaced, not edited: the rendered connector shares `CONNECTED`'s mapping.
     production["services"]["cloudflared"]["networks"] = {EDGE: None}
 
-    done = run_main(production, local, project)
+    done = run_main(production, local, tmp_path)
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert "✗  local: no nginx service, so it serves none of this checkout's edge" in failures(done), done.stdout
@@ -324,23 +317,21 @@ def test_a_rendered_model_without_an_edge_or_a_pinned_connector_fails_the_run():
     )
 
 
-def test_an_edge_configuration_the_parser_cannot_read_exits_two():
+def test_an_edge_configuration_the_parser_cannot_read_exits_two(tmp_path: Path):
     """The edge's trust is read through nginx_conf.py, whose refusal of a spelling is no verdict on either stack."""
-    project = new_root("fl-compose-main-")
-    production, local = clean_pair(project)
+    production, local = clean_pair(tmp_path)
     # An unclosed block, which nginx itself refuses too.
-    (project / "nginx/shared/edge.conf").write_bytes(conf().encode() + b"location / {\n")
+    (tmp_path / "nginx/shared/edge.conf").write_bytes(conf().encode() + b"location / {\n")
 
-    done = run_main(production, local, project)
+    done = run_main(production, local, tmp_path)
 
     assert done.returncode == checker.EXIT_REFUSED, done.stdout + done.stderr
 
 
 @pytest.mark.parametrize("stack", ["production", "local"])
-def test_a_frontend_under_another_deployment_name_or_none_fails(stack: str):
+def test_a_frontend_under_another_deployment_name_or_none_fails(stack: str, tmp_path: Path):
     """The name decides what the boot demands and whom the server mails, and no other name refuses anything."""
-    project = new_root("fl-compose-deployment-")
-    rendered = rendered_stack(project, "nginx/local" if stack == "local" else "nginx/prod")
+    rendered = rendered_stack(tmp_path, "nginx/local" if stack == "local" else "nginx/prod")
 
     assert checker.deployment_name(rendered, "s", stack) == []
     for said in ("local" if stack == "production" else "production", None):
@@ -605,10 +596,9 @@ LIB: Final = Path(__file__).resolve().parents[1] / "lib" / "_lib.sh"
 COMPOSE_STUB: Final = '#!/usr/bin/env bash\nprintf \'%s\n\' "$*" >> "$FL_COMPOSE_ARGV"\n'
 
 
-def _staged_and_rendered() -> tuple[Path, list[str]]:
-    """`stage_compose_models` and the three renders, as the gate's ops scope calls them, behind a stand-in docker."""
+def _staged_and_rendered(root: Path) -> tuple[Path, list[str]]:
+    """`stage_compose_models` and the three renders in `root`, as the gate's ops scope calls them, behind a stand-in docker."""
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
-    root = new_root("fl-compose-stage-")
     stubs = root / "stubs"
     stubs.mkdir()
     os.chmod(write_shell(stubs / "docker", COMPOSE_STUB), 0o755)
@@ -626,9 +616,9 @@ def _staged_and_rendered() -> tuple[Path, list[str]]:
     return staged, (root / "argv.txt").read_text(encoding="utf-8").splitlines()
 
 
-def test_each_local_model_is_its_merge_and_no_render_skips_the_environment():
+def test_each_local_model_is_its_merge_and_no_render_skips_the_environment(tmp_path: Path):
     """`--no-env-resolution` is ignored by one Compose release and honoured by the next, so it renders two models."""
-    staged, argv = _staged_and_rendered()
+    staged, argv = _staged_and_rendered(tmp_path)
     base = f"-f {staged.as_posix()}/docker-compose.yml"
     local = f"{base} -f {staged.as_posix()}/docker-compose.local.yml"
 

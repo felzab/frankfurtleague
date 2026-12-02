@@ -19,7 +19,7 @@ from types import MappingProxyType
 from typing import Final
 
 import pytest
-from conftest import BASH, REPO_ROOT, base_env, new_root, run_shell, write_shell
+from conftest import BASH, REPO_ROOT, base_env, run_shell, write_shell
 
 SCRIPTS: Final = ("scripts/ops/e2e_stack.sh", "scripts/ops/made_up_seed.sh", "scripts/ops/local.sh", "scripts/lib/_lib.sh")
 SEED_FILES: Final = ("fl_backend/tests/documents.py", "fl_backend/tests/made_up_seed.py", "fl_backend/tests/made_up_people.json")
@@ -91,12 +91,13 @@ def stack(
 
     Every compose call must reach the files and the project `reaches` names, whatever project `caller`, the caller's own
     variable, names, and each script asks the plugin's release before any other compose call of its own. Returns the
-    exit code, the output and the kinds of engine call made, in order, the release asked aside.
+    exit code, the output and the kinds of engine call made, in order, the release asked aside. The stand-in engine is
+    a folder beside `root`.
     """
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
-    engine = new_root("fl-stack-engine-")
+    engine = root.parent / "engine"
     stubs = engine / "stubs"
-    stubs.mkdir()
+    stubs.mkdir(parents=True)
     for name, text in (("docker", DOCKER), ("uname", UNAME)):
         os.chmod(write_shell(stubs / name, text), 0o755)
     (engine / "states").write_bytes(states.encode())
@@ -121,8 +122,8 @@ def stack(
     return done.returncode, done.stdout + done.stderr, [named for named in kinds if named != "version"]
 
 
-def checkout() -> Path:
-    root = new_root("fl-stack-")
+def checkout(scratch: Path) -> Path:
+    root = scratch / "checkout"
     for file in SCRIPTS:
         (root / file).parent.mkdir(parents=True, exist_ok=True)
         # `copy`, not `copyfile`: the script runs `made_up_seed.sh` as a program, which Linux refuses without its mode.
@@ -142,33 +143,33 @@ def checkout() -> Path:
         pytest.param("backend running False\nfrontend exited False\n", {}, "states", id="no-mongo"),
     ],
 )
-def test_a_refusal_starts_nothing_after_it_and_stays_a_refusal(states: str, codes: dict[str, int], last: str) -> None:
+def test_a_refusal_starts_nothing_after_it_and_stays_a_refusal(states: str, codes: dict[str, int], last: str, tmp_path: Path) -> None:
     """Under Actions the seed script raises the one annotation; the stack's own ending raises none."""
-    code, said, kinds = stack(checkout(), "serve", states=states, codes=codes, extra={"GITHUB_ACTIONS": "true"})
+    code, said, kinds = stack(checkout(tmp_path), "serve", states=states, codes=codes, extra={"GITHUB_ACTIONS": "true"})
     assert code == 2, said
     assert kinds[-1] == last, kinds
     annotations = [line for line in said.splitlines() if line.lstrip().startswith("::error::")]
     assert len(annotations) == 1, annotations
 
 
-def test_local_sh_keeps_the_stack_s_refusal() -> None:
-    code, said, kinds = stack(checkout(), "--e2e", codes={"seed": 2}, script="scripts/ops/local.sh")
+def test_local_sh_keeps_the_stack_s_refusal(tmp_path: Path) -> None:
+    code, said, kinds = stack(checkout(tmp_path), "--e2e", codes={"seed": 2}, script="scripts/ops/local.sh")
     assert code == 2, said
     assert kinds[:3] == ["down", "build", "start"], kinds
     assert "rest" not in kinds, kinds
 
 
-def test_local_sh_deletes_the_end_to_end_stack_s_volume_alone() -> None:
+def test_local_sh_deletes_the_end_to_end_stack_s_volume_alone(tmp_path: Path) -> None:
     # Its own call rather than `e2e_stack.sh`'s, so `stack` holds the project local.sh names.
-    code, said, kinds = stack(checkout(), "--e2e", "--down", script="scripts/ops/local.sh")
+    code, said, kinds = stack(checkout(tmp_path), "--e2e", "--down", script="scripts/ops/local.sh")
     assert code == 0, said
     assert kinds == ["down"], kinds
 
 
-def test_local_sh_holds_the_local_stack_to_its_own_name() -> None:
+def test_local_sh_holds_the_local_stack_to_its_own_name(tmp_path: Path) -> None:
     """`--down --fresh` deletes the named stack's volumes, so a caller's variable or a `.env` naming another stack must not reach it."""
     code, said, kinds = stack(
-        checkout(), "--down", "--fresh", script="scripts/ops/local.sh", reaches=(LOCAL_FILES, LOCAL_PROJECT), caller="another-stack"
+        checkout(tmp_path), "--down", "--fresh", script="scripts/ops/local.sh", reaches=(LOCAL_FILES, LOCAL_PROJECT), caller="another-stack"
     )
     assert code == 0, said
     assert kinds == ["down"], kinds

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from conftest import BASH, REPO_ROOT, base_env, new_root, run_bounded, run_shell, write_shell
+from conftest import BASH, REPO_ROOT, base_env, run_bounded, run_shell, write_shell
 
 # `version` is the engine's and `compose version` the plugin's, and every other `compose` call is a render. `run` is
 # the docs scope's lychee, answering `FL_LYCHEE_EXIT`, and the images scope's probes, each answering as a clean image
@@ -95,13 +95,14 @@ def _committed(root: Path) -> None:
         assert done.returncode == 0, done.stdout + done.stderr
 
 
-def _gate(*scopes: str, answers: dict[str, str], committed: bool = True) -> tuple[int, str]:
+def _gate(scratch: Path, *scopes: str, answers: dict[str, str], committed: bool = True) -> tuple[int, str]:
     """`verify.sh` run once over `scopes` behind the stand-ins, its exit code and both streams.
 
     The tree holds a contract its stand-in generators write again, and is a repository holding it where `committed`.
+    The tree and the stand-ins are two folders under `scratch`.
     """
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
-    root = new_root("fl-gate-endings-")
+    root = scratch / "checkout"
     for path in COPIED:
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / path, root / path)
@@ -119,7 +120,8 @@ def _gate(*scopes: str, answers: dict[str, str], committed: bool = True) -> tupl
     venv.mkdir(parents=True)
     os.chmod(write_shell(venv / "python", PYTHON), 0o755)
     os.chmod(write_shell(venv / "zizmor", _answers("FL_ZIZMOR_EXIT")), 0o755)
-    stubs = new_root("fl-gate-endings-engine-")
+    stubs = scratch / "engine"
+    stubs.mkdir()
     os.chmod(write_shell(stubs / "docker", DOCKER), 0o755)
     os.chmod(write_shell(stubs / "uv", _answers("FL_UV_EXIT")), 0o755)
     os.chmod(write_shell(stubs / "pnpm", PNPM), 0o755)
@@ -148,9 +150,9 @@ SAFE: Final = "Safe to merge."
         pytest.param(("--scripts", "--backend", "--frontend"), "Green — 3 scopes, no findings, ", id="three-scopes"),
     ],
 )
-def test_only_a_green_run_of_every_scope_is_safe_to_merge(flags: tuple[str, ...], closes: str) -> None:
+def test_only_a_green_run_of_every_scope_is_safe_to_merge(flags: tuple[str, ...], closes: str, tmp_path: Path) -> None:
     """A run naming fewer scopes closes green and never as safe to merge."""
-    exited, output = _gate(*flags, answers={})
+    exited, output = _gate(tmp_path, *flags, answers={})
     wrong = _wrong(exited, output, 0, closes)
     if not flags and SAFE not in output:
         wrong.append("a green run of every scope did not call itself safe to merge")
@@ -169,10 +171,10 @@ def test_only_a_green_run_of_every_scope_is_safe_to_merge(flags: tuple[str, ...]
     ],
 )
 def test_a_run_beside_others_ends_on_the_class_its_scope_ended_on(
-    answers: dict[str, str], code: int, row: tuple[str, str], closes: str
+    answers: dict[str, str], code: int, row: tuple[str, str], closes: str, tmp_path: Path
 ) -> None:
     """The docs and ops scopes side by side, one ending on a finding, a refusal or a crash: the run and its row end so."""
-    exited, output = _gate("--docs", "--ops", answers=answers)
+    exited, output = _gate(tmp_path, "--docs", "--ops", answers=answers)
     wrong = _wrong(exited, output, code, "running side by side: docs ops")
     scope, result = row
     if not re.search(rf"^\s+{scope}\s+{result}\s", output, re.MULTILINE):
@@ -182,18 +184,18 @@ def test_a_run_beside_others_ends_on_the_class_its_scope_ended_on(
     assert not wrong, "\n".join(wrong) + "\n" + output
 
 
-def test_a_registry_pnpm_cannot_reach_is_a_refusal() -> None:
+def test_a_registry_pnpm_cannot_reach_is_a_refusal(tmp_path: Path) -> None:
     """pnpm answers 1 for a registry it could not reach as for a finding, so its code decides."""
-    exited, output = _gate("--frontend", answers={"FL_PNPM_dedupe": "1:META_FETCH_FAIL"})
+    exited, output = _gate(tmp_path, "--frontend", answers={"FL_PNPM_dedupe": "1:META_FETCH_FAIL"})
     wrong = _wrong(exited, output, 2, "pnpm could not read the registry")
     assert not wrong, "\n".join(wrong) + "\n" + output
 
 
-def test_a_contract_check_git_cannot_answer_is_a_crash() -> None:
+def test_a_contract_check_git_cannot_answer_is_a_crash(tmp_path: Path) -> None:
     """Outside a repository git answers 128 for the untracked files it was asked, and the check ends as a crash.
 
     A bare read inside the check, run where bash suspends the error trap, passed it as none untracked.
     """
-    exited, output = _gate("--db", answers={}, committed=False)
+    exited, output = _gate(tmp_path, "--db", answers={}, committed=False)
     wrong = _wrong(exited, output, 3, "fatal: not a git repository")
     assert not wrong, "\n".join(wrong) + "\n" + output

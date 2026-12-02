@@ -2,21 +2,15 @@
 
 The readers hold no state and are shared whole -- a module spelling one for itself answers a question
 nothing else is held to, which is how two copies of one reader come to disagree.
-
-Invariants:
-  Every fixture tree is registered here and removed by `pytest_sessionfinish`, inside the run rather than after it.
 """
 
 from __future__ import annotations
 
-import contextlib
 import os
 import shutil
-import stat
 import subprocess
 import sys
-import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -31,8 +25,6 @@ BASH: Final = shutil.which("bash")
 WINDOWS: Final = sys.platform == "win32"
 # The runtime Git Bash's own bash runs on, which none of the launchers in front of it sits beside.
 MSYS_RUNTIME: Final = "msys-2.0.dll"
-
-_OWNED: list[Path] = []
 
 
 def base_env() -> dict[str, str]:
@@ -84,24 +76,6 @@ def run_shell(
     return run_bounded((bash, script.as_posix(), *args), env=env, cwd=cwd)
 
 
-def new_root(prefix: str) -> Path:
-    root = Path(tempfile.mkdtemp(prefix=prefix)).resolve()
-    _OWNED.append(root)
-    return root
-
-
-def discard(root: Path) -> None:
-    def clear_readonly(remove: Callable[..., object], path: str, _exc: BaseException) -> None:
-        # Windows will not unlink a read-only file, and that is how git writes every loose object --
-        # so ignoring the error alone leaves every `.git` tree behind.
-        os.chmod(path, stat.S_IWRITE)
-        remove(path)
-
-    # Around the retry, never instead of it: a failure swallowed first leaves the tree behind.
-    with contextlib.suppress(OSError):
-        shutil.rmtree(root, onexc=clear_readonly)
-
-
 def _foreign_bash(found: str | None, *, windows: bool) -> str | None:
     """Why `found` would fail cases that pass, or None where it runs them as written.
 
@@ -121,12 +95,3 @@ def pytest_configure() -> None:
     reason = _foreign_bash(BASH, windows=WINDOWS)
     if reason is not None:
         raise pytest.UsageError(reason)
-
-
-def pytest_sessionfinish() -> None:
-    """Remove every fixture tree this run built.
-
-    A hook, not `atexit`, which runs after the runner has reported.
-    """
-    while _OWNED:
-        discard(_OWNED.pop())

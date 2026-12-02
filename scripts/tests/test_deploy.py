@@ -14,10 +14,11 @@ from __future__ import annotations
 
 import os
 import shutil
+from pathlib import Path
 from typing import Final
 
 import pytest
-from conftest import BASH, REPO_ROOT, base_env, new_root, run_shell, write_shell
+from conftest import BASH, REPO_ROOT, base_env, run_shell, write_shell
 
 PREVIOUS: Final = "sha-aaaaaaa"
 NEW: Final = "sha-bbbbbbb"
@@ -106,6 +107,7 @@ def containers(**states: str | None) -> str:
 
 
 def deploy(
+    scratch: Path,
     *,
     new: str = containers(),
     new_up: int = 0,
@@ -125,19 +127,20 @@ def deploy(
     """One run deploying `NEW` over a stack whose `.env` pins `pin`, then holds `env_lines`, or with no `.env` for None.
 
     `restarted` is `NEW`'s containers once nginx's restart has answered `restart`, where they move,
-    and `journal` journald's merged configuration, None for a host with no `systemd-analyze`.
+    and `journal` journald's merged configuration, None for a host with no `systemd-analyze`. The
+    checkout and the stand-in engine are two folders under `scratch`.
     Its exit code, stdout, stderr, the engine calls and the `.env` it left, None where there is none.
     """
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
-    root = new_root("fl-deploy-")
+    root = scratch / "checkout"
     for script in ("scripts/ops/deploy.sh", "scripts/lib/_lib.sh"):
         (root / script).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / script, root / script)
     if pin is not None:
         (root / ".env").write_bytes(f"TAG={pin}\n{env_lines}".encode())
-    engine = new_root("fl-deploy-engine-")
+    engine = scratch / "engine"
     stubs = engine / "stubs"
-    stubs.mkdir()
+    stubs.mkdir(parents=True)
     for name, text in (("docker", DOCKER), ("uname", UNAME), ("systemd-analyze", SYSTEMD_ANALYZE)):
         os.chmod(write_shell(stubs / name, text), 0o755)
     if journal is not None:
@@ -183,9 +186,9 @@ def restarted_nginx(calls: list[str]) -> bool:
         pytest.param("backend", containers() + "backend running unhealthy\n", id="one-of-two-containers-unhealthy"),
     ],
 )
-def test_a_service_the_last_read_names_fails_the_deploy_although_up_answered_0(named: str, new: str):
+def test_a_service_the_last_read_names_fails_the_deploy_although_up_answered_0(named: str, new: str, tmp_path: Path):
     """`up --wait` judges each service once, and Compose 2.40.3 answered 0 at its timeout with one still starting."""
-    code, out, err, calls, pinned = deploy(new=new)
+    code, out, err, calls, pinned = deploy(tmp_path, new=new)
 
     assert code == 1, out + err
     assert pinned == f"TAG={PREVIOUS}\n"
@@ -195,9 +198,9 @@ def test_a_service_the_last_read_names_fails_the_deploy_although_up_answered_0(n
     assert not restarted_nginx(calls), calls
 
 
-def test_a_stopped_one_off_container_names_nothing():
+def test_a_stopped_one_off_container_names_nothing(tmp_path: Path):
     """`ps --all` lists the container a `docker compose run` left under its service's name; the read must not."""
-    code, out, err, calls, pinned = deploy(one_offs="backend exited \n")
+    code, out, err, calls, pinned = deploy(tmp_path, one_offs="backend exited \n")
 
     assert code == 0, out + err
     assert f"{NEW} is live." in last_line(out), out
@@ -207,9 +210,9 @@ def test_a_stopped_one_off_container_names_nothing():
 
 
 @pytest.mark.parametrize("read", ["ps-fails", "config-fails"])
-def test_a_read_compose_cannot_answer_judges_nothing_live(read: str):
+def test_a_read_compose_cannot_answer_judges_nothing_live(read: str, tmp_path: Path):
     """A read that fails names no service failing, so it is no answer."""
-    code, out, err, calls, pinned = deploy(unread=read)
+    code, out, err, calls, pinned = deploy(tmp_path, unread=read)
 
     assert code == 1, out + err
     assert pinned == f"TAG={PREVIOUS}\n"
@@ -218,9 +221,9 @@ def test_a_read_compose_cannot_answer_judges_nothing_live(read: str):
     assert not restarted_nginx(calls), calls
 
 
-def test_a_start_that_fails_names_the_failing_service_from_a_read_of_its_own():
+def test_a_start_that_fails_names_the_failing_service_from_a_read_of_its_own(tmp_path: Path):
     """No read ran before the failed `up`, so its account reads each service itself."""
-    code, out, err, calls, pinned = deploy(new_up=1, new=containers(frontend="running unhealthy"))
+    code, out, err, calls, pinned = deploy(tmp_path, new_up=1, new=containers(frontend="running unhealthy"))
 
     assert code == 1, out + err
     assert f"compose logs --tail=60 frontend TAG={NEW}" in calls, calls
@@ -228,9 +231,9 @@ def test_a_start_that_fails_names_the_failing_service_from_a_read_of_its_own():
     assert f"{NEW} did not come up." in last_line(err) and GO_BACK in last_line(err), err
 
 
-def test_a_configuration_nginx_t_refuses_fails_with_nginx_unrestarted():
+def test_a_configuration_nginx_t_refuses_fails_with_nginx_unrestarted(tmp_path: Path):
     """A restart on a refused configuration would leave the site down, where the nginx serving keeps the one it had."""
-    code, out, err, calls, pinned = deploy(nginx_t=1)
+    code, out, err, calls, pinned = deploy(tmp_path, nginx_t=1)
 
     assert code == 1, out + err
     assert not restarted_nginx(calls), calls
@@ -252,8 +255,8 @@ def test_a_configuration_nginx_t_refuses_fails_with_nginx_unrestarted():
         ),
     ],
 )
-def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(restart: int, restarted: str | None, said: str):
-    code, out, err, calls, pinned = deploy(restart=restart, restarted=restarted)
+def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(restart: int, restarted: str | None, said: str, tmp_path: Path):
+    code, out, err, calls, pinned = deploy(tmp_path, restart=restart, restarted=restarted)
 
     assert code == 1, out + err
     assert restarted_nginx(calls), calls
@@ -268,12 +271,12 @@ def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(resta
         pytest.param(None, id="no-env"),
     ],
 )
-def test_a_failed_run_with_no_other_build_pinned_names_none_to_go_back_to(pin: str | None):
+def test_a_failed_run_with_no_other_build_pinned_names_none_to_go_back_to(pin: str | None, tmp_path: Path):
     """A rerun of the build pinned live finds it pinned, and a first run no `.env`.
 
     Neither is a build to go back to.
     """
-    code, out, err, calls, pinned = deploy(pin=pin, new=containers(backend="running unhealthy"))
+    code, out, err, calls, pinned = deploy(tmp_path, pin=pin, new=containers(backend="running unhealthy"))
 
     assert code == 1, out + err
     assert "no other build is pinned to go back to" in last_line(err), err
@@ -282,9 +285,9 @@ def test_a_failed_run_with_no_other_build_pinned_names_none_to_go_back_to(pin: s
     assert pinned == (None if pin is None else f"TAG={pin}\n")
 
 
-def test_a_pull_that_failed_is_a_crash_with_the_stack_unchanged():
+def test_a_pull_that_failed_is_a_crash_with_the_stack_unchanged(tmp_path: Path):
     """Compose answers any error of a pull with its 1, a wrong flag of ours among them, so nothing was judged."""
-    code, out, err, calls, pinned = deploy(pull=1)
+    code, out, err, calls, pinned = deploy(tmp_path, pull=1)
 
     assert code == 3, out + err
     assert "The stack has not changed." in err, err
@@ -299,17 +302,17 @@ def test_a_pull_that_failed_is_a_crash_with_the_stack_unchanged():
         pytest.param("STRAY=1\n", "", id="a-line-of-no-hold"),
     ],
 )
-def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_lines: str, kept: str):
+def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_lines: str, kept: str, tmp_path: Path):
     """A deploy during a restore that lifted the hold would let the hourly passes run on data the read-back has not passed."""
-    code, out, err, calls, pinned = deploy(env_lines=env_lines)
+    code, out, err, calls, pinned = deploy(tmp_path, env_lines=env_lines)
 
     assert code == 0, out + err
     assert pinned == f"TAG={NEW}\n{kept}", pinned
 
 
-def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged():
+def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged(tmp_path: Path):
     """Docker answers 1 for a plugin it does not hold, which the wait's row would read as a build that never came up."""
-    code, out, err, calls, pinned = deploy(compose_version=1)
+    code, out, err, calls, pinned = deploy(tmp_path, compose_version=1)
 
     assert code == 2, out + err
     assert "Docker Compose did not answer" in err, err
@@ -340,9 +343,9 @@ def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged():
         ),
     ],
 )
-def test_journald_set_otherwise_than_the_runbook_is_a_refusal_with_the_stack_unchanged(journal: str, said: str):
+def test_journald_set_otherwise_than_the_runbook_is_a_refusal_with_the_stack_unchanged(journal: str, said: str, tmp_path: Path):
     """The privacy notice's nine days of server logs rest on these settings, which nothing else on the host reads back."""
-    code, out, err, calls, pinned = deploy(journal=journal)
+    code, out, err, calls, pinned = deploy(tmp_path, journal=journal)
 
     assert code == 2, out + err
     assert said in err and "Install that section's drop-ins" in err, err
@@ -350,9 +353,9 @@ def test_journald_set_otherwise_than_the_runbook_is_a_refusal_with_the_stack_unc
     assert pinned == f"TAG={PREVIOUS}\n", pinned
 
 
-def test_a_journal_configuration_that_cannot_be_read_is_said_and_the_deploy_goes_on():
+def test_a_journal_configuration_that_cannot_be_read_is_said_and_the_deploy_goes_on(tmp_path: Path):
     """A check that cannot read must not stop every deploy, a security release's among them."""
-    code, out, err, calls, pinned = deploy(journal=None)
+    code, out, err, calls, pinned = deploy(tmp_path, journal=None)
 
     assert code == 0, out + err
     assert "systemd-analyze could not read journald's configuration" in err, err
@@ -360,9 +363,9 @@ def test_a_journal_configuration_that_cannot_be_read_is_said_and_the_deploy_goes
     assert pinned == f"TAG={NEW}\n", pinned
 
 
-def test_an_index_the_new_frontend_could_not_build_is_warned_and_the_build_goes_live():
+def test_an_index_the_new_frontend_could_not_build_is_warned_and_the_build_goes_live(tmp_path: Path):
     """The frontend serves over a refused index, so its log line is the only sign of it."""
-    code, out, err, calls, pinned = deploy(frontend_log='{"message":"auth.indexes_built"}\n' + UNBUILT)
+    code, out, err, calls, pinned = deploy(tmp_path, frontend_log='{"message":"auth.indexes_built"}\n' + UNBUILT)
 
     assert code == 0, out + err
     assert "docs/ops/runbooks.md section 14" in err and UNBUILT.strip() in err, err
@@ -371,8 +374,8 @@ def test_an_index_the_new_frontend_could_not_build_is_warned_and_the_build_goes_
     assert pinned == f"TAG={NEW}\n", pinned
 
 
-def test_a_head_git_cannot_name_is_a_crash_before_compose_is_asked():
-    code, out, err, calls, pinned = deploy(deployed=None)
+def test_a_head_git_cannot_name_is_a_crash_before_compose_is_asked(tmp_path: Path):
+    code, out, err, calls, pinned = deploy(tmp_path, deployed=None)
 
     assert code == 3, out + err
     assert "git could not name the checkout's HEAD" in err, err

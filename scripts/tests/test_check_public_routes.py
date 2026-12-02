@@ -18,7 +18,7 @@ from pathlib import Path
 import check_public_routes as routes
 import nginx_conf as nginx
 import pytest
-from conftest import REPO_ROOT, new_root, run_bounded
+from conftest import REPO_ROOT, run_bounded
 
 SOURCE = "fixture.conf"
 HANDLER = "export const POST = () => new Response();\n"
@@ -64,9 +64,9 @@ def served(*blocks: str) -> tuple:
     return routes.locations(nginx.parse(text, SOURCE), SOURCE)
 
 
-def tree(*urls: str, file: str = "route.ts") -> Path:
-    """An App Router tree answering exactly the URLs given, and nothing else."""
-    app = new_root("check-public-routes-") / "app"
+def tree(root: Path, *urls: str, file: str = "route.ts") -> Path:
+    """An App Router tree under `root` answering exactly the URLs given, and nothing else."""
+    app = root / "app"
     app.mkdir(parents=True)
     for url in urls:
         write(app, url.strip("/") + "/" + file, HANDLER)
@@ -83,10 +83,10 @@ def accounted(app: Path, where: tuple) -> list:
     return routes.account(accounting(app, where))
 
 
-def test_a_handler_recorded_unmetered_is_no_finding_and_its_neighbour_still_is():
+def test_a_handler_recorded_unmetered_is_no_finding_and_its_neighbour_still_is(tmp_path: Path):
     """The record names one URL: a handler beside it, unmetered the same way, is reported."""
     recorded = routes.UNMETERED[0].path
-    app = clean_tree()
+    app = clean_tree(tmp_path)
     for url in (recorded, recorded + "2"):
         write(app, url.strip("/") + "/route.ts", HANDLER)
 
@@ -96,9 +96,9 @@ def test_a_handler_recorded_unmetered_is_no_finding_and_its_neighbour_still_is()
     assert failures(done) == [f"✗  app/{recorded.strip('/')}2/route.ts answers {recorded}2, and no location in {SOURCE} names it"]
 
 
-def test_a_handler_filed_as_a_tsx_route_is_walked_too():
+def test_a_handler_filed_as_a_tsx_route_is_walked_too(tmp_path: Path):
     """Next resolves both configured extensions, so a walk seeing one of them accounts for part of the tree."""
-    findings = accounted(tree("/api/example", file="route.tsx"), served(METERED, CATCH_ALL))
+    findings = accounted(tree(tmp_path, "/api/example", file="route.tsx"), served(METERED, CATCH_ALL))
 
     assert len(findings) == 1
     assert "/api/example" in details(findings)
@@ -107,38 +107,38 @@ def test_a_handler_filed_as_a_tsx_route_is_walked_too():
 GENERATED = "export default function meta() {\n  return [];\n}\n"
 
 
-def with_files(*names: str) -> Path:
-    """An App Router tree holding exactly the files named, each at its path under the tree's root."""
-    app = new_root("check-public-routes-") / "app"
+def with_files(root: Path, *names: str) -> Path:
+    """An App Router tree under `root` holding exactly the files named, each at its path under the tree's root."""
+    app = root / "app"
     app.mkdir(parents=True)
     for name in names:
         write(app, name, GENERATED)
     return app
 
 
-def test_a_reserved_metadata_name_the_map_does_not_carry_refuses():
+def test_a_reserved_metadata_name_the_map_does_not_carry_refuses(tmp_path: Path):
     """The gap this population closes is the NEXT metadata file, which silence would let through."""
     with pytest.raises(routes.RouteShape, match="opengraph-image"):
-        routes.metadata(with_files("opengraph-image.tsx"))
+        routes.metadata(with_files(tmp_path, "opengraph-image.tsx"))
 
 
-def test_a_metadata_convention_below_the_tree_root_refuses():
+def test_a_metadata_convention_below_the_tree_root_refuses(tmp_path: Path):
     """A nested sitemap's URL is decided by what the file exports, which this reader does not read."""
     with pytest.raises(routes.RouteShape, match="outside the App Router root"):
-        routes.metadata(with_files("dashboard/sitemap.ts"))
+        routes.metadata(with_files(tmp_path, "dashboard/sitemap.ts"))
 
 
-def test_an_exact_match_carrying_no_limit_req_is_a_finding():
+def test_an_exact_match_carrying_no_limit_req_is_a_finding(tmp_path: Path):
     """The gap the check exists for: a location naming the handler and metering nothing."""
-    findings = accounted(tree("/api/bewerbung"), served(exact("/api/bewerbung", metered=False), CATCH_ALL))
+    findings = accounted(tree(tmp_path, "/api/bewerbung"), served(exact("/api/bewerbung", metered=False), CATCH_ALL))
 
     assert len(findings) == 1
     assert "carries no limit_req" in details(findings)
 
 
-def test_a_handler_no_location_names_is_a_finding():
+def test_a_handler_no_location_names_is_a_finding(tmp_path: Path):
     """A route handler added with no edge change at all, which is how one ships unmetered."""
-    findings = accounted(tree("/api/example"), served(METERED, CATCH_ALL))
+    findings = accounted(tree(tmp_path, "/api/example"), served(METERED, CATCH_ALL))
 
     assert len(findings) == 1
     assert "/api/example" in details(findings)
@@ -149,10 +149,10 @@ def test_the_catch_all_is_never_coverage():
     assert routes.covering_prefix("/api/example", served(CATCH_ALL)) is None
 
 
-def test_a_prefix_covering_a_handler_needs_a_recorded_reason():
+def test_a_prefix_covering_a_handler_needs_a_recorded_reason(tmp_path: Path):
     """A prefix names where a path goes and meters nothing, so the reason is the whole accounting."""
     assert routes.declaring("/api/example/") is None, "the prefix this case plants is one REASONS records"
-    app = clean_tree()
+    app = clean_tree(tmp_path)
     write(app, "api/example/one/route.ts", HANDLER)
 
     done = run_checker(app, clean(prefix("/api/example/")))
@@ -163,9 +163,9 @@ def test_a_prefix_covering_a_handler_needs_a_recorded_reason():
     ]
 
 
-def test_a_dynamic_segment_with_no_prefix_over_it_is_unmeterable():
+def test_a_dynamic_segment_with_no_prefix_over_it_is_unmeterable(tmp_path: Path):
     """An exact match cannot name a catch-all's URLs, so only a prefix reaches the subtree at all."""
-    findings = accounted(tree("/api/auth/[...all]"), served(METERED, CATCH_ALL))
+    findings = accounted(tree(tmp_path, "/api/auth/[...all]"), served(METERED, CATCH_ALL))
 
     assert len(findings) == 1
     assert "unmeterable" in details(findings)
@@ -178,11 +178,11 @@ def test_a_prefix_inside_the_dynamic_segment_does_not_cover_it():
     assert routes.covering_prefix("/api/auth/", served(inner, CATCH_ALL)) is None
 
 
-def test_a_location_answering_itself_covers_no_handler():
+def test_a_location_answering_itself_covers_no_handler(tmp_path: Path):
     """It forwards nothing, so its zone meters no handler: one at its path is a handler no location names."""
     answered = block("location = /api/intern", ZONE, "        return 404;\n")
 
-    findings = accounted(tree("/api/intern"), served(METERED, answered, CATCH_ALL))
+    findings = accounted(tree(tmp_path, "/api/intern"), served(METERED, answered, CATCH_ALL))
 
     assert len(findings) == 1
     assert f"no location in {SOURCE} names it" in details(findings)
@@ -257,9 +257,9 @@ def clean(*blocks: str) -> str:
     return "server {\n" + METERED + "".join(blocks) + CATCH_ALL + "}\n"
 
 
-def clean_tree() -> Path:
-    """A route handler with the location `clean` gives it."""
-    return tree("/api/bewerbung")
+def clean_tree(root: Path) -> Path:
+    """A route handler under `root` with the location `clean` gives it."""
+    return tree(root, "/api/bewerbung")
 
 
 def run_checker(app: Path, text: str | bytes, *, tree: Path | None = None) -> subprocess.CompletedProcess[str]:
@@ -278,16 +278,16 @@ def failures(done: subprocess.CompletedProcess[str]) -> list[str]:
     return [line.strip() for line in done.stdout.splitlines() if line.strip().startswith("✗")]
 
 
-def test_a_clean_pair_exits_zero():
+def test_a_clean_pair_exits_zero(tmp_path: Path):
     """The contract's passing arm, and what the gate's ops section reads as a green step."""
-    done = run_checker(clean_tree(), clean())
+    done = run_checker(clean_tree(tmp_path), clean())
 
     assert done.returncode == 0, done.stdout + done.stderr
 
 
-def test_a_finding_fails_the_run():
+def test_a_finding_fails_the_run(tmp_path: Path):
     """`main` answers 1 for what the accounting finds, the finding printed for the reader."""
-    app = clean_tree()
+    app = clean_tree(tmp_path)
     write(app, "api/example/route.ts", HANDLER)
 
     done = run_checker(app, clean())
@@ -296,17 +296,17 @@ def test_a_finding_fails_the_run():
     assert failures(done) == [f"✗  app/api/example/route.ts answers /api/example, and no location in {SOURCE} names it"]
 
 
-def test_a_construct_it_cannot_parse_exits_two():
+def test_a_construct_it_cannot_parse_exits_two(tmp_path: Path):
     """A refusal collapsed into a failure sends a reader to repair the routes rather than the reader."""
-    done = run_checker(clean_tree(), "server {\n" + block("location ~ ^/api/", PASS) + "}\n")
+    done = run_checker(clean_tree(tmp_path), "server {\n" + block("location ~ ^/api/", PASS) + "}\n")
 
     assert done.returncode == routes.EXIT_REFUSED, done.stdout + done.stderr
     assert "the location modifier '~'" in done.stderr, done.stderr
 
 
-def test_a_metadata_file_this_reader_cannot_place_exits_two():
+def test_a_metadata_file_this_reader_cannot_place_exits_two(tmp_path: Path):
     """The gap the population closes, at the exit contract: the next metadata route ends the run."""
-    app = clean_tree()
+    app = clean_tree(tmp_path)
     write(app, "twitter-image.tsx", GENERATED)
 
     done = run_checker(app, clean())
@@ -315,9 +315,9 @@ def test_a_metadata_file_this_reader_cannot_place_exits_two():
     assert "the metadata image 'twitter-image.tsx'" in done.stderr, done.stderr
 
 
-def test_a_missing_route_tree_exits_two():
+def test_a_missing_route_tree_exits_two(tmp_path: Path):
     """Input the checker cannot read is a refusal, never a tree it may call accounted for."""
-    app = clean_tree()
+    app = clean_tree(tmp_path)
 
     done = run_checker(app, clean(), tree=app.parent / "gone")
 
@@ -325,9 +325,9 @@ def test_a_missing_route_tree_exits_two():
     assert "no App Router tree here" in done.stderr, done.stderr
 
 
-def test_a_configuration_that_is_not_utf_8_exits_two():
+def test_a_configuration_that_is_not_utf_8_exits_two(tmp_path: Path):
     """A byte no decoder places is input this check cannot judge, and a traceback is not a verdict."""
-    done = run_checker(clean_tree(), b"# \xff\n" + clean().encode("utf-8"))
+    done = run_checker(clean_tree(tmp_path), b"# \xff\n" + clean().encode("utf-8"))
 
     assert done.returncode == routes.EXIT_REFUSED, done.stdout + done.stderr
     assert "Traceback" not in done.stderr, done.stderr
