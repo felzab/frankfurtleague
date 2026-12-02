@@ -306,9 +306,8 @@ jobs:
       # container's address to fail a later journey.
       - name: Keep Docker's interfaces from changing an address under the browser
         run: sudo sysctl --write net.ipv6.conf.default.addr_gen_mode=1
-      # The stack as `local.sh --e2e` raises it, its keys and its mail sink included, from the images
-      # loaded above. The database starts alone and without a wait, so its pull and its wait for health
-      # overlap the install below; the backend waits on that health, so it starts after the install.
+      # The stack as `local.sh --e2e` raises it: this step pulls the database and starts it without a
+      # wait, so only its wait for health overlaps the install below, after which the backend starts.
       - name: Start the database
         run: ./scripts/ops/e2e_stack.sh start
       # The image holds no Playwright package, so the journeys run from this install.

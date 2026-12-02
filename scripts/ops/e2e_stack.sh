@@ -85,8 +85,8 @@ if [[ "$PHASE" == start ]]; then
     ok "images built"
   fi
 
-  # The database alone and no wait, so a caller's own work runs while it is pulled and turns healthy: Compose starts
-  # the backend only once the database is healthy, so naming it here would hold this call until then.
+  # The database alone and no wait, its pull inside this call, so a caller's own work runs while it turns healthy:
+  # Compose starts the backend only once the database is healthy, so naming it here would hold this call until then.
   step "The database, starting"
   quietly docker compose up -d --no-build --remove-orphans mongo
   ok "started"
