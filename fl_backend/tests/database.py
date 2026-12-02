@@ -130,9 +130,7 @@ def shared_client(url: str) -> AsyncMongoClient:
 
     client = _CLIENTS.get(url)
     if client is None:
-        # `poll`, the mode the driver picks for a process frozen between calls: the loop stands still between cases, and
-        # a streaming check outliving its timeout there clears the pool on resume, cancelling the next case's operations.
-        client = _CLIENTS[url] = new_client(url, serverMonitoringMode="poll")
+        client = _CLIENTS[url] = new_client(url)
 
     return client
 

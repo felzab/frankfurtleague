@@ -276,9 +276,10 @@ TMPFS_DATA_OPTIONS = "size=1g"
 # is ENOSPC, then `WT_PANIC`, then a dead container.
 REPLICA_SET_OPLOG_MB = 128
 
-# In the url `_elected` builds: a streaming monitor's close leaves no
-# TIME_WAIT on Windows, so its port is reused at once, and under load WSL's mirrored loopback
-# relay stalls a connect on it past the request deadline.
+# In the url `_elected` builds, so every client of the tier polls: a streaming monitor's close leaves
+# no TIME_WAIT on Windows, so its port is reused at once, and under load WSL's mirrored loopback
+# relay stalls a connect on it past the request deadline; and the loop stands still between cases,
+# where a streaming check outliving its timeout clears the pool on resume, cancelling the next case's operations.
 POLLING_MONITORS = "serverMonitoringMode=poll"
 
 # What `pytest_configure_node` hands each worker, so one container serves the whole run.
