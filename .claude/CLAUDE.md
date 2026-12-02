@@ -58,9 +58,6 @@ else binds the agent as written.
   found on `main` go across with `git checkout -b <name>`; say plainly that it happened.
 - Every change reaches its base through a pull request. Open it yourself, always as a draft:
   `gh pr create --draft`. **Only marking it ready and merging it are the owner's**, by any route.
-  Once the owner merges, sync the primary checkout from a clean tree —
-  `git checkout <base> && git pull --ff-only origin <base>` — and delete the merged branch:
-  `git branch -d <name>`, and `git push origin --delete <name>` where GitHub has not already.
 - Never run `git reset --hard`, and never discard uncommitted work you did not write — for example
   `git stash`, `git clean`, `git checkout -f` or `git switch -f`, or `git checkout -- <path>` or
   `git restore` over another session's edits. Undo your own commit with `git reset --soft HEAD~1`.
@@ -198,9 +195,6 @@ that session dispatches, whose copy is the session's own: brief a changed rule t
 words.
 
 ## 9. Commands and refusals
-
-**The session's mode, attended or away, changes only on the owner's own words**, typed as
-`/orchestra:away` or `/orchestra:back` or said to the same effect, never on an agent's own reading.
 
 **Comply with every refusal from a permission rule or a hook, and never route around it.** Write a
 multi-line file with the `Write` tool, never a heredoc. Give each shell command one purpose: a deny
