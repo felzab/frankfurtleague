@@ -60,8 +60,23 @@ client.on("commandStarted", (event) => {
   if (event.databaseName === MONGO_DB_NAME) sent.push(`${event.commandName} ${String(event.command[event.commandName])}`);
 });
 
-/** The commands `read` sends, in the order it sends them. */
+// The library's adapter starts its index builds unawaited when the first case builds the library, and a build
+// waiting on a connection still opening is sent whenever that connection opens, inside a count or not.
+let checkouts = 0;
+const quieted: (() => void)[] = [];
+client.on("connectionCheckOutStarted", () => {
+  checkouts += 1;
+});
+const checkoutEnded = (): void => {
+  checkouts -= 1;
+  if (checkouts === 0) for (const settle of quieted.splice(0)) settle();
+};
+client.on("connectionCheckedIn", checkoutEnded);
+client.on("connectionCheckOutFailed", checkoutEnded);
+
+/** The commands `read` sends, in the order it sends them, counted once every command begun before it has been answered. */
 async function sentBy(read: () => Promise<unknown>): Promise<string[]> {
+  if (checkouts > 0) await new Promise<void>((settle) => quieted.push(settle));
   const before = sent.length;
   await read();
   return sent.slice(before);
