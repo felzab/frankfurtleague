@@ -26,9 +26,9 @@
 #   location naming a zone refusing once its key is spent. No rate is held.
 # - Every body cap takes its figure and refuses a byte past it.
 #
-# A Docker call that fails, creating the network, starting a container or its relay, reading its
-# streams, its port or its state, is a crash; nginx refusing the configuration it was handed, read off a
-# container that stopped, is the finding. A request the edge did not answer is graded by the 000 curl
+# A Docker call that fails, creating the network, starting a container, reading its streams, its port
+# or its state, is a crash; nginx refusing the configuration it was handed, read off a container that
+# stopped, is the finding. A request the edge did not answer is graded by the 000 curl
 # wrote for it.
 #
 #   ./scripts/checks/edge_test.sh --verbose   print the access line every case was graded on
@@ -118,7 +118,6 @@ server {
     # Off, so the stub's own lines stay out of the stream being asserted.
     access_log off;
     add_header X-Seen-Traceparent $http_traceparent always;
-    add_header X-Seen-Next-Action $http_next_action always;
     add_header X-Seen-Forwarded-Proto $http_x_forwarded_proto always;
     # Any body, so a 413 the body caps' cases read is the edge's and never the stub's own 1m default.
     client_max_body_size 0;
@@ -127,22 +126,11 @@ server {
     if ($arg_upstream = fail) { return 444; }
 STUB
   for name in "${!SECURITY_HEADERS[@]}"; do printf '    add_header %s "upstream" always;\n' "$name"; done
-  # Setting no header, so it forwards every one the edge sent as the edge sent it, to the listener
-  # the empty `Next-Action` case starts.
-  printf '%s\n' '    location = /next-action-relay { proxy_pass http://127.0.0.1:3001; }'
   # An answer sent at a hundred bytes a second, three seconds whole, so the requests the connection
   # ceiling's case sends are all in flight at once.
   printf '    location = /held { limit_rate 100; return 200 "%s\\n"; }\n' "$(printf '%0299d' 0)"
   printf '%s\n' '    location / { return 200 "stub\n"; }' '}'
 } > "${SCRATCH}/zz-upstream-stub.conf"
-# The relay's listener answers only after recording the head's blank line: one answering first, as a
-# piped `nc` does, lets the stub's nginx, which reads an upstream's answer whatever it has sent, close
-# before writing the request.
-cat > "${SCRATCH}/relay-record.sh" <<'RECORD'
-cr="$(printf '\r')"
-while IFS= read -r line; do printf '%s\n' "$line"; [ "$line" = "$cr" ] && break; done > /tmp/relay-seen
-printf 'HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n'
-RECORD
 
 # Each `*.conf` of `nginx/local/` mounted by name beside the stub, which a read-only directory
 # mount would refuse. The empty tmpfs under them hides the image's own `default.conf`, as the
@@ -194,7 +182,6 @@ if verbose; then info "the model starts ${EDGE_IMAGE} with: ${EDGE_PRIVILEGES[*]
 quietly docker network create "$NETWORK"
 STUB_SOURCE="$(mount_source "${SCRATCH}/zz-upstream-stub.conf")"
 SHARED_SOURCE="$(mount_source "${REPO_ROOT}/nginx/shared")"
-RELAY_SOURCE="$(mount_source "${SCRATCH}/relay-record.sh")"
 PROD_SOURCE="$(mount_source "${REPO_ROOT}/nginx/prod")"
 # Before either edge, as compose orders the pair before nginx: a configuration resolving its upstreams
 # at load still starts, and fails only the case aimed at it.
@@ -209,7 +196,6 @@ MSYS_NO_PATHCONV=1 docker run -d --name "$CONTAINER" \
   "${EDGE_PRIVILEGES[@]}" \
   -v "${SHARED_SOURCE}:/etc/nginx/shared:ro" \
   -v "${STUB_SOURCE}:/etc/nginx/conf.d/zz-upstream-stub.conf:ro" \
-  -v "${RELAY_SOURCE}:/relay-record.sh:ro" \
   "$EDGE_IMAGE" > /dev/null
 
 # A container stopped as it started is nginx refusing the configuration it was handed, in its own words
@@ -391,18 +377,16 @@ EDGE_NOT_FOUND=( /api/auth /_next/static )
 # header no `proxy_set_header` names, so a location dropping the inherited set hands it to Next as
 # it arrived.
 CLIENT_TRACE="0af7651916cd43dd8448eb211c80319c"
-# On a GET, which the action zone's key leaves out, and inside the burst of every zone keyed on a GET,
-# so every location answers.
-CLIENT_ACTION="fl-edge-action-probe"
-# One curl for every path, each response's headers to a file of its own, and the counting in bash:
-# on Windows a spawn costs ~0.1s, which a grep per header would pay a hundred times.
+# A GET to each path, which the action zone's key leaves out, and inside the burst of every zone keyed
+# on a GET, so every location answers. One curl for every path, each response's headers to a file of
+# its own, and the counting in bash: on Windows a spawn costs ~0.1s, which a grep per header would pay
+# a hundred times.
 HEADER_REQUESTS=()
 for _i in "${!HEADER_PATHS[@]}"; do
   if (( _i > 0 )); then HEADER_REQUESTS+=( --next ); fi
   HEADER_REQUESTS+=( -s -o /dev/null -D "${SCRATCH}/headers-${_i}" --max-time 5 -H "Host: localhost"
     -H "traceparent: 00-${CLIENT_TRACE}-b7ad6b7169203331-01"
-    -H "X-Forwarded-Proto: https"
-    -H "Next-Action: ${CLIENT_ACTION}" "${BASE}${HEADER_PATHS[_i]}" )
+    -H "X-Forwarded-Proto: https" "${BASE}${HEADER_PATHS[_i]}" )
 done
 curl "${HEADER_REQUESTS[@]}" || true
 for _i in "${!HEADER_PATHS[@]}"; do
@@ -424,12 +408,6 @@ for _i in "${!HEADER_PATHS[@]}"; do
   if [[ "${SENT_VALUE[x-seen-forwarded-proto]:-}" != http ]]; then
     fail "UPSTREAM ${HEADER_PATHS[_i]}"
     detail "expected X-Forwarded-Proto http upstream from the local edge, it received '${SENT_VALUE[x-seen-forwarded-proto]:-}'"
-    HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
-  fi
-  # That no location clears the id a server action is posted with; the empty one is the relay's below.
-  if [[ "${SENT_VALUE[x-seen-next-action]:-}" != "$CLIENT_ACTION" ]]; then
-    fail "UPSTREAM ${HEADER_PATHS[_i]}"
-    detail "expected Next-Action ${CLIENT_ACTION} upstream, it received '${SENT_VALUE[x-seen-next-action]:-}'"
     HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
   fi
 done
@@ -457,54 +435,6 @@ for not_found in "${EDGE_NOT_FOUND[@]}"; do
     HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
   fi
 done
-
-# --- an empty Next-Action, as Next would receive it --------------------------------------------------
-
-# The empty header `nginx/shared/site.conf` drops before Next, which runs one as a server action: the
-# stub's `$http_next_action` reads empty and missing alike, so a raw listener behind the stub's relay
-# records the headers themselves.
-
-# One transfer through the edge to the relay, the request the listener recorded answered in the
-# variable `$1` names, or nothing where no whole header block arrived.
-relay_seen() { # $1 the variable · the curl options naming the transfer's headers
-  local _relay_into="$1" _k status="" seen=""
-  shift
-  printf -v "$_relay_into" '%s' ""
-  MSYS_NO_PATHCONV=1 docker exec -d "$CONTAINER" sh -c "rm -f /tmp/relay-seen; exec nc -l -p 3001 -e sh /relay-record.sh"
-  # A 502 alone is retried, the relay's answer before the listener is up: the listener takes one
-  # connection, so a retry after a timeout that reached it reads a 502 and judges nothing.
-  for (( _k = 0; _k < 25; _k++ )); do
-    status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H "Host: localhost" "$@" "${BASE}/next-action-relay")" || true
-    [[ "$status" == 502 ]] || break
-    sleep 0.2
-  done
-  # What the listener recorded, nothing where no request reached it, so Docker's own failure alone is
-  # one: a crash. The `.` keeps the head's closing newline, which the capture would strip: a bodiless
-  # request ends on its blank line, so without it no whole head ever matches.
-  seen="$(MSYS_NO_PATHCONV=1 docker exec "$CONTAINER" sh -c 'if [ -f /tmp/relay-seen ]; then cat /tmp/relay-seen; fi; printf .')"
-  seen="${seen%.}"
-  # A capture cut before its blank line can lack the very header the empty case looks for, which
-  # would read as the edge having dropped it.
-  [[ "$seen" == *$'\r\n\r\n'* ]] || return 0
-  printf -v "$_relay_into" '%s' "${seen//$'\r'/}"
-}
-relay_seen RELAY_SENT -H "Next-Action: ${CLIENT_ACTION}"
-relay_seen RELAY_EMPTY -H "Next-Action;"
-if [[ "$RELAY_SENT" != *"GET /next-action-relay "* || "$RELAY_EMPTY" != *"GET /next-action-relay "* ]]; then
-  refuse "the stub's relay recorded no whole request head, so whether the edge hands Next an empty Next-Action was not judged.
-It listens with the image's own busybox nc: ask it with  docker exec ${CONTAINER} nc -h"
-fi
-# The control: a relay dropping every Next-Action would pass the empty case below unasked.
-if ! grep -qiE "^next-action: ${CLIENT_ACTION}$" <<< "$RELAY_SENT"; then
-  fail "UPSTREAM /next-action-relay"
-  detail "expected Next-Action ${CLIENT_ACTION} at the relay, it recorded: ${RELAY_SENT}"
-  HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
-fi
-if grep -qi "^next-action:" <<< "$RELAY_EMPTY"; then
-  fail "UPSTREAM an empty Next-Action"
-  detail "the edge handed Next an empty Next-Action, which Next runs as a server action and the action meter reads as none: ${RELAY_EMPTY}"
-  HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
-fi
 
 # --- the rate zones -------------------------------------------------------------------------------
 
@@ -568,20 +498,19 @@ burst_of() { # $1 the variable to set, $2 the location's arguments as the file w
 ACTION_LABELS=()
 ACTION_CONFIG=()
 
-# The server-action zone, on the local edge: a flood past the burst is refused, both form posts count
-# as actions, and a request that is no action is never metered. Thirty past the burst, inside the same
-# seconds: the burst and the second or two of refill are spent.
+# The server-action zone, on the local edge: a flood past the burst is refused, a POST counts whatever
+# it carries, and a GET is never metered. Thirty past the burst, inside the same seconds: the burst and
+# the second or two of refill are spent.
 burst_of ACTION_BURST / action
 for (( _n = 0; _n <= ACTION_BURST + 30; _n++ )); do
   action_request action-flood -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" \
     --data '[]' "${BASE}/"
 done
-# The key spent, so each of these is refused only if the map takes it for an action.
+# The key spent, so each of these, a form's post carrying no `Next-Action` as one sent before the
+# page's script loads does, is refused only if the zone meters a POST by its method alone.
 spent_request multipart -X POST -F "probe=1" "${BASE}/"
 spent_request urlencoded -X POST --data "probe=1" "${BASE}/"
 spent_request static-prefix -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/_next/static/chunk.js"
-# An id opening with a colon, which a key joined on `:` would read as no id at all.
-spent_request colon-id -X POST -H "Next-Action: :${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/"
 # A path merely opening with the sign-in library's prefix, which a prefix written without its slash
 # would meter on the library's zone alone, a budget beside this one.
 spent_request auth-lookalike -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/api/authx"
@@ -594,9 +523,7 @@ for _i in "${!LINK_ACTION_PATHS[@]}"; do
 done
 # The refusal itself, kept whole: what Next's action client reads as the press's error.
 spent_request refusal -X POST -H "Accept: ${ACTION_ACCEPT}" -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/"
-# And each of these answers 200 only if the map leaves it out, an empty `Next-Action` among them.
-action_request empty-id -X POST -H "Next-Action;" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/"
-action_request json-post -X POST -H "Content-Type: application/json" --data '{}' "${BASE}/"
+# And each of these, a GET, answers 200 only if the zone leaves it out.
 action_request page-load "${BASE}/"
 action_request asset-load "${BASE}/_next/static/chunk.js"
 
@@ -673,7 +600,6 @@ expect_action action-flood some:429
 expect_action multipart some:429
 expect_action urlencoded some:429
 expect_action static-prefix some:429
-expect_action colon-id some:429
 expect_action auth-lookalike some:429
 expect_action refusal some:429
 
@@ -763,8 +689,6 @@ grade_spent() { # $1 a `spent_request` label: graded on the half the edge refuse
 grade_spent refusal
 # Refused at an asset's address, which nginx would type by its `.js`.
 grade_spent static-prefix
-expect_action empty-id 200
-expect_action json-post 200
 expect_action page-load 200
 expect_action asset-load 200
 # A link page's action still reads the sentence: the page is a page load's alone.
@@ -884,8 +808,9 @@ for case_line in "${BODY_CASES[@]}"; do
     BODY_LABELS+=( "${body_size} bytes to ${body_path}" )
     if (( body_size > body_max )); then BODY_WANTED+=( 413 ); else BODY_WANTED+=( 200 ); fi
     if (( ${#BODY_REQUESTS[@]} > 0 )); then BODY_REQUESTS+=( --next ); fi
-    # A type the action zone's key leaves out, and inside the form and report zones' bursts on this
-    # edge, a body past its cap refused before any zone counts it, so no zone refuses first; no
+    # Inside the form and report zones' bursts on this edge, and the action zone's once its key has
+    # refilled while the connection ceiling's answers were held, a body past its cap refused before
+    # any zone counts it, so no zone refuses first; no
     # `Expect`, so each answer is the body's verdict. The body's path relative to the repository root,
     # as `config_transfer` names its files: MSYS rewrites one that looks like a POSIX path.
     BODY_REQUESTS+=( -s -o /dev/null -D "${SCRATCH}/body-headers-$(( ${#BODY_LABELS[@]} - 1 ))" -w '%{http_code}\n' --max-time 10 -H "Host: localhost" -H "Expect:"
