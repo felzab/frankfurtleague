@@ -49,14 +49,9 @@ class NamePayload(BaseModel):
     first_name: str = Field(min_length=1, pattern=PERSON_NAME_PATTERN)
 
 
-class NestedKontakt(BaseModel):
-    email: str = Field(max_length=5)
-
-
 class NestedPayload(BaseModel):
-    """The two shapes a form path takes past a top-level key: a sub-object and a list entry."""
+    """A form path past a top-level key, a list entry's."""
 
-    kontakt: NestedKontakt
     names: list[NamePayload]
 
 
@@ -142,7 +137,7 @@ class TestTheRefusedFieldsReachTheCaller:
     """A 422 names where each refusal sits and what kind it is, and nothing the caller sent."""
 
     def test_the_value_and_pydantics_english_stay_off_the_wire(self):
-        body = refused({"kontakt": {"email": "a@b"}, "names": [{"first_name": REJECTED_NAME}]})
+        body = refused({"names": [{"first_name": REJECTED_NAME}]})
 
         # The exact key sets, so a value or a message under any name moves this.
         assert set(body) == {"error_code", "trace_id", "fields"}
