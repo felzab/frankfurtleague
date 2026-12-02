@@ -8,17 +8,17 @@
 #
 # Exit 0 deployed; 1 failed, the stack left as it stands: once the start has begun, every failure, of
 # the start, of the reads after it and of nginx's test and restart, prints each service's account, and
-# the last line names the way back: from nginx's test on, a commit whose configuration nginx takes,
-# and before that test the command that deploys the build pinned before, never to be run after a
-# deploy whose migration has changed the stored data; a pin that could not be written after the
-# restart leaves the new build live, the last line naming the run that pins it; 2 refused, a wrong
-# argument, a machine that is not Linux, Docker or its Compose plugin not answering, or journald's
-# age limit or forwarding set otherwise than docs/ops/runbooks.md section 7, with the stack
-# unchanged; 130 interrupted, the stack as far as compose took it; 3 or more a step before the start
-# that crashed, a HEAD git could not name or a failed pull, each leaving the stack unchanged and its
-# sentence saying so. A build is pinned as TAG= in the .env beside the compose file once it is judged
-# healthy, and compose reads that file for every command, so `docker compose ps` and `logs` typed by
-# hand reach the stack, and a later run that fails names the build last pinned.
+# the last line names the way back: where nginx refused the configuration or did not come up on it,
+# docs/ops/runbooks.md section 1, Going back by hand, and otherwise the command that deploys the
+# build pinned before, never to be run after a deploy whose migration has changed the stored data; a
+# pin that could not be written after the restart leaves the new build live, the last line naming the
+# run that pins it; 2 refused, a wrong argument, a machine that is not Linux, Docker or its Compose
+# plugin not answering, or journald's age limit or forwarding set otherwise than
+# docs/ops/runbooks.md section 7, with the stack unchanged; 130 interrupted, the stack as far as
+# compose took it; 3 or more a step before the start that crashed, a HEAD git could not name or a
+# failed pull, each leaving the stack unchanged and its sentence saying so. A build is pinned as TAG=
+# in the .env beside the compose file once it is judged healthy, and compose reads that file for
+# every command, so `docker compose ps` and `logs` typed by hand reach the stack.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
@@ -87,7 +87,7 @@ else
 age limit was not checked against docs/ops/runbooks.md section 7. The deploy goes on."
 fi
 
-# The build last pinned, which a failed run names as the way back; a first run finds none.
+# The build last pinned, the way back a run failing anywhere but at nginx names; a first run finds none.
 prev=""
 if [[ -f .env ]]; then prev="$(sed -n 's/^TAG=//p' .env | tail -n 1)"; fi
 
@@ -252,7 +252,11 @@ fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
         exit 0
       fi
       # 3 is the restart's own failure, whose `failure` above says all there is.
-      if (( read_rc < 3 )); then read_failure "nginx came up on this checkout's configuration" "$read_rc"; fi
+      if (( read_rc < 3 )); then
+        read_failure "nginx came up on this checkout's configuration" "$read_rc"
+        # nginx has taken the configuration where another service fails, so the build before runs under it.
+        if [[ " ${FAILING[*]} " != *" nginx "* ]]; then way_back=""; fi
+      fi
     fi
   else
     read_failure "${tag} came up" "$read_rc"

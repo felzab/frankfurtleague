@@ -27,7 +27,7 @@ HEALTHY: Final = {service: "running healthy" for service in SERVICES}
 SAID_HEALTHY: Final = "every service is running and healthy"
 # A failed run's last line, which names the way back and leaves running it to the operator.
 GO_BACK: Final = f"go back to the build pinned before it:  ./scripts/ops/deploy.sh {PREVIOUS}"
-# Its way back once nginx has met the checkout's configuration, which an earlier build's run would meet again.
+# Its way back where nginx refused the checkout's configuration or did not come up on it, which an earlier build's run would meet again.
 PULL_A_COMMIT: Final = (
     "Pull a commit whose configuration nginx takes and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
 )
@@ -272,6 +272,17 @@ def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(resta
     assert pinned == f"TAG={PREVIOUS}\n"
     assert said in last_line(err) and PULL_A_COMMIT in last_line(err), err
     assert GO_BACK not in err, err
+
+
+def test_another_service_failing_after_nginx_came_up_names_the_build_before(tmp_path: Path):
+    """nginx has taken the checkout's configuration, so the build before runs under it."""
+    code, out, err, calls, pinned = deploy(tmp_path, restarted=containers(backend="running unhealthy"))
+
+    assert code == 1, out + err
+    assert restarted_nginx(calls), calls
+    assert pinned == f"TAG={PREVIOUS}\n"
+    assert "the last read finds backend not running" in last_line(err) and GO_BACK in last_line(err), err
+    assert PULL_A_COMMIT not in err, err
 
 
 @pytest.mark.parametrize(

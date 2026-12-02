@@ -106,34 +106,34 @@ never one to nginx. `docker compose logs cloudflared` names the origin it dialle
 
 **The pin is the stack's own memory.** Compose reads `.env` for every command, so
 `docker compose ps`, `logs` and `exec` typed in the checkout reach the build that runs. A later run
-that fails names the command that deploys the build it pins.
+that fails names the way back: the build it pins, or, where nginx failed,
+[Going back by hand](#going-back-by-hand).
 
-| Ending                             | Exit      | What stands afterwards                                                                                                            |
-| ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                              |
-| Live, the pin unwritten            | 1         | The new build, under this checkout's nginx configuration; `.env` still pinning the previous build until the tag is deployed again |
-| Failed                             | 1         | The stack as Compose left it; `.env` pinning the previous build, which the last line names                                        |
-| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                     |
-| Refused                            | 2         | The stack unchanged                                                                                                               |
-| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                              |
-| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                              |
+| Ending                             | Exit      | What stands afterwards                                                                                                                                          |
+| ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                                                            |
+| Live, the pin unwritten            | 1         | The new build, under this checkout's nginx configuration; `.env` still pinning the previous build until the tag is deployed again                               |
+| Failed                             | 1         | The stack as Compose left it; `.env` pinning the previous build; the last line names the way back, [Going back by hand](#going-back-by-hand) where nginx failed |
+| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                                                   |
+| Refused                            | 2         | The stack unchanged                                                                                                                                             |
+| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                                                            |
+| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                                                            |
 
 **Once the start has begun, every failure leaves the stack as it stands**: the start itself, the
 read of every service's state, `nginx -t` and nginx's restart, each named on the run's last line.
-That line names the command that deploys the build pinned before, which
-[When a run fails](#when-a-run-fails) says when to run; from nginx's test on, it names a commit
-whose configuration nginx takes instead, as [Going back by hand](#going-back-by-hand) says. **A pin
-that could not be written into `.env` after the restart** leaves the new build live and whole, under
-the configuration nginx has just loaded. The run's last line says so and names the run that pins it
-once the cause is fixed, `./scripts/ops/deploy.sh <tag>`, without which a later failing run would
-name the build before. **A refusal is a wrong argument, a machine that is not Linux, Docker or its
-Compose plugin not answering, or the journal's settings differing from
-[section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git cannot
-read or a failed pull, the run's last lines saying the stack has not changed.
+That line names the way back: the command that deploys the build pinned before, which
+[When a run fails](#when-a-run-fails) says when to run, or, where nginx refused the configuration or
+did not come up on it, [Going back by hand](#going-back-by-hand). **A pin that could not be written
+into `.env` after the restart** leaves the new build live and whole, under the configuration nginx
+has just loaded. The run's last line says so and names the run that pins it once the cause is fixed,
+`./scripts/ops/deploy.sh <tag>`, without which a later failing run would name the build before. **A
+refusal is a wrong argument, a machine that is not Linux, Docker or its Compose plugin not
+answering, or the journal's settings differing from [section 7](#7-the-journals-age-limit)'s.** **A
+crash comes before the start**: a `HEAD` git cannot read or a failed pull, the run's last lines
+saying the stack has not changed.
 
 **Where `nginx -t` refused the configuration**, the checkout still holds the refused files, which
-any later start of nginx, a reboot included, loads and fails on: pull a commit whose configuration
-nginx takes and deploy it.
+any later start of nginx, a reboot included, loads and fails on.
 
 ### When a run fails
 
@@ -144,10 +144,9 @@ nginx takes and deploy it.
    secret file is [section 16](#16-the-secret-files)'s.
 3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. Nothing goes
    back by itself, so the site stays on the failed build, or down, until a run ends 0. To serve
-   sooner, run the command the last line names, which deploys the build pinned before: **never after
-   a deploy whose migration changed the stored data**, which that build cannot read. After a failure
-   at nginx's test or restart the last line names no such command, since the earlier build meets the
-   same configuration.
+   sooner, take the way back the last line names: the command deploying the build pinned before,
+   **never after a deploy whose migration changed the stored data**, which that build cannot read,
+   or, where nginx failed, [Going back by hand](#going-back-by-hand).
 4. **Where the fault is in the build itself**, revert its change on `main` or merge its fix, and
    deploy that tag ([below](#going-back-by-hand)). Going back is the section below, never past its
    floor.
@@ -155,9 +154,9 @@ nginx takes and deploy it.
 ### Going back by hand
 
 **Going back moves the images alone.** The compose file and `nginx/` stay as the checkout holds
-them, so the build gone back to runs under this checkout's configuration. Where `nginx -t` refused
-it, a deploy of the older tag meets the same refusal: pull a commit whose configuration nginx takes
-and deploy it instead.
+them, so the build gone back to runs under this checkout's configuration. **Where nginx refused it
+or did not come up on it**, a deploy of the older tag meets the same failure: revert the change on
+`main` or merge its fix, then, once its `publish` job has succeeded, `git pull` and deploy it.
 
 **`./scripts/ops/deploy.sh <older tag>` needs the registry**: its prune removes the older build's
 images, which no container references, and its pull fetches them again. **Without the registry**,
@@ -176,7 +175,7 @@ answer is no verdict**: it judges each service once, so a service can be startin
 it answers. The third lists each running service. Pin only once it lists all four, each `running`
 and `healthy`. A service still `starting` is read again a minute later. The fourth command pins the
 build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays: every later Compose command
-reaches it, and a later deploy that fails names it.
+reaches it, and a later deploy failing anywhere but at nginx names it.
 
 **Going back leaves the change on `main`**, so the next bare deploy ships it again. Revert it on
 `main` through a pull request, or merge its repair, and deploy that tag once its `publish` job has
