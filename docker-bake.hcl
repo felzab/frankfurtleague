@@ -12,13 +12,6 @@ variable "APP_VERSION" {}
 # Where each image's tarball is written, the bytes the job checks and the publish pushes.
 variable "TARBALL_DIR" {}
 
-variable "READ_CACHE" {
-  default = false
-}
-variable "WRITE_CACHE" {
-  default = false
-}
-
 group "default" {
   targets = ["frontend", "backend"]
 }
@@ -35,14 +28,10 @@ target "frontend" {
   output   = ["type=docker,dest=${TARBALL_DIR}/frontend.tar"]
 }
 
-# A cache scope of its own, buildx overwriting rather than merging a key, and `version` left to
-# buildx, which picks the live cache service.
 target "backend" {
-  inherits   = ["docker-metadata-action"]
-  context    = "fl_backend"
-  tags       = ["${VERIFY_TAG}:backend", "${BACKEND_IMAGE}:${APP_VERSION}"]
-  args       = { APP_VERSION = APP_VERSION }
-  output     = ["type=docker,dest=${TARBALL_DIR}/backend.tar"]
-  cache-from = READ_CACHE ? ["type=gha,scope=backend"] : []
-  cache-to   = WRITE_CACHE ? ["type=gha,scope=backend,mode=max"] : []
+  inherits = ["docker-metadata-action"]
+  context  = "fl_backend"
+  tags     = ["${VERIFY_TAG}:backend", "${BACKEND_IMAGE}:${APP_VERSION}"]
+  args     = { APP_VERSION = APP_VERSION }
+  output   = ["type=docker,dest=${TARBALL_DIR}/backend.tar"]
 }
