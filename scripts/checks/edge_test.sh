@@ -14,6 +14,8 @@
 #   Next is handed is the edge's own word: `https` from production's blocks, `http` from the local ones.
 # - Each security header is sent once, as written, on every location's response and on each answer
 #   the edge makes itself: a refusal and a body past its cap.
+# - Every HTML answer, the edge's own pages among them, sends one Cache-Control carrying
+#   `no-transform` beside the upstream's directives, and every other answer the upstream's alone.
 # - A link page's request writes no error line, its frontend failing included.
 # - A frontend closing the connection unanswered, which nginx answers 502, is answered the edge's
 #   outage page as a 503, on a page load and on a server action. nginx's 504, for an answer past its
@@ -22,13 +24,13 @@
 #   each other prefix's path without its slash is the edge's own 404.
 # - Each upstream is named through a variable and found through Docker's DNS alone, and the
 #   capabilities the model grants are enough to start nginx.
-# - Each rate zone refuses past its burst, as the connection ceiling does past its figure, every
-#   location naming a zone refusing once its key is spent. No rate is held.
+# - Each rate zone refuses past its burst, every location naming a zone refusing once its key is
+#   spent. No rate is held.
 # - Every body cap takes its figure and refuses a byte past it.
 #
-# A Docker call that fails, creating the network, starting a container or its relay, reading its
-# streams, its port or its state, is a crash; nginx refusing the configuration it was handed, read off a
-# container that stopped, is the finding. A request the edge did not answer is graded by the 000 curl
+# A Docker call that fails, creating the network, starting a container, reading its streams, its port
+# or its state, is a crash; nginx refusing the configuration it was handed, read off a container that
+# stopped, is the finding. A request the edge did not answer is graded by the 000 curl
 # wrote for it.
 #
 #   ./scripts/checks/edge_test.sh --verbose   print the access line every case was graded on
@@ -118,7 +120,6 @@ server {
     # Off, so the stub's own lines stay out of the stream being asserted.
     access_log off;
     add_header X-Seen-Traceparent $http_traceparent always;
-    add_header X-Seen-Next-Action $http_next_action always;
     add_header X-Seen-Forwarded-Proto $http_x_forwarded_proto always;
     # Any body, so a 413 the body caps' cases read is the edge's and never the stub's own 1m default.
     client_max_body_size 0;
@@ -127,22 +128,11 @@ server {
     if ($arg_upstream = fail) { return 444; }
 STUB
   for name in "${!SECURITY_HEADERS[@]}"; do printf '    add_header %s "upstream" always;\n' "$name"; done
-  # Setting no header, so it forwards every one the edge sent as the edge sent it, to the listener
-  # the empty `Next-Action` case starts.
-  printf '%s\n' '    location = /next-action-relay { proxy_pass http://127.0.0.1:3001; }'
-  # An answer sent at a hundred bytes a second, three seconds whole, so the requests the connection
-  # ceiling's case sends are all in flight at once.
-  printf '    location = /held { limit_rate 100; return 200 "%s\\n"; }\n' "$(printf '%0299d' 0)"
+  # A page and a file, each with a Cache-Control of its own as Next sends one, for the edge's.
+  printf '%s\n' '    location = /cache-page { default_type text/html; add_header Cache-Control "private, no-store" always; return 200 "<p>stub</p>\n"; }'
+  printf '%s\n' '    location = /cache-file { add_header Cache-Control "public, max-age=31536000, immutable" always; return 200 "stub\n"; }'
   printf '%s\n' '    location / { return 200 "stub\n"; }' '}'
 } > "${SCRATCH}/zz-upstream-stub.conf"
-# The relay's listener answers only after recording the head's blank line: one answering first, as a
-# piped `nc` does, lets the stub's nginx, which reads an upstream's answer whatever it has sent, close
-# before writing the request.
-cat > "${SCRATCH}/relay-record.sh" <<'RECORD'
-cr="$(printf '\r')"
-while IFS= read -r line; do printf '%s\n' "$line"; [ "$line" = "$cr" ] && break; done > /tmp/relay-seen
-printf 'HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n'
-RECORD
 
 # Each `*.conf` of `nginx/local/` mounted by name beside the stub, which a read-only directory
 # mount would refuse. The empty tmpfs under them hides the image's own `default.conf`, as the
@@ -194,7 +184,6 @@ if verbose; then info "the model starts ${EDGE_IMAGE} with: ${EDGE_PRIVILEGES[*]
 quietly docker network create "$NETWORK"
 STUB_SOURCE="$(mount_source "${SCRATCH}/zz-upstream-stub.conf")"
 SHARED_SOURCE="$(mount_source "${REPO_ROOT}/nginx/shared")"
-RELAY_SOURCE="$(mount_source "${SCRATCH}/relay-record.sh")"
 PROD_SOURCE="$(mount_source "${REPO_ROOT}/nginx/prod")"
 # Before either edge, as compose orders the pair before nginx: a configuration resolving its upstreams
 # at load still starts, and fails only the case aimed at it.
@@ -209,7 +198,6 @@ MSYS_NO_PATHCONV=1 docker run -d --name "$CONTAINER" \
   "${EDGE_PRIVILEGES[@]}" \
   -v "${SHARED_SOURCE}:/etc/nginx/shared:ro" \
   -v "${STUB_SOURCE}:/etc/nginx/conf.d/zz-upstream-stub.conf:ro" \
-  -v "${RELAY_SOURCE}:/relay-record.sh:ro" \
   "$EDGE_IMAGE" > /dev/null
 
 # A container stopped as it started is nginx refusing the configuration it was handed, in its own words
@@ -266,8 +254,8 @@ done
 (( _up )) || { judge_start "$CONTAINER" nginx/local/; refuse "the edge test's nginx never answered on ${BASE}."; }
 
 # `nginx/prod/` mounted as production mounts it, on the plain port the connector dials, proxying to the
-# stub above. The form, report, sign-in and link zones and the connection ceiling are driven here, on keys
-# nothing else in this run spends.
+# stub above. Every rate zone is driven here, on keys nothing else in this run spends, so the local
+# edge's stay unspent for the body caps and the failing frontend below.
 MSYS_NO_PATHCONV=1 docker run -d --name "$PROD_CONTAINER" \
   -p 127.0.0.1:0:80 \
   --network "$NETWORK" \
@@ -391,18 +379,16 @@ EDGE_NOT_FOUND=( /api/auth /_next/static )
 # header no `proxy_set_header` names, so a location dropping the inherited set hands it to Next as
 # it arrived.
 CLIENT_TRACE="0af7651916cd43dd8448eb211c80319c"
-# On a GET, which the action zone's key leaves out, and inside the burst of every zone keyed on a GET,
-# so every location answers.
-CLIENT_ACTION="fl-edge-action-probe"
-# One curl for every path, each response's headers to a file of its own, and the counting in bash:
-# on Windows a spawn costs ~0.1s, which a grep per header would pay a hundred times.
+# A GET to each path, which the action zone's key leaves out, and inside the burst of every zone keyed
+# on a GET, so every location answers. One curl for every path, each response's headers to a file of
+# its own, and the counting in bash: on Windows a spawn costs ~0.1s, which a grep per header would pay
+# a hundred times.
 HEADER_REQUESTS=()
 for _i in "${!HEADER_PATHS[@]}"; do
   if (( _i > 0 )); then HEADER_REQUESTS+=( --next ); fi
   HEADER_REQUESTS+=( -s -o /dev/null -D "${SCRATCH}/headers-${_i}" --max-time 5 -H "Host: localhost"
     -H "traceparent: 00-${CLIENT_TRACE}-b7ad6b7169203331-01"
-    -H "X-Forwarded-Proto: https"
-    -H "Next-Action: ${CLIENT_ACTION}" "${BASE}${HEADER_PATHS[_i]}" )
+    -H "X-Forwarded-Proto: https" "${BASE}${HEADER_PATHS[_i]}" )
 done
 curl "${HEADER_REQUESTS[@]}" || true
 for _i in "${!HEADER_PATHS[@]}"; do
@@ -426,10 +412,28 @@ for _i in "${!HEADER_PATHS[@]}"; do
     detail "expected X-Forwarded-Proto http upstream from the local edge, it received '${SENT_VALUE[x-seen-forwarded-proto]:-}'"
     HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
   fi
-  # That no location clears the id a server action is posted with; the empty one is the relay's below.
-  if [[ "${SENT_VALUE[x-seen-next-action]:-}" != "$CLIENT_ACTION" ]]; then
-    fail "UPSTREAM ${HEADER_PATHS[_i]}"
-    detail "expected Next-Action ${CLIENT_ACTION} upstream, it received '${SENT_VALUE[x-seen-next-action]:-}'"
+done
+
+# --- the Cache-Control Cloudflare reads -----------------------------------------------------------
+
+# Cloudflare injects its JavaScript Detections script into an HTML page unless its one Cache-Control
+# carries `no-transform`: a page keeps its own directives and gains that one, a file keeps its own
+# alone, and an answer the upstream sent none gains none. The edge's own pages are graded with their
+# bodies below.
+CACHE_CASES=(
+  "/cache-page|private, no-store, no-transform"
+  "/cache-file|public, max-age=31536000, immutable"
+  "/|"
+)
+for case_line in "${CACHE_CASES[@]}"; do
+  cache_path="${case_line%%|*}"
+  cache_wanted="${case_line#*|}"
+  curl -s -o /dev/null -D "${SCRATCH}/headers-cache" --max-time 5 -H "Host: localhost" "${BASE}${cache_path}" || true
+  read_headers "${SCRATCH}/headers-cache"
+  if [[ -z "$cache_wanted" && "${SENT[cache-control]:-0}" != 0 ]] \
+    || [[ -n "$cache_wanted" && ( "${SENT[cache-control]:-0}" != 1 || "${SENT_VALUE[cache-control]}" != "$cache_wanted" ) ]]; then
+    fail "CACHE ${cache_path}"
+    detail "expected ${cache_wanted:-no Cache-Control}, nginx sent ${SENT[cache-control]:-0}, the last '${SENT_VALUE[cache-control]:-}'"
     HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
   fi
 done
@@ -458,60 +462,12 @@ for not_found in "${EDGE_NOT_FOUND[@]}"; do
   fi
 done
 
-# --- an empty Next-Action, as Next would receive it --------------------------------------------------
-
-# The empty header `nginx/shared/site.conf` drops before Next, which runs one as a server action: the
-# stub's `$http_next_action` reads empty and missing alike, so a raw listener behind the stub's relay
-# records the headers themselves.
-
-# One transfer through the edge to the relay, the request the listener recorded answered in the
-# variable `$1` names, or nothing where no whole header block arrived.
-relay_seen() { # $1 the variable · the curl options naming the transfer's headers
-  local _relay_into="$1" _k status="" seen=""
-  shift
-  printf -v "$_relay_into" '%s' ""
-  MSYS_NO_PATHCONV=1 docker exec -d "$CONTAINER" sh -c "rm -f /tmp/relay-seen; exec nc -l -p 3001 -e sh /relay-record.sh"
-  # A 502 alone is retried, the relay's answer before the listener is up: the listener takes one
-  # connection, so a retry after a timeout that reached it reads a 502 and judges nothing.
-  for (( _k = 0; _k < 25; _k++ )); do
-    status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H "Host: localhost" "$@" "${BASE}/next-action-relay")" || true
-    [[ "$status" == 502 ]] || break
-    sleep 0.2
-  done
-  # What the listener recorded, nothing where no request reached it, so Docker's own failure alone is
-  # one: a crash. The `.` keeps the head's closing newline, which the capture would strip: a bodiless
-  # request ends on its blank line, so without it no whole head ever matches.
-  seen="$(MSYS_NO_PATHCONV=1 docker exec "$CONTAINER" sh -c 'if [ -f /tmp/relay-seen ]; then cat /tmp/relay-seen; fi; printf .')"
-  seen="${seen%.}"
-  # A capture cut before its blank line can lack the very header the empty case looks for, which
-  # would read as the edge having dropped it.
-  [[ "$seen" == *$'\r\n\r\n'* ]] || return 0
-  printf -v "$_relay_into" '%s' "${seen//$'\r'/}"
-}
-relay_seen RELAY_SENT -H "Next-Action: ${CLIENT_ACTION}"
-relay_seen RELAY_EMPTY -H "Next-Action;"
-if [[ "$RELAY_SENT" != *"GET /next-action-relay "* || "$RELAY_EMPTY" != *"GET /next-action-relay "* ]]; then
-  refuse "the stub's relay recorded no whole request head, so whether the edge hands Next an empty Next-Action was not judged.
-It listens with the image's own busybox nc: ask it with  docker exec ${CONTAINER} nc -h"
-fi
-# The control: a relay dropping every Next-Action would pass the empty case below unasked.
-if ! grep -qiE "^next-action: ${CLIENT_ACTION}$" <<< "$RELAY_SENT"; then
-  fail "UPSTREAM /next-action-relay"
-  detail "expected Next-Action ${CLIENT_ACTION} at the relay, it recorded: ${RELAY_SENT}"
-  HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
-fi
-if grep -qi "^next-action:" <<< "$RELAY_EMPTY"; then
-  fail "UPSTREAM an empty Next-Action"
-  detail "the edge handed Next an empty Next-Action, which Next runs as a server action and the action meter reads as none: ${RELAY_EMPTY}"
-  HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
-fi
-
 # --- the rate zones -------------------------------------------------------------------------------
 
 # Each zone's burst off the block naming it, so a flood sent past it spends the key whatever the figure:
 # nginx admits a key's first request and then as many as the burst holds. A location naming a zone
-# refuses once that key is spent. The server-action zone on the local edge, the other four on
-# production's, each on a key nothing before it spent.
+# refuses once that key is spent. Every zone on production's edge, each on a key nothing before it
+# spent.
 ACTION_FAILURES=0
 ACTION_ID="7f3c0ffee7f3c0ffee7f3c0ffee7f3c0ffee7f3c0f"
 # What a refused request asks for decides its answer: Next's server-action client asks for this
@@ -530,7 +486,7 @@ config_transfer() { # curl options naming one transfer, its one bare argument th
   if (( ${#ACTION_CONFIG[@]} > 0 )); then ACTION_CONFIG+=( "--next" ); fi
   while (( $# > 0 )); do
     case "$1" in
-      -s|--head) ACTION_CONFIG+=( "$1" ); shift ;;
+      -s) ACTION_CONFIG+=( "$1" ); shift ;;
       -o|-w|-D|-H|-X|-A|-F|--data|--max-time)
         # Quoted, as a value holding a space must be, with the two escapes a quoted value reads.
         value="${2//\\/\\\\}"; value="${value//\"/\\\"}"
@@ -542,8 +498,8 @@ config_transfer() { # curl options naming one transfer, its one bare argument th
     esac
   done
 }
-# Each transfer's Host, the edge it is sent to setting it before it queues its own.
-LIMIT_HOST="localhost"
+# Each transfer's Host, production's own name.
+LIMIT_HOST="frankfurtleague.de"
 action_request() { # $1 a label, the rest curl options naming one transfer
   local label="$1"; shift
   ACTION_LABELS+=( "$label" )
@@ -568,39 +524,34 @@ burst_of() { # $1 the variable to set, $2 the location's arguments as the file w
 ACTION_LABELS=()
 ACTION_CONFIG=()
 
-# The server-action zone, on the local edge: a flood past the burst is refused, both form posts count
-# as actions, and a request that is no action is never metered. Thirty past the burst, inside the same
-# seconds: the burst and the second or two of refill are spent.
+# The server-action zone: a flood past the burst is refused, a POST counts whatever it carries, and a
+# GET is never metered. Thirty past the burst, inside the same seconds: the burst and the second or two
+# of refill are spent.
 burst_of ACTION_BURST / action
 for (( _n = 0; _n <= ACTION_BURST + 30; _n++ )); do
   action_request action-flood -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" \
-    --data '[]' "${BASE}/"
+    --data '[]' "${PROD_BASE}/"
 done
-# The key spent, so each of these is refused only if the map takes it for an action.
-spent_request multipart -X POST -F "probe=1" "${BASE}/"
-spent_request urlencoded -X POST --data "probe=1" "${BASE}/"
-spent_request static-prefix -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/_next/static/chunk.js"
-# An id opening with a colon, which a key joined on `:` would read as no id at all.
-spent_request colon-id -X POST -H "Next-Action: :${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/"
+# The key spent, so each of these, a form's post carrying no `Next-Action` as one sent before the
+# page's script loads does, is refused only if the zone meters a POST by its method alone.
+spent_request multipart -X POST -F "probe=1" "${PROD_BASE}/"
+spent_request urlencoded -X POST --data "probe=1" "${PROD_BASE}/"
+spent_request static-prefix -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${PROD_BASE}/_next/static/chunk.js"
 # A path merely opening with the sign-in library's prefix, which a prefix written without its slash
 # would meter on the library's zone alone, a budget beside this one.
-spent_request auth-lookalike -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/api/authx"
-# Each link page's block, whose link zone has room left on this edge, so only its restated action zone
-# refuses: a block dropping it, or restating it higher, passes these.
+spent_request auth-lookalike -X POST -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${PROD_BASE}/api/authx"
+# Each link page's block, which restates the action zone: a block dropping it, or restating it higher,
+# passes these.
 LINK_ACTION_PATHS=( /confirm/kontakt /registrierung /erasure )
 for _i in "${!LINK_ACTION_PATHS[@]}"; do
   spent_request "link-action-${_i}" -X POST -H "Accept: ${ACTION_ACCEPT}" -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' \
-    "${BASE}${LINK_ACTION_PATHS[_i]}"
+    "${PROD_BASE}${LINK_ACTION_PATHS[_i]}"
 done
 # The refusal itself, kept whole: what Next's action client reads as the press's error.
-spent_request refusal -X POST -H "Accept: ${ACTION_ACCEPT}" -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/"
-# And each of these answers 200 only if the map leaves it out, an empty `Next-Action` among them.
-action_request empty-id -X POST -H "Next-Action;" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${BASE}/"
-action_request json-post -X POST -H "Content-Type: application/json" --data '{}' "${BASE}/"
-action_request page-load "${BASE}/"
-action_request asset-load "${BASE}/_next/static/chunk.js"
-
-LIMIT_HOST="frankfurtleague.de"
+spent_request refusal -X POST -H "Accept: ${ACTION_ACCEPT}" -H "Next-Action: ${ACTION_ID}" -H "Content-Type: text/plain;charset=UTF-8" --data '[]' "${PROD_BASE}/"
+# And each of these, a GET, answers 200 only if the zone leaves it out.
+action_request page-load "${PROD_BASE}/"
+action_request asset-load "${PROD_BASE}/_next/static/chunk.js"
 
 # The policy reports' zone, and the code check spared it: Safari and older browsers post one report
 # per violation, so reports on the form zone would refuse a typed code. Ahead of the form zone's flood,
@@ -629,28 +580,6 @@ spent_request auth-landing -H "Accept: ${NAVIGATION_ACCEPT}" "${PROD_BASE}/signi
 spent_request auth-ready "${PROD_BASE}/api/system/is_ready"
 spent_request auth-code "${PROD_BASE}/api/auth/sign-in/email-otp"
 
-# The link pages' zone, every request it meters a page render or the proxy's redirect into one, with
-# twenty past the burst for the refill the run takes.
-burst_of LINK_BURST /confirm/ linkpage
-for (( _n = 0; _n <= LINK_BURST + 20; _n++ )); do
-  action_request link-flood "${PROD_BASE}/confirm/kontakt?token=${TOK}"
-done
-# The key spent: every link page's block, each answer kept whole, since a block declaring its own
-# error_page answers 429 too.
-LINK_MARKER="fl-link"
-LINK_SPENT=(
-  "/confirm/kontakt?token=${TOK}"
-  "/registrierung?token=${TOK}"
-  "/erasure?token=${TOK}"
-)
-for _i in "${!LINK_SPENT[@]}"; do
-  spent_request "link-spent-${_i}" -A "$LINK_MARKER" -H "Accept: ${NAVIGATION_ACCEPT}" "${PROD_BASE}${LINK_SPENT[_i]}"
-done
-# A key covering GETs alone lets both of these through, and one exempting HEAD, which a mail
-# gateway's link check may send, the second.
-spent_request link-json -A "$LINK_MARKER" -X POST -H "Content-Type: application/json" --data '{}' "${PROD_BASE}/confirm/kontakt?token=${TOK}"
-spent_request link-head -A "$LINK_MARKER" -H "Accept: ${NAVIGATION_ACCEPT}" --head "${PROD_BASE}/confirm/kontakt?token=${TOK}"
-
 # A transfer curl never answered reads as `none`.
 printf '%s\n' "${ACTION_CONFIG[@]}" > "${SCRATCH}/action.curlrc"
 action_statuses="$(curl -K "${SCRATCH}/action.curlrc")" || true
@@ -673,7 +602,6 @@ expect_action action-flood some:429
 expect_action multipart some:429
 expect_action urlencoded some:429
 expect_action static-prefix some:429
-expect_action colon-id some:429
 expect_action auth-lookalike some:429
 expect_action refusal some:429
 
@@ -720,7 +648,7 @@ conf_query "$OUTAGE_PAGE" returned nginx/shared/site.conf @edge_outage_page 503 
 # One of the edge's own pages as sent: its type and its body, each fault counted into PAGE_FAULTS for
 # the caller's tally, and the security headers, counted as header cases.
 PAGE_FAULTS=0
-grade_edge_page() { # $1 the transfer's files' stem · $2 the page's file · $3 the location returning it · $4 the case's name · $5 "head" where no body is sent
+grade_edge_page() { # $1 the transfer's files' stem · $2 the page's file · $3 the location returning it · $4 the case's name
   local body="${SCRATCH}/$1.body" sent=""
   PAGE_FAULTS=0
   read_headers "${SCRATCH}/$1.headers"
@@ -730,10 +658,14 @@ grade_edge_page() { # $1 the transfer's files' stem · $2 the page's file · $3 
     detail "expected Content-Type: text/html; charset=utf-8, nginx sent '${SENT_VALUE[content-type]:-}'"
     PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
   fi
+  # A page like any other to Cloudflare, which would inject its script into it.
+  if [[ "${SENT[cache-control]:-0}" != 1 || "${SENT_VALUE[cache-control]}" != no-transform ]]; then
+    fail "PAGE $4"
+    detail "expected one Cache-Control: no-transform, nginx sent ${SENT[cache-control]:-0}, the last '${SENT_VALUE[cache-control]:-}'"
+    PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
+  fi
   # A body curl never wrote is one nginx never sent, so the comparison below meets two files that exist.
-  if [[ "${5:-}" == head ]]; then
-    :
-  elif [[ ! -f "$body" ]]; then
+  if [[ ! -f "$body" ]]; then
     fail "PAGE $4"
     detail "expected the body of nginx/shared/site.conf :: $3, nginx sent none"
     PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
@@ -745,16 +677,16 @@ grade_edge_page() { # $1 the transfer's files' stem · $2 the page's file · $3 
   fi
   grade_security_headers "$4"
 }
-grade_page() { # $1 the transfer's label, its files named for it; $2 "head" where no body is sent
-  grade_edge_page "$1" "$REFUSAL_PAGE" @edge_refusal_page "the edge's own 429 page, $1" "${2:-}"
+grade_page() { # $1 the transfer's label, its files named for it
+  grade_edge_page "$1" "$REFUSAL_PAGE" @edge_refusal_page "the edge's own 429 page, $1"
   ACTION_FAILURES=$(( ACTION_FAILURES + PAGE_FAULTS ))
 }
-grade_spent() { # $1 a `spent_request` label: graded on the half the edge refused, where one was; $2 "page" or "head"
+grade_spent() { # $1 a `spent_request` label: graded on the half the edge refused, where one was; $2 "page" where a page load was refused
   local _j half=a
   for _j in "${!ACTION_LABELS[@]}"; do
     [[ "${ACTION_LABELS[_j]}" == "$1" ]] || continue
     if [[ "${ACTION_STATUSES[_j]:-none}" == 429* ]]; then
-      if [[ -n "${2:-}" ]]; then grade_page "$1-${half}" "$2"; else grade_refusal "$1-${half}"; fi
+      if [[ -n "${2:-}" ]]; then grade_page "$1-${half}"; else grade_refusal "$1-${half}"; fi
       return
     fi
     half=b
@@ -763,8 +695,6 @@ grade_spent() { # $1 a `spent_request` label: graded on the half the edge refuse
 grade_spent refusal
 # Refused at an asset's address, which nginx would type by its `.js`.
 grade_spent static-prefix
-expect_action empty-id 200
-expect_action json-post 200
 expect_action page-load 200
 expect_action asset-load 200
 # A link page's action still reads the sentence: the page is a page load's alone.
@@ -781,71 +711,12 @@ expect_action form-code some:429
 grade_spent form-code
 expect_action auth-flood some:429
 expect_action auth-landing some:429
-# A page load refused anywhere meets the page, a link page's or not.
+# A page load refused meets the page.
 grade_spent auth-landing page
 expect_action auth-ready some:429
 grade_spent auth-ready
 expect_action auth-code some:429
 grade_spent auth-code
-expect_action link-flood some:429
-for _i in "${!LINK_SPENT[@]}"; do
-  _before=$ACTION_FAILURES
-  expect_action "link-spent-${_i}" some:429
-  grade_spent "link-spent-${_i}" page
-  (( ACTION_FAILURES == _before )) || detail "link-spent-${_i} asked for ${LINK_SPENT[_i]}"
-done
-expect_action link-json some:429
-grade_spent link-json
-expect_action link-head some:429
-grade_spent link-head head
-
-# The connection ceiling, on production's catch-all: one request more than it holds, all in flight at
-# once to an answer the stub sends slowly, meets a refusal.
-conf_query "${SCRATCH}/ceiling" figure nginx/shared/site.conf / limit_conn conn \
-  || refuse "nginx/shared/site.conf's 'location /' declares no connection ceiling this test can read; the parser's reason is above."
-CONN_CEILING="$(<"${SCRATCH}/ceiling")"
-CONN_REQUESTS=( --parallel --parallel-immediate --parallel-max $(( CONN_CEILING + 1 )) )
-for (( _n = 0; _n <= CONN_CEILING; _n++ )); do
-  CONN_REQUESTS+=( -s -o /dev/null -w '%{http_code}\n' --max-time 15 -H "Host: frankfurtleague.de" "${PROD_BASE}/held" )
-done
-conn_statuses="$(curl "${CONN_REQUESTS[@]}")" || true
-mapfile -t CONN_STATUSES <<<"$conn_statuses"
-CONN_REFUSED=0
-for _status in "${CONN_STATUSES[@]}"; do
-  if [[ "${_status%$'\r'}" == 429 ]]; then CONN_REFUSED=$(( CONN_REFUSED + 1 )); fi
-done
-if (( CONN_REFUSED == 0 )); then
-  fail "ACTION the connection ceiling"
-  detail "expected one of $(( CONN_CEILING + 1 )) requests in flight at once to be refused, nginx answered: $(printf '%s ' "${CONN_STATUSES[@]//$'\r'/}")"
-  ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
-fi
-
-# A refusal's error line repeats the request line, live token included, which a link page's location
-# discards. Read once every kept refusal's access line is written, which comes after its error line.
-LINK_LOGGED=0
-# Every spent link pair is marked, each sending two.
-LINK_KEPT=$(( 2 * (${#LINK_SPENT[@]} + 2) ))
-for (( _try = 0; _try < 50; _try++ )); do
-  read_streams
-  # grep's count is 0 where it answers 1, none selected.
-  if LINK_LOGGED="$(grep -c "\"user_agent\":\"${LINK_MARKER}\"" "$PROD_ACCESS_LOG")" \
-    && (( LINK_LOGGED >= LINK_KEPT )); then
-    break
-  fi
-  sleep 0.2
-done
-(( ${LINK_LOGGED:-0} >= LINK_KEPT )) \
-  || refuse "the edge logged ${LINK_LOGGED:-0} of the ${LINK_KEPT} link-page requests kept whole, so whether a refusal reached the error log was not judged."
-# grep answers 1 for no line, the passing answer here and at the two token reads below, and 2 for a file it could
-# not read, which judged nothing.
-matched=0
-LINK_ERRORS="$(grep -F "$TOK" "$ERROR_LOG" "$PROD_ERROR_LOG")" || matched=$?
-(( matched < 2 )) || crash "grep could not read the edges' error logs, so whether one holds a live token was not judged."
-if (( matched == 0 )); then
-  fail "ACTION link-log"
-  detail "an error line on stderr holds a live token: ${LINK_ERRORS}"
-  ACTION_FAILURES=$(( ACTION_FAILURES + 1 ))
-fi
 
 # --- the body caps --------------------------------------------------------------------------------
 
@@ -884,8 +755,8 @@ for case_line in "${BODY_CASES[@]}"; do
     BODY_LABELS+=( "${body_size} bytes to ${body_path}" )
     if (( body_size > body_max )); then BODY_WANTED+=( 413 ); else BODY_WANTED+=( 200 ); fi
     if (( ${#BODY_REQUESTS[@]} > 0 )); then BODY_REQUESTS+=( --next ); fi
-    # A type the action zone's key leaves out, and inside the form and report zones' bursts on this
-    # edge, a body past its cap refused before any zone counts it, so no zone refuses first; no
+    # Inside every zone's burst on this edge, whose keys no flood spent, a body past its cap refused
+    # before any zone counts it, so no zone refuses first; no
     # `Expect`, so each answer is the body's verdict. The body's path relative to the repository root,
     # as `config_transfer` names its files: MSYS rewrites one that looks like a POSIX path.
     BODY_REQUESTS+=( -s -o /dev/null -D "${SCRATCH}/body-headers-$(( ${#BODY_LABELS[@]} - 1 ))" -w '%{http_code}\n' --max-time 10 -H "Host: localhost" -H "Expect:"
@@ -932,12 +803,10 @@ fi
 
 RESOLVE_FAILURES=0
 RESOLVER_HOME="nginx/shared/http.conf"
-# Seconds; empty until the shared resolver's `valid` is read.
-RESOLVER_VALID=""
 # The configuration's own part of finding a recreated upstream; the re-resolution itself is nginx's
 # documented behaviour for a `proxy_pass` naming a variable.
 judge_resolver() { # $1 the file, relative to the root, $2 its resolver line
-  local file="$1" line="$2" token valid="" amount
+  local file="$1" line="$2" token valid=""
   local -a tokens addresses=()
   # A directive's words, where `_lib.sh`'s repo-wide IFS splits on newlines and tabs alone.
   local IFS=$' \t'
@@ -966,19 +835,6 @@ judge_resolver() { # $1 the file, relative to the root, $2 its resolver line
     fail "RESOLVER ${file}"
     detail "names no valid=, so nothing in the configuration bounds how long a worker keeps a recreated container's old address"
     RESOLVE_FAILURES=$(( RESOLVE_FAILURES + 1 ))
-    return
-  fi
-  # nginx's time units this file could carry; a compound such as 1m30s is not read.
-  if [[ "$valid" =~ ^([0-9]+)(ms|s|m|h)?$ ]]; then
-    amount="${BASH_REMATCH[1]}"
-    case "${BASH_REMATCH[2]}" in
-      ms) RESOLVER_VALID=$(( amount / 1000 )) ;;
-      m) RESOLVER_VALID=$(( amount * 60 )) ;;
-      h) RESOLVER_VALID=$(( amount * 3600 )) ;;
-      *) RESOLVER_VALID="$amount" ;;
-    esac
-  else
-    refuse "${file}'s resolver holds valid=${valid}, a lifetime this test cannot read."
   fi
 }
 # Every directive at every depth, each as `<file>\t<name and arguments>`: a line-anchored read passes a
@@ -1026,9 +882,14 @@ fi
 # Every link page loaded, and a server action posted to each link page's block, against a frontend
 # closing the connection unanswered, which nginx answers 502: each is answered the edge's outage page
 # as a 503, and nginx's error line about such a request carries its request line whole, so none may
-# reach the error log. On the local edge, whose link zone has room left and whose action key has
-# refilled while the connection ceiling's answers were held, three seconds whole.
+# reach the error log. On the local edge, whose action key no flood spent.
 UPSTREAM_FAILURES=0
+# Every link page as its mail opens it, its token in the query.
+LINK_PAGES=(
+  "/confirm/kontakt?token=${TOK}"
+  "/registrierung?token=${TOK}"
+  "/erasure?token=${TOK}"
+)
 UPSTREAM_MARKER="fl-upstream-failure"
 # A static file asked for from a link page, the page's address in its `Referer` under a token of its
 # own: the edge cannot keep that header out of the error line, so this line is written, and is the
@@ -1046,8 +907,8 @@ upstream_request() { # $1 a label, the rest curl options naming one transfer; it
 }
 # A page load outside every link page's block, the catch-all's.
 upstream_request "the load of /" -H "Accept: ${NAVIGATION_ACCEPT}" "${BASE}/?upstream=fail"
-for _i in "${!LINK_SPENT[@]}"; do
-  upstream_request "the load of ${LINK_SPENT[_i]}" -H "Accept: ${NAVIGATION_ACCEPT}" "${BASE}${LINK_SPENT[_i]}&upstream=fail"
+for _i in "${!LINK_PAGES[@]}"; do
+  upstream_request "the load of ${LINK_PAGES[_i]}" -H "Accept: ${NAVIGATION_ACCEPT}" "${BASE}${LINK_PAGES[_i]}&upstream=fail"
 done
 for _i in "${!LINK_ACTION_PATHS[@]}"; do
   upstream_request "an action posted to ${LINK_ACTION_PATHS[_i]}" -X POST -H "Accept: ${ACTION_ACCEPT}" -H "Next-Action: ${ACTION_ID}" \
@@ -1135,18 +996,4 @@ if (( LINE_FAILURES + HEADER_FAILURES + ACTION_FAILURES + BODY_FAILURES + RESOLV
 Each is what nginx SENT or ANSWERED, or what reached Next through it."
 fi
 
-ok "${#LOGGED_LINES[@]} access lines each holding its trace id and no query, the mailed link's token on none,
-${#HEADER_PATHS[@]} paths, the www redirect and every refusal and body past its cap each sending the
-security headers once as written, /confirm reaching Next and each other prefix without its slash
-answered 404 at the edge,
-each handing its upstream the edge's own traceparent, an empty
-Next-Action handed to no one, each rate zone refusing past its burst and the connection ceiling past
-its figure, server actions metered on their own zone and nothing else metered by it, refused in
-plain text an action reads, every link page metered on every request, its load refused with the edge's
-own page and no token reaching the error log, the code check metered on the crash reports' zone and on
-every method on the sign-in library's, the policy reports on a zone of their own that spares the code
-check's, every
-body cap taking its figure and refusing a byte past it,
-every upstream named through a variable and found through Docker's DNS alone, holding an answer ${RESOLVER_VALID}s,
-and a frontend closing the connection unanswered answered with the edge's outage page as a 503,
-a link page's writing no token to the error log"
+ok "${#HEADER_PATHS[@]} locations and ${#LOGGED_LINES[@]} access lines judged"

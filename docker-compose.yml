@@ -148,7 +148,7 @@ services:
 
   nginx:
     # Tag and digest; the edge test serves the release this names.
-    image: nginx:1.31.9-alpine@sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7
+    image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
     restart: unless-stopped
     # Past the frontend's 30-second request bound, which nginx's graceful stop on the image's SIGQUIT
     # waits out for every request it is proxying, and which the engine's 10 s default falls short of:
@@ -213,7 +213,7 @@ services:
   cloudflared:
     # Pinned by tag and digest, against the vendor's own `:latest --pull always` example: the
     # component holding the site's one route in would otherwise drift per host, silently.
-    image: cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
     restart: unless-stopped
     # The pin above is the version policy, and the image turns cloudflared's autoupdate off itself, so
     # the connector never replaces its own binary. A bump reads the release's Dockerfile for it again.
