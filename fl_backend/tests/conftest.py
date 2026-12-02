@@ -34,7 +34,7 @@ SPIEL_ID = "6890a1b2c3d4e5f607182931"
 SPIELTAG_ID = "6890a1b2c3d4e5f607182932"
 SPIELORT_ID = "6890a1b2c3d4e5f607182933"
 SCHIEDSRICHTER_ID = "6890a1b2c3d4e5f607182934"
-SPIELER_ID = "6890a1b2c3d4e5f607182935"
+OTHER_TEAM_ID = "6890a1b2c3d4e5f607182935"
 
 
 def _factory(base: dict[str, Any]) -> PayloadFactory:
@@ -206,7 +206,7 @@ def spiel(
         {
             "_id": SPIEL_ID,
             "team1": spiel_team_field(),
-            "team2": spiel_team_field(team_id=SPIELER_ID, tore=1),
+            "team2": spiel_team_field(team_id=OTHER_TEAM_ID, tore=1),
             # A group-phase fixture: both sides are drawn by the schedule, so neither has a source.
             "team1_quelle": None,
             "team2_quelle": None,
