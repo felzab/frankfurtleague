@@ -116,11 +116,10 @@ def with_files(*names: str) -> Path:
     return app
 
 
-@pytest.mark.parametrize("name", ["opengraph-image.tsx"])
-def test_a_reserved_metadata_name_the_map_does_not_carry_refuses(name: str):
+def test_a_reserved_metadata_name_the_map_does_not_carry_refuses():
     """The gap this population closes is the NEXT metadata file, which silence would let through."""
-    with pytest.raises(routes.RouteShape, match=Path(name).stem):
-        routes.metadata(with_files(name))
+    with pytest.raises(routes.RouteShape, match="opengraph-image"):
+        routes.metadata(with_files("opengraph-image.tsx"))
 
 
 def test_a_metadata_convention_below_the_tree_root_refuses():

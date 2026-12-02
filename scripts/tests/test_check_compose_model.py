@@ -110,14 +110,9 @@ def test_a_realip_header_a_server_overrides_fails():
     assert len(checker.trusted_connector(conf() + "server {\n    real_ip_header X-Forwarded-For;\n}\n", CONNECTOR, "c")) == 1
 
 
-@pytest.mark.parametrize(
-    "statement",
-    ["set_real_ip_from 0.0.0.0/0;"],
-    ids=["trust"],
-)
-def test_a_realip_directive_inside_a_one_line_block_fails(statement: str):
+def test_a_realip_directive_inside_a_one_line_block_fails():
     """nginx reads statements, not lines: a directive after the `{` on the block's own line takes effect all the same."""
-    one_line = f"location = /probe {{ {statement} return 204; }}\n"
+    one_line = "location = /probe { set_real_ip_from 0.0.0.0/0; return 204; }\n"
 
     assert len(checker.trusted_connector(conf() + one_line, CONNECTOR, "c")) == 1
 
@@ -449,32 +444,29 @@ def stack_of(stack: str, **services: dict[str, Any]) -> dict[str, Any]:
     return model(**(held | services)) | declared_secrets(RENDER, stack)
 
 
-# One holder the table leaves out stands for every one: the check compares every secret's holders with its row alike.
-@pytest.mark.parametrize(("stack", "secret", "holder"), [pytest.param("production", "auth_secret", "nginx", id="production-auth_secret-nginx")])
-def test_a_second_holder_of_any_secret_fails(stack: str, secret: str, holder: str):
-    """A second holder of a key holds a credential its table never gave it, the edge's own included."""
-    rendered = stack_of(stack)
-    rendered["services"][holder] = {"secrets": [*(rendered["services"].get(holder) or {}).get("secrets", []), {"source": secret}]}
+def test_a_second_holder_of_any_secret_fails():
+    """A second holder of a key holds a credential its table never gave it, the edge's own included.
 
-    found = checker.secret_holders(rendered, "p", RENDER, stack)
-
-    assert len(found) == 1, found
-    assert f"'{holder}'" in found[0].detail and secret in found[0].detail, found
-
-
-@pytest.mark.parametrize(
-    ("secret", "service"),
-    [("internal_api_key_admin", "backend")],
-)
-def test_a_reader_left_without_its_secret_fails(secret: str, service: str):
-    """Its boot refuses after the recreate, behind an edge answering 502; a shared key missing on one side refuses every call."""
+    One holder the table leaves out stands for every one: the check compares every secret's holders with its row alike.
+    """
     rendered = stack_of("production")
-    kept = [entry for entry in rendered["services"][service]["secrets"] if entry["source"] != secret]
-    rendered["services"][service] = {"secrets": kept}
+    rendered["services"]["nginx"] = {"secrets": [{"source": "auth_secret"}]}
 
     found = checker.secret_holders(rendered, "p", RENDER, "production")
 
-    assert len(found) == 1 and f"holds {secret}" in found[0].detail, found
+    assert len(found) == 1, found
+    assert "'nginx'" in found[0].detail and "auth_secret" in found[0].detail, found
+
+
+def test_a_reader_left_without_its_secret_fails():
+    """Its boot refuses after the recreate, behind an edge answering 502; a shared key missing on one side refuses every call."""
+    rendered = stack_of("production")
+    kept = [entry for entry in rendered["services"]["backend"]["secrets"] if entry["source"] != "internal_api_key_admin"]
+    rendered["services"]["backend"] = {"secrets": kept}
+
+    found = checker.secret_holders(rendered, "p", RENDER, "production")
+
+    assert len(found) == 1 and "holds internal_api_key_admin" in found[0].detail, found
 
 
 def test_a_secret_mounted_elsewhere_fails():
