@@ -617,8 +617,9 @@ every scope and the journeys; a local run naming its scopes is for iterating.
 `scripts/`**: a root configuration would become the nearest one for `fl_backend/` too, and a copy
 inside one of the five directories would reach that directory alone. `scripts/ruff.toml` `extend`s
 the backend's configuration and empties its banned list alone, whose bans guard the backend;
-`scripts/pyrightconfig.json` pins the Python version rather than letting pyright infer one per
-machine. **A checker resolves `scripts/lib/` for itself**, each entry point inserting it at its own
+`scripts/pyrightconfig.json` pins no Python version, since the gate hands pyright the virtualenv's
+interpreter to read it from (`--pythonpath`), where pyright alone would take the first `python` on
+`PATH`. **A checker resolves `scripts/lib/` for itself**, each entry point inserting it at its own
 top, and `pyrightconfig.json`'s `extraPaths` is the second listing of that fact.
 
 **The ops scope exists because the compose files and the nginx configuration have no compiler.** A
