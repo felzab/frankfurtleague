@@ -257,8 +257,7 @@ checkout, the files of step 3 running from the owner's machine at a sitting
    The group, the database's name and the four secret files are the backend service's in
    `docker-compose.yml`, each file mounted on its own as Compose mounts it, so the `secrets`
    folder's mode, which [section 16](#16-the-secret-files) closes to other users, never reaches the
-   container. A file missing on the host stops the command before it starts, where `-v` would leave
-   an empty folder at that path that the next deploy's secrets then refuse. **Its exit code alone
+   container. A file missing on the host stops the command before it starts. **Its exit code alone
    decides**: 0, refusing nothing, lets the deploy go on, and anything else stops it here. A 1
    closing on its count lists each document the files did not move: correct the files, run them
    again, since each is safe to run twice, then the read-back again, until it ends 0. Any other code
