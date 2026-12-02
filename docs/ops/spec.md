@@ -278,10 +278,10 @@ prefix; order in the file decides nothing.
   reports.
 - `authapi`, 30 a minute, every method: the sign-in library's routes, its landing and the readiness
   probe, each reading a database. The code check spends it too, so a GET there meets a meter.
-- `action`, 60 a minute: every server action, which Next runs for a POST carrying a `Next-Action`
-  header or either form content type, at any path. Every other request's key is empty, so it meters
-  no page load, asset or JSON post. No location raises its burst, which would raise every action's
-  ceiling, the sign-in's among them.
+- `action`, 60 a minute, POST alone: every POST to a location naming it, none a route handler's,
+  which Next runs as a server action whatever its headers, or refuses. Every other method's key is
+  empty, so it meters no page load or asset. No location raises its burst, which would raise every
+  action's ceiling, the sign-in's among them.
 
 **Every refusal is a `429`**, so one access line's `status` means the same thing whichever zone
 refused. `scripts/checks/edge_test.sh` drives each past the figure it reads off the configuration it
