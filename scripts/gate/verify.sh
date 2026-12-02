@@ -109,7 +109,7 @@ if (( ${#SELECTED[@]} > 1 )); then
   done
   for scope in "${SELECTED[@]}"; do cat "${RUNS_DIR}/${scope}.log"; done
 
-  if (( ${#SELECTED[@]} == ${#SCOPES[@]} )); then finish --what "every scope" "Safe to merge."; fi
+  if (( ${#SELECTED[@]} == ${#SCOPES[@]} )); then finish --what "every scope"; fi
   finish --what "${#SELECTED[@]} scopes"
 fi
 
@@ -536,8 +536,8 @@ findings above name the service and the rule." \
 
   # A parse sees neither a log line nor a response, and both edges starting is the parse.
   step "ops · the edge starts, logs no credential and sends every security header once"
-  check --checker --summary "The running edge failed a case. Each failing case above is what nginx WROTE or SENT, and the
-files under nginx/shared/ decide it." bash scripts/checks/edge_test.sh \
+  check --checker --pytest "The running edge failed a case. Each failing case above is what nginx WROTE or SENT, and the
+files under nginx/ decide it." "$PY" -m pytest scripts/checks/edge_test.py \
     && ok "the edge logged and sent every case as written"
   return 0
 }

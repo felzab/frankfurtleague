@@ -19,7 +19,7 @@ import subprocess
 import tempfile
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
-from typing import Any, Final
+from typing import Any, Final, NoReturn
 
 import httpx2
 import pytest
@@ -98,6 +98,11 @@ STUB: Final = "\n".join(
 ).encode()
 
 
+def unjudged(reason: str) -> NoReturn:
+    """Ends a run that judged nothing on the gate's refusal, 2, where pytest's 1 for an error would read as a finding."""
+    pytest.exit(reason, returncode=2)
+
+
 @pytest.fixture(scope="module")
 def nginx_service() -> dict[str, Any]:
     """nginx as the local stack's model starts it, rendered from a copy of the compose files, so no `.env` beside them reaches it."""
@@ -110,8 +115,12 @@ def nginx_service() -> dict[str, Any]:
             ("docker", "compose", "-f", "docker-compose.yml", "-f", "docker-compose.local.yml", "config", "--format", "json"),
             cwd=staged,
             env=os.environ | {"TAG": "gate"},
-            stdout=subprocess.PIPE,
-            check=True,
+            capture_output=True,
+            check=False,
+        )
+    if rendered.returncode != 0:
+        unjudged(
+            f"compose could not render the local stack's model, so the edge's image is unknown: {rendered.stderr.decode(errors='replace')}"
         )
     return json.loads(rendered.stdout)["services"]["nginx"]
 
@@ -199,19 +208,36 @@ def prod(prod_edge: DockerContainer) -> Iterator[httpx2.Client]:
         yield opened
 
 
-def logged(container: DockerContainer, pattern: str) -> tuple[str, str]:
-    """The container's stdout and stderr once either holds `pattern`: Docker carries a line after the answer has left."""
-    LogMessageWaitStrategy(pattern).with_poll_interval(0.1).with_startup_timeout(10).wait_until_ready(container)
+def logged(container: DockerContainer, pattern: str, missing: str) -> tuple[str, str]:
+    """The container's stdout and stderr once either holds `pattern`: Docker carries a line after the answer has left.
+
+    A line that never comes leaves the case reading it nothing to judge, so the run ends on `missing`.
+    """
+    try:
+        LogMessageWaitStrategy(pattern).with_poll_interval(0.1).with_startup_timeout(10).wait_until_ready(container)
+    except TimeoutError:
+        unjudged(missing)
     stdout, stderr = container.get_logs()
     return stdout.decode(), stderr.decode()
 
 
 @pytest.fixture(scope="module")
-def mailed_link(local: httpx2.Client, local_edge: DockerContainer) -> str:
-    """The access line of a mailed link's request, its token in the query as every link this site mints carries it."""
-    local.get(f"/confirm/kontakt?token={TOK}", headers={"User-Agent": "fl-mailed-link"})
-    stdout, _ = logged(local_edge, re.escape('"user_agent":"fl-mailed-link"'))
-    return next(line for line in stdout.splitlines() if '"user_agent":"fl-mailed-link"' in line)
+def mailed_links(local: httpx2.Client, local_edge: DockerContainer) -> dict[str, str]:
+    """Each link page's access line for a mailed link, its token in the query as every link this site mints carries it.
+
+    Each line is found by its request's own agent, in whatever format the line is written, so a page's `access_log` of
+    its own is read as surely as the server's.
+    """
+    agents = {page: f"fl-mailed-link{page.replace('/', '-')}" for page in LINK_PAGES}
+    for page, agent in agents.items():
+        local.get(f"{page}?token={TOK}", headers={"User-Agent": agent})
+    lines: dict[str, str] = {}
+    for page, agent in agents.items():
+        stdout, _ = logged(
+            local_edge, re.escape(agent), f"the edge logged no line for the mailed link to {page}, so no access line was judged."
+        )
+        lines[page] = next(line for line in stdout.splitlines() if agent in line)
+    return lines
 
 
 def assert_security_headers(response: httpx2.Response) -> None:
@@ -231,8 +257,9 @@ def assert_edge_page(response: httpx2.Response, page: bytes) -> None:
     assert_security_headers(response)
 
 
-def test_a_mailed_link_is_logged_by_its_path_alone(mailed_link: str) -> None:
-    assert json.loads(mailed_link)["path"] == "/confirm/kontakt"
+@pytest.mark.parametrize("page", LINK_PAGES)
+def test_a_mailed_link_is_logged_by_its_path_alone(mailed_links: dict[str, str], page: str) -> None:
+    assert json.loads(mailed_links[page])["path"] == page
 
 
 @pytest.mark.parametrize("directive", ["script-src", "frame-src"])
@@ -284,23 +311,28 @@ REPORTS: Final = {"Content-Type": "application/reports+json"}
 OTP: Final = "/api/auth/sign-in/email-otp"
 
 
+# Each zone's burst, read off the block naming it, so a flood spends the key whatever the figure. Read here, as every
+# other figure, so a burst the parser cannot read stops the module at collection, which pytest ends on 2.
+BURSTS: Final = {
+    zone: figure(location(SITE, spelled, "site.conf"), zone, "site.conf")
+    for spelled, zone in (("/", "action"), ("= /api/csp-report", "cspreport"), ("= /api/client-error", "form"), ("/api/auth/", "authapi"))
+}
+
+
 @pytest.fixture(scope="module")
 def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
     """Every zone flooded past its burst on production's edge, each on a key nothing before it spent, and asked again.
 
-    Each burst is read off the block naming the zone, so a flood spends the key whatever the figure. A spent key admits
-    one request per refill interval, which a lone probe can land on, so each probe is two requests back to back.
+    A spent key admits one request per refill interval, which a lone probe can land on, so each probe is two requests
+    back to back.
     """
     sent: dict[str, list[httpx2.Response]] = {}
 
     def send(label: str, times: int, method: str, path: str, headers: dict[str, str] | None = None, **body: Any) -> None:
         sent[label] = [prod.request(method, path, headers=headers, **body) for _ in range(times)]
 
-    def burst(spelled: str, zone: str) -> int:
-        return figure(location(SITE, spelled, "site.conf"), "limit_req", zone, "site.conf")
-
     # The server-action zone: thirty past the burst, inside the same seconds, spend the burst and its refill.
-    send("action-flood", burst("/", "action") + 31, "POST", "/", ACTION, content="[]")
+    send("action-flood", BURSTS["action"] + 31, "POST", "/", ACTION, content="[]")
     # A form's post carrying no `Next-Action`, as one sent before the page's script loads does: refused only where the
     # zone meters a POST by its method alone.
     send("multipart", 2, "POST", "/", files={"probe": (None, "1")})
@@ -318,15 +350,15 @@ def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
     # The policy reports' zone, which spares the code check: Safari and older browsers post one report per violation,
     # so reports on the form zone would refuse a typed code. Ahead of the form zone's flood, whose key the code check
     # would otherwise meet spent.
-    send("report-flood", burst("= /api/csp-report", "cspreport") + 11, "POST", "/api/csp-report", REPORTS, content="[]")
+    send("report-flood", BURSTS["cspreport"] + 11, "POST", "/api/csp-report", REPORTS, content="[]")
     send("report-code", 1, "POST", OTP, JSON, content="{}")
     # The form zone, its two locations on one key: crash reports spend it, and the code check, metered on it rather than
     # on the library's prefix five times as loose, is refused once they have.
-    send("form-flood", burst("= /api/client-error", "form") + 6, "POST", "/api/client-error", JSON, content="{}")
+    send("form-flood", BURSTS["form"] + 6, "POST", "/api/client-error", JSON, content="{}")
     send("form-code", 2, "POST", OTP, JSON, content="{}")
     # The sign-in library's zone, on every method, and the landing, the readiness probe and the code check, asked with
     # a GET the form zone's key leaves out, on the same key.
-    send("auth-flood", burst("/api/auth/", "authapi") + 11, "GET", "/api/auth/probe")
+    send("auth-flood", BURSTS["authapi"] + 11, "GET", "/api/auth/probe")
     send("auth-landing", 2, "GET", "/signin/continue", NAVIGATION_ACCEPT)
     send("auth-ready", 2, "GET", "/api/system/is_ready")
     send("auth-code", 2, "GET", OTP)
@@ -446,7 +478,16 @@ FAILING: Final = {
 def failing_frontend(local: httpx2.Client, local_edge: DockerContainer) -> tuple[dict[str, httpx2.Response], str]:
     """Each request's answer, and the local edge's stderr once the control's error line is in it."""
     answers = {label: local.request(method, path, headers=sent, content=body) for label, (method, path, sent, body) in FAILING.items()}
-    _, stderr = logged(local_edge, re.escape(REFERRED["Referer"]))
+    # A request a zone refused, or one the stub answered, never met the failure, and the error log's silence about it
+    # would pass.
+    unmet = [f"{label} answered {answer.status_code}" for label, answer in answers.items() if answer.status_code in (200, 429)]
+    if unmet:
+        unjudged(f"{'; '.join(unmet)}, where the failing frontend's answer was wanted, so whether an error line holds a token was not judged.")
+    _, stderr = logged(
+        local_edge,
+        re.escape(REFERRED["Referer"]),
+        "the failing frontend's static file wrote no error line holding its Referer, so no error line was judged.",
+    )
     return answers, stderr
 
 
@@ -467,7 +508,7 @@ def stdout_lines(*edges: DockerContainer) -> list[str]:
     return [line for edge in edges for line in edge.get_logs()[0].decode().splitlines()]
 
 
-@pytest.mark.usefixtures("mailed_link", "limits", "failing_frontend")
+@pytest.mark.usefixtures("mailed_links", "limits", "failing_frontend")
 def test_every_access_line_holds_a_trace_id_and_no_query(local_edge: DockerContainer, prod_edge: DockerContainer) -> None:
     """The floods' lines included: the trace id joins each to the application's lines, and a query carries a token."""
     # A JSON document each, beside the lines the image's entrypoint writes to stdout.
@@ -476,7 +517,7 @@ def test_every_access_line_holds_a_trace_id_and_no_query(local_edge: DockerConta
     assert [line for line in lines if not re.fullmatch(r"[0-9a-f]{32}", line["trace_id"]) or "?" in line["path"]] == []
 
 
-@pytest.mark.usefixtures("mailed_link", "failing_frontend")
+@pytest.mark.usefixtures("mailed_links", "failing_frontend")
 def test_no_line_of_stdout_holds_a_token(local_edge: DockerContainer, prod_edge: DockerContainer) -> None:
     """Every line, which also catches a log beside ours writing the request line whole."""
     assert [line for line in stdout_lines(local_edge, prod_edge) if TOK in line] == []

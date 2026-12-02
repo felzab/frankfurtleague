@@ -10,16 +10,16 @@ prints it. On Windows, run them from Git Bash.
 | `scripts/gate/tools.Dockerfile`         | —                 | The shellcheck, actionlint and lychee images the gate runs, one pinned `FROM` each; never built            |
 | `scripts/checks/check_compose_model.py` | any               | Each stack's rendered Compose model against what it may publish, mount, trust and hand out                 |
 | `scripts/checks/check_public_routes.py` | any               | Every route handler and metadata convention against the edge location metering it                          |
-| `scripts/checks/edge_test.sh`           | any               | Both edges started over the checkout's nginx files, and what each logs, sends and refuses                  |
+| `scripts/checks/edge_test.py`           | any               | Both edges started over the checkout's nginx files, and what each logs, sends and refuses                  |
 | `scripts/ops/local.sh`                  | Windows           | The production images built from this tree, behind nginx, with a database of its own                       |
 | `scripts/ops/made_up_seed.sh`           | any               | The made-up league loaded into the local or end-to-end stack; `local.sh` and CI run it                     |
 | `scripts/ops/e2e_stack.sh`              | any               | The end-to-end stack raised with keys of its own and the made-up league; `local.sh --e2e` and CI run it    |
 | `scripts/ops/deploy.sh`                 | the server, Linux | Put one published build live by its tag, naming the way back to the build before it if it fails            |
 | `scripts/lib/_lib.sh`                   | —                 | Strict mode, the traps, the output verbs and the exit contract; sourced, never run                         |
 | `scripts/lib/checker_kernel.py`         | —                 | The repository root and the exit contract every checker shares                                             |
-| `scripts/lib/nginx_conf.py`             | —                 | nginx's configuration as a tree, for the compose and route checkers; the edge test runs it for each figure |
+| `scripts/lib/nginx_conf.py`             | —                 | nginx's configuration as a tree, for the compose and route checkers and the edge test                      |
 | `scripts/tests/`                        | any               | pytest over the gate, the checkers, the stack scripts, the deploy, the image pins and the patched packages |
-| `scripts/pytest.ini`                    | —                 | pytest's configuration for `scripts/tests/`                                                                |
+| `scripts/pytest.ini`                    | —                 | pytest's configuration for `scripts/tests/` and the edge test                                              |
 | `scripts/ruff.toml`                     | —                 | ruff's configuration for the Python below this folder                                                      |
 | `scripts/pyrightconfig.json`            | —                 | pyright's configuration for the Python below this folder                                                   |
 
