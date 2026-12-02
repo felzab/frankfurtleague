@@ -261,8 +261,10 @@ scope_scripts() {
     && ok "the gate's own python is clean"
 
   # From inside scripts/, where pyright finds its config; no PyPI release lookup, uv.lock pins what runs.
+  # `--pythonpath` makes the virtualenv's interpreter pyright's source for the Python version and for
+  # third-party imports, in both scopes: without it pyright takes the first python on PATH.
   step "scripts · pyright"
-  check "pyright found type errors in scripts." in_dir scripts env PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$PY" -m pyright \
+  check "pyright found type errors in scripts." in_dir scripts env PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$PY" -m pyright --pythonpath "$PY" \
     && ok "the gate's own types are clean"
 
   step "scripts · pytest"
@@ -307,7 +309,7 @@ scope_backend() {
     && ok "ruff clean"
 
   step "backend · pyright"
-  check "pyright found type errors in fl_backend." in_dir fl_backend env PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$PY" -m pyright \
+  check "pyright found type errors in fl_backend." in_dir fl_backend env PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$PY" -m pyright --pythonpath "$PY" \
     && ok "no type errors"
 
   # No server starts: the controller starts none for the default tier's own `-m`.

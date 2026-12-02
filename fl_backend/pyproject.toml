@@ -188,15 +188,6 @@ asyncio_default_fixture_loop_scope = "session"
 # The type checker the EDITOR already runs. ruff lints and pytest executes and neither checks a
 # type, so without this section a type error reaches only whoever has the file open in Pylance,
 # while the gate goes green past it.
-
-# venvPath/venv are what resolve a third-party import, in the gate as in an editor: pyright run by
-# this environment's own python still reads none of it without them.
-venvPath = "."
-venv = ".venv"
-# Pinned rather than read from whichever interpreter pyright finds: CI's Linux run judged the tree
-# as an older Python and refused a self-reference 3.14's deferred annotations allow, while the
-# Windows gate, on the same pyright, accepted it.
-pythonVersion = "3.15"
 include = ["app", "tests"]
 # Off alone: every payload schema narrowing a base model's field, the shape it exists for, would
 # report it.
