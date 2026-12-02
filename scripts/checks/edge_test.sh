@@ -1120,18 +1120,4 @@ if (( LINE_FAILURES + HEADER_FAILURES + ACTION_FAILURES + BODY_FAILURES + RESOLV
 Each is what nginx SENT or ANSWERED, or what reached Next through it."
 fi
 
-ok "${#LOGGED_LINES[@]} access lines each holding its trace id and no query, the mailed link's token on none,
-${#HEADER_PATHS[@]} paths, the www redirect and every refusal and body past its cap each sending the
-security headers once as written, /confirm reaching Next and each other prefix without its slash
-answered 404 at the edge,
-each handing its upstream the edge's own traceparent, an empty
-Next-Action handed to no one, each rate zone refusing past its burst and the connection ceiling past
-its figure, server actions metered on their own zone and nothing else metered by it, refused in
-plain text an action reads, every link page metered on every request, its load refused with the edge's
-own page and no token reaching the error log, the code check metered on the crash reports' zone and on
-every method on the sign-in library's, the policy reports on a zone of their own that spares the code
-check's, every
-body cap taking its figure and refusing a byte past it,
-every upstream named through a variable and found through Docker's DNS alone,
-and a frontend closing the connection unanswered answered with the edge's outage page as a 503,
-a link page's writing no token to the error log"
+ok "${#HEADER_PATHS[@]} locations and ${#LOGGED_LINES[@]} access lines judged"
