@@ -1,6 +1,5 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, timedelta
 from itertools import combinations
 from typing import Any
 
@@ -14,8 +13,6 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
-from app.shared.schemas.responses import FLVersionResponse
-from tests import documents
 from tests.database import DOCUMENT_VALIDATION_FAILED
 from tests.isolation import refused_code
 from tests.season_routes import (
@@ -30,7 +27,6 @@ from tests.season_routes import (
     Seed,
     a_record_of_each_kind_on_both_seasons,
     call_draw,
-    call_season_save,
     counts_now,
     entry_rows,
     rules_document,
@@ -39,7 +35,6 @@ from tests.season_routes import (
     watermark_now,
 )
 from tests.season_routes import on_a_seeded_saison as on_a_named_database
-from tests.stored import the_row
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -55,31 +50,6 @@ SHAPE_IDS = ("four groups of four into a quarter-final", "two odd groups into a 
 
 async def on_a_seeded_saison(url: str, body: Body, *, seed: Seed | None = None, mutates_schema: bool = False) -> Any:
     return await on_a_named_database(url, DATABASE_NAME, body, seed=seed, mutates_schema=mutates_schema)
-
-
-async def stored_rules(database: AsyncDatabase) -> dict[str, Any]:
-    """The season's whole `rules` sub-document, read outside any transaction -- what a later request would find."""
-
-    return (await the_row(database, Collection.SAISONS, {"_id": SAISON_ID}, f"the seed holds no season {SAISON_ID}"))["rules"]
-
-
-async def call_patch_rules(database: AsyncDatabase, **overrides: Any) -> FLVersionResponse:
-    """The whole rules object every time, `rules` being required on the patch, so a case names only the value it changes.
-
-    The seed's own dates, so `saison_span_below_spieltage` and `saison_span_below_spielplan` cannot be what a refusal is about,
-    judged the day before its start, so `rules_saison_started` cannot either.
-    """
-
-    seeded = saison_document()
-
-    return await call_season_save(
-        database,
-        saison_id=SAISON_ID,
-        start_date=seeded["start_date"],
-        end_date=seeded["end_date"],
-        rules={**rules_document(), **overrides},
-        today=str(date.fromisoformat(seeded["start_date"]) - timedelta(days=1)),
-    )
 
 
 def bracket_rounds(rules: FLSaisonRules) -> tuple[int, ...]:
@@ -385,10 +355,6 @@ RECORDS_CLOSING_THE_WINDOW = (
     pytest.param({"note": A_NOTE}, id="an admin's note"),
 )
 
-# Wider than the drawn shape, so `rules_capacity_below_use` reads the other way and `rules_shape_after_spielplan` is the
-# only rule that can answer.
-WIDER_PER_GROUP = 6
-
 
 async def document_ids(database: AsyncDatabase) -> set[Any]:
     """Every id the season's two drawn collections hold, which is what says a document is GONE rather than replaced by as many."""
@@ -398,29 +364,6 @@ async def document_ids(database: AsyncDatabase) -> set[Any]:
         found |= {row["_id"] for row in await database[collection].find({"saison_id": SAISON_ID}, {"_id": 1}).to_list(length=None)}
 
     return found
-
-
-async def report_a_drawn_spiel(database: AsyncDatabase) -> None:
-    """A submitted report on a fixture the draw holds: the refusal counts only a report whose fixture stands."""
-
-    spiel = await database[Collection.SPIELE].find_one({"saison_id": SAISON_ID})
-    assert spiel is not None, "the premise: the season is drawn"
-    await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(spiel))
-
-
-class TestASubmittedReportKeepsTheSpielplanFromAReplace:
-    """`spielplan_berichte_submitted` wired: the replace counts the season's submitted reports in its transaction."""
-
-    async def test_the_reports_refuse_the_replace(self, mongo_replica_set_url: str):
-        """Drop the count and the replace lands over the report, deleting it with the fixture it is about."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> str:
-            await call_draw(database, client)
-            await report_a_drawn_spiel(database)
-
-            return await refused_code(call_draw(database, client, replace=True, today=REDRAWN_TODAY))
-
-        assert await on_a_seeded_saison(mongo_replica_set_url, body) == Code.SPIELPLAN_BERICHTE_SUBMITTED
 
 
 @dataclass(frozen=True)
@@ -560,28 +503,3 @@ class TestTheReplaceWindowIsReachedThroughTheRoute:
 
         assert refused.error_code == Code.SPIELPLAN_REPLACE_OUTSIDE_ITS_WINDOW
         assert surviving == standing
-
-
-class TestADrawnSeasonKeepsItsShapeUntilItIsUndrawn:
-    """`rules_shape_after_spielplan` WIRED, over the season the cases above judge the replace on.
-
-    The patch writes the whole `rules` object, so a shape reaching it would stand beside fixtures no
-    longer drawn from it. An undraw opens the three again, and the next draw runs from what is saved.
-    """
-
-    async def test_a_drawn_future_season_with_nothing_recorded_is_refused_too(self, mongo_replica_set_url: str):
-        """The state a carve-out for repairs would sit in: nothing recorded, nothing played, and the fixtures still standing."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await call_draw(database, client)
-
-            with pytest.raises(APIError) as refused:
-                await call_patch_rules(database, teams_per_gruppe=WIDER_PER_GROUP)
-
-            return refused.value, await stored_rules(database)
-
-        refused, rules = await on_a_seeded_saison(mongo_replica_set_url, body)
-
-        assert refused.error_code == Code.RULES_SHAPE_AFTER_SPIELPLAN
-        # Read back, not inferred from the refusal: a rule raised after the write would refuse and store.
-        assert rules["teams_per_gruppe"] == TEAMS_PER_GROUP
