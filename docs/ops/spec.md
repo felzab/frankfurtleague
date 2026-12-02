@@ -701,13 +701,11 @@ its own:
 | `usage`        | Prints the calling script's own header block as its help, so a script's help cannot drift from the script        |
 
 **A run has exactly one ending, and its exit code names which.** A caller that cannot tell "the
-change needs work" from "the check never ran" acts on the wrong one. Only a green run of every scope
-closes as safe to merge
-(`scripts/tests/test_gate_endings.py :: test_only_a_green_run_of_every_scope_is_safe_to_merge`).
+change needs work" from "the check never ran" acts on the wrong one.
 
 | Ending        | Exit      | What it says                                                                           |
 | ------------- | --------- | -------------------------------------------------------------------------------------- |
-| `green`       | 0         | Everything that ran passed; a run covering every scope adds that it is safe to merge   |
+| `green`       | 0         | Everything that ran passed                                                             |
 | `findings`    | 1         | The change needs work, and each finding names what, in the section it came from        |
 | `refused`     | 2         | A check declined to judge its input, so nothing here stands as a verdict on the change |
 | `crashed`     | 3 or more | The script itself failed, so nothing past that line ran                                |
