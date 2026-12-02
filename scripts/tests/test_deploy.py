@@ -27,7 +27,7 @@ HEALTHY: Final = {service: "running healthy" for service in SERVICES}
 SAID_HEALTHY: Final = "every service is running and healthy"
 # A failed run's last line, which names the way back and leaves running it to the operator.
 GO_BACK: Final = f"go back to the build pinned before it:  ./scripts/ops/deploy.sh {PREVIOUS}"
-# Its way back where nginx refused the checkout's configuration or did not come up on it, which an earlier build's run would meet again.
+# Its way back where nginx refused the checkout's configuration or a read finds nginx failing, which an earlier build's run would meet again.
 PULL_A_COMMIT: Final = (
     "Pull a commit whose configuration nginx takes and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
 )
@@ -186,7 +186,7 @@ def restarted_nginx(calls: list[str]) -> bool:
     ("named", "new"),
     [
         pytest.param("frontend", containers(frontend="running starting"), id="starting"),
-        pytest.param("nginx", containers(nginx=None), id="no-container-at-all"),
+        pytest.param("cloudflared", containers(cloudflared=None), id="no-container-at-all"),
         pytest.param("backend", containers() + "backend running unhealthy\n", id="one-of-two-containers-unhealthy"),
     ],
 )
@@ -200,6 +200,27 @@ def test_a_service_the_last_read_names_fails_the_deploy_although_up_answered_0(n
     assert f"compose logs --tail=60 {named} TAG={NEW}" in calls, calls
     assert SAID_HEALTHY not in out + err
     assert not restarted_nginx(calls), calls
+
+
+@pytest.mark.parametrize(
+    ("new_up", "new", "said"),
+    [
+        pytest.param(1, containers(nginx="exited"), f"{NEW} did not come up.", id="the-start-fails"),
+        pytest.param(
+            0, containers(nginx=None), f"{NEW} came up, but the last read finds nginx not running", id="the-read-after-it-names-nginx"
+        ),
+    ],
+)
+def test_an_nginx_the_start_leaves_failing_names_the_commit_to_pull(new_up: int, new: str, said: str, tmp_path: Path):
+    """A start that recreated nginx has loaded the checkout's configuration, which the build before would meet again."""
+    code, out, err, calls, pinned = deploy(tmp_path, new_up=new_up, new=new)
+
+    assert code == 1, out + err
+    assert f"compose logs --tail=60 nginx TAG={NEW}" in calls, calls
+    assert not restarted_nginx(calls), calls
+    assert pinned == f"TAG={PREVIOUS}\n"
+    assert said in last_line(err) and PULL_A_COMMIT in last_line(err), err
+    assert GO_BACK not in err, err
 
 
 def test_a_stopped_one_off_container_names_nothing(tmp_path: Path):

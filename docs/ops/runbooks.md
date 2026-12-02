@@ -123,9 +123,10 @@ that fails names the way back: the build it pins, or, where nginx failed,
 read of every service's state, `nginx -t` and nginx's restart, each named on the run's last line.
 That line names the way back: the command that deploys the build pinned before, which
 [When a run fails](#when-a-run-fails) says when to run, or, where nginx refused the configuration or
-did not come up on it, [Going back by hand](#going-back-by-hand). **A pin that could not be written
-into `.env` after the restart** leaves the new build live and whole, under the configuration nginx
-has just loaded. The run's last line says so and names the run that pins it once the cause is fixed,
+a read of the services finds it failing, the start's included,
+[Going back by hand](#going-back-by-hand). **A pin that could not be written into `.env` after the
+restart** leaves the new build live and whole, under the configuration nginx has just loaded. The
+run's last line says so and names the run that pins it once the cause is fixed,
 `./scripts/ops/deploy.sh <tag>`, without which a later failing run would name the build before. **A
 refusal is a wrong argument, a machine that is not Linux, Docker or its Compose plugin not
 answering, or the journal's settings differing from [section 7](#7-the-journals-age-limit)'s.** **A
@@ -146,7 +147,8 @@ any later start of nginx, a reboot included, loads and fails on.
    back by itself, so the site stays on the failed build, or down, until a run ends 0. To serve
    sooner, take the way back the last line names: the command deploying the build pinned before,
    **never after a deploy whose migration changed the stored data**, which that build cannot read,
-   or, where nginx failed, [Going back by hand](#going-back-by-hand).
+   or, where nginx failed, at the start or after its restart,
+   [Going back by hand](#going-back-by-hand).
 4. **Where the fault is in the build itself**, revert its change on `main` or merge its fix, and
    deploy that tag ([below](#going-back-by-hand)). Going back is the section below, never past its
    floor.
@@ -155,8 +157,9 @@ any later start of nginx, a reboot included, loads and fails on.
 
 **Going back moves the images alone.** The compose file and `nginx/` stay as the checkout holds
 them, so the build gone back to runs under this checkout's configuration. **Where nginx refused it
-or did not come up on it**, a deploy of the older tag meets the same failure: revert the change on
-`main` or merge its fix, then, once its `publish` job has succeeded, `git pull` and deploy it.
+or a read found nginx failing, the start's included**, a deploy of the older tag meets the same
+failure: revert the change on `main` or merge its fix, then, once its `publish` job has succeeded,
+`git pull` and deploy it.
 
 **`./scripts/ops/deploy.sh <older tag>` needs the registry**: its prune removes the older build's
 images, which no container references, and its pull fetches them again. **Without the registry**,
