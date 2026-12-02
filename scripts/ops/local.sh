@@ -115,6 +115,19 @@ Stop what is left:  ${STOP_COMMAND}" \
     "${REPO_ROOT}/scripts/ops/e2e_stack.sh" "$@"
 }
 
+# The four keys docker-compose.local.yml mounts from `secrets/`, each written only where it is missing, so a machine
+# keeps its `auth_secret` and with it its sign-ins. `secrets/` is gitignored. Nothing prints a value.
+LOCAL_KEYS=(auth_secret internal_api_key_base internal_api_key_system internal_api_key_admin)
+write_missing_keys() {
+  local -
+  set +x
+  local name=""
+  mkdir -p "${REPO_ROOT}/secrets"
+  for name in "${LOCAL_KEYS[@]}"; do
+    [[ -e "${REPO_ROOT}/secrets/${name}" ]] || openssl rand -hex 32 | tr -d '\r\n' > "${REPO_ROOT}/secrets/${name}"
+  done
+}
+
 # Whether a line of `$2` is `$1` whole, a carriage return a Windows tool ends it with aside.
 holds_line() { # $1 the line · $2 the text
   [[ $'\n'"${2//$'\r'/}"$'\n' == *$'\n'"$1"$'\n'* ]]
@@ -216,6 +229,10 @@ rm -rf "${MAIL_SINK:?}"
 # frontend writes as `nextjs`.
 mkdir -p "$MAIL_SINK"
 ok "emptied — this run's withheld mail lands in ${MAIL_SINK#"$REPO_ROOT"/}"
+
+step "The keys the stack reads from secrets/"
+write_missing_keys
+ok "each in place — a missing one written anew, none printed"
 
 section "build"
 
