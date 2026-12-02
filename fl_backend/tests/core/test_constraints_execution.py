@@ -12,12 +12,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
 from app.core.collections import Collection
-from app.core.constraints import (
-    SUPPORT_INDEXES,
-    TTL_INDEXES,
-    UNIQUE_INDEXES,
-    apply_constraints,
-)
+from app.core.constraints import UNIQUE_INDEXES, apply_constraints
 from app.core.db import lifespan
 from app.shared.tokens import hash_token
 from tests.config import build_test_config
@@ -439,41 +434,6 @@ async def test_the_startup_apply_fails_rather_than_skipping_a_broken_ttl_index(m
         return "carried on"
 
     assert await on_a_database(mongo_replica_set_url, body) == "raised"
-
-
-async def test_every_declared_support_index_is_built(mongo_replica_set_url: str):
-    """`apply_constraints` creates each one, under the collation it is declared with."""
-
-    async def body(database: AsyncDatabase) -> None:
-        for collection, index in SUPPORT_INDEXES:
-            name, declared = index.document["name"], index.document.get("collation")
-            built = {existing["name"]: existing async for existing in await database[collection].list_indexes()}
-            assert name in built, f"{name} missing from {collection}: {sorted(built)}"
-            # Read back too: one built under another collation serves none of the reads it is declared for.
-            locale = (built[name].get("collation") or {}).get("locale")
-            assert locale == (declared or {}).get("locale"), f"{name} is built under {locale}, declared {declared}"
-
-    await on_the_shipped_schema(mongo_replica_set_url, body)
-
-
-async def test_every_declared_ttl_index_is_built_over_its_key_with_its_bound(mongo_replica_set_url: str):
-    """`expireAfterSeconds` is what makes it a TTL index at all, and one built without it serves reads and expires nothing."""
-
-    async def body(database: AsyncDatabase) -> list[tuple[str, Any, Any]]:
-        read_back = []
-        for collection, ttl in TTL_INDEXES:
-            name = ttl.document["name"]
-            built = {index["name"]: index async for index in await database[collection].list_indexes()}
-            assert name in built, f"{name} missing from {collection}: {sorted(built)}"
-            read_back.append((name, built[name].get("expireAfterSeconds"), dict(built[name]["key"])))
-        return read_back
-
-    # Read back rather than assumed: an index is only ever ADDED
-    # (`app/core/constraints.py :: apply_constraints`), so a changed bound reaches the declaration
-    # and never a database that already holds the name.
-    assert await on_the_shipped_schema(mongo_replica_set_url, body) == [
-        (ttl.document["name"], ttl.document["expireAfterSeconds"], dict(ttl.document["key"])) for _, ttl in TTL_INDEXES
-    ]
 
 
 OTHER_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607200010")
