@@ -2,8 +2,9 @@
 API · a referee's link, from the writes that mint it to the person's answer through it
 
 Each case is one whose failure no page shows: a link left live in a mailbox the entry no longer names, a person mailed
-who was not to be asked, an answer stored against the rules it is judged by, or an entry outliving the fourteen days
-the privacy notice gives it. Served against the shipped indexes, every write one transaction.
+who was not to be asked, an answer stored against the rules it is judged by, an answered entry's sign-in moved by an
+editor's save, or an entry outliving the fourteen days the privacy notice gives it. Served against the shipped indexes,
+every write one transaction.
 """
 
 import dataclasses
@@ -148,13 +149,13 @@ async def create(database: AsyncDatabase, client: AsyncMongoClient, *, email: st
     return await mailed(database, client, answer)
 
 
-async def correct(database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None, today: str = TODAY) -> Mailed:
+async def correct(database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None, today: str = TODAY, **changes: Any) -> Mailed:
     # The version an editor opened now would be served, as the save sends it back.
     version = (await stored(database))["version"]
     async with client.start_session(snapshot=True) as session:
         answer = await patch_schiedsrichter(
             schiedsrichter_id=SCHIEDSRICHTER_OID,
-            schiedsrichter_data=FLPatchSchiedsrichterPayload.model_validate({**payload_body(email=email), "version": version}),
+            schiedsrichter_data=FLPatchSchiedsrichterPayload.model_validate({**payload_body(email=email), **changes, "version": version}),
             schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
             outbox_collection=database[Collection.OUTBOX],
             db=client,
@@ -342,6 +343,29 @@ class TestACorrectedAddressReMintsAndRetiresTheOldLink:
         assert row[CONFIRMATION_FIELD] is None
         assert old_link.error_code == Code.LINK_INVALID
         assert row[ERASE_AT_FIELD] == clock
+
+
+class TestTheSaveOnAConfirmedReferee:
+    """`schiedsrichter_address_only_per_change`: a confirmed referee's address is who signs in as them, and the save moves it never."""
+
+    async def test_a_save_moving_it_is_refused_and_nothing_of_the_save_lands(self, mongo_replica_set_url: str):
+        """Landing the rest, an editor stale on the address would lose its other fields unseen."""
+
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            minted = await resend(database, client)
+            await confirm(database, client, minted.token)
+            before = await stored(database)
+
+            # A second field beside the address, so the unchanged row shows that nothing of the save landed.
+            with pytest.raises(APIError) as refused:
+                await correct(database, client, email=CORRECTED_EMAIL, default_payment=DEFAULT_PAYMENT + 5)
+
+            return refused.value, before, await stored(database)
+
+        refused, before, row = await on_a_league(mongo_replica_set_url, body)
+
+        assert refused.error_code == Code.SCHIEDSRICHTER_ADDRESS_ONLY_PER_CHANGE
+        assert row == before
 
 
 class TestTheReSend:
