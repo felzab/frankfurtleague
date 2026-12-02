@@ -74,7 +74,7 @@ not obvious: the constraint, the trap, or the alternative that was rejected. Del
 - a citation of another file, or a rule id
 - a list of the code's callers ("Exported for …", "X and Y read it")
 - a "for X's reason" pointer, its reason written out in a few words instead
-- a header block, or any history
+- a header block, a script's usage block aside, or any history
 
 **A comment or a function's docstring is one sentence, two lines at most**, save a route's or a
 published model's, which [Documents](#documents) sizes. The argument for a design goes to the commit
