@@ -8,10 +8,10 @@
 #
 # Exit 0 deployed; 1 failed, the stack left as it stands: once the start has begun, every failure, of
 # the start, of the reads after it and of nginx's test and restart, prints each service's account, and
-# the last line names the way back: where nginx refused the configuration or a state read finds it
-# failing with the frontend and the backend healthy, the start's included, docs/ops/runbooks.md
-# section 1, Going back by hand, and otherwise
-# the command that deploys the build pinned before, never to be run after a deploy whose migration
+# the last line names the way back: where nginx refused the configuration, did not come up after its
+# restart, or a state read finds it failing with the frontend and the backend healthy, the start's
+# included, docs/ops/runbooks.md section 1, Going back by hand, and otherwise the command that
+# deploys the build pinned before, never to be run after a deploy whose migration
 # has changed the stored data; a pin that could not be written after the restart leaves the new build
 # live, the last line naming the run that pins it; 2 refused, a wrong argument, a machine that is not
 # Linux, Docker or its Compose plugin not answering, or journald's age limit or forwarding set
@@ -88,7 +88,7 @@ else
 age limit was not checked against docs/ops/runbooks.md section 7. The deploy goes on."
 fi
 
-# The build last pinned, the way back a run failing anywhere but at nginx names; a first run finds none.
+# The build last pinned, the way back a failing run names unless nginx is at fault; a first run finds none.
 prev=""
 if [[ -f .env ]]; then prev="$(sed -n 's/^TAG=//p' .env | tail -n 1)"; fi
 
@@ -146,8 +146,8 @@ read_states() {
   (( ${#FAILING[@]} == 0 ))
 }
 
-# nginx starts only once the frontend and the backend are healthy, so beside either one its failure
-# says nothing of its configuration.
+# nginx starts only once the frontend and the backend are healthy, so at the start its failure beside
+# either one says nothing of its configuration.
 nginx_fails_on_its_own() {
   local service nginx=0
   for service in "${FAILING[@]}"; do

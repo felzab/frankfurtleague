@@ -27,7 +27,8 @@ HEALTHY: Final = {service: "running healthy" for service in SERVICES}
 SAID_HEALTHY: Final = "every service is running and healthy"
 # A failed run's last line, which names the way back and leaves running it to the operator.
 GO_BACK: Final = f"go back to the build pinned before it:  ./scripts/ops/deploy.sh {PREVIOUS}"
-# Its way back where nginx refused the checkout's configuration or a read finds nginx failing, which an earlier build's run would meet again.
+# Its way back where nginx refused the checkout's configuration, did not come up after its restart, or a read finds nginx failing
+# with the frontend and the backend healthy, which an earlier build's run would meet again.
 PULL_A_COMMIT: Final = (
     "Pull a commit whose configuration nginx takes and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
 )
@@ -309,18 +310,9 @@ def test_another_service_failing_after_nginx_came_up_names_the_build_before(tmp_
     assert PULL_A_COMMIT not in err, err
 
 
-@pytest.mark.parametrize(
-    ("new_up", "new", "restarted"),
-    [
-        pytest.param(1, containers(frontend="running unhealthy", nginx=None), None, id="at-the-start"),
-        pytest.param(0, containers(), containers(backend="running unhealthy", nginx=None), id="after-its-restart"),
-    ],
-)
-def test_an_nginx_failing_beside_the_frontend_or_the_backend_names_the_build_before(
-    new_up: int, new: str, restarted: str | None, tmp_path: Path
-):
-    """nginx starts only once both are healthy, so beside either one its failure says nothing of its configuration."""
-    code, out, err, calls, pinned = deploy(tmp_path, new_up=new_up, new=new, restarted=restarted)
+def test_an_nginx_failing_beside_the_frontend_at_the_start_names_the_build_before(tmp_path: Path):
+    """nginx starts only once both are healthy, so at the start its failure beside either one says nothing of its configuration."""
+    code, out, err, calls, pinned = deploy(tmp_path, new_up=1, new=containers(frontend="running unhealthy", nginx=None))
 
     assert code == 1, out + err
     assert pinned == f"TAG={PREVIOUS}\n"

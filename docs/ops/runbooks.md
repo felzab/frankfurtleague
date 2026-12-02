@@ -121,17 +121,17 @@ that fails names the way back: the build it pins, or [Going back by hand](#going
 **Once the start has begun, every failure leaves the stack as it stands**: the start itself, the
 read of every service's state, `nginx -t` and nginx's restart, each named on the run's last line.
 That line names the way back: the command that deploys the build pinned before, which
-[When a run fails](#when-a-run-fails) says when to run, or, where nginx refused the configuration or
-a read of the services, the start's included, finds it failing with the frontend and the backend
-healthy, [Going back by hand](#going-back-by-hand). nginx starts only once both are healthy, so
-beside either one its failure says nothing of its configuration. **A pin that could not be written
-into `.env` after the restart** leaves the new build live and whole, under the configuration nginx
-has just loaded. The run's last line says so and names the run that pins it once the cause is fixed,
-`./scripts/ops/deploy.sh <tag>`, without which a later failing run would name the build before. **A
-refusal is a wrong argument, a machine that is not Linux, Docker or its Compose plugin not
-answering, or the journal's settings differing from [section 7](#7-the-journals-age-limit)'s.** **A
-crash comes before the start**: a `HEAD` git cannot read or a failed pull, the run's last lines
-saying the stack has not changed.
+[When a run fails](#when-a-run-fails) says when to run, or, where nginx refused the configuration,
+did not come up after its restart, or a read of the services, the start's included, finds it failing
+with the frontend and the backend healthy, [Going back by hand](#going-back-by-hand). nginx starts
+only once both are healthy, so at the start its failure beside either one says nothing of its
+configuration. **A pin that could not be written into `.env` after the restart** leaves the new
+build live and whole, under the configuration nginx has just loaded. The run's last line says so and
+names the run that pins it once the cause is fixed, `./scripts/ops/deploy.sh <tag>`, without which a
+later failing run would name the build before. **A refusal is a wrong argument, a machine that is
+not Linux, Docker or its Compose plugin not answering, or the journal's settings differing from
+[section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git cannot
+read or a failed pull, the run's last lines saying the stack has not changed.
 
 **Where `nginx -t` refused the configuration**, the checkout still holds the refused files, which
 any later start of nginx, a reboot included, loads and fails on.
@@ -154,10 +154,9 @@ any later start of nginx, a reboot included, loads and fails on.
 ### Going back by hand
 
 **Going back moves the images alone.** The compose file and `nginx/` stay as the checkout holds
-them, so the build gone back to runs under this checkout's configuration. **Where nginx refused it
-or a read found nginx failing with the frontend and the backend healthy, the start's included**, a
-deploy of the older tag meets the same failure, so the way back is a new commit on `main`, as the
-paragraph after the commands below says.
+them, so the build gone back to runs under this checkout's configuration. **Where the run's last
+line names this section**, a deploy of the older tag meets the same failure, so the way back is a
+new commit on `main`, as the paragraph after the commands below says.
 
 **`./scripts/ops/deploy.sh <older tag>` needs the registry**: its prune removes the older build's
 images, which no container references, and its pull fetches them again. **Without the registry**,
