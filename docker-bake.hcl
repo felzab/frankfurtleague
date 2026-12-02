@@ -18,8 +18,8 @@ group "default" {
 
 target "docker-metadata-action" {}
 
-# No layer cache: a hit downloads the 354 MB dependency layer in about the time a cold fetch takes,
-# and `next build` runs in full either way, where exporting it costs every push 64 to 76 s.
+# No layer cache: a hit downloads the dependency layer about as slowly as a cold fetch, and
+# `next build` runs in full either way.
 target "frontend" {
   inherits = ["docker-metadata-action"]
   context  = "fl_frontend"
