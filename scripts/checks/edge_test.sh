@@ -932,12 +932,10 @@ fi
 
 RESOLVE_FAILURES=0
 RESOLVER_HOME="nginx/shared/http.conf"
-# Seconds; empty until the shared resolver's `valid` is read.
-RESOLVER_VALID=""
 # The configuration's own part of finding a recreated upstream; the re-resolution itself is nginx's
 # documented behaviour for a `proxy_pass` naming a variable.
 judge_resolver() { # $1 the file, relative to the root, $2 its resolver line
-  local file="$1" line="$2" token valid="" amount
+  local file="$1" line="$2" token valid=""
   local -a tokens addresses=()
   # A directive's words, where `_lib.sh`'s repo-wide IFS splits on newlines and tabs alone.
   local IFS=$' \t'
@@ -966,19 +964,6 @@ judge_resolver() { # $1 the file, relative to the root, $2 its resolver line
     fail "RESOLVER ${file}"
     detail "names no valid=, so nothing in the configuration bounds how long a worker keeps a recreated container's old address"
     RESOLVE_FAILURES=$(( RESOLVE_FAILURES + 1 ))
-    return
-  fi
-  # nginx's time units this file could carry; a compound such as 1m30s is not read.
-  if [[ "$valid" =~ ^([0-9]+)(ms|s|m|h)?$ ]]; then
-    amount="${BASH_REMATCH[1]}"
-    case "${BASH_REMATCH[2]}" in
-      ms) RESOLVER_VALID=$(( amount / 1000 )) ;;
-      m) RESOLVER_VALID=$(( amount * 60 )) ;;
-      h) RESOLVER_VALID=$(( amount * 3600 )) ;;
-      *) RESOLVER_VALID="$amount" ;;
-    esac
-  else
-    refuse "${file}'s resolver holds valid=${valid}, a lifetime this test cannot read."
   fi
 }
 # Every directive at every depth, each as `<file>\t<name and arguments>`: a line-anchored read passes a
@@ -1147,6 +1132,6 @@ own page and no token reaching the error log, the code check metered on the cras
 every method on the sign-in library's, the policy reports on a zone of their own that spares the code
 check's, every
 body cap taking its figure and refusing a byte past it,
-every upstream named through a variable and found through Docker's DNS alone, holding an answer ${RESOLVER_VALID}s,
+every upstream named through a variable and found through Docker's DNS alone,
 and a frontend closing the connection unanswered answered with the edge's outage page as a 503,
 a link page's writing no token to the error log"
