@@ -16,7 +16,7 @@ export async function registerOnNode() {
   // CRITICAL line before it throws. Taken apart where it loads: the whole namespace would carry every secret's reader.
   const { frontend_config, heartbeatUrl } = await import("./core/config").catch((refusal: unknown) => {
     // Next logs a throwing hook and serves on, every page a 500; a dead container is what a restart
-    // policy and the deploy's rollback read. The empty write's
+    // policy and the deploy's state read see. The empty write's
     // callback runs once the CRITICAL line has left.
     process.exitCode = refusal instanceof BootRefusal ? REFUSED : 1;
     process.stdout.write("", () => process.exit());
