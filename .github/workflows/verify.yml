@@ -276,12 +276,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Left running, so the pull of 26 to 41 s overlaps the install, the images and the stack's start
-      # rather than waiting alone; a step's background process lives until the job ends. Its output
-      # is dropped, since the step's own streams would otherwise stay open: where it failed, the
-      # journeys' `docker run` pulls the image itself and says why it cannot.
-      - name: Start pulling the image holding the browsers
-        run: docker pull "$PLAYWRIGHT_IMAGE" > /dev/null 2>&1 &
+      # Left running until the job ends, so both pulls overlap the steps below; output dropped, or the
+      # step's streams stay open, and the step needing an image pulls it itself where its pull failed.
+      - name: Start pulling the images holding the browsers and the database
+        run: |
+          docker pull "$PLAYWRIGHT_IMAGE" > /dev/null 2>&1 &
+          docker pull "$(yq -r '.services.mongo.image' docker-compose.local.yml)" > /dev/null 2>&1 &
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: images
@@ -305,8 +305,8 @@ jobs:
       # container's address to fail a later journey.
       - name: Keep Docker's interfaces from changing an address under the browser
         run: sudo sysctl --write net.ipv6.conf.default.addr_gen_mode=1
-      # The stack as `local.sh --e2e` raises it: this step pulls the database and starts it without a
-      # wait, so only its wait for health overlaps the install below, after which the backend starts.
+      # The database started with no wait, as `local.sh --e2e` raises it, so its wait for health overlaps
+      # the install below; its `up` finds the image pulled above, or pulls it where that pull is unfinished.
       - name: Start the database
         run: ./scripts/ops/e2e_stack.sh start
       # The image holds no Playwright package, so the journeys run from this install.
