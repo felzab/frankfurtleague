@@ -43,9 +43,9 @@ renumbering would repoint every citation of a section, the scripts' own messages
 it. `deploy.sh` runs on Linux alone, from the checkout of this repository on the server.
 
 **Before a run, every file [`spec.md`](spec.md) §1.2's table names exists**, written as
-[section 16](#16-the-secret-files) says. A service missing one does not start, and a run with no
-build pinned has nothing to go back to. The run compares each file's owner, group and mode with the
-table once the build is live, and warns, naming the command that sets it, where one differs.
+[section 16](#16-the-secret-files) says. A service missing one does not start. The run compares each
+file's owner, group and mode with the table once the build is live, and warns, naming the command
+that sets it, where one differs.
 
 **Before the first run on a server, two more things:**
 
@@ -110,47 +110,34 @@ never one to nginx. `docker compose logs cloudflared` names the origin it dialle
 
 **The pin is the stack's own memory.** Compose reads `.env` for every command, so
 `docker compose ps`, `logs` and `exec` typed in the checkout reach the build that runs. A later run
-that fails goes back to the build it names. A pinned value that is not a `sha-` tag is warned about
-and counts as no pin.
+that fails names the command that deploys the build it pins. A pinned value that is not a `sha-` tag
+is warned about and counts as no pin.
 
-| Ending                             | Exit      | What stands afterwards                                                                                                        |
-| ---------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                          |
-| Live, the pin unrenamed            | 1         | The new build, under this checkout's nginx configuration; `.env` pinning the previous build until the hand step is run        |
-| Failed, and went back              | 1         | The previous build's images, pinned; nginx on the configuration it had, unless the start recreated it or the run restarted it |
-| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                 |
-| Failed, and going back failed too  | 1         | The stack as Compose left it; `.env` pinning the previous build                                                               |
-| Failed, went back, state unread    | 1         | The previous build, its services' state unknown; `.env` pinning it                                                            |
-| Failed under `--no-rollback`       | 1         | The stack as it stands; `.env` pinning the new build                                                                          |
-| Refused                            | 2         | The stack unchanged                                                                                                           |
-| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                          |
-| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved, or the new build's under `--no-rollback` once started                   |
+| Ending                             | Exit      | What stands afterwards                                                                                                 |
+| ---------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                   |
+| Live, the pin unrenamed            | 1         | The new build, under this checkout's nginx configuration; `.env` pinning the previous build until the hand step is run |
+| Failed                             | 1         | The stack as Compose left it; `.env` pinning the previous build, which the last line names                             |
+| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                          |
+| Refused                            | 2         | The stack unchanged                                                                                                    |
+| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                   |
+| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                   |
 
-**Once the start has begun, every failure before the pin goes back**: the start itself, the read of
-every service's state, `nginx -t` and nginx's restart, each named on the run's last line. **A pin
-that could not be renamed into `.env` after the restart does not go back**: the new build is live
-and whole under the configuration nginx has just loaded, which the build before would run under. The
-run's last line says so and names the hand step, `mv -f .env.next .env`, without which a later
-failing run would go back to the build before. **A refusal is a wrong argument, a machine that is
-not Linux, Docker or its Compose plugin not answering, or the journal's settings differing from
-[section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git cannot
-read, a failed pull, or a pin that could not be written, the run's last lines saying the stack has
-not changed.
+**Once the start has begun, every failure leaves the stack as it stands**: the start itself, the
+read of every service's state, `nginx -t` and nginx's restart, each named on the run's last line.
+That line names the command that deploys the build pinned before, which
+[When a run fails](#when-a-run-fails) says when to run. **A pin that could not be renamed into
+`.env` after the restart** leaves the new build live and whole, under the configuration nginx has
+just loaded. The run's last line says so and names the hand step, `mv -f .env.next .env`, without
+which a later failing run would name the build before. **A refusal is a wrong argument, a machine
+that is not Linux, Docker or its Compose plugin not answering, or the journal's settings differing
+from [section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git
+cannot read, a failed pull, or a pin that could not be written, the run's last lines saying the
+stack has not changed.
 
-**Going back moves the images alone.** The compose file and `nginx/` stay as the pull left them, and
-nginx is not restarted again, so it keeps the configuration it had before the run unless the start
-recreated it or the run restarted it on this checkout's, which the run's last line then says.
 **Where `nginx -t` refused the configuration**, the checkout still holds the refused files, which
 any later start of nginx, a reboot included, loads and fails on: pull a commit whose configuration
 nginx takes and deploy it.
-
-**`--no-rollback` is for a build the one before it must never run after**, such as one whose
-migration has already changed the data, a required field added to a stored shape among them. It pins
-the new build before starting it, so a failure leaves the stack as it stands and no later run goes
-back past it.
-
-**A first run finds no pin and goes back to nothing**, so a failed first run leaves the site down
-until a run ends 0.
 
 ### When a run fails
 
@@ -159,9 +146,10 @@ until a run ends 0.
    line, and a crash names the command and its exit status.
 2. **Find the line among [`spec.md`](spec.md) §3's symptoms and do its remedy.** A line naming a
    secret file is [section 16](#16-the-secret-files)'s.
-3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. A run that
-   went back left the previous build serving meanwhile. After `--no-rollback`, or on a first run,
-   the site stays down until a run ends 0.
+3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. Nothing goes
+   back by itself, so the site stays on the failed build, or down, until a run ends 0. To serve
+   sooner, run the command the last line names, which deploys the build pinned before: **never after
+   a deploy whose migration changed the stored data**, which that build cannot read.
 4. **Where the fault is in the build itself**, revert its change on `main` or merge its fix, and
    deploy that tag ([below](#going-back-by-hand)). Going back is the section below, never past its
    floor.
@@ -184,8 +172,8 @@ The first command lists the tags on the host, and the second starts the one name
 answer is no verdict**: it judges each service once, so a service can be starting or unhealthy when
 it answers. The third lists each running service. Pin only once it lists all four, each `running`
 and `healthy`. A service still `starting` is read again a minute later. The fourth command pins the
-build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays, and every later Compose
-command, and a later deploy that fails, reach it.
+build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays: every later Compose command
+reaches it, and a later deploy that fails names it.
 
 **Going back leaves the change on `main`**, so the next bare deploy ships it again. Revert it on
 `main` through a pull request, or merge its repair, and deploy that tag once its `publish` job has
@@ -197,8 +185,8 @@ moving the data back.
 instead.** Each asks for secret files this compose file does not mount. None can read a match report
 entry naming nobody, which an erasure leaves.
 
-**No build before one deployed with `--no-rollback` serves again either**: the data has moved past
-what it reads.
+**No build from before a deploy whose migration changed the stored data serves again either**: the
+data has moved past what it reads.
 
 ## 2. Before deploying a change to a stored shape or an index
 
@@ -249,8 +237,8 @@ the files of step 3 running from the owner's machine at a sitting
    the same count again, which must read 0. The rename's file drops any index the old name held, by
    a `dropIndex` line: `createIndexes` refuses a name already held at different options and creates
    nothing under a name it does not declare, so the boot would leave the old index standing forever.
-4. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh --no-rollback`, since the build before it
-   cannot read the renamed data (§1).
+4. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
+   names is never run, since the build before cannot read the renamed data (§1).
 5. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
    check the change's files hold for after the boot.
 6. **Lift the hold**: delete the line `RESTORE_HOLD=on` from that `.env`, then run
@@ -318,7 +306,7 @@ old index again. A widening also lets rows the narrow rule excused fall inside t
 that would collide move first, by a file keyed on a state the previous statement leaves, so that one
 dying partway is repaired by running it again.
 
-**A rolled-back deploy can put the narrow index back.** Where the build being rolled back to
+**Going back to an earlier build can put the narrow index back.** Where the build gone back to
 declares it, that build's own boot rebuilds it narrowed, and the retry's boot then meets the same
 refusal — dropping it again before the retry is what clears it. Where the earlier build declares no
 index of that name, nothing rebuilds it and the retry needs only the rows.
@@ -864,8 +852,8 @@ the mail threads beside them.
 
 ### Reading a service's lines
 
-**Read a service's lines with Compose in the checkout**, which the `.env` pin points at the build
-that runs, or with `journalctl` by the container's name, which outlives a recreate:
+**Read a service's lines with Compose in the checkout**, or with `journalctl` by the container's
+name, which outlives a recreate:
 
 ```bash
 docker compose logs --since 2h backend
