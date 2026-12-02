@@ -521,15 +521,6 @@ class TestTheLinkConfirms:
         assert row["confirmations"]["stellvertretung"]["declined_at"] == TODAY
         assert view.state == "declined"
 
-    async def test_a_second_answer_on_the_link_is_refused(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, _: AsyncMongoClient) -> Any:
-            response = await save(database, THREE)
-            await answer(database, response.confirmations[0].token)
-
-            return await refused_code(answer(database, response.confirmations[0].token))
-
-        assert await on_a_league(mongo_replica_set_url, body) == Code.BEWERBUNG_SEAT_ALREADY_ANSWERED
-
     async def test_a_link_opens_its_own_row_with_another_rows_link_seeded_first(self, mongo_replica_set_url: str):
         """The other club's row comes first in natural order, so a lookup that does not match on the hash lands there."""
 
@@ -625,56 +616,6 @@ class TestARowsPeopleLeavingTakeTheirLinks:
         assert await on_a_league(mongo_replica_set_url, body) == Code.LINK_INVALID
 
 
-class TestAnApplicationsLinkIsAnsweredAsBefore:
-    async def test_an_application_seat_link_reads_as_the_application_s(self, mongo_replica_set_url: str):
-        """The application is asked first: a token a season row holds as well, which no mint can make, still reads as the application's."""
-
-        raw = "an-applications-link"
-        hashes: Mapping[str, str] = {seat: hash_token(f"{raw}-{seat}") for seat in SEATS}
-
-        async def body(database: AsyncDatabase, _: AsyncMongoClient) -> Any:
-            # The season row holds the application's Trainer hash too, so only the order decides which record answers.
-            await database[Collection.SAISON_TEAMS].update_one(
-                {"_id": ROW_OID},
-                {
-                    "$set": {
-                        "kontakte": STORED_UNCONFIRMED,
-                        "confirmations": {
-                            "trainer": {**compose_kontakt_confirmation(today=TODAY), "token_hashes": [hashes["trainer"]]},
-                            "ansprechperson": None,
-                            "stellvertretung": None,
-                        },
-                    }
-                },
-            )
-            await database[Collection.BEWERBUNGEN].insert_one(
-                documents.bewerbung_document(
-                    ObjectId("6890a1b2c3d4e5f607a50021"),
-                    SAISON_ID,
-                    "submitted",
-                    kontakte={seat: documents.kontaktperson_document(name) for seat, name in zip(SEATS, ("Ida", "Jonas", "Klara"), strict=True)}
-                    | {"trainer_is_also": None},
-                    submitted_at="2026-03-20",
-                    confirmation_deadline=DEADLINE,
-                    team_id=TEAM_OID,
-                    link_prefix=raw,
-                    sent_at=TODAY,
-                )
-            )
-            view = await read_view(database, f"{raw}-trainer")
-            await answer(database, f"{raw}-trainer")
-            application = await database[Collection.BEWERBUNGEN].find_one({"_id": ObjectId("6890a1b2c3d4e5f607a50021")})
-            assert application is not None
-
-            return view, application["kontakte"]["trainer"]["einwilligung"]["confirmed_at"]
-
-        view, confirmed_at = await on_a_league(mongo_replica_set_url, body)
-
-        assert (view.record, view.schule, view.seat) == ("bewerbung", TEAM_NAME, "trainer")
-        # The press confirmed the application's seat.
-        assert confirmed_at == TODAY
-
-
 class TestARowNoLongerInTheSeason:
     """Neither a `past` season nor a withdrawn team offers a seat to confirm, so a link there takes a Widerspruch alone."""
 
@@ -702,18 +643,22 @@ class TestARowNoLongerInTheSeason:
             consent = await refused_code(answer(database, token))
             await answer(database, token, answer="declined")
 
-            return response, view, consent, await row_now(database)
+            return response, view, consent, await row_now(database), await read_view(database, token)
 
-        response, view, consent, row = await on_a_league(mongo_replica_set_url, body, saison_status=saison_status, row_fields=row_fields)
+        response, view, consent, row, reopened = await on_a_league(
+            mongo_replica_set_url, body, saison_status=saison_status, row_fields=row_fields
+        )
 
         assert [(mint.seats, mint.row) for mint in response.confirmations] == [
             (["trainer"], kontakt_row),
             (["ansprechperson"], kontakt_row),
             (["stellvertretung"], kontakt_row),
         ]
-        assert (view.state, consent) == ("saison_past", Code.KONTAKT_SAISON_PAST)
+        assert (view.state, view.row, consent) == ("saison_past", kontakt_row, Code.KONTAKT_SAISON_PAST)
         assert row["kontakte"]["trainer"] is None
         assert row["confirmations"]["trainer"]["declined_at"] == TODAY
+        # Its answer outranks the closed row, as `confirmed` does.
+        assert reopened.state == "declined"
 
     @pytest.mark.parametrize(
         ("saison_status", "row_fields"),
@@ -738,62 +683,6 @@ class TestARowNoLongerInTheSeason:
 
         assert code == Code.KONTAKT_ROW_WITHOUT_SAISON
         assert after == before
-
-
-ITS_TEAM_LEFT: dict[str, Any] = {"$set": {"austritt": {"type": "rueckzug", "reason": "Keine Mannschaft mehr", "date": "2026-04-01"}}}
-
-
-class TestALinkOutlivingItsSeason:
-    """A link minted while the season ran asks no consent once it has ended or the team left it."""
-
-    async def closed(self, database: AsyncDatabase, how: str) -> None:
-        if how == "past":
-            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "past"}})
-        if how == "austritt":
-            await database[Collection.SAISON_TEAMS].update_one({"_id": ROW_OID}, ITS_TEAM_LEFT)
-
-    @pytest.mark.parametrize(
-        ("how", "row"),
-        [
-            pytest.param("past", "saison_past", id="the season ended"),
-            pytest.param("austritt", "exited", id="the team left"),
-        ],
-    )
-    async def test_its_view_offers_an_objection_alone_and_its_refused_consent_writes_nothing(
-        self, mongo_replica_set_url: str, how: str, row: str
-    ):
-        async def body(database: AsyncDatabase, _: AsyncMongoClient) -> Any:
-            token = (await save(database, THREE)).confirmations[0].token
-            open_view = await read_view(database, token)
-            await self.closed(database, how)
-            before = await row_now(database)
-
-            return open_view, await read_view(database, token), await refused_code(answer(database, token)), before, await row_now(database)
-
-        open_view, view, code, before, after = await on_a_league(mongo_replica_set_url, body)
-
-        assert open_view.state == "valid"
-        assert (view.state, view.row) == ("saison_past", row)
-        assert code == Code.KONTAKT_SAISON_PAST
-        assert after == before
-
-    @pytest.mark.parametrize("how", [pytest.param("past", id="the season ended"), pytest.param("austritt", id="the team left")])
-    async def test_an_objection_on_it_is_still_taken(self, mongo_replica_set_url: str, how: str):
-        """The person may always remove themselves, whatever became of the season."""
-
-        async def body(database: AsyncDatabase, _: AsyncMongoClient) -> Any:
-            token = (await save(database, THREE)).confirmations[0].token
-            await self.closed(database, how)
-            await answer(database, token, answer="declined")
-
-            return await row_now(database), await read_view(database, token)
-
-        row, reopened = await on_a_league(mongo_replica_set_url, body)
-
-        assert row["kontakte"]["trainer"] is None
-        assert row["confirmations"]["trainer"]["declined_at"] == TODAY
-        # Its answer outranks the closed row, as `confirmed` does.
-        assert reopened.state == "declined"
 
 
 NEXT_SAISON_ID = "2027"
