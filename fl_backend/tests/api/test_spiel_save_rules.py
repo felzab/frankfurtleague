@@ -11,10 +11,11 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
-from app.api.spiele.crud import advance_bracket_winners, apply_release_to_spiel
+from app.api.spiele.crud import advance_bracket_winners, apply_release_to_spiel, bracket_faults_of
 from app.api.spiele.schemas import (
     SONDEREREIGNIS_KEEPING_ITS_SLOT,
     SONDEREREIGNIS_WITHOUT_A_RESULT,
+    FLBracketFault,
     FLPatchSpielDataPayload,
     FLSpiel,
     FLSpielJoinedAdmin,
@@ -58,6 +59,7 @@ from app.api.spiele.services import (
 from app.core import clock
 from app.core.codes import Code
 from app.core.exceptions import APIError, FieldFault, FieldPath
+from app.core.readonly import ReadCollection
 from tests import documents
 from tests.isolation import refused_code
 from tests.payloads import PayloadFactory, sieger, spiel_patch_body
@@ -1157,24 +1159,24 @@ class _TeamPipelineCollection:
         return self.teams
 
 
-class _SaisonCollection:
-    """The season read as `pull_many_from_db` issues it, over a collection that refuses every write.
+class _FixedRows:
+    """A read-only collection answering every `find` with the same rows, limited or listed bare, and refusing every write.
 
     The occupancy refusal is asked before the first write, so a resolution reaching one here has
     part-advanced a season no later save reproduces.
     """
 
-    def __init__(self, spiele: list[dict[str, Any]]) -> None:
-        self.spiele = spiele
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = rows
 
-    def find(self, filter: Any, projection: Any = None, collation: Any = None, session: Any = None) -> _SaisonCollection:
+    def find(self, filter: Any, projection: Any = None, collation: Any = None, session: Any = None) -> _FixedRows:
         return self
 
-    def limit(self, count: int) -> _SaisonCollection:
+    def limit(self, count: int) -> _FixedRows:
         return self
 
     async def to_list(self, length: int | None = None) -> list[dict[str, Any]]:
-        return self.spiele
+        return self.rows
 
     async def find_one_and_update(self, **arguments: Any) -> NoReturn:
         raise AssertionError(f"the resolution wrote {arguments['filter']} before the occupancy refusal was asked")
@@ -1207,7 +1209,7 @@ class TestTheResolutionNeverFieldsATeamTwice:
         assert (
             await refused_code(
                 advance_bracket_winners(
-                    spiele_collection=cast(AsyncCollection, _SaisonCollection(a_decided_gruppe_seating_its_winner_twice)),
+                    spiele_collection=cast(AsyncCollection, _FixedRows(a_decided_gruppe_seating_its_winner_twice)),
                     teams_collection=cast(AsyncCollection, _TeamPipelineCollection(gruppe_a)),
                     saison_id=SAISON_ID,
                     rules=RULES,
@@ -1571,4 +1573,91 @@ class TestARefereeDoubleBookedAtTwoGrounds:
         assert [(fault.spiel_nr, fault.booking, fault.other_spiel_nr) for fault in reported] == [
             (AT_THE_FIRST_GROUND_NR, "schiedsrichter", AN_HOUR_LATER_AT_THE_SECOND_NR),
             (AN_HOUR_LATER_AT_THE_SECOND_NR, "schiedsrichter", AT_THE_FIRST_GROUND_NR),
+        ]
+
+
+CLASHING_FIRST, CLASHING_SECOND, WITH_THE_DEPARTED, SEEDED_FROM_A_GROUP_NOT_RUN = 1, 2, 3, 4
+AT_A_RETIRED_GROUND, REFEREED_FIRST, REFEREED_AN_HOUR_LATER = 5, 6, 7
+
+# Each fixture on a matchday of its own but the clashing pair's, so no club on them makes a double entry unplanned.
+SWEPT_SPIELTAG = "6890a1b2c3d4e5f60725{:04d}"
+TWICE_BOOKED_SCHIEDSRICHTER = {"schiedsrichter_id": "6890a1b2c3d4e5f607250101", "name": "Anna Körner", "payment": 20}
+
+# Two groups, so the slot below names one this season does not run: a season offering every name
+# `FLGruppenNames` spells could hold no such reference at all.
+SWEPT_RULES = RULES.model_copy(update={"number_of_gruppen": 2})
+UNRUN_GRUPPE = "D"
+
+
+@pytest.fixture
+def faulted_saison(spiel_at: Callable[..., dict[str, Any]]) -> list[dict[str, Any]]:
+    """One fixture per sweep, as `build_spiele_pipeline` serves it, and only the bracket slot carries a `quelle`.
+
+    The group it names is one this season does not run, so `resolve_bracket` is handed no standing
+    for it and reports the slot as wiring: the walk's one fault, and every other below is some sweep's own.
+    """
+
+    def one_spiel(
+        nr: int,
+        team1: dict[str, Any] | None,
+        team2: dict[str, Any],
+        *,
+        spieltag: int | None = None,
+        phase: str = "gruppenphase",
+        **overrides: Any,
+    ) -> dict[str, Any]:
+        # Booked by none unless `overrides` books one: the factory's shared ground and referee
+        # would otherwise double-book every fixture here against every other.
+        booked = {"spielort": None, "schiedsrichter": None, **overrides}
+        spieltag_id = SWEPT_SPIELTAG.format(spieltag or nr)
+        return spiel_at(nr, phase, spieltag_id, team1=team1, team2=team2, ansetzung_confirmed=None, for_third_place=False, **booked)
+
+    adler, bieber, cronberg = joined_side(ADLER, "Adler"), joined_side(BIEBER, "Bieber"), joined_side(CRONBERG, "Cronberg")
+    unrun = {"type": "gruppe", "gruppe": UNRUN_GRUPPE, "platz": 1}
+
+    return [
+        one_spiel(CLASHING_FIRST, adler, bieber),
+        one_spiel(CLASHING_SECOND, adler, cronberg, spieltag=CLASHING_FIRST),
+        one_spiel(WITH_THE_DEPARTED, joined_side(DORNBUSCH, "Dornbusch", EXIT_BEFORE_THE_SPIEL), bieber),
+        one_spiel(SEEDED_FROM_A_GROUP_NOT_RUN, None, cronberg, phase="halbfinale", team1_quelle=unrun),
+        one_spiel(AT_A_RETIRED_GROUND, bieber, cronberg, spielort=RETIRED_GROUND_BOOKING),
+        one_spiel(REFEREED_FIRST, bieber, cronberg, time="18:00:00", schiedsrichter=TWICE_BOOKED_SCHIEDSRICHTER),
+        one_spiel(REFEREED_AN_HOUR_LATER, bieber, cronberg, time="19:00:00", schiedsrichter=TWICE_BOOKED_SCHIEDSRICHTER),
+    ]
+
+
+async def sweep(spiele: list[dict[str, Any]]) -> list[FLBracketFault]:
+    """`bracket_faults_of` over `spiele`, its double-booking read answered with all of them: which clash is the sweep's to judge."""
+
+    return await bracket_faults_of(
+        spiele=FLSpielJoinedInternalListAdapter.validate_python(spiele),
+        rules=SWEPT_RULES,
+        saison_id=SAISON_ID,
+        spiele_collection=cast(ReadCollection, _FixedRows(spiele)),
+        teams_collection=cast(ReadCollection, _FixedRows([])),
+        spielorte_collection=cast(ReadCollection, _FixedRows([{"_id": ObjectId(RETIRED_GROUND), "inactive_since": GROUND_RETIRED_ON}])),
+        schiedsrichter_collection=cast(ReadCollection, _FixedRows([])),
+    )
+
+
+class TestTheFaultSweepReportsWhatItsSweepsFound:
+    """That the walk and each sweep beside it are WIRED into the report.
+
+    `bracket_faults_of` feeds the Übersicht alone, so a sweep whose result never
+    reaches the return value is a fault the one page built to surface it never shows.
+    """
+
+    async def test_every_sweep_reaches_the_report(self, faulted_saison):
+        """One equality over every fault, so the diff names the sweep whose result went missing."""
+
+        faults = sorted((fault.reason, fault.spiel_nr) for fault in await sweep(faulted_saison))
+
+        assert faults == [
+            ("departed_occupant", WITH_THE_DEPARTED),
+            ("double_booked", REFEREED_FIRST),
+            ("double_booked", REFEREED_AN_HOUR_LATER),
+            ("fielded_twice", CLASHING_FIRST),
+            ("fielded_twice", CLASHING_SECOND),
+            ("retired_booking", AT_A_RETIRED_GROUND),
+            ("wiring", SEEDED_FROM_A_GROUP_NOT_RUN),
         ]
