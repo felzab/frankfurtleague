@@ -301,6 +301,25 @@ def test_a_finding_in_either_stack_fails_the_run(failing: str, tmp_path: Path):
     assert failures(done) == [f"✗  {failing}: backend is handed MONGODB_URI in its environment"], done.stdout
 
 
+def test_a_literal_host_and_a_widened_trust_in_the_shared_file_fail_both_edges(tmp_path: Path):
+    """`main` runs both of the edge's configuration rules, which the cases calling each rule alone cannot see."""
+    production, local = clean_pair(tmp_path)
+    faulted = conf() + RESOLVED + "location = /x { proxy_pass http://frontend:3000; }\nset_real_ip_from 173.245.48.0/20;\n"
+    (tmp_path / "nginx/shared/edge.conf").write_bytes(faulted.encode())
+
+    done = run_main(production, local, tmp_path)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert sorted(failures(done)) == sorted(
+        line
+        for edge in checker.EDGE_NAMES.values()
+        for line in (
+            f"✗  {edge}: proxy_pass http://frontend:3000 names no upstream variable",
+            f"✗  {edge} trusts ['{CONNECTOR}', '173.245.48.0/20'] with set_real_ip_from, and the connector is {CONNECTOR}",
+        )
+    ), done.stdout
+
+
 def test_a_rendered_model_without_an_edge_or_a_pinned_connector_fails_the_run(tmp_path: Path):
     """Each is a model Compose rendered, so a change dropping the service or the address is a finding, never a refusal."""
     production, local = clean_pair(tmp_path)
