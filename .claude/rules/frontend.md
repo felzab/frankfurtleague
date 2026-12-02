@@ -15,40 +15,15 @@ Each fails silently. The ratified decisions for this surface are in `docs/decisi
   (`fl_frontend/src/core/serverCopy.ts :: legal.privacyNotice.website.browser`) name every way such
   a link reaches a person, and a new way widens both. A new such page is made under `/confirm/`,
   where nginx's prefix already keeps its error lines out of the log, and joins the table.
-- An act behind the passkey touch asks it from its final press alone, through the `touch` slot of
-  `fl_frontend/src/kit/ConfirmDialog.tsx` or `fl_frontend/src/kit/dialogAct.ts`, a Konto box, the
-  one-shot form, or a press wrapped in the hook itself, as
-  `fl_frontend/src/app/admin/(editor)/schiedsrichter/[schiedsrichter]/SchiedsrichterEditor.tsx`
-  wraps its save and `fl_frontend/src/app/admin/(list)/address-changes/ChangeActs.tsx` its row's
-  resend (the hook is `fl_frontend/src/kit/usePasskeyTouch.ts`): every input is typed before the
-  touch's session starts its `PASSKEY_TOUCH_SECONDS`, and a touch fired from an effect asks a prompt
-  nobody pressed for, on a remount or a re-render as well.
-- An act behind the touch whose typed input the server judges takes a `run` its lane declares
-  `dryRun: true` (`fl_frontend/src/core/action.ts`), over a backend `dry_run` judged by the write's
-  own code path (`fl_backend/app/core/routing.py :: DryRun`); `DialogAct`'s `touch` type demands
-  one, and a Konto box or an editor's save holding such input takes one as well. The one-shot form
-  sends no dry run today, so a touched one with typed input first extends
-  `fl_frontend/src/kit/OneShot.tsx :: OneShotForm`, and
-  `fl_frontend/src/kit/MailedPage.tsx :: MailedState` that hands it its `run`, to take a
-  `DryRunAction` and press it with `{ dryRunFirst: true }`. The press sends the dry run first,
-  through the hook, and a refusal stands on its field with the input kept; only an accepted input
-  asks the touch, a dialog stepping aside for the prompt and standing again for the write's answer.
-  The lane's body hands its `dryRun` to the backend call and skips every effect of its own on it,
-  save one taking access away from an address its refusal shows has already lost it, as
-  `fl_frontend/src/app/admin/(list)/ban-list/banActs.ts :: enterBan` ends a listed address's
-  sessions before it refuses: a backend write sent on a dry run is refused before it leaves
-  (`fl_frontend/src/core/requestScope.ts :: recordWriteSent`), so a body ignoring `dryRun` fails
-  every press on the shared failure line, and an effect outside the generated client, a sign-out or
-  a mail, runs before any touch is asked; `tsc` passes either way. An act with no typed input takes
-  none, as its refusal has no field to stand on and no input to keep: a question, the erasure page's
-  one-shot form, Konto's passkey set-up and the re-send of an address change.
-- WebKit dropped WebAuthn's user-gesture requirement in Safari 17.4, on whichever macOS runs it, and
-  in iOS and iPadOS 17.4, where every browser runs WebKit (271656@main). Below Safari 17.4, and
-  below iOS and iPadOS 17.4, WebKit may lose any touched prompt, above all one a dry run puts a
-  request before, though it may allow the first prompt after each page load; the loss reads as a
-  closed passkey sheet, which says nothing. The owner does not support those versions for any
-  touched act, on Konto and the public erasure page as in the administration. `tsc` and every unit
-  test pass either way, and the passkey journeys run in Chromium alone.
+- An act behind the passkey touch asks it from its final press alone, never from an effect, through
+  the `touch` slot of `fl_frontend/src/kit/ConfirmDialog.tsx` or `fl_frontend/src/kit/dialogAct.ts`,
+  a Konto box, the one-shot form, or a press wrapped in the hook,
+  `fl_frontend/src/kit/usePasskeyTouch.ts`. Where the server judges its typed input, its lane
+  declares `dryRun: true` over a backend `DryRun` (`fl_backend/app/core/routing.py`), its press
+  passes `{ dryRunFirst: true }`, and its body hands `dryRun` to the backend call and skips its own
+  effects; `tsc` passes either way. The docstrings of the hook and of
+  `fl_frontend/src/core/action.ts :: Touched` say why, and the hook's names the browsers the owner
+  supports.
 - A journey presses a control inside an overlay through the overlay a helper of
   `fl_frontend/e2e/support/controls.ts` answered, never by the control's own role off the page, a
   button's or a text box's, which the lint's ban on looking up an overlay's role passes. Found that
