@@ -317,18 +317,9 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
 
 
 async def a_pass(
-    database: AsyncDatabase,
-    client: AsyncMongoClient,
-    *,
-    saison_id: str = SAISON_ID,
-    today: str = TODAY,
-    now: datetime | None = None,
-    **collections: Any,
+    database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, today: str = TODAY, **collections: Any
 ) -> FLSpielbestaetigungSweepResponse:
-    """One pass as the endpoint runs it, the collections named handed through a stand-in, and nothing drained.
-
-    `now` is the pass's instant, `clock_of(today)` unless a case names one, as the endpoint reads both off one clock.
-    """
+    """One pass as the endpoint runs it at `clock_of(today)`, the collections named handed through a stand-in, and nothing drained."""
 
     return await sweep_spielbestaetigungen(
         saison_id=saison_id,
@@ -341,20 +332,26 @@ async def a_pass(
         aufstellungen_collection=collections.get("aufstellungen", database[Collection.AUFSTELLUNGEN]),
         db=client,
         today=today,
-        germany_now=clock_of(today) if now is None else now,
+        germany_now=clock_of(today),
     )
 
 
 async def sweep(
-    database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, today: str = TODAY, passed_over: int = 0
+    database: AsyncDatabase,
+    client: AsyncMongoClient,
+    *,
+    saison_id: str = SAISON_ID,
+    today: str = TODAY,
+    passed_over: int = 0,
+    **collections: Any,
 ) -> Pass:
-    """One pass and the drain after it, asserting how many rows the pass passed over.
+    """One pass, as `a_pass` runs it, and the drain after it, asserting how many rows the pass passed over.
 
     A pass refusing a fixture for an unrelated reason mints nothing either, so a case asserting nothing was minted,
     closed or reminded holds only for the reason it names.
     """
 
-    answer = await a_pass(database, client, saison_id=saison_id, today=today)
+    answer = await a_pass(database, client, saison_id=saison_id, today=today, **collections)
     assert answer.failed == passed_over, answer
 
     return await handed_out(database, client, answer, now=clock_of(today))
