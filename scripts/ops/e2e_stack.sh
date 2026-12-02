@@ -93,9 +93,7 @@ if [[ "$PHASE" == start ]]; then
   exit 0
 fi
 
-# After the backend's boot, which gives every collection its indexes, so each insert meets them as it lands. The `up`
-# creates the backend and leaves the database's container as `start` made it, since `up` recreates one only for a
-# changed configuration or image.
+# After the backend's boot, which gives every collection its indexes, so each insert meets them as it lands.
 step "The database and the backend, healthy"
 quietly docker compose up -d --no-build --wait --wait-timeout 180 mongo backend \
   || die "the database and the backend did not both come up healthy; compose's own account is above."

@@ -87,9 +87,7 @@ else
 age limit was not checked against docs/ops/runbooks.md section 7. The deploy goes on."
 fi
 
-# The build last pinned, by this script or by docs/ops/runbooks.md section 1's hand step, which a
-# failed run names the way back to. A first run finds none: the build it replaces is then the one
-# from before this script, which never runs again.
+# The build last pinned, which a failed run names as the way back; a first run finds none.
 prev=""
 if [[ -f .env ]]; then prev="$(sed -n 's/^TAG=//p' .env | tail -n 1)"; fi
 
