@@ -184,7 +184,7 @@ def restarted_nginx(calls: list[str]) -> bool:
     ],
 )
 def test_a_service_the_last_read_names_fails_the_deploy_although_up_answered_0(named: str, new: str):
-    """`up --wait` judges each service once, and on some Compose releases answers 0 at its timeout with one still starting."""
+    """`up --wait` judges each service once, and Compose 2.40.3 answered 0 at its timeout with one still starting."""
     code, out, err, calls, pinned = deploy(new=new)
 
     assert code == 1, out + err

@@ -120,10 +120,10 @@ pin() {
 
 # Every service the compose file defines that is not running and healthy, into FAILING, a health of
 # `starting` included. `up --wait` judges each service once, so one can turn unhealthy while it waits
-# on another, and some Compose releases answer 0 at the timeout with one still starting. `ps` without
-# `--all` lists the project's running containers alone, never a one-off container `docker compose
-# run` left, which `--all` lists under its service's name. Answers 0 for none, 1 for some, and 2
-# where compose could not answer either read, which would read as none failing.
+# on another, and Compose 2.40.3 on the server answered 0 at the timeout with one still starting.
+# `ps` without `--all` lists the project's running containers alone, never a one-off container
+# `docker compose run` left, which `--all` lists under its service's name. Answers 0 for none, 1 for
+# some, and 2 where compose could not answer either read, which would read as none failing.
 FAILING=()
 read_states() {
   local defined listed service state health
