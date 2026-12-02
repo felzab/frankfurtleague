@@ -17,7 +17,7 @@ prints it. On Windows, run them from Git Bash.
 | `scripts/ops/deploy.sh`                 | the server, Linux | Put one published build live by its tag, naming the way back to the build before it if it fails            |
 | `scripts/lib/_lib.sh`                   | —                 | Strict mode, the traps, the output verbs and the exit contract; sourced, never run                         |
 | `scripts/lib/checker_kernel.py`         | —                 | The repository root and the exit contract every checker shares                                             |
-| `scripts/lib/nginx_conf.py`             | —                 | nginx's configuration as a tree, for the compose and route checkers; the edge test runs it for each figure |
+| `scripts/lib/nginx_conf.py`             | —                 | nginx's configuration as a tree, for the compose and route checkers and the edge test                      |
 | `scripts/tests/`                        | any               | pytest over the gate, the checkers, the stack scripts, the deploy, the image pins and the patched packages |
 | `scripts/pytest.ini`                    | —                 | pytest's configuration for `scripts/tests/`                                                                |
 | `scripts/ruff.toml`                     | —                 | ruff's configuration for the Python below this folder                                                      |

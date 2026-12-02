@@ -324,7 +324,7 @@ def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
         sent[label] = [prod.request(method, path, headers=headers, **body) for _ in range(times)]
 
     def burst(spelled: str, zone: str) -> int:
-        return figure(location(SITE, spelled, "site.conf"), "limit_req", zone, "site.conf")
+        return figure(location(SITE, spelled, "site.conf"), zone, "site.conf")
 
     # The server-action zone: thirty past the burst, inside the same seconds, spend the burst and its refill.
     send("action-flood", burst("/", "action") + 31, "POST", "/", ACTION, content="[]")
