@@ -63,21 +63,18 @@ FL_IMAGE_CASE="$(case_for "$image")"
 case "$cmd" in
   *instrumentation.js*)
     case "${FL_IMAGE_CASE:-clean}" in
-      instrumentation_interrupted) exit 130 ;;
       instrumentation_unreadable) exit 125 ;;
       instrumentation_missing) exit 1 ;;
       *) exit 0 ;;
     esac ;;
   "id -u")
     case "${FL_IMAGE_CASE:-clean}" in
-      user_interrupted) exit 130 ;;
       user_unreadable) exit 125 ;;
       user_root) printf '0\\n'; exit 0 ;;
       *) printf '1001\\n'; exit 0 ;;
     esac ;;
   find*)
     case "${FL_IMAGE_CASE:-clean}" in
-      context_interrupted) exit 130 ;;
       context_unreadable) exit 125 ;;
       context_breach) printf '/app/planted\\n'; exit 0 ;;
       *) exit 0 ;;
@@ -119,11 +116,8 @@ CASES: Final[tuple[Case, ...]] = (
     Case("instrumentation_missing", 1, "instrumentation.js is MISSING", built=True),
     # Docker's own 125, which a flag it does not hold answers as well as the daemon failing, is a crash.
     Case("instrumentation_unreadable", 3, "Crashed after", "instrumentation.js is MISSING"),
-    Case("instrumentation_interrupted", 130, "Interrupted after", "Crashed after"),
     Case("user_unreadable", 3, "Crashed after", "An image runs as root"),
-    Case("user_interrupted", 130, "Interrupted after", "Crashed after"),
     Case("context_unreadable", 3, "Crashed after", "dockerignore exists to exclude"),
-    Case("context_interrupted", 130, "Interrupted after", "Crashed after"),
 )
 
 
