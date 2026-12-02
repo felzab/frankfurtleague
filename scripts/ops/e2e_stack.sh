@@ -50,8 +50,6 @@ new_key() { # $1 the file
   openssl rand -hex 32 | tr -d '\r\n' > "$1"
 }
 write_keys() {
-  local -
-  set +x
   local name=""
   mkdir -p "${E2E_DIR}/secrets"
   for name in "${E2E_KEYS[@]}"; do new_key "${E2E_DIR}/secrets/${name}"; done
