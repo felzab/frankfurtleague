@@ -675,10 +675,12 @@ prefix names the class, the stem names the subject, and the extension names the 
 | `.sh` `.py` | bash, and Python at the version `fl_backend/.python-version` pins: the backend virtualenv's |
 | `.mjs`      | node, taken only where the subject needs a parser bash and Python do not have               |
 
-Two names the scheme does not classify: `scripts/lib/checker_kernel.py`, which every checker
-imports, and `scripts/lib/nginx_conf.py`, which the compose and route checkers and the edge test
-import, so neither the `_` of a sourced script nor the bare name of one run directly says what it
-is.
+Three names the scheme does not classify, so neither the `_` of a sourced script nor the bare name
+of one run directly says what each is:
+
+- `scripts/lib/checker_kernel.py`, which every checker imports;
+- `scripts/lib/nginx_conf.py`, which the compose and route checkers and the edge test import;
+- `scripts/checks/edge_test.py`, a pytest module the ops scope runs, never a script run directly.
 
 **The output standard.** One vocabulary, one verb per meaning, and no script writes formatting of
 its own:
