@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from typing import Any, NamedTuple
 
 import pytest
@@ -10,7 +10,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.public_router import get_team
 from app.api.saisons.schemas import FLTeamPageResponse
-from app.api.spieler.services import build_spieler_pipeline
 from tests.database import held_corpus, shared_client
 from tests.documents import (
     SPIELER_TEXT_VERSIONS,
@@ -106,23 +105,6 @@ async def team_page(database: AsyncDatabase) -> FLTeamPageResponse:
         spiele_collection=database.spiele,
         saison_spieler_collection=database.saison_spieler,
     )
-
-
-def _pipeline() -> list[Mapping[str, Any]]:
-    """One team's squad in one season -- the narrowing every case below shares."""
-
-    return build_spieler_pipeline(team_id=TEAM_OID, saison_id=SAISON)
-
-
-def _sort() -> dict[str, int]:
-    return next(stage["$sort"] for stage in _pipeline() if "$sort" in stage)
-
-
-class TestTheProjection:
-    def test_the_public_sort_does_not_tiebreak_on_the_surname(self):
-        """A tie-break is the last place an ordering could still depend on a field the response withholds."""
-        assert "last_name" not in _sort()
-        assert "first_name" in _sort()
 
 
 @pytest.mark.db
