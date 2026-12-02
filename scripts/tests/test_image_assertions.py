@@ -9,7 +9,6 @@ scope behind a stand-in `docker`, so no daemon and no build.
 from __future__ import annotations
 
 import os
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -109,15 +108,15 @@ CASES: Final[tuple[Case, ...]] = (
 )
 
 
-def _stubbed(scratch: str, environment: dict[str, str]) -> dict[str, str]:
+def _stubbed(scratch: Path, environment: dict[str, str]) -> dict[str, str]:
     """`environment` with the stand-in `docker` first on its PATH."""
-    stub = write_shell(Path(scratch) / "docker", STUB)
+    stub = write_shell(scratch / "docker", STUB)
     # The execute bit is what puts this ahead of a real daemon on PATH.
     os.chmod(stub, 0o755)
-    return {**environment, "PATH": scratch + os.pathsep + environment["PATH"]}
+    return {**environment, "PATH": str(scratch) + os.pathsep + environment["PATH"]}
 
 
-def _run(case: Case) -> tuple[int, str]:
+def _run(case: Case, scratch: Path) -> tuple[int, str]:
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
     environment = base_env()
     # Past `base_env`: an inherited tag or prebuilt flag would name another run's images.
@@ -129,15 +128,14 @@ def _run(case: Case) -> tuple[int, str]:
     if case.built:
         environment["VERIFY_TAG"] = "prebuilt"
         environment["VERIFY_IMAGES_BUILT"] = "1"
-    with tempfile.TemporaryDirectory() as scratch:
-        done = run_shell(BASH, VERIFY, "--images", env=_stubbed(scratch, environment))
+    done = run_shell(BASH, VERIFY, "--images", env=_stubbed(scratch, environment))
     return done.returncode, done.stdout + done.stderr
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case.label for case in CASES])
-def test_each_answer_the_image_assertions_can_give_ends_the_run_its_own_way(case: Case) -> None:
+def test_each_answer_the_image_assertions_can_give_ends_the_run_its_own_way(case: Case, tmp_path: Path) -> None:
     """A build proves neither promise, so a wrong grading here ships behind a green gate."""
-    code, output = _run(case)
+    code, output = _run(case, tmp_path)
     wrong: list[str] = []
     if code != case.code:
         wrong.append(f"exited {code}, and the contract gives it {case.code}\n{output}")
