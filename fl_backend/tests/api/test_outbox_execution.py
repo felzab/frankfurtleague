@@ -48,7 +48,7 @@ from app.core.transactions import transaction_session
 from app.shared.tokens import hash_token
 from tests.database import a_clean_database
 from tests.documents import ban_document, kontakte_document, kontaktperson_document, registrierung_document, saison_team_document
-from tests.outbox import claimable
+from tests.outbox import MAIL_NOW, claimable
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -56,8 +56,6 @@ pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_outbox_test")
 
-# A century ahead of the real clock: the TTL monitor deletes a row whose delete date has passed, under a case reading it.
-NOW = datetime(2126, 4, 16, 12, 30, tzinfo=UTC)
 # Five minutes before the clock falls back, so a wall clock's ten run seventy.
 BEFORE_THE_CLOCK_FALLS_BACK = datetime(2126, 10, 27, 2, 55, tzinfo=clock.GERMANY)
 INVITATION = ObjectId("6890a1b2c3d4e5f607f30001")
@@ -114,7 +112,7 @@ async def owe(
     link: bool = False,
     reference: FLOutboxReference = REFERENCE,
     spec: FLOutboxLink = LINK,
-    now: datetime = NOW,
+    now: datetime = MAIL_NOW,
     team: FLOutboxTeam | None = None,
 ) -> ObjectId:
     """One mail owed inside a transaction of its own, as a write owing it would, and the id of the row its key names."""
@@ -137,7 +135,7 @@ async def stored_by_key(database: AsyncDatabase, key: str) -> Mapping[str, Any]:
     return await the_row(database, Collection.OUTBOX, {"key": key})
 
 
-async def claimed(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime = NOW) -> FLOutboxHandoutResponse:
+async def claimed(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime = MAIL_NOW) -> FLOutboxHandoutResponse:
     return await post_handout(
         outbox_collection=database[Collection.OUTBOX],
         ban_list_collection=database[Collection.BAN_LIST],
@@ -153,7 +151,7 @@ async def reported(
     row_id: ObjectId,
     result: FLOutboxResultKind,
     *,
-    now: datetime = NOW,
+    now: datetime = MAIL_NOW,
     delivery_reason: str | None = None,
 ) -> FLOutboxResultResponse:
     assert lease is not None
@@ -193,7 +191,7 @@ class TestTheEnqueue:
                         outbox_collection=database[Collection.OUTBOX],
                         session=session,
                         mails=[OwedMail(key=key, to=NORA, data=BAN) for key in keys],
-                        now=NOW,
+                        now=MAIL_NOW,
                     )
 
                 async with transaction_session(client) as session:
@@ -233,8 +231,8 @@ class TestTheDrain:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             row_id = await owe(database, client, "ban/1", link=True)
             lost = await claimed(database, client)
-            inside = await claimed(database, client, now=NOW + LEASE_DURATION - timedelta(seconds=1))
-            after = await claimed(database, client, now=NOW + LEASE_DURATION)
+            inside = await claimed(database, client, now=MAIL_NOW + LEASE_DURATION - timedelta(seconds=1))
+            after = await claimed(database, client, now=MAIL_NOW + LEASE_DURATION)
             late = await reported(database, lost.lease, row_id, "sent")
             settled = await reported(database, after.lease, row_id, "sent")
             record = await database[Collection.REGISTRIERUNGEN].find_one({"_id": INVITATION})
@@ -406,10 +404,10 @@ class TestTheDrain:
             row_id = await owe(database, client, "ban/1")
             first = await claimed(database, client)
             failed = await reported(database, first.lease, row_id, "retry", delivery_reason="rate_limit_exceeded")
-            waiting = await claimed(database, client, now=NOW + REPETITION_AFTER - timedelta(seconds=1))
+            waiting = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER - timedelta(seconds=1))
             refused = (await stored(database, row_id))["delivery_reason"]
-            again = await claimed(database, client, now=NOW + REPETITION_AFTER)
-            await reported(database, again.lease, row_id, "sent", now=NOW + REPETITION_AFTER)
+            again = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER)
+            await reported(database, again.lease, row_id, "sent", now=MAIL_NOW + REPETITION_AFTER)
 
             return failed.repeated, waiting.mails, [mail.id for mail in again.mails], row_id, refused, await stored(database, row_id)
 
@@ -430,7 +428,7 @@ class TestTheDrain:
             newer = await owe(database, client, "link/2", link=True, spec=replacing)
             second = await claimed(database, client)
             await reported(database, second.lease, newer, "sent")
-            later = await claimed(database, client, now=NOW + REPETITION_AFTER)
+            later = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER)
             record = await database[Collection.REGISTRIERUNGEN].find_one({"_id": INVITATION})
 
             return second, later, record, (await stored(database, older))["state"]
@@ -462,7 +460,7 @@ class TestTheSignInCode:
     async def test_a_failed_send_gives_it_up_and_its_secret_goes_with_the_final_state(self, mongo_replica_set_url: str):
         """The library repairs a failed code with a fresh one, so the row is tried once; its own lapse stays its delete date."""
 
-        valid_until = NOW + timedelta(minutes=10)
+        valid_until = MAIL_NOW + timedelta(minutes=10)
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await post_sign_in(
@@ -470,7 +468,7 @@ class TestTheSignInCode:
                     to=NORA, data=FLSignInCodeData(kind="sign_in_code"), secret="chiffrat", valid_until=valid_until
                 ),
                 outbox_collection=database[Collection.OUTBOX],
-                germany_now=NOW,
+                germany_now=MAIL_NOW,
             )
             first = await claimed(database, client)
             (mail,) = first.mails
@@ -492,9 +490,9 @@ class TestThePasskeyNotice:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await post_sign_in(
-                sign_in_data=FLOutboxSignInPayload(to=NORA, data=FLPasskeyData(kind=kind, instant=NOW), secret=None, valid_until=None),
+                sign_in_data=FLOutboxSignInPayload(to=NORA, data=FLPasskeyData(kind=kind, instant=MAIL_NOW), secret=None, valid_until=None),
                 outbox_collection=database[Collection.OUTBOX],
-                germany_now=NOW,
+                germany_now=MAIL_NOW,
             )
             first = await claimed(database, client)
             (mail,) = first.mails
@@ -509,7 +507,7 @@ class TestThePasskeyNotice:
 
 class TestTheExpiry:
     async def test_a_settled_row_is_deleted_a_retention_after_its_final_state_and_keeps_no_data(self, mongo_replica_set_url: str):
-        settled_at = NOW + timedelta(hours=1)
+        settled_at = MAIL_NOW + timedelta(hours=1)
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Mapping[str, Any]:
             row_id = await owe(database, client, "ban/1")
@@ -530,7 +528,7 @@ class TestTheDeliveryEvent:
             answer = await claimed(database, client)
 
             async def event(state: FLOutboxDeliveryState, row: ObjectId = row_id) -> bool:
-                payload = FLOutboxEventPayload(id=row, state=state, reason=None, at=NOW)
+                payload = FLOutboxEventPayload(id=row, state=state, reason=None, at=MAIL_NOW)
                 return (
                     await post_event(
                         event_data=payload,
