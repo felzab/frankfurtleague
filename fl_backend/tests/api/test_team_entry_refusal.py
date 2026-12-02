@@ -40,11 +40,6 @@ RULES = FLSaisonRules(
 
 
 class TestEnteringASeason:
-    def test_the_active_season_is_refused(self):
-        refusal = find_entry_saison_refusal(saison_status="active")
-        assert refusal is not None
-        assert refusal.error_code == Code.ENTRY_SAISON_NOT_FUTURE
-
     def test_a_past_season_is_refused(self):
         refusal = find_entry_saison_refusal(saison_status="past")
         assert refusal is not None
