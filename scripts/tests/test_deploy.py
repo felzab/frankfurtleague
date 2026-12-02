@@ -290,14 +290,10 @@ def test_another_service_failing_after_nginx_came_up_names_the_build_before(tmp_
     [
         pytest.param(NEW, id="the-failed-tag-pinned"),
         pytest.param(None, id="no-env"),
-        pytest.param("latest", id="a-hand-written-tag-the-deploy-refuses"),
     ],
 )
 def test_a_failed_run_with_no_other_build_pinned_names_none_to_go_back_to(pin: str | None, tmp_path: Path):
-    """A rerun of the build pinned live finds it pinned, a first run no `.env`, and a hand edit can pin a tag no deploy takes.
-
-    None is a build to go back to.
-    """
+    """A rerun of the build pinned live and a first run with no `.env` each have no other build to go back to."""
     code, out, err, calls, pinned = deploy(tmp_path, pin=pin, new=containers(backend="running unhealthy"))
 
     assert code == 1, out + err

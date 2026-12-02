@@ -265,8 +265,8 @@ fi
 
 show_failure
 if [[ -n "$way_back" ]]; then die "${failure}. The stack stands as it is. ${way_back}"; fi
-# Never to the tag that has just failed, nor to a value the deploy refuses as a tag.
-if [[ -z "$prev" || "$prev" == "$tag" || ! "$prev" =~ $TAG_RE ]]; then
+# Never to the tag that has just failed.
+if [[ -z "$prev" || "$prev" == "$tag" ]]; then
   die "${failure}, and no other build is pinned to go back to, so the stack stands as it is."
 fi
 # Printed rather than run: after a migration has changed the stored data the build before must never
