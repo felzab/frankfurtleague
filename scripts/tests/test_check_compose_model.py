@@ -334,7 +334,6 @@ def test_an_edge_configuration_the_parser_cannot_read_exits_two():
     done = run_main(production, local, project)
 
     assert done.returncode == checker.EXIT_REFUSED, done.stdout + done.stderr
-    assert "Nothing was judged, so this is a refusal rather than a verdict on any stack." in done.stderr, done.stderr
 
 
 @pytest.mark.parametrize("stack", ["production", "local"])

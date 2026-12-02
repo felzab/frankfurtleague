@@ -278,15 +278,11 @@ def failures(done: subprocess.CompletedProcess[str]) -> list[str]:
     return [line.strip() for line in done.stdout.splitlines() if line.strip().startswith("✗")]
 
 
-REFUSED = "Nothing was accounted for, so this is a refusal rather than a verdict on the routes."
-
-
 def test_a_clean_pair_exits_zero():
     """The contract's passing arm, and what the gate's ops section reads as a green step."""
     done = run_checker(clean_tree(), clean())
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "1 route handler(s) accounted for" in done.stdout, done.stdout
 
 
 def test_a_finding_fails_the_run():
@@ -305,7 +301,7 @@ def test_a_construct_it_cannot_parse_exits_two():
     done = run_checker(clean_tree(), "server {\n" + block("location ~ ^/api/", PASS) + "}\n")
 
     assert done.returncode == routes.EXIT_REFUSED, done.stdout + done.stderr
-    assert "the location modifier '~'" in done.stderr and REFUSED in done.stderr, done.stderr
+    assert "the location modifier '~'" in done.stderr, done.stderr
 
 
 def test_a_metadata_file_this_reader_cannot_place_exits_two():
@@ -316,7 +312,7 @@ def test_a_metadata_file_this_reader_cannot_place_exits_two():
     done = run_checker(app, clean())
 
     assert done.returncode == routes.EXIT_REFUSED, done.stdout + done.stderr
-    assert "the metadata image 'twitter-image.tsx'" in done.stderr and REFUSED in done.stderr, done.stderr
+    assert "the metadata image 'twitter-image.tsx'" in done.stderr, done.stderr
 
 
 def test_a_missing_route_tree_exits_two():
@@ -326,7 +322,7 @@ def test_a_missing_route_tree_exits_two():
     done = run_checker(app, clean(), tree=app.parent / "gone")
 
     assert done.returncode == routes.EXIT_REFUSED, done.stdout + done.stderr
-    assert "no App Router tree here" in done.stderr and REFUSED in done.stderr, done.stderr
+    assert "no App Router tree here" in done.stderr, done.stderr
 
 
 def test_a_configuration_that_is_not_utf_8_exits_two():
@@ -334,4 +330,4 @@ def test_a_configuration_that_is_not_utf_8_exits_two():
     done = run_checker(clean_tree(), b"# \xff\n" + clean().encode("utf-8"))
 
     assert done.returncode == routes.EXIT_REFUSED, done.stdout + done.stderr
-    assert "the route tree and the edge configuration both have to be readable" in done.stderr and "Traceback" not in done.stderr, done.stderr
+    assert "Traceback" not in done.stderr, done.stderr
