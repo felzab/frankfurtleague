@@ -24,27 +24,29 @@ NEW: Final = "sha-bbbbbbb"
 SERVICES: Final = ("frontend", "backend", "nginx", "cloudflared")
 HEALTHY: Final = {service: "running healthy" for service in SERVICES}
 SAID_HEALTHY: Final = "every service is running and healthy"
+# A failed run's last line, which names the way back and leaves running it to the operator.
+GO_BACK: Final = f"go back to the build pinned before it:  ./scripts/ops/deploy.sh {PREVIOUS}"
 
 # Every engine call the script makes, logged one per line with the tag it ran under. `ps` reads the
-# containers of the tag the script exported, `service state health` a line, and prints the stopped
-# ones and the one-offs only under `--all`. `unread.<tag>` names the read that fails under a tag. A
-# `config` that fails answers 1, as Compose 5.7.0 does for a service naming a secret nobody declared:
-# its source hands such an error to the CLI's plugin runner, which answers 1. nginx's restart, the
-# `up` that names it, answers `restart` and puts `restarted.<tag>` in place of the tag's containers.
+# containers, `service state health` a line, and prints the stopped ones and the one-offs only under
+# `--all`. `unread` names the read that fails. A `config` that fails answers 1, as Compose 5.7.0 does
+# for a service naming a secret nobody declared: its source hands such an error to the CLI's plugin
+# runner, which answers 1. nginx's restart, the `up` that names it, answers `restart` and puts
+# `restarted` in place of the containers.
 DOCKER: Final = r"""#!/usr/bin/env bash
 d="$FL_DEPLOY_DIR"
 printf '%s TAG=%s\n' "$*" "${TAG-}" >> "$d/calls"
 [[ "$1" == compose ]] || exit 0
 shift
-unread="$(cat "$d/unread.${TAG-}" 2>/dev/null)"
+unread="$(cat "$d/unread" 2>/dev/null)"
 case "$1" in
   version) exit "$(cat "$d/compose-version")" ;;
   up)
     if [[ "${!#}" == nginx ]]; then
-      if [[ -f "$d/restarted.$TAG" ]]; then cp "$d/restarted.$TAG" "$d/containers.$TAG"; fi
+      if [[ -f "$d/restarted" ]]; then cp "$d/restarted" "$d/containers"; fi
       exit "$(cat "$d/restart")"
     fi
-    exit "$(cat "$d/up.$TAG" 2>/dev/null || printf 0)" ;;
+    exit "$(cat "$d/up")" ;;
   pull) exit "$(cat "$d/pull" 2>/dev/null || printf 0)" ;;
   config)
     if [[ "$unread" == config-fails ]]; then printf '%s\n' 'service "backend" refers to undefined secret' >&2; exit 1; fi
@@ -69,7 +71,7 @@ case "$1" in
     if (( ! format )); then printf '%s\n' 'NAME SERVICE STATUS'; exit 0; fi
     while read -r service state health; do
       if (( all )) || [[ "$state" == running ]]; then printf '%s %s %s\n' "$service" "$state" "${health-}"; fi
-    done < "$d/containers.$TAG"
+    done < "$d/containers"
     if (( all )) && [[ -f "$d/one-offs" ]]; then cat "$d/one-offs"; fi ;;
 esac
 exit 0
@@ -105,13 +107,11 @@ def containers(**states: str | None) -> str:
 
 
 def deploy(
-    *args: str,
+    *,
     new: str = containers(),
-    previous: str = containers(),
     new_up: int = 0,
-    previous_up: int = 0,
     one_offs: str = "",
-    unread: dict[str, str] | None = None,
+    unread: str = "",
     nginx_t: int = 0,
     restart: int = 0,
     restarted: str | None = None,
@@ -149,14 +149,12 @@ def deploy(
     # A rename the filesystem refuses, the pin's second file already written.
     if unrenamed_pin:
         os.chmod(write_shell(stubs / "mv", FAILING_MV), 0o755)
-    (engine / f"containers.{NEW}").write_bytes(new.encode())
-    (engine / f"containers.{PREVIOUS}").write_bytes(previous.encode())
-    (engine / f"up.{NEW}").write_bytes(str(new_up).encode())
-    (engine / f"up.{PREVIOUS}").write_bytes(str(previous_up).encode())
+    (engine / "containers").write_bytes(new.encode())
+    (engine / "up").write_bytes(str(new_up).encode())
     (engine / "nginx-t").write_bytes(str(nginx_t).encode())
     (engine / "restart").write_bytes(str(restart).encode())
     if restarted is not None:
-        (engine / f"restarted.{NEW}").write_bytes(restarted.encode())
+        (engine / "restarted").write_bytes(restarted.encode())
     (engine / "pull").write_bytes(str(pull).encode())
     (engine / "compose-version").write_bytes(str(compose_version).encode())
     # A directory where the pin's second file goes, which no write can replace.
@@ -164,11 +162,10 @@ def deploy(
         (root / ".env.next").mkdir()
     if one_offs:
         (engine / "one-offs").write_bytes(one_offs.encode())
-    for tag, read in (unread or {}).items():
-        (engine / f"unread.{tag}").write_bytes(read.encode())
+    (engine / "unread").write_bytes(unread.encode())
     environment = base_env() | {"PATH": str(stubs) + os.pathsep + os.environ["PATH"], "FL_DEPLOY_DIR": engine.as_posix()}
     environment.pop("TAG", None)
-    done = run_shell(BASH, root / "scripts/ops/deploy.sh", *([deployed] if deployed else []), *args, env=environment, cwd=root)
+    done = run_shell(BASH, root / "scripts/ops/deploy.sh", *([deployed] if deployed else []), env=environment, cwd=root)
     calls = (engine / "calls").read_bytes().decode().splitlines() if (engine / "calls").exists() else []
     env = root / ".env"
     return done.returncode, done.stdout, done.stderr, calls, env.read_bytes().decode() if env.exists() else None
@@ -178,12 +175,8 @@ def last_line(stream: str) -> str:
     return [line for line in stream.splitlines() if line.strip()][-1]
 
 
-def went_back(calls: list[str]) -> bool:
-    return any(call.startswith("compose up ") and call.endswith(f"TAG={PREVIOUS}") for call in calls)
-
-
 def restarted_nginx(calls: list[str]) -> bool:
-    """Whether nginx was restarted on this checkout's `nginx/`, which going back leaves as pulled and loaded.
+    """Whether nginx was restarted on this checkout's `nginx/`.
 
     Recreated, since Compose recreates only a service whose definition or image moved, and a mounted directory's
     content is neither: without `--force-recreate` nginx would keep the configuration it had.
@@ -199,14 +192,13 @@ def restarted_nginx(calls: list[str]) -> bool:
         pytest.param("backend", containers() + "backend running unhealthy\n", id="one-of-two-containers-unhealthy"),
     ],
 )
-def test_a_service_the_last_read_names_goes_back_although_up_answered_0(named: str, new: str):
+def test_a_service_the_last_read_names_fails_the_deploy_although_up_answered_0(named: str, new: str):
     """`up --wait` judges each service once, and on some Compose releases answers 0 at its timeout with one still starting."""
     code, out, err, calls, pinned = deploy(new=new)
 
     assert code == 1, out + err
-    assert went_back(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
-    assert f"so the stack went back to {PREVIOUS}, which is live." in last_line(err) and named in last_line(err), err
+    assert named in last_line(err) and GO_BACK in last_line(err), err
     assert f"compose logs --tail=60 {named} TAG={NEW}" in calls, calls
     assert SAID_HEALTHY not in out + err
     assert not restarted_nginx(calls), calls
@@ -220,76 +212,46 @@ def test_a_stopped_one_off_container_names_nothing():
     assert f"{NEW} is live." in last_line(out), out
     assert SAID_HEALTHY in out
     assert pinned == f"TAG={NEW}\n"
-    assert not went_back(calls)
     assert restarted_nginx(calls), calls
 
 
 @pytest.mark.parametrize("read", ["ps-fails", "config-fails", "config-empty"])
 def test_a_read_compose_cannot_answer_judges_nothing_live(read: str):
     """A list naming no defined service names none failing, so it is no answer either."""
-    code, out, err, calls, pinned = deploy(unread={NEW: read})
+    code, out, err, calls, pinned = deploy(unread=read)
 
     assert code == 1, out + err
-    assert went_back(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
-    assert "compose could not read each service's state" in last_line(err), err
-    assert f"so the stack went back to {PREVIOUS}, which is live." in last_line(err), err
+    assert "compose could not read each service's state" in last_line(err) and GO_BACK in last_line(err), err
     assert SAID_HEALTHY not in out + err
     assert not restarted_nginx(calls), calls
 
 
-def test_a_rollback_whose_build_does_not_come_up_is_never_called_live():
-    code, out, err, calls, pinned = deploy(new_up=1, previous_up=1)
-
-    assert code == 1, out + err
-    assert went_back(calls), calls
-    assert pinned == f"TAG={PREVIOUS}\n"
-    assert f"{PREVIOUS} did not come up either" in last_line(err), err
-    assert "which is live" not in out + err
-
-
-def test_a_rollback_whose_build_reads_unhealthy_is_never_called_live():
-    """The failed `up` comes first: its account names the service from a read of its own, since no read ran before it."""
-    code, out, err, calls, pinned = deploy(
-        new_up=1, new=containers(frontend="running unhealthy"), previous=containers(backend="running unhealthy")
-    )
+def test_a_start_that_fails_names_the_failing_service_from_a_read_of_its_own():
+    """No read ran before the failed `up`, so its account reads each service itself."""
+    code, out, err, calls, pinned = deploy(new_up=1, new=containers(frontend="running unhealthy"))
 
     assert code == 1, out + err
     assert f"compose logs --tail=60 frontend TAG={NEW}" in calls, calls
-    assert went_back(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
-    assert f"{PREVIOUS} did not come up either" in last_line(err), err
-    assert "which is live" not in out + err
+    assert f"{NEW} did not come up." in last_line(err) and GO_BACK in last_line(err), err
 
 
-def test_a_rollback_whose_read_compose_cannot_answer_says_only_that():
-    """The run knows the previous build's `up` answered 0 and nothing of its services, so it says neither live nor down."""
-    code, out, err, calls, pinned = deploy(new_up=1, unread={PREVIOUS: "ps-fails"})
-
-    assert code == 1, out + err
-    assert went_back(calls), calls
-    assert pinned == f"TAG={PREVIOUS}\n"
-    said = last_line(err)
-    assert f"the stack went back to {PREVIOUS}, but compose could not read each service's state after it" in said, err
-    assert "did not come up either" not in said and "which is live" not in said, err
-
-
-def test_a_configuration_nginx_t_refuses_goes_back_with_nginx_unrestarted():
+def test_a_configuration_nginx_t_refuses_fails_with_nginx_unrestarted():
     """A restart on a refused configuration would leave the site down, where the nginx serving keeps the one it had."""
     code, out, err, calls, pinned = deploy(nginx_t=1)
 
     assert code == 1, out + err
-    assert went_back(calls), calls
     assert not restarted_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert "still holds the configuration nginx refused" in err, err
-    assert f"still runs the one it had, so the stack went back to {PREVIOUS}, which is live." in last_line(err), err
+    assert "still runs the one it had." in last_line(err) and GO_BACK in last_line(err), err
 
 
 @pytest.mark.parametrize(
     ("restart", "restarted", "said"),
     [
-        pytest.param(1, None, "nginx did not come up on this checkout's configuration, so", id="the-wait-fails"),
+        pytest.param(1, None, "nginx did not come up on this checkout's configuration.", id="the-wait-fails"),
         # The wait judges each service once, so it can answer 0 with nginx still starting.
         pytest.param(
             0,
@@ -299,24 +261,13 @@ def test_a_configuration_nginx_t_refuses_goes_back_with_nginx_unrestarted():
         ),
     ],
 )
-def test_an_nginx_that_does_not_come_up_after_its_restart_goes_back(restart: int, restarted: str | None, said: str):
+def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(restart: int, restarted: str | None, said: str):
     code, out, err, calls, pinned = deploy(restart=restart, restarted=restarted)
 
     assert code == 1, out + err
     assert restarted_nginx(calls), calls
-    assert went_back(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
-    assert said in last_line(err) and f"went back to {PREVIOUS}, which is live." in last_line(err), err
-
-
-def test_no_rollback_stops_on_a_service_the_last_read_names():
-    code, out, err, calls, pinned = deploy("--no-rollback", new=containers(backend="running unhealthy"))
-
-    assert code == 1, out + err
-    assert not went_back(calls), calls
-    assert not restarted_nginx(calls), calls
-    assert pinned == f"TAG={NEW}\n"
-    assert "--no-rollback leaves the stack as it stands" in err and "backend" in err, err
+    assert said in last_line(err) and GO_BACK in last_line(err), err
 
 
 @pytest.mark.parametrize(
@@ -326,8 +277,8 @@ def test_no_rollback_stops_on_a_service_the_last_read_names():
         pytest.param(None, id="no-env"),
     ],
 )
-def test_a_failed_run_with_no_other_build_pinned_goes_back_to_none(pin: str | None):
-    """The runbook's rerun of a failed tag finds it pinned after `--no-rollback`, and a first run no `.env`.
+def test_a_failed_run_with_no_other_build_pinned_names_none_to_go_back_to(pin: str | None):
+    """A rerun of the build pinned live finds it pinned, and a first run no `.env`.
 
     Neither is a build to go back to.
     """
@@ -350,24 +301,12 @@ def test_a_pull_that_failed_is_a_crash_with_the_stack_unchanged():
     assert pinned == f"TAG={PREVIOUS}\n", pinned
 
 
-def test_a_wait_killed_before_the_pin_goes_back():
-    """Past the start the stack is half moved, so no failure there ends the run where it stands."""
-    code, out, err, calls, pinned = deploy(new_up=137)
-
-    assert code == 1, out + err
-    assert went_back(calls), calls
-    assert pinned == f"TAG={PREVIOUS}\n", pinned
-    said = last_line(err)
-    assert f"{NEW} did not come up" in said and f"so the stack went back to {PREVIOUS}, which is live." in said, err
-
-
 def test_a_pin_rename_that_fails_after_the_restart_leaves_the_new_build_live():
-    """Going back would put the build before under the configuration nginx has just loaded."""
+    """The build is live and healthy, so the run names the hand step that pins it."""
     code, out, err, calls, pinned = deploy(unrenamed_pin=True)
 
     assert code == 1, out + err
     assert restarted_nginx(calls), calls
-    assert not went_back(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n", pinned
     assert "mv -f .env.next .env" in last_line(err), err
     assert f"{NEW} is live and healthy" in err, err
@@ -388,9 +327,8 @@ def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_l
     assert pinned == f"TAG={NEW}\n{kept}", pinned
 
 
-@pytest.mark.parametrize("args", [pytest.param((), id="rollback"), pytest.param(("--no-rollback",), id="no-rollback")])
-def test_a_pin_that_cannot_be_written_is_a_crash_before_the_build_starts(args: tuple[str, ...]):
-    code, out, err, calls, pinned = deploy(*args, unwritable_pin=True)
+def test_a_pin_that_cannot_be_written_is_a_crash_before_the_build_starts():
+    code, out, err, calls, pinned = deploy(unwritable_pin=True)
 
     assert code == 3, out + err
     assert "the .env could not be written, so" in err, err
