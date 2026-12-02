@@ -1031,13 +1031,12 @@ class TestAHoldersOwnChange:
             await database[Collection.GRANTS].update_one({"_id": grant}, {"$set": {"owner_from": NOW + timedelta(days=1)}})
             minted = await start(database, client)
             answered = await answer(database, client, minted.token)
-            mails = database[Collection.OUTBOX].find({"kind": {"$in": ["address_change_notice", "address_change_link"]}})
-            return answered.effective_from, sorted([row["data"]["holder"] async for row in mails])
+            return answered.effective_from, minted.holders
 
         effective_from, holders = await on_a_person(mongo_replica_set_url, body)
 
         assert effective_from == (NOW + timedelta(days=OWNER_WAIT_DAYS)).astimezone(UTC)
-        assert holders == ["owner", "owner"]
+        assert holders == {"stop_token": "owner", "token": "owner"}
 
     async def test_a_lost_mailbox_start_landing_beside_an_addition_of_its_address_meets_the_grant(self, mongo_replica_set_url: str):
         """Unanchored, the two share no row and both commit: a change an administrator may not start stands at a grant."""
@@ -1332,8 +1331,8 @@ class TestTheTool:
             grant = await granted(database)
             await database[Collection.GRANTS].update_one({"_id": grant}, {"$set": {"owner_from": NOW + timedelta(days=1)}})
             minted = await (start(database, client) if way == "account" else administrator_starts(database, client, operator=OWNER))
-            await resend(database, client, minted.id, operator=OWNER, germany_now=NOW + timedelta(hours=2))
-            return [row["data"]["holder"] async for row in database[Collection.OUTBOX].find({"kind": "address_change_link"})]
+            sent = await resend(database, client, minted.id, operator=OWNER, germany_now=NOW + timedelta(hours=2))
+            return [minted.holders["token"], sent.holders["token"]]
 
         assert await on_a_person(mongo_replica_set_url, body) == holders
 

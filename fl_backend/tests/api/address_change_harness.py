@@ -33,11 +33,14 @@ from app.api.address_change.schemas import (
 )
 from app.api.address_change.services import build_address_filter
 from app.api.address_change.system_router import sweep_address_change
+from app.api.outbox.schemas import FLAddressChangeLinkData, FLAddressChangeNoticeData
+from app.api.outbox.services import final_update
 from app.api.outbox.system_router import post_handout
 from app.core.collections import Collection
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
 from app.shared.schemas.confirmation import FLTokenPayload
+from app.shared.schemas.literals import FLAdminTier
 from tests import documents
 from tests.acts import acting_as
 from tests.config import ADMINISTRATORS, GRANTED_FROM, build_test_config, grants_for_the_suite
@@ -293,6 +296,8 @@ class Minted:
     id: ObjectId
     token: str | None
     stop_token: str | None
+    # The `holder` each link's mail carried, keyed as the link is: the tier whose wait the mail words.
+    holders: Mapping[str, FLAdminTier | None]
 
 
 async def the_live_change(database: AsyncDatabase, address: str) -> ObjectId:
@@ -319,16 +324,19 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, address_
     ).mails:
         mails += claim.mails
     links = {_LINKS[mail.data.kind]: mail.token for mail in mails if mail.data.kind in _LINKS}
+    holders: dict[str, FLAdminTier | None] = {
+        _LINKS[mail.data.kind]: mail.data.holder for mail in mails if isinstance(mail.data, FLAddressChangeLinkData | FLAddressChangeNoticeData)
+    }
     held = [mail.id for mail in mails if mail.data.kind in _LINKS]
     others = [mail.id for mail in mails if mail.data.kind not in _LINKS]
     if held:
-        await database[Collection.OUTBOX].update_many({"_id": {"$in": held}}, {"$set": {"state": "sent"}})
+        await database[Collection.OUTBOX].update_many({"_id": {"$in": held}}, final_update("sent", now=now))
     if others:
         await database[Collection.OUTBOX].update_many(
             {"_id": {"$in": others}}, {"$set": {"lease": None, "leased_until": None}, "$inc": {"attempts": -1}}
         )
 
-    return Minted(id=address_change_id, token=links.get("token"), stop_token=links.get("stop_token"))
+    return Minted(id=address_change_id, token=links.get("token"), stop_token=links.get("stop_token"), holders=holders)
 
 
 async def start(database: AsyncDatabase, client: AsyncMongoClient, *, email: str = NEW_EMAIL, released: bool = True, **given: Any) -> Minted:
@@ -346,7 +354,7 @@ async def start(database: AsyncDatabase, client: AsyncMongoClient, *, email: str
     await answer(database, client, started.stop_token, germany_now=now)
     confirmed = await handed_out(database, client, started.id, now=now)
 
-    return Minted(id=started.id, token=confirmed.token, stop_token=started.stop_token)
+    return Minted(id=started.id, token=confirmed.token, stop_token=started.stop_token, holders={**started.holders, **confirmed.holders})
 
 
 def stop_here(database: AsyncDatabase, client: AsyncMongoClient, **given: Any) -> Awaitable[Any]:
