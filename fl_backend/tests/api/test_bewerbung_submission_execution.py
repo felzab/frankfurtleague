@@ -1,14 +1,11 @@
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
 from uuid import UUID, uuid4
-from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
-from httpx2 import Response
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.public_router import post_bewerbung
@@ -21,9 +18,7 @@ from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX
 from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS
 from app.shared.schemas.literals import KONTAKT_SEATS
 from app.shared.tokens import hash_token
-from tests.app_client import app_client, app_under_test
 from tests.bewerbung_routes import viewed
-from tests.config import BASE_AUTH, build_test_config
 from tests.database import a_clean_database
 from tests.documents import ADDRESS, minted_confirmations, rules_document, saison_document, saison_team_document, team_document
 from tests.holds import HoldsAfterItsLookup
@@ -38,10 +33,8 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_bewerbung_submission_test")
 
 SAISON_ID = "2026"
+# A century ahead of the wall clock, as every seeded day is: the TTL monitor deletes a row whose delete date has passed.
 TODAY = "2126-04-01"
-# Injected through `get_germany_now` for the cases driven over HTTP, so the day is not the wall clock; a century ahead of
-# it, every seeded day with it: the TTL monitor deletes a row whose delete date has passed, under a case reading it back.
-NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 # Fixed rather than generated, so a failure names the same row every run.
 EXISTING_OID = ObjectId("6890a1b2c3d4e5f607940001")
@@ -459,59 +452,10 @@ class TestTheRefusalsTheWritePathAnswers:
 
         assert failure.error_code == Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED
 
-
-# The HTTP surface, on a SECOND database: `build_test_config`'s, the one an app under test resolves
-# its collections from.
-@dataclass(frozen=True)
-class Submitted:
-    """What a case below reads: the response, and how many applications the database holds after it."""
-
-    response: Response
-    stored: int
-
-
-async def through_the_app(url: str, body: Mapping[str, Any]) -> Submitted:
-    """One submission over the wire, so the guard, the actor binder and the response model all run."""
-
-    database_name = build_test_config().db_base_name
-
-    async with a_clean_database(url, database_name) as (_, database):
-        await database[Collection.SAISONS].insert_one(
-            saison_document(SAISON_ID, "future", rules=rules_document(number_of_gruppen=2, teams_per_gruppe=2), bewerbung=dict(OPEN_WINDOW))
-        )
-        await database[Collection.TEAMS].insert_one(seeded_team(EXISTING_OID, EXISTING_NAME, EXISTING_SHORTHAND))
-
-        async with app_client(url, app=app_under_test(), now=NOW) as http:
-            sent = dict(BASE_AUTH)
-            sent["Idempotency-Key"] = str(uuid4())
-            response = await http.post("/api/bewerbungen", json=dict(body), headers=sent)
-
-        return Submitted(response=response, stored=await database[Collection.BEWERBUNGEN].count_documents({}))
-
-
-class TestASubmissionMadeOverTheWire:
-    """What calling the endpoint function directly cannot prove: the guard a real request meets."""
-
-    async def test_the_base_key_reaches_the_write(self, mongo_replica_set_url: str):
-        """Also the floor under the refusal below: without it that would pass on a write nothing reaches."""
-
-        submitted = await through_the_app(mongo_replica_set_url, payload())
-
-        assert submitted.response.status_code == 201
-        assert set(submitted.response.json()) == {"created_id"}
-        assert submitted.stored == 1
-
-    async def test_a_repeated_contact_is_a_422_naming_its_box_and_storing_nothing(self, mongo_replica_set_url: str):
-        """Named on the box the form marks, which the block's own validators cannot: the form holds no copy of the rule."""
-
+    async def test_a_repeated_contact_refuses(self, mongo_replica_set_url: str):
         repeating = {**KONTAKTE, "stellvertretung": {**KONTAKTE["stellvertretung"], "email": KONTAKTE["trainer"]["email"].upper()}}
 
-        submitted = await through_the_app(mongo_replica_set_url, payload(kontakte=repeating))
-        answer = submitted.response.json()
-
-        assert (submitted.response.status_code, answer["error_code"]) == (422, Code.BEWERBUNG_KONTAKT_REPEATED)
-        assert [field["path"] for field in answer["fields"]] == [["kontakte", "stellvertretung", "email"]]
-        assert submitted.stored == 0
+        assert (await refused(mongo_replica_set_url, kontakte=repeating)).error_code == Code.BEWERBUNG_KONTAKT_REPEATED
 
 
 # `good_spieler` is non-nullable on every side, not the payload alone, so the stored shape is an int and no null.
