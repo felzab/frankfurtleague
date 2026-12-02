@@ -18,9 +18,9 @@ dependencies = [
     # that name.
     "pymongo>=4.19.0",
     "starlette>=1.10.0",
-    # The clock's `ZoneInfo("Europe/Berlin")` reads the operating system's time-zone
-    # database. Windows has none at all and a slim image promises none, so this package is where the
-    # zone comes from; without it that call raises `ZoneInfoNotFoundError`.
+    # The clock's `ZoneInfo("Europe/Berlin")` falls back to this package where the operating system
+    # holds no time-zone database, as on Windows; with neither, it raises `ZoneInfoNotFoundError`.
+    # Declared for every platform, as Python's `zoneinfo` documentation recommends for portable code.
     "tzdata>=2026.6",
     # The container's entrypoint -- the image's CMD runs uvicorn itself, so no module imports it and
     # nothing else would declare it. Bare: the CMD names the loop and the parser it runs on.
