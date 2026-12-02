@@ -1458,10 +1458,9 @@ its digest together, then running `pnpm install` to rewrite the lockfile:
 `scripts/tests/test_image_pins.py` refuses a manifest, lockfile and tag naming different releases.
 Once it merges, a machine needs nothing more than the next `pnpm install`.
 
-**A Dependabot pull request moving Node or uv stays red until the second pin moves on its branch**,
-as [`spec.md`](spec.md#11-service-inventory)'s "The toolchain an image bakes in is the one the
-checkout declares" says: for Node, `devEngines` and the lockfile as above; for uv, the release
-`.github/actions/backend-toolchain/action.yml` installs. Push that edit to the bot's branch.
+**A Dependabot pull request moving Node stays red until `devEngines` and the lockfile move on its
+branch**, as [`spec.md`](spec.md#11-service-inventory)'s "The toolchain an image bakes in is the one
+the checkout declares" says. Push that edit to the bot's branch.
 
 ## 19. The database's storage alert
 
