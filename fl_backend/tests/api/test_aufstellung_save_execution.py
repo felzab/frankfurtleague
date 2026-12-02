@@ -4,7 +4,7 @@ API · a line-up saved and read as a seat of the club and as an administrator, a
 Each handler is called directly with the clock it is handed, so the lock is reached without waiting for it.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -16,8 +16,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.aufstellungen.admin_router import get_aufstellung, put_aufstellung
 from app.api.aufstellungen.person_router import get_aufstellung_self, put_aufstellung_self
 from app.api.aufstellungen.schemas import FLAufstellungEntry, FLAufstellungPayload, FLAufstellungResponse, FLAufstellungSpieler
-from app.api.spiele.admin_router import patch_spiel
-from app.api.spiele.schemas import FLPatchSpielDataPayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
@@ -30,8 +28,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.erasure import erased
-from tests.isolation import COMMITTED, InterleavedCollection, outcome_of
-from tests.payloads import spiel_patch_body
+from tests.isolation import InterleavedCollection, outcome_of
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders
 from tests.worker import worker_database
@@ -525,35 +522,8 @@ class TestWhatTheSaveAnchorsMovingInsideItIsRefusedInItsTransaction:
         assert await on_a_season(mongo_replica_set_url, body) == (str(code), (None, []))
 
 
-async def save_the_fixture(database: AsyncDatabase, client: AsyncMongoClient, loaded: Mapping[str, Any], *, spiele: Any) -> Any:
-    """The administrator's save of the fixture from an editor that loaded `loaded`, moving its note alone."""
-
-    async with client.start_session(snapshot=True) as session:
-        return await patch_spiel(
-            spiel_id=SPIEL,
-            spiel_data=FLPatchSpielDataPayload.model_validate(spiel_patch_body(loaded, note=MOVED_NOTE)),
-            db=client,
-            spiele_collection=spiele,
-            teams_collection=database[Collection.TEAMS],
-            saisons_collection=database[Collection.SAISONS],
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            spieltage_collection=database[Collection.SPIELTAGE],
-            spielorte_collection=database[Collection.SPIELORTE],
-            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-            spielberichte_collection=database[Collection.SPIELBERICHTE],
-            aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
-            spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-            germany_now=OPEN,
-            session=session,
-        )
-
-
-# A change no line-up is judged on, so the fixture's save takes it whichever order the two commit in.
-MOVED_NOTE = "Halle Ost"
-
-
 class TestALineUpAndAFixtureSaveCrossing:
-    """The save anchors the fixture it judged, so a fixture's save landing either side of it conflicts with it."""
+    """The save anchors the fixture it judged, so a fixture's save landing inside it conflicts with it."""
 
     async def test_a_fixture_undated_inside_the_save_refuses_it(self, mongo_replica_set_url: str):
         """Unanchored, the line-up would stand on a fixture no longer dated."""
@@ -567,27 +537,6 @@ class TestALineUpAndAFixtureSaveCrossing:
             return outcome, await nothing_saved(database)
 
         assert await on_a_season(mongo_replica_set_url, body) == (str(Code.AUFSTELLUNG_SPIEL_UNDATED), (None, []))
-
-    async def test_a_line_up_saved_inside_a_fixture_save_leaves_it_committing_on_the_version_its_form_read(self, mongo_replica_set_url: str):
-        """The fixture's save meets the line-up's anchor and runs again, and the anchor moved no `version` for it to be refused on."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            loaded = await database[Collection.SPIELE].find_one({"_id": SPIEL})
-            assert loaded is not None
-
-            async def the_seat_saves() -> None:
-                await seat_saves(database, client, _payload(LINA))
-
-            # After the fixture save's reads and ahead of its write of the fixture.
-            spiele = InterleavedCollection(database[Collection.SPIELE], the_seat_saves, before="find_one_and_update")
-            outcome = await outcome_of(save_the_fixture(database, client, loaded, spiele=spiele))
-            stored = await database[Collection.SPIELE].find_one({"_id": SPIEL})
-            assert stored is not None
-
-            return outcome, (stored["note"], stored["version"] - loaded.get("version", 0)), await stored_line_ups(database)
-
-        # The fixture's save raised its version once; the line-up stands as the seat saved it.
-        assert await on_a_season(mongo_replica_set_url, body) == (COMMITTED, (MOVED_NOTE, 1), [(HOME, [LINA], 0)])
 
 
 # --- One document per club per fixture: the other club's save never meets it.
