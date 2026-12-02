@@ -349,9 +349,10 @@ it.
 
 **The edge reaches each upstream by its service name as it serves**, never by an address read at
 load: each `proxy_pass` names a variable, and nginx asks Docker's DNS again once its answer is ten
-seconds old (`nginx/shared/http.conf :: resolver`), which `scripts/checks/edge_test.sh` holds. A
-recreated container comes back at another address with no reload; until the cached answer lapses, a
-request sent to the old address is answered with the outage page.
+seconds old (`nginx/shared/http.conf :: resolver`), which
+`scripts/checks/check_compose_model.py :: upstreams` holds in both edges. A recreated container
+comes back at another address with no reload; until the cached answer lapses, a request sent to the
+old address is answered with the outage page.
 
 **Every `/api/...` path but the readiness probe and `/api/auth` itself reaches Next**, some through
 a location naming it and the rest through `location /`, which answers Next's 404 where nothing
@@ -628,7 +629,7 @@ log, and grades what each wrote, sent and answered:
 - each security header sent once, as the file writes it;
 - a link page writing no error line, its frontend failing included;
 - the outage page for a failing frontend, as a `503`;
-- each upstream named through a variable and found through Docker's DNS;
+- production's block reaching the frontend by its service name;
 - every zone refusing past its figure;
 - every body cap, taking its figure and refusing a byte past it.
 
