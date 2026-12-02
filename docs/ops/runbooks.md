@@ -261,7 +261,9 @@ checkout, the files of step 3 running from the owner's machine at a sitting
    decides**: 0, refusing nothing, lets the deploy go on, and anything else stops it here. A 1
    closing on its count lists each document the files did not move: correct the files, run them
    again, since each is safe to run twice, then the read-back again, until it ends 0. Any other code
-   judged no document, as above.
+   judged no document, as above: put right what its last lines name (a tag not yet published, a
+   secret file missing, the database not answering), then run step 4 again, the old release staying
+   stopped.
 
 5. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
    names is never run, since the build before cannot read the renamed data (§1).
