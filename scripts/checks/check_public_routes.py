@@ -33,6 +33,7 @@ from checker_kernel import (
     CONTINUATION,
     EXIT_REFUSED,
     REPO_ROOT,
+    UNREADABLE,
     Finding,
     report_findings,
     run,
@@ -394,7 +395,7 @@ def main() -> int:
         print("      Nothing was accounted for, so this is a refusal rather than a verdict on the routes.", file=sys.stderr)
         print("      Teach scripts/checks/check_public_routes.py the construct, or revert it.", file=sys.stderr)
         return EXIT_REFUSED
-    except (OSError, UnicodeDecodeError) as error:
+    except UNREADABLE as error:
         print(f"      {error}", file=sys.stderr)
         print("      Nothing was accounted for: the route tree and the edge configuration both have to be readable.", file=sys.stderr)
         # Input the checker cannot judge, which the kernel's contract calls EXIT_REFUSED.

@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from checker_kernel import EXIT_OK, EXIT_REFUSED, run
+from checker_kernel import EXIT_OK, EXIT_REFUSED, UNREADABLE, run
 
 
 class NginxSyntax(Exception):
@@ -229,7 +229,7 @@ def main() -> int:
             _emit(returned(location(read(args.file), args.location, args.file.name), args.status, args.file.name))
         else:
             _emit("".join(f"{path.as_posix()}\t{' '.join((one.name, *one.args))}\n" for path in args.files for one in walk(read(path))))
-    except (NginxSyntax, OSError, UnicodeDecodeError) as error:
+    except (NginxSyntax, *UNREADABLE) as error:
         print(f"      {error}", file=sys.stderr)
         return EXIT_REFUSED
     return EXIT_OK
