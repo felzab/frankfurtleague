@@ -103,10 +103,7 @@ STUB: Final = "\n".join(
 
 @pytest.fixture(scope="module")
 def nginx_service() -> dict[str, Any]:
-    """nginx as the local stack's model starts it, rendered from a copy of the compose files alone.
-
-    A copy, as the gate renders every model, so no `.env` or other file a developer keeps beside them reaches it.
-    """
+    """nginx as the local stack's model starts it, rendered from a copy of the compose files, so no `.env` beside them reaches it."""
     with tempfile.TemporaryDirectory() as staged:
         for name in ("docker-compose.yml", "docker-compose.local.yml"):
             shutil.copy(REPO_ROOT / name, staged)
@@ -239,9 +236,6 @@ def assert_edge_page(response: httpx2.Response, page: bytes) -> None:
     assert_security_headers(response)
 
 
-# --- the access lines and the security headers ---------------------------------------------------------------------
-
-
 def test_a_mailed_link_is_logged_by_its_path_alone(mailed_link: str) -> None:
     assert json.loads(mailed_link)["path"] == "/confirm/kontakt"
 
@@ -300,10 +294,9 @@ def test_another_prefix_without_its_slash_is_the_edge_s_own_404(local: httpx2.Cl
     assert "x-seen-traceparent" not in answer.headers
 
 
-# --- the rate zones ------------------------------------------------------------------------------------------------
-
 LINK_ACTIONS: Final = tuple(f"link-action {page}" for page in LINK_PAGES)
 JSON: Final = {"Content-Type": "application/json"}
+REPORTS: Final = {"Content-Type": "application/reports+json"}
 OTP: Final = "/api/auth/sign-in/email-otp"
 
 
@@ -311,10 +304,8 @@ OTP: Final = "/api/auth/sign-in/email-otp"
 def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
     """Every zone flooded past its burst on production's edge, each on a key nothing before it spent, and asked again.
 
-    Each burst is read off the block naming the zone, so a flood spends the key whatever the figure: nginx admits a
-    key's first request and then as many as the burst holds. A spent key still admits one request per refill interval,
-    which a lone probe can land on, so each probe of a spent key is two requests back to back, which never hold two
-    admissions.
+    Each burst is read off the block naming the zone, so a flood spends the key whatever the figure. A spent key admits
+    one request per refill interval, which a lone probe can land on, so each probe is two requests back to back.
     """
     sent: dict[str, list[httpx2.Response]] = {}
 
@@ -343,14 +334,7 @@ def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
     # The policy reports' zone, which spares the code check: Safari and older browsers post one report per violation,
     # so reports on the form zone would refuse a typed code. Ahead of the form zone's flood, whose key the code check
     # would otherwise meet spent.
-    send(
-        "report-flood",
-        burst("= /api/csp-report", "cspreport") + 11,
-        "POST",
-        "/api/csp-report",
-        {"Content-Type": "application/reports+json"},
-        content="[]",
-    )
+    send("report-flood", burst("= /api/csp-report", "cspreport") + 11, "POST", "/api/csp-report", REPORTS, content="[]")
     send("report-code", 1, "POST", OTP, JSON, content="{}")
     # The form zone, its two locations on one key: crash reports spend it, and the code check, metered on it rather than
     # on the library's prefix five times as loose, is refused once they have.
@@ -372,24 +356,11 @@ def refused(limits: dict[str, list[httpx2.Response]], label: str) -> httpx2.Resp
     return answers[0]
 
 
+ACTION_ZONE: Final = ("action-flood", "multipart", "urlencoded", "static-prefix", "auth-lookalike", *LINK_ACTIONS, "refusal")
+
+
 @pytest.mark.parametrize(
-    "label",
-    [
-        "action-flood",
-        "multipart",
-        "urlencoded",
-        "static-prefix",
-        "auth-lookalike",
-        *LINK_ACTIONS,
-        "refusal",
-        "report-flood",
-        "form-flood",
-        "form-code",
-        "auth-flood",
-        "auth-landing",
-        "auth-ready",
-        "auth-code",
-    ],
+    "label", [*ACTION_ZONE, "report-flood", "form-flood", "form-code", "auth-flood", "auth-landing", "auth-ready", "auth-code"]
 )
 def test_a_spent_key_is_refused(limits: dict[str, list[httpx2.Response]], label: str) -> None:
     refused(limits, label)
@@ -416,8 +387,6 @@ def test_a_refusal_is_the_sentence_next_reads(limits: dict[str, list[httpx2.Resp
 def test_a_refused_page_load_meets_the_page(limits: dict[str, list[httpx2.Response]]) -> None:
     assert_edge_page(refused(limits, "auth-landing"), REFUSAL_PAGE)
 
-
-# --- the body caps -------------------------------------------------------------------------------------------------
 
 # Each cap posted at its figure and a byte past it: the byte past holds a cap raised or dropped, which lets the edge
 # buffer a body the application refuses, and the figure holds one lowered, which refuses a body the application takes.
@@ -455,9 +424,6 @@ def test_a_body_past_its_cap_is_refused(local: httpx2.Client, path: str, cap: in
     assert_security_headers(answer)
 
 
-# --- the blocks production alone serves ----------------------------------------------------------------------------
-
-
 def test_www_redirects_to_the_apex_with_the_header_set(prod: httpx2.Client) -> None:
     """The one block outside site.conf including the set: a redirect dropping HSTS lets it lapse for the subdomain."""
     answer = prod.get("/probe", headers={"Host": "www.frankfurtleague.de"})
@@ -471,44 +437,32 @@ def test_a_host_no_block_names_reaches_neither_the_frontend_nor_a_redirect(prod:
 
 
 def test_production_reaches_the_frontend_by_name_and_says_https(prod: httpx2.Client) -> None:
-    """A `resolver` of the block's own would replace the shared one, and a public one finds no `frontend`.
-
-    Every visitor reached Cloudflare over https, which this plain hop's own scheme does not say.
-    """
+    """A `resolver` of the block's own would find no `frontend`, and every visitor reached Cloudflare over https."""
     answer = prod.get("/")
     assert answer.status_code == 200
     assert "x-seen-traceparent" in answer.headers
     assert answer.headers.get("x-seen-forwarded-proto") == "https"
 
 
-# --- a frontend failing --------------------------------------------------------------------------------------------
-
 # A static file a link page asked for, the page's address in its `Referer` under a token of its own: the edge cannot
 # keep that header out of the error line, so this line is written, and is the control that the run read the error log
 # at all. Only the `Referrer-Policy` keeps a browser from sending it.
-REFERRED_TOK: Final = "UkVGRVJSRURMSU5LVE9L"
+REFERRED: Final = {"Referer": "http://localhost/confirm/kontakt?token=UkVGRVJSRURMSU5LVE9L"}
 # Every link page loaded, and a server action posted to each link page's block, against a frontend closing the
 # connection unanswered, with a page load outside them; the control last, so its error line is the run's last.
 FAILING: Final = {
     "the load of /": ("GET", "/?upstream=fail", NAVIGATION_ACCEPT, None),
     **{f"the load of {page}": ("GET", f"{page}?token={TOK}&upstream=fail", NAVIGATION_ACCEPT, None) for page in LINK_PAGES},
     **{f"an action posted to {page}": ("POST", f"{page}?token={TOK}&upstream=fail", ACTION | ACTION_ACCEPT, "[]") for page in LINK_PAGES},
-    "a static file a link page asked for": (
-        "GET",
-        "/_next/static/chunks/referred.js?upstream=fail",
-        {"Referer": f"http://localhost/confirm/kontakt?token={REFERRED_TOK}"},
-        None,
-    ),
+    "a static file a link page asked for": ("GET", "/_next/static/chunks/referred.js?upstream=fail", REFERRED, None),
 }
 
 
 @pytest.fixture(scope="module")
 def failing_frontend(local: httpx2.Client, local_edge: DockerContainer) -> tuple[dict[str, httpx2.Response], str]:
     """Each request's answer, and the local edge's stderr once the control's error line is in it."""
-    answers = {
-        label: local.request(method, path, headers=headers, content=content) for label, (method, path, headers, content) in FAILING.items()
-    }
-    _, stderr = logged(local_edge, REFERRED_TOK)
+    answers = {label: local.request(method, path, headers=sent, content=body) for label, (method, path, sent, body) in FAILING.items()}
+    _, stderr = logged(local_edge, re.escape(REFERRED["Referer"]))
     return answers, stderr
 
 
@@ -525,19 +479,14 @@ def test_a_link_page_writes_no_error_line(failing_frontend: tuple[dict[str, http
     assert TOK not in failing_frontend[1]
 
 
-# --- every access line ---------------------------------------------------------------------------------------------
-
-
 def stdout_lines(*edges: DockerContainer) -> list[str]:
     return [line for edge in edges for line in edge.get_logs()[0].decode().splitlines()]
 
 
 @pytest.mark.usefixtures("mailed_link", "limits", "failing_frontend")
 def test_every_access_line_holds_a_trace_id_and_no_query(local_edge: DockerContainer, prod_edge: DockerContainer) -> None:
-    """The floods' lines included: the trace id joins each to the application's lines, and a query carries a token.
-
-    An access line is a JSON document; the image's entrypoint writes lines of its own to stdout too.
-    """
+    """The floods' lines included: the trace id joins each to the application's lines, and a query carries a token."""
+    # A JSON document each, beside the lines the image's entrypoint writes to stdout.
     lines = [json.loads(line) for line in stdout_lines(local_edge, prod_edge) if line.startswith("{")]
     assert lines
     assert [line for line in lines if not re.fullmatch(r"[0-9a-f]{32}", line["trace_id"]) or "?" in line["path"]] == []
