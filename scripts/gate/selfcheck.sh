@@ -72,9 +72,7 @@ else
   checkout="$(mount_source)"
 
   step "2. shellcheck"
-  # Each script read with the library it sources, found beside the script's own folder. A script that
-  # does not parse is one of its errors. MSYS_NO_PATHCONV stops Git Bash rewriting the container path
-  # into a Windows one.
+  # MSYS_NO_PATHCONV stops Git Bash rewriting the container path into a Windows one.
   MSYS_NO_PATHCONV=1 docker run --rm -v "${checkout}:/mnt:ro" -w /mnt \
     "$SHELLCHECK_IMAGE" -x -P SCRIPTDIR "${SHELL_FILES[@]}" || sc_rc=$?
   linted shellcheck "$sc_rc" "$LINENO"
