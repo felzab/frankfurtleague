@@ -242,7 +242,7 @@ esac
 PY=""
 case "$SCOPE" in
   scripts|backend|ops|db)
-    PY="$(venv_python)" || refuse "No fl_backend virtualenv found. Create it with:  uv sync --project fl_backend --dev"
+    PY="$(venv_python)" || refuse "No fl_backend virtualenv found. Create it with:  uv sync --project fl_backend"
     # On a runner the job's own `uv sync --locked` has just run.
     if [[ -z "${GITHUB_ACTIONS:-}" ]]; then require_synced_venv; fi ;;
 esac
