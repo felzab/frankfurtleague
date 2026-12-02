@@ -16,18 +16,13 @@ Each fails silently. The ratified decisions for the seams are in `docs/decisions
   code and a rule's `PydanticCustomError` its kind and bounds, and the catalogue words them where
   the docstrings of `fl_frontend/src/core/ruleMessage.ts :: PATTERNED`, for a field's phrase, and of
   `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`'s `refusalLine` and `ruleLine`, for a
-  sentence, place them. A refusal the catalogue does not word, and its action does not catch, reads
-  the stale-page line on every screen (`fl_frontend/src/core/action.ts :: refused`), naming no
-  reason, save `actor_not_admin`, which reads the grant's loss (`COPY.shared.failure.accessGone`);
-  on a save it sends the person to read the page again, and where that page still offers the act, to
-  meet the same refusal. A code for a credential the request lacked, a route or a method the API
-  does not serve, the store or the server failing, or a write whose outcome is unknown refuses
-  nothing the request asked, so it joins `fl_frontend/src/core/action.ts :: NOT_A_REFUSAL` instead,
-  which reads the shared failure line. A code saying the record already holds an end, the one the
-  request asked or another, refuses the act the request asked, so it is a refusal and never joins
-  that set, whose shared failure line would send the person to repeat an act the standing end
-  refuses. An end is an answer, a decision or an erasure the record keeps. A page a mail opens has
-  its action catch every such code and reach one of the page's end states, as
+  sentence, place them. The docstrings of `fl_frontend/src/core/action.ts :: refused` and
+  `:: NOT_A_REFUSAL` say which line a code the catalogue does not word reads: the stale-page line or
+  the shared failure line. A code saying the record already holds an end, the one the request asked
+  or another, refuses the act the request asked, so it is a refusal and never joins `NOT_A_REFUSAL`,
+  whose shared failure line would send the person to repeat an act the standing end refuses. An end
+  is an answer, a decision or an erasure the record keeps. A page a mail opens has its action catch
+  every such code and reach one of the page's end states, as
   `fl_frontend/src/kit/MailedPage.tsx :: MailedState` says. On every other page the catalogue words
   such a code, the end asked or another, in one sentence true on every screen whose write answers
   it; where none is, the backend splits the code, since an action's catch would word it outside the
