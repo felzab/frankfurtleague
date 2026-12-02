@@ -1354,9 +1354,10 @@ read 2026-10-04). **Production holds the widget's own pair**, the site key in `d
 and the secret in `secrets/turnstile_secret_key`, both from the Cloudflare dashboard's Turnstile
 widget, and refuses to boot on either published test key.
 
-**On the server, `secrets/` needs no reader but its owner**: Docker mounts each file as root, and
-every write below runs under `sudo`. `sudo chmod o-rx secrets` closes it to other users, and each
-file's own mode guards its value either way.
+**On the server, `secrets/` needs no reader but its owner, the login user**: the Docker daemon,
+which runs as root, mounts each file, and every write below runs under `sudo`.
+`sudo chmod o-rx secrets` closes it to other users, and each file's own mode guards its value either
+way.
 
 **On the server, each file is owned by the user that reads it** ([`spec.md`](spec.md) §1.2): a new
 value is written without ever existing under another owner or mode, and without passing through the
