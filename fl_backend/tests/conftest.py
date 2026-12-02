@@ -298,11 +298,6 @@ _SHARED_SERVERS: dict[str, str] = {}
 _UNSTARTED: dict[str, str] = {}
 _SHARED_STACK = ExitStack()
 
-_NO_SERVER = (
-    "this test asked for a `mongod` under `-n`, and the xdist controller started none because the run's `-m` deselects the db tier."
-    " A test wanting one carries `@pytest.mark.db`, and this one does not: without it, it runs in the default tier too, which has no server."
-)
-
 _UNSTARTABLE = "the xdist controller could not start the db tier's server, so no test needing one can run in this worker -- {reason}"
 
 
@@ -467,8 +462,8 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 def _shared(request: pytest.FixtureRequest) -> str | None:
     """The controller's url, or `None` on a serial run, where this process starts its own.
 
-    A worker starts none: reaching this without one means a server the controller was never told
-    about, and a server per worker is the arithmetic the shared one avoids.
+    A worker starts none: reaching this without one means the controller's start failed, and a
+    server per worker is the arithmetic the shared one avoids.
     """
 
     workerinput: dict[str, Any] | None = getattr(request.config, "workerinput", None)
@@ -477,7 +472,7 @@ def _shared(request: pytest.FixtureRequest) -> str | None:
 
     url = workerinput.get(REPLICA_SET_KEY)
     if url is None:
-        pytest.fail(_UNSTARTABLE.format(reason=workerinput[UNSTARTED_KEY]) if UNSTARTED_KEY in workerinput else _NO_SERVER)
+        pytest.fail(_UNSTARTABLE.format(reason=workerinput[UNSTARTED_KEY]))
 
     return str(url)
 
