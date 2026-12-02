@@ -7,16 +7,19 @@ efficient; no code bloat", and the figures the programme measures at its start a
 by the same commands; a figure that grows fails no check.
 
 **Read first.** What the brief names: the figures, their targets and ceilings, and the command that
-measures each, and where it names none, ask before measuring; then the session's base commit.
+measures each, and where it names none, ask before measuring; then the session's base commit. Item 3
+serves pages from the local stack, which the brief grants by name, since an agent starts nothing on
+a fixed port unasked.
 
 **Checklist.**
 
 1. Tracked files and bytes, dependencies, tests by tier with cases and seconds, at base and at tip.
-2. The gate's seconds by scope and CI's seconds by job, on an idle machine, with what else ran.
+2. The gate's seconds by scope, base and tip run alternately in one sitting as a ratio with its
+   spread, and CI's seconds by job, with what else ran.
 3. Bytes and requests a page kind, and each page's backend calls, against the ceilings.
 4. Catalogue entries and words, mail templates, `CLAUDE.md`'s lines and what an agent loads.
-5. One word changed in a page, from a fresh checkout to a pull request: installs, files read, rules
-   loaded, checks run, minutes.
+5. One word changed in a page, from a fresh checkout to a commit ready to push: installs, files
+   read, rules loaded, checks run, minutes.
 6. Which figure moved past its target or grew without a finding that orders it?
 
 Report each figure with its command, base, tip and spread; a gain within the spread is no gain.
