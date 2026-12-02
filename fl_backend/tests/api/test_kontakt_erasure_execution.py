@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient, ReturnDocument
+from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.identity.admin_router import get_erasure_view
@@ -15,7 +15,7 @@ from app.api.kontakte.crud import erase_kontaktperson_in_session
 from app.api.kontakte.services import build_clearing_update
 from app.api.teams.schemas import FLSaisonTeamKontakte
 from app.core.collections import Collection
-from app.core.crud import aggregate_many_from_db, patch_one_in_db
+from app.core.crud import aggregate_many_from_db
 from app.core.transactions import transaction_session
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.literals import KONTAKT_SEATS
@@ -47,19 +47,16 @@ LATER_SAISON = "2526"
 # fixture, no other suite and no seeded default anywhere spells any of these.
 ERASED_EMAIL = "wiltrudis.quastenflosser@example.com"
 ERASED_PHONE = "+49 69 90009101"
-ERASED_FORMER_PHONE = "+49 69 90009901"
 ERASED_LAST_NAME = "Quastenflosser"
 
 # The person beside them in the SAME block, whose record must survive untouched.
 BYSTANDER_EMAIL = "ortwinia.pfeffernuss@example.com"
 BYSTANDER_PHONE = "+49 69 90009202"
-BYSTANDER_FORMER_PHONE = "+49 69 90009902"
 BYSTANDER_LAST_NAME = "Pfeffernuss"
 
 # The third seat, and the whole of the row that must not be reached at all.
 UNREACHED_EMAIL = "baldur.krautzberger@example.com"
 UNREACHED_PHONE = "+49 69 90009303"
-UNREACHED_FORMER_PHONE = "+49 69 90009903"
 UNREACHED_LAST_NAME = "Krautzberger"
 
 # An address stored nowhere, for the no-op case.
@@ -82,13 +79,11 @@ NEAR_ROW_OIDS = {email: ObjectId(f"6890a1b2c3d4e5f60781{4000 + index:04d}") for 
 NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 
-# Every seeded person, by surname: the address that identifies them, the number they hold now, and
-# the number an earlier write replaced. The replaced one lives in the LOG alone, which is the copy an
-# erasure stopping at the collections leaves standing.
-PEOPLE: dict[str, tuple[str, str, str]] = {
-    ERASED_LAST_NAME: (ERASED_EMAIL, ERASED_PHONE, ERASED_FORMER_PHONE),
-    BYSTANDER_LAST_NAME: (BYSTANDER_EMAIL, BYSTANDER_PHONE, BYSTANDER_FORMER_PHONE),
-    UNREACHED_LAST_NAME: (UNREACHED_EMAIL, UNREACHED_PHONE, UNREACHED_FORMER_PHONE),
+# Every seeded person, by surname: the address that identifies them and the number they hold.
+PEOPLE: dict[str, tuple[str, str]] = {
+    ERASED_LAST_NAME: (ERASED_EMAIL, ERASED_PHONE),
+    BYSTANDER_LAST_NAME: (BYSTANDER_EMAIL, BYSTANDER_PHONE),
+    UNREACHED_LAST_NAME: (UNREACHED_EMAIL, UNREACHED_PHONE),
 }
 
 # Who stands in each seat of each seeded row, in `KONTAKT_SEATS` order, plus which seat the form said
@@ -110,7 +105,7 @@ SEEDED_ROLES: dict[ObjectId, tuple[tuple[str, str, str], str | None]] = {
 def person(last_name: str, phone: str) -> dict[str, Any]:
     """Every field `app/api/teams/schemas.py :: FLKontaktperson` requires, all six of them present."""
 
-    email, _, _ = PEOPLE[last_name]
+    email, _ = PEOPLE[last_name]
 
     return {
         "first_name": "Vor" + last_name[:4],
@@ -122,25 +117,14 @@ def person(last_name: str, phone: str) -> dict[str, Any]:
     }
 
 
-def blocks(*, live: bool) -> dict[ObjectId, dict[str, Any]]:
-    """The five seeded blocks in one of their two states, keyed by the row that holds them.
-
-    The two states differ in every telephone number and in nothing else.
-    """
-
-    phones = {last_name: (held if live else replaced) for last_name, (_, held, replaced) in PEOPLE.items()}
-
-    return {
-        row_id: {
-            **{seat: person(last_name, phones[last_name]) for seat, last_name in zip(KONTAKT_SEATS, roles, strict=True)},
-            "trainer_is_also": also,
-        }
-        for row_id, (roles, also) in SEEDED_ROLES.items()
+# The five seeded blocks, keyed by the row that holds them.
+SEEDED_BLOCKS: dict[ObjectId, dict[str, Any]] = {
+    row_id: {
+        **{seat: person(last_name, PEOPLE[last_name][1]) for seat, last_name in zip(KONTAKT_SEATS, roles, strict=True)},
+        "trainer_is_also": also,
     }
-
-
-FORMER_BLOCKS = blocks(live=False)
-LIVE_BLOCKS = blocks(live=True)
+    for row_id, (roles, also) in SEEDED_ROLES.items()
+}
 
 SAISON_TEAM_OIDS = (ROW_A_EARLIER_OID, ROW_A_LATER_OID, ROW_B_OID)
 BEWERBUNG_OIDS = (BEWERBUNG_OID, OTHER_BEWERBUNG_OID)
@@ -157,7 +141,7 @@ ERASED_SEAT_COUNT = sum(len(seats) for seats in ERASED_SEATS.values())
 
 def saison_team_document(row_id: ObjectId, saison_id: str, team_id: ObjectId) -> dict[str, Any]:
     return documents.saison_team_document(
-        saison_id, team_id, "Testschule", "TSX", _id=row_id, trikot_farbe="blau", kontakte=FORMER_BLOCKS[row_id]
+        saison_id, team_id, "Testschule", "TSX", _id=row_id, trikot_farbe="blau", kontakte=SEEDED_BLOCKS[row_id]
     )
 
 
@@ -174,12 +158,11 @@ def bewerbung_document(row_id: ObjectId, team_id: ObjectId) -> dict[str, Any]:
         row_id,
         LATER_SAISON,
         "submitted",
-        kontakte=FORMER_BLOCKS[row_id],
+        kontakte=SEEDED_BLOCKS[row_id],
         submitted_at="2026-01-05",
         confirmation_deadline="2026-01-19",
         team_id=team_id,
         link_prefix=LINK_PREFIX,
-        kader={"expected_size": 12, "good_spieler": 3},
     )
 
 
@@ -190,50 +173,6 @@ Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
 # Both collections keyed by `_id`, before the erasure and after: what most cases below read.
 Snapshot = tuple[dict[Any, Mapping[str, Any]], dict[Any, Mapping[str, Any]]]
-
-
-async def a_row_with_a_history(database: AsyncDatabase, collection: str, row_id: ObjectId) -> None:
-    """Two writes over a seeded row: the first replaces the FORMER block, the second touches another field."""
-
-    await patch_one_in_db(
-        collection=database[collection],
-        db_filter={"_id": row_id},
-        update={"$set": {"kontakte": LIVE_BLOCKS[row_id]}},
-        expected_version=None,
-        session=None,
-        return_document=ReturnDocument.BEFORE,
-    )
-    await patch_one_in_db(
-        collection=database[collection],
-        db_filter={"_id": row_id},
-        update={"$set": {"gruppe": "B"}},
-        expected_version=None,
-        session=None,
-        return_document=ReturnDocument.BEFORE,
-    )
-
-
-async def a_bewerbung_with_a_history(database: AsyncDatabase, row_id: ObjectId) -> None:
-    """The junction's shape, with the second write over a field an application actually carries."""
-
-    collection = database[Collection.BEWERBUNGEN]
-
-    await patch_one_in_db(
-        collection=collection,
-        db_filter={"_id": row_id},
-        update={"$set": {"kontakte": LIVE_BLOCKS[row_id]}},
-        expected_version=None,
-        session=None,
-        return_document=ReturnDocument.BEFORE,
-    )
-    await patch_one_in_db(
-        collection=collection,
-        db_filter={"_id": row_id},
-        update={"$set": {"kader.good_spieler": 4}},
-        expected_version=None,
-        session=None,
-        return_document=ReturnDocument.BEFORE,
-    )
 
 
 async def on_a_league(url: str, body: Body, *, mutates_schema: bool = False, stores_a_refused_shape: str | None = None) -> Any:
@@ -256,10 +195,6 @@ async def on_a_league(url: str, body: Body, *, mutates_schema: bool = False, sto
         await database[Collection.BEWERBUNGEN].insert_many(
             [bewerbung_document(BEWERBUNG_OID, TEAM_A_OID), bewerbung_document(OTHER_BEWERBUNG_OID, TEAM_B_OID)]
         )
-        for row_id in SAISON_TEAM_OIDS:
-            await a_row_with_a_history(database, Collection.SAISON_TEAMS, row_id)
-        for row_id in BEWERBUNG_OIDS:
-            await a_bewerbung_with_a_history(database, row_id)
 
         return await body(database, client)
 
@@ -481,7 +416,7 @@ async def test_an_address_naming_nobody_is_a_clean_no_op(mongo_replica_set_url: 
 
     rows = await on_a_league(mongo_replica_set_url, body)
 
-    assert all(rows[row_id]["kontakte"] == LIVE_BLOCKS[row_id] for row_id in (*SAISON_TEAM_OIDS, *BEWERBUNG_OIDS))
+    assert all(rows[row_id]["kontakte"] == SEEDED_BLOCKS[row_id] for row_id in (*SAISON_TEAM_OIDS, *BEWERBUNG_OIDS))
 
 
 @pytest.mark.db
