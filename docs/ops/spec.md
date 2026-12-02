@@ -298,9 +298,9 @@ the connector's own address stands, and every visitor shares one key.
 (`nginx/shared/http.conf :: map $remote_addr $client_net`), since a /64 is the smallest block anyone
 is allocated.
 
-**A page load meets no meter at this edge**, a link page's included: a zone keyed on every request
-would stall page loads, so one network fetching pages fast shows as a slow site for as long as it
-lasts.
+**No page load meets a meter at this edge but the sign-in's landing**, a link page's included: a
+zone keyed on every request would stall page loads, so one network fetching pages fast shows as a
+slow site for as long as it lasts.
 
 **A link page's location writes no error line at all** (`error_log /dev/null`), its frontend failing
 included, which `scripts/checks/edge_test.py` holds. nginx writes every error line with the request
@@ -336,7 +336,7 @@ by what the request asks for (`nginx/shared/http.conf :: $edge_refusal_target`):
 sentence. Next hands a server action's caller a failed answer's body as the error only under exactly
 that type, and the frontend reads the sentence as a press that wrote nothing
 (`fl_frontend/src/kit/edgeRefusal.ts`); a `charset` would make every refused press read as an
-unclear save. Cloudflare's tunnel hands both answers on unchanged, as a refused link page showed on
+unclear save. Cloudflare's tunnel hands both answers on unchanged, as refused requests showed on
 2026-11-29: the sentence under exactly `Content-Type: text/plain`, and the page under
 `text/html; charset=utf-8`, each with the edge's own status and body.
 
