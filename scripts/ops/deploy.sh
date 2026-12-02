@@ -8,7 +8,8 @@
 #
 # Exit 0 deployed; 1 failed, the stack left as it stands: once the start has begun, every failure, of
 # the start, of the reads after it and of nginx's test and restart, prints each service's account, and
-# the last line names the command that deploys the build pinned before, never to be run after a
+# the last line names the way back: from nginx's test on, a commit whose configuration nginx takes,
+# and before that test the command that deploys the build pinned before, never to be run after a
 # deploy whose migration has changed the stored data; a pin that could not be written after the
 # restart leaves the new build live, the last line naming the run that pins it; 2 refused, a wrong
 # argument, a machine that is not Linux, Docker or its Compose plugin not answering, or journald's
@@ -86,9 +87,7 @@ else
 age limit was not checked against docs/ops/runbooks.md section 7. The deploy goes on."
 fi
 
-# The build last pinned, by this script or by docs/ops/runbooks.md section 1's hand step, which a
-# failed run names the way back to. A first run finds none: the build it replaces is then the one
-# from before this script, which never runs again.
+# The build last pinned, which a failed run names as the way back; a first run finds none.
 prev=""
 if [[ -f .env ]]; then prev="$(sed -n 's/^TAG=//p' .env | tail -n 1)"; fi
 
@@ -115,7 +114,8 @@ ok "every image is on this host"
 pin() {
   local hold=""
   if [[ -f .env ]]; then hold="$(sed -n '/^RESTORE_HOLD=/p' .env)" || return 1; fi
-  { printf 'TAG=%s\n' "$1"; if [[ -n "$hold" ]]; then printf '%s\n' "$hold"; fi; } > .env
+  # Renamed over .env whole, so a write that fails, on a full disk say, leaves the last pin and its hold.
+  { printf 'TAG=%s\n' "$1"; if [[ -n "$hold" ]]; then printf '%s\n' "$hold"; fi; } > .env.next && mv -f .env.next .env
 }
 
 # Every service the compose file defines that is not running and healthy, into FAILING, a health of
@@ -203,6 +203,7 @@ ${unbuilt}"
 
 step "Starting ${tag}"
 failure="${tag} did not come up"
+way_back=""
 # Where the frontend's log is read from, as Docker's `--since` takes a Unix timestamp:
 # seconds[.nanoseconds], a point whatever separator the locale gives the clock.
 STARTED="${EPOCHREALTIME/,/.}"
@@ -221,11 +222,12 @@ if up; then
     # refused one is named by nginx -t and the nginx serving is never stopped for it.
     step "nginx's configuration"
     failure="nginx did not take this checkout's configuration and still runs the one it had"
+    # nginx reads the checkout's files at any restart, so going back to an earlier build keeps them.
+    way_back="Pull a commit whose configuration nginx takes and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
     if ! quietly docker compose exec -T nginx nginx -t; then
-      # nginx reads the checkout's files at any restart, so going back to an earlier build keeps them.
       warn "nginx -t did not pass this checkout's nginx/, its own account above. Where nginx refused it, the
 checkout still holds the configuration nginx refused, which a restart of nginx, a reboot included,
-loads and fails on. Pull a commit whose configuration nginx takes and deploy it."
+loads and fails on."
     else
       ok "nginx -t passed it"
       step "Restarting nginx on it"
@@ -258,8 +260,9 @@ fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
 fi
 
 show_failure
-# Never to the tag that has just failed.
-if [[ -z "$prev" || "$prev" == "$tag" ]]; then
+if [[ -n "$way_back" ]]; then die "${failure}. The stack stands as it is. ${way_back}"; fi
+# Never to the tag that has just failed, nor to a value the deploy refuses as a tag.
+if [[ -z "$prev" || "$prev" == "$tag" || ! "$prev" =~ $TAG_RE ]]; then
   die "${failure}, and no other build is pinned to go back to, so the stack stands as it is."
 fi
 # Printed rather than run: after a migration has changed the stored data the build before must never

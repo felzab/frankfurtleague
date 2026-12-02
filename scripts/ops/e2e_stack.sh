@@ -50,8 +50,6 @@ new_key() { # $1 the file
   openssl rand -hex 32 | tr -d '\r\n' > "$1"
 }
 write_keys() {
-  local -
-  set +x
   local name=""
   mkdir -p "${E2E_DIR}/secrets"
   for name in "${E2E_KEYS[@]}"; do new_key "${E2E_DIR}/secrets/${name}"; done
@@ -87,17 +85,15 @@ if [[ "$PHASE" == start ]]; then
     ok "images built"
   fi
 
-  # The database alone and no wait, so a caller's own work runs while it is pulled and turns healthy: Compose starts
-  # the backend only once the database is healthy, so naming it here would hold this call until then.
+  # The database alone and no wait, its pull inside this call, so a caller's own work runs while it turns healthy:
+  # Compose starts the backend only once the database is healthy, so naming it here would hold this call until then.
   step "The database, starting"
   quietly docker compose up -d --no-build --remove-orphans mongo
   ok "started"
   exit 0
 fi
 
-# After the backend's boot, which gives every collection its indexes, so each insert meets them as it lands. The `up`
-# creates the backend and leaves the database's container as `start` made it, since `up` recreates one only for a
-# changed configuration or image.
+# After the backend's boot, which gives every collection its indexes, so each insert meets them as it lands.
 step "The database and the backend, healthy"
 quietly docker compose up -d --no-build --wait --wait-timeout 180 mongo backend \
   || die "the database and the backend did not both come up healthy; compose's own account is above."

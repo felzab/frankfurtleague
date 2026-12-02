@@ -27,6 +27,10 @@ HEALTHY: Final = {service: "running healthy" for service in SERVICES}
 SAID_HEALTHY: Final = "every service is running and healthy"
 # A failed run's last line, which names the way back and leaves running it to the operator.
 GO_BACK: Final = f"go back to the build pinned before it:  ./scripts/ops/deploy.sh {PREVIOUS}"
+# Its way back once nginx has met the checkout's configuration, which an earlier build's run would meet again.
+PULL_A_COMMIT: Final = (
+    "Pull a commit whose configuration nginx takes and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
+)
 
 # Every engine call the script makes, logged one per line with the tag it ran under. `ps` reads the
 # containers, `service state health` a line, and prints the stopped ones and the one-offs only under
@@ -123,12 +127,14 @@ def deploy(
     journal: str | None = JOURNAL,
     frontend_log: str = "",
     env_lines: str = "",
+    unwritable_pin: bool = False,
 ) -> tuple[int, str, str, list[str], str | None]:
     """One run deploying `NEW` over a stack whose `.env` pins `pin`, then holds `env_lines`, or with no `.env` for None.
 
     `restarted` is `NEW`'s containers once nginx's restart has answered `restart`, where they move,
-    and `journal` journald's merged configuration, None for a host with no `systemd-analyze`. The
-    checkout and the stand-in engine are two folders under `scratch`.
+    and `journal` journald's merged configuration, None for a host with no `systemd-analyze`.
+    `unwritable_pin` puts a folder where the pin is written, so its write fails. The checkout and the
+    stand-in engine are two folders under `scratch`.
     Its exit code, stdout, stderr, the engine calls and the `.env` it left, None where there is none.
     """
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
@@ -138,6 +144,8 @@ def deploy(
         shutil.copyfile(REPO_ROOT / script, root / script)
     if pin is not None:
         (root / ".env").write_bytes(f"TAG={pin}\n{env_lines}".encode())
+    if unwritable_pin:
+        (root / ".env.next").mkdir()
     engine = scratch / "engine"
     stubs = engine / "stubs"
     stubs.mkdir(parents=True)
@@ -239,7 +247,8 @@ def test_a_configuration_nginx_t_refuses_fails_with_nginx_unrestarted(tmp_path: 
     assert not restarted_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert "still holds the configuration nginx refused" in err, err
-    assert "still runs the one it had." in last_line(err) and GO_BACK in last_line(err), err
+    assert "still runs the one it had." in last_line(err) and PULL_A_COMMIT in last_line(err), err
+    assert GO_BACK not in err, err
 
 
 @pytest.mark.parametrize(
@@ -261,7 +270,8 @@ def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(resta
     assert code == 1, out + err
     assert restarted_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
-    assert said in last_line(err) and GO_BACK in last_line(err), err
+    assert said in last_line(err) and PULL_A_COMMIT in last_line(err), err
+    assert GO_BACK not in err, err
 
 
 @pytest.mark.parametrize(
@@ -269,12 +279,13 @@ def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(resta
     [
         pytest.param(NEW, id="the-failed-tag-pinned"),
         pytest.param(None, id="no-env"),
+        pytest.param("latest", id="a-hand-written-tag-the-deploy-refuses"),
     ],
 )
 def test_a_failed_run_with_no_other_build_pinned_names_none_to_go_back_to(pin: str | None, tmp_path: Path):
-    """A rerun of the build pinned live finds it pinned, and a first run no `.env`.
+    """A rerun of the build pinned live finds it pinned, a first run no `.env`, and a hand edit can pin a tag no deploy takes.
 
-    Neither is a build to go back to.
+    None is a build to go back to.
     """
     code, out, err, calls, pinned = deploy(tmp_path, pin=pin, new=containers(backend="running unhealthy"))
 
@@ -308,6 +319,15 @@ def test_the_pin_keeps_the_restore_hold_the_running_env_holds_and_no_other(env_l
 
     assert code == 0, out + err
     assert pinned == f"TAG={NEW}\n{kept}", pinned
+
+
+def test_a_pin_whose_write_fails_leaves_the_last_pin_and_its_hold(tmp_path: Path):
+    """A `.env` truncated by a failed write would lose the hold, and a frontend recreated from it would boot unheld."""
+    code, out, err, calls, pinned = deploy(tmp_path, env_lines="RESTORE_HOLD=on\n", unwritable_pin=True)
+
+    assert code == 1, out + err
+    assert "but .env could not be" in err, err
+    assert pinned == f"TAG={PREVIOUS}\nRESTORE_HOLD=on\n", pinned
 
 
 def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged(tmp_path: Path):

@@ -7,16 +7,16 @@
 # module-scope `AUTH_URL` read failing in the builder stage, which no test run of the source can.
 #
 #   ./scripts/ops/local.sh               build changed layers, start, wait for health
-#   ./scripts/ops/local.sh --fresh       ALSO delete the volumes, and with them the local database — for
+#   ./scripts/ops/local.sh --fresh       also delete the volumes, and with them the local database — for
 #                                    when the stack behaves in a way the code does not explain
 #   ./scripts/ops/local.sh --seed-made-up
-#                                    ALSO replace the local database's records with the made-up
+#                                    also replace the local database's records with the made-up
 #                                    league in fl_backend/tests/made_up_seed.py; the sign-in store stays
 #   ./scripts/ops/local.sh --e2e         start the end-to-end stack instead (docker-compose.e2e.yml), through
 #                                    scripts/ops/e2e_stack.sh as CI's journeys start it: its own volume,
 #                                    keys and made-up league, new on every start
 #   ./scripts/ops/local.sh --e2e --landing=<state>
-#                                    load the made-up league again into the RUNNING end-to-end stack,
+#                                    load the made-up league again into the running end-to-end stack,
 #                                    the landing in <state> (the seed's LANDING_STATES), and restart its
 #                                    frontend; nothing is built, and sessions and passkeys stay
 #   ./scripts/ops/local.sh --down       stop the stack; with --fresh, also delete the volumes; with
@@ -114,16 +114,15 @@ Stop what is left:  ${STOP_COMMAND}" \
     "${REPO_ROOT}/scripts/ops/e2e_stack.sh" "$@"
 }
 
-# The four keys docker-compose.local.yml mounts from `secrets/`, each written only where it is missing, so a machine
-# keeps its `auth_secret` and with it its sign-ins. `secrets/` is gitignored. Nothing prints a value.
+# Each key written only where it is missing or empty, so a machine keeps its `auth_secret` and with it its sign-ins.
 LOCAL_KEYS=(auth_secret internal_api_key_base internal_api_key_system internal_api_key_admin)
 write_missing_keys() {
-  local -
-  set +x
-  local name=""
+  local name="" key=""
   mkdir -p "${REPO_ROOT}/secrets"
   for name in "${LOCAL_KEYS[@]}"; do
-    [[ -e "${REPO_ROOT}/secrets/${name}" ]] || openssl rand -hex 32 | tr -d '\r\n' > "${REPO_ROOT}/secrets/${name}"
+    key="${REPO_ROOT}/secrets/${name}"
+    [[ -s "$key" ]] || openssl rand -hex 32 | tr -d '\r\n' > "$key" \
+      || { rm -f "$key"; crash "openssl could not write secrets/${name}, its own account above, so no file stands there."; }
   done
 }
 
@@ -145,7 +144,7 @@ if (( DOWN )); then
     # Its keys and its withheld mail, whose codes are live credentials, go with it.
     rm -rf "${E2E_DIR:?}"
     ok "stopped — its database, its keys and its withheld mail are gone"
-  # --fresh combines: stop AND delete the volumes, instead of being silently ignored.
+  # --fresh combines: stop and also delete the volumes, instead of being silently ignored.
   elif (( FRESH )); then
     step "Stopping the local stack and removing volumes"
     quietly docker compose down -v --remove-orphans
@@ -231,7 +230,7 @@ ok "emptied — this run's withheld mail lands in ${MAIL_SINK#"$REPO_ROOT"/}"
 
 step "The keys the stack reads from secrets/"
 write_missing_keys
-ok "each in place — a missing one written anew, none printed"
+ok "each in place — a missing or empty one written anew, none printed"
 
 section "build"
 

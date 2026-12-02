@@ -158,9 +158,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/gate/verify.sh --ops
 
-  # Both images, built side by side in one bake through Docker's own action, which carries the
-  # backend's Actions layer cache. Each is written to a file and loaded, so a push hands the publish job exactly the
-  # bytes checked here.
+  # Both images, built side by side in one bake through Docker's own action, each written to a file
+  # and loaded, so a push hands the publish job exactly the bytes checked here.
   images:
     runs-on: ubuntu-latest
     timeout-minutes: 16
@@ -183,10 +182,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The docker driver cannot export a build cache; the container driver this creates can. Its
-      # BuildKit daemon writes both tarballs before `bind` hashes them, so it is pinned by tag and
-      # digest like every image the stack runs; no Dependabot ecosystem reads this string, so a bump is
-      # by hand.
+      # The docker driver writes no tarball; the container driver this creates does. Its BuildKit
+      # daemon writes both tarballs before `bind` hashes them, so it is pinned by tag and digest like
+      # every image the stack runs; no Dependabot ecosystem reads this string, so a bump is by hand.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=moby/buildkit:v0.34.2@sha256:c5f8862f52499773af85bc07695b2379ef08e8002352b0df2c4864c91d78dabe
@@ -205,13 +203,6 @@ jobs:
         env:
           APP_VERSION: ${{ steps.meta.outputs.version }}
           TARBALL_DIR: ${{ runner.temp }}
-          # The backend's layer cache, the frontend having none. A push reads no cache, so no planted
-          # cache entry reaches an image a push publishes, and a push alone writes one, into main's
-          # scope. A pull request restores its own merge ref's
-          # caches, its base branch's and the default branch's, so what it wrote would serve its own
-          # later runs alone, each paying the export.
-          READ_CACHE: ${{ github.event_name != 'push' }}
-          WRITE_CACHE: ${{ github.event_name == 'push' }}
         with:
           # The checkout as the build context, where the action's default is a Git context BuildKit
           # fetches for itself.
@@ -315,9 +306,8 @@ jobs:
       # container's address to fail a later journey.
       - name: Keep Docker's interfaces from changing an address under the browser
         run: sudo sysctl --write net.ipv6.conf.default.addr_gen_mode=1
-      # The stack as `local.sh --e2e` raises it, its keys and its mail sink included, from the images
-      # loaded above. The database starts alone and without a wait, so its pull and its wait for health
-      # overlap the install below; the backend waits on that health, so it starts after the install.
+      # The stack as `local.sh --e2e` raises it: this step pulls the database and starts it without a
+      # wait, so only its wait for health overlaps the install below, after which the backend starts.
       - name: Start the database
         run: ./scripts/ops/e2e_stack.sh start
       # The image holds no Playwright package, so the journeys run from this install.
