@@ -43,9 +43,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 it. `deploy.sh` runs on Linux alone, from the checkout of this repository on the server.
 
 **Before a run, every file [`spec.md`](spec.md) §1.2's table names exists**, written as
-[section 16](#16-the-secret-files) says. A service missing one does not start. The run compares each
-file's owner, group and mode with the table once the build is live, and warns, naming the command
-that sets it, where one differs.
+[section 16](#16-the-secret-files) says. A service missing one does not start.
 
 **Before the first run on a server, two more things:**
 
@@ -91,8 +89,7 @@ pull is what brings the compose file and `nginx/` up to date. A run does this, i
    any request it is still answering as it stops, up to the `stop_grace_period` `docker-compose.yml`
    gives it.
 7. **It warns of every sign-in index the frontend could not build**, each line's code answered in
-   [section 14](#14-the-auth-databases-indexes), and of each secret file that differs from the table
-   or that no row of it names.
+   [section 14](#14-the-auth-databases-indexes).
 8. **It pins the tag as `TAG=` in the `.env` beside the compose file**, and names the build now live
    and the build before it.
 
@@ -882,9 +879,8 @@ that reads it:
 2. Set its alerts to the owner's personal address alone, as every monitor's are
    ([`spec.md`](spec.md) §1.9).
 3. Copy its address, which begins `https://`.
-4. On the server, in the checkout, run
-   `sudo install -o 1001 -g 1001 -m 400 /dev/stdin secrets/betterstack_heartbeat_url`, paste the
-   address, then press Ctrl-D.
+4. On the server, in the checkout, write it into `secrets/betterstack_heartbeat_url` by
+   [section 16](#16-the-secret-files)'s line for a frontend file.
 5. Where the stack runs already, recreate the frontend ([section 16](#16-the-secret-files)).
 
 **When it alerts, read the frontend's pass lines, then the backend's at the same time.** Each pass
@@ -1361,9 +1357,9 @@ read 2026-10-04). **Production holds the widget's own pair**, the site key in `d
 and the secret in `secrets/turnstile_secret_key`, both from the Cloudflare dashboard's Turnstile
 widget, and refuses to boot on either published test key.
 
-**On the server, `secrets/` itself stays listable by every user**, as `mkdir` leaves it
-(`sudo chmod o+rx secrets` where it is not): the deploy reads each file's owner and mode, and lists
-the folder, without `sudo`, and each file's own mode guards its value.
+**On the server, `secrets/` needs no reader but its owner**: Docker mounts each file as root, and
+every write below runs under `sudo`. `sudo chmod o-rx secrets` closes it to other users, and each
+file's own mode guards its value either way.
 
 **On the server, each file is owned by the user that reads it** ([`spec.md`](spec.md) §1.2): a new
 value is written without ever existing under another owner or mode, and without passing through the
