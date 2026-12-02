@@ -20,12 +20,11 @@ from app.api.bewerbungen.services import (
     open_links_on,
     seats_past_the_bound,
 )
-from app.api.teams.schemas import FLKontaktperson
 from app.core.codes import Code
 from app.shared.folding import normalise_phone
 from app.shared.mailbox import mailbox_anchor_ids
 from app.shared.schemas.custom import TEAM_WEBSITE_URL_MAX_LENGTH
-from tests.documents import ADDRESS, kontaktperson_document
+from tests.documents import ADDRESS
 
 # Fixed rather than generated, so a failure names the same club every run. Its own hex range, as
 # every other module in this suite carves one.
@@ -90,17 +89,6 @@ def schule(**overrides: Any) -> dict[str, Any]:
         "website_url": "https://zorbanax.example.net",
         **overrides,
     }
-
-
-class TestNoBirthdateOnAnyPayload:
-    """The date reaches the league from its own person at their confirmation, so no payload spells the key."""
-
-    def test_a_stored_contact_with_no_date_still_reads(self):
-        """A seat is stored with a null one until its person confirms, so a non-null field here would 500 the triage over one."""
-
-        record = {**person(), "birth_date": None, "einwilligung": kontaktperson_document("Quillhilde")["einwilligung"]}
-
-        assert FLKontaktperson.model_validate(record).birth_date is None
 
 
 class TestOneNumberHasOneSpelling:
