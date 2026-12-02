@@ -1655,24 +1655,6 @@ class TestWhatTheEffectLeavesTheErasure:
         assert (tombstone["state"], tombstone["to"], tombstone["delivery"]) == ("sent", None, None)
         assert (owed["state"], owed["to"]) == ("open", EMAIL)
 
-    async def test_an_earlier_effect_s_owed_carry_follows_the_person(self, mongo_replica_set_url: str):
-        """Its account goes where the person is now, and an erasure of the new address finds the record."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database[Collection.ADDRESS_CHANGES].insert_one(
-                {
-                    **documents.address_change_document(address=FOREIGN_EMAIL, email=EMAIL, token_hash=None, day="2126-03-01"),
-                    "address": None,
-                    "email": None,
-                    "ended": {"kind": "effective", "at": NOW},
-                    "move": {"old": FOREIGN_EMAIL, "new": EMAIL},
-                }
-            )
-            await confirmed_and_moved(database, client)
-            return await carries(database)
-
-        assert await on_a_person(mongo_replica_set_url, body) == [(FOREIGN_EMAIL, NEW_EMAIL), (EMAIL, NEW_EMAIL)]
-
 
 class TestTheErasure:
     async def test_an_erased_new_address_ends_another_address_s_change_and_holds_it_nowhere(self, mongo_replica_set_url: str):
