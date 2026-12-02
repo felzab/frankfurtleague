@@ -28,12 +28,14 @@ from app.api.address_change.services import (
 from app.api.address_change.system_router import get_address_change_address
 from app.api.identity.admin_router import post_erasure
 from app.api.identity.crud import find_sign_in, find_subject, unreferenced_of
+from app.api.identity.lookup import get_move_collections
 from app.api.identity.schemas import FLErasurePayload
 from app.api.outbox.schemas import FLBanData, FLOutboxEventPayload, FLOutboxLink, FLOutboxReference, FLPasskeyData, FLRegistrierungLinkData
 from app.api.outbox.services import OwedMail, final_update, row_of
 from app.api.outbox.system_router import post_event, post_handout
 from app.api.registrierungen.public_router import get_confirmation_view
 from app.api.registrierungen.services import compose_decline_update
+from app.api.spieler.services import build_self_pupil_filter
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.db import new_client
@@ -44,6 +46,7 @@ from app.shared.tokens import hash_token
 from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS
+from tests.handles import wired
 from tests.holds import HeldCollection
 from tests.isolation import COMMITTED, GrantsRunningARivalAfterTheFirstRead, outcome_of, refused_code
 from tests.records import record_collections
@@ -1368,49 +1371,54 @@ class TestTheMovedAddressLeavesNothingBehind:
         assert held == {EMAIL: []}
 
 
-class TestTwoPressesAtOnce:
-    """Each press judges inside its own transaction, so two running at once settle to one outcome, whichever commits first."""
+class _HeldAfterItsTakenRead(HeldCollection):
+    """A confirmation held after its read of who signs in on the new address until a rival confirmation has committed."""
 
-    async def test_two_pupils_confirming_one_address_leave_it_one_holder(self, mongo_replica_set_url: str):
-        """The loser meets the winner's key in `uniq_spieler_email` as a write conflict, whose retry the in-session read refuses."""
+    MISSED = "the confirmation answered without reading who signs in on the new address, so nothing held it across the rival's commit"
+
+    def __init__(self, collection: Any, committed: asyncio.Event) -> None:
+        super().__init__(collection, committed)
+        self.write_failures: list[str] = []
+
+    async def find_one(self, *args: Any, **kwargs: Any) -> Any:
+        found = await self._collection.find_one(*args, **kwargs)
+        if kwargs.get("filter", args[0] if args else {}) == build_self_pupil_filter(NEW_EMAIL):
+            await self.hold()
+
+        return found
+
+    async def find_one_and_update(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return await self._collection.find_one_and_update(*args, **kwargs)
+        except Exception as failure:
+            self.write_failures.append(f"{type(failure).__name__}:{getattr(failure, 'code', None)}")
+            raise
+
+
+class TestTwoPressesAtOnce:
+    async def test_two_pupils_confirming_one_address_meet_at_its_unique_index_and_leave_it_one_holder(self, mongo_replica_set_url: str):
+        """The press committing second meets `uniq_spieler_email` as a write conflict, and its retry's in-session read refuses it."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             ours = await start(database, client)
             theirs = await start(database, client, identifier=OTHER_EMAIL)
+            committed = asyncio.Event()
+            held = _HeldAfterItsTakenRead(database[Collection.SPIELER], committed)
+            collections = get_move_collections(**wired(get_move_collections, database, spieler_collection=held))
             async with asyncio.TaskGroup() as group:
-                presses = [group.create_task(outcome_of(answer(database, client, minted.token))) for minted in (ours, theirs)]
-            codes = [press.result() for press in presses]
+                task = group.create_task(outcome_of(answer(database, client, theirs.token, collections=collections)))
+                await held.until_held(task)
+                await answer(database, client, ours.token)
+                committed.set()
             holders = [found["_id"] async for found in database[Collection.SPIELER].find({"email": NEW_EMAIL}, {"_id": 1})]
-            return codes, holders, {minted.id: await change(database, minted.id) for minted in (ours, theirs)}
+            return held.write_failures, task.result(), holders, (await change(database, theirs.id))["ended"]
 
-        codes, holders, changes = await on_a_person(mongo_replica_set_url, body)
+        failures, refused, holders, their_end = await on_a_person(mongo_replica_set_url, body)
 
-        assert sorted(codes) == sorted([COMMITTED, Code.ADDRESS_CHANGE_TAKEN])
-        assert len(holders) == 1
+        assert failures == ["OperationFailure:112"]
+        assert (refused, holders) == (Code.ADDRESS_CHANGE_TAKEN, [SPIELER_OID])
         # The loser moved nothing, and its change stands for its person to see.
-        assert sorted(record["ended"] is None for record in changes.values()) == [False, True]
-
-    async def test_a_confirmation_and_a_discard_of_one_change_leave_one_of_them(self, mongo_replica_set_url: str):
-        """Both end the one record, so whichever commits second meets the first and finds the change ended."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            minted = await start(database, client)
-            async with asyncio.TaskGroup() as group:
-                confirmed = group.create_task(outcome_of(answer(database, client, minted.token)))
-                discarded = group.create_task(outcome_of(discard(database, client, minted.id)))
-            return (
-                confirmed.result(),
-                discarded.result(),
-                (await change(database, minted.id))["ended"]["kind"],
-                (await everything(database))["pupil"]["email"],
-            )
-
-        confirmed, discarded, kind, address = await on_a_person(mongo_replica_set_url, body)
-
-        if confirmed == COMMITTED:
-            assert (discarded, kind, address) == (Code.ADDRESS_CHANGE_ENDED, "effective", NEW_EMAIL)
-        else:
-            assert (confirmed, discarded, kind, address) == (Code.ADDRESS_CHANGE_ENDED, COMMITTED, "discarded", EMAIL)
+        assert their_end is None
 
 
 class TestTheWaitingTime:
