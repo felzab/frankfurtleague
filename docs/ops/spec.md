@@ -82,12 +82,13 @@ production runs:
   which `pnpm/setup` installs for every CI job and `fl_frontend/pnpm-lock.yaml` records;
 - the backend base's Python lies inside the series `fl_backend/.python-version` pins, which every CI
   job's interpreter comes from;
-- the backend image's uv is the release `.github/actions/backend-toolchain/action.yml` installs.
+- the backend image's uv is the release CI installs, which
+  `.github/actions/backend-toolchain/action.yml` reads off that image's `FROM` line.
 
-Dependabot's `docker` ecosystem moves a tag alone, so its pull request for a new Node, Python series
-or uv is refused by `scripts/tests/test_image_pins.py` until the pin moves on the same branch. **For
-uv that refusal is the only wait a new release meets**: `ghcr.io` publishes no date, so the
-ecosystem's cooldown holds nothing back.
+Dependabot's `docker` ecosystem moves a tag alone, so its pull request for a new Node or Python
+series is refused by `scripts/tests/test_image_pins.py` until the pin moves on the same branch.
+**Its pull request for a new uv is the whole change, and meets no wait**: CI reads the one line it
+moves, and `ghcr.io` publishes no date, so the ecosystem's cooldown holds nothing back.
 
 **`orval` is pinned exactly** (`fl_frontend/package.json`): a generator release can change the
 generated client, so a bump is its own change, regenerated in the same pull request.
