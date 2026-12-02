@@ -116,7 +116,8 @@ ok "every image is on this host"
 pin() {
   local hold=""
   if [[ -f .env ]]; then hold="$(sed -n '/^RESTORE_HOLD=/p' .env)" || return 1; fi
-  { printf 'TAG=%s\n' "$1"; if [[ -n "$hold" ]]; then printf '%s\n' "$hold"; fi; } > .env
+  # Renamed over .env whole, so a write that fails, on a full disk say, leaves the last pin and its hold.
+  { printf 'TAG=%s\n' "$1"; if [[ -n "$hold" ]]; then printf '%s\n' "$hold"; fi; } > .env.next && mv -f .env.next .env
 }
 
 # Every service the compose file defines that is not running and healthy, into FAILING, a health of
