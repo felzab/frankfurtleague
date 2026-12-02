@@ -94,8 +94,7 @@ pull is what brings the compose file and `nginx/` up to date. A run does this, i
    [section 14](#14-the-auth-databases-indexes), and of each secret file that differs from the table
    or that no row of it names.
 8. **It pins the tag as `TAG=` in the `.env` beside the compose file**, and names the build now live
-   and the build before it. The pin is written to `.env.next` before the start, so a full disk or a
-   permission ends the run with the stack unchanged, and only its rename into `.env` is left here.
+   and the build before it.
 
 **A healthy verdict is container health, never a page.** The frontend answers a static file, the
 backend its liveness probe, the connector holds a tunnel connection, and nginx answers itself. A
@@ -110,30 +109,29 @@ never one to nginx. `docker compose logs cloudflared` names the origin it dialle
 
 **The pin is the stack's own memory.** Compose reads `.env` for every command, so
 `docker compose ps`, `logs` and `exec` typed in the checkout reach the build that runs. A later run
-that fails names the command that deploys the build it pins. A pinned value that is not a `sha-` tag
-is warned about and counts as no pin.
+that fails names the command that deploys the build it pins.
 
-| Ending                             | Exit      | What stands afterwards                                                                                                 |
-| ---------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                   |
-| Live, the pin unrenamed            | 1         | The new build, under this checkout's nginx configuration; `.env` pinning the previous build until the hand step is run |
-| Failed                             | 1         | The stack as Compose left it; `.env` pinning the previous build, which the last line names                             |
-| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                          |
-| Refused                            | 2         | The stack unchanged                                                                                                    |
-| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                   |
-| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                   |
+| Ending                             | Exit      | What stands afterwards                                                                                                       |
+| ---------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                         |
+| Live, the pin unwritten            | 1         | The new build, under this checkout's nginx configuration; `.env` as the failed write left it until the tag is deployed again |
+| Failed                             | 1         | The stack as Compose left it; `.env` pinning the previous build, which the last line names                                   |
+| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                |
+| Refused                            | 2         | The stack unchanged                                                                                                          |
+| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                         |
+| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                         |
 
 **Once the start has begun, every failure leaves the stack as it stands**: the start itself, the
 read of every service's state, `nginx -t` and nginx's restart, each named on the run's last line.
 That line names the command that deploys the build pinned before, which
-[When a run fails](#when-a-run-fails) says when to run. **A pin that could not be renamed into
+[When a run fails](#when-a-run-fails) says when to run. **A pin that could not be written into
 `.env` after the restart** leaves the new build live and whole, under the configuration nginx has
-just loaded. The run's last line says so and names the hand step, `mv -f .env.next .env`, without
-which a later failing run would name the build before. **A refusal is a wrong argument, a machine
-that is not Linux, Docker or its Compose plugin not answering, or the journal's settings differing
-from [section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git
-cannot read, a failed pull, or a pin that could not be written, the run's last lines saying the
-stack has not changed.
+just loaded. The run's last line says so and names the run that pins it once the cause is fixed,
+`./scripts/ops/deploy.sh <tag>`, without which a later failing run would name the build before. **A
+refusal is a wrong argument, a machine that is not Linux, Docker or its Compose plugin not
+answering, or the journal's settings differing from [section 7](#7-the-journals-age-limit)'s.** **A
+crash comes before the start**: a `HEAD` git cannot read or a failed pull, the run's last lines
+saying the stack has not changed.
 
 **Where `nginx -t` refused the configuration**, the checkout still holds the refused files, which
 any later start of nginx, a reboot included, loads and fails on: pull a commit whose configuration
