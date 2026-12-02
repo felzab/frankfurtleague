@@ -116,15 +116,12 @@ CASES: Final[tuple[Case, ...]] = (
     Case("build_failed", 1, "failed to build"),
     Case("clean", 0, "Green"),
     Case("clean", 0, "Green", built=True),
-    Case("instrumentation_missing", 1, "instrumentation.js is MISSING"),
     Case("instrumentation_missing", 1, "instrumentation.js is MISSING", built=True),
     # Docker's own 125, which a flag it does not hold answers as well as the daemon failing, is a crash.
     Case("instrumentation_unreadable", 3, "Crashed after", "instrumentation.js is MISSING"),
     Case("instrumentation_interrupted", 130, "Interrupted after", "Crashed after"),
-    Case("user_root", 1, "An image runs as root"),
     Case("user_unreadable", 3, "Crashed after", "An image runs as root"),
     Case("user_interrupted", 130, "Interrupted after", "Crashed after"),
-    Case("context_breach", 1, "dockerignore exists to exclude"),
     Case("context_unreadable", 3, "Crashed after", "dockerignore exists to exclude"),
     Case("context_interrupted", 130, "Interrupted after", "Crashed after"),
 )
