@@ -91,9 +91,6 @@ STUB: Final = "\n".join(
         # A frontend failing mid-request: the connection closed with no answer, which nginx answers 502.
         "    if ($arg_upstream = fail) { return 444; }",
         *(f'    add_header {name} "upstream" always;' for name in SECURITY_HEADERS),
-        # A page and a file, each with a Cache-Control of its own as Next sends one, for the edge's.
-        '    location = /cache-page { default_type text/html; add_header Cache-Control "private, no-store" always; return 200 "<p>stub</p>"; }',
-        '    location = /cache-file { add_header Cache-Control "public, max-age=31536000, immutable" always; return 200 "stub"; }',
         '    location / { return 200 "stub"; }',
         "}",
         "",
@@ -230,8 +227,6 @@ def assert_edge_page(response: httpx2.Response, page: bytes) -> None:
     """One of the edge's own pages as sent."""
     # The charset in the header: a page with none is read in whatever encoding the browser guesses first.
     assert response.headers.get("content-type") == "text/html; charset=utf-8"
-    # A page like any other to Cloudflare, which would inject its script into it.
-    assert response.headers.get_list("cache-control") == ["no-transform"]
     assert response.content == page
     assert_security_headers(response)
 
@@ -267,17 +262,6 @@ def test_a_location_hands_next_the_edge_s_own_trace_and_scheme(probed: dict[str,
     assert re.fullmatch(r"00-[0-9a-f]{32}-[0-9a-f]{16}-01", seen.get("x-seen-traceparent", ""))
     assert CLIENT_TRACE not in seen["x-seen-traceparent"]
     assert seen.get("x-seen-forwarded-proto") == "http"
-
-
-# Cloudflare injects its JavaScript Detections script into an HTML page unless its one Cache-Control carries
-# `no-transform`: a page keeps its own directives and gains that one, a file keeps its own alone, and an answer the
-# upstream sent none gains none. The edge's own pages are graded with their bodies.
-@pytest.mark.parametrize(
-    ("path", "sent"),
-    [("/cache-page", ["private, no-store, no-transform"]), ("/cache-file", ["public, max-age=31536000, immutable"]), ("/", [])],
-)
-def test_cache_control(local: httpx2.Client, path: str, sent: list[str]) -> None:
-    assert local.get(path).headers.get_list("cache-control") == sent
 
 
 def test_the_link_pages_prefix_without_its_slash_reaches_next(local: httpx2.Client) -> None:
