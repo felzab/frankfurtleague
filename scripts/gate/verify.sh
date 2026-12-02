@@ -639,7 +639,7 @@ build_images() {
 }
 
 # What a successful build does not prove, asked of each image. In CI the workflow builds both in one
-# bake through `docker/bake-action`, which carries the layer cache, and hands them over by `VERIFY_TAG`.
+# bake through `docker/bake-action` and hands them over by `VERIFY_TAG`.
 scope_images() {
   section images
   if [[ -z "${VERIFY_IMAGES_BUILT:-}" ]]; then
