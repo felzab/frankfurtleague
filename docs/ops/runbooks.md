@@ -1340,12 +1340,9 @@ production's. **A development machine holds no production login outside a sittin
 ([section 23](#23-a-sitting-against-the-cluster)): the local stack hands its services an inline
 config naming its own database, so the machine holds no database URI file.
 
-On a development machine, in Git Bash at the checkout root, this writes every file the local stack
-reads, each readable by its writer alone, and prints nothing:
-
-```bash
-(umask 077 && mkdir -p secrets && for name in internal_api_key_base internal_api_key_system internal_api_key_admin auth_secret; do openssl rand -hex 32 | tr -d '\r\n' > "secrets/$name"; done)
-```
+**On a development machine, `./scripts/ops/local.sh` writes each file the local stack reads where it
+is missing**, from `openssl rand -hex 32`, and prints none. A file already there is kept, so the
+machine keeps its `auth_secret` and with it its sign-ins.
 
 `openssl rand -hex 32` is the 64 characters every key's floor or length demands. Neither of the
 provider's keys is written: nothing outside production sends mail, and the provider sends its
