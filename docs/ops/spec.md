@@ -809,14 +809,13 @@ deliberately off.
   (<https://developers.cloudflare.com/api/resources/bot_management/methods/update/>) does not say
   that a field the body omits keeps its value. Leave out `stale_zone_configuration` and
   `using_latest_model`, which that page marks read-only.
-- **Automatic HTTPS Rewrites is on.** It rewrites `http://` addresses to `https://` in each page's
-  answer
-  (<https://developers.cloudflare.com/ssl/edge-certificates/additional-options/automatic-https-rewrites/>),
-  so Cloudflare decompresses each HTML answer and sends it in the visitor's encoding, and passes
-  every other answer through in Next's gzip ([`overview.md`](overview.md#the-cloudflare-proxy)).
-  Observed 2026-12-02: `/` and `/impressum` answered `Content-Encoding: zstd` with
+- **Automatic HTTPS Rewrites is on**, as the owner confirmed on 2026-12-02. It rewrites `http://`
+  addresses to `https://` in each page's answer
+  (<https://developers.cloudflare.com/ssl/edge-certificates/additional-options/automatic-https-rewrites/>).
+  Read live on 2026-12-02 at 21:50 CET: `/` and `/impressum` answered `Content-Encoding: zstd` with
   `cf-cache-status: DYNAMIC`, a `/_next/static` chunk gzip with `HIT`, and no page carried a script
-  Cloudflare injects.
+  Cloudflare injects. What the edge does to each answer's encoding is
+  [`overview.md`](overview.md#the-cloudflare-proxy)'s.
 - **Cloudflare answers every plain-HTTP request itself** with a `301` to `https://` on the same host
   (observed 2026-10-20 as `Server: cloudflare` on that answer for both hostnames). Which setting
   answers is inferred rather than read: Always Use HTTPS fits, and a redirect rule would answer the
