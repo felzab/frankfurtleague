@@ -2,7 +2,6 @@ import asyncio
 import io
 from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager, redirect_stdout
-from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -67,15 +66,6 @@ _UNFINISHED = (
     " with."
 )
 
-# Set while a case runs: the loop time it is cut at.
-_CASE: ContextVar[float | None] = ContextVar("_CASE", default=None)
-
-
-def case_deadline() -> float | None:
-    """The loop time the running case is cut at, or `None` outside a case."""
-
-    return _CASE.get()
-
 
 async def bounded[T](work: Awaitable[T], *, what: str = "this", bound_s: float = CASE_BOUND_S) -> T:
     """`work` under `bound_s`, failing as cut past it; a `TimeoutError` the work raises itself passes as it was.
@@ -93,16 +83,6 @@ async def bounded[T](work: Awaitable[T], *, what: str = "this", bound_s: float =
         if bound.expired():
             raise TimeoutError(_UNFINISHED.format(what=what, bound=bound_s)) from raised
         raise
-
-
-async def bounded_case[T](case: Coroutine[Any, Any, T]) -> T:
-    """A case's body under the case's bound, as the collection hook runs every async one."""
-
-    token = _CASE.set(asyncio.get_running_loop().time() + CASE_BOUND_S)
-    try:
-        return await bounded(case, what="this case")
-    finally:
-        _CASE.reset(token)
 
 
 async def close_the_shared_clients() -> None:
