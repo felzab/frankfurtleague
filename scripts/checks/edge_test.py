@@ -58,11 +58,9 @@ def probe_path(spelled: str) -> str:
     raise NginxSyntax(f"site.conf: `location {spelled}` answers no path this test can derive")
 
 
-# One request into every location site.conf declares, read off the file so a location added there is probed without
-# this test learning it. A named location is reached through `error_page` alone, and the zones' cases ask it.
+# Read off site.conf, so a location added there is probed unlisted, and a named one left to the zones' cases, which reach it by `error_page`.
 PROBED: Final = tuple(probe_path(" ".join(one.args)) for one in SITE if one.name == "location" and not one.args[0].startswith("@"))
-# Each a prefix location's path without its slash, which the edge answers 404 itself: nginx would redirect it to the
-# slashed path, which Next redirects back. Written here rather than read off the configuration, which they judge.
+# Paths the edge answers 404 itself, written here rather than read off the configuration they judge.
 EDGE_NOT_FOUND: Final = ("/api/auth", "/_next/static")
 # The trace a visitor may not choose: nginx forwards every request header no `proxy_set_header` names, so a location
 # dropping the inherited set hands it to Next as it arrived.
@@ -71,8 +69,7 @@ CLIENT_TRACE: Final = "0af7651916cd43dd8448eb211c80319c"
 # A mailed link's token, distinctive enough that a substring test over a whole log is the assertion.
 TOK: Final = "Rk9VUlRJTUVTQlJPS0VO"
 LINK_PAGES: Final = ("/confirm/kontakt", "/registrierung", "/erasure")
-# Next's server-action client asks for this alone, and a browser's page load names `text/html` first. Every
-# other request asks with httpx's own `*/*`, as an in-page navigation's and a prefetch's fetch does.
+# Next's action client asks for `text/x-component` alone, a page load for `text/html` first, and httpx's `*/*` stands for any other fetch.
 ACTION_ACCEPT: Final = {"Accept": "text/x-component"}
 NAVIGATION_ACCEPT: Final = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
 ACTION: Final = {"Next-Action": "7f3c0ffee7f3c0ffee7f3c0ffee7f3c0ffee7f3c0f", "Content-Type": "text/plain;charset=UTF-8"}
@@ -185,11 +182,7 @@ def prod_edge(nginx_service: dict[str, Any], network: Network, stub: DockerConta
 
 @contextmanager
 def client(container: DockerContainer, host: str) -> Generator[httpx2.Client]:
-    """One client for an edge, every request naming `host` unless it names its own.
-
-    The loopback address, where testcontainers names `localhost`: Windows tries `::1` first, which Docker Desktop
-    leaves unanswered until the client's timeout.
-    """
+    """On 127.0.0.1, where testcontainers names `localhost`: Windows tries `::1` first, which Docker Desktop leaves unanswered."""
     address = f"http://127.0.0.1:{container.get_exposed_port(80)}"
     with httpx2.Client(base_url=address, headers={"Host": host}, timeout=10) as opened:
         yield opened
@@ -209,10 +202,7 @@ def prod(prod_edge: DockerContainer) -> Iterator[httpx2.Client]:
 
 
 def logged(container: DockerContainer, pattern: str, missing: str) -> tuple[str, str]:
-    """The container's stdout and stderr once either holds `pattern`: Docker carries a line after the answer has left.
-
-    A line that never comes leaves the case reading it nothing to judge, so the run ends on `missing`.
-    """
+    """The container's stdout and stderr once either holds `pattern`: Docker carries a line after the answer has left."""
     try:
         LogMessageWaitStrategy(pattern).with_poll_interval(0.1).with_startup_timeout(10).wait_until_ready(container)
     except TimeoutError:
@@ -232,11 +222,7 @@ def mailed_links(local: httpx2.Client, local_edge: DockerContainer) -> None:
 
 
 def assert_security_headers(response: httpx2.Response) -> None:
-    """Each security header sent once, as written.
-
-    None is a location whose own `add_header` dropped the inherited set, two a copy restated beside the include: for the
-    CSP, a second enforcing policy.
-    """
+    """Each security header sent once, as written: none is a location that dropped the inherited set, two a copy restated beside the include."""
     assert {name: response.headers.get_list(name) for name in SECURITY_HEADERS} == {name: [value] for name, value in SECURITY_HEADERS.items()}
 
 
@@ -307,11 +293,7 @@ BURSTS: Final = {
 
 @pytest.fixture(scope="module")
 def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
-    """Every zone flooded past its burst on production's edge, each on a key nothing before it spent, and asked again.
-
-    A spent key admits one request per refill interval, which a lone probe can land on, so each probe is two requests
-    back to back.
-    """
+    """Every zone flooded past its burst on its own key, each probe two requests, since a spent key admits one per refill."""
     sent: dict[str, list[httpx2.Response]] = {}
 
     def send(label: str, times: int, method: str, path: str, headers: dict[str, str] | None = None, **body: Any) -> None:
@@ -333,9 +315,7 @@ def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
     send("refusal", 2, "POST", "/", ACTION | ACTION_ACCEPT, content="[]")
     send("page-load", 1, "GET", "/")
     send("asset-load", 1, "GET", "/_next/static/chunk.js")
-    # The policy reports' zone, which spares the code check: Safari and older browsers post one report per violation,
-    # so reports on the form zone would refuse a typed code. Ahead of the form zone's flood, whose key the code check
-    # would otherwise meet spent.
+    # Ahead of the form zone's flood, whose key the code check would otherwise meet spent.
     send("report-flood", BURSTS["cspreport"] + 11, "POST", "/api/csp-report", REPORTS, content="[]")
     send("report-code", 1, "POST", OTP, JSON, content="{}")
     # The form zone, its two locations on one key: crash reports spend it, and the code check, metered on it rather than
@@ -390,12 +370,9 @@ def test_a_refused_page_load_meets_the_page(limits: dict[str, list[httpx2.Respon
     assert_edge_page(refused(limits, "auth-landing"), REFUSAL_PAGE)
 
 
-# Each cap posted at its figure and a byte past it: the byte past holds a cap raised or dropped, which lets the edge
-# buffer a body the application refuses, and the figure holds one lowered, which refuses a body the application takes.
-# The figures are the application's own, written here rather than read off site.conf, which is what they judge.
+# Each cap at its figure and a byte past it, the figures the application's own, written here rather than read off the site.conf they judge.
 BODY_CAPS: Final = {
-    # Next's `serverActions.bodySizeLimit` at its default, which the frontend's config leaves standing. Every page path
-    # takes a server action, so `/` stands for the server block's cap.
+    # Next's `serverActions.bodySizeLimit` at its default: every page path takes a server action, so `/` stands for the block's cap.
     "/": 1024 * 1024,
     # Room for the largest report the client-error route takes, its fields bounded by the frontend's `CLIENT_ERROR_MAX`.
     "/api/client-error": 32 * 1024,
@@ -446,9 +423,7 @@ def test_production_reaches_the_frontend_by_name_and_says_https(prod: httpx2.Cli
     assert answer.headers.get("x-seen-forwarded-proto") == "https"
 
 
-# A static file a link page asked for, the page's address in its `Referer` under a token of its own: the edge cannot
-# keep that header out of the error line, so this line is written, and is the control that the run read the error log
-# at all. Only the `Referrer-Policy` keeps a browser from sending it.
+# The control: a Referer the edge cannot keep out of the error line, so its line proves the run read the error log at all.
 REFERRED: Final = {"Referer": "http://localhost/confirm/kontakt?token=UkVGRVJSRURMSU5LVE9L"}
 # Every link page loaded, and a server action posted to each link page's block, against a frontend closing the
 # connection unanswered, with a page load outside them; the control last, so its error line is the run's last.
