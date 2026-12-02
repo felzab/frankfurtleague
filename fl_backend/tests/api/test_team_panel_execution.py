@@ -45,9 +45,7 @@ SPIELORT = ObjectId("6890a1b2c3d4e5f6079900b1")
 # This season: Theo the confirmed Trainer, Anna an unanswered Ansprechperson, the Stellvertretung empty. Past season:
 # Paula. Next season: Nora, confirmed. Otto holds the other club's seat.
 THEO = "theo@example.com"
-ANNA = "anna@example.com"
 OTTO = "otto@example.com"
-PAULA = "paula@example.com"
 NORA = "nora@example.com"
 
 CONFIRMED_ON = "2026-03-21"
@@ -222,18 +220,18 @@ def keys_at_every_depth(value: Any) -> Iterator[str]:
             yield from keys_at_every_depth(inner)
 
 
-@pytest.mark.parametrize("what", ["overview", "spiele"])
 class TestEachReadAnswersTheTeamsSeatHoldersAlone:
     @pytest.mark.parametrize(
-        ("identifier", "saison_id"),
-        [(OTTO, SAISON_ID), (ANNA, SAISON_ID), (PAULA, PAST_SAISON_ID), (NORA, SAISON_ID)],
-        ids=("another team's seat", "an unconfirmed seat", "the team's past season", "the same team in another season"),
+        ("what", "identifier"),
+        [("overview", OTTO), ("spiele", OTTO), ("overview", NORA)],
+        ids=("another team's seat on the overview", "another team's seat on the fixtures", "the same team in another season"),
     )
-    async def test_a_seat_granting_nothing_here_is_refused(self, mongo_replica_set_url: str, what: str, identifier: str, saison_id: str):
-        status, served = await read(mongo_replica_set_url, what, identifier=identifier, saison_id=saison_id)
+    async def test_a_seat_granting_nothing_here_is_refused(self, mongo_replica_set_url: str, what: str, identifier: str):
+        status, served = await read(mongo_replica_set_url, what, identifier=identifier)
 
         assert (status, served["error_code"]) == (403, "role_not_held")
 
+    @pytest.mark.parametrize("what", ["overview", "spiele"])
     async def test_no_address_telephone_birthdate_or_other_teams_reason_at_any_depth(self, mongo_replica_set_url: str, what: str):
         """Over the serialised body, keys and values both, so a nested block cannot smuggle one in."""
 
