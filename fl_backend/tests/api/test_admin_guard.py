@@ -7,9 +7,9 @@ import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-from app.api.grants.guard import verify_actor_is_admin
+from app.api.grants.guard import ADMIN_TIER
 from app.core.codes import Code
-from app.core.security import bind_actor, get_person_identifier, verify_access_admin, verify_access_base, verify_access_system
+from app.core.security import PERSON_TIER, bind_actor, verify_access_admin, verify_access_base, verify_access_system
 from tests.core.app_source import api_routes, application
 
 # Module level because pytest resolves parametrisation during collection, before a fixture could run.
@@ -228,37 +228,20 @@ ADMIN_TIER_OPERATIONS = [
 ]
 
 
-@pytest.mark.parametrize(("path", "method"), ADMIN_TIER_OPERATIONS, ids=lambda value: value)
-def test_every_admin_tier_operation_judges_its_actor_after_the_key(path: str, method: str):
-    """Every method, a read among them: a person's session reaches an admin read as it reaches a write.
-
-    After the key, or a caller holding none learns from a 403 which addresses are administrators.
-    """
-    calls = [dependency.call for dependency in ROUTES_BY_OPERATION[(path, method)].dependant.dependencies]
-
-    assert verify_actor_is_admin in calls, f"{method.upper()} {path} judges no actor against the grants"
-    assert calls.index(verify_access_admin) < calls.index(verify_actor_is_admin), f"{method.upper()} {path} judges its actor before its key"
-    assert bind_actor in calls, f"{method.upper()} {path} binds no administrator for its writes to name"
-    assert calls.index(verify_access_admin) < calls.index(bind_actor), f"{method.upper()} {path} asks for its actor before its key"
+TIERED_OPERATIONS = [
+    *(pytest.param(operation, ADMIN_TIER, id=f"{operation[1]} {operation[0]}") for operation in ADMIN_TIER_OPERATIONS),
+    *(pytest.param(operation, PERSON_TIER, id=f"{operation[1]} {operation[0]}") for operation in sorted(PERSON_OPERATIONS)),
+]
 
 
-def test_every_person_operation_binds_a_person_after_the_key():
-    """What earns an operation its exemption from the grants check.
+@pytest.mark.parametrize(("operation", "tier"), TIERED_OPERATIONS)
+def test_every_admin_key_operation_opens_on_its_tier_s_guards(operation: tuple[str, str], tier: tuple[Any, ...]):
+    """The key before any actor, or a keyless caller learns from a 403 who is an administrator; binding a person stands in for the grants."""
+    route = ROUTES_BY_OPERATION.get(operation)
+    assert route is not None, f"{operation} is not mounted -- PERSON_OPERATIONS names a route that moved"
 
-    Not parametrised, so one failure names every unearned exemption at once.
-    """
-    unearned = []
-    for operation in sorted(PERSON_OPERATIONS):
-        route = ROUTES_BY_OPERATION.get(operation)
-        calls = [dependency.call for dependency in route.dependant.dependencies] if route else []
-        if (
-            verify_access_admin not in calls
-            or get_person_identifier not in calls
-            or calls.index(get_person_identifier) < calls.index(verify_access_admin)
-        ):
-            unearned.append(operation)
-
-    assert unearned == [], f"{unearned} is exempt from the grants check without binding a person after the admin key"
+    calls = [dependency.call for dependency in route.dependant.dependencies]
+    assert calls[: len(tier)] == [guard.dependency for guard in tier], f"{operation} does not open on its tier's guards"
 
 
 @pytest.mark.parametrize(("path", "method"), PUBLIC_WRITES, ids=lambda value: value)
