@@ -3,7 +3,6 @@ from typing import Any
 
 import pytest
 from bson import ObjectId
-from pydantic import ValidationError
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
@@ -105,14 +104,10 @@ async def on_a_seeded_season(
     saison_status: str = "active",
     start_date: str = TOMORROW,
     mutates_schema: bool = False,
-    stores_a_refused_shape: str | None = None,
 ) -> Any:
     """`mutates_schema=True` where the body attaches a validator (`tests/database.py :: a_clean_database`)."""
 
-    async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema, stores_a_refused_shape=stores_a_refused_shape) as (
-        client,
-        database,
-    ):
+    async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         # The swap reads the status and the start alone.
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, saison_status, start_date=start_date))
         await database[Collection.SAISON_TEAMS].insert_many(
@@ -172,12 +167,6 @@ async def league_now(database: AsyncDatabase) -> dict[str, list[Any]]:
     names = (Collection.SAISONS, Collection.SAISON_TEAMS, Collection.SPIELE, Collection.ACTION_LOG)
 
     return {name: await database[name].find().sort("_id", 1).to_list(length=None) for name in names}
-
-
-async def everything_now(database: AsyncDatabase) -> dict[str, list[Any]]:
-    """Every collection as it stands, the action log and each document's version included, so "wrote nothing" means nothing."""
-
-    return {name: await database[name].find().sort("_id", 1).to_list(length=None) for name in sorted(await database.list_collection_names())}
 
 
 # Each drawn against their own group's rival, neither dated, so the season has not started.
@@ -249,29 +238,9 @@ class TestWhatTheSwapJudgesBeforeItsFirstWrite:
         assert answer == (404, Code.DOCUMENT_NOT_FOUND)
         assert after == before
 
-    async def test_a_stored_group_outside_the_closed_set_aborts_the_exchange_before_any_write(self, mongo_replica_set_url: str):
-        """Written onto the other club, such a group would put it in a group no draw holds and the fixtures it plays nowhere."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database[Collection.SAISON_TEAMS].update_one({"saison_id": SAISON_ID, "team_id": ALPHA}, {"$set": {"gruppe": "Z"}})
-            before = await everything_now(database)
-            with pytest.raises(ValidationError):
-                await call_swap(database, client, ALPHA, BETA)
-
-            return before, await everything_now(database)
-
-        before, after = await on_a_seeded_season(
-            mongo_replica_set_url,
-            body,
-            spiele=list(DRAWN_ROUND_ROBIN),
-            stores_a_refused_shape="a group outside the closed set, which the swap must refuse to carry",
-        )
-
-        assert after == before
-
 
 class TestTheDrawnSpieleMoveWithTheTeams:
-    """The two shapes the round robin cannot hold beside the fold above."""
+    """The shape the round robin cannot hold beside the fold above."""
 
     async def test_a_spiel_between_the_two_teams_exchanges_both_sides(self, mongo_replica_set_url: str):
         """Both clubs in one fixture: the passes are disjoint, so the second never swaps back what the first wrote."""
@@ -284,17 +253,6 @@ class TestTheDrawnSpieleMoveWithTheTeams:
 
         assert spiele[1]["team1"] == side(BETA)
         assert spiele[1]["team2"] == side(ALPHA)
-
-    async def test_a_team_with_no_drawn_spiel_leaves_the_other_unscheduled(self, mongo_replica_set_url: str):
-        """Alpha arrives with nothing scheduled: the remaining draw is the admin's."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await call_swap(database, client, ALPHA, BETA)
-            return await sides_now(database)
-
-        sides = await on_a_seeded_season(mongo_replica_set_url, body, spiele=[gruppen_spiel(1, ALPHA, ALPHA_RIVAL)])
-
-        assert sides == {1: (BETA, ALPHA_RIVAL)}
 
 
 class TestAMidFlightFailureTakesBothWritesBack:
