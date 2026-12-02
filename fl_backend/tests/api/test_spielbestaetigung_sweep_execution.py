@@ -1207,7 +1207,22 @@ async def as_the_referee(database: AsyncDatabase, client: AsyncMongoClient, answ
 
 
 class TestAnAddressMovedBesideTheNoticeIsTheOneTold:
-    """The notice step writes each referee whose address it read, so an address change crossing it conflicts and it reads again."""
+    """Each step writes every referee whose address it read, so an address change crossing it conflicts and it reads again."""
+
+    async def test_the_einteilung_goes_to_the_address_the_referee_holds_once_the_mint_commits(self, mongo_replica_set_url: str):
+        moved_to = "neue-pfeife@example.com"
+
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            async def move_the_address() -> None:
+                await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"kontakt.email": moved_to}})
+
+            # The mint's read is the first a fresh league's pass makes of the referees.
+            interleaved = ThenTheRivalAfterTheFirstSessionRead(database[Collection.SCHIEDSRICHTER], move_the_address)
+            return await sweep(database, client, schiedsrichter=cast(Any, interleaved))
+
+        answer = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)])
+
+        assert [einteilung.address for einteilung in answer.einteilungen] == [moved_to]
 
     async def test_the_notice_goes_to_the_address_the_referee_holds_once_it_commits(self, mongo_replica_set_url: str):
         moved_to = "neue-pfeife@example.com"
