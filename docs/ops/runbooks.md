@@ -1553,7 +1553,7 @@ repository's settings, the two packages' and his own account's, after any change
 **The alert names its monitor, and [`spec.md`](spec.md) §1.9 says what that monitor's failure
 means.** The heartbeat's alert is [section 9](#9-checking-that-the-hourly-passes-have-run)'s. Docker
 restarts a service whose process exits, never one that only reads unhealthy, so a hung service stays
-hung until it is restarted. For the other three monitors, in the checkout on the server:
+hung until it is restarted. For the other two monitors, in the checkout on the server:
 
 1. **Find the service that is not healthy**:
    `docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'`. Each service reads `running`,
