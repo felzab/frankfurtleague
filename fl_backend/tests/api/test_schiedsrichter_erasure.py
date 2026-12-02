@@ -211,10 +211,10 @@ async def on_a_league(url: str, body: Body) -> Any:
         return await body(database, client)
 
 
-async def erase_the_referee(database: AsyncDatabase, client: AsyncMongoClient, schiedsrichter_id: ObjectId = SCHIEDSRICHTER_OID) -> None:
+async def erase_the_referee(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     """The erasure of the address the referee's history left them holding: the erasure is keyed on a mailbox, never on an id."""
 
-    await erased(database, client, KONTAKT[schiedsrichter_id]["email"], germany_now=NOW)
+    await erased(database, client, KONTAKT[SCHIEDSRICHTER_OID]["email"], germany_now=NOW)
 
 
 # A day after `NOW`, and one before it.
@@ -248,8 +248,9 @@ async def test_one_erasure_takes_the_referee_and_their_name_off_every_match_they
 
     referees, spiele = await on_a_league(mongo_replica_set_url, body)
 
-    # Kills nulling the row in place, and a transaction that never commits.
-    assert SCHIEDSRICHTER_OID not in referees
+    # Kills nulling the row in place, a transaction that never commits, and a nameless row standing in for the erased,
+    # which would be booked, listed and counted as somebody.
+    assert set(referees) == {OTHER_SCHIEDSRICHTER_OID}
     # The control, without which emptying the whole collection would pass; their contact details too, since a write
     # ignoring its filter can leave the name and still empty the rest.
     assert referees[OTHER_SCHIEDSRICHTER_OID]["name"] == REFEREE_NAMES[OTHER_SCHIEDSRICHTER_OID]
@@ -264,22 +265,6 @@ async def test_one_erasure_takes_the_referee_and_their_name_off_every_match_they
     assert spiele[ARCHIVED_SPIEL_OID]["schiedsrichter"] == NAMELESS_BOOKING
     # Kills an erasure ignoring the id in its filter, which would take away a referee nobody asked about.
     assert spiele[OTHER_SPIEL_OID]["schiedsrichter"] == {"schiedsrichter_id": OTHER_SCHIEDSRICHTER_OID, "payment": DEFAULT_PAYMENT}
-
-
-@pytest.mark.db
-async def test_two_erasures_leave_no_referee_row_behind(mongo_replica_set_url: str):
-    """Kills a row standing in for the erased: a nameless row would be booked, listed and counted as somebody."""
-
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-        await erase_the_referee(database, client, SCHIEDSRICHTER_OID)
-        await erase_the_referee(database, client, OTHER_SCHIEDSRICHTER_OID)
-
-        return await stored_referees(database), await stored_spiele(database)
-
-    referees, spiele = await on_a_league(mongo_replica_set_url, body)
-
-    assert referees == {}
-    assert [row["schiedsrichter"] for row in spiele.values()] == [NAMELESS_BOOKING] * 3
 
 
 # Their matches owing a result, each by its day and event, and what the erasure leaves of its booking: one to come
