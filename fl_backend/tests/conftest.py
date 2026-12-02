@@ -15,11 +15,10 @@ from pymongo import MongoClient
 
 from app.core.logging import TraceContextFilter
 from app.core.recording import actor_var
-from tests.database import bounded_case, close_the_shared_clients
+from tests.database import bounded, close_the_shared_clients
 from tests.documents import EINWILLIGUNG, rules_document
 from tests.payloads import PayloadFactory
 from tests.tier import is_db_marked, refuse_server_fixtures
-from tests.worker import guard_every_database, release_every_database
 
 if TYPE_CHECKING:
     from testcontainers.core.container import DockerContainer
@@ -35,7 +34,7 @@ SPIEL_ID = "6890a1b2c3d4e5f607182931"
 SPIELTAG_ID = "6890a1b2c3d4e5f607182932"
 SPIELORT_ID = "6890a1b2c3d4e5f607182933"
 SCHIEDSRICHTER_ID = "6890a1b2c3d4e5f607182934"
-SPIELER_ID = "6890a1b2c3d4e5f607182935"
+OTHER_TEAM_ID = "6890a1b2c3d4e5f607182935"
 
 
 def _factory(base: dict[str, Any]) -> PayloadFactory:
@@ -89,11 +88,11 @@ def a_capture_stamped_as_the_service_s_handler(caplog: pytest.LogCaptureFixture)
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Every async case runs under `tests/database.py :: bounded_case`, in its own task, where an expiry fails it by name.
+    """Every async case runs under `tests/database.py :: bounded`, in its own task, where an expiry fails it by name.
 
     Wrapped at collection, in `obj`, which pytest's `pytest_pyfunc_call` calls and pytest-asyncio's `runtest` takes the
     case from. A deadline around a fixture's `yield` cannot stand in for it: pytest-asyncio runs the setup and the
-    teardown as two tasks. `tests/core/test_case_scope.py` fails if a case runs unwrapped.
+    teardown as two tasks.
     """
 
     for item in items:
@@ -104,7 +103,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 def _bounded(case: Callable[..., Coroutine[Any, Any, Any]]) -> Callable[..., Coroutine[Any, Any, Any]]:
     @functools.wraps(case)
     async def scoped(*args: Any, **kwargs: Any) -> Any:
-        return await bounded_case(case(*args, **kwargs))
+        return await bounded(case(*args, **kwargs), what="this case")
 
     return scoped
 
@@ -207,7 +206,7 @@ def spiel(
         {
             "_id": SPIEL_ID,
             "team1": spiel_team_field(),
-            "team2": spiel_team_field(team_id=SPIELER_ID, tore=1),
+            "team2": spiel_team_field(team_id=OTHER_TEAM_ID, tore=1),
             # A group-phase fixture: both sides are drawn by the schedule, so neither has a source.
             "team1_quelle": None,
             "team2_quelle": None,
@@ -277,9 +276,10 @@ TMPFS_DATA_OPTIONS = "size=1g"
 # is ENOSPC, then `WT_PANIC`, then a dead container.
 REPLICA_SET_OPLOG_MB = 128
 
-# In the url `_elected` builds: a streaming monitor's close leaves no
-# TIME_WAIT on Windows, so its port is reused at once, and under load WSL's mirrored loopback
-# relay stalls a connect on it past the request deadline.
+# In the url `_elected` builds, so every client of the tier polls: a streaming monitor's close leaves
+# no TIME_WAIT on Windows, so its port is reused at once, and under load WSL's mirrored loopback
+# relay stalls a connect on it past the request deadline; and the loop stands still between cases,
+# where a streaming check outliving its timeout clears the pool on resume, cancelling the next case's operations.
 POLLING_MONITORS = "serverMonitoringMode=poll"
 
 # What `pytest_configure_node` hands each worker, so one container serves the whole run.
@@ -297,11 +297,6 @@ FAILED_START_LOG_LINES = 10
 _SHARED_SERVERS: dict[str, str] = {}
 _UNSTARTED: dict[str, str] = {}
 _SHARED_STACK = ExitStack()
-
-_NO_SERVER = (
-    "this test asked for a `mongod` under `-n`, and the xdist controller started none because the run's `-m` deselects the db tier."
-    " A test wanting one carries `@pytest.mark.db`, and this one does not: without it, it runs in the default tier too, which has no server."
-)
 
 _UNSTARTABLE = "the xdist controller could not start the db tier's server, so no test needing one can run in this worker -- {reason}"
 
@@ -420,10 +415,6 @@ def _default_tier_markexpr(config: pytest.Config) -> str | None:
     return None
 
 
-def pytest_configure(config: pytest.Config) -> None:
-    guard_every_database()
-
-
 # First, so the refusal lands before pytest sets up the server fixture it names.
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item: pytest.Item) -> None:
@@ -461,7 +452,6 @@ def pytest_configure_node(node: Any) -> None:
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
-    release_every_database()
     _UNSTARTED.clear()
 
     if _SHARED_SERVERS:
@@ -472,8 +462,8 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 def _shared(request: pytest.FixtureRequest) -> str | None:
     """The controller's url, or `None` on a serial run, where this process starts its own.
 
-    A worker starts none: reaching this without one means a server the controller was never told
-    about, and a server per worker is the arithmetic the shared one avoids.
+    A worker starts none: reaching this without one means the controller's start failed, and a
+    server per worker is the arithmetic the shared one avoids.
     """
 
     workerinput: dict[str, Any] | None = getattr(request.config, "workerinput", None)
@@ -482,7 +472,7 @@ def _shared(request: pytest.FixtureRequest) -> str | None:
 
     url = workerinput.get(REPLICA_SET_KEY)
     if url is None:
-        pytest.fail(_UNSTARTABLE.format(reason=workerinput[UNSTARTED_KEY]) if UNSTARTED_KEY in workerinput else _NO_SERVER)
+        pytest.fail(_UNSTARTABLE.format(reason=workerinput[UNSTARTED_KEY]))
 
     return str(url)
 

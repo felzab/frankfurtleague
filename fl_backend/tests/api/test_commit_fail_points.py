@@ -157,7 +157,7 @@ async def failing_client(
 ) -> AsyncGenerator[AsyncMongoClient]:
     """A client of its own the point reaches by `data`'s `appName`, `listener` hearing its commands, closed after the point is off."""
 
-    client = new_client(url, serverMonitoringMode="poll", appname=data["appName"], event_listeners=[] if listener is None else [listener])
+    client = new_client(url, appname=data["appName"], event_listeners=[] if listener is None else [listener])
     try:
         async with fail_point(server, data, mode=mode):
             yield client

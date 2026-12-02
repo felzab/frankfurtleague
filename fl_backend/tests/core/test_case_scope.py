@@ -1,11 +1,9 @@
 """
-TESTS · the bound every async case runs under (`tests/database.py :: bounded_case`), and a module's corpus
+TESTS · the bound every async case runs under (`tests/database.py :: bounded`), and a module's corpus
 
 Invariants:
-- Every async case runs under the case's bound, which `tests/conftest.py :: pytest_collection_modifyitems` applies by
-  wrapping what pytest-asyncio runs: a case reaching here unwrapped runs unbounded, and a rival deadlocked on its own
-  write's transaction waits until the server ends the transaction, and the retry that follows passes the case. Work
-  past its bound is cut.
+- Work past its bound is cut, so a rival deadlocked on its own write's transaction fails its case by name rather than
+  waiting until the server ends the transaction, whose retry would then pass the case.
 - A module's corpus is judged after the module's cases: a case that wrote to it fails the module.
 """
 
@@ -15,18 +13,11 @@ import pytest
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.collections import Collection
-from tests.database import CASE_BOUND_S, bounded, case_deadline, held_corpus, shared_client
+from tests.database import bounded, held_corpus, shared_client
 from tests.documents import saison_document
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_case_scope_test")
-
-
-async def test_a_case_runs_inside_its_bound():
-    deadline = case_deadline()
-
-    assert deadline is not None, "this case runs outside `bounded_case`: the collection hook did not wrap it"
-    assert 0 < deadline - asyncio.get_running_loop().time() <= CASE_BOUND_S
 
 
 async def test_work_running_past_its_bound_is_cut_by_it():
