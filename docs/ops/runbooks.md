@@ -25,7 +25,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can         |
 | [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own              |
 | [17. Clearing an address's code lock](#17-clearing-an-addresss-code-lock)                                                     | Who meets it, when it lifts, and what clearing it costs          |
-| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and where its hand step is named    |
+| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                  |
 | [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it          |
 | [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                 |
 | [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                  |
@@ -1456,21 +1456,26 @@ alert a security update can fix.** Each runs the whole of CI, and none merges by
 - **A green pull request is merged**, and deployed by
   [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) once its `publish` job on
   `main` has succeeded.
-- **A red one waits on a hand step**, which a comment in `.github/dependabot.yml` names. Push the
-  step to the bot's branch:
+- **A red one waits on a hand step**, pushed to the bot's branch:
   - a new Node: `fl_frontend/package.json :: devEngines` moved to the image's tag, then
     `pnpm install` to rewrite the lockfile, as [`spec.md`](spec.md#11-service-inventory)'s "The
     toolchain an image bakes in is the one the checkout declares" says. Each checkout's next
     `pnpm install` downloads that release;
   - Playwright or orval: the journeys' Playwright image pin, or `pnpm run contract`;
-  - a package a `patchedDependencies` entry keys: the patch, read again and moved by hand;
   - a frontend security update under a day old: nothing but a re-run of its failed job a day on.
+- **Any other red one is an update that breaks a check**: repaired on the bot's branch, or closed
+  with its reason.
 - **A pull request Dependabot cannot update**, its log under Insights, Dependency graph, Dependabot
   naming an error such as "Dependabot can't resolve your JavaScript dependency files", is carried by
   hand: the same releases on a branch of its own. Dependabot closes its pull request once `main`
   holds them
   ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-errors),
-  read 2026-12-02).
+  read 2026-12-02). A package a `patchedDependencies` entry keys is such an update, pnpm refusing it
+  with `ERR_PNPM_UNUSED_PATCH`, so its patch is read again and moved to the new version on that
+  branch.
+- **pnpm's own release moves by hand**, `fl_frontend/package.json :: packageManager` and
+  `fl_frontend/Dockerfile :: PNPM_VERSION` together, on the monthly frontend pull request's branch
+  where a newer one is out: the image's offline install fails where the two differ.
 - **An alert on a package production runs** is fixed by its security update, merged and deployed as
   above, or by hand where Dependabot opens none.
 - **An alert on a development-only package whose fix the package pulling it in does not yet admit**
