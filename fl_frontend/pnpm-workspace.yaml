@@ -23,9 +23,8 @@ verifyDepsBeforeRun: error
 # The scripts quote in the POSIX form, as `--project='!db*'`, which cmd.exe, pnpm's default shell on
 # Windows, passes on quotes and all; `node --run` ignores this setting and runs them there.
 shellEmulator: true
-# A release younger than Dependabot's one-day cooldown is refused. Strict is written out: pnpm is
-# strict only while the age is written, and its built-in day of the same length falls back to a
-# younger release.
+# A release younger than Dependabot's one-day cooldown is refused, written out since pnpm's built-in
+# day installs a younger release where no older one fits.
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
 # Each key names one exact version, since pnpm fails an install on a patch that applies to nothing:
