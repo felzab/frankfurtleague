@@ -9,16 +9,16 @@
 # Exit 0 deployed; 1 failed, the stack left as it stands: once the start has begun, every failure, of
 # the start, of the reads after it and of nginx's test and restart, prints each service's account, and
 # the last line names the way back: from nginx's test on, a commit whose configuration nginx takes,
-# and before it the command that deploys the build pinned before, never to be run after a deploy
-# whose migration has changed the stored data; a pin that could not be written after the restart
-# leaves the new build live, the last line naming the run that pins it; 2 refused, a wrong argument,
-# a machine that is not Linux, Docker or its Compose plugin not answering, or journald's age limit or
-# forwarding set otherwise than docs/ops/runbooks.md section 7, with the stack unchanged; 130
-# interrupted, the stack as far as compose took it; 3 or more a step before the start that crashed, a
-# HEAD git could not name or a failed pull, each leaving the stack unchanged and its sentence saying
-# so. A build is pinned as TAG= in the .env beside the compose file once it is judged healthy, and
-# compose reads that file for every command, so `docker compose ps` and `logs` typed by hand reach the
-# stack, and a later run that fails names the build last pinned.
+# and before that test the command that deploys the build pinned before, never to be run after a
+# deploy whose migration has changed the stored data; a pin that could not be written after the
+# restart leaves the new build live, the last line naming the run that pins it; 2 refused, a wrong
+# argument, a machine that is not Linux, Docker or its Compose plugin not answering, or journald's
+# age limit or forwarding set otherwise than docs/ops/runbooks.md section 7, with the stack
+# unchanged; 130 interrupted, the stack as far as compose took it; 3 or more a step before the start
+# that crashed, a HEAD git could not name or a failed pull, each leaving the stack unchanged and its
+# sentence saying so. A build is pinned as TAG= in the .env beside the compose file once it is judged
+# healthy, and compose reads that file for every command, so `docker compose ps` and `logs` typed by
+# hand reach the stack, and a later run that fails names the build last pinned.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
