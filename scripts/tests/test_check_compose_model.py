@@ -50,7 +50,7 @@ def test_host_networking_fails_although_it_declares_no_port():
 
 
 def test_locally_the_edge_on_every_interface_fails():
-    """The local stack serves a copy of production's data, so its edge is no exception, and its database asks no login."""
+    """A local stack's database asks no login, so its edge binds loopback like every other port."""
     assert len(checker.local(model(nginx={"ports": [port("3000", 80)]}, mongo={"ports": [port("27017", 27017)]}), "l")) == 2
 
 
