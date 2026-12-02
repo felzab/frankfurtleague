@@ -20,7 +20,6 @@ from datetime import datetime
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 
-from app.core.config import BackendConfig
 from app.core.dependencies import get_germany_now
 from app.core.recording import actor_var
 from app.main import create_app
@@ -33,8 +32,7 @@ def app_under_test(database_name: str | None = None) -> FastAPI:
     """The suite's settings built into an app reading `database_name`, or the shared corpus where none is named.
 
     One for each database a process serves, since a build costs more than most requests sent through it, and every
-    module naming that database shares it: `app_client` hands it back as it came. Built on first use rather than at
-    import, which every xdist worker pays at collection.
+    module naming that database shares it: `app_client` hands it back as it came.
     """
 
     config = build_test_config()
@@ -46,7 +44,6 @@ def app_under_test(database_name: str | None = None) -> FastAPI:
 async def app_client(
     url: str,
     *,
-    config: BackendConfig | None = None,
     now: datetime | None = None,
     app: FastAPI | None = None,
 ) -> AsyncGenerator[AsyncClient]:
@@ -55,9 +52,7 @@ async def app_client(
     So a server that never answers is bounded by that deadline, or by a shorter `pymongo.timeout` the caller holds around the request.
     """
 
-    if app is not None and config is not None:
-        raise ValueError("an app handed in was built with its own config, so a second one here would be ignored")
-    served = app or create_app(config or build_test_config())
+    served = app or app_under_test()
     # A client still bound is a case still serving, or one that never unbound: either would hand this
     # case another's client, closed or on another loop.
     if hasattr(served.state, "db_client"):
