@@ -3,11 +3,10 @@
 **Scope:** `fl_backend/`
 
 A FastAPI application over MongoDB. **No browser reaches a route here that reads or writes
-application data**: the edge forwards two paths to this service, the liveness and the readiness
-probe, which take no key; the readiness probe alone pings the database. Every other caller is the
-Next.js container over the Docker network, which is why authentication is shared API keys plus
-headers naming the person acting, rather than user sessions, and why this service sets no cache
-headers of its own.
+application data**: the edge forwards one path to this service, the readiness probe, which takes no
+key and pings the database. Every other caller is the Next.js container over the Docker network,
+which is why authentication is shared API keys plus headers naming the person acting, rather than
+user sessions, and why this service sets no cache headers of its own.
 
 ## How it is organised
 
@@ -107,9 +106,8 @@ The actor travels as three headers on an admin-key call, `X-FL-Actor`, `X-FL-Aut
 every sign-in address is ASCII, as RFC 9110 §5.5 asks of a header value; an empty one or one past
 ASCII is refused as naming nobody. The admin key and the private network are what make them
 believed. **`system/router.py` holds the two routes with no guard**: `/system/is_live`, the
-container healthcheck and the public uptime probe, and `/system/is_ready`, which answers 503 where
-the database does not answer a ping, for a monitor outside. A probe that needs a secret fails for
-the wrong reasons.
+container healthcheck, and `/system/is_ready`, which answers 503 where the database does not answer
+a ping, for a monitor outside. A probe that needs a secret fails for the wrong reasons.
 
 ## Data access
 
