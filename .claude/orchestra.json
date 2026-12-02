@@ -61,8 +61,7 @@
           "fl_frontend/src/core/authIndexes.ts",
           "fl_frontend/src/core/action.ts",
           "fl_frontend/src/features/*/queries.ts",
-          "fl_frontend/src/features/*/actions.ts",
-          "fl_frontend/src/features/*/mutations.ts"
+          "fl_frontend/src/features/*/actions.ts"
         ]
       },
       {
@@ -80,7 +79,16 @@
           "fl_frontend/src/core/auth/session.ts",
           "fl_frontend/src/app/layout.tsx",
           "fl_frontend/next.config.ts",
-          "nginx"
+          "nginx",
+          "scripts/gate",
+          "scripts/lib",
+          ".github/workflows",
+          "docker-bake.hcl",
+          "fl_backend/Dockerfile",
+          "fl_frontend/Dockerfile",
+          "fl_frontend/playwright.config.ts",
+          "fl_frontend/vitest.config.mts",
+          "fl_backend/tests/conftest.py"
         ]
       },
       {
