@@ -14,7 +14,7 @@ Each fails silently. The ratified decisions for this surface are in `docs/decisi
   table's docstring and the privacy notice's browser paragraph
   (`fl_frontend/src/core/serverCopy.ts :: legal.privacyNotice.website.browser`) name every way such
   a link reaches a person, and a new way widens both. A new such page is made under `/confirm/`,
-  where nginx's prefix already meters it, and joins the table.
+  where nginx's prefix already keeps its error lines out of the log, and joins the table.
 - Every kit field on a native control a person types into or toggles takes `inert={useFieldWait()}`
   at its root (`fl_frontend/src/kit/FieldParts.tsx :: useFieldWait`) and a row in
   `fl_frontend/src/kit/HeldForm.test.tsx :: FIELDS`; without it, React's next render writes its
