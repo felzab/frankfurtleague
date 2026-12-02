@@ -13,7 +13,7 @@ from app.api.saisons.schedule import (
     qualifier_count,
     schedule_for,
 )
-from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
+from app.api.saisons.schemas import MAX_TEAMS_PER_GROUP, MIN_TEAMS_PER_GROUP, FLSaisonForfeitErgebnis, FLSaisonRules
 from app.api.saisons.services import (
     DRAWN_HOLDING_ITS_SIDES,
     RECORDED_FACT_FIELDS,
@@ -37,8 +37,9 @@ SAISON_ID = "2026"
 Seeding = tuple[tuple[FLGruppenNames, int], ...]
 Score = tuple[tuple[int, ...], tuple[int, ...]]
 
-# `(number_of_gruppen, teams_per_gruppe, qualifiers_per_gruppe)`. Every `BRACKET_SEEDING` row the rules admit is drawn by
-# one of these; one group of sixteen qualifiers is a group past the rules' ceiling, held by its row to the construction alone.
+GROUP_SIZES = range(MIN_TEAMS_PER_GROUP, MAX_TEAMS_PER_GROUP + 1)
+
+# `(number_of_gruppen, teams_per_gruppe, qualifiers_per_gruppe)`. Every `BRACKET_SEEDING` row is drawn by one of these.
 SHAPES: tuple[tuple[int, int, int], ...] = (
     (1, 7, 4),
     (1, 8, 8),
@@ -113,19 +114,19 @@ def signature(plan: Spielplan) -> list[tuple[Any, ...]]:
 class TestTheCircleMethodPairsAGroup:
     """`app/api/saisons/schedule.py` is the independent oracle: it counts the same schedule from a combination rather than by pairing anyone."""
 
-    @pytest.mark.parametrize("teams", range(2, 17))
+    @pytest.mark.parametrize("teams", GROUP_SIZES)
     def test_it_plays_the_rounds_the_schedule_counts(self, teams: int):
         """The round count IS the matchday count, because round k of every group is matchday k."""
 
         assert len(circle_rounds(teams)) == group_spieltage(teams)
 
-    @pytest.mark.parametrize("teams", range(2, 17))
+    @pytest.mark.parametrize("teams", GROUP_SIZES)
     def test_every_round_holds_the_matches_a_matchday_expects(self, teams: int):
         """One group's share of a group matchday's matches; an odd group pairs all but the club on its bye."""
 
         assert [len(pairs) for pairs in circle_rounds(teams)] == [group_spiele_per_spieltag(1, teams)] * group_spieltage(teams)
 
-    @pytest.mark.parametrize("teams", range(2, 17))
+    @pytest.mark.parametrize("teams", GROUP_SIZES)
     def test_every_team_meets_every_other_exactly_once(self, teams: int):
         """A round robin by definition, and what makes the group table a fair one."""
 
@@ -133,7 +134,7 @@ class TestTheCircleMethodPairsAGroup:
 
         assert sorted(played, key=sorted) == sorted((frozenset(pair) for pair in combinations(range(teams), 2)), key=sorted)
 
-    @pytest.mark.parametrize("teams", range(2, 17))
+    @pytest.mark.parametrize("teams", GROUP_SIZES)
     def test_nobody_is_paired_twice_in_one_round(self, teams: int):
         """A club fielded twice on one matchday is a state no Spieltag may hold."""
 
