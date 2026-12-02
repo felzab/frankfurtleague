@@ -115,9 +115,8 @@ committed with the change.
 
 ## Commits
 
-A commit message follows `docs/writing.md`, section "Commit messages". Write it with the Write tool
-into your scratch folder and commit it with `git commit -F <file>`: the shell tool turns a typed
-`\\` into `\`, and cuts off a long command, one of 9 KB among them.
+A commit message follows `docs/writing.md`, section "Commit messages", and is passed by file, since
+the shell cuts off a command of about 9 KB.
 
 ## Traps
 
