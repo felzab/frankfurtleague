@@ -184,12 +184,8 @@ and on a missing one ([`runbooks.md`](runbooks.md) §9). The ping never fails th
 
 **Each must exist before the stack starts.** Docker mounts a missing directory empty, so nginx
 serves none of this site or refuses its includes. A missing secret file fails that service's start,
-which the deploy's wait reports. **Once a deploy's build is live, the deploy compares each secret
-file's owner, group and mode with the table below and warns of every difference, and of each file
-under `secrets/` that no row names** (`scripts/ops/deploy.sh :: warn_secret_modes`), since a file
-readable beyond its holders boots normally and nothing else reports it. It reads the table from this
-file, under the heading `### 1.2`, so the heading keeps its number and a row its form: the file
-names, then "uid and gid N" or "root, group N", then the mode.
+which the deploy's wait reports. **A secret file readable beyond its holders boots normally, and
+nothing reports it**: the table below is the record of each file's owner and mode.
 
 **A refusal at the boot names the failing variables or secret files, or a failure type, and never a
 value**: the backend's `fl_backend/app/core/config.py :: get_config`, which
