@@ -24,6 +24,22 @@ def test_rejects_a_malformed_result(spiel, ergebnis):
         FLSpiel.model_validate(spiel(ergebnis=ergebnis))
 
 
+@pytest.mark.parametrize(
+    ("ergebnis", "sonderereignis", "unplayed"),
+    [
+        pytest.param(None, None, True, id="no-result"),
+        pytest.param(None, "ausgefallen", False, id="called-off-closes-with-none"),
+        pytest.param(None, "annulliert", False, id="struck-out-closes-with-none"),
+        pytest.param(None, "abgebrochen", True, id="abandoned-owes-one-for-its-replay"),
+        pytest.param("1:0", "nichtantreten_team2", False, id="no-show-holds-its-awarded-one"),
+    ],
+)
+def test_a_spiel_is_unplayed_until_it_holds_a_result_or_can_award_none(ergebnis, sonderereignis, unplayed):
+    """Each event is spelled out rather than read off the constant the predicate reads, which would agree with any edit to it."""
+
+    assert is_unplayed(ergebnis=ergebnis, sonderereignis=sonderereignis) is unplayed
+
+
 @pytest.mark.db
 async def test_the_unplayed_filter_selects_what_the_predicate_answers(mongo_replica_set_url: str):
     """Every event, with a result and without: the retirements select with the filter, and the booking rule weighs with the predicate."""
