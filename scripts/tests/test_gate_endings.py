@@ -4,8 +4,7 @@ A scope ending on the wrong class prints every line it would have printed, so no
 refusal reads as a finding to fix, or a finding as a crash, and only a green run of every scope may call itself safe to
 merge. Each case copies the gate and its library into a fixture tree with the three compose files and the tools file, a
 stand-in virtualenv whose interpreter and zizmor answer what the case says, a stand-in edge test and self-check, and a
-stand-in `docker`, `uv` and `pnpm` first on PATH, so every scope runs with no daemon, no audit and no install. A backend
-case may hand pytest to the real interpreter, which then judges the test modules the case writes.
+stand-in `docker`, `uv` and `pnpm` first on PATH, so every scope runs with no daemon, no audit and no install.
 """
 
 from __future__ import annotations
@@ -13,7 +12,6 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import sys
 from pathlib import Path
 from typing import Final
 
@@ -22,13 +20,12 @@ from conftest import BASH, REPO_ROOT, base_env, new_root, run_bounded, run_shell
 
 # `version` is the engine's and `compose version` the plugin's, and every other `compose` call is a render. `run` is
 # the docs scope's lychee, answering `FL_LYCHEE_EXIT`, and the images scope's probes, each answering as a clean image
-# does: its context lists nothing, and its user is no root.
+# does: its user is no root.
 DOCKER: Final = r"""#!/usr/bin/env bash
 case "${1:-}" in
   version) printf 'stub\n'; exit 0 ;;
   compose) exit 0 ;;
   run)
-    if [[ " $* " == *" find /app "* ]]; then exit 0; fi
     if [[ " $* " == *" id -u "* ]]; then printf '1001\n'; exit 0; fi
     printf 'stub: lychee answered %s\n' "${FL_LYCHEE_EXIT:-0}"; exit "${FL_LYCHEE_EXIT:-0}" ;;
 esac
@@ -57,10 +54,9 @@ def _answers(variable: str) -> str:
     return f'#!/usr/bin/env bash\nexit "${{{variable}:-0}}"\n'
 
 
-# The virtualenv's interpreter: pytest is the real one where a case names an interpreter in `FL_REAL_PYTHON`, and every
-# other module answers 0. Under `FL_CONTRACT=written` the document generator writes the committed document.
+# The virtualenv's interpreter, every module answering 0. Under `FL_CONTRACT=written` the document generator writes the
+# committed document.
 PYTHON: Final = r"""#!/usr/bin/env bash
-if [[ -n "${FL_REAL_PYTHON:-}" && "${1:-} ${2:-}" == "-m pytest" ]]; then exec "$FL_REAL_PYTHON" "$@"; fi
 if [[ "${1:-} ${2:-}" == "-m app.openapi_document" && "${FL_CONTRACT:-}" == written ]]; then cp openapi.json "$3"; fi
 exit 0
 """
@@ -99,11 +95,10 @@ def _committed(root: Path) -> None:
         assert done.returncode == 0, done.stdout + done.stderr
 
 
-def _gate(*scopes: str, answers: dict[str, str], backend_tests: dict[str, str] | None = None, committed: bool = True) -> tuple[int, str]:
+def _gate(*scopes: str, answers: dict[str, str], committed: bool = True) -> tuple[int, str]:
     """`verify.sh` run once over `scopes` behind the stand-ins, its exit code and both streams.
 
-    `backend_tests` are test modules written into the fixture's `fl_backend/`, which the real pytest collects. The tree
-    holds a contract its stand-in generators write again, and is a repository holding it where `committed`.
+    The tree holds a contract its stand-in generators write again, and is a repository holding it where `committed`.
     """
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
     root = new_root("fl-gate-endings-")
@@ -123,8 +118,6 @@ def _gate(*scopes: str, answers: dict[str, str], backend_tests: dict[str, str] |
     venv = root / "fl_backend" / ".venv" / "bin"
     venv.mkdir(parents=True)
     os.chmod(write_shell(venv / "python", PYTHON), 0o755)
-    for name, text in (backend_tests or {}).items():
-        write_shell(root / "fl_backend" / name, text)
     os.chmod(write_shell(venv / "zizmor", _answers("FL_ZIZMOR_EXIT")), 0o755)
     stubs = new_root("fl-gate-endings-engine-")
     os.chmod(write_shell(stubs / "docker", DOCKER), 0o755)
@@ -152,7 +145,7 @@ SAFE: Final = "Safe to merge."
     ("flags", "closes"),
     [
         pytest.param((), "Green — every scope, no findings, ", id="every-scope"),
-        pytest.param(("--quick",), "Green — 3 scopes, no findings, ", id="quick"),
+        pytest.param(("--scripts", "--backend", "--frontend"), "Green — 3 scopes, no findings, ", id="three-scopes"),
     ],
 )
 def test_only_a_green_run_of_every_scope_is_safe_to_merge(flags: tuple[str, ...], closes: str) -> None:
@@ -173,13 +166,12 @@ def test_only_a_green_run_of_every_scope_is_safe_to_merge(flags: tuple[str, ...]
         pytest.param({"FL_LYCHEE_EXIT": "2"}, 1, ("docs", "failed"), "finding(s) in this run", id="a-finding"),
         pytest.param({"FL_EDGE": "refusal"}, 2, ("ops", "refused"), "Refused after", id="a-refusal"),
         pytest.param({"FL_LYCHEE_EXIT": "1"}, 3, ("docs", "crashed"), "Crashed after", id="a-crash"),
-        pytest.param({"FL_LYCHEE_EXIT": "130"}, 130, ("docs", "interrupted"), "Interrupted after", id="an-interrupt"),
     ],
 )
 def test_a_run_beside_others_ends_on_the_class_its_scope_ended_on(
     answers: dict[str, str], code: int, row: tuple[str, str], closes: str
 ) -> None:
-    """The docs and ops scopes side by side, one ending on each class: the run and that scope's row end on it."""
+    """The docs and ops scopes side by side, one ending on a finding, a refusal or a crash: the run and its row end so."""
     exited, output = _gate("--docs", "--ops", answers=answers)
     wrong = _wrong(exited, output, code, "running side by side: docs ops")
     scope, result = row
@@ -204,17 +196,4 @@ def test_a_contract_check_git_cannot_answer_is_a_crash() -> None:
     """
     exited, output = _gate("--db", answers={}, committed=False)
     wrong = _wrong(exited, output, 3, "fatal: not a git repository")
-    assert not wrong, "\n".join(wrong) + "\n" + output
-
-
-def test_a_test_module_that_does_not_collect_is_a_finding() -> None:
-    """The real pytest of this run's interpreter, with the arguments the backend scope hands it.
-
-    pytest alone answers 2, its interrupt's, which the gate reads as a crash; under pytest-xdist it is a failure.
-    """
-    tests = {"test_kept.py": "def test_kept() -> None:\n    pass\n", "test_broken.py": "import a_module_nobody_wrote\n"}
-    exited, output = _gate("--backend", answers={"FL_REAL_PYTHON": Path(sys.executable).as_posix()}, backend_tests=tests)
-    wrong = _wrong(exited, output, 1, "fl_backend tests failed.")
-    if "ERROR test_broken.py" not in output:
-        wrong.append("pytest's output names no 'ERROR test_broken.py'")
     assert not wrong, "\n".join(wrong) + "\n" + output

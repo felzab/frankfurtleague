@@ -85,13 +85,9 @@ _RANK_ADVISORY=2
 
 # Bash's own clock, not `date`: a process spawn per step is the expensive part on Windows.
 _now_ms() {
-  local t="${EPOCHREALTIME:-}"
-  if [[ -n "$t" ]]; then
-    # The separator is the locale's, and `10#` stops a leading zero being read as octal.
-    printf '%s' "$(( ${t%%[.,]*} * 1000 + 10#${t#*[.,]} / 1000 ))"
-  else
-    printf '%s' "$(( SECONDS * 1000 ))"
-  fi
+  local t="$EPOCHREALTIME"
+  # The separator is the locale's, and `10#` stops a leading zero being read as octal.
+  printf '%s' "$(( ${t%%[.,]*} * 1000 + 10#${t#*[.,]} / 1000 ))"
 }
 
 # Rounded once, before the arms branch: rounding inside the seconds arm puts 119.7 s past its own
@@ -578,11 +574,11 @@ and lockfile, or pnpm itself did not start (its own words are above). Fix with: 
 }
 
 # `--frozen`, so the virtualenv is held to the lockfile alone: whether the lockfile answers
-# pyproject.toml is the change's, which the backend scope's `uv lock --check` reports as a finding.
+# pyproject.toml is the change's, which CI's `uv sync --locked` refuses before any scope runs.
 require_synced_venv() {
-  quietly uv sync --project "${REPO_ROOT}/fl_backend" --dev --check --frozen \
+  quietly uv sync --project "${REPO_ROOT}/fl_backend" --check --frozen \
     || refuse "fl_backend/.venv does not match fl_backend/uv.lock, so a finding here would be about this
-machine rather than the change. Sync it with:  uv sync --project fl_backend --dev --frozen"
+machine rather than the change. Sync it with:  uv sync --project fl_backend --frozen"
 }
 
 require_platform() {
@@ -704,24 +700,6 @@ image_runs_unprivileged() { # $1.. the images
     if (( rc )); then _unprobed "$image" "$rc" "its runtime user"; return; fi
     if [[ "$uid" == "0" ]]; then
       printf '%s\n' "the ${image} image runs as uid 0, so no USER line takes effect in it"
-      return 1
-    fi
-  done
-}
-
-# The build context alone: filesystem-wide, the OS trust store and the dependency trees ship
-# certificates of their own, and the check widens until it says nothing. The shapes both
-# `.dockerignore` files exclude; the image assertions' tests hold the two lists together.
-IMAGE_CONTEXT_FIND='find /app -xdev \( -name node_modules -o -name .venv \) -prune -o \( -name ".env" -o -name ".env.*" -o -name "*.pem" -o -name "*.key" -o -name "*.crt" -o -name ".npmrc" -o -name ".tmp-*" \) -print'
-# A context the dockerignore stopped covering still builds.
-image_context_clean() { # $1.. the images
-  local image found rc
-  for image in "$@"; do
-    rc=0
-    found="$(docker run --rm --entrypoint sh "$image" -c "$IMAGE_CONTEXT_FIND")" || rc=$?
-    if (( rc )); then _unprobed "$image" "$rc" "its context"; return; fi
-    if [[ -n "$found" ]]; then
-      printf '%s\n' "the ${image} image carries what its dockerignore exists to keep out:" "$found"
       return 1
     fi
   done

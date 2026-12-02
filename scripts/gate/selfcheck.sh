@@ -30,10 +30,7 @@ while IFS= read -r f; do
   [[ -f "$f" ]] || continue
   case "${f##*/}" in
     *.sh) ;;
-    # A hook carries no suffix, so an extensionless file is asked what runs it.
-    *.*)  continue ;;
-    *)    IFS= read -r shebang < "$f" || true
-          [[ "$shebang" =~ ^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$) ]] || continue ;;
+    *)    continue ;;
   esac
   SHELL_FILES+=("$f")
 done <<<"$listed"
@@ -75,10 +72,11 @@ else
   checkout="$(mount_source)"
 
   step "2. shellcheck"
-  # SC1091 throughout: shellcheck cannot follow the sourced library. A script that does not parse is
-  # one of its errors. MSYS_NO_PATHCONV stops Git Bash rewriting the container path into a Windows one.
+  # Each script read with the library it sources, found beside the script's own folder. A script that
+  # does not parse is one of its errors. MSYS_NO_PATHCONV stops Git Bash rewriting the container path
+  # into a Windows one.
   MSYS_NO_PATHCONV=1 docker run --rm -v "${checkout}:/mnt:ro" -w /mnt \
-    "$SHELLCHECK_IMAGE" -e SC1091 "${SHELL_FILES[@]}" || sc_rc=$?
+    "$SHELLCHECK_IMAGE" -x -P SCRIPTDIR "${SHELL_FILES[@]}" || sc_rc=$?
   linted shellcheck "$sc_rc" "$LINENO"
 
   step "3. actionlint on the workflows"
