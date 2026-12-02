@@ -6,8 +6,8 @@ never decrease!! That means ui ux and general feeling"; a person meets a lowered
 fails.
 
 **Read first.** The changed routes, kit blocks and mails; the same pages at the change's base,
-captured on the local stack, which the brief grants by name, at 360 and 1440 CSS pixels in both
-themes; `docs/frontend/copy.md`.
+captured on the local stack the coordinator raises and the brief names, at 360 and 1440 CSS pixels
+in both themes; `docs/frontend/copy.md`.
 
 **Checklist.**
 
@@ -15,7 +15,8 @@ themes; `docs/frontend/copy.md`.
    order, motion and wording, and is each difference at least as good?
 2. Does any element move after the page has drawn: a line that appears on blur, a late image, a
    press that lands on nothing?
-3. Does the change add a transition or an animation whose duration is no motion token of
+3. Does the change add a state a person sees, such as a loading or pending one, that the page did
+   without, or a transition or an animation whose duration is no motion token of
    `fl_frontend/src/app/tokens.css`, or a token against its use there, such as `--motion-in` for an
    overlay's exit?
 4. Is the same job (a save, a refusal, an empty list, a confirmation, a row's act) done with the
