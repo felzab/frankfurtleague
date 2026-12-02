@@ -18,8 +18,9 @@ group "default" {
 
 target "docker-metadata-action" {}
 
-# No layer cache: a hit downloads the dependency layer about as slowly as a cold fetch, and
-# `next build` runs in full either way.
+# No layer cache on either target: a hit downloads the dependency layer about as slowly as a cold
+# fetch, `next build` runs in full either way, and the backend finishes before the frontend.
+
 target "frontend" {
   inherits = ["docker-metadata-action"]
   context  = "fl_frontend"
