@@ -27,6 +27,8 @@ HEALTHY: Final = {service: "running healthy" for service in SERVICES}
 SAID_HEALTHY: Final = "every service is running and healthy"
 # A failed run's last line, which names the way back and leaves running it to the operator.
 GO_BACK: Final = f"go back to the build pinned before it:  ./scripts/ops/deploy.sh {PREVIOUS}"
+# Its way back once nginx has met the checkout's configuration, which an earlier build's run would meet again.
+PULL_A_COMMIT: Final = "Pull a commit whose configuration nginx takes and deploy it."
 
 # Every engine call the script makes, logged one per line with the tag it ran under. `ps` reads the
 # containers, `service state health` a line, and prints the stopped ones and the one-offs only under
@@ -239,7 +241,8 @@ def test_a_configuration_nginx_t_refuses_fails_with_nginx_unrestarted(tmp_path: 
     assert not restarted_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert "still holds the configuration nginx refused" in err, err
-    assert "still runs the one it had." in last_line(err) and GO_BACK in last_line(err), err
+    assert "still runs the one it had." in last_line(err) and PULL_A_COMMIT in last_line(err), err
+    assert GO_BACK not in err, err
 
 
 @pytest.mark.parametrize(
@@ -261,7 +264,8 @@ def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(resta
     assert code == 1, out + err
     assert restarted_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
-    assert said in last_line(err) and GO_BACK in last_line(err), err
+    assert said in last_line(err) and PULL_A_COMMIT in last_line(err), err
+    assert GO_BACK not in err, err
 
 
 @pytest.mark.parametrize(
@@ -269,12 +273,13 @@ def test_an_nginx_that_does_not_come_up_after_its_restart_fails_the_deploy(resta
     [
         pytest.param(NEW, id="the-failed-tag-pinned"),
         pytest.param(None, id="no-env"),
+        pytest.param("latest", id="a-hand-written-tag-the-deploy-refuses"),
     ],
 )
 def test_a_failed_run_with_no_other_build_pinned_names_none_to_go_back_to(pin: str | None, tmp_path: Path):
-    """A rerun of the build pinned live finds it pinned, and a first run no `.env`.
+    """A rerun of the build pinned live finds it pinned, a first run no `.env`, and a hand edit can pin a tag no deploy takes.
 
-    Neither is a build to go back to.
+    None is a build to go back to.
     """
     code, out, err, calls, pinned = deploy(tmp_path, pin=pin, new=containers(backend="running unhealthy"))
 

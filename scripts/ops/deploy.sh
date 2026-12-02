@@ -8,16 +8,17 @@
 #
 # Exit 0 deployed; 1 failed, the stack left as it stands: once the start has begun, every failure, of
 # the start, of the reads after it and of nginx's test and restart, prints each service's account, and
-# the last line names the command that deploys the build pinned before, never to be run after a
-# deploy whose migration has changed the stored data; a pin that could not be written after the
-# restart leaves the new build live, the last line naming the run that pins it; 2 refused, a wrong
-# argument, a machine that is not Linux, Docker or its Compose plugin not answering, or journald's
-# age limit or forwarding set otherwise than docs/ops/runbooks.md section 7, with the stack
-# unchanged; 130 interrupted, the stack as far as compose took it; 3 or more a step before the start
-# that crashed, a HEAD git could not name or a failed pull, each leaving the stack unchanged and its
-# sentence saying so. A build is pinned as TAG= in the .env beside the compose file once it is judged
-# healthy, and compose reads that file for every command, so `docker compose ps` and `logs` typed by
-# hand reach the stack, and a later run that fails names the build last pinned.
+# the last line names the way back: from nginx's test on, a commit whose configuration nginx takes,
+# and before it the command that deploys the build pinned before, never to be run after a deploy
+# whose migration has changed the stored data; a pin that could not be written after the restart
+# leaves the new build live, the last line naming the run that pins it; 2 refused, a wrong argument,
+# a machine that is not Linux, Docker or its Compose plugin not answering, or journald's age limit or
+# forwarding set otherwise than docs/ops/runbooks.md section 7, with the stack unchanged; 130
+# interrupted, the stack as far as compose took it; 3 or more a step before the start that crashed, a
+# HEAD git could not name or a failed pull, each leaving the stack unchanged and its sentence saying
+# so. A build is pinned as TAG= in the .env beside the compose file once it is judged healthy, and
+# compose reads that file for every command, so `docker compose ps` and `logs` typed by hand reach the
+# stack, and a later run that fails names the build last pinned.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
@@ -203,6 +204,7 @@ ${unbuilt}"
 
 step "Starting ${tag}"
 failure="${tag} did not come up"
+way_back=""
 # Where the frontend's log is read from, as Docker's `--since` takes a Unix timestamp:
 # seconds[.nanoseconds], a point whatever separator the locale gives the clock.
 STARTED="${EPOCHREALTIME/,/.}"
@@ -221,11 +223,12 @@ if up; then
     # refused one is named by nginx -t and the nginx serving is never stopped for it.
     step "nginx's configuration"
     failure="nginx did not take this checkout's configuration and still runs the one it had"
+    # nginx reads the checkout's files at any restart, so going back to an earlier build keeps them.
+    way_back="Pull a commit whose configuration nginx takes and deploy it."
     if ! quietly docker compose exec -T nginx nginx -t; then
-      # nginx reads the checkout's files at any restart, so going back to an earlier build keeps them.
       warn "nginx -t did not pass this checkout's nginx/, its own account above. Where nginx refused it, the
 checkout still holds the configuration nginx refused, which a restart of nginx, a reboot included,
-loads and fails on. Pull a commit whose configuration nginx takes and deploy it."
+loads and fails on."
     else
       ok "nginx -t passed it"
       step "Restarting nginx on it"
@@ -258,8 +261,9 @@ fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
 fi
 
 show_failure
-# Never to the tag that has just failed.
-if [[ -z "$prev" || "$prev" == "$tag" ]]; then
+if [[ -n "$way_back" ]]; then die "${failure}. The stack stands as it is. ${way_back}"; fi
+# Never to the tag that has just failed, nor to a value the deploy refuses as a tag.
+if [[ -z "$prev" || "$prev" == "$tag" || ! "$prev" =~ $TAG_RE ]]; then
   die "${failure}, and no other build is pinned to go back to, so the stack stands as it is."
 fi
 # Printed rather than run: after a migration has changed the stored data the build before must never
