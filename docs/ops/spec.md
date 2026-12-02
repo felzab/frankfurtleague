@@ -790,6 +790,12 @@ deliberately off.
 - **Email Address Obfuscation is off.** It rewrites every address in a page's HTML behind a decoding
   script Cloudflare injects, so a reader without JavaScript sees `[email protected]` where the
   league's address stands.
+- **No page carries Cloudflare's JavaScript Detections script**, which Cloudflare injects into every
+  HTML page and which this plan gives no switch of its own. Its one documented opt-out is
+  `no-transform` in the origin's `Cache-Control`
+  (<https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/>),
+  which nginx appends to every HTML answer (`nginx/shared/http.conf :: $edge_cache_control`). The
+  directive also stops Cloudflare compressing those answers, which reach it as the origin sent them.
 - **Cloudflare answers every plain-HTTP request itself** with a `301` to `https://` on the same host
   (observed 2026-10-20 as `Server: cloudflare` on that answer for both hostnames). Which setting
   answers is inferred rather than read: Always Use HTTPS fits, and a redirect rule would answer the

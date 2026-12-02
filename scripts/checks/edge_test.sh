@@ -14,6 +14,8 @@
 #   Next is handed is the edge's own word: `https` from production's blocks, `http` from the local ones.
 # - Each security header is sent once, as written, on every location's response and on each answer
 #   the edge makes itself: a refusal and a body past its cap.
+# - Every HTML answer, the edge's own pages among them, sends one Cache-Control carrying
+#   `no-transform` beside the upstream's directives, and every other answer the upstream's alone.
 # - A link page's request writes no error line, its frontend failing included.
 # - A frontend closing the connection unanswered, which nginx answers 502, is answered the edge's
 #   outage page as a 503, on a page load and on a server action. nginx's 504, for an answer past its
@@ -126,6 +128,9 @@ server {
     if ($arg_upstream = fail) { return 444; }
 STUB
   for name in "${!SECURITY_HEADERS[@]}"; do printf '    add_header %s "upstream" always;\n' "$name"; done
+  # A page and a file, each with a Cache-Control of its own as Next sends one, for the edge's.
+  printf '%s\n' '    location = /cache-page { default_type text/html; add_header Cache-Control "private, no-store" always; return 200 "<p>stub</p>\n"; }'
+  printf '%s\n' '    location = /cache-file { add_header Cache-Control "public, max-age=31536000, immutable" always; return 200 "stub\n"; }'
   printf '%s\n' '    location / { return 200 "stub\n"; }' '}'
 } > "${SCRATCH}/zz-upstream-stub.conf"
 
@@ -409,6 +414,30 @@ for _i in "${!HEADER_PATHS[@]}"; do
   fi
 done
 
+# --- the Cache-Control Cloudflare reads -----------------------------------------------------------
+
+# Cloudflare injects its JavaScript Detections script into an HTML page unless its one Cache-Control
+# carries `no-transform`: a page keeps its own directives and gains that one, a file keeps its own
+# alone, and an answer the upstream sent none gains none. The edge's own pages are graded with their
+# bodies below.
+CACHE_CASES=(
+  "/cache-page|private, no-store, no-transform"
+  "/cache-file|public, max-age=31536000, immutable"
+  "/|"
+)
+for case_line in "${CACHE_CASES[@]}"; do
+  cache_path="${case_line%%|*}"
+  cache_wanted="${case_line#*|}"
+  curl -s -o /dev/null -D "${SCRATCH}/headers-cache" --max-time 5 -H "Host: localhost" "${BASE}${cache_path}" || true
+  read_headers "${SCRATCH}/headers-cache"
+  if [[ -z "$cache_wanted" && "${SENT[cache-control]:-0}" != 0 ]] \
+    || [[ -n "$cache_wanted" && ( "${SENT[cache-control]:-0}" != 1 || "${SENT_VALUE[cache-control]}" != "$cache_wanted" ) ]]; then
+    fail "CACHE ${cache_path}"
+    detail "expected ${cache_wanted:-no Cache-Control}, nginx sent ${SENT[cache-control]:-0}, the last '${SENT_VALUE[cache-control]:-}'"
+    HEADER_FAILURES=$(( HEADER_FAILURES + 1 ))
+  fi
+done
+
 # --- a prefix's path without its slash ------------------------------------------------------------
 
 # nginx answers a prefix location's path without its slash with a redirect to it, and Next redirects
@@ -627,6 +656,12 @@ grade_edge_page() { # $1 the transfer's files' stem · $2 the page's file · $3 
   if [[ "${SENT_VALUE[content-type]:-}" != "text/html; charset=utf-8" ]]; then
     fail "PAGE $4"
     detail "expected Content-Type: text/html; charset=utf-8, nginx sent '${SENT_VALUE[content-type]:-}'"
+    PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
+  fi
+  # A page like any other to Cloudflare, which would inject its script into it.
+  if [[ "${SENT[cache-control]:-0}" != 1 || "${SENT_VALUE[cache-control]}" != no-transform ]]; then
+    fail "PAGE $4"
+    detail "expected one Cache-Control: no-transform, nginx sent ${SENT[cache-control]:-0}, the last '${SENT_VALUE[cache-control]:-}'"
     PAGE_FAULTS=$(( PAGE_FAULTS + 1 ))
   fi
   # A body curl never wrote is one nginx never sent, so the comparison below meets two files that exist.
