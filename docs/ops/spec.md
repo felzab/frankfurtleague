@@ -601,7 +601,8 @@ takes the refusing branch, keyed off Next's own `isCI`.
 
 **One tracked file a gate run writes is not a formatter's doing**: `next typegen` rewrites
 `fl_frontend/tsconfig.json` where a `compilerOptions` key is absent (Next's
-`writeConfigurationDefaults`).
+`writeConfigurationDefaults`), and the change that meets the rewrite commits it, since CI judges the
+file as rewritten rather than as committed.
 
 **A manifest is compared against its lockfile once, in CI, before any scope reads the installed
 tree**: `.github/actions/backend-toolchain/action.yml` syncs with `uv sync --locked` and
