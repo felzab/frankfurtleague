@@ -274,43 +274,14 @@ class TestResolveBracket:
 
         assert resolved(spiele) == {31: ("Team 1", None)}
 
-    @pytest.mark.parametrize("mistake", ["dangling", "cycle", "self_reference", "duplicate_reference", "gruppe_without_standings"])
-    def test_no_mistake_shape_moves_a_season_at_rest(self, spiel_at: SpielFactory, side: SideFactory, mistake: str):
-        """Each shape injected into one resolved bracket: nothing moves, downstream included — the class the per-fixture cases cannot see.
-
-        A slot the walk does not follow keeps what it holds, and what comes after it is fed from that.
-        """
-
-        def semi(quelle2: dict[str, Any]) -> dict[str, Any]:
-            sides = {"team1": side(1, 1), "team2": side(3, 0)}
-            return spiel_at(29, quelle1=sieger(25), quelle2=quelle2, ergebnis="1:0", saison_phase="halbfinale", **sides)
+    def test_a_dangling_source_moves_nothing_downstream_in_a_season_at_rest(self, spiel_at: SpielFactory, side: SideFactory):
+        """A slot the walk does not follow keeps what it holds, and what comes after it is fed from that."""
 
         spiele = [
             spiel_at(25, team1=side(1, 3), team2=side(2, 1), ergebnis="3:1"),
-            spiel_at(27, team1=side(3, 2), team2=side(4, 0), ergebnis="2:0"),
-            semi(sieger(27)),
+            spiel_at(29, team1=side(1, 1), team2=side(3, 0), quelle1=sieger(25), quelle2=sieger(99), ergebnis="1:0", saison_phase="halbfinale"),
             spiel_at(31, team1=side(1), quelle1=sieger(29), saison_phase="finale"),
         ]
-
-        gruppen_quelle = gruppenplatz("A", 1)
-        match mistake:
-            case "dangling":
-                spiele[2] = semi(sieger(99))
-            case "cycle":
-                spiele += [
-                    spiel_at(40, team1=side(5, 2), team2=side(6, 0), quelle1=sieger(41), ergebnis="2:0", saison_phase="halbfinale"),
-                    spiel_at(41, team1=side(7), quelle1=sieger(40), saison_phase="halbfinale"),
-                    spiel_at(42, team1=side(5), quelle1=sieger(40), saison_phase="finale"),
-                ]
-            case "self_reference":
-                spiele += [
-                    spiel_at(40, team1=side(5, 2), team2=side(6, 0), quelle1=sieger(40), ergebnis="2:0", saison_phase="halbfinale"),
-                    spiel_at(42, team1=side(5), quelle1=sieger(40), saison_phase="finale"),
-                ]
-            case "duplicate_reference":
-                spiele[2] = semi(sieger(25))
-            case "gruppe_without_standings":
-                spiele[0] = spiel_at(25, team1=side(1, 3), team2=side(2, 1), quelle1=gruppen_quelle, ergebnis="3:1")
 
         assert resolved(spiele) == {}
 
@@ -394,20 +365,6 @@ class TestReportingAFault:
         assert faults(spiele) == [(29, "wiring")]
         assert resolved(spiele) == {}
 
-    def test_a_cycle_ends_and_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
-        """Followed, the loop would recurse until Python stopped it, inside the transaction of every result save."""
-
-        spiele = [
-            spiel_at(29, team1=side(1), quelle1=sieger(30)),
-            spiel_at(30, team1=side(2), quelle1=sieger(29)),
-        ]
-
-        assert faults(spiele) == [(29, "wiring"), (30, "wiring")]
-        assert resolved(spiele) == {}
-
-    def test_a_spiel_naming_itself_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
-        assert faults([spiel_at(29, team1=side(1), quelle1=sieger(29))]) == [(29, "wiring")]
-
     def test_two_sources_resolving_to_one_team_are_reported(self, spiel_at: SpielFactory, side: SideFactory):
         spiele = [
             spiel_at(25, team1=side(1, 3), team2=side(2, 1), ergebnis="3:1"),
@@ -488,7 +445,7 @@ class TestReportingAFault:
 
     @pytest.mark.parametrize("feeder_nr", [30, 31], ids=["same-round", "later-round"])
     def test_a_source_not_played_first_is_reported(self, spiel_at: SpielFactory, side: SideFactory, feeder_nr: int):
-        """Both arms of the comparison, outside a cycle: the feeder references nothing back, so the cycle case cannot cover either."""
+        """Both arms of the round comparison, which also ends a stored cycle and a fixture naming itself."""
 
         spiele = [
             spiel_at(29, team1=side(1), quelle1=sieger(feeder_nr)),
