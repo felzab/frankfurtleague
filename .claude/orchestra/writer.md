@@ -22,7 +22,7 @@ than the modules they import:
 
 Run them, and the checks of what you touched, with these commands:
 
-- Frontend tests: `pnpm run test:base <files>` in `fl_frontend`, split into several runs where
+- Frontend tests: `pnpm exec vitest run <files>` in `fl_frontend`, split into several runs where
   Windows refuses the line as too long.
 - Backend and script tests: `uv run --project fl_backend --frozen pytest <paths>` from the root. The
   root holds no `pyproject.toml`, so a bare `uv run` there runs no pytest. A path under
