@@ -432,6 +432,56 @@ def trusted_connector(conf: str, address: str, name: str) -> list[Finding]:
     return findings
 
 
+# Docker's embedded DNS, the one resolver that finds a container by its service name on the stacks' networks.
+EMBEDDED_DNS: Final = "127.0.0.11"
+# A literal host in `proxy_pass` is a server group nginx resolves once, as it loads, and keeps a recreated
+# container's old address; a variable is resolved through the resolver as requests arrive.
+UPSTREAM_VARIABLES: Final = frozenset({"http://$frontend_upstream", "http://$backend_upstream"})
+
+
+def upstreams(conf: str, name: str) -> list[Finding]:
+    """Every `proxy_pass` names an upstream variable, and one `resolver` asks Docker's DNS alone for a bounded time.
+
+    Every depth is read, as `trusted_connector` reads it: a second resolver replaces the shared one for what it wraps.
+    """
+    resolvers: list[tuple[str, ...]] = []
+    findings: list[Finding] = []
+    for directive in walk(parse(conf, name)):
+        if directive.name == "resolver":
+            resolvers.append(directive.args)
+        elif directive.name == "proxy_pass" and " ".join(directive.args) not in UPSTREAM_VARIABLES:
+            findings.append(
+                Finding(
+                    f"{name}: proxy_pass {' '.join(directive.args)} names no upstream variable\n"
+                    f"{CONTINUATION}nginx resolves a literal host once, as it loads, and keeps a recreated container's old address",
+                )
+            )
+    if len(resolvers) != 1:
+        findings.append(
+            Finding(
+                f"{name} declares resolver {len(resolvers)} times, not once\n"
+                f"{CONTINUATION}a second one replaces the shared one for what it wraps, and with none no upstream is found",
+            )
+        )
+        return findings
+    addresses = [arg for arg in resolvers[0] if "=" not in arg]
+    if addresses != [EMBEDDED_DNS]:
+        findings.append(
+            Finding(
+                f"{name}'s resolver asks {addresses}, not {EMBEDDED_DNS} alone\n"
+                f"{CONTINUATION}any other address is asked in turn and cannot find a container by its service name",
+            )
+        )
+    if not any(arg.startswith("valid=") for arg in resolvers[0]):
+        findings.append(
+            Finding(
+                f"{name}'s resolver sets no valid=\n"
+                f"{CONTINUATION}nothing then bounds how long a worker keeps a recreated container's old address",
+            )
+        )
+    return findings
+
+
 # The frontend's deployment name on each stack, which decides whether it mails anyone and which files
 # its boot demands: booted under another, it refuses nothing.
 DEPLOYMENT_NAMES: Final = {"production": "production", "local": "local"}
@@ -467,7 +517,7 @@ class Stack:
     connector: str | None
 
 
-# How each stack's edge names itself in a finding about its trust.
+# How each stack's edge names itself in a finding about its configuration.
 EDGE_NAMES: Final = {"production": "production's edge", "local": "the local edge"}
 
 
@@ -477,13 +527,17 @@ def exposure(stack: Stack) -> list[Finding]:
 
 
 def edge(stack: Stack) -> list[Finding]:
-    """The edge's mounts, and the trust the configuration those mounts carry places in the connector."""
+    """The edge's mounts, how the configuration those mounts carry finds its upstreams, and the trust it places in the connector."""
     pairs, findings = edge_mounts(stack.model, stack.name, stack.project, REPO_ROOT)
-    # The comparison needs both sides: an edge mounting nothing and a connector with no one address are each
-    # already a finding of their own.
-    if not pairs or stack.connector is None:
+    # An edge mounting nothing is already a finding of its own.
+    if not pairs:
         return findings
-    return findings + trusted_connector(edge_configuration(pairs, REPO_ROOT), stack.connector, EDGE_NAMES[stack.name])
+    conf = edge_configuration(pairs, REPO_ROOT)
+    findings += upstreams(conf, EDGE_NAMES[stack.name])
+    # The comparison needs both sides, and a connector with no one address is already a finding of its own.
+    if stack.connector is None:
+        return findings
+    return findings + trusted_connector(conf, stack.connector, EDGE_NAMES[stack.name])
 
 
 # Every rule `main` runs, each over both stacks: a rule written and left out of this table is one nothing runs,

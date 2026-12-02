@@ -166,6 +166,28 @@ def test_a_mounted_directory_the_checkout_lacks_is_left_to_the_mount_check():
     assert checker.trusted_connector(checker.edge_configuration(missing, root), CONNECTOR, "c") == []
 
 
+# --- how the edge finds its upstreams -----------------------------------------------------------------
+
+# The resolver and one location as `nginx/shared/` spells them.
+RESOLVED: Final = "resolver 127.0.0.11 valid=10s;\nlocation / { proxy_pass http://$frontend_upstream; }\n"
+
+
+@pytest.mark.parametrize(
+    ("edge_conf", "said"),
+    [
+        pytest.param(RESOLVED + "location = /x { proxy_pass http://frontend:3000; }\n", "names no upstream variable", id="a-literal-host"),
+        pytest.param(RESOLVED + "location = /x { resolver 127.0.0.11 valid=10s; }\n", "resolver 2 times", id="a-second-resolver"),
+        pytest.param(RESOLVED.replace("127.0.0.11", "127.0.0.11 1.1.1.1"), "not 127.0.0.11 alone", id="a-second-address"),
+        pytest.param(RESOLVED.replace(" valid=10s", ""), "no valid=", id="no-lifetime"),
+    ],
+)
+def test_an_upstream_a_recreated_container_leaves_behind_fails(edge_conf: str, said: str):
+    """Each keeps nginx on a recreated container's old address, or asks a server that cannot find the new one."""
+    found = checker.upstreams(edge_conf, "e")
+
+    assert len(found) == 1 and said in found[0].detail, found
+
+
 EDGE: Final = checker.EDGE_NETWORK
 APP: Final = checker.APP_NETWORK
 # The connector as production renders it: on the edge network alone, at its static address.
@@ -248,7 +270,7 @@ def failures(done: subprocess.CompletedProcess[str]) -> list[str]:
 
 def clean_pair(project: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     """Both stacks as every rule wants them, their edges mounting a checkout at `project` whose shared file trusts the connector alone."""
-    for directory, text in (("nginx/prod", ""), ("nginx/local", ""), ("nginx/shared", conf())):
+    for directory, text in (("nginx/prod", ""), ("nginx/local", ""), ("nginx/shared", conf() + RESOLVED)):
         (project / directory).mkdir(parents=True, exist_ok=True)
         (project / directory / "edge.conf").write_bytes(text.encode())
     return rendered_stack(project, "nginx/prod", cloudflared=CONNECTED), rendered_stack(project, "nginx/local")
