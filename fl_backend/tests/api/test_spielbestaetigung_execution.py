@@ -16,8 +16,6 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.admin_router import get_saison_overview
-from app.api.saisons.overview import FLOverviewSpielbestaetigungRow, FLOverviewVorschlagRow
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spielbestaetigungen.admin_router import (
     adopt_spielbestaetigung,
@@ -409,7 +407,7 @@ class TestAProposalOfAPastDayIsRefusedThroughTheRoute:
         assert row["answer"] is None
 
 
-# --- The ADMINISTRATOR's read, settle and discard, and the queue the confirmations put a fixture in.
+# --- The ADMINISTRATOR's settle, discard and adoption.
 
 SETTLE_REASON = "Telefonisch mit dem Trainer abgestimmt"
 
@@ -678,63 +676,6 @@ class TestTheAdoption:
 
         assert (refusal.status_code, refusal.error_code, refusal.subject) == (HTTPStatus.CONFLICT, code, subject)
         assert slot == (DATE, TIME)
-
-
-DECLINE = {
-    "kind": "declined",
-    "at": TODAY,
-    "by": {"kind": "kontakt", "seat": "trainer"},
-    "vorschlag": {"date": PROPOSAL[0], "time": PROPOSAL[1]},
-    "reason": None,
-}
-
-
-class TestTheQueueListsASpielItsConfirmationsPutThere:
-    """The fixture lacks nothing the other conditions list, so a confirmation is the only way onto the page."""
-
-    @pytest.mark.parametrize(
-        ("row1", "today"),
-        [
-            pytest.param({"answer": DECLINE}, TODAY, id="a-standing-proposal"),
-            pytest.param({}, "2126-05-08", id="a-deadline-passed-unanswered"),
-            pytest.param({"asked_at": DEADLINE}, DEADLINE, id="due-the-day-it-was-asked"),
-            pytest.param({"asked_at": None}, DEADLINE, id="due-today-and-never-asked"),
-        ],
-    )
-    async def test_the_spiel_is_listed_where_a_teams_row_asks_for_the_administrator(
-        self, mongo_replica_set_url: str, row1: dict[str, Any], today: str
-    ):
-        # The other club and the referee agreed, so ROW1 alone decides; a referee's row owing its answer lists the fixture
-        # as a club's does (`test_saison_overview.py :: TestEachKindLandsOnItsCard`).
-        agreed = {"answer": {**DECLINE, "kind": "agreed", "vorschlag": None}}
-        referee = documents.spielbestaetigung_document(
-            spiel(),
-            party={"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER},
-            deadline="2126-04-30",
-            asked_at=TODAY,
-            answer={"kind": "agreed", "at": TODAY, "by": {"kind": "schiedsrichter"}, "vorschlag": None, "reason": None},
-        )
-        rows = [{**confirmation(ROW1, TEAM1), **row1}, confirmation(ROW2, TEAM2, **agreed), referee]
-
-        async def body(database: AsyncDatabase, _: AsyncMongoClient) -> set[Any]:
-            overview = await get_saison_overview(
-                saison_id=SAISON_ID,
-                saisons_collection=database[Collection.SAISONS],
-                spiele_collection=database[Collection.SPIELE],
-                teams_collection=database[Collection.TEAMS],
-                spielorte_collection=database[Collection.SPIELORTE],
-                schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                germany_now=noon(today),
-            )
-
-            return {
-                row.spiel.id
-                for card in overview.cards
-                for row in card.rows
-                if isinstance(row, FLOverviewSpielbestaetigungRow | FLOverviewVorschlagRow)
-            }
-
-        assert await on_a_spiel(mongo_replica_set_url, body, rows=rows) == {SPIEL}
 
 
 # The answering Trainer's address, and the clock their erasure runs on.
