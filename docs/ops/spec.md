@@ -609,8 +609,9 @@ tree**: `.github/actions/backend-toolchain/action.yml` syncs with `uv sync --loc
 lockfile its manifest has moved past. A local run holds the virtualenv to its lockfile alone
 (`scripts/lib/_lib.sh :: require_synced_venv`).
 
-**Nothing reads the diff to choose a scope**, so only the bare run is sure to cover a change, and it
-is the run a pull request is called ready to merge on.
+**Nothing reads the diff to choose a scope**, so only a run of every scope is sure to cover a
+change. A pull request is called ready to merge on CI's concluded checks of its last push, which run
+every scope and the journeys; a local run naming its scopes is for iterating.
 
 **The scripts scope lints and type-checks its own Python through configurations at the top of
 `scripts/`**: a root configuration would become the nearest one for `fl_backend/` too, and a copy
