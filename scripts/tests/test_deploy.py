@@ -27,8 +27,7 @@ HEALTHY: Final = {service: "running healthy" for service in SERVICES}
 SAID_HEALTHY: Final = "every service is running and healthy"
 # A failed run's last line, which names the way back and leaves running it to the operator.
 GO_BACK: Final = f"go back to the build pinned before it:  ./scripts/ops/deploy.sh {PREVIOUS}"
-# Its way back where nginx refused the checkout's configuration, did not come up after its restart, or a read finds nginx failing
-# with the frontend and the backend healthy, which an earlier build's run would meet again.
+# Its way back where nginx is at fault, which the script's help states whole.
 PULL_A_COMMIT: Final = (
     "Pull a commit whose configuration nginx takes and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
 )
