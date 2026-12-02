@@ -14,10 +14,9 @@ import sys
 from pathlib import Path
 from typing import Any, Final
 
+import check_compose_model as checker
 import pytest
-from conftest import BASH, REPO_ROOT, base_env, import_scripts, new_root, run_bounded, run_shell, write_shell
-
-[checker] = import_scripts("check_compose_model")
+from conftest import BASH, REPO_ROOT, base_env, new_root, run_bounded, run_shell, write_shell
 
 
 def model(**services: dict[str, Any]) -> dict[str, Any]:

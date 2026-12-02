@@ -10,7 +10,6 @@ Invariants:
 from __future__ import annotations
 
 import contextlib
-import importlib
 import os
 import shutil
 import stat
@@ -19,7 +18,6 @@ import sys
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from types import ModuleType
 from typing import Final
 
 import pytest
@@ -35,30 +33,6 @@ WINDOWS: Final = sys.platform == "win32"
 MSYS_RUNTIME: Final = "msys-2.0.dll"
 
 _OWNED: list[Path] = []
-
-
-def withdraw(*names: str) -> None:
-    """Drop a module and its submodules from the cache, so a case's import is never another case's copy."""
-    for cached in [name for name in sys.modules if any(name == root or name.startswith(root + ".") for root in names)]:
-        del sys.modules[cached]
-
-
-def import_scripts(*names: str, directories: tuple[str, ...] = ("checks",)) -> list[ModuleType]:
-    """Each named module, imported out of this repository's scripts/ directories and withdrawn on both sides.
-
-    An entry point runs as a script, which seeds its own directory onto the path; `withdraw` says
-    why the cache is cleared.
-    """
-    added = [str(REPO_ROOT / "scripts" / directory) for directory in directories]
-    packages = {name.partition(".")[0] for name in names} | {"checker_kernel"}
-    sys.path[:0] = added
-    withdraw(*packages)
-    try:
-        return [importlib.import_module(name) for name in names]
-    finally:
-        for entry in added:
-            sys.path.remove(entry)
-        withdraw(*packages)
 
 
 def base_env() -> dict[str, str]:

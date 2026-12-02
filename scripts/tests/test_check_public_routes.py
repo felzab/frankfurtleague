@@ -15,10 +15,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import check_public_routes as routes
+import nginx_conf as nginx
 import pytest
-from conftest import REPO_ROOT, import_scripts, new_root, run_bounded
-
-[routes, nginx] = import_scripts("check_public_routes", "nginx_conf", directories=("checks", "lib"))
+from conftest import REPO_ROOT, new_root, run_bounded
 
 SOURCE = "fixture.conf"
 HANDLER = "export const POST = () => new Response();\n"
