@@ -14,7 +14,8 @@ captured on the local stack at 360 and 1440 CSS pixels in both themes; `docs/fro
    order, motion and wording, and is each difference at least as good?
 2. Does any element move after the page has drawn: a line that appears on blur, a late image, a
    press that lands on nothing?
-3. Does the change add a transition, an animation or a state the kit's motion rule does not name?
+3. Does the change add a transition, an animation or a state beyond the motion tokens of
+   `fl_frontend/src/app/tokens.css`?
 4. Is the same job (a save, a refusal, an empty list, a confirmation, a row's act) done with the
    same block and the same pattern as on the neighbouring pages?
 5. Does a page lose a fact, a control or a flow step a person used, and is that loss on an owner's
