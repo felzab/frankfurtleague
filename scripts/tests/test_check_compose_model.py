@@ -261,7 +261,6 @@ def test_a_clean_pair_exits_zero():
     done = run_main(*clean_pair(project), project)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "production publishes nothing and runs 4 services; both local stacks bind loopback alone" in done.stdout, done.stdout
 
 
 def test_an_end_to_end_stack_publishing_off_loopback_fails_the_run():

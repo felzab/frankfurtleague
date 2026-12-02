@@ -525,19 +525,7 @@ def main() -> int:
         print(f"      {error}", file=sys.stderr)
         print("      Nothing was judged, so this is a refusal rather than a verdict on any stack.", file=sys.stderr)
         return EXIT_REFUSED
-    code = report_findings(findings)
-    if not findings:
-        print(f"      production publishes nothing and runs {len(PRODUCTION_SERVICES)} services; both local stacks bind loopback alone")
-        print(f"      both edges mount {EDGE_CONFIG_ROOT}/ by directory")
-        print(f"      either edge trusts the {CONNECTOR_SERVICE} address alone")
-        print("      each stack's frontend runs under that stack's own deployment name")
-        print(f"      the connector shares a network with {EDGE_SERVICE} alone, and the application pair with {EDGE_SERVICE} alone")
-        print(f"      every service drops every capability and gains no privilege, {EDGE_SERVICE} adding back its master's three")
-        print("      each secret is held by the services SECRET_HOLDERS names alone, read from its own file, in both stacks")
-        print(f"      the local stack's logins are inline configs naming its own {LOCAL_DATABASE_SERVICE} service alone")
-        print("      no service is handed a moved credential's name in its environment")
-        print(f"      no service mounts {SECRETS_PATH}/ but through a secret naming its file")
-    return code
+    return report_findings(findings)
 
 
 if __name__ == "__main__":
