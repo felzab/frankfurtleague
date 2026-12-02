@@ -786,12 +786,13 @@ deliberately off.
 - **Email Address Obfuscation is off.** It rewrites every address in a page's HTML behind a decoding
   script Cloudflare injects, so a reader without JavaScript sees `[email protected]` where the
   league's address stands.
-- **No page carries Cloudflare's JavaScript Detections script**, which Cloudflare injects into every
-  HTML page and which this plan gives no switch of its own. Its one documented opt-out is
-  `no-transform` in the origin's `Cache-Control`
-  (<https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/>),
-  which nginx appends to every HTML answer (`nginx/shared/http.conf :: $edge_cache_control`). The
-  directive also stops Cloudflare compressing those answers, which reach it as the origin sent them.
+- **JavaScript Detections is off**, set through the API as `enable_js: false` in the zone's Bot
+  Management configuration on 2026-12-02. This plan's dashboard shows no switch for it, and it stood
+  on with Bot Fight Mode off, injecting `/cdn-cgi/challenge-platform/scripts/jsd/main.js` into every
+  HTML page, a script Cloudflare documents as issuing a `cf_clearance` cookie the privacy notice
+  does not name
+  (<https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/>).
+  A `GET` of `/zones/<zone>/bot_management` reads it.
 - **Cloudflare answers every plain-HTTP request itself** with a `301` to `https://` on the same host
   (observed 2026-10-20 as `Server: cloudflare` on that answer for both hostnames). Which setting
   answers is inferred rather than read: Always Use HTTPS fits, and a redirect rule would answer the
@@ -877,7 +878,7 @@ A symptom only a development machine shows is in
 | A deploy fails: `nginx did not come up on this checkout's configuration`                                 | nginx refused at its start a configuration `nginx -t` passed, or its health check failed                                                      | `docker compose logs nginx`, then the ending [`runbooks.md`](runbooks.md) §1 names                                                                           |
 | The publish job in `.github/workflows/verify.yml` fails at the push with `denied` or `permission_denied` | The package does not grant this repository's workflows write access                                                                           | Package settings → Manage Actions access → add this repository with the Write role, then re-run the job                                                      |
 | Container unhealthy, health log empty, `FailingStreak: 0`                                                | The app died before the first probe, usually on a setting or a secret file its boot refuses                                                   | `docker compose logs <service>`                                                                                                                              |
-| A response without the security headers                                                                  | A `location` block set a header and dropped the inherited set                                                                                 | Include `nginx/shared/security_headers.conf` in that block, and write its own `Cache-Control`                                                                |
+| A response without the security headers                                                                  | A `location` block set a header and dropped the inherited set                                                                                 | Include `nginx/shared/security_headers.conf` in that block                                                                                                   |
 | A monitor alerts                                                                                         | What its monitor watches failed (§1.9)                                                                                                        | Do [`runbooks.md`](runbooks.md#22-when-a-monitor-alerts) §22                                                                                                 |
 | The uptime monitor 404s while the backend container reports healthy                                      | The monitor asks a probe's address that no exact location matches, so `location /` takes it and Next answers                                  | Point the monitor at `/api/system/is_ready` (§1.9)                                                                                                           |
 | Uptime monitor shows green during a backend outage                                                       | The error page streams after headers, so the edge status is 200                                                                               | Monitor the readiness probe (§1.9)                                                                                                                           |

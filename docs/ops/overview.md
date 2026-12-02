@@ -63,9 +63,12 @@ visible from a configuration file in this repository.
   surface as a Cloudflare error code ([`spec.md`](spec.md) §1.8).
 - **The headers a visitor receives are whatever survives the proxy**, so they are a property to
   re-verify against `nginx/shared/security_headers.conf` rather than assume.
-- **Cloudflare compresses only what arrives uncompressed**, and its own compression measured _worse_
-  than the origin's on the same file, so Next keeps compressing at the origin, nginx passing its
-  answers on as they are, and brotli is never precompressed at build time (`docs/decisions.md`).
+- **Cloudflare passes a cached file through and encodes a page again.** A file under
+  `/_next/static/` reaches the visitor in the gzip Next sent, which measured smaller than
+  Cloudflare's own zstd on the same file. A page it fetches fresh it decompresses and sends in the
+  visitor's preferred encoding: a browser's request for the home page came back as zstd, 20,864
+  bytes, on 2026-12-02. So Next keeps compressing at the origin, nginx passing its answers on as
+  they are, and brotli is never precompressed at build time (`docs/decisions.md`).
 - **The AI-crawler opt-out is an enforcement in one edge setting and a request in a second.**
   Cloudflare's AI-bot controls block the AI-training crawlers. Its managed `robots.txt` puts their
   list before the rules `fl_frontend/src/app/robots.ts` writes, which each crawler chooses whether
