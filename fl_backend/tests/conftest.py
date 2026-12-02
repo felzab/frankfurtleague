@@ -19,7 +19,6 @@ from tests.database import bounded_case, close_the_shared_clients
 from tests.documents import EINWILLIGUNG, rules_document
 from tests.payloads import PayloadFactory
 from tests.tier import is_db_marked, refuse_server_fixtures
-from tests.worker import guard_every_database, release_every_database
 
 if TYPE_CHECKING:
     from testcontainers.core.container import DockerContainer
@@ -420,10 +419,6 @@ def _default_tier_markexpr(config: pytest.Config) -> str | None:
     return None
 
 
-def pytest_configure(config: pytest.Config) -> None:
-    guard_every_database()
-
-
 # First, so the refusal lands before pytest sets up the server fixture it names.
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item: pytest.Item) -> None:
@@ -461,7 +456,6 @@ def pytest_configure_node(node: Any) -> None:
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
-    release_every_database()
     _UNSTARTED.clear()
 
     if _SHARED_SERVERS:
