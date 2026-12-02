@@ -174,7 +174,7 @@ RESOLVED: Final = "resolver 127.0.0.11 valid=10s;\nlocation / { proxy_pass http:
         pytest.param(RESOLVED.replace(" valid=10s", ""), "no valid=", id="no-lifetime"),
     ],
 )
-def test_an_upstream_a_recreated_container_leaves_behind_fails(edge_conf: str, said: str):
+def test_a_literal_host_or_a_wrong_resolver_fails(edge_conf: str, said: str):
     """Each keeps nginx on a recreated container's old address, or asks a server that cannot find the new one."""
     found = checker.upstreams(edge_conf, "e")
 
@@ -299,6 +299,25 @@ def test_a_finding_in_either_stack_fails_the_run(failing: str, tmp_path: Path):
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert failures(done) == [f"✗  {failing}: backend is handed MONGODB_URI in its environment"], done.stdout
+
+
+def test_a_literal_host_and_a_widened_trust_in_the_shared_file_fail_both_edges(tmp_path: Path):
+    """`main` runs both of the edge's configuration rules, which the cases calling each rule alone cannot see."""
+    production, local = clean_pair(tmp_path)
+    faulted = conf() + RESOLVED + "location = /x { proxy_pass http://frontend:3000; }\nset_real_ip_from 173.245.48.0/20;\n"
+    (tmp_path / "nginx/shared/edge.conf").write_bytes(faulted.encode())
+
+    done = run_main(production, local, tmp_path)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert sorted(failures(done)) == sorted(
+        line
+        for edge in checker.EDGE_NAMES.values()
+        for line in (
+            f"✗  {edge}: proxy_pass http://frontend:3000 names no upstream variable",
+            f"✗  {edge} trusts ['{CONNECTOR}', '173.245.48.0/20'] with set_real_ip_from, and the connector is {CONNECTOR}",
+        )
+    ), done.stdout
 
 
 def test_a_rendered_model_without_an_edge_or_a_pinned_connector_fails_the_run(tmp_path: Path):

@@ -434,16 +434,13 @@ def trusted_connector(conf: str, address: str, name: str) -> list[Finding]:
 
 # Docker's embedded DNS, the one resolver that finds a container by its service name on the stacks' networks.
 EMBEDDED_DNS: Final = "127.0.0.11"
-# A literal host in `proxy_pass` is a server group nginx resolves once, as it loads, and keeps a recreated
-# container's old address; a variable is resolved through the resolver as requests arrive.
+# A variable is resolved as requests arrive; nginx 1.27.3 on also re-resolves an `upstream` whose servers carry
+# `resolve` in a `zone`, but the edge keeps the one form so that this rule holds one.
 UPSTREAM_VARIABLES: Final = frozenset({"http://$frontend_upstream", "http://$backend_upstream"})
 
 
 def upstreams(conf: str, name: str) -> list[Finding]:
-    """Every `proxy_pass` names an upstream variable, and one `resolver` asks Docker's DNS alone for a bounded time.
-
-    Every depth is read, as `trusted_connector` reads it: a second resolver replaces the shared one for what it wraps.
-    """
+    """Every `proxy_pass` names an upstream variable, and one `resolver` asks Docker's DNS alone for a bounded time."""
     resolvers: list[tuple[str, ...]] = []
     findings: list[Finding] = []
     for directive in walk(parse(conf, name)):

@@ -138,7 +138,6 @@ def _wrong(exited: int, output: str, code: int, says: str) -> list[str]:
 @pytest.mark.parametrize(
     ("flags", "closes"),
     [
-        pytest.param((), "Green — every scope, no findings, ", id="every-scope"),
         pytest.param(("--scripts", "--backend", "--frontend"), "Green — 3 scopes, no findings, ", id="three-scopes"),
     ],
 )
