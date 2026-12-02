@@ -186,7 +186,7 @@ def restarted_nginx(calls: list[str]) -> bool:
     ("named", "new"),
     [
         pytest.param("frontend", containers(frontend="running starting"), id="starting"),
-        pytest.param("cloudflared", containers(cloudflared=None), id="no-container-at-all"),
+        pytest.param("backend", containers(backend=None), id="no-container-at-all"),
         pytest.param("backend", containers() + "backend running unhealthy\n", id="one-of-two-containers-unhealthy"),
     ],
 )
@@ -209,6 +209,13 @@ def test_a_service_the_last_read_names_fails_the_deploy_although_up_answered_0(n
         pytest.param(
             0, containers(nginx=None), f"{NEW} came up, but the last read finds nginx not running", id="the-read-after-it-names-nginx"
         ),
+        # Read as a list, since the repository's IFS joins a list's words with a newline.
+        pytest.param(
+            0,
+            containers(nginx=None, cloudflared=None),
+            f"{NEW} came up, but the last read finds nginx, cloudflared not running",
+            id="beside-another-service",
+        ),
     ],
 )
 def test_an_nginx_the_start_leaves_failing_names_the_commit_to_pull(new_up: int, new: str, said: str, tmp_path: Path):
@@ -216,7 +223,7 @@ def test_an_nginx_the_start_leaves_failing_names_the_commit_to_pull(new_up: int,
     code, out, err, calls, pinned = deploy(tmp_path, new_up=new_up, new=new)
 
     assert code == 1, out + err
-    assert f"compose logs --tail=60 nginx TAG={NEW}" in calls, calls
+    assert any(call.startswith("compose logs --tail=60 nginx") for call in calls), calls
     assert not restarted_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert said in last_line(err) and PULL_A_COMMIT in last_line(err), err
@@ -299,6 +306,25 @@ def test_another_service_failing_after_nginx_came_up_names_the_build_before(tmp_
     assert restarted_nginx(calls), calls
     assert pinned == f"TAG={PREVIOUS}\n"
     assert "the last read finds backend not running" in last_line(err) and GO_BACK in last_line(err), err
+    assert PULL_A_COMMIT not in err, err
+
+
+@pytest.mark.parametrize(
+    ("new_up", "new", "restarted"),
+    [
+        pytest.param(1, containers(frontend="running unhealthy", nginx=None), None, id="at-the-start"),
+        pytest.param(0, containers(), containers(backend="running unhealthy", nginx=None), id="after-its-restart"),
+    ],
+)
+def test_an_nginx_failing_beside_the_frontend_or_the_backend_names_the_build_before(
+    new_up: int, new: str, restarted: str | None, tmp_path: Path
+):
+    """nginx starts only once both are healthy, so beside either one its failure says nothing of its configuration."""
+    code, out, err, calls, pinned = deploy(tmp_path, new_up=new_up, new=new, restarted=restarted)
+
+    assert code == 1, out + err
+    assert pinned == f"TAG={PREVIOUS}\n"
+    assert GO_BACK in last_line(err), err
     assert PULL_A_COMMIT not in err, err
 
 

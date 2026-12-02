@@ -9,7 +9,8 @@
 # Exit 0 deployed; 1 failed, the stack left as it stands: once the start has begun, every failure, of
 # the start, of the reads after it and of nginx's test and restart, prints each service's account, and
 # the last line names the way back: where nginx refused the configuration or a state read finds it
-# failing, the start's included, docs/ops/runbooks.md section 1, Going back by hand, and otherwise
+# failing with the frontend and the backend healthy, the start's included, docs/ops/runbooks.md
+# section 1, Going back by hand, and otherwise
 # the command that deploys the build pinned before, never to be run after a deploy whose migration
 # has changed the stored data; a pin that could not be written after the restart leaves the new build
 # live, the last line naming the run that pins it; 2 refused, a wrong argument, a machine that is not
@@ -145,6 +146,19 @@ read_states() {
   (( ${#FAILING[@]} == 0 ))
 }
 
+# nginx starts only once the frontend and the backend are healthy, so beside either one its failure
+# says nothing of its configuration.
+nginx_fails_on_its_own() {
+  local service nginx=0
+  for service in "${FAILING[@]}"; do
+    case "$service" in
+      nginx) nginx=1 ;;
+      frontend|backend) return 1 ;;
+    esac
+  done
+  (( nginx ))
+}
+
 # The services' own healthchecks decide, and their last lines say why. Each read is an account of a
 # failure already decided, so one compose cannot give is shown and passed: ending the run there would
 # lose the last line, which names the way back.
@@ -204,8 +218,8 @@ ${unbuilt}"
 step "Starting ${tag}"
 failure="${tag} did not come up"
 way_back=""
-# The way back wherever nginx failed: nginx reads the checkout's files at any start, so a deploy of an
-# earlier build meets them again.
+# The way back wherever nginx failed on its own: nginx reads the checkout's files at any start, so a
+# deploy of an earlier build meets them again.
 BY_HAND="Pull a commit whose configuration nginx takes and deploy it, as docs/ops/runbooks.md section 1, Going back by hand, says."
 # Where the frontend's log is read from, as Docker's `--since` takes a Unix timestamp:
 # seconds[.nanoseconds], a point whatever separator the locale gives the clock.
@@ -257,8 +271,8 @@ fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
       # 3 is the restart's own failure, whose `failure` above says all there is.
       if (( read_rc < 3 )); then
         read_failure "nginx came up on this checkout's configuration" "$read_rc"
-        # nginx has taken the configuration where another service fails, so the build before runs under it.
-        if [[ " ${FAILING[*]} " != *" nginx "* ]]; then way_back=""; fi
+        # nginx has taken the configuration, so unless it fails on its own the build before runs under it.
+        if ! nginx_fails_on_its_own; then way_back=""; fi
       fi
     fi
   else
@@ -267,7 +281,7 @@ fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
 fi
 
 show_failure
-if [[ " ${FAILING[*]} " == *" nginx "* ]]; then way_back="$BY_HAND"; fi
+if nginx_fails_on_its_own; then way_back="$BY_HAND"; fi
 if [[ -n "$way_back" ]]; then die "${failure}. The stack stands as it is. ${way_back}"; fi
 # Never to the tag that has just failed.
 if [[ -z "$prev" || "$prev" == "$tag" ]]; then
