@@ -438,7 +438,8 @@ scope_frontend() {
   # Every step ended before the first verdict, since a crash's verdict ends the scope where it stands.
   for pid in "${running[@]}"; do wait "$pid" || true; done
 
-  # `strictPeerDependencies` refuses an out-of-range peer only while `pnpm install` resolves.
+  # A frozen install, the image's offline one among them, accepts a peer outside the range a package
+  # asks for, so this is the one check of every peer range the committed lockfile installs.
   step "frontend · pnpm  (every peer in range)"
   beside_verdict "${at}/peers" "fl_frontend's lockfile installs a peer outside the range a package asks for — pnpm names it above." \
     "pnpm peers check" \
