@@ -25,7 +25,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can         |
 | [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own              |
 | [17. Clearing an address's code lock](#17-clearing-an-addresss-code-lock)                                                     | Who meets it, when it lifts, and what clearing it costs          |
-| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and where its hand step is named    |
+| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                  |
 | [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it          |
 | [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                 |
 | [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                  |
@@ -151,6 +151,11 @@ nginx takes and deploy it.
 
 ### Going back by hand
 
+**Going back moves the images alone.** The compose file and `nginx/` stay as the checkout holds
+them, so the build gone back to runs under this checkout's configuration. Where `nginx -t` refused
+it, a deploy of the older tag meets the same refusal: pull a commit whose configuration nginx takes
+and deploy it instead.
+
 **`./scripts/ops/deploy.sh <older tag>` needs the registry**: its prune removes the older build's
 images, which no container references, and its pull fetches them again. **Without the registry**,
 start the build the last deploy replaced, whose images are still on the host, read its services,
@@ -207,8 +212,10 @@ the image, say, or Compose's own, a container that is not running, and judged no
 name is read by nothing, and the new name, never written, reads as an empty collection with nothing
 refused. Only the migration's own counts prove that a rename ran.
 
-**Run it after the migration and the deploy, never before**: it judges stored documents against the
-models of the image it runs in, so a run inside the old image reads the old shape clean.
+**Never run it inside the old image**: it judges stored documents against the models of the image it
+runs in, so a run there reads the old shape clean. After the migration and the deploy it runs as
+above; before the deploy, the check-only sitting of step 1 below alone runs it, in the new image,
+where its refusals must match the counting file's figure.
 
 **A stored name is renamed by a migration file the owner runs with `mongosh --file` in an outage,
 after the old release stops and before the new one boots.** The old release reads and writes the old
@@ -217,30 +224,50 @@ old name as missing. **This repository holds no migration runner and no migratio
 belong to the change that needs them, and every migration here is run by hand against the cluster as
 a few generated files, each counting what it changes before and after. What is written here is the
 order, begun once the change's `publish` job on `main` has succeeded (§1), since a tag never pushed
-fails step 4's pull with the site already stopped at step 2. It runs on the server in the checkout,
-the files of step 3 running from the owner's machine at a sitting
-([section 23](#23-a-sitting-against-the-cluster)) that opens before step 1:
+fails step 5's pull with the site already stopped at step 3. It runs on the server in the checkout,
+the files of steps 1 and 4 running from the owner's machine at two sittings
+([section 23](#23-a-sitting-against-the-cluster)): step 1's, whose every file only reads, and the
+deploy's, which opens before step 2:
 
-1. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose
-   file. The new frontend reads it as it boots at step 4 ([below](#what-the-hold-stops)).
-2. **Stop the old release**, before pulling anything: `docker compose stop frontend backend`. Every
-   page answers an error from here until step 4 ends.
-3. **Run the change's migration files** with `mongosh --file`
+1. **Check the files against production at a check-only sitting**, a sitting of its own held before
+   the deploy's, the old release serving. Run the change's read-only counting file with
+   `mongosh --file`, then at once, on the server in the checkout, the new build's read-back from its
+   published image, `sha-1a2b3c4` standing for the tag step 5 deploys:
+
+   ```bash
+   docker run --rm --group-add 1003 -e DB_BASE_NAME=fl_main \
+     -v "$PWD/secrets:/run/secrets:ro" \
+     ghcr.io/felzab/frankfurtleague-backend:sha-1a2b3c4 python -m app.readback
+   ```
+
+   The group, the database's name and the secret files are the backend service's in
+   `docker-compose.yml`, and the read-back's exit is 1 wherever it refuses a document. **The check
+   is one equality, read off two lines printed back to back: the read-back's refused count equals
+   the figure the counting file printed, every refusal in a collection the files change.** The two
+   are read one straight after the other, since the old release keeps writing during the sitting.
+   Where they differ, the files do not fit the data production holds, and nothing below runs until
+   corrected files pass this check.
+
+2. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose
+   file. The new frontend reads it as it boots at step 5 ([below](#what-the-hold-stops)).
+3. **Stop the old release**, before pulling anything: `docker compose stop frontend backend`. Every
+   page answers an error from here until step 5 ends.
+4. **Run the change's migration files** with `mongosh --file`
    ([section 23](#23-a-sitting-against-the-cluster)), in their order, each ending on its own check.
    A rename is written as a count of the rows still holding the old name, the rename, and the same
    count again, which must read 0; an added field as a count of the rows lacking it, the write, and
    the same count again, which must read 0. The rename's file drops any index the old name held, by
    a `dropIndex` line: `createIndexes` refuses a name already held at different options and creates
    nothing under a name it does not declare, so the boot would leave the old index standing forever.
-4. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
+5. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
    names is never run, since the build before cannot read the renamed data (§1).
-5. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
+6. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
    check the change's files hold for after the boot.
-6. **Lift the hold**: delete the line `RESTORE_HOLD=on` from that `.env`, then run
+7. **Lift the hold**: delete the line `RESTORE_HOLD=on` from that `.env`, then run
    `docker compose up -d --wait --force-recreate frontend`. The first hourly pass runs a minute
    after that boot.
 
-**Where a file stops at step 3, boot nothing.** What it changed before stopping may be what the old
+**Where a file stops at step 4, boot nothing.** What it changed before stopping may be what the old
 release cannot read, so run it again once its stop is understood: a migration file is written to be
 run again, as below. Only where the stop says nothing was changed may the old release start again,
 with `docker compose start frontend backend`, nothing having been pulled yet. That starts the
@@ -250,7 +277,7 @@ before the next deploy, which would otherwise boot held.
 ### What the hold stops
 
 **The frontend reads `RESTORE_HOLD` once, as it boots**, so the line takes effect at the frontend's
-next start and not before: a deploy's, or the recreate step 6 runs. Without it, the frontend's first
+next start and not before: a deploy's, or the recreate step 7 runs. Without it, the frontend's first
 hourly pass runs a minute after its boot (`fl_frontend/src/scheduler.ts :: FIRST_PASS_DELAY_MS`), on
 data no read-back has judged yet. While it holds:
 
@@ -1354,9 +1381,10 @@ read 2026-10-04). **Production holds the widget's own pair**, the site key in `d
 and the secret in `secrets/turnstile_secret_key`, both from the Cloudflare dashboard's Turnstile
 widget, and refuses to boot on either published test key.
 
-**On the server, `secrets/` needs no reader but its owner**: Docker mounts each file as root, and
-every write below runs under `sudo`. `sudo chmod o-rx secrets` closes it to other users, and each
-file's own mode guards its value either way.
+**On the server, `secrets/` needs no reader but its owner, the login user**: the Docker daemon,
+which runs as root, mounts each file, and every write below runs under `sudo`.
+`sudo chmod o-rx secrets` closes it to other users, and each file's own mode guards its value either
+way.
 
 **On the server, each file is owned by the user that reads it** ([`spec.md`](spec.md) §1.2): a new
 value is written without ever existing under another owner or mode, and without passing through the
@@ -1455,21 +1483,26 @@ alert a security update can fix.** Each runs the whole of CI, and none merges by
 - **A green pull request is merged**, and deployed by
   [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) once its `publish` job on
   `main` has succeeded.
-- **A red one waits on a hand step**, which a comment in `.github/dependabot.yml` names. Push the
-  step to the bot's branch:
+- **A red one waits on a hand step**, pushed to the bot's branch:
   - a new Node: `fl_frontend/package.json :: devEngines` moved to the image's tag, then
     `pnpm install` to rewrite the lockfile, as [`spec.md`](spec.md#11-service-inventory)'s "The
     toolchain an image bakes in is the one the checkout declares" says. Each checkout's next
     `pnpm install` downloads that release;
   - Playwright or orval: the journeys' Playwright image pin, or `pnpm run contract`;
-  - a package a `patchedDependencies` entry keys: the patch, read again and moved by hand;
   - a frontend security update under a day old: nothing but a re-run of its failed job a day on.
+- **Any other red one is an update that breaks a check**: repaired on the bot's branch, or closed
+  with its reason.
 - **A pull request Dependabot cannot update**, its log under Insights, Dependency graph, Dependabot
   naming an error such as "Dependabot can't resolve your JavaScript dependency files", is carried by
   hand: the same releases on a branch of its own. Dependabot closes its pull request once `main`
   holds them
   ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-errors),
-  read 2026-12-02).
+  read 2026-12-02). A package a `patchedDependencies` entry keys is such an update, pnpm refusing it
+  with `ERR_PNPM_UNUSED_PATCH`, so its patch is read again and moved to the new version on that
+  branch.
+- **pnpm's own release moves by hand**, `fl_frontend/package.json :: packageManager` and
+  `fl_frontend/Dockerfile :: PNPM_VERSION` together, on the monthly frontend pull request's branch
+  where a newer one is out: the image's offline install fails where the two differ.
 - **An alert on a package production runs** is fixed by its security update, merged and deployed as
   above, or by hand where Dependabot opens none.
 - **An alert on a development-only package whose fix the package pulling it in does not yet admit**
@@ -1553,7 +1586,7 @@ repository's settings, the two packages' and his own account's, after any change
 **The alert names its monitor, and [`spec.md`](spec.md) §1.9 says what that monitor's failure
 means.** The heartbeat's alert is [section 9](#9-checking-that-the-hourly-passes-have-run)'s. Docker
 restarts a service whose process exits, never one that only reads unhealthy, so a hung service stays
-hung until it is restarted. For the other three monitors, in the checkout on the server:
+hung until it is restarted. For the other two monitors, in the checkout on the server:
 
 1. **Find the service that is not healthy**:
    `docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'`. Each service reads `running`,

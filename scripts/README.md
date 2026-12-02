@@ -10,7 +10,7 @@ prints it. On Windows, run them from Git Bash.
 | `scripts/gate/tools.Dockerfile`         | —                 | The shellcheck, actionlint and lychee images the gate runs, one pinned `FROM` each; never built            |
 | `scripts/checks/check_compose_model.py` | any               | Each stack's rendered Compose model against what it may publish, mount, trust and hand out                 |
 | `scripts/checks/check_public_routes.py` | any               | Every route handler and metadata convention against the edge location metering it                          |
-| `scripts/checks/edge_test.py`           | any               | Both edges started over the checkout's nginx files, and what each logs, sends and refuses                  |
+| `scripts/checks/edge_test.py`           | any               | pytest, from the root: both edges on the checkout's nginx files, and what each logs, sends and refuses     |
 | `scripts/ops/local.sh`                  | Windows           | The production images built from this tree, behind nginx, with a database of its own                       |
 | `scripts/ops/made_up_seed.sh`           | any               | The made-up league loaded into the local or end-to-end stack; `local.sh` and CI run it                     |
 | `scripts/ops/e2e_stack.sh`              | any               | The end-to-end stack raised with keys of its own and the made-up league; `local.sh --e2e` and CI run it    |

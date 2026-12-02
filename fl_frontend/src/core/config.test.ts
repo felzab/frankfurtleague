@@ -39,7 +39,7 @@ const FILES = {
 
 /*
  * Each rule refuses a production boot that would otherwise serve as though healthy: a test key passes every visitor, a
- * missing production secret leaves mail held, and an API_URL through the public origin answers the footer's probe alone.
+ * missing production secret leaves mail held, and an API_URL through the public origin keeps both HTTP monitors green.
  */
 describe("a production boot", () => {
   it.each([

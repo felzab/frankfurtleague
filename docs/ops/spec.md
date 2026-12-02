@@ -85,10 +85,10 @@ production runs:
 - the backend image's uv is the release CI installs, which
   `.github/actions/backend-toolchain/action.yml` reads off that image's `FROM` line.
 
-Dependabot's `docker` ecosystem moves a tag alone, so its pull request for a new Node or Python
-series is refused by `scripts/tests/test_image_pins.py` until the pin moves on the same branch.
-**Its pull request for a new uv is the whole change, and meets no wait**: CI reads the one line it
-moves, and `ghcr.io` publishes no date, so the ecosystem's cooldown holds nothing back.
+Dependabot's `docker` ecosystem moves a tag alone, so its pull request for a new Node release is
+refused by `scripts/tests/test_image_pins.py` until the pin moves on the same branch. **Its pull
+request for a new uv is the whole change, and meets no wait**: CI reads the one line it moves, and
+`ghcr.io` publishes no date, so the ecosystem's cooldown holds nothing back.
 
 **`orval` is pinned exactly** (`fl_frontend/package.json`): a generator release can change the
 generated client, so a bump is its own change, regenerated in the same pull request.
@@ -298,9 +298,9 @@ the connector's own address stands, and every visitor shares one key.
 (`nginx/shared/http.conf :: map $remote_addr $client_net`), since a /64 is the smallest block anyone
 is allocated.
 
-**A page load meets no meter at this edge**, a link page's included: a zone keyed on every request
-would stall page loads, so one network fetching pages fast shows as a slow site for as long as it
-lasts.
+**No page load meets a meter at this edge but the sign-in's landing**, a link page's included: a
+zone keyed on every request would stall page loads, so one network fetching pages fast shows as a
+slow site for as long as it lasts.
 
 **A link page's location writes no error line at all** (`error_log /dev/null`), its frontend failing
 included, which `scripts/checks/edge_test.py` holds. nginx writes every error line with the request
@@ -336,7 +336,7 @@ by what the request asks for (`nginx/shared/http.conf :: $edge_refusal_target`):
 sentence. Next hands a server action's caller a failed answer's body as the error only under exactly
 that type, and the frontend reads the sentence as a press that wrote nothing
 (`fl_frontend/src/kit/edgeRefusal.ts`); a `charset` would make every refused press read as an
-unclear save. Cloudflare's tunnel hands both answers on unchanged, as a refused link page showed on
+unclear save. Cloudflare's tunnel hands both answers on unchanged, as refused requests showed on
 2026-11-29: the sentence under exactly `Content-Type: text/plain`, and the page under
 `text/html; charset=utf-8`, each with the edge's own status and body.
 
@@ -601,7 +601,8 @@ takes the refusing branch, keyed off Next's own `isCI`.
 
 **One tracked file a gate run writes is not a formatter's doing**: `next typegen` rewrites
 `fl_frontend/tsconfig.json` where a `compilerOptions` key is absent (Next's
-`writeConfigurationDefaults`).
+`writeConfigurationDefaults`), and the change that meets the rewrite commits it, since CI judges the
+file as rewritten rather than as committed.
 
 **A manifest is compared against its lockfile once, in CI, before any scope reads the installed
 tree**: `.github/actions/backend-toolchain/action.yml` syncs with `uv sync --locked` and
@@ -639,9 +640,9 @@ wrote, sent and answered:
 - every zone refusing past its figure;
 - every body cap, taking its figure and refusing a byte past it.
 
-A run that judged nothing ends on pytest's 2, a refusal rather than a verdict (§1.7): a model
-Compose cannot render, a figure the parser cannot read, a log line a case waits for that never
-comes, and a failing frontend that a request never reached.
+A run that judged nothing ends on pytest's 2, a refusal rather than a verdict (§1.7): any module
+that fails to collect, a figure the parser cannot read among them, a model Compose cannot render, a
+log line a case waits for that never comes, and a failing frontend that a request never reached.
 
 `scripts/checks/check_compose_model.py` reads the models `docker compose config` renders:
 production's alone and the merged local pair, each held to every rule of its `:: RULES`, which the
@@ -674,10 +675,12 @@ prefix names the class, the stem names the subject, and the extension names the 
 | `.sh` `.py` | bash, and Python at the version `fl_backend/.python-version` pins: the backend virtualenv's |
 | `.mjs`      | node, taken only where the subject needs a parser bash and Python do not have               |
 
-Two names the scheme does not classify: `scripts/lib/checker_kernel.py`, which every checker
-imports, and `scripts/lib/nginx_conf.py`, which the compose and route checkers and the edge test
-import, so neither the `_` of a sourced script nor the bare name of one run directly says what it
-is.
+Three names the scheme does not classify, so neither the `_` of a sourced script nor the bare name
+of one run directly says what each is:
+
+- `scripts/lib/checker_kernel.py`, which every checker imports;
+- `scripts/lib/nginx_conf.py`, which the compose and route checkers and the edge test import;
+- `scripts/checks/edge_test.py`, a pytest module the ops scope runs, never a script run directly.
 
 **The output standard.** One vocabulary, one verb per meaning, and no script writes formatting of
 its own:
@@ -727,15 +730,17 @@ itself: pnpm answers 1 for a registry it could not reach as for a finding, so it
 `ERR_PNPM_META_FETCH_FAIL`, `NO_OFFLINE_META` and `FETCH_<status>` codes are a refusal, and its
 `ERR_PNPM_NO_SCRIPT`, where no tool ran, a crash.
 
-**A refusal is the guards' and the checkers' to raise.** A guard, a function of `_lib.sh`'s Guards
-section asking one question of the machine (Docker answering, a plugin installed, pnpm starting, the
-virtualenv synced), refuses on any failure. A checker of ours answers 2 for an input it could not
-judge, on `scripts/lib/checker_kernel.py`'s scale, which fixes 0, 1, 2 and 3 in one place and
-answers an exception escaping a checker 3; the gate reads that 2 as a refusal only where a step
-names the program on this contract (`check --checker`), and a script calling another reads it
-through `run_contract`. A checker that fails to import answers Python's own 1, a finding with its
-traceback on screen, and the run is red either way. The made-up seed answers on the same scale, and
-so does `docker compose exec`, which runs it and answers its own failure 1.
+**A refusal is the guards', the checkers' and the edge test's to raise.** A guard, a function of
+`_lib.sh`'s Guards section asking one question of the machine (Docker answering, a plugin installed,
+pnpm starting, the virtualenv synced), refuses on any failure. A checker of ours answers 2 for an
+input it could not judge, on `scripts/lib/checker_kernel.py`'s scale, which fixes 0, 1, 2 and 3 in
+one place and answers an exception escaping a checker 3; the gate reads that 2 as a refusal only
+where a step names the program on this contract (`check --checker`), and a script calling another
+reads it through `run_contract`. A checker that fails to import answers Python's own 1, a finding
+with its traceback on screen, and the run is red either way. The made-up seed answers on the
+checkers' scale, and so does `docker compose exec`, which runs it and answers its own failure 1. The
+edge test answers on pytest's scale instead, whose 2 is also any module that fails to collect, so an
+import it breaks reads as a refusal, its traceback on screen (§1.6).
 
 **A command run bare is plain bash under strict mode**: any status but 0 is a crash through the
 error trap, which names the line. Bash suspends `set -e` and that trap for every command a function
@@ -791,12 +796,17 @@ deliberately off.
   script Cloudflare injects, so a reader without JavaScript sees `[email protected]` where the
   league's address stands.
 - **JavaScript Detections is off**, set through the API as `enable_js: false` in the zone's Bot
-  Management configuration on 2026-12-02. This plan's dashboard shows no switch for it, and it stood
-  on with Bot Fight Mode off, injecting `/cdn-cgi/challenge-platform/scripts/jsd/main.js` into every
-  HTML page, a script Cloudflare documents as issuing a `cf_clearance` cookie the privacy notice
-  does not name
+  Management configuration on 2026-12-02. The dashboard shows no switch for it, and it stood on with
+  Bot Fight Mode off, injecting `/cdn-cgi/challenge-platform/scripts/jsd/main.js` into every HTML
+  page, a script Cloudflare documents as issuing a `cf_clearance` cookie the privacy notice does not
+  name
   (<https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/>).
-  A `GET` of `/zones/<zone>/bot_management` reads it.
+  **Bot Fight Mode is off and stays off**: under it, the same page says, JavaScript Detections is on
+  and cannot be disabled. A `GET` of `/zones/<zone>/bot_management` reads the configuration. To set
+  `enable_js: false` again, `PUT` the whole body that `GET` returned to the same path with
+  `enable_js` alone changed, since Cloudflare's update page
+  (<https://developers.cloudflare.com/api/resources/bot_management/methods/update/>) does not say
+  that a field the body omits keeps its value.
 - **Cloudflare answers every plain-HTTP request itself** with a `301` to `https://` on the same host
   (observed 2026-10-20 as `Server: cloudflare` on that answer for both hostnames). Which setting
   answers is inferred rather than read: Always Use HTTPS fits, and a redirect rule would answer the
