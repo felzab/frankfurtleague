@@ -171,18 +171,8 @@ async def standing(database: AsyncDatabase) -> list[ObjectId]:
 
 
 class TestTheDeadlineClock:
-    async def test_a_registration_of_another_season_is_untouched(self, mongo_replica_set_url: str):
-        """Every removal names this season alone."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await sweep(database, client)
-
-            return await standing(database)
-
-        assert OTHER_SEASON_OID in await on_a_league(mongo_replica_set_url, body)
-
     async def test_a_running_seasons_pass_takes_exactly_the_rows_past_their_day(self, mongo_replica_set_url: str):
-        """Each clock's filter is its whole judgement: the deadline's own day still answers, and a decision's days end on the fourteenth."""
+        """Each clock's filter judges this season alone: the deadline's own day still answers, and a decision's days end on the fourteenth."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await sweep(database, client)
