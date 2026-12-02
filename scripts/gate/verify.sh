@@ -10,6 +10,9 @@
 #   ./scripts/gate/verify.sh --verbose         stream each tool's own output instead of capturing it
 #   ./scripts/gate/verify.sh --help
 
+# Each scope is called by a name built at run time and each cleanup by a trap. The linter follows
+# neither call, so it would report them, and every helper they call, as never invoked.
+# shellcheck disable=SC2329
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/_lib.sh" || exit 3
 
 SCOPES=(scripts docs backend format frontend-units frontend ops db images)
