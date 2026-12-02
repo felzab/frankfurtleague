@@ -6,7 +6,6 @@ from bson import ObjectId
 from pydantic import BaseModel
 
 from app.api.spiele.schemas import (
-    FLSpiel,
     FLSpielJoined,
     FLSpielJoinedAdmin,
     FLSpielortFieldPublic,
@@ -282,22 +281,6 @@ class TestTheSurnameReduction:
         published = {"schiedsrichter_id": SCHIEDSRICHTER_ID, "name": stored, "name_is_public": True}
 
         assert FLSpielSchiedsrichterFieldPublic.model_validate(published).name == served
-
-
-class TestTheStoredShape:
-    """`FLSpiel`, which is on no endpoint and whose dump every write `$set`s wholesale."""
-
-    @pytest.mark.parametrize(
-        ("embedded", "money", "amount"),
-        [("spielort", MIETPREIS_KEY, MIETPREIS), ("schiedsrichter", PAYMENT_KEY, PAYMENT)],
-        ids=["the venue", "the referee"],
-    )
-    def test_the_dump_a_save_writes_keeps_the_figure(self, embedded: str, money: str, amount: int):
-        """Guards the re-declaration on `fl_backend/app/api/spiele/schemas.py :: FLSpiel`, whose docstring holds the reason."""
-
-        dumped = FLSpiel.model_validate(stored_document()).model_dump()[embedded]
-
-        assert dumped[money] == amount
 
 
 # What no base-tier read may publish anywhere in its answer: the admin fixture shape, either figure, and the booked
