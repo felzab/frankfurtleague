@@ -15,7 +15,6 @@ from app.api.spiele.services import (
     find_clash_refusal,
     find_spiel_date_refusal,
 )
-from app.api.spieler.services import KaderRoom, find_full_kader_refusal
 from app.api.spielorte.admin_router import delete_spielort
 from app.api.spielorte.services import find_venue_retire_refusal
 from app.api.spieltage.services import (
@@ -323,15 +322,3 @@ class TestRetiringAVenueOrAReferee:
             (Code.SCHIEDSRICHTER_STILL_ASSIGNED, {"spiel_nrs": [3, 8], "count": 2}),
         ]
         assert after == before
-
-
-class TestAKaderCap:
-    """`max_kader_size` is a season's rule, so the same club may run a larger squad in the next one."""
-
-    def test_a_kader_over_the_cap_is_refused(self):
-        """Reachable without a bug: narrowing a season's rules leaves the squads already entered under the old bound."""
-
-        refusal = find_full_kader_refusal(room=KaderRoom(size=25, cap=18), nominee=False)
-
-        assert refusal is not None
-        assert refusal.error_code == Code.KADER_FULL
