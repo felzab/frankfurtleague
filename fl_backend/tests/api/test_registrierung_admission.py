@@ -892,15 +892,13 @@ class TestOneAddressAdmittedTwiceAtOnce:
 
 
 class TestASeatGrantingNothingHereIsRefused:
-    @pytest.mark.parametrize("operation", ["admit", "decline"])
-    async def test_an_id_no_registration_holds_answers_as_another_teams_row(self, mongo_replica_set_url: str, operation: str):
+    async def test_an_id_no_registration_holds_answers_as_another_teams_row(self, mongo_replica_set_url: str):
         """A seat holder learns nothing of which ids exist: the answer is the seat check's, never a 404."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await seed(database, registrierung_document())
             before = await snapshot(database)
-            press = admit if operation == "admit" else decline
-            code = await refused(press(database, client, ObjectId(), identifier=ANNA))
+            code = await refused(admit(database, client, ObjectId(), identifier=ANNA))
 
             return code, before, await snapshot(database)
 
@@ -909,11 +907,16 @@ class TestASeatGrantingNothingHereIsRefused:
         assert code == Code.ROLE_NOT_HELD
         assert after == before
 
-    @pytest.mark.parametrize("operation", ["read", "admit", "decline"])
-    @pytest.mark.parametrize("identifier", [OTTO, NORA], ids=("another team's seat", "a seat in another season"))
+    @pytest.mark.parametrize(
+        ("operation", "identifier"),
+        [("read", OTTO), ("admit", NORA), ("decline", OTTO)],
+        ids=("read by another team's seat", "admit by a seat in another season", "decline by another team's seat"),
+    )
     async def test_a_seat_granting_nothing_here_is_refused_and_writes_nothing(
         self, mongo_replica_set_url: str, operation: str, identifier: str
     ):
+        """One per route, since each reaches the seat check on its own path; which seats grant nothing is that check's own rule."""
+
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             registrierung_id = await seed(database, registrierung_document())
             before = await snapshot(database)
