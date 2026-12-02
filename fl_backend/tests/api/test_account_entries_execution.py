@@ -58,15 +58,18 @@ PAST, ACTIVE = "2025", "2026"
 WILTRUDIS = "wiltrudis.ehrenpreis@schule.example.org"
 # Asked with its domain in capitals, stored folded.
 KAETHE = "kaethe@XN--MLLER-KVA.EXAMPLE.ORG"
+# The every-kind address's local part at another domain: a read narrowed by the local part reaches its records.
+ELSEWHERE = WILTRUDIS.replace("@schule.example.org", "@anderswo.example.org")
 NOBODY = "niemand@schule.example.org"
 
-TEAMS = [ObjectId(f"6890a1b2c3d4e5f6078600{n:02d}") for n in range(1, 6)]
+TEAMS = [ObjectId(f"6890a1b2c3d4e5f6078600{n:02d}") for n in range(1, 7)]
 
 PUPIL = ObjectId("6890a1b2c3d4e5f607860101")
 REFEREE_LIVE = ObjectId("6890a1b2c3d4e5f607860111")
 REFEREE_RETIRED = ObjectId("6890a1b2c3d4e5f607860112")
 REFEREE_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860113")
 REFEREE_KAETHE = ObjectId("6890a1b2c3d4e5f607860114")
+REFEREE_RETIRED_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860115")
 
 BEWERBUNG_PENDING = ObjectId("6890a1b2c3d4e5f607860121")
 BEWERBUNG_DECIDED = ObjectId("6890a1b2c3d4e5f607860122")
@@ -89,6 +92,7 @@ EXPECTED: dict[str, set[tuple[str, str]]] = {
         ("registrierungen", str(REGISTRIERUNG_NEW)),
     },
     KAETHE: {("schiedsrichter", str(REFEREE_KAETHE)), ("registrierungen", str(REGISTRIERUNG_KAETHE))},
+    ELSEWHERE: set(),
     NOBODY: set(),
 }
 
@@ -175,6 +179,7 @@ async def _seed(database: AsyncDatabase) -> None:
             _referee(REFEREE_LIVE, WILTRUDIS, "Wiltrudis Ehrenpreis"),
             _referee(REFEREE_RETIRED, WILTRUDIS, "Wiltrudis E.", inactive_since="2026-07-01"),
             _referee(REFEREE_UNCONFIRMED, WILTRUDIS, "W. Ehrenpreis", einwilligung=None),
+            _referee(REFEREE_RETIRED_UNCONFIRMED, WILTRUDIS, "W. E. Ehrenpreis", inactive_since="2026-07-01", einwilligung=None),
             _referee(REFEREE_KAETHE, "kaethe@xn--mller-kva.example.org", "Käthe Müller"),
         ]
     )
@@ -191,6 +196,9 @@ async def _seed(database: AsyncDatabase) -> None:
             # A withdrawn team's seat: its consent stands, so it stays the person's to withdraw.
             saison_team_document(ACTIVE, TEAMS[2], "Schule2", "SCN", austritt=dict(AUSTRITT), kontakte=_kontakte(trainer=_seat(WILTRUDIS))),
             saison_team_document(ACTIVE, TEAMS[4], "Schule4", "SEN", kontakte=_kontakte(trainer=_seat(WILTRUDIS, confirmed_at=None))),
+            saison_team_document(
+                ACTIVE, TEAMS[5], "Schule5", "SFN", austritt=dict(AUSTRITT), kontakte=_kontakte(trainer=_seat(WILTRUDIS, confirmed_at=None))
+            ),
         ]
     )
     await database[Collection.BEWERBUNGEN].insert_many(
@@ -231,7 +239,9 @@ def _counted(entries: frozenset[tuple[str, Any]]) -> set[tuple[str, str]]:
 
 
 @pytest.mark.db
-@pytest.mark.parametrize("address", list(EXPECTED), ids=["every kind and state", "a domain asked in capitals", "nothing held"])
+@pytest.mark.parametrize(
+    "address", list(EXPECTED), ids=["every kind and state", "a domain asked in capitals", "the local part at another domain", "nothing held"]
+)
 async def test_the_gate_counts_exactly_what_the_account_page_serves(mongo_replica_set_url: str, address: str):
     async with a_clean_database(mongo_replica_set_url, DATABASE_NAME, constraints=True) as (_client, database):
         await _seed(database)
