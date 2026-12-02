@@ -156,9 +156,9 @@ Then the Postausgang's drain (`fl_frontend/src/core/mail.ts :: drainOutbox`) sen
 write that owes a mail drains at once besides. **No switch holds one job back**: every job runs
 wherever a production build runs, the local stack included. **`RESTORE_HOLD=on` in the `.env` beside
 the compose file holds them all**, which `docker-compose.yml` hands the frontend and a deploy's pin
-keeps (`scripts/ops/deploy.sh :: stage_pin`), while the data is not yet what the jobs may act on:
-after a migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md) §2, §13).
-Read once at the boot, it arms no pass and makes a write's drain send nothing
+keeps (`scripts/ops/deploy.sh :: pin`), while the data is not yet what the jobs may act on: after a
+migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md) §2, §13). Read
+once at the boot, it arms no pass and makes a write's drain send nothing
 (`fl_frontend/src/core/afterResponse.ts :: drainSoon`), the mail waiting in the Postausgang.
 
 Production declares no replicas, so one process arms one timer with no lease, and an hour finding
