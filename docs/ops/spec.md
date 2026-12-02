@@ -298,7 +298,7 @@ the connector's own address stands, and every visitor shares one key.
 (`nginx/shared/http.conf :: map $remote_addr $client_net`), since a /64 is the smallest block anyone
 is allocated.
 
-**No page load meets a meter at this edge but the sign-in's landing**, a link page's included: a
+**No page load meets a meter at this edge, a link page's included, but the sign-in's landing**: a
 zone keyed on every request would stall page loads, so one network fetching pages fast shows as a
 slow site for as long as it lasts.
 
@@ -415,9 +415,10 @@ shell cannot carry. So is a hash of their style text, which changes with each li
 **Cloudflare's `https://challenges.cloudflare.com` stands in `script-src` and in `frame-src`, and in
 no other directive**, the trial's `frame-src` naming it alone: the bot check on the sign-in and the
 two public forms loads its script from there and renders its widget in a frame of that origin.
-`scripts/checks/edge_test.py` fails a response whose enforced policy loses it from either. A trial
-policy losing it would block nothing, and its reports would show the loss. Cloudflare's own list for
-the check adds `connect-src 'self'` for pre-clearance alone, which the widget does not use
+`scripts/checks/edge_test.py` fails a policy losing it from `frame-src`, and a journey fails on the
+violation a policy losing it from `script-src` raises. A trial policy losing it would block nothing,
+and its reports would show the loss. Cloudflare's own list for the check adds `connect-src 'self'`
+for pre-clearance alone, which the widget does not use
 (<https://developers.cloudflare.com/turnstile/reference/content-security-policy/>, read 2026-10-04).
 
 **The rest of the policy is load-bearing and does not depend on `script-src`:**
@@ -575,8 +576,8 @@ one scope (`scripts/tests/test_gate_jobs.py`). Beside them:
   a job missing from its `needs:`.
 - **`publish`**, on a push to `main` that `verify` passed, pushes both images the `images` job built
   and checked under their `sha-` tags, building nothing again. A change's read-back runs against
-  production after the deploy that puts it live ([`runbooks.md`](runbooks.md) §2), which keeps the
-  build before it to go back to.
+  production from the published image before the deploy that puts it live and again after it
+  ([`runbooks.md`](runbooks.md) §2), and the deploy keeps the build before it to go back to.
 
 **Every CI job that needs the backend virtualenv creates it through
 `.github/actions/backend-toolchain/action.yml`**, on the uv the backend image copies in (§1.1).
@@ -802,11 +803,20 @@ deliberately off.
   name
   (<https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/>).
   **Bot Fight Mode is off and stays off**: under it, the same page says, JavaScript Detections is on
-  and cannot be disabled. A `GET` of `/zones/<zone>/bot_management` reads the configuration. To set
-  `enable_js: false` again, `PUT` the whole body that `GET` returned to the same path with
+  and cannot be disabled. A `GET` of `/zones/<zone>/bot_management` answers the configuration as its
+  `result`. To set `enable_js: false` again, `PUT` that whole `result` to the same path with
   `enable_js` alone changed, since Cloudflare's update page
   (<https://developers.cloudflare.com/api/resources/bot_management/methods/update/>) does not say
-  that a field the body omits keeps its value.
+  that a field the body omits keeps its value. Leave out `stale_zone_configuration` and
+  `using_latest_model`, which that page marks read-only.
+- **Automatic HTTPS Rewrites is on.** It rewrites `http://` addresses to `https://` in each page's
+  answer
+  (<https://developers.cloudflare.com/ssl/edge-certificates/additional-options/automatic-https-rewrites/>),
+  so Cloudflare decompresses each HTML answer and sends it in the visitor's encoding, and passes
+  every other answer through in Next's gzip ([`overview.md`](overview.md#the-cloudflare-proxy)).
+  Observed 2026-12-02: `/` and `/impressum` answered `Content-Encoding: zstd` with
+  `cf-cache-status: DYNAMIC`, a `/_next/static` chunk gzip with `HIT`, and no page carried a script
+  Cloudflare injects.
 - **Cloudflare answers every plain-HTTP request itself** with a `301` to `https://` on the same host
   (observed 2026-10-20 as `Server: cloudflare` on that answer for both hostnames). Which setting
   answers is inferred rather than read: Always Use HTTPS fits, and a redirect rule would answer the

@@ -63,14 +63,15 @@ visible from a configuration file in this repository.
   surface as a Cloudflare error code ([`spec.md`](spec.md) §1.8).
 - **The headers a visitor receives are whatever survives the proxy**, so they are a property to
   re-verify against `nginx/shared/security_headers.conf` rather than assume.
-- **Cloudflare encodes an HTML answer again and passes every other answer through.** A zone setting
-  that changes a page's content, one of those
+- **Cloudflare encodes an HTML answer again and passes every other answer through.** Automatic HTTPS
+  Rewrites, which is on ([`spec.md`](spec.md#18-the-edges-declared-state)), rewrites each HTML
+  answer, and
   [Cloudflare's compression page](https://developers.cloudflare.com/speed/optimization/content/compression/)
-  lists, makes it decompress each HTML answer and send it in the visitor's encoding. Every other
-  answer, cached or not, reaches the visitor in Next's gzip, which on a static file measured smaller
-  than Cloudflare's zstd (2026-08-01: about 35,862 against 38,671 bytes for one 330,847-byte file).
-  So Next keeps compressing at the origin, nginx passing its answers on as they are, and brotli is
-  never precompressed at build time (`docs/decisions.md`).
+  lists it among the settings that make Cloudflare decompress such an answer and send it in the
+  visitor's encoding. Every other answer, cached or not, reaches the visitor in Next's gzip, which
+  on a static file measured smaller than Cloudflare's zstd (2026-08-01: 35,862 against 38,671 bytes
+  for one 330,847-byte file). So Next keeps compressing at the origin, nginx passing its answers on
+  as they are, and brotli is never precompressed at build time (`docs/decisions.md`).
 - **The AI-crawler opt-out is an enforcement in one edge setting and a request in a second.**
   Cloudflare's AI-bot controls block the AI-training crawlers. Its managed `robots.txt` puts their
   list before the rules `fl_frontend/src/app/robots.ts` writes, which each crawler chooses whether

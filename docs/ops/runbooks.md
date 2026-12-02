@@ -106,34 +106,34 @@ never one to nginx. `docker compose logs cloudflared` names the origin it dialle
 
 **The pin is the stack's own memory.** Compose reads `.env` for every command, so
 `docker compose ps`, `logs` and `exec` typed in the checkout reach the build that runs. A later run
-that fails names the command that deploys the build it pins.
+that fails names the way back: the build it pins, or, where nginx failed,
+[Going back by hand](#going-back-by-hand).
 
-| Ending                             | Exit      | What stands afterwards                                                                                                            |
-| ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                              |
-| Live, the pin unwritten            | 1         | The new build, under this checkout's nginx configuration; `.env` still pinning the previous build until the tag is deployed again |
-| Failed                             | 1         | The stack as Compose left it; `.env` pinning the previous build, which the last line names                                        |
-| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                     |
-| Refused                            | 2         | The stack unchanged                                                                                                               |
-| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                              |
-| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                              |
+| Ending                             | Exit      | What stands afterwards                                                                                                                                          |
+| ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                                                            |
+| Live, the pin unwritten            | 1         | The new build, under this checkout's nginx configuration; `.env` still pinning the previous build until the tag is deployed again                               |
+| Failed                             | 1         | The stack as Compose left it; `.env` pinning the previous build; the last line names the way back, [Going back by hand](#going-back-by-hand) where nginx failed |
+| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                                                   |
+| Refused                            | 2         | The stack unchanged                                                                                                                                             |
+| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                                                            |
+| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                                                            |
 
 **Once the start has begun, every failure leaves the stack as it stands**: the start itself, the
 read of every service's state, `nginx -t` and nginx's restart, each named on the run's last line.
-That line names the command that deploys the build pinned before, which
-[When a run fails](#when-a-run-fails) says when to run; from nginx's test on, it names a commit
-whose configuration nginx takes instead, as [Going back by hand](#going-back-by-hand) says. **A pin
-that could not be written into `.env` after the restart** leaves the new build live and whole, under
-the configuration nginx has just loaded. The run's last line says so and names the run that pins it
-once the cause is fixed, `./scripts/ops/deploy.sh <tag>`, without which a later failing run would
-name the build before. **A refusal is a wrong argument, a machine that is not Linux, Docker or its
-Compose plugin not answering, or the journal's settings differing from
-[section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git cannot
-read or a failed pull, the run's last lines saying the stack has not changed.
+That line names the way back: the command that deploys the build pinned before, which
+[When a run fails](#when-a-run-fails) says when to run, or, where nginx refused the configuration or
+did not come up on it, [Going back by hand](#going-back-by-hand). **A pin that could not be written
+into `.env` after the restart** leaves the new build live and whole, under the configuration nginx
+has just loaded. The run's last line says so and names the run that pins it once the cause is fixed,
+`./scripts/ops/deploy.sh <tag>`, without which a later failing run would name the build before. **A
+refusal is a wrong argument, a machine that is not Linux, Docker or its Compose plugin not
+answering, or the journal's settings differing from [section 7](#7-the-journals-age-limit)'s.** **A
+crash comes before the start**: a `HEAD` git cannot read or a failed pull, the run's last lines
+saying the stack has not changed.
 
 **Where `nginx -t` refused the configuration**, the checkout still holds the refused files, which
-any later start of nginx, a reboot included, loads and fails on: pull a commit whose configuration
-nginx takes and deploy it.
+any later start of nginx, a reboot included, loads and fails on.
 
 ### When a run fails
 
@@ -144,10 +144,9 @@ nginx takes and deploy it.
    secret file is [section 16](#16-the-secret-files)'s.
 3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. Nothing goes
    back by itself, so the site stays on the failed build, or down, until a run ends 0. To serve
-   sooner, run the command the last line names, which deploys the build pinned before: **never after
-   a deploy whose migration changed the stored data**, which that build cannot read. After a failure
-   at nginx's test or restart the last line names no such command, since the earlier build meets the
-   same configuration.
+   sooner, take the way back the last line names: the command deploying the build pinned before,
+   **never after a deploy whose migration changed the stored data**, which that build cannot read,
+   or, where nginx failed, [Going back by hand](#going-back-by-hand).
 4. **Where the fault is in the build itself**, revert its change on `main` or merge its fix, and
    deploy that tag ([below](#going-back-by-hand)). Going back is the section below, never past its
    floor.
@@ -155,9 +154,9 @@ nginx takes and deploy it.
 ### Going back by hand
 
 **Going back moves the images alone.** The compose file and `nginx/` stay as the checkout holds
-them, so the build gone back to runs under this checkout's configuration. Where `nginx -t` refused
-it, a deploy of the older tag meets the same refusal: pull a commit whose configuration nginx takes
-and deploy it instead.
+them, so the build gone back to runs under this checkout's configuration. **Where nginx refused it
+or did not come up on it**, a deploy of the older tag meets the same failure: revert the change on
+`main` or merge its fix, then, once its `publish` job has succeeded, `git pull` and deploy it.
 
 **`./scripts/ops/deploy.sh <older tag>` needs the registry**: its prune removes the older build's
 images, which no container references, and its pull fetches them again. **Without the registry**,
@@ -176,7 +175,7 @@ answer is no verdict**: it judges each service once, so a service can be startin
 it answers. The third lists each running service. Pin only once it lists all four, each `running`
 and `healthy`. A service still `starting` is read again a minute later. The fourth command pins the
 build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays: every later Compose command
-reaches it, and a later deploy that fails names it.
+reaches it, and a later deploy failing anywhere but at nginx names it.
 
 **Going back leaves the change on `main`**, so the next bare deploy ships it again. Revert it on
 `main` through a pull request, or merge its repair, and deploy that tag once its `publish` job has
@@ -216,9 +215,8 @@ name is read by nothing, and the new name, never written, reads as an empty coll
 refused. Only the migration's own counts prove that a rename ran.
 
 **Never run it inside the old image**: it judges stored documents against the models of the image it
-runs in, so a run there reads the old shape clean. After the migration and the deploy it runs as
-above; before the deploy, the check-only sitting of step 1 below alone runs it, in the new image,
-where its refusals must match the counting file's figure.
+runs in, so a run there reads the old shape clean. After the migration it runs in the new image:
+from its published image before the deploy (step 4 below), and as above after it.
 
 **A stored name is renamed by a migration file the owner runs with `mongosh --file` in an outage,
 after the old release stops and before the new one boots.** The old release reads and writes the old
@@ -227,41 +225,41 @@ old name as missing. **This repository holds no migration runner and no migratio
 belong to the change that needs them, and every migration here is run by hand against the cluster as
 a few generated files, each counting what it changes before and after. What is written here is the
 order, begun once the change's `publish` job on `main` has succeeded (§1), since a tag never pushed
-fails step 5's pull with the site already stopped at step 3. It runs on the server in the checkout,
-the files of steps 1 and 4 running from the owner's machine at two sittings
-([section 23](#23-a-sitting-against-the-cluster)): step 1's, whose every file only reads, and the
-deploy's, which opens before step 2:
+fails step 4's read-back with the site already stopped at step 2. It runs on the server in the
+checkout, the files of step 3 running from the owner's machine at a sitting
+([section 23](#23-a-sitting-against-the-cluster)) opened before step 1:
 
-1. **Check the files against production at a check-only sitting**, a sitting of its own held before
-   the deploy's, the old release serving. Run the change's read-only counting file with
-   `mongosh --file`, then at once, on the server in the checkout, the new build's read-back from its
-   published image, `sha-1a2b3c4` standing for the tag step 5 deploys:
-
-   ```bash
-   docker run --rm --group-add 1003 -e DB_BASE_NAME=fl_main \
-     -v "$PWD/secrets:/run/secrets:ro" \
-     ghcr.io/felzab/frankfurtleague-backend:sha-1a2b3c4 python -m app.readback
-   ```
-
-   The group, the database's name and the secret files are the backend service's in
-   `docker-compose.yml`, and the read-back's exit is 1 wherever it refuses a document. **The check
-   is one equality, read off two lines printed back to back: the read-back's refused count equals
-   the figure the counting file printed, every refusal in a collection the files change.** The two
-   are read one straight after the other, since the old release keeps writing during the sitting.
-   Where they differ, the files do not fit the data production holds, and nothing below runs until
-   corrected files pass this check.
-
-2. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose
+1. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose
    file. The new frontend reads it as it boots at step 5 ([below](#what-the-hold-stops)).
-3. **Stop the old release**, before pulling anything: `docker compose stop frontend backend`. Every
+2. **Stop the old release**, before pulling anything: `docker compose stop frontend backend`. Every
    page answers an error from here until step 5 ends.
-4. **Run the change's migration files** with `mongosh --file`
+3. **Run the change's migration files** with `mongosh --file`
    ([section 23](#23-a-sitting-against-the-cluster)), in their order, each ending on its own check.
    A rename is written as a count of the rows still holding the old name, the rename, and the same
    count again, which must read 0; an added field as a count of the rows lacking it, the write, and
    the same count again, which must read 0. The rename's file drops any index the old name held, by
    a `dropIndex` line: `createIndexes` refuses a name already held at different options and creates
    nothing under a name it does not declare, so the boot would leave the old index standing forever.
+4. **The new build's read-back, from its published image**, `sha-1a2b3c4` standing for the tag step
+   5 deploys:
+
+   ```bash
+   docker run --rm --group-add 1003 -e DB_BASE_NAME=fl_main \
+     -v "$PWD/secrets/backend_mongodb_uri:/run/secrets/backend_mongodb_uri:ro" \
+     -v "$PWD/secrets/internal_api_key_base:/run/secrets/internal_api_key_base:ro" \
+     -v "$PWD/secrets/internal_api_key_system:/run/secrets/internal_api_key_system:ro" \
+     -v "$PWD/secrets/internal_api_key_admin:/run/secrets/internal_api_key_admin:ro" \
+     ghcr.io/felzab/frankfurtleague-backend:sha-1a2b3c4 python -m app.readback
+   ```
+
+   The group, the database's name and the four secret files are the backend service's in
+   `docker-compose.yml`, each file mounted on its own as Compose mounts it, so the `secrets`
+   folder's mode, which [section 16](#16-the-secret-files) closes to other users, never reaches the
+   container. **Its exit code alone decides**: 0, refusing nothing, lets the deploy go on, and
+   anything else stops it here. A 1 closing on its count lists each document the files did not move:
+   correct the files, run them again, since each is safe to run twice, then the read-back again,
+   until it ends 0. Any other code judged no document, as above.
+
 5. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
    names is never run, since the build before cannot read the renamed data (§1).
 6. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
@@ -270,7 +268,7 @@ deploy's, which opens before step 2:
    `docker compose up -d --wait --force-recreate frontend`. The first hourly pass runs a minute
    after that boot.
 
-**Where a file stops at step 4, boot nothing.** What it changed before stopping may be what the old
+**Where a file stops at step 3, boot nothing.** What it changed before stopping may be what the old
 release cannot read, so run it again once its stop is understood: a migration file is written to be
 run again, as below. Only where the stop says nothing was changed may the old release start again,
 with `docker compose start frontend backend`, nothing having been pulled yet. That starts the
