@@ -21,7 +21,7 @@
       {
         "kind": "install",
         "when": ["fl_backend/pyproject.toml", "fl_backend/uv.lock"],
-        "run": ["uv", "sync", "--project", "fl_backend", "--dev", "--frozen"]
+        "run": ["uv", "sync", "--project", "fl_backend", "--frozen"]
       },
       {
         "kind": "regenerate",

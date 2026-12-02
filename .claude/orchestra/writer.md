@@ -3,7 +3,7 @@
 ## Installs
 
 - Install with `pnpm install --frozen-lockfile` in `fl_frontend` and
-  `uv sync --project fl_backend --dev --frozen` at the root.
+  `uv sync --project fl_backend --frozen` at the root.
 - Run git in Git Bash, never PowerShell: the harness checks a PowerShell command's directory, not
   where its git points.
 
