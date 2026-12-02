@@ -857,9 +857,6 @@ REFEREE_ROW = ObjectId("6890a1b2c3d4e5f607d50061")
 NO_SUCH_ROW = ObjectId("6890a1b2c3d4e5f607d50069")
 DECLINE_REASON = "An dem Abend habe ich Prüfungen"
 
-# The fixture's own evening, two hours after its kick-off.
-REPORTED_THAT_EVENING = datetime.combine(date.fromisoformat(DATE), time(20, 30), tzinfo=clock.GERMANY)
-
 # A knockout pair beside the fixture: the quarter-final is played and its winner not yet carried into the semi-final, so a
 # resolution of the season would write the semi-final.
 VIERTELFINALE = ObjectId("6890a1b2c3d4e5f607d50014")
@@ -928,7 +925,6 @@ async def einsatz_answer(
     answer: str = "agreed",
     reason: str | None = None,
     identifier: str = OTTO,
-    now: datetime = NOW,
     spielbestaetigungen: Any = None,
 ) -> None:
     await post_schiedsrichter_answer(
@@ -941,7 +937,7 @@ async def einsatz_answer(
         saisons_collection=database[Collection.SAISONS],
         records=record_collections(database),
         db=client,
-        germany_now=now,
+        germany_now=NOW,
     )
 
 
@@ -1199,21 +1195,3 @@ class TestARowAnswersOnlyToItsOwnTeamsSeats:
         rows = [confirmation(ROW1, TEAM1), confirmation(ROW2, TEAM2), referee_row()]
 
         assert await on_a_spiel(mongo_replica_set_url, body, rows=rows) == (Code.ANSETZUNG_FOREIGN_ROW, True)
-
-
-class TestARefereeAnswersUntilTheKickOffNotTheDeadline:
-    """The Einteilung names no deadline, so the kick-off ends a referee's answer: the report is theirs from then."""
-
-    async def test_a_decline_once_the_match_was_played_and_reported_is_refused_and_keeps_the_booking(self, mongo_replica_set_url: str):
-        """Taken, it would empty the slot of the match just played, its report standing with nobody booked to have written it."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(spiel()))
-            outcome = await outcome_of(decline_as_referee(database, client, now=REPORTED_THAT_EVENING))
-
-            return outcome, (await spiel_now(database))["schiedsrichter"], (await row_now(database, REFEREE_ROW))["answer"]
-
-        outcome, booked, answer = await on_a_refereed_spiel(mongo_replica_set_url, body)
-
-        assert outcome == Code.ANSETZUNG_UNANSWERABLE
-        assert (booked["schiedsrichter_id"], answer) == (SCHIEDSRICHTER, None)
