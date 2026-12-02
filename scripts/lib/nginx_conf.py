@@ -204,7 +204,7 @@ def main() -> int:
     queries = parser.add_subparsers(dest="query", required=True)
     one = queries.add_parser("headers", help="each security header as `name<TAB>value`")
     one.add_argument("headers_file", type=Path)
-    one = queries.add_parser("locations", help="each top-level location as `arguments<TAB>zones`")
+    one = queries.add_parser("locations", help="each top-level location's arguments")
     one.add_argument("file", type=Path)
     one = queries.add_parser("figure", help="a location's limit_req burst or limit_conn figure on a zone")
     one.add_argument("file", type=Path)
@@ -222,18 +222,7 @@ def main() -> int:
         if args.query == "headers":
             _emit("".join(f"{name}\t{value}\n" for name, value in headers(read(args.headers_file), args.headers_file.name)))
         elif args.query == "locations":
-            lines = []
-            for block in read(args.file):
-                if block.name == "location":
-                    zones = sorted(
-                        arg.removeprefix("zone=")
-                        for child in block.block or ()
-                        if child.name == "limit_req"
-                        for arg in child.args
-                        if arg.startswith("zone=")
-                    )
-                    lines.append(f"{' '.join(block.args)}\t{','.join(zones)}\n")
-            _emit("".join(lines))
+            _emit("".join(f"{' '.join(block.args)}\n" for block in read(args.file) if block.name == "location"))
         elif args.query == "figure":
             _emit(f"{figure(location(read(args.file), args.location, args.file.name), args.directive, args.zone, args.file.name)}\n")
         elif args.query == "returned":
