@@ -15,14 +15,6 @@ Each fails silently. The ratified decisions for this surface are in `docs/decisi
   (`fl_frontend/src/core/serverCopy.ts :: legal.privacyNotice.website.browser`) name every way such
   a link reaches a person, and a new way widens both. A new such page is made under `/confirm/`,
   where nginx's prefix already keeps its error lines out of the log, and joins the table.
-- Every kit field on a native control a person types into or toggles takes `inert={useFieldWait()}`
-  at its root (`fl_frontend/src/kit/FieldParts.tsx :: useFieldWait`) and a row in
-  `fl_frontend/src/kit/HeldForm.test.tsx :: FIELDS`; without it, React's next render writes its
-  state over what a person typed or pressed before the page hydrated, and `tsc`, the build and every
-  field's own tests pass. A select's trigger opens nothing before hydration and a read-only field
-  takes no input, so neither has a state to lose and neither waits. The wait is `inert`, never
-  `disabled`, which drops the field from the posted form, nor `readOnly`, which leaves a caret and
-  holds no box or radio.
 - An act behind the passkey touch asks it from its final press alone, through the `touch` slot of
   `fl_frontend/src/kit/ConfirmDialog.tsx` or `fl_frontend/src/kit/dialogAct.ts`, a Konto box, the
   one-shot form, or a press wrapped in the hook itself, as
