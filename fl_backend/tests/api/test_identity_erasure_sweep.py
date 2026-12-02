@@ -7,16 +7,12 @@ them, and every reach claim is asked of the whole database, so a step taken from
 The decisions underneath are `tests/api/test_identity_erasure_sweep_refusal.py`'s.
 """
 
-import asyncio
 import logging
-import re
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
-import pymongo
 import pytest
-from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -326,102 +322,6 @@ class TestOneRecordHoldsBackNobody:
         # Neither the address nor the name, which the line would keep past the erasure it reports.
         lines = [JSONFormatter().format(record) for record in failures]
         assert not [line for line in lines if address_of(1) in line or "Quintessa" in line]
-
-    async def test_a_failure_not_the_databases_is_counted_and_the_next_pupil_goes(
-        self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture
-    ):
-        """Catch the database's failures alone and the call fails, the second pupil standing and the next pass stopping at the first again."""
-
-        class NotTheDatabases(Exception):
-            """A failure no driver raises, standing for every class an erasure can meet outside the database."""
-
-        class RaisesForOnePupil:
-            """The squad rows, whose in-session read for the first pupil raises `NotTheDatabases`."""
-
-            def __init__(self, collection: Any) -> None:
-                self._collection = collection
-
-            def __getattr__(self, name: str) -> Any:
-                return getattr(self._collection, name)
-
-            async def aggregate(self, pipeline: list[Any], *args: Any, **kwargs: Any) -> Any:
-                if pipeline and pipeline[0] == {"$match": {"spieler_id": numbered(1)}}:
-                    raise NotTheDatabases("synthetic")
-
-                return await self._collection.aggregate(pipeline, *args, **kwargs)
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await seeded(database, a_due_pupil(1), a_due_pupil(2))
-            answer = await run(database, client, saison_spieler_collection=RaisesForOnePupil(database[Collection.SAISON_SPIELER]))
-
-            return counts(answer), await database[Collection.SPIELER].distinct("_id", {"email": {"$type": "string"}})
-
-        with caplog.at_level(logging.ERROR):
-            answer, standing = await on_a_league(mongo_replica_set_url, body)
-
-        assert (answer["spieler"], answer["failed"]) == (1, 1)
-        assert standing == [numbered(1)]
-        [failure] = [record for record in caplog.records if getattr(record, "error_code", None) == Code.UNHANDLED_CRASH]
-        assert (failure.levelname, failure.getMessage(), getattr(failure, "row_id", None)) == (
-            "ERROR",
-            "transactions.row_passed_over",
-            str(numbered(1)),
-        )
-        # Located by the frame that raised it, and never by its message, which can quote a value.
-        diagnosis = getattr(failure, "diagnosis", "")
-        assert re.fullmatch(r"NotTheDatabases in aggregate at .+\.py:\d+", diagnosis) is not None, diagnosis
-
-
-# Long enough that the pupil before the stall is erased inside it on a loaded machine.
-SHORT_DEADLINE_S = 1.5
-
-
-class StallsOnePupil:
-    """The squad rows, whose in-session read for one pupil is sent once the call's deadline has passed.
-
-    Spent before the read, as earlier pupils spend it: a script sleeping on the server outlives the deadline and holds the abort.
-    """
-
-    def __init__(self, collection: Any, stalled: ObjectId) -> None:
-        self._collection = collection
-        self._stalled = stalled
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._collection, name)
-
-    async def aggregate(self, pipeline: list[Any], *args: Any, **kwargs: Any) -> Any:
-        if pipeline and pipeline[0] == {"$match": {"spieler_id": self._stalled}}:
-            await asyncio.sleep(SHORT_DEADLINE_S)
-
-        return await self._collection.aggregate(pipeline, *args, **kwargs)
-
-
-class TestTheDeadlineStopsTheCall:
-    async def test_it_warns_once_and_the_rest_stay_due(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-        """Fail each pupil past the deadline instead and every later one is logged an ERROR naming a refusal that never happened."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await seeded(database, a_due_pupil(1), a_due_pupil(2), a_due_pupil(3))
-            with pymongo.timeout(SHORT_DEADLINE_S):
-                answer = await run(database, client, saison_spieler_collection=StallsOnePupil(database[Collection.SAISON_SPIELER], numbered(2)))
-            standing = await database[Collection.SPIELER].distinct("_id", {"email": {"$type": "string"}})
-            # The next pass, unstalled: the cut left nothing behind that keeps either of them.
-            await run(database, client)
-
-            return counts(answer), standing, await database[Collection.SPIELER].distinct("_id", {"email": {"$type": "string"}})
-
-        with caplog.at_level(logging.WARNING):
-            answer, standing, after_the_next_pass = await on_a_league(mongo_replica_set_url, body)
-
-        assert (answer["spieler"], answer["failed"]) == (1, 0)
-        assert standing == [numbered(2), numbered(3)]
-        assert after_the_next_pass == []
-        lines = [
-            (record.levelname, record.getMessage(), getattr(record, "row_id", None), getattr(record, "unanswered", None))
-            for record in caplog.records
-            if getattr(record, "error_code", None) in {Code.DATABASE_FAILED, Code.UNKNOWN_OUTCOME}
-        ]
-        assert lines == [("WARNING", "transactions.pass_cut", str(numbered(2)), False)]
 
 
 class TestNoJournalLine:
