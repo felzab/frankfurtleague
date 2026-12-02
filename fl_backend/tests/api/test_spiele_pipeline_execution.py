@@ -374,6 +374,14 @@ class TestTheRefereeIsServedOnceAgreed:
 class TestTheRefereesNameFollowsTheirConsent:
     """Served, the name is reduced where the referee published it and null otherwise."""
 
+    async def test_an_agreed_referee_publishing_their_name_is_served_by_it_reduced(self, mongo_replica_set_url: str):
+        spiel = a_refereed_spiel()
+        rows = [a_referee_row(spiel, answer=agreed())]
+
+        served = FLSpielJoined.model_validate(await on_a_refereed_spiel(mongo_replica_set_url, rows, joined, spiel=spiel)).schiedsrichter
+
+        assert served is not None and (served.name, served.name_is_public) == ("Ada K.", True)
+
     async def test_an_agreed_referee_publishing_internally_is_served_nameless_and_named_on_the_admin_tier(self, mongo_replica_set_url: str):
         spiel = a_refereed_spiel()
         rows = [a_referee_row(spiel, answer=agreed())]
