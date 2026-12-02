@@ -25,7 +25,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 | [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can         |
 | [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own              |
 | [17. Clearing an address's code lock](#17-clearing-an-addresss-code-lock)                                                     | Who meets it, when it lifts, and what clearing it costs          |
-| [18. The Node a checkout runs](#18-the-node-a-checkout-runs)                                                                  | What `pnpm install` fetches, and how a new release lands         |
+| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and where its hand step is named    |
 | [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it          |
 | [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                 |
 | [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                  |
@@ -43,9 +43,7 @@ renumbering would repoint every citation of a section, the scripts' own messages
 it. `deploy.sh` runs on Linux alone, from the checkout of this repository on the server.
 
 **Before a run, every file [`spec.md`](spec.md) §1.2's table names exists**, written as
-[section 16](#16-the-secret-files) says. A service missing one does not start, and a run with no
-build pinned has nothing to go back to. The run compares each file's owner, group and mode with the
-table once the build is live, and warns, naming the command that sets it, where one differs.
+[section 16](#16-the-secret-files) says. A service missing one does not start.
 
 **Before the first run on a server, two more things:**
 
@@ -91,11 +89,9 @@ pull is what brings the compose file and `nginx/` up to date. A run does this, i
    any request it is still answering as it stops, up to the `stop_grace_period` `docker-compose.yml`
    gives it.
 7. **It warns of every sign-in index the frontend could not build**, each line's code answered in
-   [section 14](#14-the-auth-databases-indexes), and of each secret file that differs from the table
-   or that no row of it names.
+   [section 14](#14-the-auth-databases-indexes).
 8. **It pins the tag as `TAG=` in the `.env` beside the compose file**, and names the build now live
-   and the build before it. The pin is written to `.env.next` before the start, so a full disk or a
-   permission ends the run with the stack unchanged, and only its rename into `.env` is left here.
+   and the build before it.
 
 **A healthy verdict is container health, never a page.** The frontend answers a static file, the
 backend its liveness probe, the connector holds a tunnel connection, and nginx answers itself. A
@@ -110,47 +106,33 @@ never one to nginx. `docker compose logs cloudflared` names the origin it dialle
 
 **The pin is the stack's own memory.** Compose reads `.env` for every command, so
 `docker compose ps`, `logs` and `exec` typed in the checkout reach the build that runs. A later run
-that fails goes back to the build it names. A pinned value that is not a `sha-` tag is warned about
-and counts as no pin.
+that fails names the command that deploys the build it pins.
 
-| Ending                             | Exit      | What stands afterwards                                                                                                        |
-| ---------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                          |
-| Live, the pin unrenamed            | 1         | The new build, under this checkout's nginx configuration; `.env` pinning the previous build until the hand step is run        |
-| Failed, and went back              | 1         | The previous build's images, pinned; nginx on the configuration it had, unless the start recreated it or the run restarted it |
-| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                 |
-| Failed, and going back failed too  | 1         | The stack as Compose left it; `.env` pinning the previous build                                                               |
-| Failed, went back, state unread    | 1         | The previous build, its services' state unknown; `.env` pinning it                                                            |
-| Failed under `--no-rollback`       | 1         | The stack as it stands; `.env` pinning the new build                                                                          |
-| Refused                            | 2         | The stack unchanged                                                                                                           |
-| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                          |
-| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved, or the new build's under `--no-rollback` once started                   |
+| Ending                             | Exit      | What stands afterwards                                                                                                       |
+| ---------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Deployed                           | 0         | The new build, pinned; the replaced build's images still on the host                                                         |
+| Live, the pin unwritten            | 1         | The new build, under this checkout's nginx configuration; `.env` as the failed write left it until the tag is deployed again |
+| Failed                             | 1         | The stack as Compose left it; `.env` pinning the previous build, which the last line names                                   |
+| Failed, with no other build pinned | 1         | The stack as Compose left it; the pin unmoved                                                                                |
+| Refused                            | 2         | The stack unchanged                                                                                                          |
+| Crashed                            | 3 or more | The stack unchanged; unused images pruned where the run reached that                                                         |
+| Interrupted                        | 130       | The stack as far as Compose took it; the pin unmoved                                                                         |
 
-**Once the start has begun, every failure before the pin goes back**: the start itself, the read of
-every service's state, `nginx -t` and nginx's restart, each named on the run's last line. **A pin
-that could not be renamed into `.env` after the restart does not go back**: the new build is live
-and whole under the configuration nginx has just loaded, which the build before would run under. The
-run's last line says so and names the hand step, `mv -f .env.next .env`, without which a later
-failing run would go back to the build before. **A refusal is a wrong argument, a machine that is
-not Linux, Docker or its Compose plugin not answering, or the journal's settings differing from
-[section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git cannot
-read, a failed pull, or a pin that could not be written, the run's last lines saying the stack has
-not changed.
+**Once the start has begun, every failure leaves the stack as it stands**: the start itself, the
+read of every service's state, `nginx -t` and nginx's restart, each named on the run's last line.
+That line names the command that deploys the build pinned before, which
+[When a run fails](#when-a-run-fails) says when to run. **A pin that could not be written into
+`.env` after the restart** leaves the new build live and whole, under the configuration nginx has
+just loaded. The run's last line says so and names the run that pins it once the cause is fixed,
+`./scripts/ops/deploy.sh <tag>`, without which a later failing run would name the build before. **A
+refusal is a wrong argument, a machine that is not Linux, Docker or its Compose plugin not
+answering, or the journal's settings differing from [section 7](#7-the-journals-age-limit)'s.** **A
+crash comes before the start**: a `HEAD` git cannot read or a failed pull, the run's last lines
+saying the stack has not changed.
 
-**Going back moves the images alone.** The compose file and `nginx/` stay as the pull left them, and
-nginx is not restarted again, so it keeps the configuration it had before the run unless the start
-recreated it or the run restarted it on this checkout's, which the run's last line then says.
 **Where `nginx -t` refused the configuration**, the checkout still holds the refused files, which
 any later start of nginx, a reboot included, loads and fails on: pull a commit whose configuration
 nginx takes and deploy it.
-
-**`--no-rollback` is for a build the one before it must never run after**, such as one whose
-migration has already changed the data, a required field added to a stored shape among them. It pins
-the new build before starting it, so a failure leaves the stack as it stands and no later run goes
-back past it.
-
-**A first run finds no pin and goes back to nothing**, so a failed first run leaves the site down
-until a run ends 0.
 
 ### When a run fails
 
@@ -159,9 +141,10 @@ until a run ends 0.
    line, and a crash names the command and its exit status.
 2. **Find the line among [`spec.md`](spec.md) §3's symptoms and do its remedy.** A line naming a
    secret file is [section 16](#16-the-secret-files)'s.
-3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. A run that
-   went back left the previous build serving meanwhile. After `--no-rollback`, or on a first run,
-   the site stays down until a run ends 0.
+3. **Run the deploy again with the same tag**, `./scripts/ops/deploy.sh sha-1a2b3c4`. Nothing goes
+   back by itself, so the site stays on the failed build, or down, until a run ends 0. To serve
+   sooner, run the command the last line names, which deploys the build pinned before: **never after
+   a deploy whose migration changed the stored data**, which that build cannot read.
 4. **Where the fault is in the build itself**, revert its change on `main` or merge its fix, and
    deploy that tag ([below](#going-back-by-hand)). Going back is the section below, never past its
    floor.
@@ -184,8 +167,8 @@ The first command lists the tags on the host, and the second starts the one name
 answer is no verdict**: it judges each service once, so a service can be starting or unhealthy when
 it answers. The third lists each running service. Pin only once it lists all four, each `running`
 and `healthy`. A service still `starting` is read again a minute later. The fourth command pins the
-build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays, and every later Compose
-command, and a later deploy that fails, reach it.
+build, changing the `TAG` line alone so a `RESTORE_HOLD` line stays: every later Compose command
+reaches it, and a later deploy that fails names it.
 
 **Going back leaves the change on `main`**, so the next bare deploy ships it again. Revert it on
 `main` through a pull request, or merge its repair, and deploy that tag once its `publish` job has
@@ -197,8 +180,8 @@ moving the data back.
 instead.** Each asks for secret files this compose file does not mount. None can read a match report
 entry naming nobody, which an erasure leaves.
 
-**No build before one deployed with `--no-rollback` serves again either**: the data has moved past
-what it reads.
+**No build from before a deploy whose migration changed the stored data serves again either**: the
+data has moved past what it reads.
 
 ## 2. Before deploying a change to a stored shape or an index
 
@@ -249,8 +232,8 @@ the files of step 3 running from the owner's machine at a sitting
    the same count again, which must read 0. The rename's file drops any index the old name held, by
    a `dropIndex` line: `createIndexes` refuses a name already held at different options and creates
    nothing under a name it does not declare, so the boot would leave the old index standing forever.
-4. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh --no-rollback`, since the build before it
-   cannot read the renamed data (§1).
+4. **Deploy**: `git pull`, then `./scripts/ops/deploy.sh`. Where it fails, the command its last line
+   names is never run, since the build before cannot read the renamed data (§1).
 5. **The read-back**: `docker compose exec -T backend python -m app.readback`, exit 0, then any
    check the change's files hold for after the boot.
 6. **Lift the hold**: delete the line `RESTORE_HOLD=on` from that `.env`, then run
@@ -318,7 +301,7 @@ old index again. A widening also lets rows the narrow rule excused fall inside t
 that would collide move first, by a file keyed on a state the previous statement leaves, so that one
 dying partway is repaired by running it again.
 
-**A rolled-back deploy can put the narrow index back.** Where the build being rolled back to
+**Going back to an earlier build can put the narrow index back.** Where the build gone back to
 declares it, that build's own boot rebuilds it narrowed, and the retry's boot then meets the same
 refusal — dropping it again before the retry is what clears it. Where the earlier build declares no
 index of that name, nothing rebuilds it and the retry needs only the rows.
@@ -864,8 +847,8 @@ the mail threads beside them.
 
 ### Reading a service's lines
 
-**Read a service's lines with Compose in the checkout**, which the `.env` pin points at the build
-that runs, or with `journalctl` by the container's name, which outlives a recreate:
+**Read a service's lines with Compose in the checkout**, or with `journalctl` by the container's
+name, which outlives a recreate:
 
 ```bash
 docker compose logs --since 2h backend
@@ -896,9 +879,8 @@ that reads it:
 2. Set its alerts to the owner's personal address alone, as every monitor's are
    ([`spec.md`](spec.md) §1.9).
 3. Copy its address, which begins `https://`.
-4. On the server, in the checkout, run
-   `sudo install -o 1001 -g 1001 -m 400 /dev/stdin secrets/betterstack_heartbeat_url`, paste the
-   address, then press Ctrl-D.
+4. On the server, in the checkout, write it into `secrets/betterstack_heartbeat_url` by
+   [section 16](#16-the-secret-files)'s line for a frontend file.
 5. Where the stack runs already, recreate the frontend ([section 16](#16-the-secret-files)).
 
 **When it alerts, read the frontend's pass lines, then the backend's at the same time.** Each pass
@@ -1358,12 +1340,9 @@ production's. **A development machine holds no production login outside a sittin
 ([section 23](#23-a-sitting-against-the-cluster)): the local stack hands its services an inline
 config naming its own database, so the machine holds no database URI file.
 
-On a development machine, in Git Bash at the checkout root, this writes every file the local stack
-reads, each readable by its writer alone, and prints nothing:
-
-```bash
-(umask 077 && mkdir -p secrets && for name in internal_api_key_base internal_api_key_system internal_api_key_admin auth_secret; do openssl rand -hex 32 | tr -d '\r\n' > "secrets/$name"; done)
-```
+**On a development machine, `./scripts/ops/local.sh` writes each file the local stack reads where it
+is missing**, from `openssl rand -hex 32`, and prints none. A file already there is kept, so the
+machine keeps its `auth_secret` and with it its sign-ins.
 
 `openssl rand -hex 32` is the 64 characters every key's floor or length demands. Neither of the
 provider's keys is written: nothing outside production sends mail, and the provider sends its
@@ -1375,9 +1354,9 @@ read 2026-10-04). **Production holds the widget's own pair**, the site key in `d
 and the secret in `secrets/turnstile_secret_key`, both from the Cloudflare dashboard's Turnstile
 widget, and refuses to boot on either published test key.
 
-**On the server, `secrets/` itself stays listable by every user**, as `mkdir` leaves it
-(`sudo chmod o+rx secrets` where it is not): the deploy reads each file's owner and mode, and lists
-the folder, without `sudo`, and each file's own mode guards its value.
+**On the server, `secrets/` needs no reader but its owner**: Docker mounts each file as root, and
+every write below runs under `sudo`. `sudo chmod o-rx secrets` closes it to other users, and each
+file's own mode guards its value either way.
 
 **On the server, each file is owned by the user that reads it** ([`spec.md`](spec.md) §1.2): a new
 value is written without ever existing under another owner or mode, and without passing through the
@@ -1468,21 +1447,34 @@ sentence on asking for a code met the cap, and one who met it on typing a code m
 cap's rows can be lifted sooner the same way, by deleting every row whose `identifier` starts with
 `sign-in-mail-`, which gives every address its hour back.
 
-## 18. The Node a checkout runs
+## 18. A Dependabot pull request or alert
 
-**`pnpm install` in `fl_frontend/` downloads the exact Node release
-`fl_frontend/package.json :: devEngines` names, which `fl_frontend/pnpm-lock.yaml` records, and
-every `pnpm run` and `pnpm exec` in that checkout runs it**, whatever Node the machine has
-installed; `pnpm exec node --version` there prints the pinned release. The same release is the
-frontend image's `FROM node:` tag, so a new Node is one branch editing `devEngines`, that tag and
-its digest together, then running `pnpm install` to rewrite the lockfile:
-`scripts/tests/test_image_pins.py` refuses a manifest, lockfile and tag naming different releases.
-Once it merges, a machine needs nothing more than the next `pnpm install`.
+**Dependabot opens a pull request for each update `.github/dependabot.yml` schedules, and for each
+alert a security update can fix.** Each runs the whole of CI, and none merges by itself.
 
-**A Dependabot pull request moving Node or uv stays red until the second pin moves on its branch**,
-as [`spec.md`](spec.md#11-service-inventory)'s "The toolchain an image bakes in is the one the
-checkout declares" says: for Node, `devEngines` and the lockfile as above; for uv, the release
-`.github/actions/backend-toolchain/action.yml` installs. Push that edit to the bot's branch.
+- **A green pull request is merged**, and deployed by
+  [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) once its `publish` job on
+  `main` has succeeded.
+- **A red one waits on a hand step**, which a comment in `.github/dependabot.yml` names. Push the
+  step to the bot's branch:
+  - a new Node: `fl_frontend/package.json :: devEngines` moved to the image's tag, then
+    `pnpm install` to rewrite the lockfile, as [`spec.md`](spec.md#11-service-inventory)'s "The
+    toolchain an image bakes in is the one the checkout declares" says. Each checkout's next
+    `pnpm install` downloads that release;
+  - Playwright or orval: the journeys' Playwright image pin, or `pnpm run contract`;
+  - a package a `patchedDependencies` entry keys: the patch, read again and moved by hand;
+  - a frontend security update under a day old: nothing but a re-run of its failed job a day on.
+- **A pull request Dependabot cannot update**, its log under Insights, Dependency graph, Dependabot
+  naming an error such as "Dependabot can't resolve your JavaScript dependency files", is carried by
+  hand: the same releases on a branch of its own. Dependabot closes its pull request once `main`
+  holds them
+  ([GitHub's troubleshooting page](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-errors),
+  read 2026-12-02).
+- **An alert on a package production runs** is fixed by its security update, merged and deployed as
+  above, or by hand where Dependabot opens none.
+- **An alert on a development-only package whose fix the package pulling it in does not yet admit**
+  is dismissed as a tolerable risk, its comment naming that package, whose own update brings the
+  fix. GitHub's preset auto-triage rule is on, and left such an alert open on 2026-12-02.
 
 ## 19. The database's storage alert
 
