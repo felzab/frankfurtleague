@@ -222,15 +222,22 @@ def logged(container: DockerContainer, pattern: str, missing: str) -> tuple[str,
 
 
 @pytest.fixture(scope="module")
-def mailed_link(local: httpx2.Client, local_edge: DockerContainer) -> str:
-    """The access line of a mailed link's request, its token in the query as every link this site mints carries it."""
-    local.get(f"/confirm/kontakt?token={TOK}", headers={"User-Agent": "fl-mailed-link"})
-    stdout, _ = logged(
-        local_edge,
-        re.escape('"user_agent":"fl-mailed-link"'),
-        "the edge logged no line for the mailed link's request, so no access line was judged.",
-    )
-    return next(line for line in stdout.splitlines() if '"user_agent":"fl-mailed-link"' in line)
+def mailed_links(local: httpx2.Client, local_edge: DockerContainer) -> dict[str, str]:
+    """Each link page's access line for a mailed link, its token in the query as every link this site mints carries it.
+
+    Each line is found by its request's own agent, in whatever format the line is written, so a page's `access_log` of
+    its own is read as surely as the server's.
+    """
+    agents = {page: f"fl-mailed-link{page.replace('/', '-')}" for page in LINK_PAGES}
+    for page, agent in agents.items():
+        local.get(f"{page}?token={TOK}", headers={"User-Agent": agent})
+    lines: dict[str, str] = {}
+    for page, agent in agents.items():
+        stdout, _ = logged(
+            local_edge, re.escape(agent), f"the edge logged no line for the mailed link to {page}, so no access line was judged."
+        )
+        lines[page] = next(line for line in stdout.splitlines() if agent in line)
+    return lines
 
 
 def assert_security_headers(response: httpx2.Response) -> None:
@@ -250,8 +257,9 @@ def assert_edge_page(response: httpx2.Response, page: bytes) -> None:
     assert_security_headers(response)
 
 
-def test_a_mailed_link_is_logged_by_its_path_alone(mailed_link: str) -> None:
-    assert json.loads(mailed_link)["path"] == "/confirm/kontakt"
+@pytest.mark.parametrize("page", LINK_PAGES)
+def test_a_mailed_link_is_logged_by_its_path_alone(mailed_links: dict[str, str], page: str) -> None:
+    assert json.loads(mailed_links[page])["path"] == page
 
 
 @pytest.mark.parametrize("directive", ["script-src", "frame-src"])
@@ -495,7 +503,7 @@ def stdout_lines(*edges: DockerContainer) -> list[str]:
     return [line for edge in edges for line in edge.get_logs()[0].decode().splitlines()]
 
 
-@pytest.mark.usefixtures("mailed_link", "limits", "failing_frontend")
+@pytest.mark.usefixtures("mailed_links", "limits", "failing_frontend")
 def test_every_access_line_holds_a_trace_id_and_no_query(local_edge: DockerContainer, prod_edge: DockerContainer) -> None:
     """The floods' lines included: the trace id joins each to the application's lines, and a query carries a token."""
     # A JSON document each, beside the lines the image's entrypoint writes to stdout.
@@ -504,7 +512,7 @@ def test_every_access_line_holds_a_trace_id_and_no_query(local_edge: DockerConta
     assert [line for line in lines if not re.fullmatch(r"[0-9a-f]{32}", line["trace_id"]) or "?" in line["path"]] == []
 
 
-@pytest.mark.usefixtures("mailed_link", "failing_frontend")
+@pytest.mark.usefixtures("mailed_links", "failing_frontend")
 def test_no_line_of_stdout_holds_a_token(local_edge: DockerContainer, prod_edge: DockerContainer) -> None:
     """Every line, which also catches a log beside ours writing the request line whole."""
     assert [line for line in stdout_lines(local_edge, prod_edge) if TOK in line] == []
