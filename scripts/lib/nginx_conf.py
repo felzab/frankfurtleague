@@ -172,7 +172,7 @@ def headers(sent: tuple[Directive, ...], source: str) -> list[tuple[str, str]]:
 
 
 def figure(block: Directive, directive: str, zone: str, source: str) -> int:
-    """The burst of a block's `limit_req` on `zone`, or the figure of its `limit_conn` on it."""
+    """The burst of a block's `limit_req` on `zone`."""
     for child in block.block or ():
         if child.name != directive:
             continue
@@ -180,8 +180,6 @@ def figure(block: Directive, directive: str, zone: str, source: str) -> int:
             bursts = [arg.removeprefix("burst=") for arg in child.args if arg.startswith("burst=")]
             if len(bursts) == 1 and bursts[0].isdigit():
                 return int(bursts[0])
-        if directive == "limit_conn" and len(child.args) == 2 and child.args[0] == zone and child.args[1].isdigit():
-            return int(child.args[1])
     raise NginxSyntax(f"{source}:{block.line}: `location {' '.join(block.args)}` declares no {directive} figure on {zone} this reader can read")
 
 
@@ -206,10 +204,10 @@ def main() -> int:
     one.add_argument("headers_file", type=Path)
     one = queries.add_parser("locations", help="each top-level location's arguments")
     one.add_argument("file", type=Path)
-    one = queries.add_parser("figure", help="a location's limit_req burst or limit_conn figure on a zone")
+    one = queries.add_parser("figure", help="a location's limit_req burst on a zone")
     one.add_argument("file", type=Path)
     one.add_argument("location")
-    one.add_argument("directive", choices=("limit_req", "limit_conn"))
+    one.add_argument("directive", choices=("limit_req",))
     one.add_argument("zone")
     one = queries.add_parser("returned", help="what a location's `return <status>` answers, as written")
     one.add_argument("file", type=Path)

@@ -55,7 +55,7 @@ def prefix(path: str) -> str:
 
 
 METERED = exact("/api/bewerbung")
-CATCH_ALL = block("location /", "        limit_conn conn 50;\n", PASS)
+CATCH_ALL = block("location /", PASS)
 
 
 def served(*blocks: str) -> tuple:
