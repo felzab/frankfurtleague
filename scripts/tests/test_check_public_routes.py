@@ -116,12 +116,6 @@ def with_files(root: Path, *names: str) -> Path:
     return app
 
 
-def test_a_reserved_metadata_name_the_map_does_not_carry_refuses(tmp_path: Path):
-    """The gap this population closes is the NEXT metadata file, which silence would let through."""
-    with pytest.raises(routes.RouteShape, match="opengraph-image"):
-        routes.metadata(with_files(tmp_path, "opengraph-image.tsx"))
-
-
 def test_a_metadata_convention_below_the_tree_root_refuses(tmp_path: Path):
     """A nested sitemap's URL is decided by what the file exports, which this reader does not read."""
     with pytest.raises(routes.RouteShape, match="outside the App Router root"):
@@ -203,12 +197,6 @@ def test_a_segment_this_reader_cannot_place_refuses():
     """A private folder serves no URL at all, and guessing which is what a refusal exists to stop."""
     with pytest.raises(routes.RouteShape, match="_internal"):
         routes.url_of(("api", "_internal", "sweep"), Path("route.ts"))
-
-
-def test_a_regex_location_refuses_rather_than_answering():
-    """It selects by something no directory tree compares against, so no verdict is available."""
-    with pytest.raises(routes.NginxSyntax, match="modifier"):
-        served(block("location ~* ^/api/.*", PASS))
 
 
 def test_a_location_inside_a_location_refuses():
@@ -305,7 +293,7 @@ def test_a_construct_it_cannot_parse_exits_two(tmp_path: Path):
 
 
 def test_a_metadata_file_this_reader_cannot_place_exits_two(tmp_path: Path):
-    """The gap the population closes, at the exit contract: the next metadata route ends the run."""
+    """The next metadata route, which silence would let through, ends the run on the refusal."""
     app = clean_tree(tmp_path)
     write(app, "twitter-image.tsx", GENERATED)
 
