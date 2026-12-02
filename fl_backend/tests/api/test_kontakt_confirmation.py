@@ -9,18 +9,16 @@ season row, with the ban list asked at the mint and at the press as the applicat
 import dataclasses
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime
-from typing import Any, cast
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
-from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.services import SEAT_MIN_AGE_YEARS, confirmation_deadline_from
 from app.api.identity.crud import roles_of
-from app.api.saisons.admin_router import activate_saison
 from app.api.teams.admin_router import replace_saison_team, resend_kontakt_confirmation
 from app.api.teams.schemas import FLReplaceSaisonTeamPayload
 from app.api.teams.services import (
@@ -33,7 +31,7 @@ from tests import documents
 from tests.bewerbung_routes import answered, viewed
 from tests.database import a_clean_database
 from tests.erasure import erased
-from tests.isolation import InterleavedCollection, refused_code
+from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW, drained
 from tests.records import record_collections
 from tests.stored import the_row
@@ -264,7 +262,6 @@ async def answer(
     answer: str = "given",
     today: str = TODAY,
     media: bool = False,
-    saisons: Any = None,
 ) -> Any:
     body: dict[str, Any] = {"token": token, "answer": answer}
     if answer == "given":
@@ -276,7 +273,6 @@ async def answer(
         body,
         today=today,
         germany_now=NOW,
-        saisons_collection=database[Collection.SAISONS] if saisons is None else saisons,
     )
 
 
@@ -683,49 +679,6 @@ class TestARowNoLongerInTheSeason:
 
         assert code == Code.KONTAKT_ROW_WITHOUT_SAISON
         assert after == before
-
-
-NEXT_SAISON_ID = "2027"
-
-
-class TestARolloverInsideTheConsentPress:
-    """The rollover reads nothing the press writes, so a press that read `active` commits across one landing inside it.
-
-    An anchor on the season would make it retry against every write to the season document instead.
-    """
-
-    async def test_a_press_that_read_the_season_active_commits_across_a_rollover_inside_it(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database[Collection.SAISONS].insert_one(documents.saison_document(NEXT_SAISON_ID, "future"))
-            # What makes the next season activatable (`activate_target_undrawn`).
-            await database[Collection.SPIELE].insert_one(
-                documents.spiel_document(spiel_id=ObjectId(), saison_id=NEXT_SAISON_ID, spiel_nr=1, spieltag_id=ObjectId())
-            )
-            token = (await save(database, THREE)).confirmations[0].token
-
-            async def roll_over() -> None:
-                await activate_saison(
-                    saison_id=NEXT_SAISON_ID,
-                    saisons_collection=database[Collection.SAISONS],
-                    spiele_collection=database[Collection.SPIELE],
-                    spieltage_collection=database[Collection.SPIELTAGE],
-                    ban_list_collection=database[Collection.BAN_LIST],
-                    db=client,
-                )
-
-            # Once the press holds the season's status, and before it writes the row.
-            seasons = InterleavedCollection(database[Collection.SAISONS], roll_over, after="find_one")
-            await answer(database, token, saisons=cast(AsyncCollection, seasons))
-            saison = await database[Collection.SAISONS].find_one({"_id": SAISON_ID}, projection={"status": 1})
-
-            return seasons.passes, saison, await row_now(database)
-
-        passes, saison, row = await on_a_league(mongo_replica_set_url, body)
-
-        # Both landed: the season ended under the press, and the press it read as running committed.
-        assert saison is not None and saison["status"] == "past"
-        assert row["kontakte"]["trainer"]["einwilligung"]["confirmed_at"] == TODAY
-        assert passes == 1, "the press read the season again, so something it writes now conflicts with the rollover"
 
 
 class TestAConfirmedPersonMovedToANewMailbox:
