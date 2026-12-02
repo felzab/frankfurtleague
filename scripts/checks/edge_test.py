@@ -328,7 +328,7 @@ def limits(prod: httpx2.Client) -> dict[str, list[httpx2.Response]]:
     return sent
 
 
-def refused(limits: dict[str, list[httpx2.Response]], label: str) -> httpx2.Response:
+def first_429(limits: dict[str, list[httpx2.Response]], label: str) -> httpx2.Response:
     """The first of a label's requests the edge refused."""
     answers = [answer for answer in limits[label] if answer.status_code == 429]
     assert answers, f"no {label} request was refused: nginx answered {[answer.status_code for answer in limits[label]]}"
@@ -342,7 +342,7 @@ ACTION_ZONE: Final = ("action-flood", "multipart", "urlencoded", "static-prefix"
     "label", [*ACTION_ZONE, "report-flood", "form-flood", "form-code", "auth-flood", "auth-landing", "auth-ready", "auth-code"]
 )
 def test_a_spent_key_is_refused(limits: dict[str, list[httpx2.Response]], label: str) -> None:
-    refused(limits, label)
+    first_429(limits, label)
 
 
 @pytest.mark.parametrize("label", ["page-load", "asset-load", "report-code"])
@@ -354,7 +354,7 @@ def test_a_zone_admits_what_it_does_not_meter(limits: dict[str, list[httpx2.Resp
 # `.js`: the page is a page load's alone.
 @pytest.mark.parametrize("label", ["refusal", "static-prefix", *LINK_ACTIONS, "form-code", "auth-ready"])
 def test_a_refusal_is_the_sentence_next_reads(limits: dict[str, list[httpx2.Response]], label: str) -> None:
-    answer = refused(limits, label)
+    answer = first_429(limits, label)
     # Exactly, as Next compares it: a `charset` appended is the failure this case exists for.
     assert answer.headers.get("content-type") == "text/plain"
     # Bytes in printable ASCII alone: an appended newline or a byte outside it changes what the frontend compares.
@@ -364,7 +364,7 @@ def test_a_refusal_is_the_sentence_next_reads(limits: dict[str, list[httpx2.Resp
 
 
 def test_a_refused_page_load_meets_the_page(limits: dict[str, list[httpx2.Response]]) -> None:
-    assert_edge_page(refused(limits, "auth-landing"), REFUSAL_PAGE)
+    assert_edge_page(first_429(limits, "auth-landing"), REFUSAL_PAGE)
 
 
 # Each cap at its figure and a byte past it, the figures the application's own, written here rather than read off the site.conf they judge.
