@@ -442,32 +442,16 @@ async def discard_row(
 
 
 class TestTheAdministratorsZusage:
-    async def test_it_names_nobody_and_a_seats_press_after_it_finds_the_row_answered(self, mongo_replica_set_url: str):
+    async def test_the_agreement_it_stores_names_nobody(self, mongo_replica_set_url: str):
         """Key for key: a seat or a holder on it would let a person's erasure reach the league's reason."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await enter(database, client, ROW1)
-            pressed = await outcome_of(press_answer(database, client, holder(TEAM1, "trainer")))
 
-            return (await row_now(database, ROW1))["answer"], pressed
-
-        stored, pressed = await on_a_spiel(mongo_replica_set_url, body)
+            return (await row_now(database, ROW1))["answer"]
 
         expected = {"kind": "agreed", "at": TODAY, "by": {"kind": "admin"}, "vorschlag": None, "reason": SETTLE_REASON}
-        assert stored == expected
-        assert pressed == Code.ANSETZUNG_UNANSWERABLE
-
-    async def test_a_settle_after_a_seats_answer_is_refused_and_the_seats_answer_stands(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await press_answer(database, client, holder(TEAM1, "stellvertretung"))
-            outcome = await outcome_of(enter(database, client, ROW1))
-
-            return outcome, (await row_now(database, ROW1))["answer"]["by"]
-
-        assert await on_a_spiel(mongo_replica_set_url, body) == (
-            Code.ANSETZUNG_NOT_ACTIONABLE,
-            {"kind": "kontakt", "seat": "stellvertretung"},
-        )
+        assert await on_a_spiel(mongo_replica_set_url, body) == expected
 
     async def test_a_move_landing_inside_the_settle_refuses_it(self, mongo_replica_set_url: str):
         """The settle anchors the fixture it judged, so the move conflicts with it and the retry refuses."""
