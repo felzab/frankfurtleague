@@ -7,16 +7,16 @@
 # module-scope `AUTH_URL` read failing in the builder stage, which no test run of the source can.
 #
 #   ./scripts/ops/local.sh               build changed layers, start, wait for health
-#   ./scripts/ops/local.sh --fresh       ALSO delete the volumes, and with them the local database — for
+#   ./scripts/ops/local.sh --fresh       also delete the volumes, and with them the local database — for
 #                                    when the stack behaves in a way the code does not explain
 #   ./scripts/ops/local.sh --seed-made-up
-#                                    ALSO replace the local database's records with the made-up
+#                                    also replace the local database's records with the made-up
 #                                    league in fl_backend/tests/made_up_seed.py; the sign-in store stays
 #   ./scripts/ops/local.sh --e2e         start the end-to-end stack instead (docker-compose.e2e.yml), through
 #                                    scripts/ops/e2e_stack.sh as CI's journeys start it: its own volume,
 #                                    keys and made-up league, new on every start
 #   ./scripts/ops/local.sh --e2e --landing=<state>
-#                                    load the made-up league again into the RUNNING end-to-end stack,
+#                                    load the made-up league again into the running end-to-end stack,
 #                                    the landing in <state> (the seed's LANDING_STATES), and restart its
 #                                    frontend; nothing is built, and sessions and passkeys stay
 #   ./scripts/ops/local.sh --down       stop the stack; with --fresh, also delete the volumes; with
@@ -144,7 +144,7 @@ if (( DOWN )); then
     # Its keys and its withheld mail, whose codes are live credentials, go with it.
     rm -rf "${E2E_DIR:?}"
     ok "stopped — its database, its keys and its withheld mail are gone"
-  # --fresh combines: stop AND delete the volumes, instead of being silently ignored.
+  # --fresh combines: stop and also delete the volumes, instead of being silently ignored.
   elif (( FRESH )); then
     step "Stopping the local stack and removing volumes"
     quietly docker compose down -v --remove-orphans
