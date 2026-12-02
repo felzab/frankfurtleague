@@ -13,7 +13,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 FROM base AS toolchain
 # The release package.json's `packageManager` names: the offline install below fails under any
 # other, being unable to download the one it names.
-ARG PNPM_VERSION=11.28.9
+ARG PNPM_VERSION=12.25.1
 
 # npm's cache is a mount, so none of it is written into the layer.
 RUN --mount=type=cache,id=npm,target=/root/.npm npm install -g pnpm@${PNPM_VERSION}

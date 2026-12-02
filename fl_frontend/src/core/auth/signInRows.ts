@@ -77,6 +77,8 @@ export async function withinBound(context: BoundContext, identifier: string, lim
     value: "counted",
     expiresAt: new Date(now().getTime() + windowMs),
   });
+  // Null only where a `verification.create.before` hook vetoes the row, which this league's hook never does.
+  if (own === null) throw new Error("The sign-in bound's row was not stored.");
 
   const held = await context.adapter.count({
     model: "verification",

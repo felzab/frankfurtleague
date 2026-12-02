@@ -10,9 +10,6 @@ allowBuilds:
   # the source build its binding.gyp offers, which nothing here needs.
   sharp: false
   ssh2: false
-  # Its script only finds the binding the lockfile already pins; refused, a missing binding fails
-  # loudly instead of being fetched with no integrity check.
-  unrs-resolver: false
 # A version published with weaker trust evidence than its package's earlier ones (a trusted CI
 # publisher replaced by a bare token) fails resolution: the shape of a hijacked maintainer account.
 trustPolicy: no-downgrade
@@ -26,11 +23,9 @@ verifyDepsBeforeRun: error
 # The scripts quote in the POSIX form, as `--project='!db*'`, which cmd.exe, pnpm's default shell on
 # Windows, passes on quotes and all; `node --run` ignores this setting and runs them there.
 shellEmulator: true
-# An out-of-range peer fails a resolving `pnpm install`, since a package runs on the app's copy of
-# its peers; `pnpm add` and `pnpm update` only warn, so the gate checks every peer's range itself.
-strictPeerDependencies: true
-# A release younger than Dependabot's one-day cooldown is refused. Strict, since pnpm's default
-# installs a younger release asked for by hand and writes it into `minimumReleaseAgeExclude` here.
+# A release younger than Dependabot's one-day cooldown is refused. Strict is written out: pnpm is
+# strict only while the age is written, and its built-in day of the same length falls back to a
+# younger release.
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
 # Each key names one exact version, since pnpm fails an install on a patch that applies to nothing:
