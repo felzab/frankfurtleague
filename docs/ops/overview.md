@@ -66,7 +66,7 @@ visible from a configuration file in this repository.
 - **Cloudflare encodes an HTML answer again and passes every other answer through.** Automatic HTTPS
   Rewrites, which is on ([`spec.md`](spec.md#18-the-edges-declared-state)), rewrites each HTML
   answer, and
-  [Cloudflare's compression page](https://developers.cloudflare.com/speed/optimization/content/compression/)
+  [Cloudflare's compression page](https://developers.cloudflare.com/speed/optimization/content/compression/#content-recompression-due-to-dynamic-transformations)
   lists it among the settings that make Cloudflare decompress such an answer and send it in the
   visitor's encoding. Every other answer, cached or not, reaches the visitor in Next's gzip, which
   on a static file measured smaller than Cloudflare's zstd (2026-08-01: 35,862 against 38,671 bytes
