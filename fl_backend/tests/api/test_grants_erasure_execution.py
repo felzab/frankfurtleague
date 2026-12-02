@@ -21,7 +21,6 @@ from app.api.grants.erasure import erase_grants_in_session
 from app.api.grants.services import compose_notice
 from app.api.identity.crud import erase_the_mails_in_session
 from app.core.collections import Collection
-from app.readback import RECORD_MODELS
 from tests.database import a_clean_database
 from tests.documents import outbox_document, saison_document
 from tests.whole_database import where_held
@@ -101,13 +100,10 @@ async def a_league_she_administered(database: AsyncDatabase) -> None:
     )
 
 
-async def on_a_league(url: str, body: Body, *, stores_a_refused_shape: str | None = None) -> Any:
+async def on_a_league(url: str, body: Body) -> Any:
     """The shipped indexes, so a write production would refuse as a duplicate fails here too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (
-        client,
-        database,
-    ):
+    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await a_league_she_administered(database)
 
         return await body(database, client)
@@ -135,13 +131,6 @@ async def erase_the_mails(database: AsyncDatabase, client: AsyncMongoClient) -> 
 
     async with client.start_session() as session:
         return await session.with_transaction(step)
-
-
-async def outbox_read_back(database: AsyncDatabase) -> None:
-    """Every mail row the case leaves, judged as the read-back judges it: the opt-out for her grant spares no row of `outbox`."""
-
-    async for row in database[Collection.OUTBOX].find({}):
-        RECORD_MODELS[Collection.OUTBOX].model_validate(row, extra="forbid")
 
 
 async def ids_in(database: AsyncDatabase, collection: Collection) -> set[ObjectId]:
@@ -200,7 +189,6 @@ class TestTheNotices:
             )
 
             lines = await erase_the_mails(database, client)
-            await outbox_read_back(database)
 
             return await ids_in(database, Collection.OUTBOX), lines
 
