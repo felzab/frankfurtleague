@@ -109,7 +109,7 @@ if (( ${#SELECTED[@]} > 1 )); then
   done
   for scope in "${SELECTED[@]}"; do cat "${RUNS_DIR}/${scope}.log"; done
 
-  if (( ${#SELECTED[@]} == ${#SCOPES[@]} )); then finish --what "every scope" "Safe to merge."; fi
+  if (( ${#SELECTED[@]} == ${#SCOPES[@]} )); then finish --what "every scope"; fi
   finish --what "${#SELECTED[@]} scopes"
 fi
 

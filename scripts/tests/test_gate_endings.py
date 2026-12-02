@@ -1,8 +1,8 @@
 """The gate's endings: a scope's status read into the exit contract, a run alone or beside others.
 
 A scope ending on the wrong class prints every line it would have printed, so nobody reading its output sees it: a
-refusal reads as a finding to fix, or a finding as a crash, and only a green run of every scope may call itself safe to
-merge. Each case copies the gate and its library into a fixture tree with the three compose files and the tools file, a
+refusal reads as a finding to fix, or a finding as a crash, and a green run of some scopes as a run of every scope.
+Each case copies the gate and its library into a fixture tree with the three compose files and the tools file, a
 stand-in virtualenv whose interpreter, the edge test's pytest included, and zizmor answer what the case says, a stand-in
 self-check, and a stand-in `docker`, `uv` and `pnpm` first on PATH, so every scope runs with no daemon, no audit and no install.
 """
@@ -135,9 +135,6 @@ def _wrong(exited: int, output: str, code: int, says: str) -> list[str]:
     return wrong
 
 
-SAFE: Final = "Safe to merge."
-
-
 @pytest.mark.parametrize(
     ("flags", "closes"),
     [
@@ -145,14 +142,10 @@ SAFE: Final = "Safe to merge."
         pytest.param(("--scripts", "--backend", "--frontend"), "Green — 3 scopes, no findings, ", id="three-scopes"),
     ],
 )
-def test_only_a_green_run_of_every_scope_is_safe_to_merge(flags: tuple[str, ...], closes: str, tmp_path: Path) -> None:
-    """A run naming fewer scopes closes green and never as safe to merge."""
+def test_a_green_run_closes_on_what_ran(flags: tuple[str, ...], closes: str, tmp_path: Path) -> None:
+    """A run naming fewer scopes counts them, and never closes as a run of every scope."""
     exited, output = _gate(tmp_path, *flags, answers={})
     wrong = _wrong(exited, output, 0, closes)
-    if not flags and SAFE not in output:
-        wrong.append("a green run of every scope did not call itself safe to merge")
-    if flags and SAFE in output:
-        wrong.append("the run called itself safe to merge, which only a green run of every scope is")
     assert not wrong, "\n".join(wrong) + "\n" + output
 
 
