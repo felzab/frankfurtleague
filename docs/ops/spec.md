@@ -640,8 +640,9 @@ log, and grades what each wrote, sent and answered:
 `scripts/checks/check_compose_model.py` reads the models `docker compose config` renders:
 production's alone and the merged local pair, each held to every rule of its `:: RULES`, which the
 sections above name beside what each holds, and the end-to-end stack merged over that pair, held to
-where it publishes, since it sets its own settings, keys and environment on purpose. A model it
-cannot read is a refusal rather than a verdict (§1.7).
+where it publishes, since it sets its own settings, keys and environment on purpose. A file it
+cannot read, one that is not JSON, and an edge configuration that does not parse are each a refusal
+rather than a verdict (§1.7); a model in a shape Compose never renders is a crash.
 
 **The images scope exists because code that compiles can still fail to build inside the image**, or
 be left out of the standalone output. Its frontend image runs the gate's one `next build`, which the
