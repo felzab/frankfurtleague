@@ -6,7 +6,7 @@ handler no location names reaches Next through `location /`, whose one rate zone
 actions alone. The accounting is total rather than aimed at the public handlers alone, because no
 predicate selects those: `REASONS` carries the prefixes covering a handler, `UNMETERED` the handlers
 the edge meters on no zone deliberately. The pages a mailed link opens are the edge test's, which
-serves them (`scripts/checks/edge_test.py`).
+serves them.
 
 A construct this reader cannot place refuses rather than answering, which would read as a pass.
 
