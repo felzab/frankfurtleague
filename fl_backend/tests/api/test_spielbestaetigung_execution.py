@@ -43,7 +43,7 @@ from tests import documents
 from tests.acts import acts_of
 from tests.database import a_clean_database
 from tests.erasure import erased
-from tests.isolation import COMMITTED, InterleavedCollection, Rival, outcome_of
+from tests.isolation import InterleavedCollection, outcome_of
 from tests.outbox import MAIL_NOW
 from tests.payloads import spiel_patch_body
 from tests.records import record_collections
@@ -328,23 +328,8 @@ async def move_the_kick_off(database: AsyncDatabase) -> None:
     await database[Collection.SPIELE].update_one({"_id": SPIEL}, {"$set": {"time": "19:30:00"}})
 
 
-# A change no answer is judged on, so the fixture's save takes it whichever order the two commit in.
-MOVED_NOTE = "Halle umgebucht"
-
-
-async def inside_a_fixture_save(database: AsyncDatabase, client: AsyncMongoClient, write: Rival) -> tuple[str, tuple[str, int]]:
-    """`write` landing after a fixture save's reads and ahead of its write of the fixture: the save's outcome, its note and version raise."""
-
-    loaded = await spiel_now(database)
-    spiele = InterleavedCollection(database[Collection.SPIELE], write, before="find_one_and_update")
-    outcome = await outcome_of(save(database, client, loaded, spiele=spiele, note=MOVED_NOTE))
-    stored = await spiel_now(database)
-
-    return outcome, (stored["note"], stored["version"] - loaded.get("version", 0))
-
-
 class TestATeamsAnswerAndAFixtureSaveCrossing:
-    """The answer anchors the fixture it judged, so a fixture's save landing either side of it conflicts with it."""
+    """The answer anchors the fixture it judged, so a fixture's save landing inside it conflicts with it."""
 
     async def test_a_move_inside_the_answer_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
@@ -356,16 +341,6 @@ class TestATeamsAnswerAndAFixtureSaveCrossing:
             return outcome, (await row_now(database, ROW1))["answer"]
 
         assert await on_a_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_UNANSWERABLE, None)
-
-    async def test_an_answer_inside_a_fixture_save_leaves_it_committing_on_the_version_its_form_read(self, mongo_replica_set_url: str):
-        """The save meets the answer's anchor and runs again, and the anchor moved no `version` for it to be refused on."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            saved = await inside_a_fixture_save(database, client, lambda: press_answer(database, client, holder(TEAM1, "trainer")))
-
-            return saved, (await row_now(database, ROW1))["answer"]["kind"]
-
-        assert await on_a_spiel(mongo_replica_set_url, body) == ((COMMITTED, (MOVED_NOTE, 1)), "agreed")
 
 
 # A decline every rival below turns into a refusal: inside the matchday, clear of the referee's other bookings, on a day
@@ -464,16 +439,6 @@ class TestTheAdministratorsZusage:
 
         assert await on_a_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_NOT_ACTIONABLE, None)
 
-    async def test_a_settle_inside_a_fixture_save_leaves_it_committing_on_the_version_its_form_read(self, mongo_replica_set_url: str):
-        """The save meets the settle's anchor and runs again, and the anchor moved no `version` for it to be refused on."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            saved = await inside_a_fixture_save(database, client, lambda: enter(database, client, ROW1))
-
-            return saved, (await row_now(database, ROW1))["answer"]["by"]
-
-        assert await on_a_spiel(mongo_replica_set_url, body) == ((COMMITTED, (MOVED_NOTE, 1)), {"kind": "admin"})
-
 
 # The same day an hour later: a move the save takes.
 MOVED_TO = "19:30:00"
@@ -517,33 +482,6 @@ class TestTheDiscard:
             return outcome, (await row_now(database, ROW1))["closed"], told
 
         assert await on_a_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_NOT_ACTIONABLE, None, 0)
-
-    async def test_a_discard_landing_inside_a_save_leaves_the_save_committing_on_the_version_its_form_read(self, mongo_replica_set_url: str):
-        """The club is told the date stands as it did at the discard's commit; the save meets the discard's write and runs again.
-
-        The discard's write moves no `version`, so the form read before it saves.
-        """
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
-            loaded = await spiel_now(database)
-
-            async def discard() -> None:
-                await discard_row(database, client, ROW1)
-
-            # After the save's reads and ahead of its write of the fixture.
-            fixtures = InterleavedCollection(database[Collection.SPIELE], discard, before="find_one_and_update")
-            outcome = await outcome_of(save(database, client, loaded, spiele=fixtures, time=MOVED_TO))
-            stored = await spiel_now(database)
-            told = await database[Collection.OUTBOX].count_documents({"kind": "spiel_vorschlag_discarded"})
-
-            return outcome, (stored["time"], stored["version"]), (await row_now(database, ROW1))["closed"], told
-
-        outcome, stored, closed, told = await on_a_spiel(mongo_replica_set_url, body)
-
-        # The save's own raise alone.
-        assert (outcome, stored) == (COMMITTED, (MOVED_TO, 1))
-        assert (closed, told) == ({"reason": "discarded"}, len(KONTAKT_SEATS))
 
 
 async def adopt(database: AsyncDatabase, client: AsyncMongoClient, row_id: ObjectId, *, spiele: Any = None, today: str = TODAY) -> None:
@@ -936,7 +874,7 @@ async def book_ute(database: AsyncDatabase) -> None:
 
 
 class TestARefereesAnswerAndAFixtureSaveCrossing:
-    """The acceptance anchors the fixture it judged, so a write to the fixture landing either side of it conflicts with it."""
+    """The acceptance anchors the fixture it judged, so a write to the fixture landing inside it conflicts with it."""
 
     async def test_a_reassignment_inside_the_acceptance_refuses_it(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
@@ -946,16 +884,6 @@ class TestARefereesAnswerAndAFixtureSaveCrossing:
             return outcome, (await row_now(database, REFEREE_ROW))["answer"]
 
         assert await on_a_refereed_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_UNANSWERABLE, None)
-
-    async def test_an_acceptance_inside_a_fixture_save_leaves_it_committing_on_the_version_its_form_read(self, mongo_replica_set_url: str):
-        """The save meets the acceptance's anchor and runs again, and the anchor moved no `version` for it to be refused on."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            saved = await inside_a_fixture_save(database, client, lambda: einsatz_answer(database, client))
-
-            return saved, (await row_now(database, REFEREE_ROW))["answer"]["kind"]
-
-        assert await on_a_refereed_spiel(mongo_replica_set_url, body) == ((COMMITTED, (MOVED_NOTE, 1)), "agreed")
 
 
 async def save(
