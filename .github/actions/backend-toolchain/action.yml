@@ -56,6 +56,6 @@ runs:
         APPLICATION: ${{ inputs.application }}
       run: |
         case "$APPLICATION" in
-          true) uv sync --locked --dev ;;
+          true) uv sync --locked ;;
           false) uv sync --locked --only-group dev ;;
         esac
