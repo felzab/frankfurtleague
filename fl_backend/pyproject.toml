@@ -43,7 +43,7 @@ dev = [
     "httpx2>=2.16.0",
     # Starts a real mongod for the `db`-marked tests, which are deselected by default, so a normal
     # `pytest` run never loads it or touches Docker.
-    "testcontainers[mongodb]>=4.15.0",
+    "testcontainers>=4.15.0",
     # Holds `dependencies` to what `app/` imports: an import reaching a package only through
     # another's requirements, or a package there nothing imports, fails the backend scope. This group
     # is outside the unused-package rule (DEP002), which deptry applies to `dependencies` alone.
