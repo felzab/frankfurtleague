@@ -639,6 +639,10 @@ wrote, sent and answered:
 - every zone refusing past its figure;
 - every body cap, taking its figure and refusing a byte past it.
 
+A run that judged nothing ends on pytest's 2, a refusal rather than a verdict (§1.7): a model
+Compose cannot render, a figure the parser cannot read, a log line a case waits for that never
+comes, and a failing frontend that a request never reached.
+
 `scripts/checks/check_compose_model.py` reads the models `docker compose config` renders:
 production's alone and the merged local pair, each held to every rule of its `:: RULES`, which the
 sections above name beside what each holds, and the end-to-end stack merged over that pair, held to
