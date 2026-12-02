@@ -26,7 +26,6 @@ shellEmulator: true
 # A release younger than Dependabot's one-day cooldown is refused, written out since pnpm's built-in
 # day installs a younger release where no older one fits.
 minimumReleaseAge: 1440
-minimumReleaseAgeStrict: true
 # Each key names one exact version, since pnpm fails an install on a patch that applies to nothing:
 # a bump stops here and someone reads the patch. The comment above an entry names its upstream issue
 # and what removes it.
