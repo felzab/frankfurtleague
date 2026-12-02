@@ -76,6 +76,10 @@ not obvious: the constraint, the trap, or the alternative that was rejected. Del
 - a "for X's reason" pointer, its reason written out in a few words instead
 - a header block, or any history
 
+**A comment or a function's docstring is one sentence, two lines at most**, save a route's or a
+published model's, which [Documents](#documents) sizes. The argument for a design goes to the commit
+body.
+
 ## Commit messages
 
 - **The subject is `Scope: what changed`**, sentence case after the scope, no trailing period, at
