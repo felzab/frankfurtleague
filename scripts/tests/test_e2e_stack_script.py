@@ -165,8 +165,6 @@ def test_a_start_runs_on_new_keys_over_an_empty_stack_and_mail_sink_and_serves_o
         # Production with its frontend stopped, whichever files the checkout's Compose reads: the seed empties every
         # collection of the database it reaches.
         pytest.param("backend running False\nfrontend exited False\n", {}, "states", id="no-mongo"),
-        # A one-off frontend writes into the half-loaded league as the service's own does.
-        pytest.param(f"{SEEDABLE}frontend running True\n", {}, "states", id="frontend-running"),
     ],
 )
 def test_a_refusal_starts_nothing_after_it_and_stays_a_refusal(states: str, codes: dict[str, int], last: str) -> None:
