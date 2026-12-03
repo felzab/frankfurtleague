@@ -734,10 +734,6 @@ async def swap_gruppen(
     `tore` nor `austritt` moves.
     """
 
-    # A read first, so an unknown season is a 404 rather than a 409 about clubs holding no row in it. It is also what
-    # judges the path id ahead of every write: an id of any other width names no season.
-    await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
-
     async def exchange_the_two_gruppen(session: AsyncClientSession) -> None:
         both_ids = [swap_data.team1_id, swap_data.team2_id]
 
@@ -751,6 +747,8 @@ async def swap_gruppen(
         # rather than being written onto the other club.
         gruppe_of = {row["team_id"]: FLGruppenNamesAdapter.validate_python(row["gruppe"]) for row in rows}
 
+        # A season id naming nothing, an id of any other width among them, raises the 404 here, ahead of the refusal about
+        # clubs holding no row in it and of every write.
         saison_raw = await pull_one_from_db(
             collection=saisons_collection, db_filter={"_id": saison_id}, projection={"status": 1, "start_date": 1}, session=session
         )
@@ -833,10 +831,8 @@ async def post_spielplan(
     nothing writes the removed rows back.
     """
 
-    # A read first, so an unknown season is a 404 rather than a refusal about what it does not hold.
-    await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
-
     async def draw_the_whole_season(session: AsyncClientSession) -> None:
+        # A season id naming nothing raises the 404 here, ahead of any refusal about what it does not hold.
         saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
         rules = FLSaisonRules.model_validate(saison_raw["rules"])
 
