@@ -92,6 +92,7 @@ from app.core.crud import (
     patch_one_in_db,
     post_many_to_db,
     post_one_to_db,
+    pull_and_anchor_one_in_db,
     pull_many_from_db,
     pull_one_from_db,
     pull_whole_from_db,
@@ -747,14 +748,12 @@ async def swap_gruppen(
         gruppe_of = {row["team_id"]: FLGruppenNamesAdapter.validate_python(row["gruppe"]) for row in rows}
 
         # A season id naming nothing, an id of any other width among them, raises the 404 here, ahead of the refusal about
-        # clubs holding no row in it and of every write.
-        saison_raw = await pull_one_from_db(
+        # clubs holding no row in it and of every write. Anchored, so the start and the status this is judged on belong to
+        # its write set: `PATCH /saisons/{saison_id}` moves the one and `activate_saison` the other, each writing this
+        # document, so either landing under the judgement conflicts and the retry judges the season it left.
+        saison_raw = await pull_and_anchor_one_in_db(
             collection=saisons_collection, db_filter={"_id": saison_id}, projection={"status": 1, "start_date": 1}, session=session
         )
-        # Anchored, so the start and the status this is judged on belong to its write set: `PATCH /saisons/{saison_id}`
-        # moves the one and `activate_saison` the other, each writing this document, so either landing under the
-        # judgement conflicts and the retry judges the season it left.
-        await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
 
         refuse(
             find_gruppe_swap_refusal(
