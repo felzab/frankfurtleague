@@ -44,7 +44,6 @@ pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_grants_test")
 
-# A century ahead of the real clock: the TTL monitor deletes a row whose delete date has passed, under a case reading it back.
 NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 TODAY = "2126-04-01"
 # Behind the real clock as well as the case's, since the mounted route judges a grant on the real one.
