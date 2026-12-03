@@ -79,7 +79,7 @@ class FLRegistrierungConfirmationRecord(FLConfirmation):
 class FLRegistrierungRecord(_RegistrierungStored):
     """One registration as `registrierungen` stores it, with what no read serves."""
 
-    confirmation: FLRegistrierungConfirmationRecord | None
+    confirmation: FLRegistrierungConfirmationRecord
     decision: FLRegistrierungDecision | None
     # The submission's replay key.
     idempotency_key: str

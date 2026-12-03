@@ -45,7 +45,6 @@ INSIDE_OID = ObjectId("6890a1b2c3d4e5f607970003")
 CONFIRMED_OID = ObjectId("6890a1b2c3d4e5f607970004")
 DECLINED_OID = ObjectId("6890a1b2c3d4e5f607970005")
 OTHER_SEASON_OID = ObjectId("6890a1b2c3d4e5f607970006")
-UNDATED_OID = ObjectId("6890a1b2c3d4e5f607970007")
 DECIDED_INSIDE_OID = ObjectId("6890a1b2c3d4e5f607970008")
 DECIDED_ON_THE_DAY_OID = ObjectId("6890a1b2c3d4e5f607970009")
 DECIDED_UNDATED_OID = ObjectId("6890a1b2c3d4e5f60797000a")
@@ -105,8 +104,6 @@ def the_corpus() -> list[dict[str, Any]]:
         registrierung(
             CONFIRMED_OID, birth_date="2008-05-09", einwilligung=einwilligung(), confirmation=confirmation(CONFIRMED_OID, deadline=YESTERDAY)
         ),
-        # No day to count from, so the deadline clock holds it rather than destroying it.
-        registrierung(UNDATED_OID, confirmation=None),
         registrierung(
             DECLINED_OID,
             status="declined",
@@ -182,7 +179,6 @@ class TestTheDeadlineClock:
             INSIDE_OID,
             CONFIRMED_OID,
             OTHER_SEASON_OID,
-            UNDATED_OID,
             DECIDED_INSIDE_OID,
             DECIDED_UNDATED_OID,
         ]
@@ -197,8 +193,8 @@ class TestTheSeasonsOwnEnd:
 
         erasures, left = await on_a_league(mongo_replica_set_url, body, status="past")
 
-        # The decline clock's one write, then the season's end's: its five undecided rows, confirmed or not.
-        assert [(saison, count) for _, saison, count, _ in erasures] == [(SAISON_ID, 2), (SAISON_ID, 5)]
+        # The decline clock's one write, then the season's end's: its four undecided rows, confirmed or not.
+        assert [(saison, count) for _, saison, count, _ in erasures] == [(SAISON_ID, 2), (SAISON_ID, 4)]
         # The other season's row and the two declined ones the decline clock leaves: the season's end takes no decided
         # row, and every removal here names this season.
         assert left == [OTHER_SEASON_OID, DECIDED_INSIDE_OID, DECIDED_UNDATED_OID]

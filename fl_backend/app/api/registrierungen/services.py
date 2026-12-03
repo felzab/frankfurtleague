@@ -225,23 +225,14 @@ CONFIRMATION_FIELDS: Mapping[str, int] = {
 }
 
 
-def stored_deadline(confirmation: Any) -> Any:
-    """The day the row's link stops answering, as its block stores it, or `None` where it holds no block."""
-
-    return confirmation.get("deadline") if isinstance(confirmation, Mapping) else None
-
-
-def link_is_over(*, confirmation: Any, status: Any, departed: bool, today: str) -> bool:
+def link_is_over(*, confirmation: Mapping[str, Any], status: Any, departed: bool, today: str) -> bool:
     """Whether the link is over: the registration was decided, its club has left the season, or its deadline has passed."""
 
     # A departed club takes no one in, so a link still asking would collect an answer nobody can admit.
     if status != SUBMITTED or departed:
         return True
 
-    deadline = stored_deadline(confirmation)
-
-    # No readable deadline is over rather than running: nothing about such a block can say it runs.
-    return not isinstance(deadline, str) or deadline_passed(deadline=deadline, today=today)
+    return deadline_passed(deadline=confirmation["deadline"], today=today)
 
 
 def state_of(*, registrierung_raw: Mapping[str, Any], departed: bool, today: str) -> FLConfirmationState:
@@ -253,9 +244,7 @@ def state_of(*, registrierung_raw: Mapping[str, Any], departed: bool, today: str
     if registrierung_is_confirmed(einwilligung=registrierung_raw.get("einwilligung")):
         return "confirmed"
 
-    over = link_is_over(
-        confirmation=registrierung_raw.get("confirmation"), status=registrierung_raw.get("status"), departed=departed, today=today
-    )
+    over = link_is_over(confirmation=registrierung_raw["confirmation"], status=registrierung_raw.get("status"), departed=departed, today=today)
 
     return "expired" if over else "valid"
 
@@ -330,11 +319,7 @@ def build_undecided_filter(*, saison_id: str) -> Mapping[str, Any]:
 
 
 def build_unconfirmed_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
-    """Every submitted row nobody confirmed whose link's deadline is behind it, the deadline's own day still answering.
-
-    A comparison matches one BSON type, so a row carrying no readable deadline is never taken: the date the clock counts
-    from is the one thing it needs.
-    """
+    """Every submitted row nobody confirmed whose link's deadline is behind it, the deadline's own day still answering."""
 
     return {"saison_id": saison_id, "status": SUBMITTED, **_UNCONFIRMED, "confirmation.deadline": {"$lt": today}}
 
