@@ -425,7 +425,7 @@ async def post_team_entry(
 
     async def found_and_enter(session: AsyncClientSession) -> None:
         picked = entry_data.team
-        team_id, name = await enter_a_team(
+        row = await enter_a_team(
             teams_collection=teams_collection,
             saison_teams_collection=saison_teams_collection,
             saisons_collection=saisons_collection,
@@ -434,9 +434,12 @@ async def post_team_entry(
             saison_id=saison_id,
             gruppe=entry_data.gruppe,
             trikot_farbe=entry_data.trikot_farbe,
+            kontakte=None,
             session=session,
         )
-        await record_act(collection=saison_teams_collection, action="team.entered", record_id=team_id, label=name, session=session)
+        await record_act(
+            collection=saison_teams_collection, action="team.entered", record_id=row["team_id"], label=str(row["name"]), session=session
+        )
 
     # One transaction: a refused entry leaves no new club behind it, which the list would then offer as if chosen.
     await transact(db, found_and_enter)

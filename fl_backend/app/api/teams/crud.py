@@ -170,9 +170,11 @@ async def enter_a_team(
     saison_id: str,
     gruppe: FLGruppenNames,
     trikot_farbe: FLTrikotFarbe | None,
+    # The people an acceptance brings, each seat confirmed by its own person; `None` for an entry, which seats nobody.
+    kontakte: Mapping[str, Any] | None,
     session: AsyncClientSession,
-) -> tuple[Any, str]:
-    """Judge this club's entry into the season and write its row, founding the club first where it is new; its id and name.
+) -> Mapping[str, Any]:
+    """Judge this club's entry into the season and write its row, founding the club first where it is new; the row written.
 
     In the caller's transaction, so a refused entry leaves no new club behind it.
     """
@@ -188,8 +190,8 @@ async def enter_a_team(
         # should be handed a capacity figure to act on first.
         refuse(find_team_entry_refusal(inactive_since=team_raw.get("inactive_since")))
 
-        # A club a dialog offered and an acceptance entered since: by this code, ahead of the junction's unique index,
-        # which answers only a race.
+        # A club entered since the page offered it, by an entry or by another application naming it: by this code, ahead
+        # of the junction's unique index, which answers only a race.
         entered = await saison_teams_collection.find_one({"saison_id": saison_id, "team_id": team_id}, projection={"_id": 1}, session=session)
         refuse(find_already_entered_refusal(entered=entered is not None))
         name, shorthand = str(team_raw["name"]), str(team_raw["shorthand"])
@@ -220,11 +222,11 @@ async def enter_a_team(
     if new_team is not None:
         team_id = await found_a_team(teams_collection=teams_collection, team=new_team, session=session)
     document = compose_saison_team(
-        saison_id=saison_id, team_id=team_id, gruppe=gruppe, trikot_farbe=trikot_farbe, name=name, shorthand=shorthand
+        saison_id=saison_id, team_id=team_id, gruppe=gruppe, trikot_farbe=trikot_farbe, name=name, shorthand=shorthand, kontakte=kontakte
     )
     await post_one_to_db(collection=saison_teams_collection, document=document, session=session)
 
-    return team_id, name
+    return document
 
 
 async def refuse_a_gruppe_move(

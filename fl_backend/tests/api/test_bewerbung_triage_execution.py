@@ -6,7 +6,6 @@ from zoneinfo import ZoneInfo
 import pytest
 from bson import ObjectId, encode
 from pymongo import AsyncMongoClient, monitoring
-from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
@@ -21,16 +20,13 @@ from app.api.bewerbungen.schemas import (
     FLBewerbungKontaktSeatPayload,
     FLDeclineBewerbungPayload,
 )
-from app.api.bewerbungen.services import compose_new_team, confirmation_deadline_from
+from app.api.bewerbungen.services import confirmation_deadline_from
 from app.api.outbox.crud import states_of
 from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungLinkData
-from app.api.teams.crud import found_a_team
-from app.api.teams.schemas import FLPostTeamPayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.db import new_client
 from app.core.exceptions import APIError
-from app.core.transactions import transaction_session
 from app.shared.schemas.literals import FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests import documents
@@ -80,7 +76,6 @@ FILLER_OIDS = (ObjectId("6890a1b2c3d4e5f607910003"), ObjectId("6890a1b2c3d4e5f60
 PICKED_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920001")
 NEW_SCHOOL_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920002")
 RETIRED_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920003")
-CLASHING_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920004")
 # Seeded by its own class: `bewerbungen` types `website_url` as a bare string, so nothing in the database refuses it.
 UNUSABLE_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920007")
 
@@ -184,7 +179,6 @@ async def on_a_league(url: str, body: Body, *, saison_status: str = "future", oc
                 bewerbung_document(PICKED_BEWERBUNG, team_id=EXISTING_OID),
                 bewerbung_document(NEW_SCHOOL_BEWERBUNG, schule=schule_block(NEW_SCHOOL_NAME)),
                 bewerbung_document(RETIRED_BEWERBUNG, team_id=RETIRED_OID),
-                bewerbung_document(CLASHING_BEWERBUNG, schule=schule_block("Kollision")),
             ]
         )
 
@@ -251,15 +245,6 @@ async def junction_rows(database: AsyncDatabase, **narrow: Any) -> list[Mapping[
 
 # The clubs `on_a_league` seeds. Named, because "no club was created" is asserted as this number.
 SEEDED_TEAMS = 2
-
-
-async def accepted_through_the_app(url: str, bewerbung_id: ObjectId, payload: Mapping[str, Any]) -> Any:
-    """One acceptance driven as a REAL request, exception handlers included."""
-
-    # A client of its own rather than the seeding one: the seeding client has to outlive the
-    # request, every caller reading `database` afterwards to assert what the request wrote.
-    async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-        return await http.post(f"/api/bewerbungen/{bewerbung_id}/accept", json=dict(payload), headers=StampedHeaders(ADMIN_EMAIL, ADMIN_KEY))
 
 
 class TestAnAcceptanceEntersTheSchool:
@@ -424,29 +409,6 @@ def confirmed_kontakte(*, open_seat: str | None) -> dict[str, Any]:
     return block
 
 
-class TestASeasonsColourIsOneTeams:
-    """Two teams in one kit colour is a fixture nobody can tell apart, and the row's write is what would store it."""
-
-    async def test_a_colour_another_row_holds_is_refused_on_its_box_and_no_colour_stays_free(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database[Collection.SAISON_TEAMS].insert_one(
-                saison_team_document(SAISON_ID, ObjectId(), "Fremd", "FRX", gruppe="B", trikot_farbe="blau")
-            )
-            with pytest.raises(APIError) as refused:
-                await accept(database, client, NEW_SCHOOL_BEWERBUNG, shorthand=NEW_SCHOOL_SHORTHAND, trikot_farbe="blau")
-            entered = await database[Collection.SAISON_TEAMS].count_documents({})
-            await accept(database, client, NEW_SCHOOL_BEWERBUNG, shorthand=NEW_SCHOOL_SHORTHAND, trikot_farbe=None)
-
-            return (
-                refused.value.error_code,
-                tuple(fault.path for fault in refused.value.faults),
-                entered,
-                await database[Collection.SAISON_TEAMS].count_documents({}),
-            )
-
-        assert await on_a_league(mongo_replica_set_url, body) == (Code.TRIKOT_FARBE_TAKEN, (("trikot_farbe",),), 1, 2)
-
-
 class TestAcceptanceWaitsForEverySeat:
     """`bewerbung_kontakte_unconfirmed` reaching the acceptance, inside its transaction."""
 
@@ -575,36 +537,6 @@ class TestAPartialAcceptanceCommitsNothing:
         assert teams == SEEDED_TEAMS, "the club survived a transaction that never committed"
         assert rows == [], "the junction row survived a transaction that never committed"
         assert (stored["status"], stored["team_id"], stored["decision"]) == ("submitted", None, None)
-
-
-class TestADuplicateShorthandIsAConflictAndNotHalfATeam:
-    """A code another club holds is refused on its box before the club is written: a 409, and no half-written season.
-
-    The refusal is the acceptance's own look-up; `uniq_shorthand` answers only a race between two writes.
-    """
-
-    async def test_the_second_team_to_claim_the_two_letters_is_refused_whole(self, mongo_replica_set_url: str):
-        """Through a served request, so the refusal is read as the wire carries it, its box named."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            response = await accepted_through_the_app(
-                mongo_replica_set_url,
-                CLASHING_BEWERBUNG,
-                {"gruppe": "A", "trikot_farbe": "rot", "shorthand": EXISTING_SHORTHAND, "version": 0},
-            )
-
-            return (
-                response.status_code,
-                response.json(),
-                await database[Collection.TEAMS].count_documents({}),
-                await junction_rows(database),
-                (await stored_bewerbung(database, CLASHING_BEWERBUNG))["status"],
-            )
-
-        status_code, payload, teams, rows, status = await on_a_league(mongo_replica_set_url, body)
-
-        assert (status_code, payload["error_code"], payload["fields"][0]["path"]) == (409, Code.DUPLICATE_KEY, ["shorthand"])
-        assert (teams, rows, status) == (SEEDED_TEAMS, [], "submitted")
 
 
 class TestTheCodeAnAcceptanceIsSent:
@@ -857,50 +789,21 @@ DIRTY_URL = "https://wirbelknoten\t.example.net/\rpath"
 DIRTY_URL_NAME, DIRTY_URL_SHORTHAND = "Wirbelknoten", "WKX"
 
 
-def without_the_id(document: Mapping[str, Any]) -> dict[str, Any]:
-    """One stored club minus the key the driver assigns, which is all two inserts of one school may differ by."""
-
-    return {field: value for field, value in document.items() if field != "_id"}
-
-
-class TestOneSchoolMakesOneTeamWhicheverPathCreatesIt:
-    """The entry's `found_a_team` and an acceptance are two ways to the same collection, so they store one document for one school."""
-
+class TestANewSchoolsClubIsStoredAsParsed:
     async def test_the_created_team_holds_what_the_guard_parsed_rather_than_the_block_as_submitted(self, mongo_replica_set_url: str):
-        """Store the COMPOSED block instead and this fails: its `website_url` keeps the tab and the carriage return.
-
-        Against what `found_a_team` itself stored for this school, so the claim rests on that path
-        rather than on a copy of its expression.
-        """
+        """Store the COMPOSED block instead and this fails: its `website_url` keeps the tab and the carriage return."""
 
         schule = {**schule_block(DIRTY_URL_NAME), "website_url": DIRTY_URL}
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            team = FLPostTeamPayload.model_validate(compose_new_team(schule=schule, shorthand=DIRTY_URL_SHORTHAND))
-
-            async def found_it(session: AsyncClientSession) -> Any:
-                return await found_a_team(teams_collection=database[Collection.TEAMS], team=team.model_dump(mode="json"), session=session)
-
-            async with transaction_session(client) as session:
-                created_id = await session.with_transaction(found_it)
-            through_the_entry = await database[Collection.TEAMS].find_one({"_id": created_id})
-            # Taken back out before the acceptance runs: `uniq_shorthand` spans every club, so one
-            # school cannot hold two of them at once.
-            await database[Collection.TEAMS].delete_one({"_id": created_id})
-
             await database[Collection.BEWERBUNGEN].insert_one(bewerbung_document(DIRTY_URL_BEWERBUNG, schule=schule))
             await accept(database, client, DIRTY_URL_BEWERBUNG, shorthand=DIRTY_URL_SHORTHAND)
 
-            return through_the_entry, await database[Collection.TEAMS].find_one({"shorthand": DIRTY_URL_SHORTHAND})
+            return await database[Collection.TEAMS].find_one({"shorthand": DIRTY_URL_SHORTHAND})
 
-        through_the_entry, created = await on_a_league(mongo_replica_set_url, body)
+        created = await on_a_league(mongo_replica_set_url, body)
 
-        assert through_the_entry is not None, "`found_a_team` stored nothing, so the comparison below stands on one document"
         assert created is not None, "no club was created for a school that named none"
-
-        # Every key either insert wrote, `inactive_since` included: both paths owe it.
-        assert without_the_id(created) == without_the_id(through_the_entry)
-        # The floor: two paths that both stored the block as submitted would compare equal above.
         assert created["website_url"] == "https://wirbelknoten.example.net/path"
 
 

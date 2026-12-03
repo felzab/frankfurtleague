@@ -532,9 +532,16 @@ def build_team_spiele_filter(*, saison_id: str, team_id: Any) -> Mapping[str, An
 
 
 def compose_saison_team(
-    *, saison_id: str, team_id: Any, gruppe: FLGruppenNames, trikot_farbe: FLTrikotFarbe | None, name: str, shorthand: str
+    *,
+    saison_id: str,
+    team_id: Any,
+    gruppe: FLGruppenNames,
+    trikot_farbe: FLTrikotFarbe | None,
+    name: str,
+    shorthand: str,
+    kontakte: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    """One club's row of a season as an entry writes it: no departure and no people yet."""
+    """One club's row of a season as an entry writes it: no departure, and the people an acceptance brings or none."""
 
     return {
         "saison_id": saison_id,
@@ -543,7 +550,7 @@ def compose_saison_team(
         # These two required by `FLTeamMembership`, so a row without one is unreadable.
         "austritt": None,
         "trikot_farbe": trikot_farbe,
-        "kontakte": None,
+        "kontakte": kontakte,
         # Copied rather than joined on read: once the season is `past` this is the name it was played under, which every
         # fixture of it reads.
         "name": name,
