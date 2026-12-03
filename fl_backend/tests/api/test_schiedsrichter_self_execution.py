@@ -5,6 +5,8 @@ One row a fixture booked to the address's records, each judged by the newest row
 in the order the draw numbered them.
 """
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 
@@ -13,7 +15,9 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.api.saisons.schemas import FLOwnSaisonsResponse
 from app.api.schiedsrichter.person_router import get_self_saisons, get_self_spiele
+from app.api.schiedsrichter.schemas import FLSchiedsrichterSpieleResponse
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -146,56 +150,38 @@ async def seed(database: AsyncDatabase, *, saison_status: str) -> None:
     await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(SPIELE[2]))
 
 
-async def on_the_league(url: str, body: Any, *, saison_status: str = "active") -> Any:
+@asynccontextmanager
+async def on_the_league(url: str, *, saison_status: str = "active") -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await seed(database, saison_status=saison_status)
-        return await body(database, client)
+        yield database, client
 
 
-def own_spiele(identifier: str = OTTO) -> Any:
-    async def call(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-        async with client.start_session(snapshot=True) as session:
-            return await get_self_spiele(
-                saison_id=SAISON_ID,
-                identifier=identifier,
-                spiele_collection=database[Collection.SPIELE],
-                records=record_collections(database),
-                session=session,
-                germany_now=NOW,
-            )
-
-    return call
+async def own_spiele(database: AsyncDatabase, client: AsyncMongoClient, identifier: str = OTTO) -> FLSchiedsrichterSpieleResponse:
+    async with client.start_session(snapshot=True) as session:
+        return await get_self_spiele(
+            saison_id=SAISON_ID,
+            identifier=identifier,
+            spiele_collection=database[Collection.SPIELE],
+            records=record_collections(database),
+            session=session,
+            germany_now=NOW,
+        )
 
 
-def own_saisons(identifier: str) -> Any:
-    async def call(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-        async with client.start_session(snapshot=True) as session:
-            return await get_self_saisons(
-                identifier=identifier, spiele_collection=database[Collection.SPIELE], records=record_collections(database), session=session
-            )
-
-    return call
-
-
-async def answered(url: str, call: Any, **seeding: Any) -> Any:
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-        return await call(database, client)
-
-    return await on_the_league(url, body, **seeding)
-
-
-async def refused(url: str, call: Any) -> str:
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> str:
-        return await outcome_of(call(database, client))
-
-    return await on_the_league(url, body)
+async def own_saisons(database: AsyncDatabase, client: AsyncMongoClient, identifier: str) -> FLOwnSaisonsResponse:
+    async with client.start_session(snapshot=True) as session:
+        return await get_self_saisons(
+            identifier=identifier, spiele_collection=database[Collection.SPIELE], records=record_collections(database), session=session
+        )
 
 
 class TestTheSeasonsFixtures:
     async def test_every_fixture_booked_to_them_in_the_order_the_draw_numbered_them(self, mongo_replica_set_url: str):
         """As a club's own list serves its matches; Ute's fixture and last season's are not on the list."""
 
-        answer = await answered(mongo_replica_set_url, own_spiele())
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+            answer = await own_spiele(database, client)
 
         assert [
             (entry.id, entry.state, entry.submitted_at is not None, entry.reportable, entry.bericht_owed, entry.sonderereignis)
@@ -215,12 +201,16 @@ class TestTheSeasonsFixtures:
         assert to_answer.spielort is not None and to_answer.spielort.name == "Halle Ost"
 
     async def test_once_the_season_has_ended_no_report_is_written_or_owed(self, mongo_replica_set_url: str):
-        answer = await answered(mongo_replica_set_url, own_spiele(), saison_status="past")
+        async with on_the_league(mongo_replica_set_url, saison_status="past") as (database, client):
+            answer = await own_spiele(database, client)
 
         assert [entry.id for entry in answer.spiele if entry.reportable or entry.bericht_owed] == []
 
     async def test_an_address_holding_no_live_confirmed_record_is_refused(self, mongo_replica_set_url: str):
-        assert await refused(mongo_replica_set_url, own_spiele("niemand@example.com")) == Code.ROLE_NOT_HELD
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+            outcome = await outcome_of(own_spiele(database, client, "niemand@example.com"))
+
+        assert outcome == Code.ROLE_NOT_HELD
 
     async def test_each_entry_reads_its_teams_rows_of_its_season_its_own_decline_its_day_and_an_open_slot(self, mongo_replica_set_url: str):
         """A request whose away or home club has left the season has ended; Adler's exit from the season before ends none.
@@ -239,7 +229,7 @@ class TestTheSeasonsFixtures:
             spiel(OPEN_SLOT, 12, "2027-05-28", team2=None),
         ]
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await database[Collection.SAISON_TEAMS].insert_many(
                 [
                     documents.saison_team_document(SAISON_ID, TEAM3, "Corax", "COX", austritt=left),
@@ -259,9 +249,9 @@ class TestTheSeasonsFixtures:
                     ),
                 ]
             )
-            return await own_spiele()(database, client)
+            answer = await own_spiele(database, client)
 
-        by_id = {entry.id: entry for entry in (await answered(mongo_replica_set_url, body)).spiele}
+        by_id = {entry.id: entry for entry in answer.spiele}
 
         assert {spiel_id: by_id[spiel_id].state for spiel_id in (LEFT_AWAY, LEFT_HOME, TO_ANSWER)} == {
             LEFT_AWAY: "expired",
@@ -285,7 +275,7 @@ class TestTheSeasonsFixtures:
 
         moved_back = spiel(MOVED_BACK, 15, "2027-05-29")
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await database[Collection.SPIELE].insert_one(moved_back)
             await database[Collection.SPIELBESTAETIGUNGEN].insert_one(
                 documents.spielbestaetigung_document(
@@ -294,19 +284,28 @@ class TestTheSeasonsFixtures:
                     closed={"reason": "ansetzung_changed"},
                 )
             )
-            return await own_spiele()(database, client)
+            answer = await own_spiele(database, client)
 
-        [entry] = [entry for entry in (await answered(mongo_replica_set_url, body)).spiele if entry.id == MOVED_BACK]
+        [entry] = [entry for entry in answer.spiele if entry.id == MOVED_BACK]
 
         assert entry.state == "invalid"
 
 
 class TestTheSeasonsOffered:
     async def test_each_season_booking_them_the_newest_first(self, mongo_replica_set_url: str):
-        assert [saison.id for saison in (await answered(mongo_replica_set_url, own_saisons(OTTO))).saisons] == [SAISON_ID, EARLIER_SAISON]
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+            answer = await own_saisons(database, client, OTTO)
+
+        assert [saison.id for saison in answer.saisons] == [SAISON_ID, EARLIER_SAISON]
 
     async def test_a_referee_booked_nowhere_is_answered_none(self, mongo_replica_set_url: str):
-        assert (await answered(mongo_replica_set_url, own_saisons(KARL))).saisons == []
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+            answer = await own_saisons(database, client, KARL)
+
+        assert answer.saisons == []
 
     async def test_an_address_holding_no_live_confirmed_record_is_refused(self, mongo_replica_set_url: str):
-        assert await refused(mongo_replica_set_url, own_saisons("niemand@example.com")) == Code.ROLE_NOT_HELD
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+            outcome = await outcome_of(own_saisons(database, client, "niemand@example.com"))
+
+        assert outcome == Code.ROLE_NOT_HELD

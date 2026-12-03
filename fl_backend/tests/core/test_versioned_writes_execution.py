@@ -5,7 +5,8 @@ A save passing the version its form was read at matches only while it stands; ev
 write to a field no form saves, which goes past it.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -40,8 +41,6 @@ SPIELTAG = ObjectId("6890a1b2c3d4e5f607700001")
 FIRST = ObjectId("6890a1b2c3d4e5f607700011")
 SECOND = ObjectId("6890a1b2c3d4e5f607700012")
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
 
 def created(spiel_id: ObjectId, spiel_nr: int) -> dict[str, Any]:
     """A fixture as a create sends it: no version, which the insert stamps."""
@@ -52,14 +51,15 @@ def created(spiel_id: ObjectId, spiel_nr: int) -> dict[str, Any]:
     return document
 
 
-async def on_two_spiele(url: str, body: Body) -> Any:
+@asynccontextmanager
+async def on_two_spiele(url: str) -> AsyncGenerator[AsyncDatabase]:
     """Two fixtures, each created through the insert helper."""
 
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
         for spiel_id, spiel_nr in ((FIRST, 1), (SECOND, 2)):
             await post_one_to_db(collection=database[Collection.SPIELE], document=created(spiel_id, spiel_nr), session=None)
 
-        return await body(database)
+        yield database
 
 
 async def stored(database: AsyncDatabase, spiel_id: ObjectId) -> Mapping[str, Any]:
@@ -79,34 +79,30 @@ async def save(database: AsyncDatabase, update: dict[str, Any], *, expected_vers
 
 class TestASaveNamingItsVersion:
     async def test_a_save_on_a_version_another_write_raised_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> tuple[APIError, Mapping[str, Any]]:
+        async with on_two_spiele(mongo_replica_set_url) as database:
             await save(database, {"$set": {"note": "first"}})
             with pytest.raises(APIError) as refused:
                 await save(database, {"$set": {"note": "stale"}}, expected_version=0)
 
-            return refused.value, await stored(database, FIRST)
+            after = await stored(database, FIRST)
 
-        refusal, after = await on_two_spiele(mongo_replica_set_url, body)
-
-        assert (refusal.status_code, refusal.error_code) == (409, Code.VERSION_STALE)
+        assert (refused.value.status_code, refused.value.error_code) == (409, Code.VERSION_STALE)
         assert (after["note"], after[VERSION_FIELD]) == ("first", 1)
 
 
 class TestEveryOtherWrite:
     async def test_a_save_naming_no_version_writes_and_raises_it(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Mapping[str, Any]:
+        async with on_two_spiele(mongo_replica_set_url) as database:
             await save(database, {"$set": {"note": "without"}})
 
-            return await stored(database, FIRST)
-
-        after = await on_two_spiele(mongo_replica_set_url, body)
+            after = await stored(database, FIRST)
 
         assert (after["note"], after[VERSION_FIELD]) == ("without", 1)
 
     async def test_a_fan_out_raises_the_version_of_every_document_it_changes_and_of_no_other(self, mongo_replica_set_url: str):
         """Repeated, it changes nothing, so it counts nothing and the versions stand."""
 
-        async def body(database: AsyncDatabase) -> tuple[list[int], list[int]]:
+        async with on_two_spiele(mongo_replica_set_url) as database:
             spiele = database[Collection.SPIELE]
             fanned_out = [
                 (
@@ -115,9 +111,9 @@ class TestEveryOtherWrite:
                 for _ in range(2)
             ]
 
-            return fanned_out, [(await stored(database, spiel_id))[VERSION_FIELD] for spiel_id in (FIRST, SECOND)]
+            versions = [(await stored(database, spiel_id))[VERSION_FIELD] for spiel_id in (FIRST, SECOND)]
 
-        assert await on_two_spiele(mongo_replica_set_url, body) == ([2, 0], [1, 1])
+        assert (fanned_out, versions) == ([2, 0], [1, 1])
 
 
 PUPIL = ObjectId("6890a1b2c3d4e5f607700021")

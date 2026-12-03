@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -45,8 +46,9 @@ async def retire(url: str) -> Response:
         return await http.delete(f"{SPIELORTE}/{RETIRED_OID}", headers=StampedHeaders(ACTOR, ADMIN_KEY))
 
 
-async def on_a_league[T](url: str, body: Callable[[AsyncDatabase], Awaitable[T]]) -> T:
-    """`body` over one retired venue, on the shipped indexes, inside the clean database, so its checks judge what the writes stored.
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
+    """One retired venue, on the shipped indexes, inside the clean database, so its checks judge what the writes stored.
 
     The transactional server, because the retire judges and stamps inside a transaction.
     """
@@ -59,19 +61,17 @@ async def on_a_league[T](url: str, body: Callable[[AsyncDatabase], Awaitable[T]]
             )
         )
 
-        return await body(database)
+        yield database
 
 
 class TestASecondRetireKeepsTheDayTheVenueLeft:
     """`inactive_since` is the day the record left, so a retire repeated from a second open tab moves nothing."""
 
     async def test_the_stamp_stays_and_the_retire_answers_success(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> tuple[Response, Mapping[str, Any] | None]:
+        async with on_a_league(mongo_replica_set_url) as database:
             response = await retire(mongo_replica_set_url)
 
-            return response, await database[Collection.SPIELORTE].find_one({"_id": RETIRED_OID}, {"inactive_since": 1})
-
-        response, stored = await on_a_league(mongo_replica_set_url, body)
+            stored = await database[Collection.SPIELORTE].find_one({"_id": RETIRED_OID}, {"inactive_since": 1})
 
         assert response.status_code == 204
         assert stored is not None and stored["inactive_since"] == RETIRED_SINCE
@@ -107,14 +107,12 @@ class TestAVenuesWrites:
     async def test_a_new_venue_stores_the_link_it_builds_and_records_its_act(self, mongo_replica_set_url: str):
         """The client never sends `maps_query`, which every fixture at this ground publishes as the address."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             refused = await sent(mongo_replica_set_url, "POST", SPIELORTE, venue_payload(RETIRED_NAME))
             created = await sent(mongo_replica_set_url, "POST", SPIELORTE, venue_payload(f"  {NEW_NAME} "))
 
             # By the name as stored, trimmed, which no two venues share.
-            return refused, created, *await stored_with_its_acts(database, {"name": NEW_NAME})
-
-        refused, created, stored, acts = await on_a_league(mongo_replica_set_url, body)
+            stored, acts = await stored_with_its_acts(database, {"name": NEW_NAME})
 
         assert refusal_of(refused) == (409, Code.DUPLICATE_KEY)
         assert created.status_code == 204
@@ -131,16 +129,14 @@ class TestAVenuesWrites:
 
         path = f"{SPIELORTE}/{RETIRED_OID}"
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             await sent(mongo_replica_set_url, "POST", SPIELORTE, venue_payload(NEW_NAME))
             taken = await sent(mongo_replica_set_url, "PATCH", path, venue_payload(NEW_NAME, version=0))
             kept = await sent(mongo_replica_set_url, "PATCH", path, venue_payload(RETIRED_NAME, version=0))
             moved = await sent(mongo_replica_set_url, "PATCH", path, venue_payload("Halle Süd", version=1))
             stale = await sent(mongo_replica_set_url, "PATCH", path, venue_payload("Halle West", version=1))
 
-            return taken, kept, moved, stale, *await stored_with_its_acts(database, RETIRED_OID)
-
-        taken, kept, moved, stale, stored, acts = await on_a_league(mongo_replica_set_url, body)
+            stored, acts = await stored_with_its_acts(database, RETIRED_OID)
 
         assert refusal_of(taken) == (409, Code.DUPLICATE_KEY)
         assert (kept.status_code, kept.json()["version"], moved.json()["version"]) == (200, 1, 2)

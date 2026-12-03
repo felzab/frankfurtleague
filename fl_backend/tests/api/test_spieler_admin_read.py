@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -20,10 +21,9 @@ TEAM_OID = ObjectId("6890a1b2c3d4e5f608410001")
 
 ANNA_OID = ObjectId("6890a1b2c3d4e5f608410011")
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
 
-
-async def on_a_league(url: str, body: Body) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
     """Anna in one club's squad of two seasons, each row its own number."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
@@ -37,7 +37,7 @@ async def on_a_league(url: str, body: Body) -> Any:
             ]
         )
 
-        return await body(database)
+        yield database
 
 
 async def the_editor(database: AsyncDatabase, spieler_id: ObjectId, saison_id: str = SAISON_ID) -> Any:
@@ -56,9 +56,8 @@ class TestTheEditor:
     async def test_it_stands_on_the_season_s_row(self, mongo_replica_set_url: str):
         """Anna holds a row in two seasons, each its own number."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return await the_editor(database, ANNA_OID), await the_editor(database, ANNA_OID, OTHER_SAISON_ID)
-
-        current, former = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as database:
+            current = await the_editor(database, ANNA_OID)
+            former = await the_editor(database, ANNA_OID, OTHER_SAISON_ID)
 
         assert (current.kader.nummer, former.kader.nummer) == ("7", "9")
