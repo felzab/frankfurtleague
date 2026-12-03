@@ -155,7 +155,6 @@
           "ban_list_admin",
           "spielplan_already_drawn",
           "spielplan_gruppen_off_rules",
-          "spielplan_replace_outside_its_window",
           "spielplan_undraw_outside_its_window",
           "spielplan_berichte_submitted",
           "spieltag_occupied",
@@ -4751,19 +4750,6 @@
         "const": 15000,
         "type": "integer"
       },
-      "FLGenerateSpielplanPayload": {
-        "additionalProperties": false,
-        "description": "Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.\n\nAn absent body is a first draw: nothing is destroyed by omission.",
-        "properties": {
-          "replace": {
-            "default": false,
-            "title": "Replace",
-            "type": "boolean"
-          }
-        },
-        "title": "FLGenerateSpielplanPayload",
-        "type": "object"
-      },
       "FLGrantChange": {
         "enum": [
           "granted",
@@ -8593,7 +8579,7 @@
         "type": "object"
       },
       "FLSaisonActRefusals": {
-        "description": "Why each of the editor's season acts would be refused if pressed now, judged by its write's own rules; null where it takes it.\n\n`activate` and `undraw` are their writes' whole judgement, and `create` and `recreate` the draw's judgement of the\nstored rules over the clubs entered, `recreate` then the reports it would delete.",
+        "description": "Why each of the editor's season acts would be refused if pressed now, judged by its write's own rules; null where it takes it.\n\n`activate` and `undraw` are their writes' whole judgement, and `create` the draw's judgement of the stored rules\nover the clubs entered.",
         "properties": {
           "activate": {
             "anyOf": [
@@ -8606,16 +8592,6 @@
             ]
           },
           "create": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Code"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "recreate": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Code"
@@ -8639,7 +8615,6 @@
         "required": [
           "activate",
           "create",
-          "recreate",
           "undraw"
         ],
         "title": "FLSaisonActRefusals",
@@ -19618,7 +19593,7 @@
         ]
       },
       "post": {
-        "description": "Draw the whole season at once, every matchday and every fixture undated, from the season's rules.\n\n`replace` first deletes what a planned season holds, its fixtures' confirmations, reports and line-ups with it;\nnothing writes the removed rows back.",
+        "description": "Draw the whole season at once, every matchday and every fixture undated, from the season's rules.\n\nA drawn season is drawn again after its undraw.",
         "operationId": "saisons_post_spielplan",
         "parameters": [
           {
@@ -19631,15 +19606,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FLGenerateSpielplanPayload"
-              }
-            }
-          }
-        },
         "responses": {
           "204": {
             "description": "Successful Response"

@@ -380,25 +380,15 @@ class FLSpielplanShape(BaseReadModel):
     qualifiers_per_gruppe: QualifiersPerGroup
 
 
-class FLGenerateSpielplanPayload(BasePayload):
-    """Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.
-
-    An absent body is a first draw: nothing is destroyed by omission.
-    """
-
-    replace: bool = Field(default=False)
-
-
 class FLSaisonActRefusals(BaseReadModel):
     """Why each of the editor's season acts would be refused if pressed now, judged by its write's own rules; null where it takes it.
 
-    `activate` and `undraw` are their writes' whole judgement, and `create` and `recreate` the draw's judgement of the
-    stored rules over the clubs entered, `recreate` then the reports it would delete.
+    `activate` and `undraw` are their writes' whole judgement, and `create` the draw's judgement of the stored rules
+    over the clubs entered.
     """
 
     activate: Code | None
     create: Code | None
-    recreate: Code | None
     undraw: Code | None
 
 

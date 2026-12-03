@@ -219,7 +219,6 @@ class Code(StrEnum):
     # `teams_per_gruppe`, short or over, and no club standing outside them.
     SPIELPLAN_GRUPPEN_OFF_RULES = auto()
     # One code for both halves of the window -- `future`, and nothing recorded.
-    SPIELPLAN_REPLACE_OUTSIDE_ITS_WINDOW = auto()
     SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW = auto()
     # A code of its own beside the window's: a report is no field of a fixture.
     SPIELPLAN_BERICHTE_SUBMITTED = auto()

@@ -38,6 +38,7 @@ type FLAction = Literal[
     "saison.activated",
     "saison.gruppen_swapped",
     "saison.spielplan_created",
+    # No write records it: kept so a stored row of the season's former redraw still reads.
     "saison.spielplan_recreated",
     "saison.spielplan_deleted",
     "saison.invitations_dispatched",

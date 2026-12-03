@@ -121,7 +121,6 @@ export const Code = {
   ban_list_admin: "ban_list_admin",
   spielplan_already_drawn: "spielplan_already_drawn",
   spielplan_gruppen_off_rules: "spielplan_gruppen_off_rules",
-  spielplan_replace_outside_its_window: "spielplan_replace_outside_its_window",
   spielplan_undraw_outside_its_window: "spielplan_undraw_outside_its_window",
   spielplan_berichte_submitted: "spielplan_berichte_submitted",
   spieltag_occupied: "spieltag_occupied",
@@ -2146,15 +2145,6 @@ export interface FLFailureBody {
 
 export type FLFetchTimeoutMs = 15000;
 
-/**
- * Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.
- *
- * An absent body is a first draw: nothing is destroyed by omission.
- */
-export interface FLGenerateSpielplanPayload {
-  replace?: boolean;
-}
-
 export type FLGrantChange = (typeof FLGrantChange)[keyof typeof FLGrantChange];
 
 export const FLGrantChange = {
@@ -3844,13 +3834,12 @@ export interface FLReplaceSaisonTeamPayload {
 /**
  * Why each of the editor's season acts would be refused if pressed now, judged by its write's own rules; null where it takes it.
  *
- * `activate` and `undraw` are their writes' whole judgement, and `create` and `recreate` the draw's judgement of the
- * stored rules over the clubs entered, `recreate` then the reports it would delete.
+ * `activate` and `undraw` are their writes' whole judgement, and `create` the draw's judgement of the stored rules
+ * over the clubs entered.
  */
 export interface FLSaisonActRefusals {
   activate: Code | null;
   create: Code | null;
-  recreate: Code | null;
   undraw: Code | null;
 }
 

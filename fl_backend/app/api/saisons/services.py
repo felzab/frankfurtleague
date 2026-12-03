@@ -547,26 +547,12 @@ def find_activation_refusal(*, target_status: str, target_drawn: bool, spieltage
     return APIError(HTTPStatus.CONFLICT, Code.ACTIVATE_SAISON_UNFINISHED)
 
 
-def _planning_window_is_open(*, saison_status: str, recorded_spiele: int) -> bool:
-    """Whether this season's Spielplan may still be replaced or removed: it is `future`, and nothing is recorded against it.
-
-    `future` is the one status nothing returns a season to, which is what makes a shape frozen outside it frozen for
-    good. One predicate for every rule turning on it: a second copy is how a refusal comes to recommend a write the
-    product then turns away.
-    """
-
-    return saison_status == "future" and recorded_spiele == 0
-
-
 def find_spielplan_refusal(
     *,
     saison_status: str,
     spiele_drawn: int,
     rules: FLSaisonRules,
     occupancy_by_gruppe: Mapping[FLGruppenNames, int],
-    # Neither defaults: a caller that forgot `recorded_spiele` would replace a season already played.
-    replace: bool,
-    recorded_spiele: int,
 ) -> APIError | None:
     """Why drawing this season's Spielplan must be refused, or `None`.
 
@@ -574,19 +560,12 @@ def find_spielplan_refusal(
     filling repairs first, because `spielplan_gruppen_off_rules` alone names work an admin can go and do.
     """
 
-    # What a confirmed replace is about to delete is no reason to turn it away, so `spielplan_already_drawn` steps aside
-    # for one. `spielplan_replace_outside_its_window` below is what bounds it instead.
-    if spiele_drawn > 0 and not replace:
+    # A drawn season is drawn again only after an undraw, which its window bounds.
+    if spiele_drawn > 0:
         return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_ALREADY_DRAWN)
 
-    # Whether the season holds anything to delete or not: the flag is the operation the caller asked
-    # for, and one flag meaning a replace here and a first draw there is the ambiguity this closes.
-    if replace and not _planning_window_is_open(saison_status=saison_status, recorded_spiele=recorded_spiele):
-        return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_REPLACE_OUTSIDE_ITS_WINDOW)
-
     # `past` alone, never `future`-only: activation is one-way, so a season activated before its draw
-    # would otherwise be unschedulable for good, and `activate_target_undrawn` keeps the state rare. A
-    # replace is `future`-only, above.
+    # would otherwise be unschedulable for good, and `activate_target_undrawn` keeps the state rare.
     if saison_status == "past":
         return APIError(HTTPStatus.CONFLICT, Code.SAISON_PAST)
 
@@ -606,7 +585,7 @@ def find_spielplan_refusal(
 
 
 def find_berichte_refusal(*, berichte: int) -> APIError | None:
-    """Why a replace or an undraw must be refused for the referees' reports it would delete with the fixtures, or `None`."""
+    """Why an undraw must be refused for the referees' reports it would delete with the fixtures, or `None`."""
 
     if berichte == 0:
         return None
@@ -615,13 +594,14 @@ def find_berichte_refusal(*, berichte: int) -> APIError | None:
 
 
 def find_undraw_refusal(*, saison_status: str, recorded_spiele: int) -> APIError | None:
-    """Why removing this season's Spielplan must be refused, or `None`.
+    """Why removing this season's Spielplan must be refused, or `None`: the season is not `future`, or something is recorded against it.
 
-    The replace's window, read off the operation and not off what there is to remove: a season
-    already undrawn is the state asked for, so it removes nothing rather than refusing.
+    `future` is the one status nothing returns a season to, which is what makes a shape frozen outside it frozen for
+    good. Read off the operation and not off what there is to remove: a season already undrawn is the state asked for,
+    so it removes nothing rather than refusing.
     """
 
-    if _planning_window_is_open(saison_status=saison_status, recorded_spiele=recorded_spiele):
+    if saison_status == "future" and recorded_spiele == 0:
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW)

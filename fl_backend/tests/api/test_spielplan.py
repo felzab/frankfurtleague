@@ -485,17 +485,8 @@ def refusal_for(
     spiele_drawn: int = 0,
     occupancy: Mapping[FLGruppenNames, int] = FULL,
     rules: FLSaisonRules = RULES,
-    replace: bool = False,
-    recorded: int = 0,
 ) -> APIError | None:
-    return find_spielplan_refusal(
-        saison_status=saison_status,
-        spiele_drawn=spiele_drawn,
-        rules=rules,
-        occupancy_by_gruppe=occupancy,
-        replace=replace,
-        recorded_spiele=recorded,
-    )
+    return find_spielplan_refusal(saison_status=saison_status, spiele_drawn=spiele_drawn, rules=rules, occupancy_by_gruppe=occupancy)
 
 
 class TestAFinishedSeason:
@@ -538,18 +529,6 @@ class TestWhetherEveryOfferedGroupHoldsItsSize:
 
         two_groups = RULES.model_copy(update={"number_of_gruppen": 2})
         refusal = refusal_for(occupancy={"A": 6, "B": 6, "C": 1}, rules=two_groups)
-
-        assert refusal is not None
-        assert refusal.error_code == Code.SPIELPLAN_GRUPPEN_OFF_RULES
-
-
-class TestAConfirmedReplaceStepsPastWhatItDeletes:
-    """`spielplan_already_drawn` names what a replace is about to remove, so it may not turn one away."""
-
-    def test_a_group_off_its_size_still_refuses_a_confirmed_replace(self):
-        """Gate `spielplan_gruppen_off_rules` on `replace` too and this fails: a replace draws the same fixtures, so needs the same groups."""
-
-        refusal = refusal_for(replace=True, spiele_drawn=67, occupancy={**FULL, "B": 4})
 
         assert refusal is not None
         assert refusal.error_code == Code.SPIELPLAN_GRUPPEN_OFF_RULES
@@ -649,7 +628,7 @@ RECORDED_EDITS: Mapping[str, RecordedEdit] = {
 
 
 class TestWhatCountsAsRecordedAgainstASpiel:
-    """`holds_a_recorded_fact`, which is what the endpoint counts for `spielplan_replace_outside_its_window`.
+    """`holds_a_recorded_fact`, which is what the endpoint counts for `spielplan_undraw_outside_its_window`.
 
     The refusal reads a COUNT, so no test of it reaches this: the window closes on a cancellation
     and on a booking as well as on a result.
@@ -674,7 +653,7 @@ class TestWhatCountsAsRecordedAgainstASpiel:
 
     @pytest.mark.parametrize(("projected", "edit"), RECORDED_EDITS.items(), ids=list(RECORDED_EDITS))
     def test_a_spiel_carrying_that_edit_closes_the_window(self, projected: str, edit: RecordedEdit):
-        """Stop reading any one of these and a replace deletes the work it records, the endpoint answering 200."""
+        """Stop reading any one of these and an undraw deletes the work it records, the endpoint answering 204."""
 
         assert holds_a_recorded_fact({**UNTOUCHED_SPIEL, **edit.gruppe}) is True, f"{projected} left the group window open: {edit.why}"
 
@@ -690,7 +669,7 @@ class TestWhatCountsAsRecordedAgainstASpiel:
 class TestASideMovedOffTheDrawClosesTheWindow:
     """What the map above cannot state: a pair moved together, and a move no stored field records.
 
-    Bracket seeding is what a `future` season accumulates, and `future` is the only status either
+    Bracket seeding is what a `future` season accumulates, and `future` is the only status the
     window opens on.
     """
 

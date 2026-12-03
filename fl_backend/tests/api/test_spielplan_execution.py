@@ -11,23 +11,16 @@ from app.api.saisons.schedule import group_spieltage
 from app.api.saisons.schemas import FLSaisonRules
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError
 from tests.database import DOCUMENT_VALIDATION_FAILED
 from tests.isolation import refused_code
 from tests.season_routes import (
-    BESIDE_A_NEIGHBOUR,
-    NEIGHBOUR_SAISON_ID,
-    SAISON_ID,
-    TODAY,
     Body,
     Seed,
-    a_record_of_each_kind_on_both_seasons,
     call_draw,
     counts_now,
     entry_rows,
     rules_document,
     saison_document,
-    the_season_now,
     watermark_now,
 )
 from tests.season_routes import on_a_seeded_saison as on_a_named_database
@@ -238,168 +231,3 @@ class TestAFailedDrawLeavesNothingBehind:
         assert aborted.refused_field == refused_field
         assert (aborted.spieltage, aborted.spiele) == (0, 0), "a rolled-back draw left documents behind"
         assert aborted.watermark is None, "the season claims a Spielplan the rollback took away"
-
-
-# The replace's own day, so a watermark the first draw left behind reads as one rather than passing
-# for the new one.
-REDRAWN_TODAY = "2026-08-25"
-
-# The one record the DRAW itself never writes a key for, so a projection missing `note` reads a
-# noted fixture as untouched and the replace destroys the note.
-A_NOTE = "Platz gesperrt"
-
-# One fixture carrying one of these closes the window `spielplan_replace_outside_its_window` opens. None is played by
-# `has_taken_place`, so each says the window reads `holds_a_recorded_fact` instead.
-RECORDS_CLOSING_THE_WINDOW = (
-    pytest.param({"sonderereignis": "ausgefallen"}, id="a cancellation, which has_taken_place reads as untouched"),
-    pytest.param({"note": A_NOTE}, id="an admin's note"),
-)
-
-
-async def document_ids(database: AsyncDatabase) -> set[Any]:
-    """Every id the season's two drawn collections hold, which is what says a document is GONE rather than replaced by as many."""
-
-    found: set[Any] = set()
-    for collection in (Collection.SPIELTAGE, Collection.SPIELE):
-        found |= {row["_id"] for row in await database[collection].find({"saison_id": SAISON_ID}, {"_id": 1}).to_list(length=None)}
-
-    return found
-
-
-@dataclass(frozen=True)
-class ReplacedSeason:
-    """One season drawn, then drawn again over the top beside a finished season, as a later request would find both."""
-
-    first_ids: set[Any]
-    spieltage: list[dict[str, Any]]
-    spiele: list[dict[str, Any]]
-    subject: dict[str, Any]
-    # The neighbour's own two counts as its draw stored them, before the subject's replace.
-    neighbour_drawn: tuple[int, int]
-    neighbour: dict[str, Any]
-
-
-class TestAConfirmedReplaceRedrawsTheSeasonAndNothingElse:
-    """`spielplan_replace_outside_its_window`'s write half, inside one transaction, against a season standing beside it.
-
-    The season's draw and every record naming its fixtures go, and the draw comes back whole.
-    """
-
-    async def test_no_document_of_the_first_draw_survives_and_the_neighbour_keeps_everything(self, mongo_replica_set_url: str):
-        """Drop any removal, or empty its `db_filter`, and this fails; with one season seeded, the filters' half never does."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> ReplacedSeason:
-            await call_draw(database, client, saison_id=NEIGHBOUR_SAISON_ID)
-            neighbour_drawn = await counts_now(database, saison_id=NEIGHBOUR_SAISON_ID)
-            # Demoted to `past` after its draw: what an unscoped removal takes from a finished season is
-            # the fixture set its league table is scored from on every read.
-            await database[Collection.SAISONS].update_one({"_id": NEIGHBOUR_SAISON_ID}, {"$set": {"status": "past"}})
-            await call_draw(database, client)
-            # Read between the two draws: afterwards nothing tells a surviving row from a fresh one carrying the same numbers.
-            first_ids = await document_ids(database)
-            await a_record_of_each_kind_on_both_seasons(database)
-
-            await call_draw(database, client, replace=True, today=REDRAWN_TODAY)
-
-            return ReplacedSeason(
-                first_ids=first_ids,
-                spieltage=await database[Collection.SPIELTAGE].find({"saison_id": SAISON_ID}).to_list(length=None),
-                spiele=await database[Collection.SPIELE].find({"saison_id": SAISON_ID}).to_list(length=None),
-                subject=await the_season_now(database),
-                neighbour_drawn=neighbour_drawn,
-                neighbour=await the_season_now(database, saison_id=NEIGHBOUR_SAISON_ID),
-            )
-
-        replaced = await on_a_seeded_saison(mongo_replica_set_url, body, seed=BESIDE_A_NEIGHBOUR)
-
-        assert replaced.first_ids, "the first draw wrote nothing, so the replace had nothing to remove"
-        assert replaced.neighbour_drawn[1] > 0, "the neighbour was drawn nothing, so its survival proves nothing"
-
-        surviving = {row["_id"] for row in (*replaced.spieltage, *replaced.spiele)}
-        assert surviving & replaced.first_ids == set(), "a document of the first draw survives: a replace is these rows GONE"
-        # Exactly one whole draw afterwards: delete only `spiele` and the fresh matchdays collide with the surviving ones
-        # on their own unique index.
-        spieltage, spiele = expected_counts(FLSaisonRules.model_validate(saison_document()["rules"]))
-        assert replaced.subject == {
-            "spieltage": spieltage,
-            "spiele": spiele,
-            "spielbestaetigungen": 0,
-            "spielberichte": 0,
-            "aufstellungen": 0,
-            "watermark": {"generated_at": REDRAWN_TODAY},
-        }, "the season holds other than one whole draw of the replace's own day, or a record naming a fixture the replace removed survives it"
-        matchdays = {row["_id"] for row in replaced.spieltage}
-        assert [row["spiel_nr"] for row in replaced.spiele if row["spieltag_id"] not in matchdays] == [], (
-            "a fixture hangs on a matchday the replace did not write: the two lists go as one set"
-        )
-        assert replaced.neighbour == {
-            "spieltage": replaced.neighbour_drawn[0],
-            "spiele": replaced.neighbour_drawn[1],
-            "spielbestaetigungen": 1,
-            "spielberichte": 1,
-            "aufstellungen": 1,
-            "watermark": {"generated_at": TODAY},
-        }, "the replace reached the season beside it, whose finished table is scored off these rows"
-
-
-class TestAnAbortedReplaceLeavesTheSeasonStanding:
-    """The deletes and the redraw are one transaction, so a fixture insert that falls takes the removal back with it."""
-
-    async def test_both_collections_keep_every_document_the_replace_would_have_removed(self, mongo_replica_set_url: str):
-        """Move either delete outside the callback and this fails: the season would be left holding no schedule at all."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> AbortedDraw:
-            await call_draw(database, client)
-            standing = await document_ids(database)
-
-            # Narrowed AFTER the first draw, so what falls is the replace's own insert, by which
-            # point both deletes have run.
-            await database.command(
-                "collMod", str(Collection.SPIELE), validator=NARROWED_VALIDATORS[Collection.SPIELE], validationLevel="strict"
-            )
-
-            with pytest.raises(OperationFailure) as failure:
-                await call_draw(database, client, replace=True, today=REDRAWN_TODAY)
-
-            code, field_named = refused_write(failure.value)
-            spieltage, spiele = await counts_now(database)
-
-            assert await document_ids(database) == standing, "a rolled-back replace left the season's own draw removed"
-
-            return AbortedDraw(
-                write_error=code,
-                refused_field=field_named,
-                spieltage=spieltage,
-                spiele=spiele,
-                watermark=await watermark_now(database),
-            )
-
-        aborted = await on_a_seeded_saison(mongo_replica_set_url, body, mutates_schema=True)
-
-        # On the code, so this cannot pass because the replace fell before it deleted anything.
-        assert aborted.write_error == DOCUMENT_VALIDATION_FAILED, f"expected the validator to refuse the write, got {aborted.write_error}"
-        assert aborted.refused_field == "date"
-        assert aborted.watermark == {"generated_at": TODAY}
-
-
-class TestTheReplaceWindowIsReachedThroughTheRoute:
-    """`spielplan_replace_outside_its_window` WIRED: the endpoint reads its fixtures' recorded facts inside the transaction."""
-
-    @pytest.mark.parametrize("record", RECORDS_CLOSING_THE_WINDOW)
-    async def test_a_single_recorded_spiel_is_refused_the_replace(self, mongo_replica_set_url: str, record: dict[str, Any]):
-        """Count these off anything but the stored rows and both fail."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await call_draw(database, client)
-            await database[Collection.SPIELE].update_one({"spiel_nr": 1}, {"$set": record})
-            standing = await document_ids(database)
-
-            with pytest.raises(APIError) as refused:
-                await call_draw(database, client, replace=True, today=REDRAWN_TODAY)
-
-            return refused.value, standing, await document_ids(database)
-
-        refused, standing, surviving = await on_a_seeded_saison(mongo_replica_set_url, body)
-
-        assert refused.error_code == Code.SPIELPLAN_REPLACE_OUTSIDE_ITS_WINDOW
-        assert surviving == standing
