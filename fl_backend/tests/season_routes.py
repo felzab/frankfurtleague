@@ -90,9 +90,9 @@ def rules_document(*, groups: int = GROUPS, teams: int = TEAMS_PER_GROUP, qualif
 def saison_document(
     *, saison_id: str = SAISON_ID, status: str = "future", rules: dict[str, Any] | None = None, spielplan: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    """Half a year, so `saison_span_below_spielplan` refuses no draw; `spielplan` OMITTED where absent, as an undrawn season holds it."""
+    """`spielplan` omitted where absent, as an undrawn season holds it."""
 
-    document = documents.saison_document(saison_id, status, start_date="2026-01-01", end_date="2026-06-30", rules=rules or rules_document())
+    document = documents.saison_document(saison_id, status, rules=rules or rules_document())
 
     return document if spielplan is None else {**document, "spielplan": spielplan}
 
