@@ -44,7 +44,8 @@ DEPARTED = ObjectId("6890a1b2c3d4e5f607780001")
 OPPONENT = ObjectId("6890a1b2c3d4e5f607780002")
 OTHER = ObjectId("6890a1b2c3d4e5f607780003")
 # The departed club's fixture before its exit, a fixture of two other clubs after it, and one of the departed club's
-# left unplayed before today, on matchdays of their own.
+# left unplayed before today, on matchdays of their own. The second is a knockout fixture whose sides were set by hand,
+# since a group fixture keeps the clubs the draw gave it.
 ITS_OWN = ObjectId("6890a1b2c3d4e5f607780011")
 OTHERS = ObjectId("6890a1b2c3d4e5f607780012")
 ITS_PAST = ObjectId("6890a1b2c3d4e5f607780013")
@@ -56,7 +57,7 @@ def side(team_id: ObjectId) -> dict[str, Any]:
     return {"team_id": team_id, "tore": None}
 
 
-def spiel(spiel_id: ObjectId, spiel_nr: int, team1: ObjectId, team2: ObjectId, date: str) -> dict[str, Any]:
+def spiel(spiel_id: ObjectId, spiel_nr: int, team1: ObjectId, team2: ObjectId, date: str, **fields: Any) -> dict[str, Any]:
     return documents.spiel_document(
         spiel_id=spiel_id,
         saison_id=SAISON_ID,
@@ -66,6 +67,7 @@ def spiel(spiel_id: ObjectId, spiel_nr: int, team1: ObjectId, team2: ObjectId, d
         team2=side(team2),
         date=date,
         time="18:00:00",
+        **fields,
     )
 
 
@@ -78,7 +80,7 @@ async def on_a_league(url: str, body: Any) -> Any:
         await database[Collection.SPIELE].insert_many(
             [
                 spiel(ITS_OWN, 1, DEPARTED, OPPONENT, BEFORE_THE_EXIT),
-                spiel(OTHERS, 2, OTHER, OPPONENT, AFTER_THE_EXIT),
+                spiel(OTHERS, 2, OTHER, OPPONENT, AFTER_THE_EXIT, saison_phase="viertelfinale"),
                 spiel(ITS_PAST, 3, DEPARTED, OPPONENT, BEFORE_TODAY),
             ]
         )
