@@ -161,7 +161,6 @@ class Link:
     token: str
     deadline: str
     schule: str
-    row: str
 
 
 @dataclasses.dataclass(frozen=True)
@@ -191,7 +190,6 @@ async def mailed(database: AsyncDatabase, answer: Any, owed: list[Any] | None) -
             token=str(mail.token),
             deadline=str(mail.data.deadline),
             schule=mail.data.schule,
-            row=mail.data.row,
         )
         for mail in mails
         if mail.data.kind == "kontakt_confirmation"
@@ -324,8 +322,8 @@ class TestTheSaveMintsForEachPersonItNewlySeats:
 
         response, row, held = await on_a_league(mongo_replica_set_url, body)
 
-        assert [(mint.seats, mint.email, mint.deadline, mint.schule, mint.row) for mint in response.confirmations] == [
-            (["trainer"], "ida@example.com", DEADLINE, TEAM_NAME, "open")
+        assert [(mint.seats, mint.email, mint.deadline, mint.schule) for mint in response.confirmations] == [
+            (["trainer"], "ida@example.com", DEADLINE, TEAM_NAME)
         ]
         token = response.confirmations[0].token
         assert row["confirmations"] == {

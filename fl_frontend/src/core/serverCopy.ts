@@ -454,9 +454,6 @@ export const SERVER_COPY = catalogue({
     /** A seat on a team's season: its sentences are the confirmation page's, `kontaktConfirmation`. */
     kontakt: {
       subject: (team: string) => `${COPY.page.entryConfirmation}: ${team}`,
-      /** A closed row's subject and button, which have nothing to confirm. */
-      closedSubject: (team: string) => `Dein Eintrag für ${team}`,
-      toEntry: "Zum Eintrag",
     },
 
     /** The sign-in code: no button, since a link carrying the code would sign in whoever opened a forwarded mail. */

@@ -8,7 +8,7 @@ from app.api.registrierungen.schemas import FLRegistrierungDecisionReason
 from app.core.collections import Collection
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomObjectId, CustomStrippedNonEmptyString, CustomTimeString
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
-from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLTrikotFarbe
+from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier, FLGruppenNames, FLKontaktSeat, FLTrikotFarbe
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 # Each kind of mail is one member of `FLOutboxData` below, carrying the facts its builder renders and never a
@@ -330,8 +330,6 @@ class FLKontaktLinkData(BaseReadModel):
     schule: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
     deadline: CustomDateString
-    # The row's state at the write: a closed row's link takes the Widerspruch alone, and the mail asks only that.
-    row: FLKontaktRow
 
 
 FLOutboxData = Annotated[

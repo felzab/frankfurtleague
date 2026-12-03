@@ -5580,9 +5580,6 @@
             "title": "Kind",
             "type": "string"
           },
-          "row": {
-            "$ref": "#/components/schemas/FLKontaktRow"
-          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -5605,8 +5602,7 @@
           "saison_id",
           "schule",
           "seats",
-          "deadline",
-          "row"
+          "deadline"
         ],
         "title": "FLKontaktLinkData",
         "type": "object"

@@ -441,7 +441,6 @@ def owed_kontakt_link(
     kontakte: Mapping[str, Any],
     seats: Sequence[FLKontaktSeat],
     deadline: str,
-    kontakt_row: FLKontaktRow,
     key: str,
 ) -> tuple[OwedMail, FLKontaktMint]:
     """One person's confirmation link, owed in the write that seats or re-sends it, and the answer naming whom it is owed.
@@ -463,7 +462,6 @@ def owed_kontakt_link(
                 schule=str(row.get("name") or ""),
                 seats=list(seats),
                 deadline=deadline,
-                row=kontakt_row,
             ),
             reference=kontakt_reference(row["_id"], seats),
             link=FLOutboxLink(

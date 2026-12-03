@@ -103,7 +103,6 @@ async def write_the_block(
             team_id=team_id,
             saison_id=saison_id,
             saison_teams_collection=rows,
-            saisons_collection=database[Collection.SAISONS],
             outbox_collection=database[Collection.OUTBOX],
             nonce=nonce,
             today=today,

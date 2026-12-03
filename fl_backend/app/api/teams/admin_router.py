@@ -30,7 +30,7 @@ from app.api.invitations.services import (
     plan_invitation_mail,
 )
 from app.api.outbox.crud import states_of
-from app.api.outbox.services import OwedMail, enqueue_mails
+from app.api.outbox.services import enqueue_mails
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal, has_started
@@ -76,7 +76,6 @@ from app.api.teams.services import (
     find_replacement_refusal,
     find_retire_refusal,
     gruppe_offer,
-    kontakt_row_of,
     links_owed,
     owed_kontakt_link,
     saison_blocking_retirement,
@@ -183,7 +182,8 @@ async def _membership_of(row_raw: Mapping[str, Any] | None, *, outbox_collection
     return FLTeamMembership.model_validate(with_link_state(row_raw, today=today, states=states))
 
 
-# What a write of a seat's person or link reads of the row: what it composes on, and what the mails it owes name.
+# What a write of a seat's person or link reads of the row: what it composes on and is judged by, and what the mails it
+# owes name.
 KONTAKT_WRITE_FIELDS = ["kontakte", "confirmations", "name", "austritt"]
 
 
@@ -195,7 +195,6 @@ async def write_the_contact_block(
     team_id: Any,
     saison_id: str,
     saison_teams_collection: AsyncCollection,
-    saisons_collection: AsyncCollection,
     outbox_collection: AsyncCollection,
     # Made outside the caller's callback, so a retried transaction owes this save's mails once and a second save its own.
     nonce: str,
@@ -215,25 +214,17 @@ async def write_the_contact_block(
 
     entry = compose_kontakt_confirmation(today=today)
     minted = {seat: entry for seats in owed for seat in seats}
-    links: list[tuple[OwedMail, FLKontaktMint]] = []
-    if owed:
-        # Read only where a link is owed, and in session as the address is. Unanchored: a rollover
-        # committing after this read leaves the mail asking the open row's answer, which the press then
-        # refuses.
-        saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
-        kontakt_row = kontakt_row_of(saison_status=saison_raw.get("status"), austritt=stored.get("austritt"))
-        links = [
-            owed_kontakt_link(
-                row=stored,
-                saison_id=saison_id,
-                kontakte=kontakte,
-                seats=seats,
-                deadline=entry["deadline"],
-                kontakt_row=kontakt_row,
-                key=f"{Collection.SAISON_TEAMS}/{stored['_id']}/kontakt/{seats[0]}/{nonce}",
-            )
-            for seats in owed
-        ]
+    links = [
+        owed_kontakt_link(
+            row=stored,
+            saison_id=saison_id,
+            kontakte=kontakte,
+            seats=seats,
+            deadline=entry["deadline"],
+            key=f"{Collection.SAISON_TEAMS}/{stored['_id']}/kontakt/{seats[0]}/{nonce}",
+        )
+        for seats in owed
+    ]
 
     confirmations = compose_confirmations_with(stored_confirmations=stored.get("confirmations"), minted=minted)
 
@@ -727,6 +718,8 @@ async def put_kontakt_seat(
             projection=[*KONTAKT_WRITE_FIELDS, VERSION_FIELD],
             session=session,
         )
+        # Unanchored: a rollover committing after this read leaves the mail asking the open row's answer, which the
+        # press then refuses.
         saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
         # Judged as the resend judges it, before the seat: no seat repairs the row.
         refuse(find_kontakt_row_refusal(saison_status=saison_raw.get("status"), austritt=stored.get("austritt")))
@@ -751,7 +744,6 @@ async def put_kontakt_seat(
             team_id=team_id,
             saison_id=saison_id,
             saison_teams_collection=saison_teams_collection,
-            saisons_collection=saisons_collection,
             outbox_collection=outbox_collection,
             nonce=nonce,
             today=today,
@@ -954,7 +946,6 @@ async def resend_kontakt_confirmation(
             kontakte=kontakte,
             seats=seats,
             deadline=entry["deadline"],
-            kontakt_row=kontakt_row_of(saison_status=saison_raw.get("status"), austritt=stored.get("austritt")),
             key=f"{Collection.SAISON_TEAMS}/{stored['_id']}/resend/{seats[0]}/{nonce}",
         )
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=[mail], now=germany_now)
