@@ -203,7 +203,7 @@ def build_membership_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[s
     ]
 
 
-def _seat_state(row: Mapping[str, Any], seat: str) -> str:
+def _delivery_seat(row: Mapping[str, Any], seat: str) -> str:
     """The seat the mail carrying this seat's link was owed about: the one a Trainer mirrors, where one link holds both.
 
     One link holds both exactly where the two entries are one: the write minting it stores the same entry under each,
@@ -235,7 +235,7 @@ def with_link_state(row: Mapping[str, Any], *, today: str, states: Mapping[tuple
     return {
         **row,
         "confirmations": {
-            seat: {**link, "expired": expired(seat, link), "delivery": states.get((row["_id"], _seat_state(row, seat)))}
+            seat: {**link, "expired": expired(seat, link), "delivery": states.get((row["_id"], _delivery_seat(row, seat)))}
             if link is not None
             else None
             for seat, link in confirmations.items()
