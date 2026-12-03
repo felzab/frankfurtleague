@@ -28,7 +28,6 @@ DATABASE_NAME = worker_database("fl_kontakt_erasure_test")
 OPERATOR = "admin@frankfurtleague.de"
 
 
-# Fixed rather than generated, so a failure names the same row every run.
 TEAM_A_OID = ObjectId("6890a1b2c3d4e5f607810001")
 TEAM_B_OID = ObjectId("6890a1b2c3d4e5f607810002")
 ROW_A_EARLIER_OID = ObjectId("6890a1b2c3d4e5f607810011")
@@ -46,7 +45,7 @@ ERASED_EMAIL = "wiltrudis.quastenflosser@example.com"
 ERASED_PHONE = "+49 69 90009101"
 ERASED_LAST_NAME = "Quastenflosser"
 
-# The person beside them in the SAME block, whose record must survive untouched.
+# The person beside them in the same block, whose record must survive untouched.
 BYSTANDER_EMAIL = "ortwinia.pfeffernuss@example.com"
 BYSTANDER_PHONE = "+49 69 90009202"
 BYSTANDER_LAST_NAME = "Pfeffernuss"
@@ -60,8 +59,7 @@ UNREACHED_LAST_NAME = "Krautzberger"
 UNKNOWN_EMAIL = "niemand.hierverzeichnet@example.com"
 
 # The request the two tables below are erased with: the same mailbox as `ERASED_EMAIL`, in a spelling
-# no seeded row holds. Nothing but the match's own keying (`app/shared/folding.py :: sign_in_identifier`)
-# normalises it.
+# no seeded row holds, which nothing but the match's own fold normalises.
 VARIANT_REQUEST_EMAIL = "Wiltrudis.Quastenflosser@EXAMPLE.COM"
 
 # Addresses the same request must leave standing: another domain, and another local part.
@@ -88,19 +86,19 @@ PEOPLE: dict[str, tuple[str, str]] = {
 SEEDED_ROLES: dict[ObjectId, tuple[tuple[str, str, str], str | None]] = {
     # One seat naming the erased person, and two people beside them who asked for nothing.
     ROW_A_EARLIER_OID: ((ERASED_LAST_NAME, BYSTANDER_LAST_NAME, UNREACHED_LAST_NAME), None),
-    # The same person a season later, and in TWO seats: `trainer_is_also` stores one
+    # The same person a season later, and in two seats: `trainer_is_also` stores one
     # person twice, so clearing the first alone would leave this block naming them.
     ROW_A_LATER_OID: ((ERASED_LAST_NAME, ERASED_LAST_NAME, BYSTANDER_LAST_NAME), "ansprechperson"),
     # Nobody the erasure may reach.
     ROW_B_OID: ((UNREACHED_LAST_NAME, BYSTANDER_LAST_NAME, UNREACHED_LAST_NAME), None),
-    # The second store this branch adds, with the person in a different seat than on the junction.
+    # The application, the second store, with the person in a different seat than on the junction.
     BEWERBUNG_OID: ((BYSTANDER_LAST_NAME, ERASED_LAST_NAME, UNREACHED_LAST_NAME), None),
     OTHER_BEWERBUNG_OID: ((UNREACHED_LAST_NAME, BYSTANDER_LAST_NAME, UNREACHED_LAST_NAME), None),
 }
 
 
 def person(last_name: str, phone: str) -> dict[str, Any]:
-    """Every field `app/api/teams/schemas.py :: FLKontaktperson` requires, all six of them present."""
+    """Every field a contact person's model requires, all six of them present."""
 
     email, _ = PEOPLE[last_name]
 
@@ -149,7 +147,7 @@ CONFIRMATIONS = minted_confirmations(hashes={seat: hash_token(f"{LINK_PREFIX}-{s
 
 
 def bewerbung_document(row_id: ObjectId, team_id: ObjectId) -> dict[str, Any]:
-    """The same, for `Collection.BEWERBUNGEN`, whose `kontakte` is a REQUIRED, non-nullable block."""
+    """The same, for `Collection.BEWERBUNGEN`, whose `kontakte` is a required, non-nullable block."""
 
     return documents.bewerbung_document(
         row_id,
@@ -172,10 +170,7 @@ Snapshot = tuple[dict[Any, Mapping[str, Any]], dict[Any, Mapping[str, Any]]]
 
 @asynccontextmanager
 async def on_a_league(url: str, *, stores_a_refused_shape: str | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The shipped support indexes, so a namespace a transaction cannot create is there.
-
-    `stores_a_refused_shape` where the case stores an address no fold holds.
-    """
+    """The shipped support indexes, so a namespace a transaction cannot create is there."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
         await database[Collection.SAISON_TEAMS].insert_many(
@@ -228,21 +223,13 @@ def a_block_holding(trainer: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def a_junction_row(row_id: ObjectId, saison_id: str, block: Mapping[str, Any]) -> dict[str, Any]:
-    """A valid `saison_teams` row carrying exactly this block, its own id standing in as `team_id`.
-
-    Which is what lets a case seed as many rows as it likes under `uniq_saison_id_team_id`.
-    """
+    """A valid `saison_teams` row holding this block, its own id as `team_id` so `uniq_saison_id_team_id` admits any number."""
 
     return documents.saison_team_document(saison_id, row_id, "Testschule", "TSX", _id=row_id, trikot_farbe="blau", kontakte=dict(block))
 
 
 def a_row_naming(row_id: ObjectId, email: str) -> dict[str, Any]:
-    """A junction row whose Trainer holds exactly this address, inserted straight past pydantic.
-
-    Which is how an application reaches it in any case: `bewerbungen` has no create endpoint, so
-    `bsonType: "string"` is all a stored address is held to. Laid over a row the builder answers, which refuses an
-    address outside its fold, as the read-back does.
-    """
+    """A junction row whose Trainer holds this address, laid over the builder's row since the builder refuses an unfolded one."""
 
     row = a_junction_row(row_id, LATER_SAISON, a_block_holding(person(UNREACHED_LAST_NAME, UNREACHED_PHONE)))
 

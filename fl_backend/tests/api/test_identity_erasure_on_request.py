@@ -1,10 +1,4 @@
-"""
-API · an administrator's erasure on a mailed request, held against the person's own erasure's whole-database seed
-
-The seed is `tests/erasure_corpus.py`'s, one address holding every kind of record, beside
-the suite's grants an administrator signs in through. Every case asks what the database holds after
-the request, so a step, a refusal or a reset missing from the route fails here.
-"""
+"""An administrator's erasure on a mailed request, held against the person's own erasure's whole-database seed."""
 
 from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager
@@ -117,11 +111,9 @@ def _ranked(value: Any, rank: Mapping[ObjectId, int]) -> Any:
 
 
 def what_is_left(collections: Mapping[str, list[Any]]) -> Any:
-    """The database by rank: two seeds mint ids in one order, so ranks compare where ids cannot.
+    """The database by rank, since two seeds mint ids in one order and ranks compare where ids cannot."""
 
-    The log differs by its one row, who wrote it: each grant drops its anchor's count.
-    """
-
+    # The log differs by its one row, who wrote it, and a grant by its anchor's count.
     left = {name: [dict(document) for document in documents] for name, documents in collections.items() if name != Collection.ACTION_LOG}
     for row in left.get(Collection.GRANTS, []):
         row.pop(ANCHOR_FIELD, None)
@@ -155,17 +147,14 @@ class TestAGrantHoldersAddress:
     """`admin_address` judged inside the erasure's transaction, so its retry meets a grant landing within it."""
 
     async def test_a_grant_landing_inside_the_erasure_is_refused_by_its_retry(self, mongo_replica_set_url: str):
-        """The rival adds the address after the first attempt's judgement and before its first write.
-
-        Judged once ahead of the transaction instead, the retry ends a grant this administrator could not revoke. The person
-        holds one pupil row, so nothing the erasure writes but the grants' anchor meets what the addition writes: on a fuller
-        seed another row conflicts, and the case passes with the anchor gone.
-        """
+        """Judged once ahead of the transaction, the retry would end a grant this administrator could not revoke."""
 
         granted: list[int] = []
         racing: list[InterleavedCollection] = []
 
         async with on_a_league_of_its_own(mongo_replica_set_url) as (database, client):
+            # One pupil row alone, so only the grants' anchor meets the addition: on a fuller seed another row conflicts, and
+            # the case passes with the anchor gone.
             await database[Collection.SPIELER].insert_one(spieler_document(PUPIL_OID, FIRST_NAME, LAST_NAME, email=IDENTIFIER))
             held = await where_held(database, *THEIR_VALUES)
             served = app_under_test(DATABASE_NAME)

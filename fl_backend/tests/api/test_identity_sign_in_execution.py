@@ -98,8 +98,6 @@ async def _seed(database: AsyncDatabase) -> None:
     )
 
 
-# Module-scoped, under the shipped indexes: every case below reads this corpus and none writes it, which `held_corpus`
-# keeps from being left as a claim.
 @pytest.fixture(scope="module")
 async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
     async with held_corpus(mongo_replica_set_url, DATABASE_NAME, _seed):
@@ -133,17 +131,13 @@ class TestTheFlagsBesideIt:
 
 
 def test_every_role_list_is_drawn_from_the_own_records():
-    """One row seating the mailbox confirmed and again unconfirmed, and an unconfirmed referee row.
-
-    Kills a Funktion list built from the rows the pre-filter matched rather than from the own records. Both judgements
-    are pure over the rows the subject's reads hand them, so the rows are given as those reads leave them.
-    """
+    """Kills a Funktion list built from the rows the pre-filter matched, the rows handed in as the subject's reads leave them."""
 
     identifier = "ortrud.zwiebelmayer@schule.example.org"
     seat_rows: list[Mapping[str, Any]] = [
         {
             **_row(TEAM_OIDS[4], ACTIVE_SAISON, "OZX", trainer=_seat(identifier), ansprechperson=_seat(identifier, confirmed_at=None)),
-            # As `app/api/saisons/services.py :: SAISON_LOOKUP` joins the row's season.
+            # As the seat read's season lookup joins the row's season.
             "saison": [{"status": "active", "start_date": "2026-01-01", "end_date": "2026-12-31"}],
         }
     ]

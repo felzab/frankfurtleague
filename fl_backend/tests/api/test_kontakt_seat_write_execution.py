@@ -94,7 +94,7 @@ async def on_a_row(
 async def write_seat(
     database: AsyncDatabase, seat: FLKontaktSeat, sent: dict[str, Any], *, version: int = 0, **replaced: Any
 ) -> FLKontaktSeatResponse:
-    """`PUT .../kontakte/{seat}` on the row's `version` it read, any collection a stand-in by name."""
+    """`PUT .../kontakte/{seat}` on the row's `version` it read."""
 
     return await write_the_seat(
         database, seat, sent, team_id=TEAM_OID, saison_id=SAISON_ID, version=version, today=TODAY, germany_now=MAIL_NOW, **replaced
@@ -127,10 +127,7 @@ class TestTheSeatsStateDecidesTheWrite:
     """One write for every state of a seat, each state owing what its person is told."""
 
     async def test_a_confirmed_person_gives_way_and_the_next_is_seated_unconfirmed_with_a_link(self, mongo_replica_set_url: str):
-        """A record carried over would say the new person answered, and no link would ever ask them.
-
-        Two editors write one row, so the write leaves every other seat and field of it alone.
-        """
+        """A record carried over would say the new person answered, and no link would ever ask them."""
 
         # A Trainer who confirmed, evidence and choices included: what a record carried over would bring along.
         confirmed = {
@@ -225,11 +222,7 @@ class TestTheSeasonsOwnRowIsWritten:
 
 
 class TestAnErasureLandingMidSaveIsNotUndone:
-    """Two administrators on one row: an erasure empties a seat while the editor writes another.
-
-    The seat write stores the whole block it composed off its read, so it puts the emptied seat back unless the write judges
-    the row as the erasure left it.
-    """
+    """The seat write stores the block it composed off its read, so unless it judges the row anew it restores an erased seat."""
 
     async def test_a_seat_erased_under_another_seats_write_is_refused_rather_than_put_back(self, mongo_replica_set_url: str):
         async with on_a_row(mongo_replica_set_url, kontakte=block()) as database:

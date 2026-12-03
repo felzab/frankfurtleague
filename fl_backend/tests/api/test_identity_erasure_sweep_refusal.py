@@ -1,9 +1,4 @@
-"""
-API · the season-after rule decided from the statuses and rows handed in
-
-Each case judges arguments alone, so the default tier holds it; the run against a real mongod is
-`tests/api/test_identity_erasure_sweep.py`'s.
-"""
+"""The season-after rule decided from the statuses and rows handed in."""
 
 from typing import Any
 

@@ -1,8 +1,4 @@
-"""SPIELER · the consent table the rule publishing a person's name is judged against, where Mongo evaluates it
-
-Hand-written rather than derived from the rule: a table taken from it would compare the rule with
-itself. The referees' join projects the same expression, so the pupils' squad read stands for both.
-"""
+"""The consent table the rule publishing a person's name is judged against, where Mongo evaluates it."""
 
 from collections.abc import AsyncIterator, Mapping
 from typing import Any, Final, NamedTuple
@@ -53,8 +49,8 @@ def _record(scope: Any, confirmed_at: Any) -> dict[str, Any]:
     return {key: value for key, value in record.items() if value is not ABSENT}
 
 
-# The three inputs the rule reads, closed over: the record's presence, its `scope`, and
-# whether `confirmed_at` is stamped -- each key's own absence among its states.
+# Written by hand, since one derived from the rule would compare it with itself, over the three inputs it reads: the
+# record's presence, its `scope`, and whether `confirmed_at` is stamped, each key's own absence among its states.
 NAME_IS_PUBLIC: Final[tuple[EinwilligungCase, ...]] = (
     EinwilligungCase("no record at all", None, False),
     EinwilligungCase("public, confirmed", _record("kader_public", CONFIRMED), True),
@@ -90,7 +86,7 @@ def _nummer_for(case: EinwilligungCase) -> str:
 
 @pytest.mark.db
 class TestTheKaderPipelineAnswersTheSameTable:
-    """`build_spieler_pipeline`'s `$cond`, against a real mongod: a `$cond` is only a `$cond` where Mongo evaluates it."""
+    """`build_spieler_pipeline`'s `$cond`, which the referees' join projects too, judged where Mongo evaluates it."""
 
     async def _rows(self, url: str) -> list[Mapping[str, Any]]:
         return await aggregate_many_from_db(
