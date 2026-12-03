@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Final
+from urllib.parse import unquote
 
 import pymongo
 from fastapi import FastAPI
@@ -166,9 +167,9 @@ class TraceContextMiddleware:
     def _log_access(request: Request, status: int, started: float, answer: _Answer) -> None:
         if request.url.path in PROBE_PATHS and status < 400:
             return
-        # The query string is logged too: on this API it carries ids and filters, never personal
-        # data, which travels in bodies and is never logged.
-        path = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        # Decoded, so an address a query carries meets the formatter's scrubber, one sent as `%40` included; `unquote_plus`
+        # would read an unencoded `+` as a space and leave the address's first part outside it.
+        path = request.url.path + (f"?{unquote(request.url.query)}" if request.url.query else "")
         # INFO for a refusal as for a success: a refused request is the API working, and only a
         # 5xx adds a line of its own.
         fl_logger.info(
