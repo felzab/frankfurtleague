@@ -14,7 +14,6 @@ from app.core.codes import Code
 from app.core.exceptions import APIError, FieldFault, link_invalid
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS, GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
-from app.shared.schemas.custom import as_utc
 from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWaitsOn, FLAddressChangeWay, FLAdminTier
 
 # What the address on file's link shows, one state per step the change waits on, and `release_expired` once the person's own
@@ -32,9 +31,9 @@ LIVE_KEYED_TERMS: Final[Mapping[str, Any]] = {"address": {"$type": "string"}, **
 
 
 def stored_instant(moment: Any) -> datetime | None:
-    """A field a stage of the change may leave empty, as `as_utc` marks it; `None` for anything else."""
+    """A field a stage of the change may leave empty; `None` for anything else."""
 
-    return as_utc(moment) if isinstance(moment, datetime) else None
+    return moment if isinstance(moment, datetime) else None
 
 
 def valid_until_from(now: datetime) -> datetime:

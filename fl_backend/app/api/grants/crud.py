@@ -21,7 +21,6 @@ from app.core.crud import (
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.shared.schemas.bounds import GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
-from app.shared.schemas.custom import as_utc
 from app.shared.schemas.literals import FLAdminTier
 
 
@@ -75,7 +74,7 @@ async def read_admin_tier_of(
     if found is None or not in_effect(found, now):
         return None
 
-    return found["admin_tier"], as_utc(found["effective_from"])
+    return found["admin_tier"], found["effective_from"]
 
 
 def _named_recipients(data: FLGrantData) -> set[str]:

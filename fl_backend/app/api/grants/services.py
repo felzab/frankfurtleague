@@ -11,7 +11,6 @@ from app.api.outbox.schemas import FLGrantData
 from app.core.codes import Code
 from app.core.exceptions import APIError, FieldFault
 from app.core.security import refused_session, signed_in_since
-from app.shared.schemas.custom import as_utc
 from app.shared.schemas.literals import FLAdminTier
 
 OWNER: Final[FLAdminTier] = "owner"
@@ -21,7 +20,7 @@ ADMINISTRATION: Final[FLAdminTier] = "administration"
 def in_effect(row: Mapping[str, Any], now: datetime) -> bool:
     """Whether a stored grant holds at `now`, the one comparison every reader in effect shares: a waiting row is who will hold."""
 
-    return as_utc(row["effective_from"]) <= now.astimezone(UTC)
+    return row["effective_from"] <= now.astimezone(UTC)
 
 
 def admin_tier_of(address: str, grants: Sequence[Mapping[str, Any]]) -> FLAdminTier | None:
@@ -42,7 +41,7 @@ def holds_an_owners_power(*, actor: str, grants: Sequence[Mapping[str, Any]]) ->
 def handover_due(grants: Sequence[Mapping[str, Any]], now: datetime) -> Mapping[str, Any] | None:
     """The row whose waiting handover has reached its date: at most one, a second being refused at its start."""
 
-    return next((grant for grant in grants if grant.get("owner_from") is not None and as_utc(grant["owner_from"]) <= now.astimezone(UTC)), None)
+    return next((grant for grant in grants if grant.get("owner_from") is not None and grant["owner_from"] <= now.astimezone(UTC)), None)
 
 
 def find_exists_refusal(*, address: str, grants: Sequence[Mapping[str, Any]]) -> FieldFault | None:
@@ -67,7 +66,7 @@ def find_only_owner_refusal(*, actor: str, auth_time: int, grants: Sequence[Mapp
     # Here and never in `holds_an_owners_power`, whose other caller judges the owner's own erasure, which no session's
     # age may let through.
     own = next(grant for grant in grants if grant["address"] == actor)
-    if not signed_in_since(auth_time, as_utc(own["effective_from"])):
+    if not signed_in_since(auth_time, own["effective_from"]):
         return refused_session()
 
     return None

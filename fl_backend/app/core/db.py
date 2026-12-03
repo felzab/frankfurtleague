@@ -90,8 +90,13 @@ async def warn_about_the_grants(grants_collection: AsyncCollection) -> None:
 SERVER_SELECTION_TIMEOUT_MS = 15_000
 
 # The options of every client that reads or writes documents: `standard` reads a stored UUID back as `uuid.UUID`, where
-# the driver's default reads it as `Binary`, so a client without it compares and serialises such a field differently.
-CLIENT_OPTIONS: Final[Mapping[str, Any]] = {"serverSelectionTimeoutMS": SERVER_SELECTION_TIMEOUT_MS, "uuidRepresentation": "standard"}
+# the driver's default reads it as `Binary`, and `tz_aware` reads a stored instant back marked UTC, where the default
+# reads it with no offset. A client without either compares and serialises such a field differently.
+CLIENT_OPTIONS: Final[Mapping[str, Any]] = {
+    "serverSelectionTimeoutMS": SERVER_SELECTION_TIMEOUT_MS,
+    "uuidRepresentation": "standard",
+    "tz_aware": True,
+}
 
 
 def new_client(uri: str, **options: Any) -> AsyncMongoClient:
