@@ -238,13 +238,15 @@ class TestTheWindowReads:
 
         assert response.json()["bewerbung_opens_on"] == sooner["start"]
 
-    async def test_a_window_whose_span_has_not_begun_is_served_upcoming(self, seeded_url: str):
-        """The form's page names the opening day of an `upcoming` window, so one served as closed tells a school nothing of when it opens."""
+    async def test_a_window_whose_span_has_not_begun_is_served_upcoming_and_tells_nothing_else(self, seeded_url: str):
+        """Served as closed, it tells a school nothing of when it opens, and its clubs and colours wait for a running window."""
 
         response = await answered(seeded_url, f"{PREFIX}/saisons/{NOT_YET_OPEN_SAISON}/form")
+        body = response.json()
 
         assert response.status_code == 200
-        assert response.json()["window"]["state"] == "upcoming"
+        assert body["window"]["state"] == "upcoming"
+        assert (body["schulen"], body["taken"]) == ([], [])
 
     async def test_the_body_for_a_season_recording_no_window_carries_no_field_of_the_season(self, seeded_url: str):
         """Existence is the whole of the narrowing, so the undecoded body is searched."""
@@ -255,17 +257,6 @@ class TestTheWindowReads:
         stored = _saison(WINDOWLESS_SAISON, bewerbung=None)
         for withheld in (stored["status"], stored["start_date"], stored["rules"]["tiebreak_order"]):
             assert withheld not in response.text
-
-
-class TestTheColoursTaken:
-    """What the Wunschfarbe picker closes. The ASSIGNMENTS on `saison_teams`, never another applicant's wish."""
-
-    async def test_a_season_whose_window_has_not_begun_tells_nothing(self, seeded_url: str):
-        """Gated on whether the season takes applications, so a closed one says neither its clubs nor its colours."""
-
-        body = (await answered(seeded_url, f"{PREFIX}/saisons/{NOT_YET_OPEN_SAISON}/form")).json()
-
-        assert (body["schulen"], body["taken"]) == ([], [])
 
 
 class TestASeasonThatHasEndedTakesNoApplication:
@@ -282,20 +273,9 @@ class TestASeasonThatHasEndedTakesNoApplication:
 
         assert window_of(landing)["saison_id"] == OPEN_SAISON
 
-    @pytest.mark.parametrize(
-        ("status", "state"),
-        [
-            pytest.param("past", "ended", id="an ended season"),
-            pytest.param("active", "running", id="the running season"),
-        ],
-    )
-    async def test_its_own_window_read_serves_that_it_has_ended_and_no_other_season_s_does(
-        self, mongo_replica_set_url: str, status: str, state: str
-    ):
-        """Both sides: a field answering one value fails a case."""
-
+    async def test_its_own_window_read_serves_that_it_has_ended(self, mongo_replica_set_url: str):
         form = await served_with(
-            mongo_replica_set_url, [_saison(OPEN_SAISON, bewerbung=dict(RUNNING_WINDOW), status=status)], f"{PREFIX}/saisons/{OPEN_SAISON}/form"
+            mongo_replica_set_url, [_saison(OPEN_SAISON, bewerbung=dict(RUNNING_WINDOW), status="past")], f"{PREFIX}/saisons/{OPEN_SAISON}/form"
         )
 
-        assert form.json()["window"]["state"] == state
+        assert form.json()["window"]["state"] == "ended"

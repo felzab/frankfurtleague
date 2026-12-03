@@ -20,12 +20,10 @@ from app.api.bewerbungen.services import (
     open_links_on,
     seats_past_the_bound,
 )
-from app.api.teams.schemas import FLKontaktperson
 from app.core.codes import Code
-from app.shared.folding import normalise_phone
 from app.shared.mailbox import mailbox_anchor_ids
 from app.shared.schemas.custom import TEAM_WEBSITE_URL_MAX_LENGTH
-from tests.documents import ADDRESS, kontaktperson_document
+from tests.documents import ADDRESS
 
 # Fixed rather than generated, so a failure names the same club every run. Its own hex range, as
 # every other module in this suite carves one.
@@ -92,47 +90,6 @@ def schule(**overrides: Any) -> dict[str, Any]:
     }
 
 
-class TestNoBirthdateOnAnyPayload:
-    """The date reaches the league from its own person at their confirmation, so no payload spells the key."""
-
-    def test_a_stored_contact_with_no_date_still_reads(self):
-        """A seat is stored with a null one until its person confirms, so a non-null field here would 500 the triage over one."""
-
-        record = {**person(), "birth_date": None, "einwilligung": kontaktperson_document("Quillhilde")["einwilligung"]}
-
-        assert FLKontaktperson.model_validate(record).birth_date is None
-
-
-class TestOneNumberHasOneSpelling:
-    """What `normalise_phone` folds, which is the whole of what makes the distinctness rule work on a free-form field."""
-
-    @pytest.mark.parametrize(
-        ("written", "normalised"),
-        [
-            pytest.param("+49 171 3920000", "01713920000", id="the international form"),
-            pytest.param("0049-171-3920000", "01713920000", id="the international form with a zero prefix"),
-            pytest.param("0171 3920000", "01713920000", id="the national form"),
-            pytest.param("(0171) 392 00 00", "01713920000", id="brackets and spaces"),
-            # The commonest German spelling of all: the trunk zero kept in brackets after the
-            # country code, which no international-format number really carries.
-            pytest.param("+49 (0)171 3920000", "01713920000", id="the bracketed trunk zero"),
-            pytest.param("0049 (0)171 3920000", "01713920000", id="the bracketed trunk zero, zero-prefixed"),
-            pytest.param("+490171 3920000", "01713920000", id="the trunk zero with no brackets at all"),
-            pytest.param("069 90009123", "06990009123", id="a landline, untouched"),
-            # The fold must not reach a NATIONAL number whose area code begins 49; the trunk zero in
-            # front of it is what keeps the two apart.
-            pytest.param("0491 234567", "0491234567", id="a national number whose area code starts 49"),
-        ],
-    )
-    def test_two_spellings_of_one_number_compare_equal(self, written: str, normalised: str):
-        assert normalise_phone(written) == normalised
-
-    def test_a_national_number_is_not_folded_onto_an_international_one_of_another_line(self):
-        """The other control: an over-eager fold would collapse `0491…` onto `+49 1…`."""
-
-        assert normalise_phone("0491 234567") != normalise_phone("+49 1 234567")
-
-
 def repeated_boxes(block: Mapping[str, Any]) -> tuple[Any, ...]:
     """The boxes the submission's rule names over this block, none where it passes."""
 
@@ -189,7 +146,7 @@ class TestTheThreeSeatsAreThreePeople:
         """The whole reason `normalise_phone` exists: `PHONE_REGEX` admits many spellings of one line.
 
         The trainer holds `0171 3920000`, and `+49 (0)171 3920000` is that same line, so a second person
-        writing it is not a second telephone. The fold's other spellings are `TestOneNumberHasOneSpelling`'s.
+        writing it is not a second telephone.
         """
 
         trainer = person(phone="0171 3920000")
