@@ -109,7 +109,7 @@ TAKEN_PLACE_FIELDS: tuple[str, ...] = ("ergebnis", "sonderereignis", "team1.tore
 
 
 def has_taken_place(spiel: Mapping[str, Any]) -> bool:
-    """Whether this fixture happened. Not `is_unplayed` negated: a half-entered score reads unfinished there."""
+    """Whether this fixture happened, which is not `is_unplayed` negated, since a half-entered score reads unfinished there."""
 
     # An abandonment and a no-show each left a record of the match, where a fixture called off or struck out left none.
     if spiel.get("ergebnis") is not None or spiel.get("sonderereignis") in SONDEREREIGNIS_PRODUCING_A_RECORD:
@@ -348,11 +348,7 @@ class _BracketFault(BaseModel):
 
 
 class FLBracketFaultGruppe(_BracketFault):
-    """One bracket slot whose `gruppe` reference names a placing its group's standing will not hand it.
-
-    `tie_unresolved` alone empties the slot: a placing the group can never produce reads as a typo,
-    and a slot is never emptied over one.
-    """
+    """One bracket slot whose `gruppe` reference names a placing its group's standing will not hand it, emptied by `tie_unresolved` alone."""
 
     reason: Literal["gruppe_too_small", "tie_unresolved"]
     gruppe: FLGruppenNames
@@ -375,10 +371,7 @@ class FLBracketFaultSpiel(_BracketFault):
 
 
 class FLBracketFaultOccupant(_BracketFault):
-    """One fixture fielding a team on or after the day it left the season, or undated, with no recorded absence excusing it.
-
-    Nothing is emptied.
-    """
+    """One fixture fielding a team from the day it left the season, or undated, with no recorded absence excusing it, left as it stands."""
 
     reason: Literal["departed_occupant"]
     side: FLSpielSide
@@ -407,10 +400,7 @@ class FLBracketFaultSpieltag(_BracketFault):
 
 
 class FLBracketFaultBooking(_BracketFault):
-    """A fixture still to be played booked onto a retired venue or referee.
-
-    Nothing is taken off: only a person chooses between reactivating the row and booking another.
-    """
+    """A fixture still to be played booked onto a retired venue or referee, left booked for a person to reactivate or replace."""
 
     reason: Literal["retired_booking"]
     booking: FLBookingResource
