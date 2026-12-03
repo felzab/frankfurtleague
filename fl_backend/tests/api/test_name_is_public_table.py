@@ -17,7 +17,7 @@ from tests.database import held_corpus, shared_client
 from tests.documents import saison_spieler_document, spieler_document
 from tests.worker import worker_database
 
-DATABASE_NAME = worker_database("fl_name_is_public_mirror_test")
+DATABASE_NAME = worker_database("fl_name_is_public_table_test")
 
 SAISON = "2026"
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607410001")
