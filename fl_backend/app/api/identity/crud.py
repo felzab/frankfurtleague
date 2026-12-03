@@ -145,7 +145,7 @@ def _judged(identifier: str, seat_rows: Rows, referee_rows: Rows, pupil_rows: Ro
 async def find_subject(identifier: str, records: RecordCollections) -> FLSubject:
     """Every confirmed, live record this folded identifier matches, and whether its granting records are all unconfirmed.
 
-    Its reads gathered and outside any transaction; a caller inside one reads through `find_subject_in_session`.
+    Its reads gathered and outside any transaction; a caller inside one reads `roles_of`, which narrows it to the seats granting a panel.
     """
 
     seat_rows, referee_rows, pupil_rows = await concurrently(
@@ -188,27 +188,6 @@ async def find_sign_in(identifier: str, records: RecordCollections) -> FLSignIn:
     return FLSignIn(unconfirmed=subject.unconfirmed, account=bool(entries))
 
 
-async def find_subject_in_session(
-    identifier: str,
-    records: RecordCollections,
-    *,
-    # This is the lookup a transaction reaches, so no read of it can leave the session.
-    session: AsyncClientSession,
-) -> FLSubject:
-    """`find_subject`'s answer read inside a caller's session, one read at a time.
-
-    A session runs one operation at a time, which PyMongo's `AsyncClientSession` documents and never
-    refuses, so the gathered reads would race unseen here.
-    """
-
-    seat_rows, referee_rows, pupil_rows = [
-        await aggregate_many_from_db(collection=collection, pipeline=pipeline, session=session)
-        for collection, pipeline in _reads(identifier, records)
-    ]
-
-    return _judged(identifier, seat_rows, referee_rows, pupil_rows)
-
-
 async def roles_of(
     identifier: str,
     records: RecordCollections,
@@ -219,14 +198,21 @@ async def roles_of(
 ) -> FLSubject:
     """What a person endpoint may authorise against: `find_subject`'s answer, its seats narrowed to the seasons granting a panel.
 
-    Narrowed here and not in the lookup, each caller narrowing for itself.
+    Read inside the caller's session one read at a time: a session runs one operation at a time, which PyMongo's
+    `AsyncClientSession` documents and never refuses, so gathered reads would race unseen here. Narrowed here and not in
+    `find_subject`, each caller narrowing for itself.
     """
 
     # Folded whatever arrived: a header spelled otherwise than the store would otherwise authorise
     # nothing, every read matching the stored fold by equality.
     folded = sign_in_identifier(identifier)
 
-    return _only_with_panel(await find_subject_in_session(folded, records, session=session))
+    seat_rows, referee_rows, pupil_rows = [
+        await aggregate_many_from_db(collection=collection, pipeline=pipeline, session=session)
+        for collection, pipeline in _reads(folded, records)
+    ]
+
+    return _only_with_panel(_judged(folded, seat_rows, referee_rows, pupil_rows))
 
 
 def _only_with_panel(subject: FLSubject) -> FLSubject:
@@ -584,14 +570,13 @@ async def unreferenced_of(
     return unreferenced(identifiers, referenced=referenced)
 
 
-# --- The season-after rule's two readers: one outside any transaction
-# naming the population, one inside each person's re-judging it.
+# --- The season-after rule: the population named outside any transaction, each person judged again inside their own.
 
 
-async def saison_statuses(*, saisons_collection: AsyncCollection) -> dict[str, FLSaisonStatus]:
-    """Every season's status as stored now, read outside any transaction and never from a cache."""
+async def saison_statuses(*, saisons_collection: AsyncCollection, session: AsyncClientSession | None = None) -> dict[str, FLSaisonStatus]:
+    """Every season's status as stored now, never from a cache: in `session` where one is given, else outside any transaction."""
 
-    return statuses_of(await aggregate_many_from_db(collection=saisons_collection, pipeline=[{"$project": {"status": 1}}]))
+    return statuses_of(await aggregate_many_from_db(collection=saisons_collection, pipeline=[{"$project": {"status": 1}}], session=session))
 
 
 async def _pending_addresses(registrierungen_collection: AsyncCollection) -> frozenset[str]:
@@ -636,8 +621,7 @@ async def erase_if_still_due(
     registration is stored for a pupil already gone.
     """
 
-    statuses = statuses_of(await aggregate_many_from_db(collection=saisons_collection, pipeline=[{"$project": {"status": 1}}], session=session))
-    kept = kept_saison_ids(statuses)
+    kept = kept_saison_ids(await saison_statuses(saisons_collection=saisons_collection, session=session))
     if kept is None:
         return None
 

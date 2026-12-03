@@ -27,7 +27,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
 
 from app.api.action_log.schemas import FLActionLogRecord
-from app.api.identity.crud import find_subject_in_session
+from app.api.identity.crud import roles_of
 from app.api.teams.admin_router import put_austritt
 from app.api.teams.schemas import FLAustrittPayload
 from app.core.codes import Code
@@ -235,9 +235,7 @@ class TestALookupInsideATransaction:
             async def lookup(held: AsyncMongoClient) -> Any:
                 records = record_collections(held[database.name])
                 async with held.start_session() as session:
-                    return await session.with_transaction(
-                        lambda transaction: find_subject_in_session(SUBJECTS_SEAT_HOLDER, records, session=transaction)
-                    )
+                    return await session.with_transaction(lambda transaction: roles_of(SUBJECTS_SEAT_HOLDER, records, session=transaction))
 
             return await _first_reads(mongo_replica_set_url, database, lookup)
 
