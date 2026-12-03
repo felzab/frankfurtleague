@@ -2777,13 +2777,6 @@ export interface FLSpielEinteilungData {
   moved_from: FLSpielMailAppointment | null;
 }
 
-export type FLSpielMovedDataRecipient = (typeof FLSpielMovedDataRecipient)[keyof typeof FLSpielMovedDataRecipient];
-
-export const FLSpielMovedDataRecipient = {
-  team: "team",
-  schiedsrichter: "schiedsrichter",
-} as const;
-
 /**
  * A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.
  *
@@ -2793,16 +2786,8 @@ export interface FLSpielMovedData {
   appointment: FLSpielMailAppointment;
   kind: "spiel_moved";
   moved_to: FLSpielMailAnsetzung | null;
-  recipient: FLSpielMovedDataRecipient;
   stays: boolean;
 }
-
-export type FLSpielNoticeDataRecipient = (typeof FLSpielNoticeDataRecipient)[keyof typeof FLSpielNoticeDataRecipient];
-
-export const FLSpielNoticeDataRecipient = {
-  team: "team",
-  schiedsrichter: "schiedsrichter",
-} as const;
 
 export type FLSpielNoticeEvent = (typeof FLSpielNoticeEvent)[keyof typeof FLSpielNoticeEvent];
 
@@ -2819,8 +2804,17 @@ export const FLSpielNoticeEvent = {
 export interface FLSpielNoticeData {
   appointment: FLSpielMailAppointment;
   kind: "spiel_cancelled";
-  recipient: FLSpielNoticeDataRecipient;
   sonderereignis: FLSpielNoticeEvent;
+}
+
+/**
+ * A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.
+ *
+ * It promises no later mail: whether the slot is asked about again is the mint's to judge (`request_is_due`).
+ */
+export interface FLSpielReinstatedData {
+  appointment: FLSpielMailAppointment;
+  kind: "spiel_reinstated";
 }
 
 /**
@@ -2883,6 +2877,7 @@ export interface FLOutboxHandout {
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
+    | FLSpielReinstatedData
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData
@@ -3527,7 +3522,8 @@ export interface FLPatchSpielDataPayload {
  *
  * `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
  * this Spieltag. `voided_ergebnisse` is the set a save names in its body to delete those results, and `recipients`, on a
- * `dry_run` alone, every party the confirmation pass would mail of the change.
+ * `dry_run` alone, every party the change would mail, through the confirmation pass or the save's notice of a lifted
+ * call-off.
  */
 export interface FLPatchSpielDataResponse {
   /** @items.exclusiveMinimum 0 */
@@ -3976,7 +3972,7 @@ export interface FLSaisonOverviewResponse {
 }
 
 /**
- * One season's retention pass: how many of its writes failed, each met again by the next pass.
+ * A retention pass over the seasons: how many of its writes failed, each met again by the next pass.
  */
 export interface FLSaisonRetentionResponse {
   failed: number;
@@ -5094,13 +5090,6 @@ export interface FLSwapGruppenPayload {
   team2_id: string;
 }
 
-/**
- * The seasons a system pass visits, for its caller to sweep one by one in the order given.
- */
-export interface FLSweepSaisonsResponse {
-  saison_ids: string[];
-}
-
 export interface FLTeamStatistik {
   /** @minimum 0 */
   count_cancelled_spiele: number;
@@ -5623,10 +5612,6 @@ export type GrantsPostHandoverParams = {
 export type IdentityPostWithdrawalParams = {
   /** Report what this entry would end, and write nothing */
   dry_run?: boolean;
-};
-
-export type SaisonsGetSweepSaisonsParams = {
-  status?: FLSaisonStatus | null;
 };
 
 export type SchiedsrichterPostSchiedsrichterParams = {

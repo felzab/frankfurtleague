@@ -349,6 +349,13 @@ export const SERVER_COPY = catalogue({
         },
       },
 
+      /**
+       * A call-off lifted, to each mailbox the call-off told, around the moment the match is set for: it neither promises
+       * nor denies a request, which follows only while the match's day is still ahead.
+       */
+      reinstatedSubject: (day: CalendarDay) => `Findet statt: Spiel am ${formatDateLong(day)}`,
+      reinstated: (spiel: Words, moment: string) => [`${textOf(spiel)} am `, { strong: moment }, " findet doch statt."] as const,
+
       /** The referee's Einteilung, which they answer on their own Übersicht, signed in. */
       bookedSubject: (day: CalendarDay) => `Einteilung: Spiel am ${formatDateLong(day)}`,
       booked: (spiel: Words) => `Du pfeifst ${textOf(spiel)}.`,

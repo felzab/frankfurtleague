@@ -45,12 +45,11 @@ describe("the fixture request", () => {
 describe("the notice of a move", () => {
   const left = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
   const next = { ...left, date: "2026-11-27", spielort: "Halle Nord" };
-  const recipients = ["team", "schiedsrichter"] as const;
 
-  it.each(recipients)("tells a staying %s of the move, promising nothing, where the fixture holds no new slot", (recipient) => {
+  it("tells a staying party of the move, promising nothing, where the fixture holds no new slot", () => {
     const mail = mailFor(
       "spiel_moved",
-      { kind: "spiel_moved", recipient, appointment: left, moved_to: null, stays: true },
+      { kind: "spiel_moved", appointment: left, moved_to: null, stays: true },
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
 
@@ -62,7 +61,7 @@ describe("the notice of a move", () => {
   it("tells a club taken off the fixture that its request no longer holds", () => {
     const mail = mailFor(
       "spiel_moved",
-      { kind: "spiel_moved", recipient: "team", appointment: left, moved_to: null, stays: false },
+      { kind: "spiel_moved", appointment: left, moved_to: null, stays: false },
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
 
@@ -74,7 +73,7 @@ describe("the notice of a move", () => {
     const sameHour = { ...next, date: left.date };
     const mail = mailFor(
       "spiel_moved",
-      { kind: "spiel_moved", recipient: "team", appointment: left, moved_to: sameHour, stays: true },
+      { kind: "spiel_moved", appointment: left, moved_to: sameHour, stays: true },
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
     const block = mail?.block;
@@ -115,7 +114,7 @@ describe("the notice of a move", () => {
       },
       {
         subject: WORDS.keptSubject(day),
-        mail: mailFor("spiel_moved", { kind: "spiel_moved", recipient: "team", appointment: left, moved_to: replaced, stays: true }, origin),
+        mail: mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, origin),
       },
     ];
 
@@ -142,7 +141,7 @@ describe("the notice of a move", () => {
   it("renders a moved fixture's lead with the pairing as the catalogue writes it, capital first", () => {
     const mail = mailFor(
       "spiel_moved",
-      { kind: "spiel_moved", recipient: "team", appointment: left, moved_to: next, stays: true },
+      { kind: "spiel_moved", appointment: left, moved_to: next, stays: true },
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
     if (mail === undefined) throw new Error("the move built no mail");
@@ -155,7 +154,7 @@ describe("the notice of a move", () => {
     const replaced = { ...left, team1: "Carl-Schurz-Schule", time: "16:00:00", spielort: "Halle Nord" };
     const mail = mailFor(
       "spiel_moved",
-      { kind: "spiel_moved", recipient: "team", appointment: left, moved_to: replaced, stays: true },
+      { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true },
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
 
@@ -207,19 +206,33 @@ describe("the notice of a match that will not be played", () => {
   it.each(events)(
     "names $sonderereignis in its subject and its one paragraph, and promises no request",
     ({ sonderereignis, subject, paragraph }) => {
-      for (const recipient of ["team", "schiedsrichter"] as const) {
-        const mail = mailFor(
-          "spiel_cancelled",
-          { kind: "spiel_cancelled", recipient, appointment, sonderereignis },
-          { token: null, secret: null, origin: ORIGIN, to: TO },
-        );
+      const mail = mailFor(
+        "spiel_cancelled",
+        { kind: "spiel_cancelled", appointment, sonderereignis },
+        { token: null, secret: null, origin: ORIGIN, to: TO },
+      );
 
-        expect(mail?.subjectLine).toBe(subject);
-        expect(mail?.paragraphs).toStrictEqual([paragraph]);
-        expect(mail?.afterBlock).toBeUndefined();
-      }
+      expect(mail?.subjectLine).toBe(subject);
+      expect(mail?.paragraphs).toStrictEqual([paragraph]);
+      expect(mail?.afterBlock).toBeUndefined();
     },
   );
+});
+
+/* The one mail telling a party told of a call-off that the match is played after all. Worded as the call-off's own
+   notice, a party stays away from a match that takes place; promising a request, it is false on the match's own day,
+   when nobody is asked. */
+describe("the notice of a lifted call-off", () => {
+  it("says the match takes place at its slot, and promises nothing", () => {
+    const appointment = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
+
+    const mail = mailFor("spiel_reinstated", { kind: "spiel_reinstated", appointment }, { token: null, secret: null, origin: ORIGIN, to: TO });
+
+    expect(mail?.subjectLine).toBe(WORDS.reinstatedSubject(dayOf(appointment.date)));
+    expect(mail?.paragraphs).toStrictEqual([[WORDS.reinstated(paarung(appointment), moment(appointment).strong)]]);
+    expect(mail?.afterBlock).toBeUndefined();
+    expect(mail?.button).toBeUndefined();
+  });
 });
 
 /* The opponent reads the open fixtures outside any season's page, so a row without its year names no day: a match row's

@@ -16,6 +16,7 @@ import type {
   FLSpielMailAppointment,
   FLSpielMovedData,
   FLSpielNoticeData,
+  FLSpielReinstatedData,
   FLSpielRequestData,
   FLSpielVorschlagDiscardedData,
 } from "./generated/client/types";
@@ -189,11 +190,11 @@ function cancelledEmail({ appointment, sonderereignis }: FLSpielNoticeData, orig
 export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData, { origin }: MailOrigin): Mail {
   if (data.kind === "spiel_cancelled") return cancelledEmail(data, origin);
 
-  const { recipient, appointment, moved_to: movedTo, stays } = data;
+  const { appointment, moved_to: movedTo, stays } = data;
 
-  // Taken off the fixture by the move: the void notice, naming the slot left alone.
+  // Taken off the fixture by the move: the void notice, naming the slot left alone. Only a club meets it: a referee no
+  // longer the fixture's is told by the lifted Einteilung.
   if (movedTo === null && !stays) {
-    if (recipient === "schiedsrichter") return unbookedEmail(appointment, origin);
     return noticeEmail(WORDS.voidSubject(dayOf(appointment.date)), origin, [WORDS.void(paarung(appointment), moment(appointment))]);
   }
 
@@ -220,6 +221,17 @@ export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData
   }
 
   return onNoun(noticeEmail(WORDS.movedSubject(dayOf(movedTo.date)), origin, lead, ansetzungBlock(movedTo, appointment)));
+}
+
+/**
+ * The word that a fixture whose call-off a party was told of takes place after all, around the slot it holds now, as
+ * the call-off's own notice names its slot. No later mail is promised or denied: a request follows only where the
+ * fixture's day is still ahead.
+ */
+export function buildSpielReinstatedEmail({ appointment }: FLSpielReinstatedData, { origin }: MailOrigin): Mail {
+  return onNoun(
+    noticeEmail(WORDS.reinstatedSubject(dayOf(appointment.date)), origin, [WORDS.reinstated(paarung(appointment), moment(appointment))]),
+  );
 }
 
 /** The word to a referee that their Einteilung is lifted, whoever took them off the fixture. */

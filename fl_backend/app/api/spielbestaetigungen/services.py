@@ -2,7 +2,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from http import HTTPStatus
-from typing import Any, Final, Literal, NamedTuple
+from typing import Any, Final, NamedTuple
 
 from app.api.invitations.services import confirmed_recipients
 from app.api.outbox.schemas import (
@@ -17,6 +17,7 @@ from app.api.outbox.schemas import (
     FLSpielMovedData,
     FLSpielNoticeData,
     FLSpielNoticeEvent,
+    FLSpielReinstatedData,
     FLSpielVorschlagDiscardedData,
 )
 from app.api.outbox.services import OwedMail
@@ -89,12 +90,7 @@ def ansetzung_values_of(ansetzung: Mapping[str, Any]) -> tuple[Any, ...]:
 
 
 def build_answerable_filter() -> dict[str, Any]:
-    """A row the answer may write: neither answered nor closed, the reach of `uniq_spielbestaetigung_open`.
-
-    Repeated on the write after the read's judgement as a deliberate second guard. A rival answer committing between them
-    conflicts, and the retry judges; the filter still keeps a second answer off the first should that judgement ever be
-    read outside the write's transaction, a race no case drives.
-    """
+    """A row an answer may still be given on: neither answered nor closed, the reach of `uniq_spielbestaetigung_open`."""
 
     return {"answer": None, "closed": None}
 
@@ -1034,37 +1030,115 @@ def notice_data_of(*, reason: FLSpielbestaetigungClosedReason, party_kind: str, 
     raise ValueError(f"a closing for {reason} owes no notice")
 
 
-def _recipient_of(party_kind: str) -> Literal["team", "schiedsrichter"]:
-    return "schiedsrichter" if party_kind == "schiedsrichter" else "team"
+def cancelled_notice_of(*, appointment: FLSpielMailAppointment, sonderereignis: FLSpielNoticeEvent) -> FLSpielNoticeData:
+    """The notice a closing for `cancelled` owes a party: the slot it was asked about, and what befell it."""
+
+    return FLSpielNoticeData(kind="spiel_cancelled", appointment=appointment, sonderereignis=sonderereignis)
 
 
-def cancelled_notice_of(*, party_kind: str, appointment: FLSpielMailAppointment, sonderereignis: FLSpielNoticeEvent) -> FLSpielNoticeData:
-    """The notice a closing for `cancelled` owes a party of `party_kind`: the slot it was asked about, and what befell it."""
+# --- The notice a save lifting a call-off owes, in the save's own transaction: the call-off's rows are closed, so no
+# pass is left to tell it.
 
-    return FLSpielNoticeData(
-        kind="spiel_cancelled",
-        recipient=_recipient_of(party_kind),
-        appointment=appointment,
-        sonderereignis=sonderereignis,
+# The states of a call-off's mail that told its recipient or still will: handed out, or owed. `held` is a hand-out the
+# deployment filed rather than sent, as a stack that mails nobody files every mail.
+CALL_OFF_TOLD_STATES: Final = ("open", "sent", "held")
+
+
+def build_call_off_told_filter(row_ids: Sequence[Any]) -> dict[str, Any]:
+    """The call-off notices about these rows that told their recipient or still will: whom a lift tells, and nobody else."""
+
+    return {
+        "kind": "spiel_cancelled",
+        "reference.collection": str(Collection.SPIELBESTAETIGUNGEN),
+        "reference.id": {"$in": list(row_ids)},
+        "state": {"$in": list(CALL_OFF_TOLD_STATES)},
+    }
+
+
+def lifts_a_call_off(*, stored: Mapping[str, Any], changed: Mapping[str, Any], now: datetime) -> bool:
+    """Whether a save leaving the fixture `stored` as `changed` lifts a call-off: the event gone, and a whole slot to come.
+
+    A notice about a slot lacking its day, its hour or a side, or one already kicked off, would tell nobody when to
+    come, as a call-off's own notice is about a slot to come.
+    """
+
+    return (
+        stored.get("sonderereignis") is not None
+        and changed.get("sonderereignis") is None
+        and changed.get("date") is not None
+        and changed.get("time") is not None
+        and all(team_id_of(changed, side) is not None for side in SIDES)
+        and _to_come(changed, now=now)
     )
 
 
-def moved_notice_of(
-    *, party_kind: str, appointment: FLSpielMailAppointment, moved_to: FLSpielMailAnsetzung | None, stays: bool
-) -> FLSpielMovedData:
-    """The „Spiel verlegt“ notice a party of `party_kind` is owed where no request about the fixture's new slot goes now.
+@dataclass(frozen=True)
+class LiftNotice:
+    """One mailbox a lifted call-off tells, as the call-off's own mail went: its key, address, row and seat, and the row's party."""
+
+    key: str
+    to: str
+    reference: FLOutboxReference
+    team: FLOutboxTeam | None
+    party: Mapping[str, Any]
+
+    def owed(self, data: FLSpielReinstatedData) -> OwedMail:
+        return OwedMail(key=self.key, to=self.to, data=data, reference=self.reference, team=self.team)
+
+
+def lift_notices_of(
+    *,
+    told: Iterable[Mapping[str, Any]],
+    parties: Mapping[Any, Mapping[str, Any]],
+    referee_addresses: Mapping[Any, str],
+    spiel: Mapping[str, Any],
+) -> list[LiftNotice]:
+    """One notice for each call-off mail in `told` whose party is still `spiel`'s, keyed as `team_mails` keys one.
+
+    `parties` maps each row the mails are about to its party. A party taken off the fixture since is told nothing, as the
+    pass tells such a party first that it was taken off: the match it was told is off stays off for it. A club's notice
+    goes to the mailbox the call-off told, about the same seat, so the hand-out drops it where that seat no longer holds
+    it. A referee's goes to their address as it stands, as every referee notice does; an erasure takes a referee's rows,
+    leaving no notice to follow. The key makes a replayed save owe nothing twice.
+    """
+
+    fielded = {party_key(party) for party in parties_of(spiel)}
+    notices: list[LiftNotice] = []
+    for mail in told:
+        reference = FLOutboxReference.model_validate(mail["reference"])
+        party = parties[reference.id]
+        if party_key(party) not in fielded:
+            continue
+        if party["kind"] == "team":
+            key = f"spielbestaetigung/{reference.id}/reinstated/{reference.seat}"
+            team = FLOutboxTeam.model_validate(mail["team"])
+            notices.append(LiftNotice(key=key, to=mail["to"], reference=reference, team=team, party=party))
+        elif (address := referee_addresses.get(party["schiedsrichter_id"])) is not None:
+            key = f"spielbestaetigung/{reference.id}/reinstated"
+            notices.append(LiftNotice(key=key, to=address, reference=reference, team=None, party=party))
+
+    return notices
+
+
+def reinstated_notice_of(spiel: Mapping[str, Any]) -> FLSpielReinstatedData:
+    """The notice's facts: the slot of a fixture `lifts_a_call_off` judged lifted, its sides named through the join."""
+
+    ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
+    if ansetzung is None:
+        raise ValueError("a lifted call-off's fixture holds its day, its hour and both sides")
+
+    appointment = FLSpielMailAppointment(team1=ansetzung.team1, team2=ansetzung.team2, date=ansetzung.date, time=ansetzung.time)
+    return FLSpielReinstatedData(kind="spiel_reinstated", appointment=appointment)
+
+
+def moved_notice_of(*, appointment: FLSpielMailAppointment, moved_to: FLSpielMailAnsetzung | None, stays: bool) -> FLSpielMovedData:
+    """The „Spiel verlegt“ notice a party is owed where no request about the fixture's new slot goes now.
 
     It promises no later mail: a party still the fixture's is asked about a new slot at once where one can be asked
     (`request_is_due`), and one told here is asked again only once a slot can be.
     """
 
-    return FLSpielMovedData(
-        kind="spiel_moved",
-        recipient=_recipient_of(party_kind),
-        appointment=appointment,
-        moved_to=moved_to,
-        stays=stays,
-    )
+    return FLSpielMovedData(kind="spiel_moved", appointment=appointment, moved_to=moved_to, stays=stays)
 
 
 def spiel_mail_ansetzung_from_spiel(spiel: Mapping[str, Any]) -> FLSpielMailAnsetzung | None:

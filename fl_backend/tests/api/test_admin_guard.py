@@ -90,10 +90,10 @@ PUBLIC_WRITES = [
 # The retention sweep's writes, made by the application to itself on the SYSTEM key: no session
 # and no person, so the admin guard would have nothing to check and `bind_actor` would refuse.
 SYSTEM_WRITES = [
-    ("/api/bewerbungen/saisons/{saison_id}/sweep", "post"),
-    ("/api/registrierungen/saisons/{saison_id}/sweep", "post"),
-    ("/api/saisons/{saison_id}/sweep", "post"),
-    ("/api/spielbestaetigungen/saisons/{saison_id}/sweep", "post"),
+    ("/api/bewerbungen/sweep", "post"),
+    ("/api/registrierungen/sweep", "post"),
+    ("/api/saisons/sweep", "post"),
+    ("/api/spielbestaetigungen/sweep", "post"),
     # A POST that stores nothing: the address travels in a body, so `MUTATIONS` would cover it, and
     # this exemption leaves its one guard the system tier's.
     ("/api/identity/subject", "post"),
@@ -271,13 +271,8 @@ def test_a_public_write_is_unreachable_without_the_base_key():
     assert response.json()["error_code"] == MISSING_BEARER_TOKEN
 
 
-# The passes' one listing of seasons, asked by the timer and by no page: system tier because the
-# rule keeps a `future` season off the base one, and the seasons taking applications are exactly those.
-SYSTEM_READS = [
-    ("/api/saisons/sweep", "get"),
-    # Read by the frontend's server alone: each owed carry names two addresses.
-    ("/api/address_change/sweep/moves", "get"),
-]
+# Read by the frontend's server alone: each owed carry names two addresses.
+SYSTEM_READS = [("/api/address_change/sweep/moves", "get")]
 
 
 # The reads a visitor's page makes, which are therefore NOT admin-guarded: enumerated as the public

@@ -8,6 +8,7 @@ from app.api.spiele.crud import (
     SpielSaveHandles,
     preview_spiel_save,
     save_spiel_in_session,
+    tell_a_lifted_call_off,
 )
 from app.api.spiele.editor import FLSpieleAdminSingleResponse, read_spiel_editor
 from app.api.spiele.schemas import (
@@ -125,7 +126,7 @@ async def patch_spiel(
     spiel_data: FLPatchSpielDataPayload,
     db: DBClient,
     collections: SpielSaveHandles,
-    # Read on a `dry_run` alone, for whom the confirmation pass would mail of the save.
+    # Read for whom the save mails: on a `dry_run`, and by a save lifting a call-off, for the rows its notices are about.
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     session: SnapshotSession,
     germany_now: GermanyNow,
@@ -140,8 +141,10 @@ async def patch_spiel(
 
     A save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises
     no `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches
-    nothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the
-    later results the save would delete, which the save's `voided_ergebnisse` must name back.
+    nothing. A save lifting a call-off owes each mailbox the call-off told, of a party still the fixture's, the notice
+    that the match takes place after all. A `dry_run` writes nothing and answers the same report, with the parties the
+    save would mail, through the confirmation pass or that notice, and the later results the save would delete, which
+    the save's `voided_ergebnisse` must name back.
     """
 
     if dry_run:
@@ -155,9 +158,24 @@ async def patch_spiel(
         )
 
     async def write_and_resolve_the_bracket(session: AsyncClientSession) -> FLPatchSpielDataResponse:
-        return await save_spiel_in_session(
+        # Ahead of the save, which writes over it: whether the fixture stood called off.
+        stored = await pull_one_from_db(
+            collection=collections.spiele_collection, db_filter={"_id": spiel_id}, projection=["sonderereignis"], session=session
+        )
+        saved = await save_spiel_in_session(
             spiel_id=spiel_id, payload=spiel_data, collections=collections, adopts_bericht=adopts_bericht, now=germany_now, session=session
         )
+        if stored.get("sonderereignis") is not None:
+            await tell_a_lifted_call_off(
+                spiel_id=spiel_id,
+                stored=stored,
+                collections=collections,
+                spielbestaetigungen_collection=spielbestaetigungen_collection,
+                now=germany_now,
+                session=session,
+            )
+
+        return saved
 
     # `transact` rather than a bare `start_transaction`: two saves in one season can
     # write-conflict on the same advanced fixture.

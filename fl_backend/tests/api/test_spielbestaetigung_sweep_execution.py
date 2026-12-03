@@ -9,7 +9,6 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.system_router import get_sweep_saisons
 from app.api.spielbestaetigungen.person_router import post_schiedsrichter_answer, post_team_answer
 from app.api.spielbestaetigungen.schemas import (
     FLSpielbestaetigungAppointment,
@@ -189,7 +188,7 @@ def row_of(stored: list[Mapping[str, Any]], *, team_id: Any = None, schiedsricht
 
 
 class TestTheSweepAsksAboutNothingItCannotHelp:
-    """Both halves driven: `has_taken_place` reads a record and never a date, and the copied listing reads every season."""
+    """Both halves driven: `has_taken_place` reads a record and never a date, and the pass walks the seasons itself."""
 
     async def test_a_pass_asks_about_the_coming_spiel_alone(self, mongo_replica_set_url: str):
         """Today's fixture is the floor's edge; the past season's is dated inside the window, so only the season keeps it out."""
@@ -204,16 +203,12 @@ class TestTheSweepAsksAboutNothingItCannotHelp:
         junctions = [junction(team_id, saison_id=saison_id) for saison_id in (SAISON_ID, PAST_SAISON_ID) for team_id in (ALPHA, BETA)]
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            listing = await get_sweep_saisons(saisons_collection=database[Collection.SAISONS], status="active")
-            # As the timer runs it, and the past season asked directly as a mistyped call would.
-            for saison_id in [*listing.saison_ids, PAST_SAISON_ID]:
-                await sweep(database, client, saison_id=saison_id)
+            await sweep(database, client)
 
-            return listing.saison_ids, sorted({(row["saison_id"], str(row["spiel_id"])) for row in await rows(database)})
+            return sorted({(row["saison_id"], str(row["spiel_id"])) for row in await rows(database)})
 
-        listed, asked = await on_a_league(mongo_replica_set_url, body, spiele=spiele, junctions=junctions)
+        asked = await on_a_league(mongo_replica_set_url, body, spiele=spiele, junctions=junctions)
 
-        assert listed == [SAISON_ID]
         assert asked == [(SAISON_ID, str(SPIEL))]
 
     async def test_the_same_pass_twice_owes_each_mail_once(self, mongo_replica_set_url: str):
@@ -1273,6 +1268,46 @@ class TestACalledOffSpielTellsEveryPartyItAsked:
         assert (third.spiel_cancelled, third.schiedsrichter_spiel_cancelled) == ([], []), "a call-off was told twice"
         assert (len(reinstated.requests), len(reinstated.einteilungen)) == (2, 1), "the reinstated fixture was not asked afresh"
         assert Counter((row["closed"] or {}).get("reason") for row in stored) == {"cancelled": 3, None: 3}
+
+
+class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
+    async def test_each_mailbox_told_of_the_call_off_is_told_once_that_the_match_takes_place(self, mongo_replica_set_url: str):
+        """Told by nothing else, a party would stay away from a match that is played after all.
+
+        The call-off closed its rows, and on the match's own day the mint asks nobody. The save's question names them, as
+        it names whom any save mails. A call-off lifted again before any pass told it owes nobody a second notice.
+        """
+
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[Pass, Pass, Pass, list[list[str]]]:
+            # Confirmed, as the save lifting the call-off books the referee again.
+            einwilligung = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=YESTERDAY)
+            await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"einwilligung": einwilligung}})
+            await sweep(database, client)
+            await move(database, client, SPIEL, sonderereignis="ausgefallen")
+            called_off = await sweep(database, client)
+            asked = [await move(database, client, SPIEL, sonderereignis=None)]
+            lifted = await sweep(database, client)
+            await move(database, client, SPIEL, sonderereignis="ausgefallen")
+            asked.append(await move(database, client, SPIEL, sonderereignis=None))
+            named = [sorted(party.name for party in answer.recipients or []) for answer in asked]
+
+            return called_off, lifted, await sweep(database, client), named
+
+        called_off, lifted, again, named = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)])
+
+        def mailboxes(teams: list[Any], referees: list[Any]) -> list[str]:
+            clubs = [recipient.address for notice in teams for recipient in notice.recipient]
+            return sorted([*clubs, *(notice.address for notice in referees)])
+
+        told = mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled)
+        assert len(told) == 7, told
+        assert mailboxes(lifted.spiel_reinstated, lifted.schiedsrichter_spiel_reinstated) == told
+        reinstated = [*lifted.spiel_reinstated, *lifted.schiedsrichter_spiel_reinstated]
+        assert {(notice.team1_name, notice.team2_name, notice.old.date, notice.old.time) for notice in reinstated} == {
+            ("Alpha", "Beta", NEXT_WEEK, "18:00:00")
+        }
+        assert (again.spiel_reinstated, again.schiedsrichter_spiel_reinstated) == ([], []), "a lift was told twice"
+        assert named == [["Alpha", "Beta", "Pfiff"], []], "the save's question names other parties than it mails"
 
 
 # --- A SAVE MOVING A FIXTURE beside a step of the pass. No referee is booked, whom both would write, so the fixture is the

@@ -6229,6 +6229,7 @@
                 "spiel_einteilung": "#/components/schemas/FLSpielEinteilungData",
                 "spiel_einteilung_lifted": "#/components/schemas/FLSpielEinteilungLiftedData",
                 "spiel_moved": "#/components/schemas/FLSpielMovedData",
+                "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
                 "spiel_reminder": "#/components/schemas/FLSpielRequestData",
                 "spiel_request": "#/components/schemas/FLSpielRequestData",
                 "spiel_vorschlag_discarded": "#/components/schemas/FLSpielVorschlagDiscardedData"
@@ -6277,6 +6278,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLSpielNoticeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLSpielReinstatedData"
               },
               {
                 "$ref": "#/components/schemas/FLSpielEinteilungLiftedData"
@@ -7487,7 +7491,7 @@
         "type": "object"
       },
       "FLPatchSpielDataResponse": {
-        "description": "The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.\n\n`advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for\nthis Spieltag. `voided_ergebnisse` is the set a save names in its body to delete those results, and `recipients`, on a\n`dry_run` alone, every party the confirmation pass would mail of the change.",
+        "description": "The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.\n\n`advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for\nthis Spieltag. `voided_ergebnisse` is the set a save names in its body to delete those results, and `recipients`, on a\n`dry_run` alone, every party the change would mail, through the confirmation pass or the save's notice of a lifted\ncall-off.",
         "properties": {
           "advanced_to": {
             "items": {
@@ -9081,7 +9085,7 @@
         "type": "object"
       },
       "FLSaisonRetentionResponse": {
-        "description": "One season's retention pass: how many of its writes failed, each met again by the next pass.",
+        "description": "A retention pass over the seasons: how many of its writes failed, each met again by the next pass.",
         "properties": {
           "failed": {
             "title": "Failed",
@@ -11140,14 +11144,6 @@
               }
             ]
           },
-          "recipient": {
-            "enum": [
-              "team",
-              "schiedsrichter"
-            ],
-            "title": "Recipient",
-            "type": "string"
-          },
           "stays": {
             "title": "Stays",
             "type": "boolean"
@@ -11155,7 +11151,6 @@
         },
         "required": [
           "kind",
-          "recipient",
           "appointment",
           "moved_to",
           "stays"
@@ -11174,21 +11169,12 @@
             "title": "Kind",
             "type": "string"
           },
-          "recipient": {
-            "enum": [
-              "team",
-              "schiedsrichter"
-            ],
-            "title": "Recipient",
-            "type": "string"
-          },
           "sonderereignis": {
             "$ref": "#/components/schemas/FLSpielNoticeEvent"
           }
         },
         "required": [
           "kind",
-          "recipient",
           "appointment",
           "sonderereignis"
         ],
@@ -11370,6 +11356,25 @@
           "name"
         ],
         "title": "FLSpielRecipientTeam",
+        "type": "object"
+      },
+      "FLSpielReinstatedData": {
+        "description": "A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.\n\nIt promises no later mail: whether the slot is asked about again is the mint's to judge (`request_is_due`).",
+        "properties": {
+          "appointment": {
+            "$ref": "#/components/schemas/FLSpielMailAppointment"
+          },
+          "kind": {
+            "const": "spiel_reinstated",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "appointment"
+        ],
+        "title": "FLSpielReinstatedData",
         "type": "object"
       },
       "FLSpielRequestData": {
@@ -14593,23 +14598,6 @@
         "title": "FLSwapGruppenPayload",
         "type": "object"
       },
-      "FLSweepSaisonsResponse": {
-        "description": "The seasons a system pass visits, for its caller to sweep one by one in the order given.",
-        "properties": {
-          "saison_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Saison Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "saison_ids"
-        ],
-        "title": "FLSweepSaisonsResponse",
-        "type": "object"
-      },
       "FLTabelle": {
         "additionalProperties": {
           "items": {
@@ -17491,21 +17479,10 @@
         ]
       }
     },
-    "/api/bewerbungen/saisons/{saison_id}/sweep": {
+    "/api/bewerbungen/sweep": {
       "post": {
-        "description": "Run one season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.\n\nA row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock\nwritten in one go whose write fails; what each clock erased is recorded in the action log.",
+        "description": "Run each season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.\n\nA row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock\nwritten in one go whose write fails; what each clock erased is recorded in the action log. Every season is walked,\nwhatever its status, each apart (`pass_each`).",
         "operationId": "bewerbungen_sweep_saison",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "saison_id",
-            "required": true,
-            "schema": {
-              "title": "Saison Id",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -17527,7 +17504,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Run one season's application clocks",
+        "summary": "Run every season's application clocks",
         "tags": [
           "bewerbungen"
         ],
@@ -18748,21 +18725,10 @@
         "x-safe": true
       }
     },
-    "/api/registrierungen/saisons/{saison_id}/sweep": {
+    "/api/registrierungen/sweep": {
       "post": {
-        "description": "Erase one season's due registrations, as of today in Europe/Berlin.\n\nA declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one\nstill undecided once the season is `past`. A clock whose erasure fails is counted once in `failed` and met again next\npass; what each clock erased is recorded in the action log.",
+        "description": "Erase each season's due registrations, as of today in Europe/Berlin.\n\nA declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one\nstill undecided once the season is `past`. A clock whose erasure fails is counted once in `failed` and met again next\npass; what each clock erased is recorded in the action log. Every season is walked, whatever its status, each apart\n(`pass_each`).",
         "operationId": "registrierungen_sweep_registrierungen",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "saison_id",
-            "required": true,
-            "schema": {
-              "title": "Saison Id",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -18784,7 +18750,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Run one season's registration retention clocks",
+        "summary": "Run every season's registration retention clocks",
         "tags": [
           "registrierungen"
         ],
@@ -19107,33 +19073,15 @@
       }
     },
     "/api/saisons/sweep": {
-      "get": {
-        "description": "Every season's id, or every one of `status` where one is given, oldest first, for the caller to sweep one at a time.",
-        "operationId": "saisons_get_sweep_saisons",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/FLSaisonStatus"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          }
-        ],
+      "post": {
+        "description": "Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.\n\nOnce a later season has ended, the season's fixture answers and match reports keep the league's record alone. A row\nthat cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock written in\none go whose write fails; what each clock cleared is recorded in the action log. Every season is walked, whatever its\nstatus, each apart (`pass_each`).",
+        "operationId": "saisons_sweep_saison_retention",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FLSweepSaisonsResponse"
+                  "$ref": "#/components/schemas/FLSaisonRetentionResponse"
                 }
               }
             },
@@ -19149,10 +19097,11 @@
             "SystemKey": []
           }
         ],
-        "summary": "List the seasons an hourly pass visits",
+        "summary": "Run every season's retention clocks over its season rows, fixture answers and match reports",
         "tags": [
           "saisons"
-        ]
+        ],
+        "x-pass": true
       }
     },
     "/api/saisons/{saison_id}": {
@@ -19611,49 +19560,6 @@
         "tags": [
           "saisons"
         ]
-      }
-    },
-    "/api/saisons/{saison_id}/sweep": {
-      "post": {
-        "description": "Clear one season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.\n\nOnce a later season has ended, the season's fixture answers and match reports keep the league's record alone. A row\nthat cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock written in\none go whose write fails; what each clock cleared is recorded in the action log.",
-        "operationId": "saisons_sweep_saison_retention",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "saison_id",
-            "required": true,
-            "schema": {
-              "title": "Saison Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLSaisonRetentionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "SystemKey": []
-          }
-        ],
-        "summary": "Run one season's retention clocks over its season rows, fixture answers and match reports",
-        "tags": [
-          "saisons"
-        ],
-        "x-pass": true
       }
     },
     "/api/saisons/{saison_id}/tabelle": {
@@ -20477,21 +20383,10 @@
         ]
       }
     },
-    "/api/spielbestaetigungen/saisons/{saison_id}/sweep": {
+    "/api/spielbestaetigungen/sweep": {
       "post": {
-        "description": "Close, mint and remind one season's fixture confirmations as of today, owing each mail with its row, and answer what it did, counted.\n\nEach step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's\ndeadline leaves stay due for the next pass. A season that is not `active` is passed by whole.",
+        "description": "Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.\n\nEach step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's\ndeadline leaves stay due for the next pass. The `active` seasons alone are walked, each apart (`pass_each`): a\nconfirmation serves no purpose once its season is over.",
         "operationId": "spielbestaetigungen_sweep_spielbestaetigungen",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "saison_id",
-            "required": true,
-            "schema": {
-              "title": "Saison Id",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -20513,7 +20408,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Run one season's fixture confirmation pass",
+        "summary": "Run every running season's fixture confirmation pass",
         "tags": [
           "spielbestaetigungen"
         ],
@@ -20817,7 +20712,7 @@
         ]
       },
       "patch": {
-        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises\nno `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches\nnothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the\nlater results the save would delete, which the save's `voided_ergebnisse` must name back.",
+        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises\nno `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches\nnothing. A save lifting a call-off owes each mailbox the call-off told, of a party still the fixture's, the notice\nthat the match takes place after all. A `dry_run` writes nothing and answers the same report, with the parties the\nsave would mail, through the confirmation pass or that notice, and the later results the save would delete, which\nthe save's `voided_ergebnisse` must name back.",
         "operationId": "spiele_patch_spiel",
         "parameters": [
           {

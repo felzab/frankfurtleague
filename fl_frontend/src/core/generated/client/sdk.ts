@@ -141,7 +141,6 @@ import type {
   FLSpieltagAdminResponse,
   FLSubjectResponse,
   FLSwapGruppenPayload,
-  FLSweepSaisonsResponse,
   FLTabelleResponse,
   FLTeamOverviewResponse,
   FLTeamPageResponse,
@@ -153,7 +152,6 @@ import type {
   GrantsPostGrantParams,
   GrantsPostHandoverParams,
   IdentityPostWithdrawalParams,
-  SaisonsGetSweepSaisonsParams,
   SchiedsrichterPatchSchiedsrichterParams,
   SchiedsrichterPostSchiedsrichterParams,
   SpieleGetSpieleSpielplanParams,
@@ -795,22 +793,20 @@ export const bewerbungenGetForm = async (
   });
 };
 
-export const getBewerbungenSweepSaisonUrl = (saisonId: string) => {
-  return `/api/bewerbungen/saisons/${encodeURIComponent(String(saisonId))}/sweep`;
+export const getBewerbungenSweepSaisonUrl = () => {
+  return `/api/bewerbungen/sweep`;
 };
 
 /**
- * Run one season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.
+ * Run each season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.
  *
  * A row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock
- * written in one go whose write fails; what each clock erased is recorded in the action log.
- * @summary Run one season's application clocks
+ * written in one go whose write fails; what each clock erased is recorded in the action log. Every season is walked,
+ * whatever its status, each apart (`pass_each`).
+ * @summary Run every season's application clocks
  */
-export const bewerbungenSweepSaison = async (
-  saisonId: string,
-  options?: Parameters<typeof systemKeyPassTransport>[1],
-): Promise<FLSaisonRetentionResponse> => {
-  return systemKeyPassTransport<FLSaisonRetentionResponse>(getBewerbungenSweepSaisonUrl(saisonId), {
+export const bewerbungenSweepSaison = async (options?: Parameters<typeof systemKeyPassTransport>[1]): Promise<FLSaisonRetentionResponse> => {
+  return systemKeyPassTransport<FLSaisonRetentionResponse>(getBewerbungenSweepSaisonUrl(), {
     ...options,
     method: "POST",
   });
@@ -1443,23 +1439,23 @@ export const registrierungenPostInvitationView = async (
   });
 };
 
-export const getRegistrierungenSweepRegistrierungenUrl = (saisonId: string) => {
-  return `/api/registrierungen/saisons/${encodeURIComponent(String(saisonId))}/sweep`;
+export const getRegistrierungenSweepRegistrierungenUrl = () => {
+  return `/api/registrierungen/sweep`;
 };
 
 /**
- * Erase one season's due registrations, as of today in Europe/Berlin.
+ * Erase each season's due registrations, as of today in Europe/Berlin.
  *
  * A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
  * still undecided once the season is `past`. A clock whose erasure fails is counted once in `failed` and met again next
- * pass; what each clock erased is recorded in the action log.
- * @summary Run one season's registration retention clocks
+ * pass; what each clock erased is recorded in the action log. Every season is walked, whatever its status, each apart
+ * (`pass_each`).
+ * @summary Run every season's registration retention clocks
  */
 export const registrierungenSweepRegistrierungen = async (
-  saisonId: string,
   options?: Parameters<typeof systemKeyPassTransport>[1],
 ): Promise<FLSaisonRetentionResponse> => {
-  return systemKeyPassTransport<FLSaisonRetentionResponse>(getRegistrierungenSweepRegistrierungenUrl(saisonId), {
+  return systemKeyPassTransport<FLSaisonRetentionResponse>(getRegistrierungenSweepRegistrierungenUrl(), {
     ...options,
     method: "POST",
   });
@@ -1632,23 +1628,25 @@ export const saisonsGetLanding = async (options?: Parameters<typeof baseKeyTrans
   });
 };
 
-export const getSaisonsGetSweepSaisonsUrl = (params?: SaisonsGetSweepSaisonsParams) => {
-  const stringifiedParams = serializeQuery(params);
-
-  return stringifiedParams.length > 0 ? `/api/saisons/sweep?${stringifiedParams}` : `/api/saisons/sweep`;
+export const getSaisonsSweepSaisonRetentionUrl = () => {
+  return `/api/saisons/sweep`;
 };
 
 /**
- * Every season's id, or every one of `status` where one is given, oldest first, for the caller to sweep one at a time.
- * @summary List the seasons an hourly pass visits
+ * Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
+ *
+ * Once a later season has ended, the season's fixture answers and match reports keep the league's record alone. A row
+ * that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock written in
+ * one go whose write fails; what each clock cleared is recorded in the action log. Every season is walked, whatever its
+ * status, each apart (`pass_each`).
+ * @summary Run every season's retention clocks over its season rows, fixture answers and match reports
  */
-export const saisonsGetSweepSaisons = async (
-  params?: SaisonsGetSweepSaisonsParams,
-  options?: Parameters<typeof systemKeyTransport>[1],
-): Promise<FLSweepSaisonsResponse> => {
-  return systemKeyTransport<FLSweepSaisonsResponse>(getSaisonsGetSweepSaisonsUrl(params), {
+export const saisonsSweepSaisonRetention = async (
+  options?: Parameters<typeof systemKeyPassTransport>[1],
+): Promise<FLSaisonRetentionResponse> => {
+  return systemKeyPassTransport<FLSaisonRetentionResponse>(getSaisonsSweepSaisonRetentionUrl(), {
     ...options,
-    method: "GET",
+    method: "POST",
   });
 };
 
@@ -1865,28 +1863,6 @@ export const getSaisonsPostSpielplanUrl = (saisonId: string) => {
  */
 export const saisonsPostSpielplan = async (saisonId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
   return adminKeyTransport<void>(getSaisonsPostSpielplanUrl(saisonId), {
-    ...options,
-    method: "POST",
-  });
-};
-
-export const getSaisonsSweepSaisonRetentionUrl = (saisonId: string) => {
-  return `/api/saisons/${encodeURIComponent(String(saisonId))}/sweep`;
-};
-
-/**
- * Clear one season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
- *
- * Once a later season has ended, the season's fixture answers and match reports keep the league's record alone. A row
- * that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock written in
- * one go whose write fails; what each clock cleared is recorded in the action log.
- * @summary Run one season's retention clocks over its season rows, fixture answers and match reports
- */
-export const saisonsSweepSaisonRetention = async (
-  saisonId: string,
-  options?: Parameters<typeof systemKeyPassTransport>[1],
-): Promise<FLSaisonRetentionResponse> => {
-  return systemKeyPassTransport<FLSaisonRetentionResponse>(getSaisonsSweepSaisonRetentionUrl(saisonId), {
     ...options,
     method: "POST",
   });
@@ -2300,22 +2276,22 @@ export const spielberichtePutSpielberichtBericht = async (
   });
 };
 
-export const getSpielbestaetigungenSweepSpielbestaetigungenUrl = (saisonId: string) => {
-  return `/api/spielbestaetigungen/saisons/${encodeURIComponent(String(saisonId))}/sweep`;
+export const getSpielbestaetigungenSweepSpielbestaetigungenUrl = () => {
+  return `/api/spielbestaetigungen/sweep`;
 };
 
 /**
- * Close, mint and remind one season's fixture confirmations as of today, owing each mail with its row, and answer what it did, counted.
+ * Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.
  *
  * Each step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's
- * deadline leaves stay due for the next pass. A season that is not `active` is passed by whole.
- * @summary Run one season's fixture confirmation pass
+ * deadline leaves stay due for the next pass. The `active` seasons alone are walked, each apart (`pass_each`): a
+ * confirmation serves no purpose once its season is over.
+ * @summary Run every running season's fixture confirmation pass
  */
 export const spielbestaetigungenSweepSpielbestaetigungen = async (
-  saisonId: string,
   options?: Parameters<typeof systemKeyPassTransport>[1],
 ): Promise<FLSpielbestaetigungSweepResponse> => {
-  return systemKeyPassTransport<FLSpielbestaetigungSweepResponse>(getSpielbestaetigungenSweepSpielbestaetigungenUrl(saisonId), {
+  return systemKeyPassTransport<FLSpielbestaetigungSweepResponse>(getSpielbestaetigungenSweepSpielbestaetigungenUrl(), {
     ...options,
     method: "POST",
   });
@@ -2490,8 +2466,10 @@ export const getSpielePatchSpielUrl = (spielId: string, params?: SpielePatchSpie
  *
  * A save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises
  * no `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches
- * nothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the
- * later results the save would delete, which the save's `voided_ergebnisse` must name back.
+ * nothing. A save lifting a call-off owes each mailbox the call-off told, of a party still the fixture's, the notice
+ * that the match takes place after all. A `dry_run` writes nothing and answers the same report, with the parties the
+ * save would mail, through the confirmation pass or that notice, and the later results the save would delete, which
+ * the save's `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpiel = async (

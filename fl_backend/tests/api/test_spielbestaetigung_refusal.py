@@ -490,9 +490,7 @@ def test_a_move_off_its_ground_tells_the_parties_of_no_ground():
 
     appointment = FLSpielMailAppointment(team1="Adler", team2="Biber", date=DATE, time="18:30:00")
 
-    notice = moved_notice_of(
-        party_kind="team", appointment=appointment, moved_to=spiel_mail_ansetzung_from_spiel(spiel(spielort=None)), stays=True
-    )
+    notice = moved_notice_of(appointment=appointment, moved_to=spiel_mail_ansetzung_from_spiel(spiel(spielort=None)), stays=True)
 
     assert notice.moved_to is not None and notice.moved_to.spielort is None
 

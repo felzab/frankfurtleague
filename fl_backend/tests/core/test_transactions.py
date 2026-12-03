@@ -17,7 +17,7 @@ from starlette.types import Message, Scope
 from app.core.codes import Code
 from app.core.logging import JSONFormatter, fl_logger
 from app.core.middlewares import RequestDeadline, request_deadline_var
-from app.core.transactions import ABORT_GRACE_S, save_each, transaction_session
+from app.core.transactions import ABORT_GRACE_S, Saved, pass_each, save_each, transaction_session
 from app.main import create_shell
 from tests.config import TEST_BASE_URL
 
@@ -169,6 +169,25 @@ class TestTheDeadlineEndsThePass:
             )
             for record in caplog.records
         ] == [("WARNING", "transactions.pass_cut", code, "1", unanswered)]
+
+
+class TestAWalkPassesARowFailingWholeOver:
+    async def test_every_row_after_it_runs_and_the_walk_then_fails_as_its_call_would(self, caplog: pytest.LogCaptureFixture):
+        """A season whose pass raises holds back no later season's clocks, and still fails the call, which the heartbeat reports."""
+
+        tried: list[int] = []
+
+        async def run(row: Mapping[str, Any]) -> Saved[int]:
+            tried.append(row["_id"])
+            if row["_id"] == 1:
+                raise _FailedInTheCallback(A_STORED_VALUE)
+            return Saved(answers=[row["_id"]])
+
+        with caplog.at_level(logging.ERROR, logger=fl_logger.name), pytest.raises(_FailedInTheCallback):
+            await pass_each(rows=ROWS, run=run, what="Season", clock="test")
+
+        assert tried == [0, 1, 2]
+        assert [(record.getMessage(), getattr(record, "row_id", None)) for record in caplog.records] == [("transactions.row_passed_over", "1")]
 
 
 class _TransactedSession(_Session):

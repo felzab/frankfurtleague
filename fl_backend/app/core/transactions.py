@@ -178,28 +178,77 @@ async def save_each[Row: Mapping[str, Any], T](
         # Any class, or the next pass stops at this row again and holds back every one behind it; not `BaseException`,
         # so a cancellation still ends the call.
         except Exception as failure:
-            # The only branch an unanswered commit reaches: `transact` retries one until the deadline and raises it as a
-            # timeout keeping the label.
-            if isinstance(failure, PyMongoError) and failure.timeout:
-                uncertain = failure.has_error_label(UNKNOWN_COMMIT_RESULT)
-                # Below a failed row's ERROR: no record is at fault, and every later row would fail the same way.
-                fl_logger.warning(
-                    "transactions.pass_cut",
-                    extra={
-                        "error_code": Code.UNKNOWN_OUTCOME if uncertain else Code.DATABASE_FAILED,
-                        "what": what,
-                        "row_id": str(row["_id"]),
-                        "clock": clock,
-                        "unanswered": uncertain,
-                    },
-                )
+            if _cut_by_the_deadline(failure, what=what, row_id=row["_id"], clock=clock):
                 saved.cut = True
                 return saved
-
-            log_passed(what=what, row_id=row["_id"], clock=clock, failure=failure)
             saved.failed += 1
 
     return saved
+
+
+async def pass_each[Row: Mapping[str, Any], T](
+    *,
+    rows: Iterable[Row],
+    # Saves what it writes through `save_each` or a transaction of its own: this walk opens none.
+    run: Callable[[Row], Awaitable[Saved[T]]],
+    what: str,
+    clock: str,
+) -> Saved[T]:
+    """Each row's own pass in turn, apart: one that raises is logged and passed over, and the rest are run.
+
+    The deadline ends the walk at the row it cuts, as it ends a step of `save_each`. Once the walk has ended, the first
+    failure is raised again, so the call fails as that row's own call would: what every row saved stands, and the line
+    logged for each row passed over names it.
+    """
+
+    walked: Saved[T] = Saved()
+    failures: list[Exception] = []
+    for row in rows:
+        # Any class, as `save_each` passes any over; not `BaseException`, so a cancellation still ends the call.
+        try:
+            saved = await run(row)
+        except Exception as failure:
+            if _cut_by_the_deadline(failure, what=what, row_id=row["_id"], clock=clock):
+                walked.cut = True
+                break
+            failures.append(failure)
+            continue
+
+        walked.answers += saved.answers
+        walked.failed += saved.failed
+        # The deadline cut it, and every later row would meet the same deadline.
+        if saved.cut:
+            walked.cut = True
+            break
+
+    if failures:
+        raise failures[0]
+
+    return walked
+
+
+def _cut_by_the_deadline(failure: Exception, *, what: str, row_id: Any, clock: str) -> bool:
+    """Whether `failure` is the deadline ending the pass, warned of once; any other is logged as `row_id` passed over."""
+
+    # The only branch an unanswered commit reaches: `transact` retries one until the deadline and raises it as a timeout
+    # keeping the label.
+    if isinstance(failure, PyMongoError) and failure.timeout:
+        uncertain = failure.has_error_label(UNKNOWN_COMMIT_RESULT)
+        # Below a failed row's ERROR: no record is at fault, and every later row would fail the same way.
+        fl_logger.warning(
+            "transactions.pass_cut",
+            extra={
+                "error_code": Code.UNKNOWN_OUTCOME if uncertain else Code.DATABASE_FAILED,
+                "what": what,
+                "row_id": str(row_id),
+                "clock": clock,
+                "unanswered": uncertain,
+            },
+        )
+        return True
+
+    log_passed(what=what, row_id=row_id, clock=clock, failure=failure)
+    return False
 
 
 def diagnosis_of(failure: Exception) -> tuple[str, str]:
