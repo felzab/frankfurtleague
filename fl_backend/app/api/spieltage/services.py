@@ -49,11 +49,9 @@ def build_admin_spielplan(
 
 
 def current_spieltag_id(spieltage: Sequence[FLSpielplanSpieltag], *, saison_status: FLSaisonStatus) -> CustomObjectId | None:
-    """The matchday the Spielplan opens on: the first holding a match still to be played, else the last.
+    """The matchday the Spielplan opens on: the first holding a match still to be played, else the last."""
 
-    A finished season has nothing left to play, whatever its fixtures still lack, so it opens on its last.
-    """
-
+    # A finished season has nothing left to play, whatever its fixtures still lack, so it opens on its last.
     if saison_status != "past":
         for spieltag in spieltage:
             if any(is_unplayed(ergebnis=spiel.ergebnis, sonderereignis=spiel.sonderereignis) for spiel in spieltag.spiele):
@@ -68,15 +66,13 @@ def find_spieltag_span_refusal(
     end: str,
     saison_start: str,
     saison_end: str,
+    # Every dated fixture of the matchday, since an undated one constrains nothing.
     spiel_dates: Sequence[str],
 ) -> tuple[FieldFault, ...]:
-    """Why this matchday's span must be refused: a fault on each date the season or its fixtures refuse, or none.
-
-    `spiel_dates` is every dated fixture of the matchday; an undated one constrains nothing. Each date is held to the
-    season first and to the fixtures only inside it, since a day outside the season is wrong whatever the fixtures hold.
-    """
+    """Why this matchday's span must be refused: a fault on each date the season or its fixtures refuse, or none."""
 
     first, last = min(spiel_dates, default=start), max(spiel_dates, default=end)
+    # The season first and the fixtures only inside it, since a day outside the season is wrong whatever the fixtures hold.
     on_the_start = (
         FieldFault(path=("start",), code=Code.SPIELTAG_OUTSIDE_SAISON, status=HTTPStatus.CONFLICT, bounds={"earliest": saison_start})
         if start < saison_start

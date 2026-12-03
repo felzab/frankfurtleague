@@ -6,10 +6,7 @@ from app.shared.schemas.literals import KONTAKT_SEATS
 
 
 def rows_seating(*identifiers: str) -> Mapping[str, Any]:
-    """The rows seating any of these people, season rows and applications alike.
-
-    Every reader of a person's seats selects through this one stage, since two that part let a sign-in and the account page disagree.
-    """
+    """The rows seating any of these people, season rows and applications alike: the one stage every reader of a person's seats takes."""
 
     # One clause per seat, each served by its own index: an `$or` with an unindexed clause scans the collection.
     # Folded here, the form every seat stores.
@@ -41,12 +38,10 @@ def departing_seats(row: Mapping[str, Any], identifiers: Iterable[str]) -> tuple
 
 
 def build_clearing_update(seats: Sequence[str], *, confirmations: bool) -> Mapping[str, Any]:
-    """Null the named seats and their confirmation bookkeeping where the caller found a block.
+    """Null the named seats and their confirmation bookkeeping where the caller found a block."""
 
-    Dotted keys, so the block itself survives: a season row's block requires all four fields, and on an application the
-    block is non-nullable outright.
-    """
-
+    # Dotted keys, so the block itself survives: a season row's block requires all four fields, and on an application the
+    # block is non-nullable outright.
     cleared: dict[str, Any] = {f"kontakte.{seat}": None for seat in seats}
 
     # The seat's confirmation bookkeeping goes with the person, on an application and on a season row
