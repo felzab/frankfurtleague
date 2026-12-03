@@ -105,19 +105,13 @@ def build_closable_filter() -> dict[str, Any]:
     return {"closed": None}
 
 
-# --- A party's answer and what its pages show of a row.
-
-
 # A row closed, or due to close, for one of these is about an Ansetzung the fixture has left, which the
 # page tells apart from a deadline that ran out.
 REASONS_INVALID: Final = frozenset({"ansetzung_changed", "schiedsrichter_switched"})
 
 
 def decision_of(*, spiel: Mapping[str, Any], austritte: Iterable[str], tag: Any) -> FLSpielbestaetigungClosedReason | None:
-    """Why a fixture takes no confirmation whatever its Ansetzung: decided, called off, or a club out by `tag`.
-
-    One rule for the answer's refusal and the pass's close, so no answer is taken on what the next pass shuts.
-    """
+    """Why a fixture takes no confirmation whatever its Ansetzung: decided, called off, or a club out by `tag`."""
 
     if has_taken_place(spiel):
         return "spiel_decided"
@@ -143,10 +137,8 @@ def joined_decision_of(spiel: Mapping[str, Any]) -> FLSpielbestaetigungClosedRea
 def exit_ends_the_booking(spiel: Mapping[str, Any]) -> bool:
     """Whether a club out by the fixture's day ends its referee's booking, for a fixture read through the name join.
 
-    The exit judged on its own, never through `joined_decision_of`, which answers a result or an event first: the
-    walkover a fixture against a departed club is reported with would hand back a booking the pass told the referee
-    is off. Only a record of the match played keeps it, a result or a count no no-show awarded, or an abandonment: an
-    exit dated back over a match already played, whose referee officiated and was told nothing, its kick-off gone by.
+    Never through `joined_decision_of`, whose walkover would hand back a booking the referee was told is off; only a
+    record of the match played keeps it, an exit dated back over a match its referee already officiated.
     """
 
     tag = spiel.get("date")
@@ -167,7 +159,7 @@ class AnsetzungState:
 def _reason_now(
     *, spielbestaetigung_raw: Mapping[str, Any], ansetzung_state: AnsetzungState, now: datetime
 ) -> FLSpielbestaetigungClosedReason | None:
-    """Why the pass's next close would shut this row, read off its own judge: a page never shows or refuses otherwise than it records."""
+    """Why the pass's next close would shut this row, read off the close's own judge."""
 
     return reason_to_close(row=spielbestaetigung_raw, spiel=ansetzung_state.spiel, austritte=austritte_of(ansetzung_state.junctions), now=now)
 
@@ -228,7 +220,7 @@ def _ended_at(*, spielbestaetigung_raw: Mapping[str, Any], spiel: Mapping[str, A
     """When the row stopped taking an answer, `now` at the latest: the first of its kick-off, an exit and a decision.
 
     Read off the facts rather than off the reason a close stored, so the order the pass and the administrator acted in
-    dates nothing differently. `austritte` maps clubs to exit days.
+    dates nothing differently.
     """
 
     ansetzung = spielbestaetigung_raw["ansetzung"]
@@ -258,8 +250,8 @@ def lapsed_on(
 ) -> str | None:
     """The day an unanswered row's answer lapsed, its `due_by_of`, or `None`; `reason` is `reason_of`'s.
 
-    A row lapsed where its answer was due before it ended (`_ended_at`), whichever of its kick-off, a decision and an
-    exit ended it: an exit or a decision before the due day leaves nothing lapsed, and one after it ends a lapse.
+    A row lapsed where its answer was due before it ended, whichever of its kick-off, a decision and an exit ended it: an
+    exit or a decision before the due day leaves nothing lapsed, and one after it ends a lapse.
     """
 
     if spielbestaetigung_raw.get("answer") is not None:
@@ -447,10 +439,8 @@ def find_vorschlag_unchanged_refusal(*, vorschlag: FLSpielbestaetigungAppointmen
 def as_judged_on_the_stored_proposal(refusal: APIError | FieldCheck) -> APIError | None:
     """`refusal` as the adoption and a club's proposal answer it, a gate keeping its first fault's code, path and bounds as its subject.
 
-    The catalogue words it by them, the path picking the sentence as the save's own page would, or a box where the screen
-    shows one by that path's name, as a club's day box is `date`; a screen shows one sentence, the first. A 409 where the
-    judge answered 422: the adoption carries no body, and what was refused is the stored proposal or the stored fixture,
-    which moved since the page offering the press was read.
+    Its path marks a box where the screen shows one by that name, as a club's day box is `date`; a 409 where the judge
+    answered 422, since what was refused is the stored proposal or fixture, which moved since the page was read.
     """
 
     if refusal is None:
@@ -475,8 +465,7 @@ def _on_the_stored_proposal(status: HTTPStatus) -> HTTPStatus:
 def proposal_payload(stored: FLSpiel, vorschlag: FLSpielbestaetigungAppointment) -> FLPatchSpielDataPayload:
     """The stored fixture as the administrator's wholesale save would carry it on the proposed date and hour, everything else kept.
 
-    So a proposal meets the very judges that save meets, references and event as they stand, and its adoption saves the
-    fixture with nothing but the slot moved: the save writes every field of it, the note included.
+    So a proposal meets the judges that save meets, and its adoption, which writes every field, moves nothing but the slot.
     """
 
     return FLPatchSpielDataPayload(
@@ -514,10 +503,7 @@ def side_of(spielbestaetigung_raw: Mapping[str, Any]) -> FLSpielSide:
 
 
 def view_ansetzung_of(spiel: Mapping[str, Any]) -> FLSpielbestaetigungViewAnsetzung:
-    """The fixture's Ansetzung as it stands, as a page or a mail states it.
-
-    Its names are the join's: the stored fixture holds none.
-    """
+    """The fixture's Ansetzung as it stands, as a page or a mail states it, its names the join's, since the stored fixture holds none."""
 
     # Absent rather than null where a projection met a fixture without a ground.
     spielort = spiel.get("spielort")
@@ -536,8 +522,8 @@ def view_ansetzung_of(spiel: Mapping[str, Any]) -> FLSpielbestaetigungViewAnsetz
 def junction_names_of(*, spielbestaetigung_raw: Mapping[str, Any], ansetzung_state: AnsetzungState) -> tuple[str, str]:
     """The clubs a notice about the slot a row asked about names: each club the row asked about by its season row.
 
-    `ansetzung_state.junctions` holds the season rows of the row's own clubs. A club taken off the fixture since is still
-    the one asked about; only a replaced club, whose season row passed to the incoming one, is named by the fixture's side.
+    A club taken off the fixture since is still the one asked about; only a replaced club, whose season row passed to the
+    incoming one, is named by the fixture's side.
     """
 
     snapshot = spielbestaetigung_raw["ansetzung"]
@@ -575,10 +561,8 @@ def compose_answer_update(
     }
 
 
-# --- The administrator's settle and discard. Each check judges the row read in-session and its write's filter
-# says the same again; a party's answer committing between the two conflicts with the write, whose retry refuses.
-
-
+# The administrator's checks judge the row read in-session and the write's filter says the same again, so a party's
+# answer committing between the two conflicts with the write, whose retry refuses.
 def not_actionable_refusal() -> APIError:
     return APIError(HTTPStatus.CONFLICT, Code.ANSETZUNG_NOT_ACTIONABLE)
 
@@ -586,7 +570,7 @@ def not_actionable_refusal() -> APIError:
 def find_enter_refusal(*, spielbestaetigung_raw: Mapping[str, Any], ansetzung_state: AnsetzungState, now: datetime) -> APIError | None:
     """The administrator answers only a row neither answered nor closed, nor due to be shut by the pass's next close.
 
-    A deadline gone by refuses nothing: the triage queue lists such a row for the administrator to settle.
+    A deadline gone by refuses nothing, since such a row is the administrator's to settle.
     """
 
     if (
@@ -606,7 +590,7 @@ def compose_enter_update(*, reason: str, today: str) -> dict[str, Any]:
 
 
 def build_discardable_filter() -> dict[str, Any]:
-    """An open team decline carrying a proposal: the one row a discard closes, and the triage's `vorschlag_open`.
+    """An open team decline carrying a proposal: the one row a discard closes.
 
     Any other row closed `discarded` would silence its party for the Ansetzung.
     """
@@ -634,10 +618,9 @@ def build_triage_rows_filter(*, saison_id: str, today: str) -> dict[str, Any]:
 
 
 def holds_an_open_proposal(*, spielbestaetigung_raw: Mapping[str, Any], ansetzung_state: AnsetzungState, now: datetime) -> bool:
-    """`build_discardable_filter` asked of the row read, on a row the pass's next close leaves open: what a discard and an adoption act on.
+    """Whether the row read is an open team decline carrying a proposal that the pass's next close leaves open.
 
-    The close's own judgement, so neither acts on a row a save has overtaken before the hourly pass shuts it: about an
-    Ansetzung the fixture left, or on a fixture decided, called off, kicked off or fielding a club gone by its day.
+    So neither a discard nor an adoption acts on a row a save has overtaken before the hourly pass shuts it.
     """
 
     party, answer = spielbestaetigung_raw.get("party") or {}, spielbestaetigung_raw.get("answer") or {}
@@ -656,9 +639,6 @@ def find_proposal_refusal(*, spielbestaetigung_raw: Mapping[str, Any], ansetzung
         return None
 
     return not_actionable_refusal()
-
-
-# --- A party's own answer, a referee's or a club's seat holder's, signed in rather than by a link.
 
 
 # The close a referee's own decline writes in its transaction: outside `REASONS_INVALID`, so the row reads as
@@ -693,9 +673,6 @@ def compose_schiedsrichter_answer_update(*, answer: FLSpielbestaetigungAnswerKin
     return {"$set": set_fields}
 
 
-# --- The pass: what its mint and its reminder write.
-
-
 def deadline_of(*, date: str, today: str) -> str:
     """The deadline a row minted today is given: a fixture already inside the notice period is due today."""
 
@@ -709,10 +686,9 @@ def last_request_day(*, today: str) -> str:
 
 
 def build_request_filter(*, saison_id: str, today: str, asked_ids: Sequence[Any]) -> dict[str, Any]:
-    """The season's fixtures the mint may ask about; `request_is_due` decides, this narrows the read.
+    """The season's fixtures the mint may ask about, a narrowing `request_is_due` decides within.
 
-    Inside the answer window, or still to come and among `asked_ids`, the fixtures a row holds its party's question for:
-    a party asked already is asked about a move at once, however far out it went.
+    A fixture among `asked_ids` is read however far out it moved, since a party asked already is asked about a move at once.
     """
 
     return {
@@ -728,7 +704,7 @@ def build_request_filter(*, saison_id: str, today: str, asked_ids: Sequence[Any]
 
 
 # A closing that settles the party's one answer about its Ansetzung rather than ending the question: a second answer
-# needs a new Ansetzung, which only a move makes. It ends where an agreement ends, a move among them (`reason_to_close`).
+# needs a new Ansetzung, which only a move makes. It ends where an agreement ends, a move among them.
 REASONS_ANSWERING_THE_ANSETZUNG: Final = frozenset({"discarded"})
 
 
@@ -771,9 +747,8 @@ def reason_to_close(
     # the fixture lost its date.
     tag = spiel.get("date") or ansetzung["date"]
     exits = [austritte[team_id] for team_id in team_ids if team_id in austritte]
-    # Ahead of the decision a no-show records: entered before the day, nobody is due at the ground, so its
-    # parties are told and shown a call-off. An exit by the day first: its own write told each opponent, which one
-    # act tells once, and the referee is told the booking is off.
+    # Ahead of the decision a no-show records, since before the day nobody is due at the ground; an exit by the day
+    # first, as its own write told each opponent and the referee is told the booking is off.
     if clock.german_day(now) < tag and spiel.get("sonderereignis") in SONDEREREIGNIS_CALLING_OFF_BEFORE_ITS_DAY:
         return "austritt" if any(day <= tag for day in exits) else "cancelled"
 
@@ -784,9 +759,8 @@ def reason_to_close(
     if ansetzung_values_of(compose_ansetzung(spiel)) != ansetzung_values_of(ansetzung):
         return "ansetzung_changed"
 
-    # Last, so a move to or from a slot gone by is still announced. From the kick-off nobody answers: the match has
-    # started, by the rule the report and the referee's list read, and a row kept open past it would ask about a past
-    # slot for good, heading the close's oldest-first page.
+    # Last, so a move to or from a slot gone by is still announced; from the kick-off nobody answers, and a row kept open
+    # past it would ask about a past slot for good, heading the close's oldest-first page.
     if _kicked_off(ansetzung, now=now):
         return "spiel_past"
 
@@ -804,10 +778,8 @@ CLOSE_FIELDS: Final = ["saison_id", "spiel_id", "party", "ansetzung", "asked_at"
 def request_is_due(*, spiel: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime, asked_before: bool) -> bool:
     """Whether the mint asks about this fixture today: after today, fully set, undecided, in the window unless `asked_before`.
 
-    A party asked about a slot the fixture left is asked about the new one at once, however far out: its open row is
-    what tells it of every later change. The floor is a date because
-    `has_taken_place` reads a record, so an unplayed fixture of the past reads as open; the day after today rather than
-    the kick-off because a request asks ahead of the day, its deadline (`deadline_of`) lying before it.
+    The floor is a date, since `has_taken_place` reads a record and an unplayed fixture of the past reads as open, and
+    the day after today, since a request asks ahead of the day, its deadline lying before it.
     """
 
     today = clock.german_day(now)
@@ -824,9 +796,8 @@ def request_is_due(*, spiel: Mapping[str, Any], austritte: Mapping[Any, str], no
         and spiel.get("sonderereignis") is None
     )
 
-    # Never a row the close would shut: a club gone by the fixture's day, or a lone goal count or
-    # shoot-out, would otherwise be minted, closed and minted again, a fresh request every pass. Asked as a side's row,
-    # which is a party of the fixture as it stands.
+    # Never a row the close would shut, which would be minted, closed and minted again every pass; asked as a side's
+    # row, a party of the fixture as it stands.
     minted = {"party": {"kind": "team", "team_id": team_id_of(spiel, "team1")}, "ansetzung": compose_ansetzung(spiel)}
     return asked and reason_to_close(row=minted, spiel=spiel, austritte=austritte, now=now) is None
 
@@ -907,9 +878,8 @@ def compose_asked_update(*, today: str) -> dict[str, Any]:
 def compose_closing_update(*, reason: FLSpielbestaetigungClosedReason, discarded: bool = False, matched: bool | None = None) -> dict[str, Any]:
     """`discarded` where the row closed is a held discard, whose meaning `was_discarded` reads on after its end.
 
-    `matched` is `answers_at_its_end`'s judgement, which the pass's close stores on every row it ends, so a later
-    correction of the fixture re-judges none of them. A discard, which leaves its row held, and a close whose row reads
-    as its reason whatever it answered store none.
+    `matched` is `answers_at_its_end`'s judgement, stored on every row the pass's close ends, so a later correction of
+    the fixture re-judges none of them.
     """
 
     closed: dict[str, Any] = {"reason": reason}
@@ -921,20 +891,17 @@ def compose_closing_update(*, reason: FLSpielbestaetigungClosedReason, discarded
     return {"$set": {"closed": closed}}
 
 
-# --- The notices a closing owes, owed through the Postausgang in the closing's own transaction.
-
-
 REASONS_OWING_A_NOTICE: Final = frozenset({"ansetzung_changed", "schiedsrichter_switched", "cancelled"})
 
-# A referee alone: the exit's own write tells each opponent (`austritt_notices_of`), and the departed club owes itself nothing.
+# A referee alone: the exit's own write tells each opponent, and the departed club owes itself nothing.
 REASONS_OWING_A_REFEREE: Final = frozenset({"austritt"})
 
 
 def _notice_to_come(*, row: Mapping[str, Any], reason: Any, spiel: Mapping[str, Any], now: datetime) -> bool:
     """Whether a notice is about a slot still to come, by the kick-off that closes the row.
 
-    A move's is about the slot left, now void, and the fixture's slot, which a fresh request asks: either keeps it. By
-    the day instead, a change entered between a kick-off and the next pass would be told or not by when that pass ran.
+    A move's is about the slot left and the fixture's new one, either keeping it; judged by the day instead, a change
+    entered between a kick-off and the next pass would be told or not by when that pass ran.
     """
 
     slots = [row["ansetzung"]]
@@ -951,10 +918,7 @@ def _to_come(slot: Mapping[str, Any], *, now: datetime) -> bool:
 
 
 def notice_owed(*, row: Mapping[str, Any], reason: FLSpielbestaetigungClosedReason, spiel: Mapping[str, Any], now: datetime) -> bool:
-    """Whether closing this row for `reason` owes its party a notice.
-
-    Only once its request was owed, and about a slot to come.
-    """
+    """Whether closing this row for `reason` owes its party a notice: only once its request was owed, and about a slot to come."""
 
     owing = reason in REASONS_OWING_A_NOTICE or (reason in REASONS_OWING_A_REFEREE and row["party"]["kind"] == "schiedsrichter")
 
@@ -972,10 +936,8 @@ def parties_told_of_the_change(
 ) -> list[Mapping[str, Any]]:
     """The party of each of a fixture's `rows` holding its question that the pass closes owing a notice once `stored` is `changed`.
 
-    The clubs' exits as they stand and as the act leaves them, the same mapping twice where the act records none.
-    Judged by the close's own rules (`reason_to_close`, `notice_owed`), so the page naming whom an act mails and the
-    pass mailing them cannot disagree; a row the close ends as the fixture stands is no mail of the change. Whether a
-    club is reached is its seats', which `parties_mailed` judges.
+    Judged by the close's own rules, so the page naming whom an act mails and the pass mailing them cannot disagree; a
+    row the close ends as the fixture stands is no mail of the change.
     """
 
     told: list[Mapping[str, Any]] = []
@@ -990,17 +952,16 @@ def parties_told_of_the_change(
 
 
 def parties_mailed(parties: Iterable[Mapping[str, Any]], *, kontakte: Mapping[Any, Any]) -> list[Mapping[str, Any]]:
-    """Those of `parties` a notice reaches, as `team_mails` sends it; `kontakte` maps each club to its seats as they stand.
+    """Those of `parties` a notice reaches: a referee always, every record holding an address, a club only through a confirmed seat.
 
-    A referee always, every record holding an address; a club only through a confirmed seat, so a page naming whom an
-    act mails names no club the pass mails nothing. Still a forecast: the pass reads the seats as they stand when it runs.
+    Still a forecast: the pass reads the seats as they stand when it runs.
     """
 
     return [party for party in parties if party["kind"] != "team" or confirmed_recipients(kontakte=kontakte.get(party["team_id"]))]
 
 
 def spiel_mail_appointment_of(*, spielbestaetigung_raw: Mapping[str, Any], names: tuple[str, str]) -> FLSpielMailAppointment:
-    """The slot a row was about, as a notice about it states it, the clubs named as `junction_names_of` names them."""
+    """The slot a row was about, as a notice about it states it."""
 
     ansetzung = spielbestaetigung_raw["ansetzung"]
 
@@ -1036,9 +997,6 @@ def cancelled_notice_of(*, appointment: FLSpielMailAppointment, sonderereignis: 
     return FLSpielNoticeData(kind="spiel_cancelled", appointment=appointment, sonderereignis=sonderereignis)
 
 
-# --- The notice a save lifting a call-off owes, in the save's own transaction: the call-off's rows are closed, so no
-# pass is left to tell it.
-
 # The states of a call-off's mail that told its recipient or still will: handed out, or owed. `held` is a hand-out the
 # deployment filed rather than sent, as a stack that mails nobody files every mail.
 CALL_OFF_TOLD_STATES: Final = ("open", "sent", "held")
@@ -1058,8 +1016,8 @@ def build_call_off_told_filter(row_ids: Sequence[Any]) -> dict[str, Any]:
 def lifts_a_call_off(*, stored: Mapping[str, Any], changed: Mapping[str, Any], now: datetime) -> bool:
     """Whether a save leaving the fixture `stored` as `changed` lifts a call-off: the event gone, and a whole slot to come.
 
-    A notice about a slot lacking its day, its hour or a side, or one already kicked off, would tell nobody when to
-    come, as a call-off's own notice is about a slot to come.
+    Its notice is the save's to owe, the call-off's rows being closed; a slot lacking its day, its hour or a side, or
+    already kicked off, would tell nobody when to come.
     """
 
     return (
@@ -1093,13 +1051,10 @@ def lift_notices_of(
     referee_addresses: Mapping[Any, str],
     spiel: Mapping[str, Any],
 ) -> list[LiftNotice]:
-    """One notice for each call-off mail in `told` whose party is still `spiel`'s, keyed as `team_mails` keys one.
+    """One notice for each call-off mail in `told` whose party is still `spiel`'s, keyed so a replayed save owes nothing twice.
 
-    `parties` maps each row the mails are about to its party. A party taken off the fixture since is told nothing, as the
-    pass tells such a party first that it was taken off: the match it was told is off stays off for it. A club's notice
-    goes to the mailbox the call-off told, about the same seat, so the hand-out drops it where that seat no longer holds
-    it. A referee's goes to their address as it stands, as every referee notice does; an erasure takes a referee's rows,
-    leaving no notice to follow. The key makes a replayed save owe nothing twice.
+    A club's goes to the mailbox the call-off told, about the same seat, so the hand-out drops it where that seat no
+    longer holds it; a referee's goes to their address as it stands.
     """
 
     fielded = {party_key(party) for party in parties_of(spiel)}
@@ -1134,8 +1089,8 @@ def reinstated_notice_of(spiel: Mapping[str, Any]) -> FLSpielReinstatedData:
 def moved_notice_of(*, appointment: FLSpielMailAppointment, moved_to: FLSpielMailAnsetzung | None, stays: bool) -> FLSpielMovedData:
     """The „Spiel verlegt“ notice a party is owed where no request about the fixture's new slot goes now.
 
-    It promises no later mail: a party still the fixture's is asked about a new slot at once where one can be asked
-    (`request_is_due`), and one told here is asked again only once a slot can be.
+    It promises no later mail: a party still the fixture's is asked about a new slot at once where one can be asked,
+    and one told here is asked again only once a slot can be.
     """
 
     return FLSpielMovedData(kind="spiel_moved", appointment=appointment, moved_to=moved_to, stays=stays)
@@ -1192,11 +1147,8 @@ def team_mails(*, spielbestaetigung_raw: Mapping[str, Any], kontakte: Any, data:
     ]
 
 
-# --- The notice an Austritt owes each opponent, at the exit's own write: a fixture not yet asked holds no row to close.
-
-
 def build_austritt_spiele_filter(*, saison_id: str, team_id: Any, exit_day: str) -> dict[str, Any]:
-    """The club's fixtures its exit reaches: from the day on, as `decision_of` counts it, or undated; `austritt_notices_of` decides."""
+    """The club's fixtures its exit reaches, from its day on or undated, a narrowing `austritt_notices_of` decides within."""
 
     return {
         "saison_id": saison_id,
@@ -1212,10 +1164,8 @@ def austritt_notices_of(
 ) -> dict[Any, list[OwedMail]]:
     """Each opponent's notice, one mail per mailbox of its confirmed seats, keyed by that row; `junctions` maps clubs to their season rows.
 
-    One notice however many fixtures, listing every one still open at `now`: to come, neither decided, nor called off,
-    nor closed to the opponent by an exit of its own. Keyed by the two clubs and the seat, never the day, so nobody is told twice: an
-    exit stands once recorded. Each mail is about the departed club's row: on the opponent's seat it would stand in
-    for the seat's link mail, whose delivery the team editor reads.
+    Owed at the exit's write, a fixture not yet asked holding no row to close; keyed by the two clubs and the seat so
+    nobody is told twice, and about the departed club's row, since on the opponent's seat it would read as its link mail.
     """
 
     open_spiele: dict[Any, list[FLSpielMailEntry]] = {}
@@ -1281,10 +1231,8 @@ def austritt_recipients_of(
 ) -> list[tuple[str | None, Mapping[str, Any]]]:
     """Each party an exit of the club would mail, beside the day an exit reaches it from: as late as that day, it is mailed.
 
-    `spiele` are the club's fixtures from the season's start, `junctions` maps clubs to their season rows and `rows` are
-    the fixtures' referee rows holding their question. An opponent is mailed at the exit's write for a fixture still open
-    between them (`austritt_notices_of`), through a confirmed seat; undated, a fixture is reached from any day, as the
-    exit's own read takes it. A referee is told by the pass's close, judged by its rules for an exit on that day.
+    An opponent is mailed at the exit's write through a confirmed seat, an undated fixture reached from any day; a referee
+    is told by the pass's close, judged by its rules for an exit on that day.
     """
 
     austritte = austritte_of(junctions.values())
@@ -1314,16 +1262,10 @@ def austritt_recipients_of(
     return reached
 
 
-# --- The season's end: what it strips off the season's rows.
-
-
 def build_season_reasons_filter(saison_id: str) -> dict[str, Any]:
     """This season's rows holding a reason, whoever gave it and whatever the party: the season's end takes every one, the answer's way kept."""
 
     return {"saison_id": saison_id, "answer.reason": {"$ne": None}}
-
-
-# --- A seat holder's erasure or Widerspruch: the reasons typed from the seats they hold, matched by team, season and seat.
 
 
 class HeldSeats(NamedTuple):
@@ -1347,9 +1289,6 @@ def build_seat_reasons_filter(held: Sequence[HeldSeats]) -> dict[str, Any]:
         "answer.reason": {"$ne": None},
         "$or": [{"saison_id": seats.saison_id, "party.team_id": seats.team_id, "answer.by.seat": {"$in": list(seats.seats)}} for seats in held],
     }
-
-
-# --- The referee's erasure: which rows name the person.
 
 
 def build_referee_rows_filter(schiedsrichter_ids: Sequence[Any]) -> Mapping[str, Any]:
