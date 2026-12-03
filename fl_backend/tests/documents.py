@@ -683,7 +683,7 @@ def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fie
     )
 
 
-# --- A person's OWN records, as the sign-in gate and the account page read them. The address, the stamps
+# --- A person's own records, as the sign-in gate and the account page read them. The address, the stamps
 # and every label a case asserts are passed at the call.
 
 

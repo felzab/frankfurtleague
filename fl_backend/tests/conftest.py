@@ -115,7 +115,7 @@ RejectsAssertion = Callable[[type[BaseModel], dict[str, Any], str], ValidationEr
 
 @pytest.fixture
 def assert_rejects() -> RejectsAssertion:
-    """Names the field that refused: a payload rejected for an UNRELATED field would otherwise read as the constraint holding."""
+    """Names the field that refused: a payload rejected for an unrelated field would otherwise read as the constraint holding."""
 
     def _assert(model: type[BaseModel], payload: dict[str, Any], field: str) -> ValidationError:
         with pytest.raises(ValidationError) as excinfo:
@@ -426,14 +426,14 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
         refuse_server_fixtures(item.nodeid, getattr(item, "fixturenames", ()))
 
 
-# `optionalhook`, because xdist SPECS this hook. Where an environment is behind `uv.lock` the plugin
+# `optionalhook`, because xdist specs this hook. Where an environment is behind `uv.lock` the plugin
 # is absent, and pluggy answers an unknown hook with `PluginValidationError` -- an INTERNALERROR at
 # exit 3 on every run, the default tier included.
 @pytest.hookimpl(optionalhook=True)
 def pytest_configure_node(node: Any) -> None:
     """xdist's controller hook, unreached without `-n`.
 
-    A worker is a session of its own and would start a server of its own. The controller also KEEPS
+    A worker is a session of its own and would start a server of its own. The controller also keeps
     it: a server stops with its starter's teardown, and the reaper reclaims only after a kill.
     """
 

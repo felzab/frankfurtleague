@@ -89,7 +89,7 @@ class InterleavedCollection:
 
     async def run_the_rival(self) -> None:
         self.passes += 1
-        # ONE-SHOT: a retry of the write's transaction has to meet what the rival left rather than run
+        # One-shot: a retry of the write's transaction has to meet what the rival left rather than run
         # it again, and a second rival would answer on its own account and mask what the case proves.
         if self._rival is not None:
             rival, self._rival = self._rival, None

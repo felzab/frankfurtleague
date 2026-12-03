@@ -117,7 +117,7 @@ class TestFailureBodies:
 
 
 def refused(body: object) -> dict[str, Any]:
-    """The 422 a payload earns at `/nested`, asserted to BE one, so no case reads fields off a success."""
+    """The 422 a payload earns at `/nested`, asserted to be one, so no case reads fields off a success."""
 
     response = TestClient(VALIDATION_APP, raise_server_exceptions=False).post("/nested", json=body)
 
@@ -199,7 +199,7 @@ class TestAServerFaultsLineWithholdsTheValue:
     """The 5xx line names the field and the rule, with the value gone.
 
     A person's erasure reaches no log sink, so a value written there outlives them. Asserted on the
-    LOG, never the wire: the body carries no value, so a wire test passes whatever the handler writes.
+    log, never the wire: the body carries no value, so a wire test passes whatever the handler writes.
     """
 
     async def test_a_refused_stored_document_names_its_field_and_never_its_value(self, caplog):
