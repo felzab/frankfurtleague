@@ -1224,8 +1224,8 @@ export const SERVER_COPY = catalogue({
       closed: "Das Bewerbungsfenster ist gerade geschlossen",
       over: "Die Saison ist vorbei",
       none: "Keine Bewerbung für diese Saison",
-      /** The outcome replacing the form, a replayed press alike. */
-      submitted: "Jede Kontaktperson bestätigt per E-Mail",
+      /** The outcome replacing the form, a replayed press alike, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
+      submitted: "Jede Kontaktperson bestätigt per E-⁠Mail",
     },
   },
 
