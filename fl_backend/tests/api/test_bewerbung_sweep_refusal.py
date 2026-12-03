@@ -7,9 +7,9 @@ import pytest
 from app.api.bewerbungen.services import (
     ansprechperson_mailbox,
     deletion_day,
-    group_seats_by_mailbox,
     lapsed_seats,
     owed_deletion_notices,
+    people_with_address,
     reminder_seats,
     seat_reminder_is_due,
     unreachable_seats,
@@ -191,21 +191,18 @@ class TestASeatsLastMail:
 
 
 class TestOneMessagePerMailbox:
-    """Grouped as the first mail groups: one stored address, one message.
-
-    The keying is `fl_backend/app/api/bewerbungen/services.py :: people_with_address`.
-    """
+    """Grouped as the first mail groups: one stored address, one message."""
 
     def test_one_person_holding_two_seats_gets_one_message_with_both(self):
         block = kontakte(trainer=kontaktperson_document("Ida"), ansprechperson=kontaktperson_document("Ida"), trainer_is_also="ansprechperson")
 
-        assert group_seats_by_mailbox(kontakte=block, seats=KONTAKT_SEATS) == [
-            ("ida@example.com", ["trainer", "ansprechperson"]),
+        assert people_with_address(kontakte=block) == [
+            ("ida@example.com", ["ansprechperson", "trainer"]),
             ("stellan@example.com", ["stellvertretung"]),
         ]
 
     def test_a_seat_without_an_address_is_left_out(self):
-        assert group_seats_by_mailbox(kontakte=kontakte(trainer=None), seats=KONTAKT_SEATS) == [
+        assert people_with_address(kontakte=kontakte(trainer=None)) == [
             ("ansgar@example.com", ["ansprechperson"]),
             ("stellan@example.com", ["stellvertretung"]),
         ]

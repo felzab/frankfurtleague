@@ -1030,22 +1030,6 @@ def reminder_seats(*, bewerbung_raw: Mapping[str, Any], today: str, unreachable:
     ]
 
 
-def group_seats_by_mailbox(*, kontakte: Mapping[str, Any] | None, seats: Sequence[FLKontaktSeat]) -> list[tuple[str, list[FLKontaktSeat]]]:
-    """The seats as the mails go out: one message per stored address, in first-seen order."""
-
-    grouped: dict[str, tuple[str, list[FLKontaktSeat]]] = {}
-
-    for seat in seats:
-        person = person_of(kontakte, seat)
-        email = "" if person is None else str(person.get("email") or "").strip()
-        if not email:
-            continue
-        address, held = grouped.setdefault(email, (email, []))
-        held.append(seat)
-
-    return list(grouped.values())
-
-
 def compose_reminder_update(*, seats: Sequence[str], today: str) -> Mapping[str, Any]:
     """The reminder's stamp per seat. `sent_at` and the seat's deadline stay: a reminder is not a re-send, and its link joins the first."""
 
@@ -1241,10 +1225,14 @@ def people_with_address(
     person `trainer_is_also` names twice. The Trainer last, so the seat a delivery is read by is the one it mirrors.
     """
 
-    return [
-        (email, sorted(held, key=lambda seat: seat == "trainer"))
-        for email, held in group_seats_by_mailbox(kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat in seats])
-    ]
+    grouped: dict[str, list[FLKontaktSeat]] = {}
+    for seat in KONTAKT_SEATS:
+        person = person_of(kontakte, seat)
+        email = "" if person is None else str(person.get("email") or "").strip()
+        if seat in seats and email:
+            grouped.setdefault(email, []).append(seat)
+
+    return [(email, sorted(held, key=lambda seat: seat == "trainer")) for email, held in grouped.items()]
 
 
 def owed_link(
