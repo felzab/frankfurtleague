@@ -4,7 +4,8 @@ API · a fixture's report written, read and judged against the shipped indexes
 The report writes its own document alone: never the fixture, whose result the administrator saves.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -155,13 +156,11 @@ async def seed(database: AsyncDatabase) -> None:
     )
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-async def on_the_league(url: str, body: Body) -> Any:
+@asynccontextmanager
+async def on_the_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await seed(database)
-        return await body(database, client)
+        yield database, client
 
 
 def tor(side: str, spieler_id: ObjectId | None, minute: str = "23") -> dict[str, Any]:
@@ -229,19 +228,17 @@ class TestTheReportNeverWritesTheSpiel:
         The anchor's counter aside, which the report advances on its fixture and no reader sees.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             before = await database[Collection.SPIELE].find({}, {ANCHOR_FIELD: 0}).sort("_id").to_list()
             await put(database, client, bericht([tor("team1", LINA), tor("team1", None), tor("team2", MIA)]))
             after = await database[Collection.SPIELE].find({}, {ANCHOR_FIELD: 0}).sort("_id").to_list()
 
-            return before == after
-
-        assert await on_the_league(mongo_replica_set_url, body)
+        assert before == after
 
 
 class TestTheFirstWriteCreatesAndEveryWriteRaisesTheVersion:
     async def test_a_correction_replaces_the_block_and_each_write_answers_the_version_it_left(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             first = await put(database, client, bericht())
             read = await form_read(database, client)
             corrected = await put(
@@ -249,10 +246,8 @@ class TestTheFirstWriteCreatesAndEveryWriteRaisesTheVersion:
                 client,
                 bericht([tor("team1", LINA), tor("team2", MIA)], version=0, remarks="Starker Regen ab der Pause."),
             )
-
-            return first, read, corrected, await stored(database), await acts_of(database)
-
-        first, read, corrected, documents_now, acts = await on_the_league(mongo_replica_set_url, body)
+            documents_now = await stored(database)
+            acts = await acts_of(database)
 
         # Each write answers the version it left, which the form's next save sends.
         assert (first.version, read.version, corrected.version) == (0, 0, 1)
@@ -269,14 +264,14 @@ class TestASaveSayingWhatTheReportSays:
     async def test_it_writes_nothing_and_logs_nothing(self, mongo_replica_set_url: str):
         """A second press of the form: a raised version refuses the page's next correction, and the Protokoll would hold a save of nothing."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
             before = await stored(database)
             answered = await put(database, client, bericht(version=0))
+            after = await stored(database)
+            acts = await acts_of(database)
 
-            return answered.version, before == await stored(database), len(await acts_of(database))
-
-        assert await on_the_league(mongo_replica_set_url, body) == (0, True, 1)
+        assert (answered.version, before == after, len(acts)) == (0, True, 1)
 
 
 class TestAFormOpenedBeforeAnotherWrite:
@@ -285,15 +280,12 @@ class TestAFormOpenedBeforeAnotherWrite:
     async def test_a_form_opened_before_the_referee_s_own_correction_is_refused(self, mongo_replica_set_url: str):
         """Two windows of one referee: the second saves a correction, and the first, opened on the first write, saves after it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
             await put(database, client, bericht([tor("team1", LINA), tor("team1", None)], version=0))
             stale = await outcome_of(put(database, client, bericht(version=0, remarks="Starker Regen.")))
             fresh = await outcome_of(put(database, client, bericht([tor("team1", LINA), tor("team1", None)], version=1, remarks="Regen.")))
-
-            return stale, fresh, (await stored(database))[0]
-
-        stale, fresh, document = await on_the_league(mongo_replica_set_url, body)
+            document = (await stored(database))[0]
 
         assert stale == Code.VERSION_STALE
         # A form reloaded on the correction writes as any other.
@@ -307,10 +299,11 @@ class TestAFormOpenedBeforeAnotherWrite:
     async def test_a_form_that_showed_a_report_is_refused_once_the_report_is_gone(self, mongo_replica_set_url: str):
         """A number matches only the document it was read off: a draw's removal took it, and a save recreating it would be no correction."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            return await outcome_of(put(database, client, bericht(version=0))), await stored(database)
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+            outcome = await outcome_of(put(database, client, bericht(version=0)))
+            documents_now = await stored(database)
 
-        assert await on_the_league(mongo_replica_set_url, body) == (Code.VERSION_STALE, [])
+        assert (outcome, documents_now) == (Code.VERSION_STALE, [])
 
 
 async def call_off(database: AsyncDatabase) -> None:
@@ -327,10 +320,9 @@ async def end_the_season(database: AsyncDatabase) -> None:
 
 class TestEachRefusalWritesNothing:
     async def test_a_write_from_an_address_holding_no_referee_record_is_refused(self, mongo_replica_set_url: str):
-        async def run(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            return await outcome_of(put(database, client, bericht(), email=NOBODY)), await stored(database)
-
-        outcome, documents_now = await on_the_league(mongo_replica_set_url, run)
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+            outcome = await outcome_of(put(database, client, bericht(), email=NOBODY))
+            documents_now = await stored(database)
 
         assert outcome == Code.ROLE_NOT_HELD
         assert documents_now == []
@@ -346,17 +338,18 @@ class TestAReportAndAFixtureSaveCrossing:
     async def test_a_call_off_inside_the_write_refuses_it(self, mongo_replica_set_url: str):
         """Unanchored, the report would stand for a match that never took place."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             berichte = InterleavedCollection(database[Collection.SPIELBERICHTE], lambda: call_off(database), before="insert_one")
 
-            return await outcome_of(put(database, client, bericht(), spielberichte_collection=berichte)), await stored(database)
+            outcome = await outcome_of(put(database, client, bericht(), spielberichte_collection=berichte))
+            documents_now = await stored(database)
 
-        assert await on_the_league(mongo_replica_set_url, body) == (Code.BERICHT_CANCELLED, [])
+        assert (outcome, documents_now) == (Code.BERICHT_CANCELLED, [])
 
     async def test_a_report_written_inside_a_fixture_save_leaves_it_committing_on_the_version_its_form_read(self, mongo_replica_set_url: str):
         """The fixture's save meets the report's anchor and runs again, and the anchor moved no `version` for it to be refused on."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             loaded = await the_row(database, Collection.SPIELE, {"_id": SPIEL}, "the seed holds no fixture")
 
             async def the_referee_reports() -> None:
@@ -367,15 +360,14 @@ class TestAReportAndAFixtureSaveCrossing:
             payload = FLPatchSpielDataPayload.model_validate(spiel_patch_body(loaded, note=MOVED_NOTE))
             outcome = await outcome_of(call_patch(database, client, SPIEL, payload, confirming=[], now=NOW, spiele=spiele))
             saved = await the_row(database, Collection.SPIELE, {"_id": SPIEL}, "the seed holds no fixture")
-
-            return (
-                outcome,
-                (saved["note"], saved["version"] - loaded.get("version", 0)),
-                [document["version"] for document in await stored(database)],
-            )
+            documents_now = await stored(database)
 
         # The fixture's save raised its version once; the report stands as the referee wrote it.
-        assert await on_the_league(mongo_replica_set_url, body) == (COMMITTED, (MOVED_NOTE, 1), [0])
+        assert (
+            outcome,
+            (saved["note"], saved["version"] - loaded.get("version", 0)),
+            [document["version"] for document in documents_now],
+        ) == (COMMITTED, (MOVED_NOTE, 1), [0])
 
 
 class TestASeasonEndingUnderAFirstWrite:
@@ -385,12 +377,13 @@ class TestASeasonEndingUnderAFirstWrite:
         Unanchored, the write would commit into the ended season. A draw's removal and the activation take the same anchor.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             berichte = InterleavedCollection(database[Collection.SPIELBERICHTE], lambda: end_the_season(database), before="insert_one")
 
-            return await outcome_of(put(database, client, bericht(), spielberichte_collection=berichte)), await stored(database)
+            outcome = await outcome_of(put(database, client, bericht(), spielberichte_collection=berichte))
+            documents_now = await stored(database)
 
-        assert await on_the_league(mongo_replica_set_url, body) == (Code.SAISON_PAST, [])
+        assert (outcome, documents_now) == (Code.SAISON_PAST, [])
 
 
 class TestAPupilErasedMidWriteConflictsWithTheAnchor:
@@ -401,26 +394,23 @@ class TestAPupilErasedMidWriteConflictsWithTheAnchor:
             await database[Collection.SAISON_SPIELER].delete_one({"spieler_id": LINA})
             await database[Collection.SPIELER].delete_one({"_id": LINA})
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             # After every read and before every anchor: at the report's insert, the erasure would wait on the anchor this
             # write already holds on her record.
             berichte = InterleavedCollection(database[Collection.SPIELBERICHTE], lambda: erase_lina(database), before="find_one")
 
-            return await outcome_of(put(database, client, bericht(), spielberichte_collection=berichte)), await stored(database)
+            outcome = await outcome_of(put(database, client, bericht(), spielberichte_collection=berichte))
+            documents_now = await stored(database)
 
         # The anchor's conflict retried the transaction, whose judgement met the squad without her.
-        assert await on_the_league(mongo_replica_set_url, body) == (Code.SPIELER_NOT_IN_KADER, [])
+        assert (outcome, documents_now) == (Code.SPIELER_NOT_IN_KADER, [])
 
 
 class TestTheReads:
     async def test_the_booked_referee_alone_reads_the_form(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            def read(email: str) -> Any:
-                return form_read(database, client, email=email)
-
-            return await read(REFEREE_EMAIL), await outcome_of(read(OTHER_REFEREE_EMAIL))
-
-        form, other = await on_the_league(mongo_replica_set_url, body)
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+            form = await form_read(database, client)
+            other = await outcome_of(form_read(database, client, email=OTHER_REFEREE_EMAIL))
 
         assert other == Code.BERICHT_NOT_OFFICIATED
         assert (form.bericht, form.spiel.team1.name, form.spiel.saison_phase) == (None, "Adler", "achtelfinale")
@@ -437,14 +427,12 @@ class TestTheReads:
         Corrected once, so the version the next save is judged on is the stored one and no create's 0.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
             await put(database, client, bericht([tor("team1", None)], version=0))
             await database[Collection.SAISON_TEAMS].insert_one(documents.saison_team_document(SAISON_ID, REFIELDED, "Dachs", "DAX"))
             await database[Collection.SPIELE].update_one({"_id": SPIEL}, {"$set": {"team2": side(REFIELDED), "sonderereignis": "abgebrochen"}})
-            return await form_read(database, client)
-
-        form = await on_the_league(mongo_replica_set_url, body)
+            form = await form_read(database, client)
 
         assert (form.spiel.date, form.spiel.time, form.spiel.sonderereignis) == (DATE, "18:00:00", "abgebrochen")
         assert form.spiel.team2 is not None and (form.spiel.team2.team_id, form.spiel.team2.name) == (REFIELDED, "Dachs")
@@ -457,13 +445,11 @@ class TestTheReads:
         One fixture taking none, the read's wiring; which fixtures take one is `takes_a_bericht`'s, held in the shapes.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
             played = await form_read(database, client)
             await move_to_tomorrow(database)
-            return played, await form_read(database, client)
-
-        played, form = await on_the_league(mongo_replica_set_url, body)
+            form = await form_read(database, client)
 
         assert (played.reportable, form.reportable) == (True, False)
         assert (form.kader.team1, form.kader.team2) == ([], [])
@@ -473,14 +459,12 @@ class TestTheReads:
     async def test_a_pupil_off_both_kaders_is_named_off_their_record_and_an_erased_one_by_nobody(self, mongo_replica_set_url: str):
         """The two arms past the squad rows on the referee's form: no bare id shown, an erased pupil's entry still holding it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
             await database[Collection.SAISON_SPIELER].update_one({"spieler_id": LINA}, {"$set": {"team_id": ObjectId()}})
             await database[Collection.SAISON_SPIELER].delete_one({"spieler_id": MIA})
             await database[Collection.SPIELER].delete_one({"_id": MIA})
-            return await form_read(database, client)
-
-        answer = await on_the_league(mongo_replica_set_url, body)
+            answer = await form_read(database, client)
 
         assert sorted((spieler.spieler_id, spieler.first_name, spieler.last_name) for spieler in answer.named) == [
             (LINA, "Lina", "Krause"),
@@ -490,13 +474,11 @@ class TestTheReads:
     async def test_after_the_season_the_referee_reads_the_report_alone(self, mongo_replica_set_url: str):
         """Played and standing, so only the season's end decides: the persons the report names, no squad to pick from."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
             before = await form_read(database, client)
             await end_the_season(database)
-            return before, await form_read(database, client)
-
-        before, after = await on_the_league(mongo_replica_set_url, body)
+            after = await form_read(database, client)
 
         assert (before.completed, after.completed) == (False, True)
         assert (after.kader.team1, after.kader.team2) == ([], [])
@@ -580,12 +562,10 @@ class TestTheAdministratorReadsTheStateAReportIsIn:
             ),
         ]
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, _):
             await database[Collection.SPIELE].insert_many([fixture for fixture, _ in held_rows])
             await database[Collection.SPIELBERICHTE].insert_many([report for _, report in held_rows])
-            return await report_states(database)
-
-        states = await on_the_league(mongo_replica_set_url, body)
+            states = await report_states(database)
 
         assert dict(states) == {
             CALLED_OFF: "cancelled",
@@ -603,7 +583,7 @@ class TestTheAdministratorReadsTheStateAReportIsIn:
         the match, and records no change of it.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
             [document] = await stored(database)
             await save_the_result(database, 1, 0)
@@ -612,10 +592,11 @@ class TestTheAdministratorReadsTheStateAReportIsIn:
             await database[Collection.SPIELE].update_one({"_id": VIERTELFINALE}, {"$set": {"spieltag_id": ObjectId()}})
             before, logged = await spiel_version(database), len(await acts_of(database))
             await correct_the_feeder(database, client, 1, 0, adopts_bericht=document["version"])
+            adopted = await season_states(database)
+            raised = await spiel_version(database) - before
+            acts = (await acts_of(database))[logged:]
 
-            return typed, await season_states(database), await spiel_version(database) - before, (await acts_of(database))[logged:]
-
-        assert await on_the_league(mongo_replica_set_url, body) == (["proposed"], ["adopted"], 0, [])
+        assert (typed, adopted, raised, acts) == (["proposed"], ["adopted"], 0, [])
 
     @pytest.mark.parametrize(
         ("spiel_moved", "bericht_moved"),
@@ -626,7 +607,7 @@ class TestTheAdministratorReadsTheStateAReportIsIn:
     ):
         """Its fields unchanged, the save writes the stamp alone: answered as saved, it would have done nothing."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
             [document] = await stored(database)
             await save_the_result(database, 1, 0)
@@ -642,10 +623,9 @@ class TestTheAdministratorReadsTheStateAReportIsIn:
                 spiel_patch_body(read, team1={**side(TEAM1), "tore": 1}, team2={**side(TEAM2), "tore": 0})
             )
             refused = await outcome_of(call_patch(database, client, SPIEL, payload, adopts_bericht=document["version"], confirming=[], now=NOW))
+            states = await season_states(database)
 
-            return refused, await season_states(database)
-
-        assert await on_the_league(mongo_replica_set_url, body) == (Code.VERSION_STALE, ["proposed"])
+        assert (refused, states) == (Code.VERSION_STALE, ["proposed"])
 
 
 VORJAHRESSPIEL = ObjectId("6890a1b2c3d4e5f607e50013")
@@ -674,7 +654,7 @@ class TestEachReportReadKeepsToTheSpieleSeason:
     async def test_another_season_s_report_and_seat_holders_reach_none_of_this_season_s_reads(self, mongo_replica_set_url: str):
         """The season's report states, its count of submitted reports, and the names the remarks are judged against."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await seed_the_season_before(database)
             # Last season's trainer of Adler, nobody this fixture's people hold.
             written = await outcome_of(put(database, client, bericht(remarks="Frau Vogt sah von der Tribüne zu.")))
@@ -683,19 +663,16 @@ class TestEachReportReadKeepsToTheSpieleSeason:
                 spielberichte_collection=database[Collection.SPIELBERICHTE], saison_id=SAISON_ID, session=None
             )
 
-            return written, [spiel_id for spiel_id, _ in states], counted
-
-        written, listed, counted = await on_the_league(mongo_replica_set_url, body)
-
         assert written == COMMITTED, "a name of another season's seat holder was refused in the remarks"
-        assert (listed, counted) == ([SPIEL], 1), "the season before's report was read as this season's"
+        assert ([spiel_id for spiel_id, _ in states], counted) == ([SPIEL], 1), "the season before's report was read as this season's"
 
 
 class TestTheOverviewFindsEveryReportAwaitingTheAdministrator:
     async def test_a_report_on_a_spiel_played_today_or_holding_another_result_is_on_its_card(self, mongo_replica_set_url: str):
         """Neither fixture is on the list by its own fields: dated, timed, booked, played today, then holding a result."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+
             async def triage() -> tuple[set[ObjectId], list[tuple[ObjectId, str]]]:
                 overview = await get_saison_overview(saison_id=SAISON_ID, **wired(get_saison_overview, database), germany_now=NOW, today=TODAY)
                 reports = [row for card in overview.cards for row in card.rows if isinstance(row, FLOverviewSpielberichtRow)]
@@ -711,10 +688,6 @@ class TestTheOverviewFindsEveryReportAwaitingTheAdministrator:
             typed = await triage()
             await database[Collection.SPIELBERICHTE].update_one({"spiel_id": SPIEL}, {"$set": {"bericht.adopted": True}})
             adopted = await triage()
-
-            return unreported, proposed, differing, typed, adopted
-
-        unreported, proposed, differing, typed, adopted = await on_the_league(mongo_replica_set_url, body)
 
         assert SPIEL not in unreported[0]
         assert SPIEL in proposed[0]
@@ -766,17 +739,16 @@ class TestAReportOutlivingItsSpieleTeam:
     async def test_it_reads_sides_changed_until_the_referee_sends_it_again(self, mongo_replica_set_url: str):
         """Sent again unchanged, the write re-stamps the clubs: a save the clubs moved under is not one that writes nothing."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
+
             async def states() -> Any:
                 return [state for spiel_id, state in await report_states(database) if spiel_id == VIERTELFINALE]
 
             await a_reported_quarter_final(database, client, None)
             moved = await states()
             await put(database, client, bericht([tor("team1", None)], cards=[], version=0), spiel_id=VIERTELFINALE)
-
-            return moved, await states(), await quarter_final_report(database)
-
-        moved, sent_again, document = await on_the_league(mongo_replica_set_url, body)
+            sent_again = await states()
+            document = await quarter_final_report(database)
 
         assert moved == ["sides_changed"], "a report about the club that left read as one about Biber"
         assert (document["version"], document["bericht"]["sides"]) == (1, {"team1": TEAM2, "team2": None})
@@ -786,13 +758,12 @@ class TestAReportOutlivingItsSpieleTeam:
     async def test_a_scorer_of_the_team_that_left_is_judged_against_the_kader_playing_now(self, mongo_replica_set_url: str):
         """Lina scored for Adler: sent again unchanged, she would stand on the report as Biber's scorer."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             await a_reported_quarter_final(database, client, LINA)
             again = await outcome_of(put(database, client, bericht([tor("team1", LINA)], cards=[], version=0), spiel_id=VIERTELFINALE))
+            document = await quarter_final_report(database)
 
-            return again, (await quarter_final_report(database))["version"]
-
-        assert await on_the_league(mongo_replica_set_url, body) == (Code.SPIELER_NOT_IN_KADER, 0)
+        assert (again, document["version"]) == (Code.SPIELER_NOT_IN_KADER, 0)
 
 
 async def season_states(database: AsyncDatabase) -> list[str]:
@@ -815,32 +786,30 @@ class TestTheAdoptionIsOneStoredAnswer:
     """`bericht.adopted`, which the document's `version` cannot stand in for: the stamp itself raises that count, and so does every job."""
 
     async def test_an_adopting_save_reads_adopted_though_its_stamp_raised_the_version(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             read = await a_report_adopted(database, client)
             [document] = await stored(database)
+            states = await season_states(database)
 
-            return document["version"] - read, await season_states(database)
-
-        assert await on_the_league(mongo_replica_set_url, body) == (1, ["adopted"])
+        assert (document["version"] - read, states) == (1, ["adopted"])
 
     async def test_the_referee_s_later_save_reads_not_adopted_and_one_read_before_the_adoption_is_stale(self, mongo_replica_set_url: str):
         """The correction would withdraw an approval its form never saw given, so it is refused once and saves on a reload."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             read = await a_report_adopted(database, client)
             correction = [tor("team1", LINA, "24")]
             before = await outcome_of(put(database, client, bericht(correction, version=read)))
             after = await outcome_of(put(database, client, bericht(correction, version=read + 1)))
-
-            return before, after, await season_states(database)
+            states = await season_states(database)
 
         # Its goal moved a minute, so the result still matches: the corrected report awaits adoption anew.
-        assert await on_the_league(mongo_replica_set_url, body) == (Code.VERSION_STALE, COMMITTED, ["proposed"])
+        assert (before, after, states) == (Code.VERSION_STALE, COMMITTED, ["proposed"])
 
     async def test_an_erased_pupil_s_emptied_entries_keep_it_adopted(self, mongo_replica_set_url: str):
         """The erasure writes the document, and a report un-adopted by it would take its goals off the public page for good."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_the_league(mongo_replica_set_url) as (database, client):
             read = await a_report_adopted(database, client)
             async with client.start_session() as session:
                 await session.with_transaction(
@@ -849,7 +818,6 @@ class TestTheAdoptionIsOneStoredAnswer:
                     )
                 )
             [document] = await stored(database)
+            states = await season_states(database)
 
-            return document["version"] - read, document["bericht"]["scorers"][0]["spieler_id"], await season_states(database)
-
-        assert await on_the_league(mongo_replica_set_url, body) == (2, None, ["adopted"])
+        assert (document["version"] - read, document["bericht"]["scorers"][0]["spieler_id"], states) == (2, None, ["adopted"])

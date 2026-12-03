@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -79,14 +80,12 @@ def a_row(spiel: Mapping[str, Any], team_id: ObjectId, **fields: Any) -> dict[st
     return spielbestaetigung_document(spiel, party={"kind": "team", "team_id": team_id}, **fields)
 
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
-
 def venue_document(name: str = "Sportplatz Ost") -> dict[str, Any]:
     return spielort_document(VERDICT_SPIELORT_ID, name)
 
 
-async def on_a_spiel(url: str, spiel: dict[str, Any], rows: list[dict[str, Any]], body: Body) -> Any:
+@asynccontextmanager
+async def on_a_spiel(url: str, spiel: dict[str, Any], rows: list[dict[str, Any]]) -> AsyncGenerator[AsyncDatabase]:
     """The fixture beside the rows every read joins its names from: its clubs' season rows and its ground."""
 
     async with a_clean_database(url, VERDICT_DATABASE, constraints=True) as (_, database):
@@ -98,7 +97,7 @@ async def on_a_spiel(url: str, spiel: dict[str, Any], rows: list[dict[str, Any]]
         if rows:
             await database[Collection.SPIELBESTAETIGUNGEN].insert_many(rows)
 
-        return await body(database)
+        yield database
 
 
 async def joined(database: AsyncDatabase) -> dict[str, Any]:
@@ -119,7 +118,7 @@ class TestTheJoinedDisqualification:
         And names it as the club is called now, where a past season keeps the name it was played under.
         """
 
-        async def body(database: AsyncDatabase) -> dict[str, Any]:
+        async with on_a_spiel(mongo_replica_set_url, {**a_spiel(), "saison_id": PRIOR_SAISON}, []) as database:
             # The away club leaves this season, and was called otherwise the season before.
             await database[Collection.SAISON_TEAMS].update_one(
                 {"saison_id": SAISON, "team_id": VERDICT_AWAY}, {"$set": {"austritt": dict(AUSTRITT)}}
@@ -131,9 +130,7 @@ class TestTheJoinedDisqualification:
                 ]
             )
 
-            return await joined(database)
-
-        team2 = (await on_a_spiel(mongo_replica_set_url, {**a_spiel(), "saison_id": PRIOR_SAISON}, [], body))["team2"]
+            team2 = (await joined(database))["team2"]
 
         assert (team2["name"], team2["austritt"]) == ("Beta 2025", None)
 
@@ -146,7 +143,8 @@ class TestWhatTheMergeMustNotBreak:
         """
 
         spiel = {**a_spiel(), "saison_phase": "viertelfinale", "team1": None}
-        team2 = (await on_a_spiel(mongo_replica_set_url, spiel, [], joined))["team2"]
+        async with on_a_spiel(mongo_replica_set_url, spiel, []) as database:
+            team2 = (await joined(database))["team2"]
 
         assert (team2["team_id"], team2["name"], team2["tore"]) == (VERDICT_AWAY, "Beta", None)
 
@@ -157,13 +155,11 @@ class TestASpielNamesItsVenueAsItIsCalledNow:
 
         spiel = {**a_spiel(), "date": "2025-09-20", "spielort": {"spielort_id": VERDICT_SPIELORT_ID, "mietpreis": 80}}
 
-        async def body(database: AsyncDatabase) -> Mapping[str, Any]:
+        async with on_a_spiel(mongo_replica_set_url, spiel, []) as database:
             await database[Collection.SPIELORTE].update_one(
                 {"_id": VERDICT_SPIELORT_ID}, {"$set": {"name": "Sporthalle Ost", "maps_query": "Sporthalle Ost, Frankfurt"}}
             )
-            return (await joined(database))["spielort"]
-
-        spielort = await on_a_spiel(mongo_replica_set_url, spiel, [], body)
+            spielort = (await joined(database))["spielort"]
 
         assert spielort == {
             "spielort_id": VERDICT_SPIELORT_ID,
@@ -178,7 +174,10 @@ class TestTheVerdictReadsTheAnsetzungAsItStandsNow:
         spiel = a_spiel()
         rows = [a_row(spiel, VERDICT_HOME, answer=agreed()), a_row(spiel, VERDICT_AWAY)]
 
-        assert await on_a_spiel(mongo_replica_set_url, spiel, rows, verdict) is False
+        async with on_a_spiel(mongo_replica_set_url, spiel, rows) as database:
+            confirmed = await verdict(database)
+
+        assert confirmed is False
 
     async def test_an_answer_whose_row_closed_stops_counting(self, mongo_replica_set_url: str):
         """A call-off closes the agreement and a reinstated fixture is asked afresh; read as open, it would go on confirming it."""
@@ -189,7 +188,10 @@ class TestTheVerdictReadsTheAnsetzungAsItStandsNow:
             a_row(spiel, VERDICT_AWAY, answer=agreed(), closed={"reason": "cancelled"}),
         ]
 
-        assert await on_a_spiel(mongo_replica_set_url, spiel, rows, verdict) is False
+        async with on_a_spiel(mongo_replica_set_url, spiel, rows) as database:
+            confirmed = await verdict(database)
+
+        assert confirmed is False
 
     @pytest.mark.parametrize("move", list(MOVES.values()), ids=list(MOVES))
     async def test_a_moved_spiel_reads_as_provisional_in_the_very_next_read(self, mongo_replica_set_url: str, move: Mapping[str, Any]):
@@ -201,13 +203,10 @@ class TestTheVerdictReadsTheAnsetzungAsItStandsNow:
         spiel = a_spiel()
         rows = [a_row(spiel, VERDICT_HOME, answer=agreed()), a_row(spiel, VERDICT_AWAY, answer=agreed())]
 
-        async def body(database: AsyncDatabase) -> tuple[bool | None, dict[str, Any]]:
+        async with on_a_spiel(mongo_replica_set_url, spiel, rows) as database:
             before = await verdict(database)
             await database[Collection.SPIELE].update_one({"_id": VERDICT_SPIEL_ID}, {"$set": move})
-
-            return before, await joined(database)
-
-        before, after = await on_a_spiel(mongo_replica_set_url, spiel, rows, body)
+            after = await joined(database)
 
         assert (before, after[ANSETZUNG_CONFIRMED]) == (True, False)
         # The rows the verdict was read from are scratch: kept, every read would carry each fixture's rows and their party ids.
@@ -219,7 +218,10 @@ class TestTheVerdictReadsTheAnsetzungAsItStandsNow:
         spiel = a_spiel()
         rows = [a_row(spiel, VERDICT_HOME, answer=agreed()), a_row(spiel, VERDICT_HOME, answer=agreed())]
 
-        assert await on_a_spiel(mongo_replica_set_url, spiel, rows, verdict) is False
+        async with on_a_spiel(mongo_replica_set_url, spiel, rows) as database:
+            confirmed = await verdict(database)
+
+        assert confirmed is False
 
 
 # --- The REFEREE BLOCK: whether the booked referee agreed, then whether their name is published.
@@ -251,20 +253,19 @@ def a_referee_row(spiel: Mapping[str, Any], party: Mapping[str, Any] = REFEREE, 
     return spielbestaetigung_document(spiel, party=party, **fields)
 
 
+@asynccontextmanager
 async def on_a_refereed_spiel(
-    url: str, rows: list[dict[str, Any]], body: Body, *, einwilligung: Mapping[str, Any] | None = None, spiel: dict[str, Any] | None = None
-) -> Any:
+    url: str, rows: list[dict[str, Any]], *, einwilligung: Mapping[str, Any] | None = None, spiel: dict[str, Any] | None = None
+) -> AsyncGenerator[AsyncDatabase]:
     """The booked referee's own record beside the fixture, consenting to publication unless `einwilligung` says otherwise."""
 
-    async def seeded(database: AsyncDatabase) -> Any:
+    async with on_a_spiel(url, spiel or a_refereed_spiel(), rows) as database:
         await database[Collection.SCHIEDSRICHTER].insert_one(
             schiedsrichter_document(
                 REFEREE_ID, email="ada@example.com", name=REFEREE_NAME, default_payment=20, einwilligung=einwilligung or published()
             )
         )
-        return await body(database)
-
-    return await on_a_spiel(url, spiel or a_refereed_spiel(), rows, seeded)
+        yield database
 
 
 async def einsatz(database: AsyncDatabase) -> bool | None:
@@ -285,13 +286,17 @@ class TestTheRefereeIsServedOnceAgreed:
 
         spiel = {**a_refereed_spiel(), "date": "2026-12-12"}
 
-        assert withheld(await on_a_refereed_spiel(mongo_replica_set_url, [], joined, spiel=spiel))
+        async with on_a_refereed_spiel(mongo_replica_set_url, [], spiel=spiel) as database:
+            document = await joined(database)
+
+        assert withheld(document)
 
     async def test_a_referee_asked_and_silent_is_withheld_whole_from_the_base_tier_alone(self, mongo_replica_set_url: str):
         """The admin editor shows the assignment from the moment it is made, the validator being the base model's own."""
 
         spiel = a_refereed_spiel()
-        document = await on_a_refereed_spiel(mongo_replica_set_url, [a_referee_row(spiel)], joined, spiel=spiel)
+        async with on_a_refereed_spiel(mongo_replica_set_url, [a_referee_row(spiel)], spiel=spiel) as database:
+            document = await joined(database)
 
         assert document["schiedsrichter"][EINSATZ_CONFIRMED] is False
         assert FLSpielJoined.model_validate(document).schiedsrichter is None
@@ -304,13 +309,12 @@ class TestTheRefereeIsServedOnceAgreed:
         spiel = a_refereed_spiel()
         rows = [a_referee_row(spiel, answer=agreed())]
 
-        async def body(database: AsyncDatabase) -> tuple[bool | None, bool | None]:
+        async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
             before = await einsatz(database)
             await database[Collection.SPIELE].update_one({"_id": VERDICT_SPIEL_ID}, {"$set": {"time": "19:30:00"}})
+            after = await einsatz(database)
 
-            return before, await einsatz(database)
-
-        assert await on_a_refereed_spiel(mongo_replica_set_url, rows, body, spiel=spiel) == (True, False)
+        assert (before, after) == (True, False)
 
     async def test_a_replaced_referees_open_row_is_not_the_booked_ones(self, mongo_replica_set_url: str):
         """Their agreement, read as the booked referee's, would publish one who was never asked."""
@@ -318,7 +322,10 @@ class TestTheRefereeIsServedOnceAgreed:
         spiel = a_refereed_spiel()
         rows = [a_referee_row(spiel, party=REPLACED_REFEREE, answer={**agreed(), "by": {"kind": "schiedsrichter"}})]
 
-        assert await on_a_refereed_spiel(mongo_replica_set_url, rows, einsatz, spiel=spiel) is False
+        async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
+            confirmed = await einsatz(database)
+
+        assert confirmed is False
 
     async def test_their_own_decline_as_their_latest_answer_withholds_them(self, mongo_replica_set_url: str):
         """Re-booked after declining, they hold no open row until the next pass asks: read as never asked, they would show."""
@@ -329,7 +336,10 @@ class TestTheRefereeIsServedOnceAgreed:
             a_referee_row(spiel, _id=LATER_ROW, answer=DECLINED, closed=CLOSED_BY_THE_DECLINE),
         ]
 
-        assert await on_a_refereed_spiel(mongo_replica_set_url, rows, einsatz, spiel=spiel) is False
+        async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
+            confirmed = await einsatz(database)
+
+        assert confirmed is False
 
     async def test_their_latest_answer_about_a_slot_the_spiel_left_withholds_them(self, mongo_replica_set_url: str):
         """The pass closed the agreement for the move: read without its state, it publishes a referee who never agreed to this slot."""
@@ -342,7 +352,10 @@ class TestTheRefereeIsServedOnceAgreed:
         # The move the closing names, so the agreement is about a slot the fixture left.
         moved = {**spiel, "time": "19:30:00"}
 
-        assert await on_a_refereed_spiel(mongo_replica_set_url, rows, einsatz, spiel=moved) is False
+        async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=moved) as database:
+            confirmed = await einsatz(database)
+
+        assert confirmed is False
 
     async def test_their_agreement_closed_once_its_day_went_by_still_publishes_them(self, mongo_replica_set_url: str):
         """The pass closes an agreement once its fixture's day has passed, and the fixture still stands as agreed.
@@ -357,7 +370,10 @@ class TestTheRefereeIsServedOnceAgreed:
             a_referee_row(spiel, _id=EARLIER_ROW, answer=DECLINED, closed=CLOSED_BY_THE_DECLINE),
         ]
 
-        assert await on_a_refereed_spiel(mongo_replica_set_url, rows, einsatz, spiel=spiel) is True
+        async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
+            confirmed = await einsatz(database)
+
+        assert confirmed is True
 
     async def test_a_request_open_after_the_spiel_moved_back_withholds_them_whatever_they_agreed_before(self, mongo_replica_set_url: str):
         """Moved away and back, the slot is asked afresh: their agreement to it, closed for the move, matches again and decides nothing."""
@@ -368,7 +384,10 @@ class TestTheRefereeIsServedOnceAgreed:
             a_referee_row(spiel, _id=LATER_ROW),
         ]
 
-        assert await on_a_refereed_spiel(mongo_replica_set_url, rows, einsatz, spiel=spiel) is False
+        async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
+            confirmed = await einsatz(database)
+
+        assert confirmed is False
 
 
 class TestTheRefereesNameFollowsTheirConsent:
@@ -378,7 +397,10 @@ class TestTheRefereesNameFollowsTheirConsent:
         spiel = a_refereed_spiel()
         rows = [a_referee_row(spiel, answer=agreed())]
 
-        served = FLSpielJoined.model_validate(await on_a_refereed_spiel(mongo_replica_set_url, rows, joined, spiel=spiel)).schiedsrichter
+        async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
+            document = await joined(database)
+
+        served = FLSpielJoined.model_validate(document).schiedsrichter
 
         assert served is not None and (served.name, served.name_is_public) == ("Ada K.", True)
 
@@ -387,7 +409,8 @@ class TestTheRefereesNameFollowsTheirConsent:
         rows = [a_referee_row(spiel, answer=agreed())]
         internal = {**published(), "scope": "internal"}
 
-        document = await on_a_refereed_spiel(mongo_replica_set_url, rows, joined, einwilligung=internal, spiel=spiel)
+        async with on_a_refereed_spiel(mongo_replica_set_url, rows, einwilligung=internal, spiel=spiel) as database:
+            document = await joined(database)
 
         served = FLSpielJoined.model_validate(document).schiedsrichter
         assert served is not None and (served.name, served.name_is_public) == (None, False)

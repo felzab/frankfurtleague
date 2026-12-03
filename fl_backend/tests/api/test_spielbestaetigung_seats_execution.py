@@ -4,7 +4,8 @@ API · a contact's erasure and their Widerspruch take every reason typed from th
 Matched by team, season and role, against the shipped indexes: an answer records the seat and never its holder.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -84,7 +85,8 @@ SPIELE = [spiel(spiel_id, spiel_nr=position) for position, spiel_id in enumerate
 Write = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
 
-async def on_a_league(url: str, body: Write) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The season, two clubs, and this team's row holding `STORED` and its own links."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
@@ -115,7 +117,7 @@ async def on_a_league(url: str, body: Write) -> Any:
         )
         await database[Collection.SPIELE].insert_many([dict(spiel) for spiel in SPIELE])
 
-        await body(database, client)
+        yield database, client
 
 
 async def erase_the_trainer(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
@@ -194,18 +196,14 @@ class TestALeavingContactsReasonsGo:
     async def test_theirs_go_from_the_rows_and_nobody_elses_do(self, mongo_replica_set_url: str, write: Write):
         """A reason typed from the seat an erased person held would survive them: an answer records the seat and never its holder."""
 
-        found: dict[str, Any] = {}
-
-        async def after_the_answers(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             collection = database[Collection.SPIELBESTAETIGUNGEN]
             await collection.insert_many([dict(row) for row in REASONS.values()])
 
             await write(database, client)
 
-            found["rows"] = sorted(
+            rows = sorted(
                 [left_behind(NAMED[row["spiel_id"]], row["answer"]) async for row in collection.find({"spiel_id": {"$in": list(NAMED)}})]
             )
 
-        await on_a_league(mongo_replica_set_url, after_the_answers)
-
-        assert found["rows"] == sorted(expected(name) for name in REASONS)
+        assert rows == sorted(expected(name) for name in REASONS)
