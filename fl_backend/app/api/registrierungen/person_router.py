@@ -41,7 +41,6 @@ from app.api.registrierungen.services import (
     find_unconfirmed_refusal,
     nummern_in_kader,
     person_deviates,
-    registrierung_is_confirmed,
 )
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spieler.crud import pull_kader_room, refuse_a_full_kader
@@ -76,6 +75,7 @@ from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
+from app.shared.einwilligung import is_confirmed
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload
 
@@ -113,7 +113,7 @@ async def get_open_registrierungen(
     served = await pull_open_registrierungen(
         registrierungen_collection=registrierungen_collection, saison_id=saison_id, team_id=team_id, session=session
     )
-    confirmed = [row for row in served if registrierung_is_confirmed(einwilligung=row.get("einwilligung"))]
+    confirmed = [row for row in served if is_confirmed(row.get("einwilligung"))]
 
     persons = await persons_at(
         spieler_collection=spieler_collection,
@@ -152,7 +152,7 @@ async def get_open_registrierungen(
     }
 
     def as_served(row: Mapping[str, Any]) -> FLOpenRegistrierung:
-        admissible = registrierung_is_confirmed(einwilligung=row.get("einwilligung"))
+        admissible = is_confirmed(row.get("einwilligung"))
         person = by_address.get(str(row["email"])) if admissible else None
         nominee = admits_a_nominee(
             kader_raw=None if person is None else kader_by_person.get(person["_id"]),
@@ -433,7 +433,7 @@ async def decline(
             session=session,
         )
 
-        if registrierung_is_confirmed(einwilligung=registrierung_raw.get("einwilligung")):
+        if is_confirmed(registrierung_raw.get("einwilligung")):
             await enqueue_mails(
                 outbox_collection=outbox_collection,
                 session=session,

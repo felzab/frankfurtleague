@@ -48,7 +48,6 @@ from app.api.registrierungen.services import (
     compose_confirmation,
     confirmation_mail,
     link_is_over,
-    registrierung_is_confirmed,
 )
 from app.api.schiedsrichter.services import build_self_referee_filter
 from app.api.spieler.crud import another_pupil_holds
@@ -60,6 +59,7 @@ from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_man
 from app.core.exceptions import APIError, link_expired
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
+from app.shared.einwilligung import is_confirmed
 from app.shared.folding import sign_in_identifier
 from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWay, FLAdminTier
@@ -207,7 +207,7 @@ async def a_confirmed_person_stands_at(
         or held.schiedsrichter
         or held.seats
         or held.bewerbung_seats
-        or any(registrierung_is_confirmed(einwilligung=row.get("einwilligung")) for row in held.registrierungen)
+        or any(is_confirmed(row.get("einwilligung")) for row in held.registrierungen)
     ):
         return True
 
@@ -724,7 +724,7 @@ async def _move_the_registrierung_in_session(
     """
 
     update: dict[str, Any] = {"$set": {"email": new_address}}
-    if registrierung_is_confirmed(einwilligung=row.get("einwilligung")):
+    if is_confirmed(row.get("einwilligung")):
         await _patch_the_registrierung(registrierungen_collection, row, update, session=session)
         return
 

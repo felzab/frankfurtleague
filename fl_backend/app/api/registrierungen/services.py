@@ -174,16 +174,6 @@ def build_open_link_filter(*, saison_id: str, address: str) -> Mapping[str, Any]
     }
 
 
-def registrierung_is_confirmed(*, einwilligung: Any) -> bool:
-    """Whether the pupil answered their own link, which is what makes a row admissible.
-
-    Off the consent record's own stamp, never the `confirmation` block beside it: that one says a
-    message went out rather than that anybody answered.
-    """
-
-    return is_confirmed(einwilligung)
-
-
 # No token hash leaves a team's read of its registration. An exclusion: an inclusion list would restate every field
 # a registration holds.
 WITHOUT_TOKEN_HASHES: Mapping[str, int] = {"confirmation.token_hashes": 0}
@@ -241,7 +231,7 @@ def state_of(*, registrierung_raw: Mapping[str, Any], departed: bool, today: str
     A pupil who answered on the last valid day is shown that they did.
     """
 
-    if registrierung_is_confirmed(einwilligung=registrierung_raw.get("einwilligung")):
+    if is_confirmed(registrierung_raw.get("einwilligung")):
         return "confirmed"
 
     over = link_is_over(confirmation=registrierung_raw["confirmation"], status=registrierung_raw.get("status"), departed=departed, today=today)
@@ -252,7 +242,7 @@ def state_of(*, registrierung_raw: Mapping[str, Any], departed: bool, today: str
 def find_already_confirmed_refusal(*, einwilligung: Any) -> APIError | None:
     """Why this registration takes no second answer, or `None`. The single use: the stamp is what spends a link, never a nulled hash."""
 
-    if not registrierung_is_confirmed(einwilligung=einwilligung):
+    if not is_confirmed(einwilligung):
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.CONFIRMATION_EXISTS)
@@ -379,7 +369,7 @@ def find_unconfirmed_refusal(*, einwilligung: Any) -> APIError | None:
     Asked at the write as well as marked on the read: the list and the press are two requests.
     """
 
-    if registrierung_is_confirmed(einwilligung=einwilligung):
+    if is_confirmed(einwilligung):
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.REGISTRIERUNG_UNCONFIRMED)
