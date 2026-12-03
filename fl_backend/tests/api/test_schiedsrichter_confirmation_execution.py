@@ -258,7 +258,7 @@ class TestTheCreateIsTheInvitation:
         assert row[CONFIRMATION_FIELD]["deadline"] == confirmation_deadline_from(today=TODAY)
         # The clock the TTL index reads: absent, the unanswered entry outlives the fourteen days the notice promises.
         # The German midnight closing the deadline's day, fourteen days on: 2026-04-16 at 00:00 in summer time.
-        assert row[ERASE_AT_FIELD].replace(tzinfo=UTC) == datetime(2026, 4, 15, 22, tzinfo=UTC)
+        assert row[ERASE_AT_FIELD] == datetime(2026, 4, 15, 22, tzinfo=UTC)
         # Stored null, as a registration's: absent, the read and record models requiring the keys refuse the row.
         assert (row[EINWILLIGUNG_FIELD], row["birth_date"]) == (None, None)
 
@@ -475,7 +475,7 @@ class TestTheReactivation:
         # The answer names the mailbox the link went to, which the editor reports once the press is done.
         assert (response.to, response.answer.confirmation.email) == (EMAIL, EMAIL)
         assert row[CONFIRMATION_FIELD]["token_hashes"] == [hash_token(str(response.token))]
-        assert row[ERASE_AT_FIELD].replace(tzinfo=UTC) == datetime(2026, 4, 15, 22, tzinfo=UTC)
+        assert row[ERASE_AT_FIELD] == datetime(2026, 4, 15, 22, tzinfo=UTC)
 
     async def test_a_referee_who_confirmed_comes_back_unasked(self, mongo_replica_set_url: str):
         """A mint here replaces a confirmed person's block and starts the clock that deletes the entry they confirmed."""
@@ -635,7 +635,7 @@ class TestTheClock:
             await resend(database, client)
             kept = await resend(database, client, schiedsrichter_id=CONFIRMED_OID)
             await confirm(database, client, kept.token)
-            clock = (await stored(database))[ERASE_AT_FIELD].replace(tzinfo=UTC)
+            clock = (await stored(database))[ERASE_AT_FIELD]
 
             early = await sweep(database, client, now=clock - timedelta(seconds=1))
             standing = await database[Collection.SCHIEDSRICHTER].count_documents({"_id": SCHIEDSRICHTER_OID})
@@ -664,7 +664,7 @@ class TestTheClock:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             minted = await resend(database, client)
-            clock = (await stored(database))[ERASE_AT_FIELD].replace(tzinfo=UTC)
+            clock = (await stored(database))[ERASE_AT_FIELD]
 
             async def confirm_in_between() -> None:
                 await confirm(database, client, minted.token)
