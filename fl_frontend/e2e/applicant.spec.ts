@@ -27,10 +27,8 @@ test("a new school applies, every seat confirms, and the administration accepts 
   await expect(page).toHaveURL((url) => url.pathname === "/bewerbung");
   await apply(page, school, { isListed: false });
 
-  // Each person's own link: the Ansprechperson's in the mail saying the application came in.
-  await confirmSeat(page, await mailedLink(personOf(school, "ansprechperson").address, SUBJECT.received, before));
-  await confirmSeat(page, await mailedLink(personOf(school, "trainer").address, SUBJECT.seat, before));
-  await confirmSeat(page, await mailedLink(personOf(school, "stellvertretung").address, SUBJECT.seat, before));
+  // Each person's own link, in the seat mail every seat is sent.
+  for (const seat of SEATS) await confirmSeat(page, await mailedLink(personOf(school, seat).address, SUBJECT.seat, before));
 
   // The application stands complete, and the acceptance sets what the form never asked: a new school's Kürzel.
   await openApplication(administration, school);
