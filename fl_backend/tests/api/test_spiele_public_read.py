@@ -13,7 +13,8 @@ from app.api.spiele.schemas import (
     FLSpielTeamFieldJoined,
 )
 from app.api.spieltage.services import build_spielplan
-from tests.core.app_source import api_routes, application
+from tests.app_client import app_under_test
+from tests.core.app_source import api_routes
 from tests.documents import AUSTRITT, spiel_document, spieltag_document
 
 # The two figures the base tier never serves, the rent and the fee, spelled as a DOCUMENT spells them: the
@@ -219,7 +220,7 @@ class TestTheScheduleServesTheRefereeByConsent:
         document = joined_document()
         fixture = {**document, "schiedsrichter": {**document["schiedsrichter"], **referee}}
         spieltag = spieltag_document(SPIELTAG_ID, SAISON_ID, 1)
-        (route,) = [route for route in api_routes(application()) if route.path == path and route.methods == {"GET"}]
+        (route,) = [route for route in api_routes(app_under_test()) if route.path == path and route.methods == {"GET"}]
 
         spieltage = build_spielplan([spieltag], [fixture])
         answer = route.response_model.model_validate({"spieltage": spieltage, **beside}).model_dump(mode="json", by_alias=True)
@@ -329,7 +330,7 @@ def test_no_base_tier_read_publishes_the_admin_spiel_shape_either_figure_or_the_
     referee's whole name, the rent and the fee.
     """
 
-    document = application().openapi()
+    document = app_under_test().openapi()
     reads = _reads_under(document, "BaseKey")
 
     leaks = {path: sorted(({ADMIN_SPIEL_SCHEMA} & names) | (WITHHELD_PROPERTIES & properties)) for path, (names, properties) in reads.items()}

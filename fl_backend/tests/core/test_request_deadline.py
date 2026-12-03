@@ -28,9 +28,9 @@ from app.core.middlewares import PASS, PASS_DEADLINE_S, REQUEST_DEADLINE_S, Trac
 from app.core.transactions import ABORT_GRACE_S, transaction_session
 from app.main import FLFetchTimeoutMs, FLPassFetchTimeoutMs, create_app, create_shell
 from app.shared.tokens import hash_token
+from tests.app_client import app_under_test
 from tests.boot import image_command
 from tests.config import ADMIN_KEY, TEST_BASE_URL, build_test_config, grants_for_the_suite
-from tests.core.app_source import application
 from tests.database import a_clean_database, held_corpus
 from tests.documents import kontaktperson_document, rules_document, saison_document, saison_team_document
 from tests.session_headers import StampedHeaders
@@ -70,7 +70,7 @@ class TestTheDeadlinesTheApplicationSets:
 # Every operation the contract marks a pass.
 MARKED = [
     (method.upper(), path)
-    for path, operations in application().openapi()["paths"].items()
+    for path, operations in app_under_test().openapi()["paths"].items()
     for method, operation in operations.items()
     if operation.get(PASS_KEY) is True
 ]
@@ -79,7 +79,7 @@ MARKED = [
 def _deadline_of(method: str, path: str) -> float:
     """The deadline the application's own middleware sets a request to `path`, its stack built as the first request builds it."""
 
-    stack = application().build_middleware_stack()
+    stack = app_under_test().build_middleware_stack()
     assert isinstance(stack, TraceContextMiddleware)
 
     return stack.deadline_s({"type": "http", "method": method, "path": path})

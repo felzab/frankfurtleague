@@ -17,14 +17,14 @@ from app.core.exception_handlers import db_exception_handler, pydantic_validatio
 from app.core.logging import FL_LOGGER_NAME, JSONFormatter
 from app.main import create_shell
 from app.shared.schemas.custom import PERSON_NAME_PATTERN, CustomObjectId
+from tests.app_client import app_under_test
 from tests.config import BASE_AUTH
-from tests.core.app_source import application
 
 
 def client() -> TestClient:
     # No context manager, so the lifespan must not run: a client that never opens the database makes
     # the first guarded read fail on the missing client, a real 500 `unhandled_crash` rather than a hand-mocked exception.
-    return TestClient(application(), raise_server_exceptions=False)
+    return TestClient(app_under_test(), raise_server_exceptions=False)
 
 
 # A base-tier read that reaches the database, so a request passing the key meets the missing client.
