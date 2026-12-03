@@ -102,10 +102,6 @@ async def get_account_erasure_view(
         if subject.registrierungen
         else []
     )
-    grants = await read_grants(grants_collection=grants_collection, session=session)
-    # A live row is its own fold, so equality is the fold's judgement.
-    own = next((grant for grant in grants if grant["address"] == identifier), None)
-
     view = compose_account_erasure_view(
         identifier,
         saison_team_rows=subject.saison_teams,
@@ -117,5 +113,8 @@ async def get_account_erasure_view(
         address_change_rows=known_to_the_new_mailbox(others_naming(subject.address_change, identifier)),
         registrierung_junctions=registrierung_junctions,
     )
+
+    # `uniq_grant_address` holds one grant per address, which the subject's selection matches by equality.
+    own = next(iter(subject.grants), None)
 
     return FLAccountErasureViewResponse(**view.model_dump(), admin_tier=None if own is None else own["admin_tier"])

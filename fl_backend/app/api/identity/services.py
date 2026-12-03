@@ -143,9 +143,9 @@ def build_erasure_registrierung_pipeline(identifier: str) -> list[Mapping[str, A
 
 
 def build_erasure_grant_pipeline(identifier: str) -> list[Mapping[str, Any]]:
-    """A grant by its id: the one record an administrator's erasure may take alone."""
+    """A grant by its id, and its tier for the person's preview: the one record an administrator's erasure may take alone."""
 
-    return [{"$match": {"address": identifier}}, {"$project": {"_id": 1}}]
+    return [{"$match": {"address": identifier}}, {"$project": {"admin_tier": 1}}]
 
 
 def build_season_team_pipeline(rows: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
