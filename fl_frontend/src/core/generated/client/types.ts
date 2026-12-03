@@ -3144,7 +3144,7 @@ export const FLOverviewSpielRowKind = {
 } as const;
 
 /**
- * A fixture lacking what its kind names, or played and still without a result; its act is the match editor's.
+ * A fixture lacking what its kind names, or played and still without a result.
  */
 export interface FLOverviewSpielRow {
   kind: FLOverviewSpielRowKind;
@@ -3173,7 +3173,7 @@ export interface FLSpielbestaetigungPartySchiedsrichter {
 /**
  * One party's open confirmation row, a club's or the booked referee's: the row „Zusage eintragen“ records its agreement on.
  *
- * `name` is the one its own record holds, as each act's recipients are named, so the page names every party one way.
+ * `name` is the one its own record holds.
  */
 export interface FLOverviewParty {
   asked_at: string | null;
@@ -3215,9 +3215,8 @@ export interface FLSpielbestaetigungAppointment {
 /**
  * A club's decline proposing another date and hour, neither adopted nor discarded; its row is the one both acts write.
  *
- * Each act's recipients are the parties the backend mails of it, each by the name its own record holds, so its question
- * names them: `adoption_recipients` those the confirmation pass tells of the move, `discard_recipients` the club the
- * discard tells the date stands.
+ * `adoption_recipients` are the parties an adoption mails and `discard_recipients` the club a discard mails, each by the
+ * name its own record holds.
  */
 export interface FLOverviewVorschlagRow {
   adoption_recipients: (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[];
@@ -3910,7 +3909,7 @@ export interface FLSaisonDrawn {
 }
 
 /**
- * One club's row of the season as the swap and the replacement list it, and as its registration link's row names it.
+ * One club's row of the season as the season editor lists it.
  */
 export interface FLSaisonAdminTeam {
   austritt: FLAustritt | null;

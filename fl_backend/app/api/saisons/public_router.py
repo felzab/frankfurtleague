@@ -237,7 +237,7 @@ async def _landing_saison(
 
     start = saison_start(saison_raw["start_date"])
 
-    # Decided by the rule the admin list and the editor read too, so the three say the same word of one season.
+    # Decided by the one rule every read of a season's podium uses, so no two say different words of one season.
     podium = decided_podium(finale_by_saison.get(saison_id, []))
 
     def landing_side(side: FLSpielTeamFieldJoinedInternal | None) -> FLLandingSide | None:
@@ -319,11 +319,7 @@ async def _spielplan_of(
     spiele_collection: ReadCollection,
     phase_term: Mapping[str, Any],
 ) -> tuple[PublicSaison, list[FLSpielplanSpieltag]]:
-    """The season and its matchdays holding their matches, in one round trip.
-
-    The two contents are read beside the resolve rather than after it: the id is the path's, so neither waits on it,
-    and nothing they hold is served before the resolve has passed.
-    """
+    """The season and its matchdays holding their matches, read beside the resolve, and served only once it passes."""
 
     db_filter = {"saison_id": saison_id, **phase_term}
     saison, spieltage_raw, spiele_raw = await concurrently(
@@ -404,7 +400,7 @@ async def get_tabelle(
 
 
 async def _teams_of(*, teams_collection: ReadCollection, saison_id: str) -> list[FLSaisonTeamEntry]:
-    """A season's clubs as the Teams page and the landing list them, a club that left the league in a `past` season alone."""
+    """A season's clubs, a club that left the league listed in a `past` season alone."""
 
     teams_raw = await aggregate_many_from_db(
         collection=teams_collection,

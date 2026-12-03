@@ -143,14 +143,10 @@ async def _rewrite_gruppenphase_sides(
     spiele_collection: AsyncCollection,
     session: AsyncClientSession,
 ) -> None:
-    """Rewrite each club's side of these fixtures to the other, by its `team_id` alone.
+    """Rewrite each club's side of these fixtures to the other, naming them by `_id` so a pass never swaps back what the last wrote."""
 
-    Neither the club's name nor `tore` moves: every read joins a side's name from its season row, and goals belong to
-    whoever scored them: a swap runs only before the season's start, when the save refuses a result. Named by `_id` from a snapshot
-    read before any write: filtering on the club would let the second pass match what the first just wrote and swap it
-    back.
-    """
-
+    # Neither a name nor `tore` moves: every read joins a side's name from its season row, and a swap runs only before
+    # the season's start, when the save refuses a result.
     other_of = {team_ids[0]: team_ids[1], team_ids[1]: team_ids[0]}
 
     # One `update_many` writes one path with one value, so the passes split by `(slot, occupant)`.
@@ -278,8 +274,8 @@ async def get_saison_admin(
         ),
     )
     recorded_spiele = sum(1 for spiel in recorded_rows if holds_a_recorded_fact(spiel))
-    # The rows a first draw refuses on, and the undraw removes: the season is drawn exactly while it holds
-    # one, so the editor offers the draw's acts where their writes take them. The draw that wrote them dated the season.
+    # Drawn exactly while it holds a fixture, as the draw refuses and the undraw removes, so the editor offers the acts
+    # their writes take.
     spielplan = (
         None
         if not recorded_rows
@@ -452,8 +448,8 @@ async def patch_saison(
         occupancy = Counter(row["gruppe"] for row in entered_rows)
         austritt_stored = any(row.get("austritt") is not None for row in entered_rows)
 
-        # In the transaction's session: what `rules_shape_after_spielplan` freezes is the draw, and only a draw or an
-        # undraw moves whether a fixture stands, and both write `saisons`, so one landing under this save conflicts.
+        # In the transaction's session: what the shape rule freezes is the draw, and only a draw or an undraw moves
+        # whether a fixture stands, and both write `saisons`, so one landing under this save conflicts.
         recorded_rows = await _pull_recorded_fact_rows(spiele_collection=spiele_collection, saison_id=saison_id, session=session)
         drawn = bool(recorded_rows)
         taken_place = any(has_taken_place(spiel) for spiel in recorded_rows)
@@ -555,11 +551,7 @@ async def _judge_the_activation(
     spieltage_collection: ReadCollection,
     session: AsyncClientSession | None,
 ) -> tuple[list[Any], APIError | None]:
-    """The seasons activating this one would close, and why it must be refused, or `None`.
-
-    Read by the activation in its transaction and by the editor's read outside one, so the act the editor offers is the act
-    the write takes.
-    """
+    """The seasons activating this one would close, and why it must be refused, or `None`, judged alike by the write and the editor."""
 
     # `$ne` on the target, so re-activating the current season is not blocked by its own fixtures.
     outgoing = await pull_whole_from_db(
@@ -596,12 +588,7 @@ async def _judge_the_activation(
 async def _pull_recorded_fact_rows(
     *, spiele_collection: ReadCollection, saison_id: str, session: AsyncClientSession | None
 ) -> list[Mapping[str, Any]]:
-    """The season's fixtures as `holds_a_recorded_fact` and `has_taken_place` read them.
-
-    The first is what the undraw's window turns on, the second the start's lock. The predicates' own fields, so the
-    projection cannot fall behind what either reads: a venue, a referee or an admin's note is work an undraw would
-    destroy, and the window closes on one exactly as on a result.
-    """
+    """The season's fixtures on the recorded-fact and taken-place predicates' own fields, so the projection never falls behind them."""
 
     return await pull_whole_from_db(
         collection=spiele_collection,
@@ -843,9 +830,8 @@ async def post_spielplan(
         refuse(find_shape_refusal(stored=None, proposed=rules))
         refuse(as_judged_on_stored_state(find_rules_refusal(stored=None, proposed=rules, occupancy_by_gruppe=occupancy)))
 
-        # `find_wiring_refusal`, `judge_spieltag_occupancy`, `find_clash_refusal` and
-        # `find_eligibility_refusal` are all unasked: each judges one payload against a stored season,
-        # and would see a draw half written. The construction is what is verified instead.
+        # No fixture's payload judgement is asked: each judges one payload against a stored season and would see a draw
+        # half written, so the construction is what is verified instead.
         drawn = draw_spielplan(
             saison_id=saison_id,
             rules=rules,
@@ -968,10 +954,7 @@ async def _plan_the_mail(
     saison_teams_collection: ReadCollection,
     invitations_collection: ReadCollection,
 ) -> list[_PlannedTeam]:
-    """Every team of the season planned by `plan_invitation_mail`, the function the press decides each team by.
-
-    Read outside any transaction, for the editor's read: the press plans each team again in its own.
-    """
+    """Every team of the season planned as the press decides each, read outside any transaction for the editor."""
 
     entered = await _entered_teams(saison_teams_collection=saison_teams_collection, saison_id=saison_id)
     team_ids = [team["team_id"] for team in entered]
@@ -1014,19 +997,10 @@ async def _mail_one_team(
     today: str,
     now: datetime,
 ) -> _PressOutcome:
-    """One team's whole share of the press, its revoke, its fresh row and the mails it owes, in a transaction of its own.
-
-    Per team rather than one for all: a season's worth of mints in one transaction would take back
-    the teams already done on a write conflict. A team's commit holds its fresh row and every mail
-    owed about it together, so no team is left holding a link nobody is owed.
-    """
+    """One team's share of the press in a transaction of its own, so a conflict takes back no other team and no row stands unmailed."""
 
     async def mint_where_the_team_qualifies(session: AsyncClientSession) -> _PressOutcome:
-        """The invite and its mails alone are read in-session.
-
-        The withdrawal and the contacts come from the read before the loop, so a retry re-decides on those as they stood
-        then.
-        """
+        """The invite and its mails alone are read in-session; a retry re-decides on the withdrawal and the contacts the loop read."""
 
         live = await pull_many_from_db(
             collection=invitations_collection,

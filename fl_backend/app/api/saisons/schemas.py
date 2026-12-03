@@ -9,8 +9,6 @@ from app.api.invitations.schemas import FLInvitationLinkRow
 from app.api.spielberichte.schemas import FLSpielberichtPublic
 from app.api.spiele.schemas import FLSpielJoined
 from app.api.spieler.schemas import FLSpielerPublic, FLSpielerSelfKaderRow
-
-# Imported rather than restated. Acyclic: no model of `teams` imports this file.
 from app.api.teams.schemas import MAX_NUMBER_OF_GROUPS, FLAustritt, FLSaisonTeamEntry, FLTabelleRow, FLTeamPageTeam
 from app.core import clock
 from app.core.codes import Code
@@ -69,11 +67,7 @@ class FLSaisonRules(BaseModel):
 
 
 class FLSaisonSpielplan(BaseModel):
-    """The day the draw last wrote the season's Spielplan, the one fact of a draw no stored matchday or fixture gives.
-
-    No counts: what a season holds is counted off its stored matchdays and fixtures, which every write judges, so a
-    stored copy could only drift from them (`FLSaisonDrawn`).
-    """
+    """The day the draw last wrote the season's Spielplan, stored without counts, which a stored copy would let drift from the rows."""
 
     generated_at: CustomDateString
 
@@ -139,10 +133,7 @@ class _SaisonSpanPayload(_SaisonSpan, BasePayload):
     @field_validator("end_date")
     @classmethod
     def the_season_ends_after_it_starts(cls, end_date: str, info: ValidationInfo) -> str:
-        """Judged on every edit, a `past` season's included: its end date stays editable so a mistyped one can be repaired.
-
-        Its start date is fixed once a fixture has taken place, which `saison_start_taken_place` refuses on the stored season.
-        """
+        """Judged on every edit, a `past` season's included, since its end date stays editable so a mistyped one can be repaired."""
 
         if "start_date" in info.data:
             refuse_reversed_span(start=info.data["start_date"], end=end_date, kind="saison_ends_before_start")
@@ -174,28 +165,23 @@ class FLSaison(_SaisonStored, BaseReadModel):
 class FLSaisonRecord(_SaisonStored, Anchored):
     """A season as `saisons` stores it."""
 
-    # Defaulted: the season's creation writes no key, the draw being what writes it. Stored and never served: the
-    # editor serves its day inside `FLSaisonDrawn`, beside the counts of what the season holds.
+    # Defaulted: the season's creation writes no key, the draw being what writes it.
     spielplan: FLSaisonSpielplan | None = None
 
 
 class _SaisonAdminStates(FLSaison):
-    # The two states the list's chip and the editor both read.
-
-    # Derived per read by `has_started` off the stored `start_date`, the predicate every start lock reads, so a control
-    # closed on it closes exactly what the endpoint refuses.
+    # Derived per read by the predicate every start lock reads, so a control closed on it closes exactly what the
+    # endpoint refuses.
     begun: bool
-    # Derived per read by `decided_podium` over the season's Finale, the rule the landing reads its `decided` state by,
-    # so the list, the editor and the landing say one word of one season.
+    # Derived per read over the season's Finale by the one rule every podium read uses.
     decided: bool
 
 
 class FLSaisonAdmin(_SaisonAdminStates):
     """The season as its editor reads it, with whether it has started, whether a fixture of it has taken place and whether it is decided."""
 
-    # Derived per read by `has_taken_place` over every fixture of the season: true, the start date is fixed
-    # (`saison_start_taken_place`), so the field closes exactly where the edit refuses. The editor's alone, since the
-    # list offers no edit it would close.
+    # Derived per read over every fixture of the season: true, the start date is fixed, so the field closes exactly where
+    # the edit refuses.
     taken_place: bool
 
 
@@ -205,7 +191,7 @@ class FLSaisonAdminListed(_SaisonAdminStates):
     # Counted per read off `saison_teams`, never stored: every row, a club that left included, since a team never leaves
     # a season and the season's Teams page lists it with its Austritt.
     count_teams: int = Field(ge=0)
-    # Counted per read off `spiele`, never stored, as the editor counts them (`FLSaisonDrawn`).
+    # Counted per read off `spiele`, never stored.
     count_spiele: int = Field(ge=0)
 
 
@@ -214,10 +200,8 @@ class FLSaisonAdminListed(_SaisonAdminStates):
 FIRST_SAISON_YEAR: Final = 2026
 
 
-# The rules a league's first season starts from, where no season holds any to carry on. Only that very first season's
-# editable starting value, which its editor shows at once and keeps editable until its start, every later season copying
-# the newest one's: no hardcoded scoring, since the table always reads the season's stored rules, which its own rules
-# box sets.
+# The rules a league's first season starts from, where no season holds any to carry on: an editable starting value
+# and no hardcoded scoring, since the table always reads the season's stored rules.
 FIRST_SAISON_RULES: Final = FLSaisonRules(
     win_points=3,
     draw_points=1,
@@ -261,7 +245,7 @@ FLGruppenNamesAdapter: Final = TypeAdapter(FLGruppenNames)
 
 
 class FLSaisonAdminTeam(BaseReadModel):
-    """One club's row of the season as the swap and the replacement list it, and as its registration link's row names it."""
+    """One club's row of the season as the season editor lists it."""
 
     team_id: CustomObjectId
     name: str
@@ -468,10 +452,7 @@ class FLLandingOpeningSpiel(BaseReadModel):
 
 
 def saison_start(start_date: str) -> datetime:
-    """The instant a season starts, which the landing counts down to: 00:00 in Berlin on its `start_date`, with that day's offset.
-
-    The day's first minute exists on every day: Berlin changes its clocks at two and three in the morning.
-    """
+    """The instant a season starts: 00:00 in Berlin on its `start_date`, a minute every day holds, with that day's offset."""
 
     return datetime.combine(date.fromisoformat(start_date), time(), tzinfo=clock.GERMANY)
 

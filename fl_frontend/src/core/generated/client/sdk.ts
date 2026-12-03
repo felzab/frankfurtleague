@@ -1630,10 +1630,8 @@ export const getSaisonsSweepSaisonRetentionUrl = () => {
 /**
  * Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
  *
- * Once a later season has ended, the season's fixture answers and match reports keep the league's record alone. A row
- * that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock written in
- * one go whose write fails; what each clock cleared is recorded in the action log. Every season is walked, whatever its
- * status, each apart (`pass_each`).
+ * Once a later season has ended, its fixture answers and match reports keep the league's record alone, and a row or a
+ * season that cannot be written is passed over, counted in `failed` and met again by the next pass.
  * @summary Run every season's retention clocks over its season rows, fixture answers and match reports
  */
 export const saisonsSweepSaisonRetention = async (

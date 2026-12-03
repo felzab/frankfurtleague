@@ -94,7 +94,7 @@ ROW_ANSWER: Final = "answer"
 
 
 class FLOverviewSpielRow(BaseModel):
-    """A fixture lacking what its kind names, or played and still without a result; its act is the match editor's."""
+    """A fixture lacking what its kind names, or played and still without a result."""
 
     kind: FLOverviewGapKind
     spiel: FLSpielJoinedAdmin
@@ -103,7 +103,7 @@ class FLOverviewSpielRow(BaseModel):
 class FLOverviewParty(BaseModel):
     """One party's open confirmation row, a club's or the booked referee's: the row „Zusage eintragen“ records its agreement on.
 
-    `name` is the one its own record holds, as each act's recipients are named, so the page names every party one way.
+    `name` is the one its own record holds.
     """
 
     spielbestaetigung_id: CustomObjectId
@@ -129,9 +129,8 @@ class FLOverviewSpielbestaetigungRow(BaseModel):
 class FLOverviewVorschlagRow(BaseModel):
     """A club's decline proposing another date and hour, neither adopted nor discarded; its row is the one both acts write.
 
-    Each act's recipients are the parties the backend mails of it, each by the name its own record holds, so its question
-    names them: `adoption_recipients` those the confirmation pass tells of the move, `discard_recipients` the club the
-    discard tells the date stands.
+    `adoption_recipients` are the parties an adoption mails and `discard_recipients` the club a discard mails, each by the
+    name its own record holds.
     """
 
     kind: Literal["vorschlag_open"]
