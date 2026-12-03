@@ -23,7 +23,7 @@ from app.core.dependencies import (
     GermanyNow,
     GrantsCollection,
     OutboxCollection,
-    SaisonsCollection,
+    SaisonsReadCollection,
     SnapshotSession,
 )
 from app.core.exceptions import DocumentNotFoundError
@@ -57,7 +57,7 @@ async def get_ban_list_entries(ban_list_collection: BanListReadCollection) -> FL
 async def post_ban_list_entry(
     ban_list_data: FLPostBanListEntryPayload,
     ban_list_collection: BanListCollection,
-    saisons_collection: SaisonsCollection,
+    saisons_collection: SaisonsReadCollection,
     grants_collection: GrantsCollection,
     address_changes_collection: AddressChangeReadCollection,
     outbox_collection: OutboxCollection,
