@@ -132,6 +132,7 @@ from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
 from app.shared.schemas.custom import CustomObjectId
+from app.shared.schemas.literals import SIDES
 from app.shared.schemas.responses import FLVersionResponse
 from app.shared.tokens import mint_token
 
@@ -158,7 +159,7 @@ async def _rewrite_the_outgoing_teams_sides(
     # One `update_many` writes one path with one value, so the passes split by slot.
     by_slot: dict[str, list[Any]] = {}
     for spiel in spiele:
-        for slot in ("team1", "team2"):
+        for slot in SIDES:
             if (spiel.get(slot) or {}).get("team_id") == outgoing_team_id:
                 by_slot.setdefault(slot, []).append(spiel["_id"])
 

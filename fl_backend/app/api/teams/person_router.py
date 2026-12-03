@@ -67,7 +67,7 @@ from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.einwilligung_evidence import FLEinwilligungChoice
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, by_choice
-from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat, FLSpielSide
+from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLKontaktSeat, FLSpielSide
 
 router = APIRouter(
     prefix="/teams",
@@ -299,7 +299,7 @@ async def _pull_team_spiele(
     spiele = await aggregate_many_from_db(
         collection=spiele_collection, pipeline=_team_spiele_pipeline(saison_id=saison_id, team_id=team_id), session=session
     )
-    team_ids = {(spiel.get(side) or {}).get("team_id") for spiel in spiele for side in ("team1", "team2")} - {None}
+    team_ids = {(spiel.get(side) or {}).get("team_id") for spiel in spiele for side in SIDES} - {None}
     # Bounded by the season's clubs, far below the read's cap.
     junctions = await pull_whole_from_db(
         collection=saison_teams_collection,

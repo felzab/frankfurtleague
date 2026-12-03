@@ -37,7 +37,6 @@ from app.api.identity.lookup import RecordCollections
 from app.api.identity.services import find_role_refusal
 from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP, SPIELTAG_POSITION_LOOKUP, find_saison_past_refusal, matchday_of
 from app.api.spielberichte.crud import anchor_the_pupils_named
-from app.api.spielberichte.services import SIDES
 from app.api.spiele.schemas import team_id_of
 from app.api.spiele.services import build_spiele_pipeline
 from app.core.crud import (
@@ -63,7 +62,7 @@ from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_KONTAKT
 from app.core.transactions import transact
-from app.shared.schemas.literals import FLSaisonStatus, FLSpielSide
+from app.shared.schemas.literals import SIDES, FLSaisonStatus, FLSpielSide
 from app.shared.schemas.responses import FLVersionResponse
 
 

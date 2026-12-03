@@ -129,6 +129,7 @@ from app.core.logging import fl_logger
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.transactions import transact
+from app.shared.schemas.literals import SIDES
 from app.shared.schemas.responses import FLVersionResponse
 
 router = APIRouter(
@@ -157,7 +158,7 @@ async def _rewrite_gruppenphase_sides(
     # One `update_many` writes one path with one value, so the passes split by `(slot, occupant)`.
     by_pass: dict[tuple[str, Any], list[Any]] = {}
     for spiel in spiele:
-        for slot in ("team1", "team2"):
+        for slot in SIDES:
             occupant = (spiel.get(slot) or {}).get("team_id")
             if occupant in other_of:
                 by_pass.setdefault((slot, occupant), []).append(spiel["_id"])

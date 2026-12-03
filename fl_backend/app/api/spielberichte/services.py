@@ -20,9 +20,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import VERSION_FIELD, refuse
 from app.core.exceptions import APIError
-from app.shared.schemas.literals import FLSpielSide
-
-SIDES: Final[tuple[FLSpielSide, ...]] = ("team1", "team2")
+from app.shared.schemas.literals import SIDES, FLSpielSide
 
 # What the report's judges and its form read off the fixture, each side with its name joined; no money, no notice.
 SPIEL_FIELDS: Final[Mapping[str, int]] = {

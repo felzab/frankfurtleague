@@ -61,7 +61,7 @@ from app.core.collections import Collection
 from app.core.exceptions import APIError, Bound, FieldFault, FieldPath, faults_of
 from app.shared.einwilligung import NAME_IS_PUBLIC
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import FLGruppenNames, FLSonderereignis, FLSpielSide
+from app.shared.schemas.literals import SIDES, FLGruppenNames, FLSonderereignis, FLSpielSide
 
 SAISON_TEAMS_AS_NAME = "saison_teams_rows"
 
@@ -1387,7 +1387,7 @@ def find_departed_occupants(spiele: Sequence[FLSpielJoinedInternal]) -> list[FLB
 
     faults: list[FLBracketFaultOccupant] = []
     for spiel in sorted(spiele, key=lambda entry: (entry.saison_id, entry.spiel_nr)):
-        for side in ("team1", "team2"):
+        for side in SIDES:
             occupant: FLSpielTeamFieldJoinedInternal | None = getattr(spiel, side)
             if occupant is None or occupant.austritt is None:
                 continue
@@ -1428,7 +1428,7 @@ def _fielded_twice[Spiel: FLSpielCommon](spiele: Sequence[Spiel]) -> list[tuple[
     keyed: list[tuple[tuple[CustomObjectId, CustomObjectId], Spiel, FLSpielSide]] = []
 
     for spiel in sorted(spiele, key=lambda entry: (entry.saison_id, entry.spiel_nr)):
-        for side in ("team1", "team2"):
+        for side in SIDES:
             occupant: FLSpielTeamField | None = getattr(spiel, side)
             if occupant is not None:
                 keyed.append(((spiel.spieltag_id, occupant.team_id), spiel, side))

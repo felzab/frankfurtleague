@@ -24,6 +24,7 @@ from app.shared.schemas.custom import (
     CustomVersion,
 )
 from app.shared.schemas.literals import (
+    SIDES,
     FLAustrittType,
     FLGruppenNames,
     FLSaisonPhase,
@@ -129,7 +130,7 @@ def has_taken_place(spiel: Mapping[str, Any]) -> bool:
         return True
 
     # A save keeps one side's goals while the other's are still blank, and stores no `ergebnis` until both are in.
-    return any((spiel.get(slot) or {}).get("tore") is not None for slot in ("team1", "team2"))
+    return any((spiel.get(slot) or {}).get("tore") is not None for slot in SIDES)
 
 
 def is_played(*, date: str | None, time: str | None, now: datetime) -> bool:

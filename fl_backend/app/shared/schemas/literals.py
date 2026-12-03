@@ -23,6 +23,9 @@ GRUPPEN_NAMES: Final[tuple[FLGruppenNames, ...]] = get_args(FLGruppenNames.__val
 # The two sides of one fixture, as its document's fields name them.
 type FLSpielSide = Literal["team1", "team2"]
 
+# Both sides in order, for every walk over a fixture's two.
+SIDES: Final[tuple[FLSpielSide, ...]] = get_args(FLSpielSide.__value__)
+
 # What happened to a fixture beyond being played. Nullable rather than total where a fixture carries it:
 # `null` is "nothing to say", so no read site spells an ordinary fixture out.
 type FLSonderereignis = Literal["ausgefallen", "nichtantreten_team1", "nichtantreten_team2", "abgebrochen", "annulliert"]
