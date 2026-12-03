@@ -1,4 +1,4 @@
-from typing import Any, Literal
+from typing import Any
 
 import pytest
 
@@ -8,40 +8,11 @@ from app.core.codes import Code
 from app.core.crud import refuse, refuse_faults
 from app.core.exceptions import APIError
 from app.shared.schemas.literals import FLGruppenNames
-
-
-def rules_payload(
-    *,
-    groups: int = 4,
-    per_group: int = 4,
-    qualifiers: int = 2,
-    win: int = 3,
-    draw: int = 1,
-    loss: int = 0,
-    tiebreak: Literal["tordifferenz", "direkter_vergleich"] = "tordifferenz",
-    kader: int = 18,
-    forfeit: tuple[int, int] = (3, 0),
-) -> dict[str, Any]:
-    """A complete rules object: every key spelled out, so a key added to the model fails here rather than taking a default nobody picked."""
-
-    return {
-        "win_points": win,
-        "draw_points": draw,
-        "loss_points": loss,
-        "qualifiers_per_gruppe": qualifiers,
-        "number_of_gruppen": groups,
-        "teams_per_gruppe": per_group,
-        "tiebreak_order": tiebreak,
-        "max_kader_size": kader,
-        "forfeit_ergebnis": {"sieger_tore": forfeit[0], "verlierer_tore": forfeit[1]},
-        "allowed_stufen": ["E1", "E2", "Q1", "Q2"],
-    }
+from tests.documents import rules_document
 
 
 def rules(**overrides: Any) -> FLSaisonRules:
-    """The model of `rules_payload`. Forwarded rather than re-declared, so a key added there needs no second signature to reach a test."""
-
-    return FLSaisonRules.model_validate(rules_payload(**overrides))
+    return FLSaisonRules.model_validate(rules_document(**overrides))
 
 
 def judge(
@@ -70,11 +41,11 @@ def judge(
 
 # Each frozen field, with the step that changes it.
 FROZEN_CASES: tuple[tuple[str, dict[str, Any]], ...] = (
-    ("win_points", {"win": 2}),
-    ("draw_points", {"draw": 0}),
-    ("loss_points", {"loss": 1}),
-    ("qualifiers_per_gruppe", {"qualifiers": 1}),
-    ("tiebreak_order", {"tiebreak": "direkter_vergleich"}),
+    ("win_points", {"win_points": 2}),
+    ("draw_points", {"draw_points": 0}),
+    ("loss_points", {"loss_points": 1}),
+    ("qualifiers_per_gruppe", {"qualifiers_per_gruppe": 1}),
+    ("tiebreak_order", {"tiebreak_order": "direkter_vergleich"}),
 )
 
 
@@ -91,9 +62,9 @@ class TestTheBracketMustHaveAShape:
         ],
     )
     def test_refuses_a_field_that_cannot_be_paired_down(self, groups, qualifiers):
-        """`per_group=8` keeps every case's qualifiers within its group, so no box's rule could be answering in its place."""
+        """`teams_per_gruppe=8` keeps every case's qualifiers within its group, so no box's rule could be answering in its place."""
 
-        refusal = judge(proposed=rules(groups=groups, qualifiers=qualifiers, per_group=8))
+        refusal = judge(proposed=rules(number_of_gruppen=groups, qualifiers_per_gruppe=qualifiers, teams_per_gruppe=8))
 
         assert refusal is not None
         assert refusal.error_code == Code.RULES_BRACKET_IMPOSSIBLE
@@ -101,7 +72,10 @@ class TestTheBracketMustHaveAShape:
     def test_refuses_a_product_the_stored_rules_already_hold(self):
         """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
 
-        refusal = judge(stored=rules(groups=4, qualifiers=3, per_group=8), proposed=rules(groups=4, qualifiers=3, per_group=8))
+        refusal = judge(
+            stored=rules(number_of_gruppen=4, qualifiers_per_gruppe=3, teams_per_gruppe=8),
+            proposed=rules(number_of_gruppen=4, qualifiers_per_gruppe=3, teams_per_gruppe=8),
+        )
 
         assert refusal is not None
         assert refusal.error_code == Code.RULES_BRACKET_IMPOSSIBLE
@@ -113,7 +87,7 @@ class TestADrawIsNeverWorthMoreThanAWin:
     def test_refuses_an_excess_the_stored_rules_already_hold(self):
         """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
 
-        refusal = judge(stored=rules(win=1, draw=2), proposed=rules(win=1, draw=2))
+        refusal = judge(stored=rules(win_points=1, draw_points=2), proposed=rules(win_points=1, draw_points=2))
 
         assert refusal is not None
         assert refusal.error_code == Code.RULES_UNENTSCHIEDEN_OUTVALUES_WIN
@@ -128,7 +102,10 @@ class TestADrawnForfeitCannotDecideAKnockout:
     def test_refuses_a_level_award_the_stored_rules_already_hold(self):
         """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
 
-        refusal = judge(stored=rules(forfeit=(0, 0)), proposed=rules(forfeit=(0, 0)))
+        refusal = judge(
+            stored=rules(forfeit_ergebnis={"sieger_tore": 0, "verlierer_tore": 0}),
+            proposed=rules(forfeit_ergebnis={"sieger_tore": 0, "verlierer_tore": 0}),
+        )
 
         assert refusal is not None
         assert refusal.error_code == Code.RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT
@@ -141,49 +118,53 @@ class TestEachRefusalNamesItsBound:
         ("judged", "code", "field", "bounds"),
         [
             pytest.param(
-                {"stored": rules(groups=4, qualifiers=2), "proposed": rules(groups=2, qualifiers=4), "occupancy": {"A": 1, "C": 1}},
+                {
+                    "stored": rules(number_of_gruppen=4, qualifiers_per_gruppe=2),
+                    "proposed": rules(number_of_gruppen=2, qualifiers_per_gruppe=4),
+                    "occupancy": {"A": 1, "C": 1},
+                },
                 Code.RULES_GRUPPEN_IN_USE,
                 ("rules", "number_of_gruppen"),
                 {"min": 3},
                 id="the groups in use run to the last occupied one",
             ),
             pytest.param(
-                {"stored": rules(per_group=6), "proposed": rules(per_group=4), "occupancy": {"A": 6, "B": 2}},
+                {"stored": rules(teams_per_gruppe=6), "proposed": rules(teams_per_gruppe=4), "occupancy": {"A": 6, "B": 2}},
                 Code.RULES_CAPACITY_BELOW_USE,
                 ("rules", "teams_per_gruppe"),
                 {"min": 6},
                 id="the capacity holds the fullest group",
             ),
             pytest.param(
-                {"proposed": rules(qualifiers=5, per_group=4)},
+                {"proposed": rules(qualifiers_per_gruppe=5, teams_per_gruppe=4)},
                 Code.RULES_QUALIFIERS_ABOVE_GRUPPE,
                 ("rules", "qualifiers_per_gruppe"),
                 {"max": 4},
                 id="the qualifiers stay within a group",
             ),
             pytest.param(
-                {"proposed": rules(win=3, draw=4)},
+                {"proposed": rules(win_points=3, draw_points=4)},
                 Code.RULES_UNENTSCHIEDEN_OUTVALUES_WIN,
                 ("rules", "draw_points"),
                 {"max": 3},
                 id="a draw is worth at most a win",
             ),
             pytest.param(
-                {"proposed": rules(win=3, draw=1, loss=2)},
+                {"proposed": rules(win_points=3, draw_points=1, loss_points=2)},
                 Code.RULES_NIEDERLAGE_OUTVALUES_UNENTSCHIEDEN,
                 ("rules", "loss_points"),
                 {"max": 1},
                 id="a loss is worth at most a draw",
             ),
             pytest.param(
-                {"stored": rules(kader=18), "proposed": rules(kader=10), "largest_kader": 12},
+                {"stored": rules(max_kader_size=18), "proposed": rules(max_kader_size=10), "largest_kader": 12},
                 Code.RULES_KADER_BELOW_USE,
                 ("rules", "max_kader_size"),
                 {"min": 12},
                 id="the squad cap holds the largest squad",
             ),
             pytest.param(
-                {"proposed": rules(forfeit=(2, 2))},
+                {"proposed": rules(forfeit_ergebnis={"sieger_tore": 2, "verlierer_tore": 2})},
                 Code.RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT,
                 ("rules", "forfeit_ergebnis", "sieger_tore"),
                 {"min": 3},
@@ -208,20 +189,30 @@ class TestEveryBoxAtFaultIsNamedOnce:
         [
             pytest.param(
                 {
-                    "stored": rules(groups=4, per_group=6),
-                    "proposed": rules(groups=2, per_group=6, win=3, draw=4, forfeit=(2, 2)),
+                    "stored": rules(number_of_gruppen=4, teams_per_gruppe=6),
+                    "proposed": rules(
+                        number_of_gruppen=2,
+                        teams_per_gruppe=6,
+                        win_points=3,
+                        draw_points=4,
+                        forfeit_ergebnis={"sieger_tore": 2, "verlierer_tore": 2},
+                    ),
                     "occupancy": {"C": 1},
                 },
                 [("rules", "draw_points"), ("rules", "forfeit_ergebnis", "sieger_tore"), ("rules", "number_of_gruppen")],
                 id="independent boxes, each named",
             ),
             pytest.param(
-                {"proposed": rules(win=1, draw=3, loss=5)},
+                {"proposed": rules(win_points=1, draw_points=3, loss_points=5)},
                 [("rules", "draw_points")],
                 id="the loss waits on the draw its bound reads",
             ),
             pytest.param(
-                {"stored": rules(per_group=6, qualifiers=2), "proposed": rules(per_group=3, qualifiers=4), "occupancy": {"A": 5}},
+                {
+                    "stored": rules(teams_per_gruppe=6, qualifiers_per_gruppe=2),
+                    "proposed": rules(teams_per_gruppe=3, qualifiers_per_gruppe=4),
+                    "occupancy": {"A": 5},
+                },
                 [("rules", "teams_per_gruppe")],
                 id="the qualifiers wait on the teams per group their bound reads",
             ),
@@ -263,9 +254,9 @@ class TestADrawnSeasonKeepsTheShapeItWasDrawnFrom:
     @pytest.mark.parametrize(
         ("label", "changed"),
         [
-            ("number_of_gruppen", {"groups": 2, "qualifiers": 4}),
-            ("teams_per_gruppe", {"per_group": 6}),
-            ("qualifiers_per_gruppe", {"qualifiers": 4}),
+            ("number_of_gruppen", {"number_of_gruppen": 2, "qualifiers_per_gruppe": 4}),
+            ("teams_per_gruppe", {"teams_per_gruppe": 6}),
+            ("qualifiers_per_gruppe", {"qualifiers_per_gruppe": 4}),
         ],
         ids=["number_of_gruppen", "teams_per_gruppe", "qualifiers_per_gruppe"],
     )
@@ -304,7 +295,10 @@ class TestAGroupCannotQualifyMoreThanItHolds:
     def test_refuses_an_excess_the_stored_rules_already_hold(self):
         """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
 
-        refusal = judge(stored=rules(groups=2, qualifiers=4, per_group=2), proposed=rules(groups=2, qualifiers=4, per_group=2))
+        refusal = judge(
+            stored=rules(number_of_gruppen=2, qualifiers_per_gruppe=4, teams_per_gruppe=2),
+            proposed=rules(number_of_gruppen=2, qualifiers_per_gruppe=4, teams_per_gruppe=2),
+        )
 
         assert refusal is not None
         assert refusal.error_code == Code.RULES_QUALIFIERS_ABOVE_GRUPPE

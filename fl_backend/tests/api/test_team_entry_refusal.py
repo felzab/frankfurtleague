@@ -5,7 +5,7 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
+from app.api.saisons.schemas import FLSaisonRules
 from app.api.teams.admin_router import post_team_entry
 from app.api.teams.schemas import FLPostTeamEntryPayload
 from app.api.teams.services import (
@@ -16,27 +16,12 @@ from app.api.teams.services import (
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import DocumentNotFoundError
-from app.shared.schemas.literals import FLSpielerStufe
 from tests.database import a_clean_database
-from tests.documents import saison_document, team_document
+from tests.documents import rules_document, saison_document, team_document
 from tests.isolation import refused_code
 from tests.worker import worker_database
 
-# Typed as the `Literal` list `FLSaisonRules` declares: a bare `list[str]` is invariant against it.
-STUFEN: list[FLSpielerStufe] = ["E1", "Q1", "Q2", "Q3", "Q4"]
-
-RULES = FLSaisonRules(
-    win_points=3,
-    draw_points=1,
-    loss_points=0,
-    qualifiers_per_gruppe=2,
-    number_of_gruppen=2,
-    teams_per_gruppe=4,
-    tiebreak_order="tordifferenz",
-    max_kader_size=50,
-    forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
-    allowed_stufen=STUFEN,
-)
+RULES = FLSaisonRules.model_validate(rules_document(number_of_gruppen=2, max_kader_size=50))
 
 
 class TestEnteringASeason:

@@ -13,7 +13,7 @@ from app.api.saisons.schedule import (
     qualifier_count,
     schedule_for,
 )
-from app.api.saisons.schemas import MAX_TEAMS_PER_GROUP, MIN_TEAMS_PER_GROUP, FLSaisonForfeitErgebnis, FLSaisonRules
+from app.api.saisons.schemas import MAX_TEAMS_PER_GROUP, MIN_TEAMS_PER_GROUP, FLSaisonRules
 from app.api.saisons.services import (
     DRAWN_HOLDING_ITS_SIDES,
     RECORDED_FACT_FIELDS,
@@ -463,18 +463,7 @@ class TestTheDrawFollowsTheEntryOrderAlone:
         assert signature(draw(groups, teams, qualifiers, entered=tuple(reversed(entered)))) == signature(draw(*shape))
 
 
-RULES = FLSaisonRules(
-    win_points=3,
-    draw_points=1,
-    loss_points=0,
-    qualifiers_per_gruppe=2,
-    number_of_gruppen=4,
-    teams_per_gruppe=6,
-    tiebreak_order="tordifferenz",
-    max_kader_size=20,
-    forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
-    allowed_stufen=["Q1"],
-)
+RULES = FLSaisonRules.model_validate(rules_document(teams_per_gruppe=6))
 
 FULL: Mapping[FLGruppenNames, int] = {"A": 6, "B": 6, "C": 6, "D": 6}
 
