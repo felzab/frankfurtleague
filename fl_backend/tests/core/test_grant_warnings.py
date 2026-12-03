@@ -1,10 +1,4 @@
-"""
-CORE · what the boot says about the grants, and that it boots anyway
-
-`app/core/db.py :: warn_about_the_grants` reads one `find`, so a collection standing in for that
-read is all most cases meet; one db case boots over a real collection, so the lifespan's own call
-is asserted as well as run.
-"""
+"""What the boot says about the grants, and that it boots anyway, over a stand-in for its one `find` and over a real collection."""
 
 import logging
 from collections.abc import Mapping, Sequence
@@ -47,7 +41,6 @@ async def warned(rows: Sequence[Mapping[str, Any]], caplog: pytest.LogCaptureFix
     return [record.getMessage() for record in caplog.records]
 
 
-OWNER = {"address": "inhaberin@frankfurtleague.de", "admin_tier": "owner"}
 ADMINISTRATOR = {"address": "anna@frankfurtleague.de", "admin_tier": "administration"}
 
 
