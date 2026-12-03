@@ -199,11 +199,7 @@ async def _pull_the_teams_open_row(
     records: RecordCollections,
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """The pending registration a team's press names, judged in the press's session: the row, the seat, then its state.
-
-    `role_not_held` alike for an unknown id and another team's row; a 404 only to the row's own team, for a row it has
-    declined since.
-    """
+    """The pending registration a team's press names, judged in its session: `role_not_held` alike for an unknown id and another team's row."""
 
     registrierung_raw = await pull_registrierung(
         registrierungen_collection=registrierungen_collection, registrierung_id=registrierung_id, session=session
@@ -298,9 +294,8 @@ async def admit(
                 session=session,
             )
         else:
-            # Read here, not by the address lookup, which serves no consent record: a choice the person moved after
-            # confirming the registration stands. A pending address change of theirs stands too, asked over the address
-            # this admission proves again.
+            # Read here, never by the address lookup, so a consent choice the person moved after confirming stands, as does a
+            # pending address change of theirs, asked over the address this admission proves again.
             saved = await spieler_collection.find_one({"_id": spieler_id}, projection={"einwilligung": 1}, session=session)
             await patch_one_in_db(
                 collection=spieler_collection,

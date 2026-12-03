@@ -80,9 +80,8 @@ KONTAKT_SEATS: Final[tuple[FLKontaktSeat, ...]] = get_args(FLKontaktSeat.__value
 # team having left it.
 type FLKontaktRow = Literal["open", "saison_past", "exited"]
 
-# Wider than the administrative payload's: the WhatsApp scope is the person's own, set on their
-# confirmation page and moved by their account page's seat PATCH; an administrator's payload offering it
-# would transcribe one.
+# Wider than the administrative payload's: the WhatsApp scope is the person's own, which an administrator's payload
+# offering it would transcribe.
 type FLKontaktKenntnisnahmeScope = Literal["kontakt_data", "kontakt_data_whatsapp"]
 
 # --- The pupils
@@ -113,9 +112,8 @@ type FLConfirmationState = Literal["valid", "confirmed", "expired"]
 # `owner` holds every power `administration` does, and is reached only by a handover, never by a grant.
 type FLAdminTier = Literal["owner", "administration"]
 
-# How an address change takes effect: the person's own start, confirmed at the address on file and then at the new
-# one, or an administrator's for a person who lost the address on file, waiting after its
-# confirmation. No third: whoever can still sign in at the address on file changes it themselves.
+# How an address change takes effect: the person's own, or an administrator's for a person who lost the address on
+# file, waiting after its confirmation; whoever can still sign in there changes it themselves.
 type FLAddressChangeWay = Literal["account", "waiting_period"]
 
 # Why the address tool refuses this reader an address's change: `own_address` their own address, `admin_address`

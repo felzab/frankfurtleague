@@ -90,10 +90,7 @@ def _as_seat(kontakte: Mapping[str, Any], seat: FLKontaktSeat, *, also: FLKontak
 
 
 def _seats_of(kontakte: Mapping[str, Any]) -> list[FLTeamSeat]:
-    """One entry per person, in `KONTAKT_SEATS` order: a Trainer holding the seat `trainer_is_also` names is one entry naming both.
-
-    Only beside a Trainer who stands: an emptied Trainer's seat names nobody whose second seat it could be.
-    """
+    """One entry per person in `KONTAKT_SEATS` order, a standing Trainer holding the seat `trainer_is_also` names being one entry."""
 
     also: FLKontaktSeat | None = kontakte.get("trainer_is_also") if kontakte.get("trainer") is not None else None
 
@@ -173,8 +170,8 @@ async def patch_einwilligung(
         await transact(db, write)
 
 
-# What a team's pages read of the confirmation rows of its fixtures: the judgement's fields, and the answer's way and
-# proposal, which the Übersicht states of the team's own row alone. Never who answered.
+# What a team's pages read of its fixtures' confirmation rows: the judgement's fields and the answer's way and proposal,
+# never who answered.
 SPIELBESTAETIGUNG_ROW_FIELDS: Final[Mapping[str, int]] = {
     "saison_id": 1,
     "spiel_id": 1,
@@ -191,10 +188,7 @@ OWN_AUFSTELLUNG_AS: Final = "own_aufstellung"
 
 
 def _team_spiele_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, Any]]:
-    """The team's fixtures of the season as the public reads join them, in the draw's order.
-
-    Each with its matchday, the team's stored line-up and every unclosed club row of the fixture.
-    """
+    """The team's fixtures of the season as the public reads join them, in the draw's order, with matchday, line-up and club rows."""
 
     return [
         *build_spiele_pipeline(db_filter=build_team_spiele_filter(saison_id=saison_id, team_id=team_id), sort_by=[("spiel_nr", 1)]),

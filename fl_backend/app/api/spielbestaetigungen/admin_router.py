@@ -149,9 +149,8 @@ async def discard_spielbestaetigung(
         )
         state = AnsetzungState(spiel=found[0], junctions=junctions)
         refuse(find_proposal_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
-        # A save moving the match writes the fixture, and a club's exit every fixture of its season, so either landing
-        # beside this write conflicts with it and the retry judges the fixture it left, rather than the club being told
-        # that a slot stands which the match has left.
+        # A save moving the match and a club's exit each write the fixture, so either landing beside this write conflicts
+        # and the retry judges the fixture it left, rather than the club being told of a slot the match has left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
 
         await patch_one_in_db(
@@ -171,8 +170,8 @@ async def discard_spielbestaetigung(
             session=session,
         )
 
-        # Owed though no request was ever stamped, as `notice_owed` asks: the decline it discards was the club's own
-        # answer, given signed in. An open proposal's club stands on the fixture, whose every side holds a season row.
+        # Owed though no request was ever stamped, the decline being the club's own answer; an open proposal's club stands
+        # on the fixture, whose every side holds a season row.
         junction = next(junction for junction in state.junctions if junction["team_id"] == row["party"]["team_id"])
         names = junction_names_of(spielbestaetigung_raw=row, ansetzung_state=state)
         data = notice_data_of(
@@ -233,7 +232,7 @@ async def adopt_spielbestaetigung(
             )
         except APIError as refused:
             # The paths the save names are its body's, which this request does not carry: kept, they pick the status
-            # line's sentence, as the save's own page words them, and mark no box.
+            # line's sentence and mark no box.
             refuse(as_judged_on_the_stored_proposal(refused))
 
     await transact(db, adopt_the_proposal)

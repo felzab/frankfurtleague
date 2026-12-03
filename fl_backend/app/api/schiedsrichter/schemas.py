@@ -205,10 +205,8 @@ class FLSchiedsrichterConfirmationViewConfirmed(BaseReadModel):
     answered_at: CustomDateString
 
 
-# One member per state, as the landing's season is: each state is served with exactly the fields its page reads, so a
-# confirmed link holding no day is a refused answer rather than a null the page must guess about. Nothing that says who
-# the person is: the link went to an address an administrator typed and nobody has confirmed, which behind a typo is a
-# stranger's.
+# One member per state, each with exactly the fields its page reads, and nothing that says who the person is: the link
+# went to an address an administrator typed and nobody has confirmed, which behind a typo is a stranger's.
 FLSchiedsrichterConfirmationViewResponse = Annotated[
     FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLConfirmationViewExpired,
     Field(discriminator="state"),
@@ -233,10 +231,7 @@ class FLSchiedsrichterSingleResponse(BaseReadModel):
 
 
 class FLSchiedsrichterSelfPerson(BaseReadModel):
-    """One referee record's stored data as its own person reads it: contact details, never the link's bookkeeping.
-
-    Its consent is the account page's, whose entry extends this.
-    """
+    """One referee record's stored data as its own person reads it: contact details, never the link's bookkeeping."""
 
     schiedsrichter_id: CustomObjectId
     name: CustomNonEmptyString
@@ -248,25 +243,22 @@ class FLSchiedsrichterSelfPerson(BaseReadModel):
 class FLSchiedsrichterSpiel(FLTeamPageSpiel):
     """One fixture booked to the signed-in referee, as their one list shows it.
 
-    The fixture as the public reads serve it, with its matchday, as a club's own list serves its matches; and the booking
-    they were asked about and the report they owe.
+    The fixture as the public reads serve it, with its matchday, the booking they were asked about and the report they owe.
     """
 
-    # The newest row asking them to confirm the fixture, which an answer names
-    # (`POST /spielbestaetigungen/{spielbestaetigung_id}/answer`); null where none asks them.
+    # The newest row asking them to confirm the fixture, which an answer names; null where none asks them.
     spielbestaetigung_id: CustomObjectId | None
     # Null exactly where `spielbestaetigung_id` is.
     state: FLSpielbestaetigungSchiedsrichterState | None
-    # Whether they still referee it: false once a club's exit ends it unplayed, as the pass's notice told them; nothing is then
-    # answered or reported.
+    # Whether they still referee it: false once a club's exit ends it unplayed, and nothing is then answered or reported.
     officiates: bool
     # Whether the fixture has been played: from its kick-off, or from its day where it holds no time. Judged here, by the
     # rule that closes the booking, so a page offers no answer the booking no longer takes.
     past: bool
     # When its report was first sent, whoever wrote it; null where none stands.
     submitted_at: datetime | None
-    # Whether the referee writes its report now, as the Spielbericht read's `reportable` judges the same fixture: booked to
-    # them still, played, neither called off nor struck out, its season running. A no-show's included, which nobody owes.
+    # Whether the referee writes its report now: booked to them still, played, neither called off nor struck out, its
+    # season running. A no-show's included, which nobody owes.
     reportable: bool
     # Whether the referee owes its report now, which the list marks as work open on the fixture.
     bericht_owed: bool

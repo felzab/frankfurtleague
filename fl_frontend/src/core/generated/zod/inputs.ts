@@ -801,11 +801,9 @@ export const BewerbungenPatchEinwilligungBody = zod
   );
 
 /**
- * Write a person into one seat, whatever its state, and mail them a fresh link; an acceptance waits on their answer.
+ * Write a person into one seat, or both seats one person holds, and mail them a fresh link, the seat's deadline restarted.
  *
- * Where one person holds two seats both are written, the last holder's link opens nothing afterwards, and the seat's
- * deadline starts again from today. A finished season's application takes no write, as it takes no fresh link. A
- * `dry_run` is refused as the write would be, and answers 204 and writes nothing where it would land.
+ * A finished season's application takes no write, and a `dry_run` is refused as the write would be and answers 204 where it would land.
  * @summary Write the person one contact seat holds and mail them a fresh link
  */
 export const bewerbungenPostKontaktSeatPathBewerbungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1577,9 +1575,8 @@ export const SaisonsGetTeamParams = zod.object({
 /**
  * Create a referee and owe them their confirmation link, answering the address it goes to.
  *
- * Entering a referee is the invitation, with no second press deciding whether they are asked, since a referee nobody
- * asked is a name nobody consented to publish. A `dry_run` is refused as the create would be, and answers 204 and
- * writes nothing where it would land.
+ * Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would
+ * be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
 export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin = 0;
@@ -1644,9 +1641,9 @@ export const SchiedsrichterPostConfirmationBody = zod.object({
 });
 
 /**
- * Erase the entry the referee's link opens, on their objection, as a contact seat's objection empties the seat.
+ * Erase the entry the referee's link opens, on their objection.
  *
- * The entry goes as the hourly pass erases one: its coming bookings removed, a played fixture's kept naming nobody.
+ * Its coming bookings are removed, and a played fixture's booking is kept naming nobody.
  * @summary Decline one Schiedsrichter's entry
  */
 export const schiedsrichterPostDeclineBodyTokenMin = 1;
@@ -1724,7 +1721,7 @@ export const SchiedsrichterGetSchiedsrichterByIdParams = zod.object({
  * Update a referee on the `version` the editor was served, answering the version stored.
  *
  * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
- * confirmed referee's address moves only through an address change. A `dry_run` is refused as the update would be, and
+ * confirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and
  * answers 204 and writes nothing where it would land.
  * @summary Update a Schiedsrichter
  */
@@ -2068,12 +2065,11 @@ export const SpieleGetSpielAdminParams = zod.object({
 /**
  * Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
  *
- * A save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises
- * no `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches
- * nothing. A save lifting a call-off owes each mailbox the call-off told, of a party still the fixture's, the notice
- * that the match takes place after all. A `dry_run` writes nothing and answers the same report, with the parties the
- * save would mail, through the confirmation pass or that notice, and the later results the save would delete, which
- * the save's `voided_ergebnisse` must name back.
+ * A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
+ * and refused where that stamp matches nothing, and a save lifting a call-off tells each mailbox the call-off told, of a
+ * party still the fixture's, that the match takes place after all. A `dry_run` writes nothing and answers the same
+ * report, with the parties the save would mail and the later results it would delete, which the save's
+ * `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpielPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2885,9 +2881,7 @@ export const TeamsPutAustrittBody = zod
     reason: zod.string().min(teamsPutAustrittBodyReasonMin).max(teamsPutAustrittBodyReasonMax).regex(teamsPutAustrittBodyReasonRegExp),
     type: zod.enum(["disqualifikation", "rueckzug"]),
   })
-  .describe(
-    "The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.\n\nOn the write side alone, so a read model takes a stored blank or a longer reason as it stands.",
-  );
+  .describe("The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.");
 
 /**
  * Set the signed-in person's two consents on every seat they hold on this team's season row: WhatsApp and media.

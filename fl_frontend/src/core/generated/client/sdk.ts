@@ -800,9 +800,8 @@ export const getBewerbungenSweepSaisonUrl = () => {
 /**
  * Run each season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.
  *
- * A row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock
- * written in one go whose write fails; what each clock erased is recorded in the action log. Every season is walked,
- * whatever its status, each apart (`pass_each`).
+ * A row or a season that cannot be written is passed over, counted in `failed` and met again by the next pass, and
+ * what each clock erased is recorded in the action log.
  * @summary Run every season's application clocks
  */
 export const bewerbungenSweepSaison = async (options?: Parameters<typeof systemKeyPassTransport>[1]): Promise<FLSaisonRetentionResponse> => {
@@ -907,11 +906,9 @@ export const getBewerbungenPostKontaktSeatUrl = (bewerbungId: string, seat: stri
 };
 
 /**
- * Write a person into one seat, whatever its state, and mail them a fresh link; an acceptance waits on their answer.
+ * Write a person into one seat, or both seats one person holds, and mail them a fresh link, the seat's deadline restarted.
  *
- * Where one person holds two seats both are written, the last holder's link opens nothing afterwards, and the seat's
- * deadline starts again from today. A finished season's application takes no write, as it takes no fresh link. A
- * `dry_run` is refused as the write would be, and answers 204 and writes nothing where it would land.
+ * A finished season's application takes no write, and a `dry_run` is refused as the write would be and answers 204 where it would land.
  * @summary Write the person one contact seat holds and mail them a fresh link
  */
 export const bewerbungenPostKontaktSeat = async (
@@ -1447,9 +1444,7 @@ export const getRegistrierungenSweepRegistrierungenUrl = () => {
  * Erase each season's due registrations, as of today in Europe/Berlin.
  *
  * A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
- * still undecided once the season is `past`. A clock whose erasure fails is counted once in `failed` and met again next
- * pass; what each clock erased is recorded in the action log. Every season is walked, whatever its status, each apart
- * (`pass_each`).
+ * still undecided once the season is `past`; a clock whose erasure fails is counted in `failed` and met again next pass.
  * @summary Run every season's registration retention clocks
  */
 export const registrierungenSweepRegistrierungen = async (
@@ -1635,10 +1630,8 @@ export const getSaisonsSweepSaisonRetentionUrl = () => {
 /**
  * Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
  *
- * Once a later season has ended, the season's fixture answers and match reports keep the league's record alone. A row
- * that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock written in
- * one go whose write fails; what each clock cleared is recorded in the action log. Every season is walked, whatever its
- * status, each apart (`pass_each`).
+ * Once a later season has ended, its fixture answers and match reports keep the league's record alone, and a row or a
+ * season that cannot be written is passed over, counted in `failed` and met again by the next pass.
  * @summary Run every season's retention clocks over its season rows, fixture answers and match reports
  */
 export const saisonsSweepSaisonRetention = async (
@@ -1953,9 +1946,8 @@ export const getSchiedsrichterPostSchiedsrichterUrl = (params?: SchiedsrichterPo
 /**
  * Create a referee and owe them their confirmation link, answering the address it goes to.
  *
- * Entering a referee is the invitation, with no second press deciding whether they are asked, since a referee nobody
- * asked is a name nobody consented to publish. A `dry_run` is refused as the create would be, and answers 204 and
- * writes nothing where it would land.
+ * Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would
+ * be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
 export const schiedsrichterPostSchiedsrichter = async (
@@ -1999,9 +1991,9 @@ export const getSchiedsrichterPostDeclineUrl = () => {
 };
 
 /**
- * Erase the entry the referee's link opens, on their objection, as a contact seat's objection empties the seat.
+ * Erase the entry the referee's link opens, on their objection.
  *
- * The entry goes as the hourly pass erases one: its coming bookings removed, a played fixture's kept naming nobody.
+ * Its coming bookings are removed, and a played fixture's booking is kept naming nobody.
  * @summary Decline one Schiedsrichter's entry
  */
 export const schiedsrichterPostDecline = async (
@@ -2149,7 +2141,7 @@ export const getSchiedsrichterPatchSchiedsrichterUrl = (schiedsrichterId: string
  * Update a referee on the `version` the editor was served, answering the version stored.
  *
  * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
- * confirmed referee's address moves only through an address change. A `dry_run` is refused as the update would be, and
+ * confirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and
  * answers 204 and writes nothing where it would land.
  * @summary Update a Schiedsrichter
  */
@@ -2284,8 +2276,7 @@ export const getSpielbestaetigungenSweepSpielbestaetigungenUrl = () => {
  * Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.
  *
  * Each step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's
- * deadline leaves stay due for the next pass. The `active` seasons alone are walked, each apart (`pass_each`): a
- * confirmation serves no purpose once its season is over.
+ * deadline leaves stay due for the next pass; the `active` seasons alone are walked, each apart.
  * @summary Run every running season's fixture confirmation pass
  */
 export const spielbestaetigungenSweepSpielbestaetigungen = async (
@@ -2464,12 +2455,11 @@ export const getSpielePatchSpielUrl = (spielId: string, params?: SpielePatchSpie
 /**
  * Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
  *
- * A save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises
- * no `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches
- * nothing. A save lifting a call-off owes each mailbox the call-off told, of a party still the fixture's, the notice
- * that the match takes place after all. A `dry_run` writes nothing and answers the same report, with the parties the
- * save would mail, through the confirmation pass or that notice, and the later results the save would delete, which
- * the save's `voided_ergebnisse` must name back.
+ * A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
+ * and refused where that stamp matches nothing, and a save lifting a call-off tells each mailbox the call-off told, of a
+ * party still the fixture's, that the match takes place after all. A `dry_run` writes nothing and answers the same
+ * report, with the parties the save would mail and the later results it would delete, which the save's
+ * `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpiel = async (

@@ -29,11 +29,7 @@ from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.shared.schemas.literals import SIDES
 
-# --- The fixture a row is judged against.
-
-# What the pass and a party's pages read off a fixture through the name join: its id, the Ansetzung's inputs, what a
-# page or a mail states of it, what `reason_to_close` decides on, and the booked referee's id, which it compares a
-# referee's row against. Never the rent or the note.
+# What a judgement, a page or a mail reads off a fixture through the name join: never the rent or the note.
 JUDGED_SPIEL_FIELDS: Mapping[str, int] = {
     "_id": 1,
     **dict.fromkeys(ANSETZUNG_QUELLEN.values(), 1),
@@ -60,8 +56,8 @@ async def pull_named_spiele(
     )
 
 
-# What a row's state judges of the clubs' season rows its Ansetzung names: each club's exit, and no seat holder at all.
-# Every read judging a state projects it, so a field a judge comes to read is added once.
+# What a row's state judges of its clubs' season rows, each club's exit and no seat holder; every read judging a state
+# projects it, so a field a judge comes to read is added once.
 JUDGED_JUNCTION_FIELDS: Final[Mapping[str, int]] = {"_id": 0, "team_id": 1, "austritt.date": 1}
 
 # The clubs' season rows as an answer reads them: what the close judges, and the name the act records.
@@ -94,11 +90,8 @@ async def pull_ansetzung_state(
     return AnsetzungState(spiel=spiel, junctions=junctions)
 
 
-# --- The administrator's read.
-
-# What the match editor reads of a row: what it serves, and what the row's state, due day and lapse are judged by. An
-# allow-list, so a block a row still carries and no administrator reads, an old seat's address among them, never leaves
-# the database.
+# What the match editor reads of a row, as an allow-list, so a block a row still carries that no administrator reads,
+# an old seat's address among them, never leaves the database.
 ADMIN_ROW_FIELDS: Final = ["party", "ansetzung", "deadline", "asked_at", "answer", "closed"]
 
 
@@ -112,8 +105,6 @@ async def pull_admin_rows(*, spielbestaetigungen_collection: ReadCollection, db_
     )
 
 
-# --- A referee's own rows.
-
 # What a referee's answer and their own list read of a row: no deadline, a referee answering signed in until the
 # fixture's kick-off.
 OWN_ROW_FIELDS: Mapping[str, int] = {
@@ -126,9 +117,6 @@ OWN_ROW_FIELDS: Mapping[str, int] = {
 }
 
 
-# --- The season's end: what its parties' answers leave on its fixtures.
-
-
 async def strip_the_seasons_confirmations(
     *,
     spielbestaetigungen_collection: AsyncCollection,
@@ -136,11 +124,7 @@ async def strip_the_seasons_confirmations(
     # The caller has judged the season after ended, outside this session: a past season never reopens, so that still holds.
     session: AsyncClientSession,
 ) -> int:
-    """Once the season after has ended, every reason left on the season's rows, answering how many rows that took.
-
-    A replaced club's rows, a referee's and an administrator's reason among them; each answer's way and who gave it, by
-    seat or kind, stay as the record.
-    """
+    """Once the season after has ended, clear every reason left on the season's rows, answering how many rows that took."""
 
     reasons = await patch_many_in_db(
         collection=spielbestaetigungen_collection,
@@ -163,9 +147,6 @@ async def strip_the_seasons_confirmations(
     return stripped
 
 
-# --- What a write owing mails read their recipients off.
-
-
 async def anchor_the_referees_told(
     *,
     schiedsrichter_collection: AsyncCollection,
@@ -173,10 +154,7 @@ async def anchor_the_referees_told(
     # Committed on its own, the anchor conflicts with no erasure.
     session: AsyncClientSession,
 ) -> None:
-    """Write the referees a step tells.
-
-    A referee's erasure deletes only the rows its snapshot holds, never the mint's insert beside it, so this write conflicts.
-    """
+    """Write the referees a step tells: an erasure deletes only the rows its snapshot holds, never the mint's insert beside it."""
 
     await anchor_in_db(collection=schiedsrichter_collection, db_filter={"_id": {"$in": list(schiedsrichter_ids)}}, session=session)
 
@@ -188,19 +166,12 @@ async def anchor_the_spiele_acted_on(
     # Committed on its own, the anchor conflicts with no save.
     session: AsyncClientSession,
 ) -> None:
-    """Write the fixtures a write judged and writes rows or owes mails about, as it read them.
-
-    A save moving one of them writes nothing else the write writes, so without this write both commit and the write's
-    mails name a slot the fixture has left. With it the two conflict, and the retry judges the fixture as the save left
-    it.
-    """
+    """Write the fixtures a write judged, so a save moving one conflicts and the retry judges it, never mailing a slot it left."""
 
     await anchor_in_db(collection=spiele_collection, db_filter={"_id": {"$in": sorted(set(spiel_ids), key=str)}}, session=session)
 
 
-# --- An Austritt's opponents.
-
-# What `austritt_notices_of` judges and lists of a fixture, which holds no name: each club's comes off its season row.
+# What an exit's notices judge and list of a fixture, which holds no name: each club's comes off its season row.
 AUSTRITT_SPIEL_FIELDS: Final = ["team1", "team2", "date", "time", "ergebnis", "sonderereignis"]
 
 
@@ -243,8 +214,8 @@ async def owe_the_austritt_notices_in_session(
     )
 
 
-# What the exit's recipients judge a fixture by: its sides, slot and event, as the notices read them, and the ground and
-# the booked referee, which a referee row's close compares.
+# What the exit's recipients judge a fixture by: the notices' fields, and the ground and booked referee a referee row's
+# close compares.
 AUSTRITT_RECIPIENT_SPIEL_FIELDS: Final = [*AUSTRITT_SPIEL_FIELDS, "spielort.spielort_id", "schiedsrichter.schiedsrichter_id"]
 
 
@@ -287,14 +258,10 @@ async def pull_austritt_recipients(
     start_date: str,
     junctions: Mapping[Any, Mapping[str, Any]],
     now: datetime,
+    # A snapshot outside a transaction, so a referee erased under it is either named or reached by no row, never unnamed.
     session: AsyncClientSession,
 ) -> list[tuple[str | None, list[FLSpielRecipient]]]:
-    """Whom an exit of the club would mail, each by name beside the day an exit reaches them from (`austritt_recipients_of`).
-
-    `junctions` maps every club of the season to its season row, its seats, exit and name among it. Read in a snapshot
-    `session` and outside a transaction, as the page reading it is: a referee erased under it, rows and record in one
-    write, is either named or reached by no row, never reached and unnamed.
-    """
+    """Whom an exit of the club would mail, each by name beside the day an exit reaches them from."""
 
     spiele = await pull_whole_from_db(
         collection=spiele_collection,

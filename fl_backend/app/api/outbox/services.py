@@ -1,9 +1,7 @@
 """Every mail the league owes, one row per recipient, written in the transaction of the write owing it.
 
-The transactional outbox, its rows drained by polling: the write and its mail commit or fail together, and a drain the
-frontend runs hands each row out under a lease of its own, so two drains never hold one row and a drain that dies leaves
-its rows to the next once the lease lapses. Delivery is at least once; the provider's idempotency key per hand-out is
-what keeps a repeated send of one hand-out from being a second mail in the inbox.
+A drain hands each row out under a lease of its own, and the provider's idempotency key per hand-out keeps a repeated
+send from being a second mail in the inbox.
 """
 
 from collections.abc import Mapping, Sequence
@@ -40,9 +38,8 @@ LEASE_DURATION: Final = timedelta(minutes=10)
 # daily quota, a moment's outage) is not asked again by every drain the next writes start.
 REPETITION_AFTER: Final = timedelta(minutes=1)
 
-# How old a mail may grow unsent before it is given up, the one bound on its retries: past the provider's daily quota
-# resetting once, so a busy day delays a mail rather than losing it. A sign-in mail's bound is its secret's lapse.
-# Published, since the privacy notice states how long a deletion's notice may wait.
+# How old a mail other than a sign-in's may grow unsent before it is given up, past one reset of the provider's daily
+# quota so a busy day delays a mail rather than losing it.
 type FLDeliveryDeadlineDays = Literal[2]
 DELIVERY_DEADLINE_DAYS: Final[FLDeliveryDeadlineDays] = 2
 DELIVERY_DEADLINE: Final = timedelta(days=DELIVERY_DEADLINE_DAYS)
@@ -91,23 +88,18 @@ FOLLOWS: Final[Mapping[FLOutboxDeliveryState, tuple[FLOutboxDeliveryState | None
 
 @dataclass(frozen=True)
 class OwedMail:
-    """One mail a league write owes one recipient.
+    """One mail a league write owes one recipient, `data` being the kind's member of `FLOutboxData`."""
 
-    `data` is the kind's member of `FLOutboxData`, whose `kind` is the row's.
-    `key` is the mail's identity: the same on a replay of the write, so the replay finds the row its first run
-    wrote and owes nothing twice, and distinct for every recipient and every mail the write owes. `link` mints a link at
-    the hand-out on the record `reference` names. `valid_until` ends the row where its link dies before `DELIVERY_DEADLINE`:
-    the mail states the link's life, which a late send would make false. `team` names the club whose contact seats the
-    mail goes to, every such mail naming it: the hand-out drops it where no confirmed seat there holds `to` any more, and
-    `enqueue_mails` anchors its season row.
-    """
-
+    # The same on a replay of the write, so the replay owes nothing twice, and distinct for every recipient and mail.
     key: str
     to: str
     data: FLOutboxData
     reference: FLOutboxReference | None = None
+    # Minted at the hand-out on the record `reference` names.
     link: FLOutboxLink | None = None
+    # Ends the row where its link dies before the delivery deadline, since a late send would make the mail's dates false.
     valid_until: datetime | None = None
+    # Set on every mail to a club's contact seats, which the hand-out drops once no confirmed seat there holds `to`.
     team: FLOutboxTeam | None = None
 
 
@@ -124,13 +116,7 @@ async def enqueue_mails(
     mails: Sequence[OwedMail],
     now: datetime,
 ) -> None:
-    """Owe every mail one write owes, inside its transaction, in two commands however many: one read of the keys, one insert.
-
-    A key already stored is a replay's, and owes nothing again. The keys must be distinct. Mails naming a club anchor the
-    season rows they name, one command more. A mail whose link supersedes the record's earlier ones drops every other
-    open mail about its record and seat that would supersede them too, one command more: handed out after it, such a mail
-    would replace its link with an older one.
-    """
+    """Owe every mail one write owes, inside its transaction, a key already stored being a replay's and owing nothing again."""
 
     if not mails:
         return
@@ -148,8 +134,7 @@ async def enqueue_mails(
         return
 
     # Ahead of the insert: the season rows whose seats the club mails were read off, so an erasure, a Widerspruch or an
-    # address moved on one of them beside this write conflicts with it rather than leaving the mailbox it left told. The
-    # rows' own database handle, as `record_act` reaches the action log, so no caller hands it in.
+    # address moved on one of them beside this write conflicts with it rather than leaving the mailbox it left told.
     teams = {(mail.team.saison_id, mail.team.team_id) for mail in new if mail.team is not None}
     if teams:
         await anchor_in_db(
@@ -164,6 +149,8 @@ async def enqueue_mails(
         session=session,
     )
 
+    # Every other open superseding mail about the record and seat goes: handed out after this one, it would replace this
+    # link with an older one.
     replaced = [reference_filter(mail.reference) for mail in new if mail.reference is not None and mail.link is not None and mail.link.replaced]
     if replaced:
         await patch_many_in_db(
@@ -175,7 +162,7 @@ async def enqueue_mails(
 
 
 def row_of(mail: OwedMail, *, now: datetime, secret: str | None, valid_until: datetime | None) -> dict[str, Any]:
-    """One owed mail's row as `outbox` stores it. `valid_until` is its deadline, and the row's deletion too where it holds a `secret`."""
+    """One owed mail's row as `outbox` stores it, `valid_until` its deadline and, where it holds a `secret`, its deletion."""
 
     if secret is not None and valid_until is None:
         raise ValueError("a secret is held until it lapses, and this one names no lapse")
@@ -190,9 +177,8 @@ def row_of(mail: OwedMail, *, now: datetime, secret: str | None, valid_until: da
     return {
         "key": mail.key,
         "kind": mail.data.kind,
-        # Folded here rather than trusted from each caller: a recipient read off a row the database holds unfolded, a grant
-        # pasted by hand among them, would store a `to` every lookup by address misses. The fold that never raises, so a
-        # mail to an address no rule takes today is still owed.
+        # Folded here, never trusted from a caller, since a recipient read off a row held unfolded would store a `to` every
+        # lookup by address misses, and by the fold that never raises, so the mail is still owed.
         "to": sign_in_identifier(mail.to),
         # JSON, so an instant keeps its offset and reads back as the aware value its member requires.
         "data": mail.data.model_dump(mode="json"),
@@ -206,7 +192,7 @@ def row_of(mail: OwedMail, *, now: datetime, secret: str | None, valid_until: da
         "recorded_at": now,
         "deadline": deadline,
         # A secret goes with its lapse; any other row at the latest a retention after its deadline, which its final
-        # state brings forward (`final_update`).
+        # state brings forward.
         "erase_at": deadline if secret is not None or mail.data.kind in SHORT_LIVED_KINDS else deadline.astimezone(UTC) + RETENTION,
         "lease": None,
         "leased_until": None,
@@ -217,14 +203,12 @@ def row_of(mail: OwedMail, *, now: datetime, secret: str | None, valid_until: da
 
 
 def final_update(state: FLOutboxRowState, *, now: datetime) -> Mapping[str, Any]:
-    """A row's final state: the claim released, the data and any secret removed, deleted a retention from now.
-
-    `$min`, so a sign-in row keeps its own lapse, which is sooner, and an ordinary row's retention dates from this state.
-    """
+    """A row's final state: the claim released, the data and any secret removed, deleted a retention from now at the latest."""
 
     return {
         "$set": {"state": state, "lease": None, "leased_until": None},
         "$unset": {"data": "", "secret": ""},
+        # `$min`, so a sign-in row keeps its own lapse, which is sooner.
         "$min": {"erase_at": now.astimezone(UTC) + RETENTION},
     }
 

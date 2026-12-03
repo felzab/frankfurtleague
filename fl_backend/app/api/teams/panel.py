@@ -64,8 +64,7 @@ class FLTeamPanelRegistrierung(BaseModel):
 class FLTeamOverviewResponse(BaseReadModel):
     """A team's Übersicht in one read: the team's head, the work open for it, and its three seats.
 
-    The three lists are open work alone and carry no totals: the dates awaiting the team's answer or the league's
-    decision, the coming fixtures the team has entered no line-up for, and the registrations awaiting its decision.
+    The three lists are open work alone and carry no totals.
     """
 
     # The season row's own code and the club's full name, which the page's head shows.

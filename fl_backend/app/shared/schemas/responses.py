@@ -8,25 +8,17 @@ from app.shared.schemas.custom import CustomVersion
 
 
 class BaseReadModel(BaseModel):
-    """The base a served model holding a field with a default takes, so the field the answer always carries is published as required.
+    """The base a served model holding a field with a default takes, so the field the answer always carries is published as required."""
 
-    Pydantic sets this per model, a nested model's default included; a model a payload also declares stays off it, or its
-    input and output schemas part into two components.
-    """
-
+    # Per model, a nested one's included; a model a payload also declares stays off it, or its schemas part in two.
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
 
 class BasePayload(BaseModel):
-    """Every request body's base, and the base of each model one nests: a key the model does not declare is refused.
+    """Every request body's base and each nested model's: an undeclared key is refused, and text is stripped before any bound."""
 
-    Every text loses the whitespace at its edges before any bound or pattern judges it, so a floor refuses spaces alone.
-
-    Beside the read base, never above it: a read model refusing an unknown key would refuse a stored document the
-    collection has grown. A payload deriving from a read shape names this base last, since Pydantic merges a model's
-    bases' configurations in order and the later wins.
-    """
-
+    # Beside the read base, never above it, lest a read refuse a key a stored document has grown, and named last by a
+    # payload deriving from a read shape, the later base's configuration winning.
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
@@ -37,9 +29,8 @@ class FLRefusedField(BaseModel):
     # Pydantic's error `type`, never its English `msg`: one of Pydantic's own, a domain rule's `Rule`, or on an
     # endpoint's refusal its `Code`.
     kind: str
-    # The bounds the rule holds the refused value to, JSON scalars or a list of whole numbers, by the names the rule
-    # gives them, one of which can be another field of the same payload: a domain rule's context, or an endpoint
-    # refusal's bounds. Empty for Pydantic's own kinds and where the rule names none.
+    # The bounds the rule holds the refused value to, JSON scalars or whole-number lists by the rule's names, one possibly
+    # another field of the payload; empty for Pydantic's own kinds and where the rule names none.
     ctx: dict[str, Bound]
 
 

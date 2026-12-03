@@ -5,8 +5,7 @@ from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, TypeA
 
 from app.api.outbox.schemas import FLOutboxStatus
 
-# Imported rather than restated: an application's three people become the junction's three people at acceptance, so a
-# second declaration of the block is one the two would drift apart on. Acyclic: no model in `teams` imports this slice.
+# Imported rather than restated, since an application's three people become the season row's three at acceptance.
 from app.api.teams.schemas import FLSaisonTeamKontakteAdmin, FLSaisonTeamKontakteRecord, FLTrainerAlso, _KontaktpersonWritablePayload
 from app.core.crud import Anchored
 from app.core.exceptions import rule_refusal
@@ -49,8 +48,8 @@ type FLBewerbungSeatState = Literal["valid", "confirmed", "declined", "expired"]
 class _FLBewerbungSeatState(BaseReadModel):
     """One seat's confirmation bookkeeping, as the record and the read share it."""
 
-    # The day the link was last mailed; a re-send moves it. Null on a seat the submission owed no mail, its mailbox holding
-    # `OPEN_LINKS_PER_MAILBOX` unanswered links, until an administrator sends one.
+    # The day the link was last mailed; a re-send moves it. Null on a seat the submission owed no mail, its mailbox at its
+    # bound of unanswered links, until an administrator sends one.
     sent_at: CustomOptionalDateString
     # The day this seat's link stops working, counted from that mail, and the application goes with it if its person
     # never answers. Not the season's `Bewerbungsfrist`, which is the window the form is open in.
@@ -90,8 +89,7 @@ class FLBewerbungSchule(BaseModel):
     full_name: CustomNonEmptyString
     schulform: FLSchulform | None
     address: FLAddress
-    # A plain string, unlike `_TeamWritable.website_url`: stored values are typed only,
-    # and refusing one on read would 500 the triage list.
+    # A plain string: stored values are typed only, and refusing one on read would 500 the triage list.
     website_url: str | None
 
 
@@ -132,8 +130,7 @@ class FLBewerbung(BaseReadModel):
     # created club's id back here, so a decided application always names one.
     team_id: CustomObjectId | None
     schule: FLBewerbungSchule | None
-    # As the team editor serves a season row's seats: no birthdate and no evidence, which no page of the administration
-    # shows. The record re-declares the stored block.
+    # No birthdate and no evidence, which no page of the administration shows; the record re-declares the stored block.
     kontakte: FLSaisonTeamKontakteAdmin
     trikot: FLBewerbungTrikot
     kader: FLBewerbungKader
@@ -151,8 +148,7 @@ class FLBewerbungConfirmationRecord(_FLBewerbungSeatState):
     """One seat's bookkeeping as `bewerbungen` stores it: the hash of every link it was mailed, each live until a re-send."""
 
     token_hashes: list[str]
-    # The day this seat's one reminder was owed. A re-send and a seat write clear it. Served to nobody: the reminder
-    # clock reads it, and no page does.
+    # The day this seat's one reminder was owed, served to nobody; a re-send and a seat write clear it.
     reminded_at: CustomOptionalDateString
     # The day this seat's person confirmed it, kept here by the acceptance, which moves the person to the season row and
     # empties the seat: a reopened link still shows what they did and when. Null while the seat holds its own stamp.
@@ -175,10 +171,7 @@ class FLBewerbungRecord(FLBewerbung):
 
     @model_validator(mode="after")
     def a_submitted_application_names_one_school(self) -> Self:
-        """No write stores both or neither, and acceptance no longer refuses either, so the read-back is what names one.
-
-        On the record alone: a served read refusing a hand-edited row would fail the whole triage list.
-        """
+        """No write stores both or neither, so the record alone judges it: a served read refusing a hand-edited row fails the triage list."""
 
         if self.status == "submitted" and (self.team_id is None) == (self.schule is None):
             raise ValueError("a submitted application names its school by `team_id` or by `schule`, and not both")
@@ -202,7 +195,7 @@ class FLAcceptBewerbungPayload(BasePayload):
     # schools may wish for one colour.
     trikot_farbe: FLTrikotFarbe | None
     # The club's code for a new school, null for a picked club, which holds its own. The administrator sets it here and
-    # the applicant never does, so a taken one is refused on this box (`duplicate_key`, naming `shorthand`).
+    # the applicant never does, so a taken one is refused on this box.
     shorthand: CustomShorthand | None
     version: CustomVersion
 
@@ -222,18 +215,17 @@ class FLBewerbungGruppeOffer(BaseModel):
     """One group an acceptance may name, and whether it has room."""
 
     gruppe: FLGruppenNames
-    # The places left, none where it is full: the bulk accept's cards take their own run's picks off this.
     free: int
 
 
 class FLBewerbungEntryOffer(BaseReadModel):
     """What an acceptance into one season would meet, so a caller offers what the write takes without deriving it."""
 
-    # An application is accepted into a `future` season alone (`entry_saison_not_future`).
+    # An application is accepted into a `future` season alone.
     status: FLSaisonStatus
     # The groups the season's rules offer, in their order.
     gruppen: list[FLBewerbungGruppeOffer]
-    # The kit colours another row of the season holds, in the palette's order, which the dialog and the bulk card disable.
+    # The kit colours another row of the season holds, in the palette's order.
     taken: list[FLTrikotFarbe]
 
 
@@ -251,7 +243,6 @@ class FLBewerbungListRow(BaseReadModel):
     # The code of the club it names; a new school takes one from the acceptance.
     shorthand: str | None
     wunschfarbe: FLTrikotFarbe
-    # What the bulk accept's card shows beside the colour, so its run takes no read per card.
     stufengroesse: int
     expected_kader: int
     wunschgegner: str | None
@@ -260,7 +251,7 @@ class FLBewerbungListRow(BaseReadModel):
     people: int
     # Whether this open application and another one for the season name the same club (`Dublette`).
     duplicate: bool
-    # Whether this open application holds a seat past `OPEN_LINKS_PER_MAILBOX`, which the sweep erases with the application
+    # Whether this open application holds a seat past its mailbox's bound, which the sweep erases with the application
     # unless an administrator sends its link.
     unmailed: bool
 
@@ -287,10 +278,10 @@ class FLBewerbungSingleResponse(BaseReadModel):
     entry: FLBewerbungEntry | None
     # The school as submitted, or the picked club's own name.
     name: str
-    # The code of the club it names, which the acceptance shows closed; null for a new school until it is accepted.
+    # The code of the club it names; null for a new school until it is accepted.
     shorthand: str | None
     seats_confirmed: int
-    # What `FLBewerbungListRow.duplicate` says of this application, which that row's one chip may leave unsaid.
+    # Whether this open application and another one for the season name the same club (`Dublette`).
     duplicate: bool
     saison: FLBewerbungEntryOffer
 
@@ -313,11 +304,7 @@ class FLBewerbungKontaktePayload(BasePayload):
 
     @model_validator(mode="after")
     def the_trainer_equals_the_seat_they_also_hold(self) -> Self:
-        """Where one person holds two seats, the two blocks agree field for field.
-
-        A mismatch is a drifted client, and stored it leaves two records of one person, unpaired by the
-        erasure and mailed two links.
-        """
+        """Two seats one person holds agree field for field: stored apart, they are two records the erasure leaves unpaired."""
 
         if self.trainer_is_also is not None and getattr(self, self.trainer_is_also) != self.trainer:
             raise ValueError(f"the seat '{self.trainer_is_also}' the Trainer also holds carries other details than the Trainer's")
@@ -336,18 +323,16 @@ class FLBewerbungSchulePayload(FLBewerbungSchule, BasePayload):
 
     # The ceilings are here and not on the read model, which the triage reads a stored one through.
 
-    # `SINGLE_LINE_PATTERN` earns a second reason on these two: the decision mail renders them as
-    # `label: value` rows, so a name holding a CR or an LF forges a line the reader cannot tell from
-    # a stated fact.
+    # `SINGLE_LINE_PATTERN` here too, since the decision mail renders these as `label: value` rows, where a name holding a
+    # CR or an LF forges a line the reader cannot tell from a stated fact.
     team_name: Annotated[str, StringConstraints(min_length=1, max_length=TEAM_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
     full_name: Annotated[str, StringConstraints(min_length=1, max_length=TEAM_FULL_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
     # Required and non-null here alone: the form offers the real Schulformen and no "keine
     # Angabe". The stored field stays nullable.
     schulform: FLSchulform
     address: FLBewerbungAddressPayload
-    # Constrained here where the read model leaves it a bare string: acceptance parses this block
-    # through `FLPostTeamPayload`, so a value refused there is one an administrator cannot accept.
-
+    # Constrained here where the read model leaves it a bare string: acceptance parses this block as a new club's, so a
+    # value refused there is one an administrator cannot accept.
     website_url: CustomOptionalWebsiteUrl
 
 
@@ -362,9 +347,8 @@ class FLBewerbungTrikotPayload(FLBewerbungTrikot, BasePayload):
     existing_set: str = Field(max_length=BEWERBUNG_TRIKOT_SET_MAX_LENGTH)
 
 
-# The school's estimate of its squad, and the strong players inside it. A ceiling that is a squad
-# size, not `int32`: past this the number is a typo. Not the season's `max_kader_size`, which an
-# application is held true against nothing of.
+# The ceiling of the school's estimate of its squad and of the strong players inside it, past which the number is a typo,
+# never the season's `max_kader_size`, which an application is held true against nothing of.
 BEWERBUNG_KADER_SIZE_MAX: Final = 200
 
 
@@ -378,11 +362,7 @@ class FLBewerbungKaderPayload(FLBewerbungKader, BasePayload):
 
     @model_validator(mode="after")
     def the_strong_players_are_a_subset_of_the_kader(self) -> Self:
-        """A subset cannot outnumber the whole, and both figures are one school's own estimate.
-
-        A 422 like the distinctness rule: a shape rule about the body, judged against no database.
-        Equal is fine -- a school may rate its whole squad.
-        """
+        """A subset cannot outnumber the whole, though a school may rate its whole squad; a 422, judged against no database."""
 
         if self.good_spieler > self.expected_size:
             raise rule_refusal("good_spieler_exceed_kader", "more strong players than the expected squad", {"max": self.expected_size})
@@ -406,8 +386,8 @@ class FLPostBewerbungPayload(BasePayload):
     """
 
     saison_id: Annotated[str, StringConstraints(min_length=SAISON_ID_LENGTH, max_length=SAISON_ID_LENGTH)]
-    # The club picked off the autocomplete, null where the applicant proposed a new school;
-    # `bewerbung_submission_subject_unresolved` holds exactly one of this and `schule` filled in.
+    # The club picked off the autocomplete, null where the applicant proposed a new school; exactly one of this and
+    # `schule` is filled in.
     team_id: CustomObjectId | None
     schule: FLBewerbungSchulePayload | None
     kontakte: FLBewerbungKontaktePayload
@@ -433,10 +413,8 @@ class FLBewerbungSchuleOption(BaseModel):
 FLBewerbungSchuleOptionListAdapter = TypeAdapter(list[FLBewerbungSchuleOption])
 
 
-# Where a season's window stands today: taking applications, opening on its `start`, shut, or over with its season.
-# `closed` folds a pause into a window past its end, which the submission's refusal tells no anonymous visitor apart,
-# and a pause names no day it lifts. `ended` serves nothing the rule withholds: `future` and
-# `active` answer alike, and a finished season reads as over whatever dates it stores.
+# `closed` folds a pause into a window past its end, as the submission's refusal tells no anonymous visitor apart, and
+# `ended` reads a finished season as over whatever dates it stores.
 type FLBewerbungWindowState = Literal["running", "upcoming", "closed", "ended"]
 
 
@@ -463,8 +441,7 @@ class FLBewerbungFormResponse(BaseReadModel):
 
 # A confirmation's token is the whole credential, as a sign-in code is, so every payload below forbids an undeclared key.
 
-# What a reopened link shows: where its seat stands.
-# `saison_past`, a season row's alone, takes a Widerspruch and no consent (`kontakt_saison_past`).
+# What a reopened link shows; `saison_past`, a season row's alone, takes a Widerspruch and no consent.
 type FLBewerbungEinwilligungState = FLBewerbungSeatState | Literal["saison_past"]
 
 # Which record a link's seat sits on: an application, or a team's season row an administrator seated
@@ -493,7 +470,6 @@ class FLBewerbungEinwilligungViewValid(_FLBewerbungEinwilligungSeatView):
     # The person's floor over the seats this link answers for, so the page bounds its date control
     # and fills its own sentences from what the answer will judge rather than from a constant.
     minimum_age: int
-    # The ceiling beside it, `confirmation_age`'s other bound.
     maximum_age: int
     # The day this seat's link stops working, which the page's text names.
     deadline: CustomDateString
@@ -516,9 +492,8 @@ class FLBewerbungEinwilligungViewAnswered(BaseReadModel):
     answered_at: CustomDateString
 
 
-# One member per state, as the landing's season is: each state is served with exactly the fields its page reads, so an
-# answered link holding no day is a refused answer rather than a null the page must guess about, and no application's
-# link can be written as a closed row.
+# One member per state, each served with exactly the fields its page reads, so an answered link holding no day is a
+# refused answer rather than a null the page must guess about.
 FLBewerbungEinwilligungViewResponse = Annotated[
     FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired,
     Field(discriminator="state"),
@@ -530,7 +505,7 @@ class FLBewerbungEinwilligungGiven(BasePayload):
 
     answer: Literal["given"]
     token: CustomToken
-    # Unbounded here: the age is its own code (`confirmation_age`), never a `payload_refused`.
+    # Unbounded here: the age is refused under a code of its own, never `payload_refused`.
     birth_date: CustomDateString
     whatsapp: bool
     # Required as `whatsapp` is: a page that forgot the switch is refused rather than read as a no.

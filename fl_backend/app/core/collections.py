@@ -3,12 +3,7 @@ from typing import Final
 
 
 class Collection(StrEnum):
-    """
-    One declaration of what this database holds.
-
-    A `StrEnum` rather than a `Literal`: a collection name never crosses the wire, and iteration
-    lets a test catch one added to some of the places that read it and not the others.
-    """
+    """One declaration of what this database holds, a `StrEnum` so a test iterating it catches a collection some readers miss."""
 
     #: The `_id` is the season string every `saison_id` elsewhere references.
     SAISONS = "saisons"

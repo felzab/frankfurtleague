@@ -56,7 +56,6 @@ from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLKontaktSeat
 
-# A referee and a club's seat holder answer here, each answer recorded under the answering party's Funktion.
 router = APIRouter(
     prefix="/spielbestaetigungen",
     dependencies=PERSON_TIER,
@@ -64,10 +63,7 @@ router = APIRouter(
 
 
 def _answering_seat(*, spielbestaetigung_raw: Mapping[str, Any] | None, seats: Iterable[FLSubjectSeat]) -> FLKontaktSeat | None:
-    """The seat a signed-in person answers a team row from: their first in `KONTAKT_SEATS` order on the row's team in its season.
-
-    `None` for a row of no team, or of a team the seats do not sit on, which `foreign_row_refusal` answers alike.
-    """
+    """The seat a signed-in person answers a team row from, their first in `KONTAKT_SEATS` order; `None` where they hold none on it."""
 
     if spielbestaetigung_raw is None or spielbestaetigung_raw["party"]["kind"] != "team":
         return None
@@ -152,8 +148,8 @@ async def post_schiedsrichter_answer(
         )
 
         if answer_data.answer == "declined":
-            # Never `PATCH /spiele/{spiel_id}`, which re-resolves the season's bracket: a person's press moves this one
-            # block. A rival save of the fixture writes this document too, so the two conflict and one retries.
+            # This one block, never the fixture's save, which re-resolves the season's bracket; a rival save of the fixture
+            # writes this document too, so the two conflict and one retries.
             await patch_one_in_db(
                 collection=spiele_collection,
                 db_filter={"_id": row["spiel_id"], "schiedsrichter.schiedsrichter_id": row["party"]["schiedsrichter_id"]},
@@ -228,9 +224,8 @@ async def post_team_answer(
             )
             proposed = proposal_payload(stored, vorschlag)
 
-            # The administrator's save's judges in its order, each read just ahead of the one refusal that consumes it. Each
-            # keeps its first fault's path as the adoption does, which picks the sentence naming the booked resource or the
-            # departed side, and stands a matchday's bound on the club's day box, named `date` as the save names it.
+            # The fixture save's judges in its order, each keeping its first fault's path, which picks the sentence naming the
+            # booked resource or the departed side and stands a matchday's bound on the day box, named `date` as the save does.
             membership = await pull_saison_membership(
                 saison_teams_collection=saison_teams_collection, saison_id=stored.saison_id, session=session
             )
@@ -244,8 +239,8 @@ async def post_team_answer(
                     )
                 )
 
-            # Last, as in the save: it validates every season's fixtures, and a hand-edited one raises, answering 500 for a
-            # proposal an earlier rule refuses. Only claims the stored fixture did not make.
+            # Last, as in the save, since it validates the season's fixtures and a hand-edited one would answer 500 for a
+            # proposal an earlier rule refuses; only the claims the stored fixture did not make.
             booked = await pull_booked_slots(
                 spiele_collection=spiele_collection, spiel_id=stored.id, claims=find_claims_made(stored, proposed), session=session
             )
@@ -261,11 +256,8 @@ async def post_team_answer(
             return_document=ReturnDocument.BEFORE,
         )
 
-        # Both clubs' season rows: the seat was judged off its own club's, so an erasure or a Widerspruch emptying the seat
-        # under this answer conflicts with it, and no reason typed from a seat its holder has left outlives the step taking
-        # that holder's reasons; and either club's exit was judged off its row. The fixture too, so a move or a re-fielding
-        # conflicts. A re-dated matchday or a rival booking of the proposed slot stays unanchored: the answer writes no
-        # fixture, and the adoption judges the proposal again as the fixture's save judges it.
+        # Both clubs' season rows and the fixture, the seat, the exits and the slot judged off them, so an emptied seat, an
+        # exit or a move conflicts, and no reason typed from a seat its holder has left outlives the step taking theirs.
         await anchor_in_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": row["saison_id"], "team_id": {"$in": [junction["team_id"] for junction in ansetzung_state.junctions]}},

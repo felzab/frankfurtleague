@@ -67,7 +67,7 @@ SAISON_TEAMS_AS_NAME = "saison_teams_rows"
 
 
 def _joined_side(side: FLSpielSide) -> Mapping[str, Any]:
-    """One side with its season row folded in. `$mergeObjects`, never a rebuilt object: listing the keys copies `FLSpielTeamField`."""
+    """One side with its season row folded in by `$mergeObjects`, never a rebuilt object, which would copy `FLSpielTeamField`'s keys."""
 
     matching_row = {"$filter": {"input": f"${SAISON_TEAMS_AS_NAME}", "cond": {"$eq": ["$$this.team_id", f"${side}.team_id"]}}}
     # One `$let` for every key, so the name a side is served under and the way its club left can never
@@ -107,10 +107,7 @@ _TEAM_AGREED = "team_agreed"
 
 
 def _confirmations_lookup() -> Mapping[str, Any]:
-    """Every unclosed row and every referee's answer, marked on the five stored snapshot values against the fixture's own.
-
-    Compared here as the pass compares them, so an answer stops counting at a move, not at the hourly close.
-    """
+    """Every unclosed row and every referee's answer, marked against the fixture's own values, so an answer stops counting at a move."""
 
     current = {"$and": [{"$eq": [f"$ansetzung.{key}", f"$${key}"]} for key in ANSETZUNG_QUELLEN]}
 
@@ -127,8 +124,8 @@ def _confirmations_lookup() -> Mapping[str, Any]:
             "pipeline": [
                 {
                     "$match": {
-                        # Answered rows too: `build_answerable_filter` would drop every agreement. And a club's
-                        # discarded proposal, the league having kept the date: left out, the club reads as never asked.
+                        # Answered rows too, and a club's discarded proposal, the league having kept the date: left
+                        # out, the club reads as never asked.
                         "$or": [
                             build_closable_filter(),
                             {"party.kind": "team", "closed.reason": "discarded"},
@@ -172,11 +169,7 @@ def _confirmations_lookup() -> Mapping[str, Any]:
 
 
 def _ansetzung_confirmed() -> Mapping[str, Any]:
-    """Three-valued, `None` never folding into `False`, which marks the card provisional.
-
-    A row about an Ansetzung the fixture has left counts towards asked; a referee's row towards neither; a discarded
-    proposal as its club's agreement.
-    """
+    """Three-valued, `None` never folding into `False`, which marks the card provisional; a discard counts as its club's agreement."""
 
     team_rows = {"$filter": {"input": f"${SPIELBESTAETIGUNGEN_AS_NAME}", "cond": {"$eq": ["$$this.party.kind", "team"]}}}
     current_rows = {"$filter": {"input": "$$team_rows", "cond": f"$$this.{_CURRENT}"}}
@@ -212,13 +205,7 @@ FINALE_AS_NAME = "finale_rows"
 
 
 def _third_place_stages() -> list[Mapping[str, Any]]:
-    """Mark the match for third place: of a Finale matchday holding the two the draw writes, the lower-numbered.
-
-    Told apart by number rather than by a `verlierer` source, which an admin may clear by hand: the draw numbers the
-    match for third place just ahead of the final, and no save renumbers a match. A season whose match for third place
-    is not yet recorded holds its final alone, and that final is never marked. The one rule, which `podium_of` reads off
-    the mark.
-    """
+    """Mark the match for third place: the lower-numbered of a Finale's two, by number since an admin may clear a `verlierer` source."""
 
     return [
         # Keyed on the season for a Finale match alone: every other match looks up a null key, which no fixture holds,
@@ -246,17 +233,13 @@ def _third_place_stages() -> list[Mapping[str, Any]]:
     ]
 
 
-# The served verdicts' keys on the referee block, which `FLSpielSchiedsrichterFieldPublic` and
-# `FLSpielJoined` read and no stored shape declares.
+# The served verdicts' keys on the referee block, which no stored shape declares.
 NAME_IS_PUBLIC_KEY = "name_is_public"
 EINSATZ_CONFIRMED = "einsatz_confirmed"
 
 
 def _referee_lookup() -> Mapping[str, Any]:
-    """The booked referee's current name and consent verdict alone: no address, nothing the admin tier does not serve already.
-
-    The public tier reduces the name by that verdict (`FLSpielSchiedsrichterFieldPublic`).
-    """
+    """The booked referee's current name and consent verdict alone: no address, nothing the admin tier does not serve already."""
 
     return {
         "$lookup": {
@@ -289,7 +272,7 @@ def _venue_lookup() -> Mapping[str, Any]:
 
 
 def _joined_venue() -> Mapping[str, Any]:
-    """The venue block with its row's name and link folded in, conditional as `_joined_side` is, so no venue stays null."""
+    """The venue block with its row's name and link folded in, a fixture with no venue staying null."""
 
     return {
         "$cond": [
@@ -301,10 +284,7 @@ def _joined_venue() -> Mapping[str, Any]:
 
 
 def _einsatz_confirmed() -> Mapping[str, Any]:
-    """`True` only where the booked referee's open rows, else their latest answer, agree to the Ansetzung as it stands.
-
-    Never three-valued: a booking the pass has not reached would publish its referee.
-    """
+    """`True` only where the booked referee's open rows, else their latest answer, agree to the Ansetzung as it stands."""
 
     own_rows = {
         "$filter": {
@@ -324,7 +304,7 @@ def _einsatz_confirmed() -> Mapping[str, Any]:
         # `$ifNull` on both: no latest answer leaves `$$latest` missing, which must read as not agreed, never as null.
         return {"$and": [{"$ifNull": [f"{row}.{_CURRENT}", False]}, {"$eq": [{"$ifNull": [f"{row}.answer.kind", None]}, "agreed"]}]}
 
-    # Open rows first: the decline closes its own row, and a fresh one is minted only after, so an open row is newer.
+    # Open rows first, being newer, and two-valued: a `None` for a booking the pass has not reached would publish its referee.
     judged = {
         "$cond": [
             {"$gt": [{"$size": "$$open_rows"}, 0]},
@@ -347,7 +327,7 @@ def _einsatz_confirmed() -> Mapping[str, Any]:
 
 
 def _joined_referee() -> Mapping[str, Any]:
-    """The block with its row's name and both verdicts folded in, conditional as `_joined_side` is, so an empty slot stays null."""
+    """The block with its row's name and both verdicts folded in, an empty slot staying null."""
 
     joined = {
         # Null where no row answers: a booking naming nobody is served nameless.
@@ -413,12 +393,7 @@ def build_named_spiele_pipeline(
     sort_by: Sequence[tuple[str, int]] | None = None,
     limit: int | None = None,
 ) -> list[Mapping[str, Any]]:
-    """The fixtures `db_filter` selects, each side and the venue named as `build_spiele_pipeline` names them, and `projection` of them.
-
-    For a reader of a fixture's own fields that serves no verdict: the stored document holds no name, so a plain
-    `find` answers a side and the venue nameless. The referee stays the stored block, an id with no name: a reader
-    of the name takes `build_spiele_pipeline`, whose join carries the consent verdict that reduces it.
-    """
+    """The fixtures `db_filter` selects, sides and venue named, the referee's name left to `build_spiele_pipeline`'s consent verdict."""
 
     return [
         *_ordered(db_filter, sort_by, limit),
@@ -440,12 +415,7 @@ def build_spiele_pipeline(
     sort_by: Sequence[tuple[str, int]] | None = None,
     limit: int | None = None,
 ) -> list[Mapping[str, Any]]:
-    """Every match read runs this; each side's name and withdrawal join on the document's own `saison_id`.
-
-    The fixture stores no name: a side's comes from its season row, so a past season keeps the name a club played it
-    under, and the venue's and the referee's from their current rows. A side's `austritt` is projected whole, and each
-    read model declares what it serves: the document is the data, the model the allow-list.
-    """
+    """Every match read runs this, naming each side off its season row, and each read model declares what it serves of it."""
 
     pipeline = _ordered(db_filter, sort_by, limit)
 
@@ -494,11 +464,7 @@ ResolvedSides = tuple[FLSpielTeamField | None, FLSpielTeamField | None, bool]
 
 
 def voided_no_show(sonderereignis: FLSonderereignis | None) -> FLSonderereignis | None:
-    """The event a write that rewrites a side destroys, or `None`.
-
-    A no-show alone names a side and composes its result, and `state_nichtantreten_without_two_sides` refuses one left
-    beside an emptied slot -- so a fixture keeping it is one no later save can repair.
-    """
+    """The event a write rewriting a side destroys, or `None`: a no-show kept beside an emptied slot is one no save repairs."""
 
     return sonderereignis if sonderereignis in SONDEREREIGNIS_NO_SHOW else None
 
@@ -544,11 +510,7 @@ class BracketResolution:
 
 @dataclass(frozen=True)
 class _BracketWalk:
-    """One resolution pass: the season's facts, and the two collections it fills as it goes.
-
-    Frozen binds the members rather than their contents -- `memo` makes a fixture reached twice
-    resolve once, `faults` makes it report once.
-    """
+    """One resolution pass: the season's facts, and the memo and faults it fills so a fixture reached twice resolves once."""
 
     by_nr: Mapping[int, FLSpielCommon]
     standings: Mapping[FLGruppenNames, DecidedStanding]
@@ -559,11 +521,7 @@ class _BracketWalk:
 
 
 def _sources_feeding_two_spiele(spiele: Iterable[FLSpielCommon]) -> frozenset[tuple[Any, ...]]:
-    """Every source stored on more than one knockout fixture.
-
-    Counted once per fixture: one source on both sides of a fixture is `same_team`'s, and a
-    reference on a group fixture is followed by nobody.
-    """
+    """Every source stored on more than one knockout fixture, counted once per fixture."""
 
     counts = Counter(
         key
@@ -576,11 +534,7 @@ def _sources_feeding_two_spiele(spiele: Iterable[FLSpielCommon]) -> frozenset[tu
 
 
 def _opening_round_rank(spiele: Iterable[FLSpielCommon]) -> int | None:
-    """The round this season's bracket opens on, or `None` where it plays none.
-
-    Off the rounds the season holds rather than a phase name: four
-    qualifiers open at the Halbfinale, sixteen at the Achtelfinale.
-    """
+    """The round this season's bracket opens on, read off the rounds it holds, or `None` where it plays none."""
 
     ranks = [PHASE_RANK[spiel.saison_phase] for spiel in spiele if spiel.saison_phase != "gruppenphase"]
 
@@ -588,12 +542,7 @@ def _opening_round_rank(spiele: Iterable[FLSpielCommon]) -> int | None:
 
 
 def _is_followed(spiel: FLSpielCommon, quelle: FLSpielQuelle, walk: _BracketWalk) -> bool:
-    """Whether the walk follows this slot's reference: only wiring `find_wiring_refusal` lets a save store.
-
-    A `spiel` reference is followed only into a knockout fixture of a strictly earlier round, so the round falls along
-    every edge the walk follows: a cycle a hand write stores ends, and a dangling number raises no `KeyError` inside the
-    transaction of every result save.
-    """
+    """Whether the walk follows this reference: only into an earlier knockout round, so a cycle ends and a dangling number raises nothing."""
 
     # The schedule draws a group fixture's sides, so following a reference stored on one would
     # rewrite a match that was played.
@@ -623,11 +572,7 @@ def _seed_from_gruppe(
     standing: DecidedStanding,
     walk: _BracketWalk,
 ) -> tuple[FLSpielTeamField | None, bool]:
-    """The team a group placing seeds in, and whether that maintains the slot.
-
-    An undecided placing empties it: seeding from an earlier state of the table would hand a team
-    back the moment a result stops supporting it.
-    """
+    """The team a group placing seeds in and whether that maintains the slot, an undecided placing emptying it."""
 
     # A placing this group can never produce reads as a typo, so the slot keeps what it holds.
     if quelle.platz > standing.eligible:
@@ -758,13 +703,7 @@ def winner_and_loser[Side: FLSpielTeamField](
 
 
 def podium_of(finale: Sequence[FLSpielJoinedInternal]) -> list[tuple[int, FLSpielTeamFieldJoinedInternal | None]]:
-    """Places one to four as the Finale's matchday decides them, each pair only once its match has.
-
-    The final gives places one and two; the match for third place, as the read marks it (`_third_place_stages`), gives
-    three and four. A place decided on or after the day its club left the season is vacant, its club `None`, by the rule
-    a group's placings keep (`in_the_season_when_decided`): still a decided place, so a season whose fourth place is
-    vacant has all four in.
-    """
+    """Places one to four as the Finale decides them, each pair once its match has; a place its club had left is decided but vacant."""
 
     places: list[tuple[int, FLSpielTeamFieldJoinedInternal | None]] = []
     for spiel in finale:
@@ -789,10 +728,7 @@ def _fault_order(fault: FLBracketFault) -> tuple[int, str, str, int]:
 
 
 def resolve_bracket(spiele: Iterable[FLSpielCommon], standings: Mapping[FLGruppenNames, DecidedStanding]) -> BracketResolution:
-    """Every fixture whose slots disagree with its wiring. Pass one season: `spiel_nr` repeats across seasons.
-
-    Pass a standing for every group the season runs that a slot names: a group handed none reads as one it does not run.
-    """
+    """Every fixture of one season whose slots disagree with its wiring, given a standing for each group it runs that a slot names."""
 
     by_nr = {spiel.spiel_nr: spiel for spiel in spiele}
     walk = _BracketWalk(
@@ -833,10 +769,7 @@ def resolve_bracket(spiele: Iterable[FLSpielCommon], standings: Mapping[FLGruppe
 
 @dataclass(frozen=True)
 class SaisonMembership:
-    """One club's `saison_teams` row: the name this season is played under, and the day the club left it.
-
-    The season's name rather than the club's, for the clubs the match editor offers and the parties a dry run names.
-    """
+    """One club's `saison_teams` row: the name this season is played under, and the day the club left it."""
 
     name: str
     #: `None` while the club still competes.
@@ -861,10 +794,7 @@ class BookedReferee:
 
 @dataclass(frozen=True)
 class ResolvedReferences:
-    """The venue and the referee this payload's references name, read by the caller to keep this module synchronous.
-
-    What the booking rule judges: whether each stands, live and confirmed.
-    """
+    """The venue and the referee this payload's references name, read by the caller to keep this module synchronous."""
 
     #: `None` where the payload names none, and where the id names no row at all.
     spielort: BookedVenue | None = None
@@ -915,9 +845,8 @@ def compose_result(payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> Co
     # than resting on `state_nichtantreten_without_two_sides` refusing the same shape one layer up.
     absent_side = SONDEREREIGNIS_NO_SHOW.get(payload.sonderereignis or "") if both_sides_known else None
     if absent_side is not None:
-        # The award is composed for the same reason `ergebnis` is: a figure the client supplied can
-        # disagree with the regulation it is meant to express. The side that stayed away takes the
-        # loser's goals.
+        # Composed, since a figure the client supplied can disagree with the regulation; the side that stayed away takes
+        # the loser's goals.
         awarded = rules.forfeit_ergebnis
         team1_tore, team2_tore = (
             (awarded.verlierer_tore, awarded.sieger_tore) if absent_side == "team1" else (awarded.sieger_tore, awarded.verlierer_tore)
@@ -927,11 +856,7 @@ def compose_result(payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> Co
 
 
 def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: FLSaisonRules, *, now: datetime) -> FLSpiel:
-    """Composed once for the save and its `dry_run` preview.
-
-    `rules` arrives as a value, keeping this module synchronous and collection-free: a forfeit from a
-    constant could disagree with the season in play. `now` judges the fixture as written played or still to come.
-    """
+    """The fixture the save and its dry run compose, the forfeit off the season's `rules` and `now` judging it played or to come."""
 
     result = compose_result(payload, rules)
 
@@ -942,9 +867,8 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
         schiedsrichter = None
 
     is_knockout = stored.saison_phase != "gruppenphase"
-    # `absent_side` too: a composed forfeit never went to penalties, and a season regulating 0:0
-    # composes a level one -- which would keep a submitted shoot-out and advance the club that
-    # never appeared (`_outcome_of`).
+    # `absent_side` too: a composed forfeit never went to penalties, and a season regulating 0:0 composes a level one,
+    # which would keep a submitted shoot-out and advance the club that never appeared.
     keeps_shoot_out = is_knockout and result.ergebnis is not None and result.team1_tore == result.team2_tore and result.absent_side is None
 
     return stored.model_copy(
@@ -966,11 +890,7 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
 
 
 def stored_in_slice(spiel_id: CustomObjectId, season: Sequence[FLSpiel]) -> FLSpiel:
-    """The fixture under edit, from the caller's slice.
-
-    Absent means a truncated or wrong-season slice: the route has already read this `_id`. A
-    refusal that permits what it cannot see is the wrong default.
-    """
+    """The fixture under edit from the caller's slice, raising where a truncated or wrong-season slice lacks it."""
 
     stored = next((spiel for spiel in season if spiel.id == spiel_id), None)
     if stored is None:
@@ -980,11 +900,7 @@ def stored_in_slice(spiel_id: CustomObjectId, season: Sequence[FLSpiel]) -> FLSp
 
 
 def find_state_refusal(payload: FLPatchSpielDataPayload) -> FieldFault | None:
-    """Why this patch's sonderereignis must be refused, or `None`.
-
-    Both read the payload alone: the event and the two goal counts arrive in one body, so the pair
-    is judged where it is stated.
-    """
+    """Why this patch's sonderereignis must be refused, or `None`, judged on the payload, which states the event and the goals."""
 
     submitted_goals = [side.tore for side in (payload.team1, payload.team2) if side is not None and side.tore is not None]
 
@@ -1002,26 +918,20 @@ def find_state_refusal(payload: FLPatchSpielDataPayload) -> FieldFault | None:
 
 
 def find_ergebnis_before_start_refusal(stored: FLSpiel, patched: FLSpiel, *, started: bool) -> APIError | None:
-    """`ergebnis_before_saison_start`: goals, a shoot-out, a no-show or an abandonment a save would newly store before the season's start.
-
-    `started` is the season's own `has_started`, the one start every start lock reads; `patched` is the fixture as the
-    save composes it (`apply_payload_to_spiel`), so a figure the save drops is never refused. Judged against the stored
-    fixture, as the start's own edit is, so a fixture already holding a result is never trapped: that result
-    resubmitted unchanged passes, and so does clearing it; a match called off or struck out stores no result and passes
-    too.
-    """
+    """`ergebnis_before_saison_start`: goals, a shoot-out, a no-show or an abandonment a save would newly store before the season's start."""
 
     if started:
         return None
 
+    # Against the stored fixture and the composed one, so a result resubmitted unchanged or cleared passes and no fixture
+    # already holding one is trapped.
     new_goals = any(
         saved is not None and saved.tore is not None and saved.tore != (None if held is None else held.tore)
         for saved, held in ((patched.team1, stored.team1), (patched.team2, stored.team2))
     )
     new_record = patched.sonderereignis in SONDEREREIGNIS_PRODUCING_A_RECORD and patched.sonderereignis != stored.sonderereignis
-    # A shoot-out decides a level knockout result, so the bracket advances its winner. Compared by its counts: the
-    # composed fixture carries the payload's model, which is not the stored one's, and two models of different classes
-    # never compare equal.
+    # A shoot-out decides a level knockout result, compared by its counts: the composed fixture carries the payload's
+    # model, and two models of different classes never compare equal.
     saved_shoot_out, held_shoot_out = patched.elfmeterschiessen, stored.elfmeterschiessen
     new_shoot_out = saved_shoot_out is not None and (
         held_shoot_out is None or (saved_shoot_out.team1, saved_shoot_out.team2) != (held_shoot_out.team1, held_shoot_out.team2)
@@ -1039,12 +949,7 @@ def find_team_not_in_saison_refusal(
     season: Sequence[FLSpiel],
     membership: Mapping[CustomObjectId, SaisonMembership],
 ) -> APIError | None:
-    """`eligibility_team_not_in_saison`: a side newly fielding a club the season holds no row for.
-
-    A dangling reference, which names no box: only a page read before the club was replaced sends one. A newly fielded
-    club only: one already standing here without a row is a fault to correct on this very fixture, and refusing every
-    save of it would trap that correction.
-    """
+    """`eligibility_team_not_in_saison`: a side newly fielding a club the season holds no row for, so a stored one stays correctable."""
 
     stored = stored_in_slice(spiel_id, season)
 
@@ -1064,10 +969,7 @@ def find_eligibility_refusal(
     season: Sequence[FLSpiel],
     membership: Mapping[CustomObjectId, SaisonMembership],
 ) -> tuple[FieldFault, ...]:
-    """Each side whose club this patch fields past its exit. Keyed on the payload's `date`, so an undated fixture is refused.
-
-    Asked once `find_team_not_in_saison_refusal` passed the sides, so a club with no row is passed by here.
-    """
+    """Each side whose club this patch fields past its exit, keyed on the payload's `date`, so an undated fixture is refused."""
 
     stored = stored_in_slice(spiel_id, season)
     faults: list[FieldFault] = []
@@ -1079,9 +981,8 @@ def find_eligibility_refusal(
         stays = stored_side is not None and stored_side.team_id == submitted.team_id
         member = membership.get(submitted.team_id)
 
-        # Every input the predicate reads, not just the side: the date and the event both decide its
-        # answer, so clearing the carve-out is judged as a re-dating is. On the side alone, the escape
-        # this refusal names would be a one-way door.
+        # Every input the predicate reads, the date and the event as well as the side, so clearing the carve-out is
+        # judged as a re-dating is and the escape this refusal names is no one-way door.
         if stays and payload.date == stored.date and payload.sonderereignis == stored.sonderereignis:
             continue
 
@@ -1130,11 +1031,7 @@ def days_a_clash_can_reach(day: str) -> list[str]:
 
 
 def find_spiel_date_refusal(*, date: str | None, spieltag_start: str | None, spieltag_end: str | None) -> FieldFault | None:
-    """Why this fixture's date must be refused, or `None`, bounded by the side of the matchday's span it falls past.
-
-    An undated fixture contradicts no span, and an undated matchday states none to contradict: a
-    drawn season carries both until somebody sets them, and neither absence is a disagreement.
-    """
+    """Why this fixture's date must be refused, bounded by the side of the span it falls past, or `None`, an undated one included."""
 
     if date is None or spieltag_start is None or spieltag_end is None:
         return None
@@ -1196,10 +1093,7 @@ def find_booking_refusal(
     resolved: ResolvedReferences,
     rules: FLSaisonRules,
 ) -> tuple[FieldFault, ...]:
-    """Why this patch's venue and referee must be refused, each on its own box. Only a reference `find_new_bookings` names is judged.
-
-    A booking naming nobody is kept where the fixture stores one and never made: only an erasure makes one.
-    """
+    """Why this patch's venue and referee must be refused, each on its own box, judging only a reference `find_new_bookings` names."""
 
     stored = stored_in_slice(spiel_id, season)
     new = find_new_bookings(stored, payload, rules)
@@ -1212,6 +1106,7 @@ def find_booking_refusal(
 
     def referee() -> FieldFault | None:
         path = RESOURCE_PATHS["Schiedsrichter"]
+        # A booking naming nobody is kept where the fixture stores one, and never made: only an erasure makes one.
         if (
             payload.schiedsrichter is not None
             and payload.schiedsrichter.schiedsrichter_id is None
@@ -1259,9 +1154,8 @@ class SlotClaim:
 def find_slot_claims(spiel: BookedSpiel | FLPatchSpielDataPayload) -> list[SlotClaim]:
     """Every venue and referee `spiel_double_booked` judges on this fixture, asked of a payload and of the fixture it replaces alike."""
 
-    # The same partition the read of the other fixtures filters on: an event that frees the slot cannot
-    # double-book anything, and judging it would make the admin move the fixture before recording
-    # that it was called off.
+    # The partition the read of the other fixtures filters on: an event freeing the slot double-books nothing, and
+    # judging it would make the admin move a fixture before recording that it was called off.
     if spiel.date is None or spiel.time is None or spiel.sonderereignis not in SONDEREREIGNIS_KEEPING_ITS_SLOT:
         return []
 
@@ -1280,9 +1174,8 @@ def find_slot_claims(spiel: BookedSpiel | FLPatchSpielDataPayload) -> list[SlotC
 def find_claims_made(stored: BookedSpiel, payload: FLPatchSpielDataPayload) -> list[SlotClaim]:
     """Every claim this payload makes that the stored fixture did not already make."""
 
-    # A claim the fixture already made was in every rival's snapshot, or its maker anchored it. Judging
-    # it again would refuse every save of a fixture a reopening left clashing, a note included, until
-    # somebody moves it.
+    # A claim the fixture already made was in every rival's snapshot or anchored, and judging it again would refuse every
+    # save of a fixture a reopening left clashing until somebody moves it.
     standing = set(find_slot_claims(stored))
 
     return [claim for claim in find_slot_claims(payload) if claim not in standing]
@@ -1306,7 +1199,7 @@ def build_slot_holder_filter(claims: Sequence[SlotClaim]) -> dict[str, Any]:
 
 
 def slots_booked_against(claim: SlotClaim, holders: Sequence[FLSpielSlotHolder], *, spiel_id: CustomObjectId) -> list[BookedSlot]:
-    """Every fixture in `holders` but `spiel_id` holding `claim`'s row, as the refusal and its report both compare them."""
+    """Every fixture in `holders` but `spiel_id` holding `claim`'s row."""
 
     return [
         BookedSlot(
@@ -1323,11 +1216,7 @@ def slots_booked_against(claim: SlotClaim, holders: Sequence[FLSpielSlotHolder],
 
 
 def find_referee_to_anchor(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> CustomObjectId | None:
-    """The referee the save anchors: one `booking_unknown_resource` judges, or one a `spiel_double_booked` claim names.
-
-    Read off the two functions the rules read, `find_new_bookings` and `find_claims_made`, so the anchor misses no referee
-    a rule judged.
-    """
+    """The referee the save anchors, read off the functions the booking and clash rules read, so it misses none a rule judged."""
 
     new = find_new_bookings(stored, payload, rules)
     claimed = any(claim.resource == "Schiedsrichter" for claim in find_claims_made(stored, payload))
@@ -1349,7 +1238,7 @@ def find_clash_refusal(*, date: str | None, time: str | None, booked: Sequence[B
 
 
 def _first_clash(*, date: str, time: str, booked: Sequence[BookedSlot]) -> BookedSlot | None:
-    """The earliest slot in `booked` less than the buffer away, for the refusal and the report alike."""
+    """The earliest slot in `booked` less than the buffer away."""
 
     start = _minutes_of(date, time)
     for slot in sorted(booked, key=lambda entry: (entry.date, entry.time, entry.saison_id, entry.spiel_nr)):
@@ -1383,8 +1272,7 @@ def find_departed_occupants(spiele: Sequence[FLSpielJoinedInternal]) -> list[FLB
             if occupant is None or occupant.austritt is None:
                 continue
 
-            # The internal fixture: the ordering is against the day a club left, which no served
-            # side carries. The date rule is `eligibility_disqualified`'s.
+            # The internal fixture: the ordering is against the day a club left, which no served side carries.
             effective = occupant.austritt.date
             if spiel.date is not None and spiel.date < effective:
                 continue
@@ -1410,11 +1298,7 @@ def find_departed_occupants(spiele: Sequence[FLSpielJoinedInternal]) -> list[FLB
 
 
 def _fielded_twice[Spiel: FLSpielCommon](spiele: Sequence[Spiel]) -> list[tuple[Spiel, FLSpielSide]]:
-    """`spieltag_occupied`'s state, wherever a double entry got stored: each side whose club stands twice on its Spieltag.
-
-    Grouped by matchday, never by season: nothing ties a fixture's `saison_id` to its matchday's.
-    Sides rather than matches, so both sides of one fixture clash too.
-    """
+    """`spieltag_occupied`'s state wherever stored: each side whose club stands twice on its Spieltag, grouped by matchday alone."""
 
     keyed: list[tuple[tuple[CustomObjectId, CustomObjectId], Spiel, FLSpielSide]] = []
 
@@ -1504,10 +1388,7 @@ def find_retired_bookings(
 
 
 def find_double_bookings(spiele: Sequence[FLSpielJoinedAdmin], holders: Sequence[FLSpielSlotHolder]) -> list[FLBracketFaultClash]:
-    """`spiel_double_booked`'s state wherever stored; `holders` is every fixture of any season claiming one of these rows.
-
-    Each fixture is judged as a save of it would be, so the report names the match that 409 names.
-    """
+    """`spiel_double_booked`'s state wherever stored, judged as a save would be, `holders` holding every fixture claiming these rows."""
 
     faults: list[FLBracketFaultClash] = []
 
@@ -1619,11 +1500,7 @@ def judge_spieltag_occupancy(
 
 
 def find_advancement_occupancy_refusal(season: Sequence[FLSpielCommon], advancements: Sequence[SlotAdvancement]) -> APIError | None:
-    """Why resolving the bracket must be refused, or `None`.
-
-    `judge_spieltag_occupancy` sees only the sides a request fields, so the sides the resolution
-    fills from the wiring reach no rule at all.
-    """
+    """Why resolving the bracket must be refused, or `None`: the sides it fills from the wiring reach no request's occupancy rule."""
 
     moved = {advancement.spiel_id: advancement for advancement in advancements}
     resolved = [
@@ -1649,11 +1526,7 @@ def _voided_key(result: FLSpielVoidedErgebnis) -> str:
 
 
 def voided_ergebnisse_of(rewrites: Iterable[FLSpielVoidedErgebnis]) -> list[FLSpielVoidedErgebnis]:
-    """Every stored result `rewrites` delete, each once, in their fixtures' numbers' order; a slot filled from empty deletes none.
-
-    One reading for the dry run's answer and the save's judgement, so the set a person confirms is the set the save
-    compares. A fixture releasing both its sides deletes its one result once.
-    """
+    """Every stored result `rewrites` delete, each once by number, read alike by the dry run and the save comparing what was confirmed."""
 
     voided = {
         _voided_key(rewrite): rewrite
@@ -1665,10 +1538,7 @@ def voided_ergebnisse_of(rewrites: Iterable[FLSpielVoidedErgebnis]) -> list[FLSp
 
 
 def find_voided_ergebnisse_refusal(*, confirmed: Iterable[FLSpielVoidedErgebnis], voided: Iterable[FLSpielVoidedErgebnis]) -> APIError | None:
-    """Refuse a save deleting later results other than those it confirms, by value.
-
-    By value as well as by fixture, so a result changed since the question was asked is asked about again.
-    """
+    """Refuse a save deleting later results other than those it confirms, by value, so a result changed since is asked again."""
 
     if {_voided_key(result) for result in confirmed} == {_voided_key(result) for result in voided}:
         return None
@@ -1702,9 +1572,8 @@ def find_wiring_refusal(
 
     stored = stored_in_slice(spiel_id, season)
 
-    # A group fixture's clubs are the draw's, and the editor sends them back as stored. Fielding another club, or none,
-    # would file the fixture under another group or under none, and the table reads a fixture only where both its clubs
-    # share a group.
+    # A group fixture's clubs are the draw's, sent back as stored: another club, or none, would file the fixture under
+    # another group or under none, and the table reads a fixture only where both its clubs share a group.
     if stored.saison_phase == "gruppenphase" and any(
         (submitted.team_id if submitted is not None else None) != (kept.team_id if kept is not None else None)
         for submitted, kept in ((payload.team1, stored.team1), (payload.team2, stored.team2))
@@ -1725,9 +1594,8 @@ def find_wiring_refusal(
         ("team2", payload.team2, payload.team2_quelle, stored.team2_quelle),
     )
 
-    # A source this payload keeps is not judged below, but the season still holds it, so the other
-    # side cannot be pointed at it. Seeded before the loop, so the answer does not depend on which
-    # side the admin moved.
+    # A source this payload keeps still holds, so the other side cannot point at it, seeded before the loop so the answer
+    # does not depend on which side the admin moved.
     used |= {_quelle_key(quelle) for _, _, quelle, stored_quelle in sides if quelle is not None and quelle == stored_quelle}
 
     opening_round_rank = _opening_round_rank(season)
@@ -1777,13 +1645,7 @@ def find_wiring_refusal(
 
 
 def recipients_named(parties: Sequence[Mapping[str, Any]], *, names: Mapping[tuple[str, Any], str | None]) -> list[FLSpielRecipient]:
-    """Each party an act mails by the name its own record holds.
-
-    Every row's party holds a record: a club its season row, which nothing deletes, and a referee their own, which an
-    erasure deletes in the transaction removing every row naming them. No row names nobody, since the pass mints no row
-    for a booking naming nobody. So a party `names` lacks is a broken reference, refused rather than dropped from the
-    question in silence.
-    """
+    """Each party an act mails by the name its own record holds, a party `names` lacks raising as a broken reference, never dropped."""
 
     unnamed = [party for party in parties if names.get(party_key(party)) is None]
     if unnamed:
@@ -1803,12 +1665,7 @@ def vorschlag_recipients(
     names: Mapping[tuple[str, Any], str | None],
     now: datetime,
 ) -> tuple[list[FLSpielRecipient], list[FLSpielRecipient]]:
-    """Whom each act on a club's standing proposal mails, each by the name its own record holds: the adoption's, then the discard's.
-
-    `party` is the proposing club and `held` every row of its fixture holding its party's question, as the pass's close
-    reads them. The adoption mails those the pass tells of the move to `vorschlag`, the discard the proposing club, each
-    reached only as `parties_mailed` judges, so every page naming them names the parties the backend mails.
-    """
+    """Whom each act on a club's standing proposal mails, by the name its record holds: the adoption's, then the discard's."""
 
     adopted = {**spiel, "date": vorschlag.date, "time": vorschlag.time}
     told = parties_told_of_the_change(

@@ -33,17 +33,14 @@ from app.shared.schemas.literals import (
 )
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
-# Each tuple below answers one question, whoever asks it. They are deliberately not one predicate: a
-# single boolean would make independent questions agree by accident, and a field telling five events
-# apart has a different right answer per question.
+# Each tuple below answers one question, whoever asks it, so two holding the same members agree by accident only.
 
 # The fixtures that used up their slot: an abandoned match used the ground and the referee, and every other event
 # records a non-event.
 SONDEREREIGNIS_KEEPING_ITS_SLOT: tuple[FLSonderereignis | None, ...] = (None, "abgebrochen")
 
-# `state_ergebnis_on_a_non_event`'s subject, and by construction also the fixtures that can never award a point: a
-# state barred from carrying a result reaches no figure the table is scored on, where a no-show's awarded result
-# stands among the games played.
+# The events barred from carrying a result, so they never award a point, where a no-show's awarded result stands among
+# the games played.
 SONDEREREIGNIS_WITHOUT_A_RESULT: tuple[FLSonderereignis, ...] = ("ausgefallen", "annulliert")
 
 # A no-show and an abandonment both leave a record of the match, where a fixture called off or struck out leaves none.
@@ -60,10 +57,8 @@ SONDEREREIGNIS_CALLING_OFF_BEFORE_ITS_DAY: tuple[FLSonderereignis, ...] = (
     "nichtantreten_team2",
 )
 
-# The fixtures the administrator's Übersicht asks nothing more of: each did not take place, so an
-# annulment is in it, and a no-show's result is composed from the season's rules; only an
-# abandonment -- played until it stopped -- is out. Equal to the absence half above by accident,
-# never by derivation: the questions differ.
+# The fixtures the administrator's Übersicht asks nothing more of: each did not take place, and a no-show's result is
+# composed from the season's rules; an abandonment, played until it stopped, is out.
 SONDEREREIGNIS_OWING_NOTHING: tuple[FLSonderereignis, ...] = (
     "ausgefallen",
     "nichtantreten_team1",
@@ -79,31 +74,23 @@ SONDEREREIGNIS_NO_SHOW: Mapping[str, FLSpielSide] = {
 
 
 def records_an_absence(*, side: str, sonderereignis: FLSonderereignis | None, saison_phase: FLSaisonPhase) -> bool:
-    """Whether this state accounts for the named side's absence -- `eligibility_disqualified`'s carve-out.
-
-    One question with two askers -- the refusal and its report -- so the state clearing the 409 clears the other.
-    """
+    """Whether this state accounts for the named side's absence, which exempts the side from `eligibility_disqualified`."""
 
     # Directional, because a no-show composes a result the table scores: exempting the side that
     # turned up would credit a departed club the forfeit and put it back in the standings.
     stayed_away = SONDEREREIGNIS_NO_SHOW.get(sonderereignis or "") == side
 
-    # A group fixture that awards nothing carries a departed club on either side legitimately. A
-    # knockout slot still has to say who advances, and an abandoned fixture is one that happened
-    # -- a departed club standing on it is the fault this rule catches.
+    # A group fixture that awards nothing carries a departed club on either side legitimately; a knockout slot still
+    # says who advances, and an abandoned fixture happened, so a departed club on it is the fault this rule catches.
     awards_nothing = sonderereignis in SONDEREREIGNIS_WITHOUT_A_RESULT
 
-    # Only `awards_nothing` takes the phase gate: a cancelled knockout advances nobody, where a
-    # no-show names the absent side and composes a result advancing the other -- which rests on
-    # `rules_forfeit_unentschieden_in_a_knockout` barring a level forfeit here.
+    # Only `awards_nothing` takes the phase gate: a cancelled knockout advances nobody, where a no-show's result advances
+    # the other side, which rests on `rules_forfeit_unentschieden_in_a_knockout` barring a level forfeit here.
     return stayed_away or (awards_nothing and saison_phase == "gruppenphase")
 
 
 def is_unplayed(*, ergebnis: str | None, sonderereignis: FLSonderereignis | None) -> bool:
-    """Whether a fixture is still to be played.
-
-    `unplayed_filter` is the same partition asked of stored fixtures.
-    """
+    """Whether a fixture is still to be played; `unplayed_filter` asks the same of stored fixtures."""
 
     # An abandoned fixture with no result still owes one, because a replay may follow; the two
     # states that award nothing owe nothing.
@@ -124,8 +111,7 @@ TAKEN_PLACE_FIELDS: tuple[str, ...] = ("ergebnis", "sonderereignis", "team1.tore
 def has_taken_place(spiel: Mapping[str, Any]) -> bool:
     """Whether this fixture happened. Not `is_unplayed` negated: a half-entered score reads unfinished there."""
 
-    # An abandonment and a no-show each left a record of the match. A fixture called off or struck
-    # out left none, so it fixes nothing that a played match fixes.
+    # An abandonment and a no-show each left a record of the match, where a fixture called off or struck out left none.
     if spiel.get("ergebnis") is not None or spiel.get("sonderereignis") in SONDEREREIGNIS_PRODUCING_A_RECORD:
         return True
 
@@ -164,8 +150,8 @@ KNOCKOUT_PHASES: tuple[FLSaisonPhase, ...] = PHASE_ORDER[1:]
 # A knockout ladder halves each round down to one final, so the cap is what the phases can hold.
 MAX_QUALIFIERS: int = 2 ** len(KNOCKOUT_PHASES)
 
-# A bracket with semi-finals, so every K.-o.-Runde plays a match for third place and decides four places;
-# a final alone would leave the podium two places short. Derived as the cap is, from the rounds the Halbfinale opens.
+# A bracket with semi-finals, so every K.-o.-Runde plays a match for third place and decides four places; a final alone
+# would leave the podium two places short.
 MIN_QUALIFIERS: int = 2 ** len(PHASE_ORDER[PHASE_RANK["halbfinale"] :])
 
 
@@ -187,9 +173,8 @@ class FLSpielTeamField(FLSpielTeamFieldPayload):
     """One side of a fixture as stored: the team and its goals, its name joined at read."""
 
 
-# Produced only by `build_spiele_pipeline`. Narrower than the junction row: every public surface
-# listing a fixture carries this side, and only a club's own page renders the free text a withdrawal
-# names.
+# Narrower than the season row: every public surface listing a fixture carries this side, and only a club's own page
+# renders the free text a withdrawal names.
 class FLSpielTeamFieldJoined(FLSpielTeamField):
     """One side as a read serves it: its club's name and shorthand in the season."""
 
@@ -199,19 +184,13 @@ class FLSpielTeamFieldJoined(FLSpielTeamField):
 
 
 class FLSpielTeamFieldJoinedInternal(FLSpielTeamFieldJoined):
-    """The same side with its club's way out of the season, null while it has not left.
-
-    On no endpoint, so no response carries a reason: the walk orders a fault, and the podium a place,
-    on the day a club left.
-    """
+    """The same side with its club's way out of the season, null while it has not left; on no endpoint, so no response carries a reason."""
 
     # Every fielded club holds its season's row, which every write requires of a newly fielded side.
     austritt: FLAustritt | None
 
 
-# Private, so the stored, the sent and the served shapes state the booked id once and publish no
-# component of their own. Each extends this rather than one extending another: the stored one holds
-# no name, which only the read joins.
+# Private, so the stored, the sent and the served shapes state the booked id once and publish no component of their own.
 class _SpielortBooking(BaseModel):
     spielort_id: CustomObjectId
 
@@ -244,11 +223,7 @@ class FLSpielortField(FLSpielortFieldPublic):
 
 
 def public_referee_name(name: str | None) -> str | None:
-    """A referee's name as a public read serves it, the surname an initial, over the one free-text field it is.
-
-    Partitioned on the first space rather than the last: `Ada van der Berg` would otherwise serve as
-    `Ada van der B.`, publishing the particle.
-    """
+    """A referee's name as a public read serves it, the surname an initial, split at the first space so no particle is published."""
 
     # A booking naming nobody stays nameless: an initial composed for a name nobody holds would read as a name.
     if name is None:
@@ -266,18 +241,15 @@ def public_referee_name(name: str | None) -> str | None:
     return f"{first_name} {last_name[:1]}."
 
 
-# The venue booking's twin, private so the shapes state the booked id once. A null id names nobody: a referee erased after the match was
-# played, whose fee for it stands.
+# Private, so the shapes state the booked id once; a null id names nobody, a referee erased after the match was played,
+# whose fee for it stands.
 class _SpielSchiedsrichterBooking(BaseModel):
     schiedsrichter_id: CustomObjectId | None
 
 
-# The name sits on a shared private base rather than on the public shape, so the admin shape below
-# can carry it without inheriting the reduction the public one applies.
+# On a private base, so the admin shape carries the name without the reduction the public one applies.
 class _SpielSchiedsrichterNamed(BaseModel):
-    # Joined from the referee's row, and nullable, unlike the venue's: a referee is a person, so an
-    # erasure leaves a played match's booking naming nobody. The word a reader is shown instead is the
-    # frontend's.
+    # Nullable, unlike the venue's: an erasure leaves a played match's booking naming nobody.
     name: CustomNonEmptyString | None
 
 
@@ -320,8 +292,7 @@ class FLSpielSchiedsrichterField(_SpielSchiedsrichterNamed, _SpielSchiedsrichter
 class FLSpielQuelleGruppe(BaseModel):
     """A slot fed by the group phase: the team finishing `platz` in `gruppe`."""
 
-    # `type`, not the German `Art`: a name for the object's shape rather than for anything in the
-    # competition, so it stays English while its values stay German.
+    # `type`, not the German `Art`: it names the object's shape, not anything in the competition.
     type: Literal["gruppe"]
     gruppe: FLGruppenNames
     platz: int = Field(gt=0)
@@ -443,19 +414,13 @@ class FLBracketFaultBooking(_BracketFault):
 
     reason: Literal["retired_booking"]
     booking: FLBookingResource
-    # The retired row itself, beside its name as an occupant fault carries `team_id` beside one.
     booking_id: CustomObjectId
-
-    # The row's name as the read joins it.
     name: str
     inactive_since: CustomDateString
 
 
 class FLBracketFaultClash(_BracketFault):
-    """A venue or referee claimed less than four hours from another fixture's claim, one entry per claim.
-
-    It names the fixture a save's clash refusal names.
-    """
+    """A venue or referee claimed less than four hours from another fixture's claim, one entry per claim."""
 
     reason: Literal["double_booked"]
     # The faulted fixture's own season beside the other's: the read spans every season and `spiel_nr`
@@ -484,11 +449,7 @@ type FLBracketFault = Annotated[
 
 
 class FLSpielBooking(BaseModel):
-    """The fields the clash rule reads off another fixture.
-
-    Its own model, not `FLSpiel`: that read spans every season, and validating whole fixtures would
-    read every field of every match to compare two times.
-    """
+    """The fields the clash rule reads off another fixture, apart from `FLSpiel` since that read spans every season."""
 
     spiel_nr: CustomSpielNr
     date: CustomDateString
@@ -497,7 +458,7 @@ class FLSpielBooking(BaseModel):
 
 
 class FLSpielSlotHolder(FLSpielBooking):
-    """Any fixture's claim on a venue or a referee, read across every season by `spiel_double_booked` and by its report alike."""
+    """Any fixture's claim on a venue or a referee, read across every season."""
 
     id: CustomObjectId = Field(validation_alias="_id")
     # Unbounded, as a model echoing a stored id is: this read spans every
@@ -510,13 +471,10 @@ class FLSpielSlotHolder(FLSpielBooking):
 FLSpielSlotHolderListAdapter = TypeAdapter(list[FLSpielSlotHolder])
 
 
-# The save's and the preview's record of each fixture a rewrite moves, and the precondition a save names the results it
-# deletes by.
 class FLSpielVoidedErgebnis(BasePayload):
     """A later fixture's stored result that a save deletes: its ground score, its shoot-out and a no-show, each null where it held none."""
 
-    # Beside the number, as a bracket fault carries it: a message names a fixture by `spiel_nr`, and
-    # a caller matching that number against a list it read before the save can match the wrong one.
+    # Beside the number: a caller matching a number against a list it read before the save can match the wrong one.
     spiel_id: CustomObjectId
     spiel_nr: CustomSpielNr
     voided_ergebnis: CustomErgebnisString | None
@@ -571,9 +529,6 @@ class FLPatchSpielDataPayload(BasePayload):
 SPIEL_PATCH_WRITTEN_FIELDS: Final = frozenset(FLPatchSpielDataPayload.model_fields) - {"version", "voided_ergebnisse"}
 
 
-# The stored and the served shapes both extend this rather than one extending the other: they differ
-# in opposite directions, the stored one adding the two money fields and the served one each side's
-# joined season state.
 class FLSpielCommon(BaseReadModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
 
@@ -608,30 +563,22 @@ class FLSpielCommon(BaseReadModel):
 
 
 class FLSpiel(FLSpielCommon, Anchored):
-    """One fixture as the `spiele` collection stores it, and the shape every write composes.
+    """One fixture as the `spiele` collection stores it, the shape every write composes, holding no name, which a read joins."""
 
-    It holds no name: a side's, the venue's and the referee's are joined at read, so a rename reaches every fixture
-    at once. The money is re-declared because `$set` writes this model's dump, and a
-    shape without it would erase `mietpreis` and `payment` on the next edit of anything else.
-    """
-
+    # With the money: `$set` writes this model's dump, so a shape without it would erase `mietpreis` and `payment`.
     spielort: FLSpielortFieldRecord | None
     schiedsrichter: FLSpielSchiedsrichterFieldRecord | None
     version: int
 
 
+# A function, never a decorator on `FLSpielJoined`, which pydantic would hand to the admin subclasses.
 def _withheld_unless_agreed(block: Any) -> Any:
-    """The block where the booked referee agreed to the Ansetzung as it stands, or where it names nobody; else `None`, never asked included.
-
-    A booking naming nobody is a played match's whose referee was erased since: it publishes no person, and reads as
-    nobody named rather than as no referee booked. Never a decorator on `FLSpielJoined`: pydantic hands it to the admin
-    subclasses, which serve the assignment as made.
-    """
+    """The block where the booked referee agreed to the Ansetzung as it stands, or where it names nobody; else `None`, never asked included."""
 
     if not isinstance(block, Mapping):
         return block
 
-    # Required, as `ansetzung_confirmed` is: only the join composes it, and a block without it is a read that skipped the gate.
+    # Required: only the join composes it, and a block without it is a read that skipped the gate.
     if "einsatz_confirmed" not in block:
         raise ValueError("a served referee block carries the join's acceptance verdict")
 
@@ -666,8 +613,6 @@ class FLSpielJoined(FLSpielCommon):
     schiedsrichter: Annotated[FLSpielSchiedsrichterFieldPublic | None, BeforeValidator(_withheld_unless_agreed)]
 
 
-# A second model rather than a projection per caller: a response whose shape follows the credential
-# is one no generated type can express.
 class FLSpielJoinedAdmin(FLSpielJoined):
     """The same fixture for the admin reads: the referee as booked, whole name and payment, and the venue's rent.
 
@@ -680,11 +625,7 @@ class FLSpielJoinedAdmin(FLSpielJoined):
 
 
 class FLSpielJoinedInternal(FLSpielJoinedAdmin):
-    """The fixture with each side's record behind its type; on no endpoint, so no response carries a club's reason for leaving.
-
-    On the admin shape because the Übersicht serves each faulted match beside its fault, with the
-    referee's name. The landing reads its podium through it too, serving only the names.
-    """
+    """The fixture with each side's record behind its type; on no endpoint, so no response carries a club's reason for leaving."""
 
     team1: FLSpielTeamFieldJoinedInternal | None
     team2: FLSpielTeamFieldJoinedInternal | None
@@ -695,8 +636,7 @@ FLSpielJoinedListAdapter = TypeAdapter(list[FLSpielJoined])
 FLSpielJoinedInternalListAdapter = TypeAdapter(list[FLSpielJoinedInternal])
 
 
-# One party a fixture's Ansetzung asks to confirm it: a side, or the booked referee. Beside the fixture, since the
-# confirmation rows store it and the save's dry run names it.
+# One party a fixture's Ansetzung asks to confirm it: a side, or the booked referee.
 class FLSpielbestaetigungPartyTeam(BaseModel):
     kind: Literal["team"]
     team_id: CustomObjectId
@@ -710,9 +650,8 @@ class FLSpielbestaetigungPartySchiedsrichter(BaseModel):
 FLSpielbestaetigungParty = Annotated[FLSpielbestaetigungPartyTeam | FLSpielbestaetigungPartySchiedsrichter, Field(discriminator="kind")]
 
 
-# A party an act mails, by the name the record holding it gives: a club's season row, a referee's own. Named where it is
-# read, so a page naming whom an act mails names a party no read of its own holds, a club swapped off the fixture or a
-# retired referee taken off it among them, and drops none.
+# A party an act mails, named where it is read off its own record, so a page names a club swapped off the fixture or a
+# retired referee taken off it and drops none.
 class FLSpielRecipientTeam(FLSpielbestaetigungPartyTeam):
     name: CustomNonEmptyString
 
@@ -730,9 +669,8 @@ class FLPatchSpielDataResponse(BaseReadModel):
     """The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.
 
     `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
-    this Spieltag. `voided_ergebnisse` is the set a save names in its body to delete those results, and `recipients`, on a
-    `dry_run` alone, every party the change would mail, through the confirmation pass or the save's notice of a lifted
-    call-off.
+    this Spieltag; `voided_ergebnisse` is the set a save names back to delete those results, and `recipients`, on a
+    `dry_run` alone, every party the change would mail.
     """
 
     advanced_to: list[CustomSpielNr]
@@ -740,7 +678,6 @@ class FLPatchSpielDataResponse(BaseReadModel):
     # Every later result among those fixtures the save deletes, each once, in their numbers' order.
     voided_ergebnisse: list[FLSpielVoidedErgebnis]
     version: int
-    # Each party the pass mails about this fixture once it is saved so, and would not as it stands: told of the move,
-    # of the referee taken off it, or of its call-off; and each the save itself tells that its call-off is lifted. Null
-    # on a save.
+    # Each party the pass mails about this fixture once saved so and would not as it stands, and each the save tells that
+    # its call-off is lifted; null on a save.
     recipients: list[FLSpielRecipient] | None

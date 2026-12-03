@@ -31,9 +31,8 @@ from app.core.transactions import transact
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.responses import FLVersionResponse
 
-# Admin-guarded, not base. `default_mietpreis` is money, which only an administrator reads, and the only field
-# withheld: `address` moves with it because no public page reads the parts, not to hide them -- `maps_query` publishes
-# the address whole.
+# Admin-guarded: `default_mietpreis` is money, and `address` moves with it only because no public page reads the parts,
+# `maps_query` publishing the address whole.
 router = APIRouter(
     prefix="/spielorte",
     dependencies=ADMIN_TIER,

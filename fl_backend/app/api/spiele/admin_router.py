@@ -139,12 +139,11 @@ async def patch_spiel(
     """
     Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
 
-    A save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises
-    no `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches
-    nothing. A save lifting a call-off owes each mailbox the call-off told, of a party still the fixture's, the notice
-    that the match takes place after all. A `dry_run` writes nothing and answers the same report, with the parties the
-    save would mail, through the confirmation pass or that notice, and the later results the save would delete, which
-    the save's `voided_ergebnisse` must name back.
+    A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
+    and refused where that stamp matches nothing, and a save lifting a call-off tells each mailbox the call-off told, of a
+    party still the fixture's, that the match takes place after all. A `dry_run` writes nothing and answers the same
+    report, with the parties the save would mail and the later results it would delete, which the save's
+    `voided_ergebnisse` must name back.
     """
 
     if dry_run:

@@ -54,8 +54,7 @@ type FLTrainerAlso = Literal["ansprechperson", "stellvertretung"]
 
 TEAM_DESCRIPTION_MAX_LENGTH: Final = 4096
 
-# Why a team is out of a season, in an administrator's words on the team's public page: a sentence, as a
-# ban's reason is.
+# Why a team is out of a season, in an administrator's words on the team's public page: a sentence.
 AUSTRITT_REASON_MAX_LENGTH: Final = 500
 
 
@@ -74,11 +73,9 @@ class FLAustritt(BaseModel):
 
 
 class FLAustrittPayload(FLAustritt, BasePayload):
-    """The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.
+    """The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped."""
 
-    On the write side alone, so a read model takes a stored blank or a longer reason as it stands.
-    """
-
+    # Bounded on the write side alone, so a read takes a stored blank or a longer reason as it stands.
     reason: Annotated[str, StringConstraints(min_length=1, max_length=AUSTRITT_REASON_MAX_LENGTH, pattern=PARAGRAPH_PATTERN)]
 
 
@@ -86,7 +83,7 @@ class FLKontaktKenntnisnahme(BaseReadModel):
     """The scope this person's record is held on, the day they were seated, and what they answered.
 
     Kenntnisnahme and not Einwilligung: the published basis is Art. 6(1)(f), the optional WhatsApp scope and the media
-    answer alone being consents under Art. 6(1)(a), and a pupil's consent record holds other values entirely.
+    answer alone being consents under Art. 6(1)(a).
     """
 
     scope: FLKontaktKenntnisnahmeScope
@@ -108,9 +105,8 @@ class FLKontaktperson(BaseModel):
     first_name: CustomNonEmptyString
     last_name: CustomNonEmptyString
     email: str
-    # The league's whole channel to a team is this number. Whether it may be reached on WhatsApp
-    # rests on the optional consent the person gives on their own confirmation page, never on the
-    # form's wording.
+    # The league's whole channel to a team, reached on WhatsApp only by the optional consent the person gives on their
+    # own confirmation page, never by the form's wording.
     phone: str
     # Null until the person types it on their own confirmation page, so the public form never asks
     # for it.
@@ -119,20 +115,15 @@ class FLKontaktperson(BaseModel):
 
 
 class FLSaisonTeamKontakte(BaseModel):
-    """The three people a team is reached through, for one season.
-
-    On the junction rather than the club: a school's staff turns over between seasons, and a
-    finished season keeps those who confirmed their seat.
-    """
+    """The three people a team is reached through for one season, on the season row since a school's staff turns over."""
 
     # Nullable per seat: a person's erasure empties the seats naming them and must not reach the
     # two people beside them.
     trainer: FLKontaktperson | None
     ansprechperson: FLKontaktperson | None
     stellvertretung: FLKontaktperson | None
-    # Which other seat the Trainer also holds, or nobody. One nullable field rather than two flags,
-    # which would let a row claim both at once. Stored rather than derived: two people can share
-    # every field, and an assertion is not a coincidence.
+    # Which other seat the Trainer also holds, or nobody: one field so no row claims both, and stored, since two people
+    # can share every field.
     trainer_is_also: FLTrainerAlso | None
 
 
@@ -143,11 +134,7 @@ class FLKontaktpersonRecord(FLKontaktperson):
 
 
 class FLSaisonTeamKontakteRecord(FLSaisonTeamKontakte):
-    """The three seats as stored, for the record models alone.
-
-    A page's read keeps the plain address, so one stray row is named by the read-back rather than refusing the whole
-    list it stands in.
-    """
+    """The three seats as stored, for the record models alone, so a stray row is named by the read-back, never refusing a page."""
 
     trainer: FLKontaktpersonRecord | None
     ansprechperson: FLKontaktpersonRecord | None
@@ -175,10 +162,7 @@ class FLSaisonTeamConfirmations(BaseModel):
 
 
 class FLSaisonTeamConfirmationRecord(FLSaisonTeamConfirmation):
-    """One seat's link as the season row stores it, with the hash of the link the last hand-out of its mail minted.
-
-    Empty from the write owing the mail until its hand-out, so the link the seat held before opens nothing from the write on.
-    """
+    """One seat's link as stored, with the hash the last hand-out minted, emptied by the write owing a mail so the old link opens nothing."""
 
     token_hashes: list[str]
 
@@ -223,14 +207,10 @@ class FLSaisonTeamConfirmationsView(BaseModel):
     stellvertretung: FLSaisonTeamConfirmationView | None
 
 
-# Private, so it publishes no OpenAPI component, and a base rather than `FLKontaktperson` itself because
-# Pydantic cannot un-inherit a field: no payload takes a birthdate, the date being the person's own
-# to enter at their confirmation, and no payload takes a consent record, which the server composes.
-# The ceilings are here and not on the read models above: refusing a stored value on read answers 500
-# for a whole list over one row, and locks out the write that would repair it.
+# Private, apart from `FLKontaktperson` since Pydantic cannot un-inherit its birthdate and consent record, which no
+# payload takes; the ceilings sit here alone, since a stored value refused on read locks out the write repairing it.
 class _KontaktpersonWritablePayload(BasePayload):
-    # Tightened on the write side alone, in the type the public
-    # application and a referee's name take too, so the editor and the form refuse a name alike.
+    # Tightened on the write side alone, in one type, so the editor and the form refuse a name alike.
     first_name: CustomKontaktName
     last_name: CustomKontaktName
     email: CustomEmail
@@ -249,9 +229,8 @@ class FLTeamStatistik(BaseReadModel):
     tore_scored: int = Field(default=0, ge=0)
     tore_conceded: int = Field(default=0, ge=0)
     punkte: int = Field(default=0, ge=0)
-    # Beside the scoring, never inside it: the fixtures that ended with no result,
-    # called off or struck out. A forfeit is in `count_played_spiele` alone, its
-    # awarded result being one the table counts.
+    # Beside the scoring, never in it: the fixtures called off or struck out, a forfeit counting in `count_played_spiele`
+    # alone, since the table counts its awarded result.
     count_cancelled_spiele: int = Field(default=0, ge=0)
 
 
@@ -299,8 +278,7 @@ class FLTeamRecord(_TeamWritable, BaseReadModel, Anchored):
 class FLGruppenTeam(BaseModel):
     """One row of a league table: what a standing shows and nothing more.
 
-    Narrower than `FLTeam` on purpose: a public client component renders this, so every field is
-    serialised into the page, and a club's address is a school's street.
+    A public client component renders it, so every field reaches the page and none is an address, a school's street.
     """
 
     id: CustomObjectId
@@ -318,9 +296,8 @@ class FLTabelleRow(FLGruppenTeam):
     platz: int | None = Field(gt=0)
 
 
-# Every group the season offers in standing order, the clubs that have played no match last. Each club that has played
-# and stood in the season on the day its group was decided is numbered as a `Platz` is, and clubs the chain leaves level
-# share one.
+# Every group the season offers in standing order, clubs with no match last, each club that played and stood in the
+# season when its group was decided numbered, and clubs the chain leaves level sharing one.
 type FLTabelle = Mapping[FLGruppenNames, list[FLTabelleRow]]
 
 
@@ -338,7 +315,7 @@ class FLSaisonTeamEntry(BaseReadModel):
     name: CustomNonEmptyString
     shorthand: CustomShorthand
     gruppe: FLGruppenNames
-    # The type alone, as a standing row carries it: the club's own page publishes the reason and the date.
+    # The type alone: the club's own page publishes the reason and the date.
     austritt_type: FLAustrittType | None
 
 
@@ -374,9 +351,7 @@ class FLKontaktKenntnisnahmeAdmin(BaseReadModel):
 class FLKontaktpersonAdmin(BaseReadModel):
     """One seat's person as the team editor reads them.
 
-    No birthdate: it is asked once for the age check, and no page of the administration shows it. Declared apart from
-    the stored seat rather than derived from it, since what a page reads and what the league keeps change for different
-    reasons.
+    No birthdate: it is asked once for the age check, and no page of the administration shows it.
     """
 
     first_name: CustomNonEmptyString
@@ -433,7 +408,7 @@ class FLPatchTeamSaisonPayload(_TeamPayload):
 
     gruppe: FLGruppenNames
     trikot_farbe: FLTrikotFarbe | None
-    # `FLTeamSaisonAdminResponse.version` as the editor read it.
+    # The `version` the editor was served.
     version: CustomVersion
 
 
@@ -496,7 +471,6 @@ class FLTeamsAdminRow(BaseReadModel):
     shorthand: str
     gruppe: FLGruppenNames | None
     trikot_farbe: FLTrikotFarbe | None
-    # The type alone, as a standing row carries it.
     austritt_type: FLAustrittType | None
     inactive_since: CustomOptionalDateString
 
