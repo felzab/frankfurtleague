@@ -479,9 +479,8 @@ class FLOutboxRow(BaseModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     key: str
     kind: FLOutboxKind
-    # Null on a settled row whose address was replaced since, kept for its key alone. Folded, as the erasure finds a
-    # person's mail by the fold.
-    to: CustomStoredAddress | None
+    # Folded, as the erasure finds a person's mail by the fold.
+    to: CustomStoredAddress
     # Both removed by the row's final state, after which only its delivery is read.
     data: FLOutboxData | None = Field(default=None)
     # Ciphertext the backend cannot read, under the frontend's key.

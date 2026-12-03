@@ -230,14 +230,6 @@ def final_update(state: FLOutboxRowState, *, now: datetime) -> Mapping[str, Any]
     }
 
 
-# What a settled row keeps once an address change replaces the address it went to: its key, kind, state and dates, so a
-# pass or a replay deciding by the key owes nothing again, and nothing naming the mailbox it went to, what that mailbox
-# reported, or the record and seat a delivery is read by.
-TOMBSTONE_UPDATE: Final[Mapping[str, Any]] = {
-    "$set": {"to": None, "reference": None, "link": None, "team": None, "delivery_reason": None, "delivery": None}
-}
-
-
 def retry_update(*, now: datetime) -> Mapping[str, Any]:
     """A failed send handed back: no claim holds it, and no drain takes it before the wait has passed."""
 

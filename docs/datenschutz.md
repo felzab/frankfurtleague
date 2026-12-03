@@ -534,12 +534,11 @@ bound's conditions follow the table.
   is kept no day longer for the move
   (`fl_backend/app/api/address_change/crud.py :: _move_the_registrierung_in_session`). A move mails
   none where the new mailbox holds its three links or the registration's link is over.
-- **A sent mail's row keeps its key alone once an address change replaces its address**
-  (`fl_backend/app/api/outbox/services.py :: TOMBSTONE_UPDATE`). Its recipient, its delivery state
-  and the record it was about go at the change. The key a pass decides by stays until the row's 30
-  days are out, so the new address is owed nothing twice. A key is built from record ids, seats,
-  roles and instants, and never from an address, so the row keeps nothing about the replaced
-  mailbox.
+- **A sent mail's row goes once an address change replaces its address**, as an erasure deletes it
+  (`fl_backend/app/api/address_change/crud.py :: _carry_the_mail`), so nothing about the replaced
+  mailbox outlives the change. Two writes decide by such a row whether a mail is owed, and may owe
+  the new address one mail again: the line-up reminder, to a club whose every reminded seat moved
+  since, and the team's own invitation mail, pressed again on the same day.
 - **A ban removes itself on the league's calendar rather than a count of days**, at the activation
   that passes its bound: somebody too young stays barred until too old. Its row goes with no
   message. The one sent at the ban goes to an address holding a sign-in account alone
