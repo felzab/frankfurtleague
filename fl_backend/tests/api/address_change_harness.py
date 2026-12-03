@@ -73,7 +73,7 @@ ACCEPTED_OID = ObjectId("6890a1b2c3d4e5f607850042")
 CONFIRMED_REG_OID = ObjectId("6890a1b2c3d4e5f607850051")
 UNCONFIRMED_REG_OID = ObjectId("6890a1b2c3d4e5f607850052")
 SPIEL_OID = ObjectId("6890a1b2c3d4e5f607850061")
-CONFIRMATION_OID = ObjectId("6890a1b2c3d4e5f607850062")
+SPIELBESTAETIGUNG_OID = ObjectId("6890a1b2c3d4e5f607850062")
 
 UNCONFIRMED_REG_LINK = "the-unconfirmed-registrations-link"
 
@@ -170,7 +170,7 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
         documents.spielbestaetigung_document(
             spiel,
             party={"kind": "team", "team_id": TEAM_OID},
-            _id=CONFIRMATION_OID,
+            _id=SPIELBESTAETIGUNG_OID,
             asked_at="2126-03-30",
         )
     )
@@ -417,7 +417,7 @@ async def everything(database: AsyncDatabase) -> dict[str, Mapping[str, Any]]:
         "referee": await the_row(database, Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID),
         "unconfirmed referee": await the_row(database, Collection.SCHIEDSRICHTER, UNCONFIRMED_SCHIEDSRICHTER_OID),
         "season row": await the_row(database, Collection.SAISON_TEAMS, ROW_OID),
-        "confirmation": await the_row(database, Collection.SPIELBESTAETIGUNGEN, CONFIRMATION_OID),
+        "spielbestaetigung": await the_row(database, Collection.SPIELBESTAETIGUNGEN, SPIELBESTAETIGUNG_OID),
         "pending application": await the_row(database, Collection.BEWERBUNGEN, PENDING_OID),
         "accepted application": await the_row(database, Collection.BEWERBUNGEN, ACCEPTED_OID),
         "confirmed registration": await the_row(database, Collection.REGISTRIERUNGEN, CONFIRMED_REG_OID),

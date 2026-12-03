@@ -1,4 +1,4 @@
-"""A league whose fixtures the confirmation pass asks about, and the pass run by its route's own function."""
+"""A league whose fixtures the Spielbestätigung pass asks about, and the pass run by its route's own function."""
 
 import dataclasses
 from collections.abc import Mapping
@@ -244,16 +244,18 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
     mails = await drained(database, client, now=now)
     stored = {row["_id"]: row for row in await database[Collection.OUTBOX].find({"_id": {"$in": [mail.id for mail in mails]}}).to_list()}
     row_ids = [stored[mail.id]["reference"]["id"] for mail in mails]
-    confirmations = {row["_id"]: row for row in await database[Collection.SPIELBESTAETIGUNGEN].find({"_id": {"$in": row_ids}}).to_list()}
+    spielbestaetigungen = {row["_id"]: row for row in await database[Collection.SPIELBESTAETIGUNGEN].find({"_id": {"$in": row_ids}}).to_list()}
     spiele = {
         row["_id"]: row
-        for row in await database[Collection.SPIELE].find({"_id": {"$in": [row.get("spiel_id") for row in confirmations.values()]}}).to_list()
+        for row in await database[Collection.SPIELE]
+        .find({"_id": {"$in": [row.get("spiel_id") for row in spielbestaetigungen.values()]}})
+        .to_list()
     }
     pass_ = Pass(answer=answer)
     grouped: dict[tuple[str, Any], Any] = {}
 
     for mail, row_id in zip(mails, row_ids, strict=True):
-        row = confirmations.get(row_id) or {}
+        row = spielbestaetigungen.get(row_id) or {}
         data = mail.data.model_dump()
         kind = data["kind"]
         # A fixture mail carries no link: the club answers on its own pages, signed in.

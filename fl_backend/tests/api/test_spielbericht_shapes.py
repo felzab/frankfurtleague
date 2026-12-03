@@ -97,7 +97,7 @@ def proposed(body: dict[str, Any]) -> tuple[int | None, int | None]:
     return vorschlag.team1_tore, vorschlag.team2_tore
 
 
-class TestTheVorschlagsCountsAreItsEntries:
+class TestTheErgebnisVorschlagsCountsAreItsEntries:
     def test_each_side_is_credited_its_entries_and_an_eigentor_counts_for_the_other_side(self):
         """`side: team2, eigentor` credits team 1 and `side: team1, eigentor` team 2: the cases a count by `side` alone gets wrong."""
 

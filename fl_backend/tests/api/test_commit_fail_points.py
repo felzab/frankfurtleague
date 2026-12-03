@@ -25,7 +25,7 @@ from app.core.transactions import UNKNOWN_COMMIT_RESULT
 from app.shared.einwilligung_evidence import evidence_state_of
 from tests import austritt_corpus as austritt
 from tests import spiel_saves
-from tests import spielbestaetigung_corpus as confirmations
+from tests import spielbestaetigung_corpus as spielbestaetigungen
 from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
@@ -432,7 +432,7 @@ class TestARecordedActWhoseCommitIsRefused:
 
 
 @pytest.mark.db
-class TestAConfirmationMintWhoseCommitAnswerIsLost:
+class TestASpielbestaetigungMintWhoseCommitAnswerIsLost:
     """The driver's own lost answer, a `WTimeoutError` whose label the driver adds and the server's reply never carries."""
 
     async def test_the_pass_warns_and_the_mints_rows_stand_with_the_mails_they_owe(
@@ -440,20 +440,23 @@ class TestAConfirmationMintWhoseCommitAnswerIsLost:
     ):
         """The rows and their mails commit in one transaction, so none stands unmailed and the next pass owes them nothing more."""
 
-        spiele = [confirmations.a_spiel(confirmations.SPIEL, 1, confirmations.NEXT_WEEK)]
-        async with on_a_league(mongo_replica_set_url, lambda database: confirmations.the_league(database, spiele=spiele)) as (database, client):
-            await confirmations.sweep(database, client)
-            await database[Collection.SPIELE].update_one({"_id": confirmations.SPIEL}, {"$set": {"time": "19:00:00"}})
+        spiele = [spielbestaetigungen.a_spiel(spielbestaetigungen.SPIEL, 1, spielbestaetigungen.NEXT_WEEK)]
+        async with on_a_league(mongo_replica_set_url, lambda database: spielbestaetigungen.the_league(database, spiele=spiele)) as (
+            database,
+            client,
+        ):
+            await spielbestaetigungen.sweep(database, client)
+            await database[Collection.SPIELE].update_one({"_id": spielbestaetigungen.SPIEL}, {"$set": {"time": "19:00:00"}})
             listener = _Commits()
             # The move is the mint's to close, so the close writes nothing: the mint's commit is the first this client sends,
             # and it lands and loses its answer.
             async with failing_client(client, mongo_replica_set_url, UNANSWERED, mode={"times": 1}, listener=listener) as losing:
                 with caplog.at_level(logging.WARNING):
-                    await confirmations.a_pass(losing[database.name], losing)
-            standing = await confirmations.rows(database, closed=None)
+                    await spielbestaetigungen.a_pass(losing[database.name], losing)
+            standing = await spielbestaetigungen.rows(database, closed=None)
             owed = await database[Collection.OUTBOX].find({"reference.id": {"$in": [row["_id"] for row in standing]}}, {"kind": 1}).to_list()
 
-            commits, nxt = listener.answered, await confirmations.a_pass(database, client)
+            commits, nxt = listener.answered, await spielbestaetigungen.a_pass(database, client)
 
         # The premise first: the mint's commit landed with its answer lost.
         assert commits[:1] == [MAX_TIME_EXPIRED]
@@ -462,12 +465,12 @@ class TestAConfirmationMintWhoseCommitAnswerIsLost:
             (record.getMessage(), getattr(record, "error_code", None), getattr(record, "row_id", None), getattr(record, "unanswered", None))
             for record in caplog.records
             if record.levelname == "WARNING"
-        ] == [("transactions.pass_cut", Code.UNKNOWN_OUTCOME, str(confirmations.SPIEL), True)]
+        ] == [("transactions.pass_cut", Code.UNKNOWN_OUTCOME, str(spielbestaetigungen.SPIEL), True)]
         # Each side's fresh row and the referee's, about the moved Ansetzung, each stamped with the mails it owes beside it.
         assert sorted((row["party"]["kind"], row["ansetzung"]["time"], row["asked_at"]) for row in standing) == [
-            ("schiedsrichter", "19:00:00", confirmations.TODAY),
-            ("team", "19:00:00", confirmations.TODAY),
-            ("team", "19:00:00", confirmations.TODAY),
+            ("schiedsrichter", "19:00:00", spielbestaetigungen.TODAY),
+            ("team", "19:00:00", spielbestaetigungen.TODAY),
+            ("team", "19:00:00", spielbestaetigungen.TODAY),
         ]
         assert sorted(mail["kind"] for mail in owed) == ["spiel_einteilung"] + ["spiel_request"] * 6
         assert (nxt.asked, nxt.mails) == (0, 0)

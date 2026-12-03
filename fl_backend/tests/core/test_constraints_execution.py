@@ -56,7 +56,6 @@ SPIELER_OID = ObjectId("6890a1b2c3d4e5f607200002")
 SPIELTAG_OID = ObjectId("6890a1b2c3d4e5f607200003")
 SPIELORT_OID = ObjectId("6890a1b2c3d4e5f607200004")
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607200005")
-ACTION_LOG_ENTRY_OID = ObjectId("6890a1b2c3d4e5f607200006")
 OTHER_TEAM_OID = ObjectId("6890a1b2c3d4e5f607200007")
 BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607200009")
 BAN_LIST_OID = ObjectId("6890a1b2c3d4e5f60720000a")
@@ -317,7 +316,7 @@ async def test_two_ended_changes_of_one_address_are_both_kept(mongo_replica_set_
     assert kept == 2
 
 
-async def test_only_an_open_confirmation_meets_the_rule(mongo_replica_set_url: str):
+async def test_only_an_open_spielbestaetigung_meets_the_rule(mongo_replica_set_url: str):
     """An answered row, a closed one and the other club's open one stand beside a party's open row, as a reinstated fixture needs."""
 
     answer = {"kind": "agreed", "at": "2026-03-01", "by": {"kind": "kontakt", "seat": "trainer"}, "vorschlag": None, "reason": None}

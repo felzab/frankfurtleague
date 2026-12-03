@@ -19,7 +19,7 @@ from tests.handles import wired
 from tests.payloads import PayloadFactory
 from tests.worker import worker_database
 
-DATABASE_NAME = worker_database("fl_standings_test")
+DATABASE_NAME = worker_database("fl_tabelle_test")
 
 SAISON_ID = "2026"
 PRIOR_SAISON_ID = "2025"

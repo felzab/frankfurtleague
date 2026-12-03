@@ -18,7 +18,7 @@ from app.core.collections import Collection
 from app.shared.schemas.literals import KONTAKT_SEATS
 from app.shared.tokens import hash_token
 from tests import documents
-from tests.config import build_test_config, grants_for_the_suite
+from tests.config import grants_for_the_suite
 from tests.database import a_clean_database
 from tests.erasure import erased
 from tests.handles import wired
@@ -27,7 +27,6 @@ from tests.worker import worker_database
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_spielbestaetigung_seats_test")
-CONFIG = build_test_config()
 
 SAISON_ID = "2026"
 LATER_SAISON_ID = "2027"

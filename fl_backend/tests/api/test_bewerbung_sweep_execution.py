@@ -139,7 +139,7 @@ NO_SHORTHAND = "a season row without its shorthand, so the installed validator r
 NO_TRIKOT = "an application without its trikot, so the installed validator refuses the pass's stamp"
 UNREADABLE_DATES = "an application whose links hold a date no judge reads, so the pass passes the row over"
 NO_SIDES = "a report without its sides, so the installed validator refuses the strip"
-NO_DEADLINE = "a confirmation row without its deadline, so the installed validator refuses the strip"
+NO_DEADLINE = "a Spielbestätigung without its deadline, so the installed validator refuses the strip"
 
 
 @asynccontextmanager
@@ -889,13 +889,7 @@ class TestTheSaisonsWalked:
         assert erased == [True, True]
 
 
-def numbered(position: int) -> ObjectId:
-    """One id per seeded row, clear of the fixed ids above."""
-
-    return ObjectId(f"6890a1b2c3d4e5f6078{position:05d}")
-
-
-def open_confirmation(team_id: ObjectId) -> dict[str, Any]:
+def open_spielbestaetigung(team_id: ObjectId) -> dict[str, Any]:
     """One team's open row about a fixture, asked today."""
 
     spiel = documents.spiel_document(
@@ -917,25 +911,6 @@ def open_confirmation(team_id: ObjectId) -> dict[str, Any]:
     )
 
 
-def lapsed_row(position: int, seats: tuple[str, ...]) -> dict[str, Any]:
-    """A season row of three people, these seats past their day and the others still running."""
-
-    links = documents.row_confirmations(hashes=first_hashes(f"row-{position}"), today=MAILED_ON_THE_MARK)
-
-    return {
-        **junction_row(),
-        "_id": numbered(position),
-        "team_id": numbered(position),
-        "kontakte": {
-            "trainer": person(f"Trainer{position}"),
-            "ansprechperson": person(f"Ansprechperson{position}"),
-            "stellvertretung": person(f"Stellvertretung{position}"),
-            "trainer_is_also": None,
-        },
-        "confirmations": {seat: {**entry, "deadline": YESTERDAY} if seat in seats else entry for seat, entry in links.items()},
-    }
-
-
 class TestTheSaisonRowSeatClock:
     """A season row's seat its person never confirmed: the mail and the page promise it goes on its day."""
 
@@ -953,19 +928,19 @@ class TestTheSaisonRowSeatClock:
                 }
             },
         )
-        confirmation = {
-            **open_confirmation(TEAM_OID),
+        spielbestaetigung = {
+            **open_spielbestaetigung(TEAM_OID),
             "answer": documents.kontakt_answer_document("stellvertretung", reason="Wir sind auf Klassenfahrt"),
         }
-        await database[Collection.SPIELBESTAETIGUNGEN].insert_one(confirmation)
+        await database[Collection.SPIELBESTAETIGUNGEN].insert_one(spielbestaetigung)
 
     async def test_the_first_pass_past_its_day_empties_it_and_leaves_the_confirmed_seat(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await self.two_lapsed_seats(database)
             await sweep(database, client)
             code = await refused_code(view(database, "row-stellvertretung"))
-            confirmation = await database[Collection.SPIELBESTAETIGUNGEN].find_one({})
-            assert confirmation is not None
+            spielbestaetigung = await database[Collection.SPIELBESTAETIGUNGEN].find_one({})
+            assert spielbestaetigung is not None
             row = await the_row(database, Collection.SAISON_TEAMS, {"_id": JUNCTION_OID})
             deletions = await deletions_of(database, "retention.kontakte")
 
@@ -977,7 +952,7 @@ class TestTheSaisonRowSeatClock:
         assert deletions == [("system", SAISON_ID, 2, None)]
         assert code == Code.LINK_INVALID
 
-        assert confirmation["answer"]["reason"] is None
+        assert spielbestaetigung["answer"]["reason"] is None
 
     async def test_a_past_saisons_seat_goes_on_its_day_and_a_confirmed_one_stays(self, mongo_replica_set_url: str):
         """The mail's promise holds for a link minted shortly before a rollover: only a confirmed seat is the season's record."""
@@ -999,7 +974,7 @@ class TestTheSaisonRowSeatClock:
 REPLACED_TEAM_OID = ObjectId("6890a1b2c3d4e5f6079600f1")
 
 
-def a_declined_confirmation(team_id: ObjectId, saison_id: str) -> dict[str, Any]:
+def a_declined_spielbestaetigung(team_id: ObjectId, saison_id: str) -> dict[str, Any]:
     """A team row its Trainer declined with a reason, closed since."""
 
     spiel = documents.spiel_document(
@@ -1022,14 +997,14 @@ def a_declined_confirmation(team_id: ObjectId, saison_id: str) -> dict[str, Any]
 
 
 class TestTheSpielberichtStripStandsApart:
-    async def test_a_strip_failing_holds_back_neither_the_confirmations_nor_a_block_and_is_passed_over_under_the_saison(
+    async def test_a_strip_failing_holds_back_neither_the_spielbestaetigungen_nor_a_block_and_is_passed_over_under_the_saison(
         self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture
     ):
         """A report the installed validator refuses once stripped: the report strip alone meets it, in its own transaction."""
 
         refused = a_spielbericht(SAISON_ID)
         del refused["bericht"]["sides"]
-        declined = a_declined_confirmation(TEAM_OID, SAISON_ID)
+        declined = a_declined_spielbestaetigung(TEAM_OID, SAISON_ID)
 
         async with on_a_league(
             mongo_replica_set_url, status="past", next_status="past", mutates_schema=True, stores_a_refused_shape=NO_SIDES
@@ -1039,33 +1014,33 @@ class TestTheSpielberichtStripStandsApart:
             await database[Collection.SPIELBESTAETIGUNGEN].insert_one(declined)
             with caplog.at_level(logging.ERROR, logger=FL_LOGGER_NAME):
                 response = await sweep(database, client)
-            junction, confirmation, spielbericht = (
+            junction, spielbestaetigung, spielbericht = (
                 await the_row(database, Collection.SAISON_TEAMS, {"_id": JUNCTION_OID}),
                 await the_row(database, Collection.SPIELBESTAETIGUNGEN, {"_id": declined["_id"]}),
                 await the_row(database, Collection.SPIELBERICHTE, {"_id": refused["_id"]}),
             )
 
         assert (response, junction["kontakte"]) == (1, None)
-        assert confirmation["answer"]["reason"] is None, "the confirmations' strip fell with the reports'"
+        assert spielbestaetigung["answer"]["reason"] is None, "the strip of the Spielbestätigungen fell with the reports'"
         assert spielbericht["bericht"]["remarks"] == refused["bericht"]["remarks"], "the failed strip left a write behind"
         assert [(level, what, row_id, clock) for level, _, what, row_id, clock, _ in passed_over(caplog)] == [
             ("ERROR", "Season", SAISON_ID, "report strip")
         ]
 
 
-class TestTheSaisonsEndStripsItsConfirmations:
+class TestTheSaisonsEndStripsItsSpielbestaetigungen:
     async def test_its_team_rows_keep_the_answer_alone_and_another_saison_keeps_everything(self, mongo_replica_set_url: str):
         """The club's own row, a replaced club's no clearing names, and the next season's row as the control."""
 
         rows = {
-            "own": a_declined_confirmation(TEAM_OID, SAISON_ID),
-            "replaced": a_declined_confirmation(REPLACED_TEAM_OID, SAISON_ID),
-            "next season": a_declined_confirmation(TEAM_OID, NEXT_SAISON_ID),
+            "own": a_declined_spielbestaetigung(TEAM_OID, SAISON_ID),
+            "replaced": a_declined_spielbestaetigung(REPLACED_TEAM_OID, SAISON_ID),
+            "next season": a_declined_spielbestaetigung(TEAM_OID, NEXT_SAISON_ID),
         }
 
         async with on_a_league(mongo_replica_set_url, status="past", next_status="past") as (database, client):
-            confirmations = database[Collection.SPIELBESTAETIGUNGEN]
-            await confirmations.insert_many([dict(row) for row in rows.values()])
+            spielbestaetigungen = database[Collection.SPIELBESTAETIGUNGEN]
+            await spielbestaetigungen.insert_many([dict(row) for row in rows.values()])
             await sweep(database, client)
             stored = {name: await the_row(database, Collection.SPIELBESTAETIGUNGEN, row["_id"]) for name, row in rows.items()}
             blocks, deletions = (
@@ -1086,7 +1061,7 @@ class TestTheSaisonsEndStripsItsConfirmations:
     async def test_a_saison_with_no_block_left_to_clear_is_stripped_all_the_same(self, mongo_replica_set_url: str):
         """The club entered no contacts, as a replacement's incoming side holds none: no pass clears a block of the season."""
 
-        row = a_declined_confirmation(TEAM_OID, SAISON_ID)
+        row = a_declined_spielbestaetigung(TEAM_OID, SAISON_ID)
 
         async with on_a_league(mongo_replica_set_url, status="past", next_status="past") as (database, client):
             await database[Collection.SAISON_TEAMS].update_one({"_id": JUNCTION_OID}, {"$set": {"kontakte": None, "confirmations": None}})
@@ -1105,7 +1080,7 @@ class TestTheSaisonsEndStripsItsConfirmations:
     ):
         """A replaced club's row the installed validator refuses, which no block clearing writes: the strip alone meets it."""
 
-        refused = {key: value for key, value in a_declined_confirmation(REPLACED_TEAM_OID, SAISON_ID).items() if key != "deadline"}
+        refused = {key: value for key, value in a_declined_spielbestaetigung(REPLACED_TEAM_OID, SAISON_ID).items() if key != "deadline"}
 
         async with on_a_league(
             mongo_replica_set_url, status="past", next_status="past", mutates_schema=True, stores_a_refused_shape=NO_DEADLINE
@@ -1123,7 +1098,7 @@ class TestTheSaisonsEndStripsItsConfirmations:
 
     async def test_an_administrators_settle_reason_goes_and_their_answer_gains_no_holder(self, mongo_replica_set_url: str):
         settled = {
-            **a_declined_confirmation(TEAM_OID, SAISON_ID),
+            **a_declined_spielbestaetigung(TEAM_OID, SAISON_ID),
             "answer": {"kind": "declined", "at": "2026-04-03", "by": {"kind": "admin"}, "vorschlag": None, "reason": "Platz gesperrt"},
         }
 
@@ -1139,7 +1114,7 @@ class TestTheSaisonsEndStripsItsConfirmations:
 
         def schiedsrichter_row(saison_id: str) -> dict[str, Any]:
             return {
-                **a_declined_confirmation(TEAM_OID, saison_id),
+                **a_declined_spielbestaetigung(TEAM_OID, saison_id),
                 "party": {"kind": "schiedsrichter", "schiedsrichter_id": ObjectId()},
                 "answer": {
                     "kind": "agreed",
@@ -1153,8 +1128,8 @@ class TestTheSaisonsEndStripsItsConfirmations:
         rows = {"this season": schiedsrichter_row(SAISON_ID), "next season": schiedsrichter_row(NEXT_SAISON_ID)}
 
         async with on_a_league(mongo_replica_set_url, status="past", next_status="past") as (database, client):
-            confirmations = database[Collection.SPIELBESTAETIGUNGEN]
-            await confirmations.insert_many([dict(row) for row in rows.values()])
+            spielbestaetigungen = database[Collection.SPIELBESTAETIGUNGEN]
+            await spielbestaetigungen.insert_many([dict(row) for row in rows.values()])
             await sweep(database, client)
             stored = {name: await the_row(database, Collection.SPIELBESTAETIGUNGEN, row["_id"]) for name, row in rows.items()}
 

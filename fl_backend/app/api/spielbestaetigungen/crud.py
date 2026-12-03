@@ -117,7 +117,7 @@ OWN_ROW_FIELDS: Mapping[str, int] = {
 }
 
 
-async def strip_the_saisons_confirmations(
+async def strip_the_saisons_spielbestaetigungen(
     *,
     spielbestaetigungen_collection: AsyncCollection,
     saison_id: str,

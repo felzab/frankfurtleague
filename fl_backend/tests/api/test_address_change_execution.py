@@ -510,8 +510,8 @@ class TestTheConfirmation:
         assert after["unconfirmed referee"] == before["unconfirmed referee"]
         seats = after["season row"]
         assert (seats["kontakte"]["ansprechperson"]["email"], seats["kontakte"]["stellvertretung"]["email"]) == (NEW_EMAIL, EMAIL)
-        # A team's match confirmation names its seats by role and never by address, so the move leaves it whole.
-        assert after["confirmation"] == before["confirmation"]
+        # A team's Spielbestätigung names its seats by role and never by address, so the move leaves it whole.
+        assert after["spielbestaetigung"] == before["spielbestaetigung"]
         assert after["pending application"]["kontakte"]["trainer"]["email"] == NEW_EMAIL
         assert after["accepted application"]["kontakte"]["ansprechperson"]["email"] == NEW_EMAIL
         assert after["unconfirmed registration"]["email"] == NEW_EMAIL
@@ -1332,7 +1332,6 @@ class TestTheWaitingTime:
 
 
 DECLINED_REG_OID = ObjectId("6890a1b2c3d4e5f607850053")
-ANSWERED_OID = ObjectId("6890a1b2c3d4e5f607850063")
 # The day before `TODAY`: its link died at that midnight, and the hourly sweep has not yet taken the row.
 LAPSED_DEADLINE = "2126-03-31"
 # The address on file's own mailbox, plus-tagged: a move there, and two siblings' open links already in it.

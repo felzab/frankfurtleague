@@ -189,7 +189,7 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     teams: list[FLSpielEditorTeam] | None
     # Null where the fixture holds no report.
     spielbericht: FLSpielEditorBericht | None
-    # The fixture's confirmation rows, newest first, as an administrator reads them.
+    # The fixture's Spielbestätigungen, newest first, as an administrator reads them.
     spielbestaetigungen: list[FLSpielbestaetigungEditorRow]
     aufstellungen: FLSpielEditorAufstellungen
     aufstellung_marks: FLSpielEditorAufstellungMarks
@@ -198,7 +198,7 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
 async def _junctions_of(
     rows: Sequence[Mapping[str, Any]], *, saison_id: str, saison_teams_collection: ReadCollection
 ) -> list[Mapping[str, Any]]:
-    """The season rows of every club the confirmation rows' Ansetzungen name, as `state_of` judges a row against them."""
+    """The season rows of every club the Spielbestätigungen's Ansetzungen name, as `state_of` judges a row against them."""
 
     team_ids = {team_id for row in rows for team_id in (row["ansetzung"]["team1_id"], row["ansetzung"]["team2_id"])}
     if not team_ids:
@@ -222,11 +222,9 @@ async def _vorschlaege_of(
     saison_teams_collection: ReadCollection,
     now: datetime,
 ) -> dict[Any, FLSpielbestaetigungEditorVorschlag]:
-    """Each standing proposal among the fixture's `rows`, by its row's id, with whom each act on it mails.
+    """Each standing proposal among the fixture's `rows`, by its row's id, with whom each act on it mails."""
 
-    A proposal stands as the acts judge it, and the reads deciding whom a mail reaches run only for a fixture holding one.
-    """
-
+    # A proposal stands as the acts judge it, and the reads deciding whom a mail reaches run only for a fixture holding one.
     proposing = [row for row in rows if holds_an_open_vorschlag(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now)]
     if not proposing:
         return {}
@@ -281,16 +279,13 @@ def _offered(booked: CustomObjectId | None) -> Mapping[str, Any]:
 
 
 def _fielding(stored: FLSpiel, team_id: CustomObjectId) -> FLPatchSpielDataPayload:
-    """The save that fields this club on this fixture by hand, everything else as stored.
-
-    On the side the club already holds, else the first, with that side's source cleared, as a hand-picked side is
-    saved, since the resolution leaves a side without a source as it stands.
-    """
+    """The save that fields this club by hand on the side it already holds, else the first, everything else as stored."""
 
     payload = FLPatchSpielDataPayload.model_validate(stored.model_dump(include=set(FLPatchSpielDataPayload.model_fields)))
     side = "team2" if stored.team2 is not None and stored.team2.team_id == team_id else "team1"
     held = getattr(stored, side)
     tore = held.tore if held is not None and held.team_id == team_id else None
+    # The side's source cleared, as a hand-picked side is saved, since the resolution leaves a side without a source as it stands.
     return payload.model_copy(update={side: FLSpielTeamFieldPayload(team_id=team_id, tore=tore), f"{side}_quelle": None})
 
 
@@ -338,10 +333,7 @@ async def _spielbericht_of(
     spieler_collection: ReadCollection,
     spielberichte_collection: ReadCollection,
 ) -> FLSpielEditorBericht | None:
-    """The report as the administrator's panel composes it, its goals alone: the cards and the remarks are not the editor's.
-
-    Judged against the editor's own read of the fixture, which holds every stored field the report's state reads.
-    """
+    """The report as the administrator's panel composes it, its goals alone: the cards and the remarks are not the editor's."""
 
     document = await spielberichte_collection.find_one({"spiel_id": spiel_raw["_id"]}, {"bericht": 1, VERSION_FIELD: 1})
     if document is None:
@@ -362,6 +354,7 @@ async def _spielbericht_of(
     found = {person["_id"]: person for person in people}
 
     return FLSpielEditorBericht(
+        # Against the editor's own read of the fixture, which holds every stored field the report's state reads.
         state=bericht_state_of(bericht, spiel_raw),
         version=document[VERSION_FIELD],
         ergebnis_vorschlag=bericht.ergebnis_vorschlag,
@@ -381,11 +374,9 @@ async def _spielbericht_of(
 async def _aufstellungen_of(
     *, spiel: FLSpielJoinedAdmin, aufstellungen_collection: ReadCollection, now: datetime
 ) -> tuple[FLSpielEditorAufstellungen, FLSpielEditorAufstellungMarks]:
-    """Each side's stored line-up, counted, and its marks at `now`: picked by the club the fixture fields there now, never by a side.
+    """Each side's stored line-up, counted, and its marks at `now`: picked by the club the fixture fields there now, never by a side."""
 
-    A club a knockout correction replaced keeps its line-up, which no side then names.
-    """
-
+    # A club a knockout correction replaced keeps its line-up, which no side then names.
     fielded = {side: field.team_id for side in SIDES if (field := getattr(spiel, side)) is not None}
     stored_raw = await pull_whole_from_db(
         collection=aufstellungen_collection,
@@ -440,7 +431,7 @@ async def read_spiel_editor(
     booked_schiedsrichter = None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id
 
     # The rest named by the fixture alone, so read beside one another.
-    saison_raw, spielorte_raw, schiedsrichter_raw, teams, spielbericht, confirmations, (aufstellungen, marks) = await concurrently(
+    saison_raw, spielorte_raw, schiedsrichter_raw, teams, spielbericht, spielbestaetigungen_raw, (aufstellungen, marks) = await concurrently(
         # Read as the save's judgement reads it, so the editor opens read-only on exactly the season the write refuses.
         pull_one_from_db(collection=saisons_collection, db_filter={"_id": spiel.saison_id}, projection=["status", "start_date"]),
         pull_many_from_db(
@@ -463,18 +454,18 @@ async def read_spiel_editor(
         if spiel.saison_phase == "gruppenphase"
         else _teams_of(spiel=spiel, spiele_collection=spiele_collection, saison_teams_collection=saison_teams_collection),
         _spielbericht_of(spiel_raw=spiele_raw[0], spieler_collection=spieler_collection, spielberichte_collection=spielberichte_collection),
-        # The administrator's read of confirmation rows, so no seat's address reaches the editor.
+        # The administrator's read of Spielbestätigungen, so no seat's address reaches the editor.
         pull_admin_rows(
             spielbestaetigungen_collection=spielbestaetigungen_collection,
             db_filter={"saison_id": spiel.saison_id, "spiel_id": spiel_id},
         ),
         _aufstellungen_of(spiel=spiel, aufstellungen_collection=aufstellungen_collection, now=now),
     )
-    junctions = await _junctions_of(confirmations, saison_id=spiel.saison_id, saison_teams_collection=saison_teams_collection)
+    junctions = await _junctions_of(spielbestaetigungen_raw, saison_id=spiel.saison_id, saison_teams_collection=saison_teams_collection)
     ansetzung_state = AnsetzungState(spiel=spiele_raw[0], junctions=junctions)
     austritte = austritte_of(ansetzung_state.junctions)
     vorschlaege = await _vorschlaege_of(
-        confirmations,
+        spielbestaetigungen_raw,
         spiel_id=spiel_id,
         saison_id=spiel.saison_id,
         ansetzung_state=ansetzung_state,
@@ -508,7 +499,7 @@ async def read_spiel_editor(
         ],
         teams=teams,
         spielbericht=spielbericht,
-        spielbestaetigungen=[editor_row(row) for row in confirmations],
+        spielbestaetigungen=[editor_row(row) for row in spielbestaetigungen_raw],
         aufstellungen=aufstellungen,
         aufstellung_marks=marks,
     )

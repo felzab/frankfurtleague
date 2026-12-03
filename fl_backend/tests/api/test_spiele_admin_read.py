@@ -28,7 +28,7 @@ UNCONFIRMED_SCHIEDSRICHTER_ID = ObjectId("6890a1b2c3d4e5f607230025")
 MIETPREIS = 80
 PAYMENT = 30
 
-# A second fixture, holding a report and a confirmation row; a third, whose report and row are stored ahead of the
+# A second fixture, holding a report and a Spielbestätigung; a third, whose report and row are stored ahead of the
 # second's; a fourth, played and booking nobody, as a referee's erasure leaves it; and a later season stored ahead of the
 # fixtures' own.
 BERICHT_SPIEL_ID = ObjectId("6890a1b2c3d4e5f607230002")
@@ -102,7 +102,7 @@ def other_spiele() -> list[dict[str, Any]]:
             saison_id=SAISON_ID,
             spiel_nr=spiel_nr,
             spieltag_id=SPIELTAG_ID,
-            # Dated, as a fixture a confirmation row asks about is.
+            # Dated, as a fixture a Spielbestätigung asks about is.
             date="2026-03-22",
             time="14:00:00",
             **{"team1": {"team_id": HOME, "tore": None}, "team2": {"team_id": AWAY, "tore": None}, **fields},
@@ -261,7 +261,7 @@ async def test_the_spielbericht_panel_shows_this_spiels_spielbericht_by_its_stor
 
 
 @pytest.mark.db
-async def test_the_editor_lists_this_spiels_confirmation_rows_alone(seeded_url: str):
+async def test_the_editor_lists_this_spiels_spielbestaetigungen_alone(seeded_url: str):
     """Another fixture of the season holds a row too, stored first."""
 
     answer = (await answered(seeded_url, _editor_path(BERICHT_SPIEL_ID), ADMIN_AUTH)).json()

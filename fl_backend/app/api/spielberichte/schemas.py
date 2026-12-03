@@ -152,7 +152,7 @@ class FLSpielberichtBerichtPayload(BasePayload):
         return FLSpielberichtVorschlag(team1_tore=credited["team1"], team2_tore=credited["team2"], **vorschlag.model_dump())
 
     @model_validator(mode="after")
-    def the_vorschlag_fits_its_entries(self) -> Self:
+    def the_ergebnis_vorschlag_fits_its_entries(self) -> Self:
         """A no-show proposes the event alone, with no shoot-out and no scorer; a shoot-out follows level goals alone."""
 
         proposed = self.proposed()
