@@ -10,10 +10,11 @@ from fastapi.testclient import TestClient
 from app.api.grants.guard import ADMIN_TIER
 from app.core.codes import Code
 from app.core.security import PERSON_TIER, bind_actor, verify_access_admin, verify_access_base, verify_access_system
-from tests.core.app_source import api_routes, application
+from tests.app_client import app_under_test
+from tests.core.app_source import api_routes
 
 # Module level because pytest resolves parametrisation during collection, before a fixture could run.
-APP = application()
+APP = app_under_test()
 
 MISSING_BEARER_TOKEN = Code.ACCESS_KEY_REFUSED
 

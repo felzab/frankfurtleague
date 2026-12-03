@@ -46,15 +46,6 @@ PHONE = "+49 69 90009202"
 Rival = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
 
-class GrantsReadThenRival(InterleavedCollection):
-    """The grants, running the rival to its commit after the erasure's first read: its snapshot is open, and it has written nothing."""
-
-    async def aggregate(self, *args: Any, **kwargs: Any) -> Any:
-        cursor = await self._collection.aggregate(*args, **kwargs)
-        await self.run_the_rival()
-        return cursor
-
-
 async def a_league(database: AsyncDatabase) -> None:
     """A running season and a club entered seatless: nothing here holds the erased address, so what the case's writer commits is all of it."""
 
@@ -152,7 +143,8 @@ class TestAWriteKeepingTheirSeatInsideTheErasureLeavesNothing:
             async def keep_the_seat() -> None:
                 written.append(await outcome_of(keeping(database, client)))
 
-            grants = GrantsReadThenRival(database[Collection.GRANTS], keep_the_seat)
+            # After the erasure's first read: its snapshot is open, and it has written nothing.
+            grants = InterleavedCollection(database[Collection.GRANTS], keep_the_seat, after="aggregate")
             outcome = await outcome_of(erased(database, client, TYPED, germany_now=NOW, grants_collection=grants))
 
             return outcome, written, (await junction_row(database))["kontakte"]["trainer"], await where_folded_to(database, IDENTIFIER)

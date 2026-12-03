@@ -16,7 +16,6 @@ import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.grants.admin_router import delete_grant, delete_handover, post_grant, post_handover
@@ -36,7 +35,7 @@ from tests.bans import ban_through_the_route
 from tests.config import ADMIN_KEY
 from tests.database import a_clean_database
 from tests.documents import address_change_document, ban_document, grant_document, rules_document, saison_document
-from tests.isolation import COMMITTED, GrantsRunningARivalAfterTheFirstRead, outcome_of, refused_code
+from tests.isolation import COMMITTED, GrantsRunningARivalAfterTheFirstRead, InterleavedCollection, outcome_of, refused_code
 from tests.session_headers import StampedHeaders, session_headers
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -45,7 +44,6 @@ pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_grants_test")
 
-# A century ahead of the real clock: the TTL monitor deletes a row whose delete date has passed, under a case reading it back.
 NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 TODAY = "2126-04-01"
 # Behind the real clock as well as the case's, since the mounted route judges a grant on the real one.
@@ -247,26 +245,8 @@ async def acts_on(database: AsyncDatabase, grant_id: ObjectId) -> list[tuple[str
     return [(row["action"], row["by"], row["label"]) async for row in rows]
 
 
-class Aborting:
-    """A collection whose named method runs, then raises: the transaction around it aborts after that write.
-
-    Not a subclass: the driver builds a collection off a database handle, so every other call delegates.
-    """
-
-    def __init__(self, inner: Any, method: str) -> None:
-        self._inner = inner
-        self._method = method
-
-    def __getattr__(self, name: str) -> Any:
-        attribute = getattr(self._inner, name)
-        if name != self._method:
-            return attribute
-
-        async def wrapped(*args: Any, **kwargs: Any) -> Any:
-            await attribute(*args, **kwargs)
-            raise RuntimeError("aborted after the write")
-
-        return wrapped
+async def abort() -> None:
+    raise RuntimeError("aborted after the write")
 
 
 EVERY_HOLDER = sorted([OWNER, ANNA, BERND])
@@ -363,7 +343,7 @@ class TestAnAddition:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[int, int]:
             with pytest.raises(RuntimeError):
-                await add(database, client, outbox=cast(AsyncCollection, Aborting(database[Collection.OUTBOX], "insert_many")))
+                await add(database, client, outbox=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
 
             return await database[Collection.GRANTS].count_documents({"address": NORA}), await database[Collection.OUTBOX].count_documents({})
 
@@ -482,7 +462,7 @@ class TestARemoval:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[int, int]:
             with pytest.raises(RuntimeError):
-                await remove(database, client, BERND_ID, outbox=cast(AsyncCollection, Aborting(database[Collection.OUTBOX], "insert_many")))
+                await remove(database, client, BERND_ID, outbox=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
 
             return await database[Collection.GRANTS].count_documents({"_id": BERND_ID}), await database[Collection.OUTBOX].count_documents({})
 
@@ -590,7 +570,7 @@ class TestThePass:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> dict[str, str]:
             await hand_over(database, client)
             with pytest.raises(RuntimeError):
-                await pass_at(database, client, outbox=cast(AsyncCollection, Aborting(database[Collection.OUTBOX], "insert_many")))
+                await pass_at(database, client, outbox=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
 
             return await tiers(database)
 

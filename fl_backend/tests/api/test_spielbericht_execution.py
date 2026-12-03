@@ -344,12 +344,6 @@ class TestEachRefusalWritesNothing:
         assert documents_now == []
 
 
-class BerichteRunningARivalBeforeTheirWrite(InterleavedCollection):
-    async def insert_one(self, *args: Any, **kwargs: Any) -> Any:
-        await self.run_the_rival()
-        return await self._collection.insert_one(*args, **kwargs)
-
-
 # A change no report is judged on, so the fixture's save takes it whichever order the two commit in.
 MOVED_NOTE = "Halle Ost"
 
@@ -361,7 +355,7 @@ class TestAReportAndAFixtureSaveCrossing:
         """Unanchored, the report would stand for a match that never took place."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            berichte = BerichteRunningARivalBeforeTheirWrite(database[Collection.SPIELBERICHTE], lambda: call_off(database))
+            berichte = InterleavedCollection(database[Collection.SPIELBERICHTE], lambda: call_off(database), before="insert_one")
 
             return await outcome_of(put(database, client, bericht(), spielberichte_collection=berichte)), await stored(database)
 
@@ -407,31 +401,27 @@ class TestASeasonEndingUnderAFirstWrite:
         """
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            berichte = BerichteRunningARivalBeforeTheirWrite(database[Collection.SPIELBERICHTE], lambda: end_the_season(database))
+            berichte = InterleavedCollection(database[Collection.SPIELBERICHTE], lambda: end_the_season(database), before="insert_one")
 
             return await outcome_of(put(database, client, bericht(), spielberichte_collection=berichte)), await stored(database)
 
         assert await on_the_league(mongo_replica_set_url, body) == (Code.SAISON_PAST, [])
 
 
-class PupilsRunningARivalBeforeTheAnchor(InterleavedCollection):
-    async def update_many(self, *args: Any, **kwargs: Any) -> Any:
-        await self.run_the_rival()
-        return await self._collection.update_many(*args, **kwargs)
-
-
 class TestAPupilErasedMidWriteConflictsWithTheAnchor:
     async def test_the_write_retries_and_is_refused_on_the_kader_the_erasure_left(self, mongo_replica_set_url: str):
-        """The erasure removes the squad row and the person after this write judged them: the anchor on either conflicts."""
+        """The erasure removes the squad row and the person after this write judged them: the anchor on the person conflicts."""
 
         async def erase_lina(database: AsyncDatabase) -> None:
             await database[Collection.SAISON_SPIELER].delete_one({"spieler_id": LINA})
             await database[Collection.SPIELER].delete_one({"_id": LINA})
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            spieler = PupilsRunningARivalBeforeTheAnchor(database[Collection.SPIELER], lambda: erase_lina(database))
+            # After every read and before every anchor: at the report's insert, the erasure would wait on the anchor this
+            # write already holds on her record.
+            berichte = InterleavedCollection(database[Collection.SPIELBERICHTE], lambda: erase_lina(database), before="find_one")
 
-            return await outcome_of(put(database, client, bericht(), spieler_collection=spieler)), await stored(database)
+            return await outcome_of(put(database, client, bericht(), spielberichte_collection=berichte)), await stored(database)
 
         # The anchor's conflict retried the transaction, whose judgement met the squad without her.
         assert await on_the_league(mongo_replica_set_url, body) == (Code.SPIELER_NOT_IN_KADER, [])

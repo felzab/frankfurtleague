@@ -3,7 +3,7 @@ API · a team's squad as its own contact seats read and change it, through the m
 
 Driven over HTTP with a person-lane actor token, so the identifier and the handler's own
 seat re-derivation all run as a representative's request meets them. The captaincy's race alone
-calls the handler directly, a rival committing inside the season's anchor.
+calls the handler directly, a rival committing inside its transaction.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
@@ -417,38 +417,35 @@ class TestTheCaptaincy:
         assert untouched
 
     async def test_two_edits_naming_one_rolle_leave_one_holder(self, mongo_replica_set_url: str):
-        """A rival edit commits inside this one, before its anchor or, where it takes none, before its count.
+        """A rival edit commits inside this one at its first read of the squad, before its anchor and its look for a holder.
 
         Without the captaincy's own anchor, this route taking no cap's, both commit.
         """
 
-        async def give_the_armband(
-            database: AsyncDatabase, client: AsyncMongoClient, spieler_id: ObjectId, saisons: Any, kader_rows: Any = None
-        ) -> Any:
+        async def give_the_armband(database: AsyncDatabase, client: AsyncMongoClient, spieler_id: ObjectId, kader_rows: Any) -> Any:
             return await patch_kader_row(
                 team_id=TEAM_A,
                 saison_id=ACTIVE_SAISON,
                 spieler_id=spieler_id,
                 row_data=FLPatchKaderRowPayload(nummer=None, position=None, stufe=None, rolle="co_kapitaen", version=0),
                 identifier=ANSPRECH,
-                saison_spieler_collection=kader_rows if kader_rows is not None else database[Collection.SAISON_SPIELER],
-                saisons_collection=saisons,
+                saison_spieler_collection=kader_rows,
+                saisons_collection=database[Collection.SAISONS],
                 records=record_collections(database),
                 db=client,
             )
 
         async def run(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[str, int, int]:
             async def the_rival_takes_the_armband() -> None:
-                await give_the_armband(database, client, ZERO_SEVEN, database[Collection.SAISONS])
+                await give_the_armband(database, client, ZERO_SEVEN, database[Collection.SAISON_SPIELER])
 
-            seasons = InterleavedCollection(database[Collection.SAISONS], the_rival_takes_the_armband, before="update_many")
-            kader_rows = KaderRowsRunningTheSameRival(database[Collection.SAISON_SPIELER], seasons)
-            outcome = await outcome_of(give_the_armband(database, client, SHARES_THE_SEVEN, seasons, kader_rows))
+            kader_rows = InterleavedCollection(database[Collection.SAISON_SPIELER], the_rival_takes_the_armband, before="find_one")
+            outcome = await outcome_of(give_the_armband(database, client, SHARES_THE_SEVEN, kader_rows))
             holders = await database[Collection.SAISON_SPIELER].count_documents(
                 {"saison_id": ACTIVE_SAISON, "team_id": TEAM_A, "rolle": "co_kapitaen", "inactive_since": None}
             )
 
-            return outcome, holders, seasons.passes
+            return outcome, holders, kader_rows.passes
 
         outcome, holders, passes = await on_a_league(mongo_replica_set_url, run)
 
@@ -456,25 +453,6 @@ class TestTheCaptaincy:
         assert (outcome, holders) == (Code.KADER_ROLLE_TAKEN, 1), (
             f"the edit answered {outcome!r} ({COMMITTED!r} is no refusal), leaving {holders} holders"
         )
-
-
-class KaderRowsRunningTheSameRival:
-    """A `saison_spieler` stand-in handing the captaincy's count to the season stand-in's one-shot rival.
-
-    So a write taking no anchor still meets the rival inside its transaction, where it can only miss it.
-    """
-
-    def __init__(self, collection: Any, seasons: InterleavedCollection) -> None:
-        self._collection = collection
-        self._seasons = seasons
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._collection, name)
-
-    async def count_documents(self, *args: Any, **kwargs: Any) -> Any:
-        await self._seasons.run_the_rival()
-
-        return await self._collection.count_documents(*args, **kwargs)
 
 
 class TestRetire:

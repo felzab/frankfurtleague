@@ -10,7 +10,6 @@ from app.core.collections import Collection
 from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.config import BASE_AUTH
-from tests.core.app_source import application
 from tests.database import held_corpus
 from tests.worker import worker_database
 
@@ -143,7 +142,7 @@ def _season_scoped_reads() -> list[tuple[str, list[Mapping[str, Any]]]]:
     """Every base-tier GET naming a season or one of a season's documents, read off the document the app publishes."""
 
     reads: list[tuple[str, list[Mapping[str, Any]]]] = []
-    for path, operations in application().openapi()["paths"].items():
+    for path, operations in app_under_test().openapi()["paths"].items():
         operation = operations.get("get")
         if operation is None or {"BaseKey": []} not in operation.get("security", []) or path.startswith(SERVES_A_PLANNED_SEASON):
             continue

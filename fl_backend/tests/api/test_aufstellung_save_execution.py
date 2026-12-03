@@ -384,15 +384,6 @@ async def test_a_finished_seasons_line_up_is_read_only_for_the_administrator(mon
     assert await on_a_season(mongo_replica_set_url, body) == ((Code.SAISON_PAST, []), "past", (None, []))
 
 
-class LineUpsRunningARivalAtTheirRead(InterleavedCollection):
-    """An `aufstellungen` stand-in running one rival once the save has read the squad and before it reads the line-up."""
-
-    async def find_one(self, *args: Any, **kwargs: Any) -> Any:
-        await self.run_the_rival()
-
-        return await self._collection.find_one(*args, **kwargs)
-
-
 async def erase(database: AsyncDatabase, client: AsyncMongoClient, *pupils: ObjectId, now: datetime) -> None:
     """Each pupil erased through the person erasure, by the address their record holds, at `now`."""
 
@@ -507,7 +498,8 @@ class TestWhatTheSaveAnchorsMovingInsideItIsRefusedInItsTransaction:
         code: Code,
     ):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[str, Any]:
-            aufstellungen = LineUpsRunningARivalAtTheirRead(database[Collection.AUFSTELLUNGEN], lambda: rival(database, client))
+            # Once the save has read the squad and before it reads the line-up.
+            aufstellungen = InterleavedCollection(database[Collection.AUFSTELLUNGEN], lambda: rival(database, client), before="find_one")
             outcome = await outcome_of(saves(database, client, _payload(LINA), aufstellungen=aufstellungen))
 
             return outcome, await nothing_saved(database)
@@ -522,8 +514,8 @@ class TestALineUpAndAFixtureSaveCrossing:
         """Unanchored, the line-up would stand on a fixture no longer dated."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[str, Any]:
-            aufstellungen = LineUpsRunningARivalAtTheirRead(
-                database[Collection.AUFSTELLUNGEN], lambda: the_fixture_is_undated(database, client)
+            aufstellungen = InterleavedCollection(
+                database[Collection.AUFSTELLUNGEN], lambda: the_fixture_is_undated(database, client), before="find_one"
             )
             outcome = await outcome_of(seat_saves(database, client, _payload(LINA), aufstellungen=aufstellungen))
 

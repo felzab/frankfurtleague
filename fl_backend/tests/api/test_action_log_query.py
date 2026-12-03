@@ -5,7 +5,7 @@ import pytest
 
 from app.api.action_log.schemas import FLActionLogFilterPayload
 from app.api.action_log.services import build_action_log_query
-from tests.core.app_source import application
+from tests.app_client import app_under_test
 
 # Escaped, so a typed bracket finds a bracket: left raw it is a group that matches rows it should not, or a pattern the server refuses.
 ADLER_U17: dict[str, Any] = {"$regex": r"Adler\ \(U17\)", "$options": "i"}
@@ -56,6 +56,6 @@ def test_a_filter_compiles_to_what_the_store_compares(filters: dict[str, Any], q
 def test_the_read_puts_nothing_in_a_query_string():
     """`http.answered` keeps a query string for 30 days and scrubs only an address from it, so a filter there keeps what a search typed."""
 
-    operation = application().openapi()["paths"]["/api/action_log/view"]["post"]
+    operation = app_under_test().openapi()["paths"]["/api/action_log/view"]["post"]
 
     assert [parameter for parameter in operation.get("parameters", []) if parameter["in"] == "query"] == []

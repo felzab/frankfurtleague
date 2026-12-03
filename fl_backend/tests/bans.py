@@ -19,7 +19,6 @@ async def ban_through_the_route(
     ban_reason: str,
     by: str,
     today: str,
-    saisons: Any = None,
     grants: Any = None,
     notify: bool = False,
 ) -> None:
@@ -31,7 +30,7 @@ async def ban_through_the_route(
             await post_ban_list_entry(
                 ban_list_data=FLPostBanListEntryPayload(email=email, ban_reason=ban_reason, notify=notify),
                 ban_list_collection=database[Collection.BAN_LIST],
-                saisons_collection=database[Collection.SAISONS] if saisons is None else saisons,
+                saisons_collection=database[Collection.SAISONS],
                 grants_collection=database[Collection.GRANTS] if grants is None else grants,
                 address_changes_collection=database[Collection.ADDRESS_CHANGES],
                 outbox_collection=database[Collection.OUTBOX],

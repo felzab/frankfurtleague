@@ -10,9 +10,9 @@ from pydantic import TypeAdapter
 
 from app.core.codes import Code
 from app.core.routing import ObjectIdConvertor
-from tests.app_client import app_client
+from tests.app_client import app_client, app_under_test
 from tests.config import BASE_AUTH, UNANSWERED_DEADLINE_S, UNANSWERED_URI
-from tests.core.app_source import api_routes, application
+from tests.core.app_source import api_routes
 
 HEX_ID = "6890a1b2c3d4e5f607182930"
 
@@ -59,7 +59,7 @@ def test_every_objectid_path_parameter_reaches_its_handler_as_an_object_id():
     """The case above passes a `str` there, its pattern published off the convertor, and every lookup by that id then misses."""
 
     reached: list[tuple[str, str, type]] = []
-    for route in api_routes(application()):
+    for route in api_routes(app_under_test()):
         fields = _path_fields(route.dependant)
         for name, convertor in route.param_convertors.items():
             if isinstance(convertor, ObjectIdConvertor):
@@ -76,7 +76,7 @@ def test_every_object_id_path_parameter_is_matched_by_the_objectid_convertor():
 
     typed = [
         (route.path_format, name, route.param_convertors.get(name))
-        for route in api_routes(application())
+        for route in api_routes(app_under_test())
         for name, field in _path_fields(route.dependant).items()
         if field.field_info.annotation is ObjectId
     ]

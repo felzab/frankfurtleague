@@ -27,7 +27,7 @@ from app.core.security import verify_access_admin, verify_access_base, verify_ac
 from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_AUTH, ADMIN_KEY, BASE_AUTH, SYSTEM_AUTH, build_test_config, grants_for_the_suite
-from tests.core.app_source import api_routes, application, dependency_calls
+from tests.core.app_source import api_routes, dependency_calls
 from tests.database import held_corpus
 from tests.session_headers import StampedHeaders
 
@@ -286,7 +286,7 @@ def _path_values(phase: Phase) -> dict[str, str]:
     }
 
 
-GET_ROUTES = sorted((route for route in api_routes(application()) if "GET" in (route.methods or ())), key=lambda route: route.path)
+GET_ROUTES = sorted((route for route in api_routes(app_under_test()) if "GET" in (route.methods or ())), key=lambda route: route.path)
 
 
 def _headers(route: APIRoute) -> Mapping[str, str]:

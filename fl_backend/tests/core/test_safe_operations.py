@@ -32,7 +32,8 @@ from app.core.collections import Collection
 from app.core.db import collection_dependency, get_snapshot_session
 from app.core.readonly import ReadCollection
 from app.core.routing import SAFE, SAFE_WHEN
-from tests.core.app_source import api_routes, application
+from tests.app_client import app_under_test
+from tests.core.app_source import api_routes
 
 # A handle every write goes through: a collection, or a database or client handing one out.
 WRITABLE = (AsyncCollection, AsyncDatabase, AsyncMongoClient)
@@ -48,10 +49,10 @@ GENERATORS = (AsyncGenerator, AsyncIterator, Generator, Iterator)
 (SAFE_KEY,) = SAFE
 (SAFE_WHEN_KEY,) = SAFE_WHEN
 
-DOCUMENT = application().openapi()
+DOCUMENT = app_under_test().openapi()
 
 POST_ROUTES = sorted(
-    (route for route in api_routes(application()) if route.include_in_schema and "POST" in (route.methods or ())),
+    (route for route in api_routes(app_under_test()) if route.include_in_schema and "POST" in (route.methods or ())),
     key=lambda route: route.path,
 )
 

@@ -2,7 +2,7 @@
 CORE · the application as it mounts its routes, for the sweeps holding a convention across every operation
 
 Invariants:
-- Nothing edits `application()`'s app -- an override, a route, an exception handler, a middleware,
+- Nothing edits `app_under_test()`'s app -- an override, a route, an exception handler, a middleware,
   its `state`, the document `app.openapi()` hands out -- or every module reading it later in the
   process meets the edit.
 """
@@ -14,18 +14,6 @@ from fastapi import FastAPI
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, iter_route_contexts
 from starlette.routing import Host, Mount
-
-from tests.app_client import app_under_test
-
-
-def application() -> FastAPI:
-    """The app every suite serves its shared corpus through (`tests/app_client.py :: app_under_test`), read for what it mounts.
-
-    The one build a process makes of the suite's settings: a second, built for the sweeps alone, would cost each xdist
-    worker another at collection and mount nothing the first does not.
-    """
-
-    return app_under_test()
 
 
 def dependency_calls(dependant: Dependant) -> Iterator[Callable[..., Any]]:
