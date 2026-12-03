@@ -1,9 +1,4 @@
-"""
-API · a club's exit committing under a fixture's save, against the shipped indexes
-
-The save judges the club's exit on its season row, which it reads and never writes, so only the exit's anchor on the
-season's fixtures makes the two writes meet.
-"""
+"""A club's exit committing under a fixture's save, which reads the season row and never writes it, so only the exit's anchor meets it."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -41,9 +36,8 @@ BEFORE_TODAY = "2026-04-20"
 DEPARTED = ObjectId("6890a1b2c3d4e5f607780001")
 OPPONENT = ObjectId("6890a1b2c3d4e5f607780002")
 OTHER = ObjectId("6890a1b2c3d4e5f607780003")
-# The departed club's fixture before its exit, a fixture of two other clubs after it, and one of the departed club's
-# left unplayed before today, on matchdays of their own. The second is a knockout fixture whose sides were set by hand,
-# since a group fixture keeps the clubs the draw gave it.
+# The departed club's fixture before its exit, a knockout fixture of two others after it, since a group fixture keeps
+# the clubs the draw gave it, and one of its own left unplayed before today, each on a matchday of its own.
 ITS_OWN = ObjectId("6890a1b2c3d4e5f607780011")
 OTHERS = ObjectId("6890a1b2c3d4e5f607780012")
 ITS_PAST = ObjectId("6890a1b2c3d4e5f607780013")

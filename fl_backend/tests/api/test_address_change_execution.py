@@ -1,11 +1,4 @@
-"""
-API · one address's change of the address it signs in on, driven end to end against the shipped indexes
-
-The person starts it on their own account page, an administrator through the address tool for a person who cannot sign
-in, and the new mailbox's confirmation, or the hourly pass at the end of a waiting time, moves everything the replaced
-address holds in one write. The pass's share and failures are
-`tests/api/test_address_change_sweep_execution.py`'s.
-"""
+"""One address's change of the address it signs in on, driven end to end against the shipped indexes."""
 
 import asyncio
 from collections.abc import Awaitable, Mapping
@@ -101,7 +94,6 @@ from .address_change_harness import (
 )
 from .address_change_harness import on_a_person as _on_a_person
 
-# Module level: every case below reaches a real mongod, each write being one transaction.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_address_change_test")
@@ -163,11 +155,7 @@ class TestThePersonsStart:
 
     @pytest.mark.parametrize("held_by", ["another-pupil", "a-grant"])
     async def test_it_starts_alike_whatever_the_new_address_holds(self, mongo_replica_set_url: str, held_by: str):
-        """The effect judges the new address; a start judging it would tell the signed-in person what a stranger's holds.
-
-        The start answers no body, so a refusal is the one thing it could tell: it starts the change and mails the address
-        on file whatever the new address holds.
-        """
+        """The effect judges the new address, since a start refusing on it would tell the signed-in person what a stranger's holds."""
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
             if held_by == "another-pupil":
@@ -206,10 +194,7 @@ class TestThePersonsStart:
         assert rows["pending application"]["kontakte"]["trainer"]["email"] == NEW_EMAIL
 
     async def test_a_start_pressed_again_inside_the_interval_is_refused(self, mongo_replica_set_url: str):
-        """Unrefused, a script repeating the start mails the address on file at every press and spends the league's quota.
-
-        A server action posts the start from any page, so no edge location bounds it.
-        """
+        """Unrefused, a script repeating the start mails the address on file at every press, and a server action has no edge bound."""
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
             first = await start(database, client)
@@ -274,11 +259,7 @@ class TestTheLinks:
         deadline: datetime | None,
         wait_ends: datetime | None,
     ):
-        """The account page and the address on file's link name each step alike, the page beside it the day that step ends.
-
-        The new address whole on the person's own change, which that address confirmed: an administrator's start may be a
-        pretext whose target that address's holder must not learn.
-        """
+        """Both pages name each step alike, masking the new address on an administrator's start, which may be a pretext."""
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
             if step == "an administrator's start":
@@ -450,16 +431,13 @@ class TestTheSystemsReadOfTheNewAddress:
 
 
 class _Sent(monitoring.CommandListener):
-    """Every command this client sends, by its name and collection, and whether the server was told it belongs to a transaction.
-
-    `autocommit` and not `txnNumber`: that flag IS the instruction, so a command carries it exactly when it runs in the
-    transaction; a number only stands in for it.
-    """
+    """Every command this client sends, by its name and collection, and whether the server was told it belongs to a transaction."""
 
     def __init__(self) -> None:
         self.sent: list[tuple[str, str, bool]] = []
 
     def started(self, event: monitoring.CommandStartedEvent) -> None:
+        # `autocommit` rather than `txnNumber`: the flag is the instruction, where a number only stands in for it.
         self.sent.append((event.command_name, str(event.command.get(event.command_name)), event.command.get("autocommit") is False))
 
     def succeeded(self, event: monitoring.CommandSucceededEvent) -> None:
@@ -471,15 +449,12 @@ class _Sent(monitoring.CommandListener):
 
 class TestTheConfirmation:
     async def test_the_effect_sends_every_command_inside_its_transaction(self, mongo_replica_set_url: str):
-        """On the wire, not in the source: a helper of the effect dropping its optional session still type-checks.
-
-        Its write would then land even where the transaction rolls back. An earlier effect's carry is owed to the
-        address, so the read and the write passing it on run too.
-        """
+        """On the wire, since a helper of the effect dropping its optional session still type-checks and writes past a rollback."""
 
         spy = _Sent()
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
+            # An earlier effect's carry owed to the address, so the read and the write passing it on run too.
             await database[Collection.ADDRESS_CHANGES].insert_one(
                 {
                     **documents.address_change_document(address=FOREIGN_EMAIL, email=EMAIL, token_hash=None, day="2126-03-01"),
@@ -570,7 +545,7 @@ class TestTheConfirmation:
         assert (after["pupil"]["email"], after["referee"]["kontakt"]["email"]) == (NEW_EMAIL, NEW_EMAIL)
 
     async def test_a_press_finding_nothing_left_to_move_writes_nothing_and_the_link_lapses(self, mongo_replica_set_url: str):
-        """A 409 promises the frontend no write (`app/core/codes.py`): a change ended here would leave the site's cache stale."""
+        """A 409 promises the frontend no write, so a change ended here would leave the site's cache stale."""
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
@@ -702,13 +677,10 @@ HELD_BY_ANOTHER = [
 class TestTheNewAddressesOwnRecords:
     @pytest.mark.parametrize(("what", "holder"), [*((what, False) for what in HELD_BY_ANOTHER), ("an-unconfirmed-seat", True)])
     async def test_the_press_onto_them_is_refused_and_moves_nothing(self, mongo_replica_set_url: str, what: str, holder: bool):
-        """The takeover it closes: joined to the starter's, their holder's records would sign in with the starter's passkey.
-
-        The start judged nothing of the new address; its link's page offers no confirmation, and nothing is owed a mailbox. A
-        holder's press meets this rule too: only the pass weighs a holder's change by what a person confirmed.
-        """
+        """Joined to the starter's, their holder's records would sign in with the starter's passkey, whoever presses."""
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
+            # A holder's press meets this rule too: only the pass weighs a holder's change by what a person confirmed.
             if holder:
                 await granted(database)
             await held_by_another(database, what)
@@ -993,13 +965,10 @@ class TestAHoldersOwnChange:
         ],
     )
     async def test_only_what_a_person_confirmed_ends_a_holder_s_change_at_the_pass(self, mongo_replica_set_url: str, what: str, moves: bool):
-        """Anyone can name an address in a form, and only the owner stops a holder's change: one colleague could stop it every time.
-
-        A confirmed entry does stop it, or the grant joins a stranger's records. The starter holds no pupil of their own, whose
-        `taken` is judged ahead of this rule and would answer for the pupil arms.
-        """
+        """Only a confirmed entry ends a holder's change, since anyone can name an address in a form and so stop it every time."""
 
         refused = UNCONSENTED_PUPIL if what == "an-unconfirmed-pupil" else None
+        # No pupil of the starter's own, whose own rule is judged first and would answer for the pupil arms.
         async with on_a_person(mongo_replica_set_url, pupil=False, stores_a_refused_shape=refused) as (database, client):
             grant = await granted(database)
             minted = await start(database, client)
@@ -1409,15 +1378,7 @@ class TestWhatTheEffectLeavesTheErasure:
         ),
     )
     async def test_a_pending_registration_is_owed_a_fresh_link_at_the_new_mailbox(self, mongo_replica_set_url: str, case: str):
-        """Its old link died with the move, so without a new one it could never be confirmed, yet held one of three places.
-
-        The mail states its days, so the deadline is this move's; the old address's unsent mail goes rather than a second.
-        A mailbox already holding three unanswered links is owed nothing, as a submission is, and the row then holds no
-        place and keeps its stored deadline: a move owing no mail keeps a row nobody can confirm no day longer. A row whose
-        deadline is behind it is decided, as its link is: nothing is owed, and the sweep takes it; so is a row whose club
-        left the season. A move to a plus-tagged form of the row's own mailbox counts the row's own link no place there:
-        two other links beside it leave room for its fresh one.
-        """
+        """Its old link died with the move, so without a new one it could never be confirmed, yet held one of three places."""
 
         reference = FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=UNCONFIRMED_REG_OID, seat=None)
         link = FLOutboxLink(paths=["confirmation.token_hashes"], addresses=["email"], replaced=False)
@@ -1494,11 +1455,15 @@ class TestWhatTheEffectLeavesTheErasure:
         assert (
             moved["confirmation"]
             == {
+                # The deadline is this move's, since the mail states its days.
                 "room": {"token_hashes": [], "sent_at": TODAY, "deadline": "2126-04-15"},
-                # `registration`'s stored deadline.
+                # Owed nothing, as a submission to a mailbox holding three open links is, so the stored deadline stands and
+                # a row nobody can confirm lasts no day longer.
                 "full": {"token_hashes": [], "sent_at": None, "deadline": "2126-04-06"},
+                # Decided, as its link is, so nothing is owed and the sweep takes it; a club gone from the season decides it too.
                 "lapsed": {"token_hashes": [], "sent_at": None, "deadline": LAPSED_DEADLINE},
                 "departed": {"token_hashes": [], "sent_at": None, "deadline": "2126-04-06"},
+                # The row's own link takes no place in its own mailbox, so two siblings' leave room for the fresh one.
                 "same-mailbox": {"token_hashes": [], "sent_at": TODAY, "deadline": "2126-04-15"},
             }[case]
         )
@@ -1542,10 +1507,7 @@ class TestWhatTheEffectLeavesTheErasure:
         assert owed is not None and owed["to"] == NEW_EMAIL
 
     async def test_a_sent_passkey_notice_goes_and_an_owed_one_stays_where_it_was_owed(self, mongo_replica_set_url: str):
-        """Kept, a sent notice names the replaced mailbox for its row's month, where no erasure of the new one looks.
-
-        An owed one tells of a sign-in at the address it was asked from, so it goes there.
-        """
+        """Kept, a sent notice names the replaced mailbox where no erasure looks, and an owed one tells of a sign-in at its own address."""
 
         data = FLPasskeyData(kind="passkey_added", instant=NOW)
 

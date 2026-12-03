@@ -1,9 +1,4 @@
-"""
-API · the address change's pure judgements: the masked address, the link's view, and the wait
-
-Apart from a database, so the default tier holds them; the routes that serve and refuse on them are
-`tests/api/test_address_change_execution.py`'s.
-"""
+"""The address change's pure judgements: the masked address, the link's view, and the wait."""
 
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -48,10 +43,7 @@ class TestAWaitCountsHours:
 
 
 class TestWhatALeakedLinkLearns:
-    """A link is a stranger's to forward, so its page learns little.
-
-    Its side, its state, its way and its days, and the new address, masked where an administrator started the change.
-    """
+    """A forwarded link's page learns only its side, state, way, days and the new address, masked on an administrator's start."""
 
     @pytest.mark.parametrize(
         ("model", "fields"),

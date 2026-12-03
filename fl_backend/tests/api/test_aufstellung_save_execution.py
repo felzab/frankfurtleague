@@ -1,8 +1,4 @@
-"""
-API · a line-up saved and read as a seat of the club and as an administrator, against a real database
-
-Each handler is called directly with the clock it is handed, so the lock is reached without waiting for it.
-"""
+"""A line-up saved and read as a seat of the club and as an administrator, each handler handed its clock, against a real database."""
 
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -218,10 +214,7 @@ async def refusal_of(saving: Awaitable[Any]) -> tuple[Code, list[tuple[str | int
 
 
 async def test_a_seats_first_save_creates_the_line_up_the_screen_then_reads(mongo_replica_set_url: str):
-    """The squad, the matchday by its stored position, each side with its Kürzel, and the act recorded.
-
-    The act's record is the line-up, so its season and number alone name the fixture in the Protokoll.
-    """
+    """The squad, the matchday by its stored position, each side with its Kürzel, and the act recorded."""
 
     async with on_a_season(mongo_replica_set_url) as (database, client):
         written = await seat_saves(database, client, _payload(LINA, OLE, starters=1))
@@ -250,14 +243,12 @@ async def test_a_seats_first_save_creates_the_line_up_the_screen_then_reads(mong
     assert (answer.version, [(entry.spieler_id, entry.starts) for entry in answer.spieler]) == (0, [(LINA, True), (OLE, False)])
     assert stored is not None
     assert acts == [("aufstellung.saved", ACT_BY_KONTAKT, "Alpha", stored["_id"])]
+    # The act's record is the line-up, so its season and number alone name the fixture in the Protokoll.
     assert logged == [("2026", 1, None)]
 
 
 async def test_the_lock_refuses_the_seat_and_never_the_administrator(mongo_replica_set_url: str):
-    """From one hour before kick-off the line-up is the administration's, on the same document.
-
-    The administrator's save is recorded under the address their request bound and no club's name.
-    """
+    """From one hour before kick-off the line-up is the administration's, its save recorded under the address its request bound."""
 
     async with on_a_season(mongo_replica_set_url) as (database, client):
         refused = await refusal_of(seat_saves(database, client, _payload(LINA), now=LOCKED))
@@ -293,11 +284,7 @@ async def test_another_teams_seat_is_refused_the_team(mongo_replica_set_url: str
 
 
 async def test_a_seat_is_asked_for_the_fixtures_season_and_a_missing_fixture_is_not_found(mongo_replica_set_url: str):
-    """A seat on the club for the next season alone saves nothing on this season's line-up.
-
-    Where no fixture carries the id, the club's own seat holder is told it is not found; a fixture fielding the club on
-    neither side is not found either.
-    """
+    """A seat for the next season alone saves nothing on this season's line-up, and a fixture fielding no such club is not found."""
 
     async with on_a_season(mongo_replica_set_url) as (database, client):
         await database[Collection.SAISONS].insert_one(documents.saison_document(LATER_SAISON_ID, "future"))
@@ -318,10 +305,7 @@ async def test_a_seat_is_asked_for_the_fixtures_season_and_a_missing_fixture_is_
 
 
 async def test_a_pupil_the_line_up_names_outside_the_teams_kader_is_named_off_their_record(mongo_replica_set_url: str):
-    """The pupil's one squad row of the season is another club's, as admitting a pupil ausgetragen here to that club leaves it.
-
-    The screen names them off their person record as it reads, and again after a save keeping them.
-    """
+    """A pupil whose one squad row of the season is another club's is named off their person record, read and saved again."""
 
     async with on_a_season(mongo_replica_set_url) as (database, client):
         await database[Collection.AUFSTELLUNGEN].insert_one(
@@ -339,10 +323,7 @@ async def test_a_pupil_the_line_up_names_outside_the_teams_kader_is_named_off_th
 
 
 async def test_a_save_judges_its_names_against_the_kader_and_the_stored_line_up(mongo_replica_set_url: str):
-    """The club's squad is read for the judgement, and so is the stored line-up, which keeps a pupil ausgetragen since.
-
-    What the judgement decides is `test_aufstellung_save_rules.py`'s, on the default tier.
-    """
+    """The club's squad is read for the judgement, and so is the stored line-up, which keeps a pupil ausgetragen since."""
 
     async with on_a_season(mongo_replica_set_url) as (database, client):
         refused, _ = await refusal_of(seat_saves(database, client, _payload(OLE, LEAVER)))
@@ -390,10 +371,7 @@ class TestAnErasedPupilsEntry:
     """Kept naming nobody where the match was played, removed where it is still to come."""
 
     async def test_two_erased_after_kick_off_stand_naming_nobody_and_the_line_up_saves_as_served(self, mongo_replica_set_url: str):
-        """A played match keeps its shape: each entry stands in its place, and a save of the screen as served keeps both.
-
-        Each erasure raises the line-up's count, so a screen read before it is refused rather than writing the pupil back.
-        """
+        """A played match keeps its shape, and each erasure raises the line-up's count, so a screen read before it is refused."""
 
         async with on_a_season(mongo_replica_set_url) as (database, client):
             saved = await admin_saves(database, client, _payload(LINA, OLE, MIA, starters=2))
@@ -460,10 +438,7 @@ async def the_fixture_is_undated(database: AsyncDatabase, client: AsyncMongoClie
 
 
 class TestWhatTheSaveAnchorsMovingInsideItIsRefusedInItsTransaction:
-    """Each rival writes a document the save is judged on and anchors, so the anchor conflicts and the retry refuses the save.
-
-    Unanchored, the save would commit on what the rival replaced.
-    """
+    """Each rival writes a document the save is judged on and anchors, so the anchor conflicts and the retry refuses the save."""
 
     @pytest.mark.parametrize(
         ("rival", "saves", "code"),

@@ -24,11 +24,10 @@ SLICE_GUARDS: set[Callable[..., Any]] = {verify_access_base, verify_access_admin
 
 
 # `/system/is_live` is the container healthcheck and `/system/is_ready` a monitor's: a probe that needs
-# a secret fails for the wrong reasons (`app/core/security.py`).
+# a secret fails for the wrong reasons.
 UNGUARDED_BY_DESIGN = frozenset({"/api/system/is_live", "/api/system/is_ready"})
 
-# FastAPI drops the convertor when it builds the document (`app/core/routing.py`), so
-# `{spiel_id:objectid}` publishes as `{spiel_id}` and the two spellings need bringing together.
+# FastAPI drops the convertor when it builds the document, so `{spiel_id:objectid}` publishes as `{spiel_id}`.
 CONVERTOR_IN_PATH = re.compile(r"\{([^}:]+):[^}]+\}")
 
 
@@ -49,9 +48,8 @@ ROUTES_BY_OPERATION = dict(MOUNTED_OPERATIONS)
 
 OPERATION_COUNTS = Counter(operation for operation, _ in MOUNTED_OPERATIONS)
 
-# A dict keeps the last route written, so a shared pair drops the route that lost from every sweep
-# below while `test_the_published_surface_and_the_mounted_routes_are_the_same_set` still passes.
-# Module level, so collection refuses every case built on it.
+# A dict keeps the last route written, so a shared pair would drop the loser from every sweep below unseen; at module
+# level, so collection refuses every case built on it.
 assert len(ROUTES_BY_OPERATION) == len(MOUNTED_OPERATIONS), (
     f"more than one mounted route serves {sorted(operation for operation, count in OPERATION_COUNTS.items() if count > 1)}"
 )
@@ -60,11 +58,8 @@ PUBLISHED_OPERATIONS = sorted(
     (path, method) for path, operations in APP.openapi()["paths"].items() for method in operations if method in HTTP_METHODS
 )
 
-# The writes a member of the public makes, which are therefore NOT admin-guarded. Enumerated rather
-# than predicated, so a second public write cannot appear by inheriting a property of the first.
-
-# `POST /bewerbungen` is the public application form, base-tier because an anonymous visitor holds
-# no other key. The two cases below assert what takes the guard's place.
+# The writes a member of the public makes on the base key, enumerated rather than predicated, so a second cannot
+# appear by inheriting a property of the first.
 PUBLIC_WRITES = [
     ("/api/bewerbungen", "post"),
     ("/api/bewerbungen/confirmation/view", "post"),
@@ -78,8 +73,7 @@ PUBLIC_WRITES = [
     ("/api/address_change/confirmation/view", "post"),
     ("/api/address_change/confirmation", "post"),
     ("/api/address_change/confirmation/stop", "post"),
-    # A pupil's own confirmation link, on a third base-tier router under the registration prefix:
-    # the token is the whole credential, so the guard here would have no session to check.
+    # A pupil's own confirmation link, on a third base-tier router under the registration prefix for the same reason.
     ("/api/registrierungen/confirmation/view", "post"),
     ("/api/registrierungen/confirmation", "post"),
     # The invite's own read and the registration it leads to: a pupil holds a link and no session,
@@ -88,7 +82,7 @@ PUBLIC_WRITES = [
     ("/api/registrierungen", "post"),
 ]
 
-# The retention sweep's writes, made by the application to itself on the SYSTEM key: no session
+# The retention sweep's writes, made by the application to itself on the system key: no session
 # and no person, so the admin guard would have nothing to check and `bind_actor` would refuse.
 SYSTEM_WRITES = [
     ("/api/bewerbungen/sweep", "post"),
@@ -147,13 +141,9 @@ def requested(path: str) -> str:
 
 
 def test_every_operation_is_answered_by_its_own_route():
-    """Matched as Starlette matches, the first route in mount order taking the path and the method.
+    """Matched as Starlette matches, since a literal segment reaching an earlier route's pattern is served under that route's guard."""
 
-    What every guard case here assumes: a literal segment such as `/saisons/frame` reaching a route
-    mounted earlier, `/saisons/{saison_id}`, would be served under that route's guard.
-    Not parametrised, so one failure names every shadowed operation at once.
-    """
-
+    # One list rather than a parameter, so one failure names every shadowed operation.
     shadowed = []
     for (path, method), route in MOUNTED_OPERATIONS:
         answering = next(
@@ -247,11 +237,7 @@ def test_every_admin_key_operation_opens_on_its_tier_s_guards(operation: tuple[s
 
 @pytest.mark.parametrize(("path", "method"), PUBLIC_WRITES, ids=lambda value: value)
 def test_a_public_write_is_base_tier(path: str, method: str):
-    """What stands in for the guard the exemption drops: the operation carries the BASE one and no other.
-
-    An equality rather than a membership, so a route that lost its guard -- or gained the system
-    one -- fails rather than passing as "not admin".
-    """
+    """An equality rather than a membership, so a route that lost the base guard or gained the system one fails."""
 
     assert (path, method) in ROUTES_BY_OPERATION, f"{method.upper()} {path} is not mounted -- PUBLIC_WRITES names a route that moved"
 
@@ -259,12 +245,9 @@ def test_a_public_write_is_base_tier(path: str, method: str):
 
 
 def test_a_public_write_is_unreachable_without_the_base_key():
-    """Public here means no SESSION, never no key: the edge reaches this application through the frontend.
+    """Public means no session, never no key, since the edge reaches this application through the frontend."""
 
-    A request carrying no bearer token answers `access_key_refused` before the body is parsed. One write
-    stands for all: the case above holds each to the base guard alone, and that guard is one function.
-    """
-
+    # One write stands for all, since the case above holds each to the one base guard.
     path, method = PUBLIC_WRITES[0]
     response = TestClient(APP, raise_server_exceptions=False).request(method, path, json={})
 
@@ -276,7 +259,7 @@ def test_a_public_write_is_unreachable_without_the_base_key():
 SYSTEM_READS = [("/api/address_change/sweep/moves", "get")]
 
 
-# The reads a visitor's page makes, which are therefore NOT admin-guarded: enumerated as the public
+# The reads a visitor's page makes, which are therefore not admin-guarded: enumerated as the public
 # writes are, since nothing about a GET tells which tier it belongs to.
 BASE_READS = [
     ("/api/bewerbungen/saisons/{saison_id}/form", "get"),
@@ -292,12 +275,9 @@ BASE_READS = [
 
 
 def test_every_read_is_admin_guarded_unless_the_inventory_names_it():
-    """Derived fail-closed, as the writes are: a read moved to the base router publishes what its guard kept back.
+    """Derived fail-closed, as the writes are, since a read moved to the base router publishes what its guard kept back."""
 
-    An equality either way, so a base read that gained the system guard fails too. Not parametrised, so
-    one failure names every misplaced read at once.
-    """
-
+    # One list rather than a parameter, so one failure names every misplaced read.
     misplaced = []
     for path, method in PUBLISHED_OPERATIONS:
         if method != "get" or path in UNGUARDED_BY_DESIGN or (path, method) in SYSTEM_READS:

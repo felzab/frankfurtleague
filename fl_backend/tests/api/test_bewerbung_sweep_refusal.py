@@ -84,10 +84,7 @@ def all_seats_until(deadline: str | None) -> dict[str, Any]:
 
 
 class TestTheReminderMark:
-    """The three-day mark, on the seat: the day before, the day, the day after.
-
-    The bound is `fl_backend/app/api/bewerbungen/services.py :: BEWERBUNG_REMINDER_DAYS`.
-    """
+    """The three-day mark, on the seat: the day before, the day, the day after."""
 
     @pytest.mark.parametrize(
         ("sent_at", "due"),

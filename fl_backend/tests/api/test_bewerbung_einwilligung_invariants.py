@@ -9,8 +9,6 @@ from tests.documents import kontaktperson_document, minted_confirmations
 TODAY = "2026-04-01"
 
 
-# Fixed rather than minted, so a case names the same hash every run; the raw values are never
-# needed here, only what the database would hold.
 HASHES: Mapping[str, str] = {seat: hash_token(f"raw-{seat}") for seat in KONTAKT_SEATS}
 CONFIRMATIONS: Mapping[str, Any] = minted_confirmations(hashes=HASHES, today=TODAY)
 

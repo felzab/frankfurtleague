@@ -1,12 +1,4 @@
-"""
-API · the three rules a count-then-insert reaches, driven with a rival landing inside the window
-
-Each case runs a rival write to completion at the moment the endpoint takes the season's
-`bounded_writes`, so the endpoint's own write conflicts on a document the two share. What that
-proves is the retry: the callback runs a second time, judges the figure the rival left, and refuses.
-The refusals themselves are decided on in `tests/api/test_team_entry_refusal.py`,
-`:: test_containment_refusals.py` and `:: test_spieltag_refusals.py`; nothing here re-decides one.
-"""
+"""The three rules a count-then-insert reaches, each judged again on its retry after a rival write lands at the season's anchor."""
 
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager

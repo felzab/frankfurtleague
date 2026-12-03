@@ -111,10 +111,7 @@ class TestASeasonIsLongEnoughForItsSchedule:
     """`schedule_for` says how many matchdays the competition takes and no two share a day, so the shortest legal season is that many days."""
 
     def test_one_day_short_is_refused_on_the_end_naming_the_earliest_that_fits(self):
-        """The other side of the boundary, which an off-by-one would miss.
-
-        Without its field and bound the editor's end box cannot say how long the season must run.
-        """
+        """The other side of the boundary, refused on the end box with the earliest end that fits, which an off-by-one would miss."""
 
         refusal = find_saison_span_refusal(start_date="2026-03-01", end_date="2026-03-05", rules=SAISON_RULES, spieltag_spans=[])
 
@@ -227,11 +224,7 @@ async def refusal_of(call: Awaitable[None]) -> tuple[str, Mapping[str, Any]]:
 
 class TestRetiringAVenueOrAReferee:
     def test_an_upcoming_spiel_refuses_it_naming_the_spiele(self):
-        """`retire_blocked`'s reasoning: retiring removes it from every picker while matches are scheduled against it.
-
-        The refusal names the fixtures on the path's id, so the dialog says which to move: without them it names none, and
-        nothing tells the administrator a number is missing.
-        """
+        """Retiring removes it from every picker, so the refusal names on the path's id the fixtures the dialog says to move."""
 
         spielort = find_venue_retire_refusal(upcoming_spiel_nrs=[3, 8])
         schiedsrichter = find_referee_retire_refusal(upcoming_spiel_nrs=[3, 8])
@@ -243,11 +236,7 @@ class TestRetiringAVenueOrAReferee:
 
     @pytest.mark.db
     async def test_a_booking_still_to_play_refuses_the_route_naming_it_in_order_and_writes_nothing(self, mongo_replica_set_url: str):
-        """Through each route's own read: retired anyway, the venue and the referee drop out of every picker while matches stand on them.
-
-        Stored out of number order, an abandonment still owing its result among them, beside a played and a called-off
-        fixture that hold neither back.
-        """
+        """Through each route's own read: an abandonment owing its result holds it back, and a played or called-off fixture does not."""
 
         async with a_clean_database(mongo_replica_set_url, RETIRE_DATABASE) as (client, database):
             await database[Collection.SPIELORTE].insert_one(spielort_document(RETIRED_SPIELORT, "Sportpark Nord"))

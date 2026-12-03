@@ -45,9 +45,7 @@ INCOMING = "neue.adresse@beispielschule.example.org"
 
 BAN_REASON = "Falsches Geburtsdatum bei der Anmeldung"
 
-# The league a ban needs to exist at all (`app/api/ban_list/services.py ::
-# find_no_saison_refusal`), and the season every case here is counted from. What the five-season
-# bound does with it is `tests/api/test_ban_list_lapse_execution.py`'s.
+# The running season a ban needs to exist at all, and the one every case here counts from.
 ACTIVE_SAISON_ID = "2026"
 # The fifth season after it, the last a ban entered then covers.
 BARRED_UNTIL = "2031"
@@ -232,11 +230,7 @@ class TestTheLogOfABan:
 
 class TestAnErasureLeavesTheListStanding:
     async def test_erase_a_pupil_moves_no_row_of_the_ban_list(self, mongo_replica_set_url: str):
-        """The deliberate exception: the one record a person's own erasure does not reach.
-
-        Driven through the real erasure rather than asserted about it, so a collection added to that
-        walk fails here.
-        """
+        """The one record a person's own erasure leaves, driven through the real erasure so a collection added to its walk fails here."""
 
         async with on_a_clean_list(mongo_replica_set_url) as (database, client):
             await ban(database, client)

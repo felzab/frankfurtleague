@@ -1,9 +1,4 @@
-"""
-API · a line-up's marks counted from its fixture's kick-off, pinned against fixed instants so each boundary is provable without a clock
-
-Every read serving a line-up's phase and the save's lock judge by `aufstellung_marks`, so an instant off here moves the
-lock for every team at once.
-"""
+"""A line-up's marks counted from its fixture's kick-off, which every phase read and the save's lock judge by, at fixed instants."""
 
 from datetime import UTC, datetime, timedelta
 

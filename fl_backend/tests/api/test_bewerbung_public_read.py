@@ -28,7 +28,6 @@ LANDING = "/api/saisons/landing"
 # Injected through `get_germany_now`, so the window judgement is not made against the wall clock.
 NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
-# Fixed rather than generated, so a failure names the same club every run.
 OPEN_OID = ObjectId("6890a1b2c3d4e5f607950001")
 RETIRED_OID = ObjectId("6890a1b2c3d4e5f607950002")
 
@@ -41,11 +40,11 @@ TEAMS = (
     ("Öhlerhof", "OHX", ObjectId("6890a1b2c3d4e5f607950006")),
 )
 
-# The season taking applications today, the one whose window has passed, and the one carrying none.
 # A club that has left, which the picker may not offer; its row still holds the season it left.
 RETIRED_TEAM = ("Verlassen", "VEX", RETIRED_OID)
 AUSTRITT: Mapping[str, Any] = {"type": "rueckzug", "reason": "keine Mannschaft", "date": "2026-03-15"}
 
+# The season taking applications today, the one whose window has passed, and the one carrying none.
 OPEN_SAISON = "2026"
 SHUT_SAISON = "2025"
 WINDOWLESS_SAISON = "2024"
@@ -57,7 +56,7 @@ PAUSED_SAISON = "2030"
 RUNNING_WINDOW: Mapping[str, Any] = {"open": True, "start": "2026-03-01", "end": "2026-04-30"}
 
 # The two near-misses, each ruled out by one end of its span and by nothing else.
-# Each sorts AHEAD of the answer, so a judgement dropping that end picks it rather than `2026`.
+# Each sorts ahead of the answer, so a judgement dropping that end picks it rather than `2026`.
 NOT_YET_OPEN_SAISON = "2028"
 ALREADY_CLOSED_SAISON = "2029"
 
@@ -67,9 +66,8 @@ OPEN_SAISON_FARBEN = ["rot", "gruen", "blau"]
 OTHER_SEASON_FARBE = "magenta"
 
 
-# `future` by default: the rule withholds one from this tier, which is why the
-# window has a read of its own. Overridden only where a case asks what the status does: `past`
-# alone, which ends the window.
+# `future` by default, which the rule withholds from this tier, so the window has a read of its own; `past` alone
+# ends the window.
 def _saison(saison_id: str, *, bewerbung: Any, status: str = "future") -> dict[str, Any]:
     return saison_document(saison_id, status, rules=rules_document(allowed_stufen=["Q1", "Q2"]), bewerbung=bewerbung)
 
@@ -77,7 +75,7 @@ def _saison(saison_id: str, *, bewerbung: Any, status: str = "future") -> dict[s
 def _junction(
     saison_id: str, name: str, shorthand: str, team_id: ObjectId, *, trikot_farbe: str | None, austritt: Any = None
 ) -> dict[str, Any]:
-    """One `saison_teams` row -- the colour an administrator ASSIGNED, which is what the form read answers off."""
+    """One `saison_teams` row -- the colour an administrator assigned, which is what the form read answers off."""
 
     return saison_team_document(saison_id, team_id, name, shorthand, austritt=austritt, trikot_farbe=trikot_farbe)
 
@@ -102,8 +100,7 @@ def _team(name: str, shorthand: str, team_id: ObjectId, *, inactive_since: str |
     )
 
 
-# Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
-# from being left as a claim.
+# One corpus for the module, since no case writes it, which `held_corpus` checks.
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     """Every way a window can stand, the clubs, and one season's assigned colours, in `CORPUS_DATABASE`."""
@@ -132,7 +129,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 # No colour assigned: `distinct` yields the null this row holds, and the answer must
                 # not carry it.
                 _junction(OPEN_SAISON, *TEAMS[2], trikot_farbe=None),
-                # A club that LEFT the season, still holding its colour: the assignment stands until
+                # A club that left the season, still holding its colour: the assignment stands until
                 # an administrator clears it, which is the set the admin sees too.
                 _junction(OPEN_SAISON, *RETIRED_TEAM, trikot_farbe="gruen", austritt=dict(AUSTRITT)),
                 # Another season's assignment, so an answer dropping the season term serves it too.
@@ -150,15 +147,12 @@ async def answered(uri: str, path: str, *, database_name: str = CORPUS_DATABASE)
 
 
 async def served_with(mongo_replica_set_url: str, saisons: list[dict[str, Any]], path: str) -> Response:
-    """`path` served over a database holding exactly the seasons handed in, for a case that decides which one the landing offers.
-
-    `seeded_url` cannot serve those: a boundary season would sort behind its fixed answer and never
-    be the one returned. Served inside the clean database, so its checks judge what the read left.
-    """
+    """`path` served over exactly the seasons handed in, since a boundary season would sort behind the corpus's fixed answer."""
 
     async with a_clean_database(mongo_replica_set_url, WINDOW_DATABASE, constraints=True) as (_, database):
         await database[Collection.SAISONS].insert_many(saisons)
 
+        # Inside the clean database, so its checks judge what the read left.
         return await answered(mongo_replica_set_url, path, database_name=WINDOW_DATABASE)
 
 
@@ -198,19 +192,12 @@ class TestTheWindowReads:
     """What this tier learns about a `future` season the rule otherwise withholds: the window, and that it is there."""
 
     async def test_the_open_window_is_the_season_whose_span_holds_today(self, seeded_url: str):
-        """Two near-misses sort ahead of the answer, so a read judging less than the whole predicate picks one of them instead.
-
-        The predicate's boundary days are `tests/api/test_saison_windows.py`'s, at the default tier: this case holds
-        only that the landing applies it.
-        """
+        """Two near-misses sort ahead of the answer, so a read judging less than the whole predicate picks one of them instead."""
 
         assert window_of(await answered(seeded_url, LANDING))["saison_id"] == OPEN_SAISON
 
     async def test_of_two_windows_open_today_the_landing_offers_the_newer_seasons(self, mongo_replica_set_url: str):
-        """An administrator can leave two windows open, and the landing's offer is where a school starts its application.
-
-        Stored older first, so a read keeping the stored order, or sorting the other way, sends schools to the earlier season.
-        """
+        """Stored older first, so a read keeping the stored order, or sorting the other way, sends schools to the earlier season."""
 
         running = {"open": True, "start": "2026-03-01", "end": "2026-05-31"}
         landing = await served_with(
@@ -263,7 +250,7 @@ class TestASeasonThatHasEndedTakesNoApplication:
     """A `past` season whose stored window still runs: its dates say open, and the season is over for good."""
 
     async def test_the_landing_passes_over_it(self, mongo_replica_set_url: str):
-        """It sorts AHEAD of the running season, so a query without the status term finds it rather than `2026`."""
+        """It sorts ahead of the running season, so a query without the status term finds it rather than `2026`."""
 
         landing = await served_with(
             mongo_replica_set_url,

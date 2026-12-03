@@ -19,10 +19,7 @@ Standings = Mapping[FLGruppenNames, DecidedStanding]
 
 
 def resolved(documents: list[dict[str, Any]], standings: Standings | None = None) -> dict[int, tuple[str | None, str | None]]:
-    """Match-fed unless a case hands in a standing; which team a placing resolves to is `test_standings.py`'s.
-
-    Each advanced side by the name its club is known under here: a resolution moves a team id, whose name a read joins.
-    """
+    """Match-fed unless a case hands in a standing, each advanced side named by its club, since a resolution moves a team id alone."""
 
     resolution = resolve_bracket(FLSpielListAdapter.validate_python(documents), standings or {})
     names = {
@@ -63,11 +60,7 @@ def side(spiel_team_field: PayloadFactory) -> SideFactory:
 
 
 def drawn_phase(nr: int) -> str:
-    """The round a real draw gives this number.
-
-    `spiel_nr` ascends through the rounds, so a feeder numbered below its slot is in a strictly
-    earlier one -- which is what an edge into a bracket slot must be.
-    """
+    """The round a real draw gives this number, so a feeder numbered below its slot plays in a strictly earlier round."""
 
     if nr <= 28:
         return "viertelfinale"
@@ -153,7 +146,7 @@ class TestResolveBracket:
         assert resolved(spiele) == {29: (None, None)}
 
     def test_a_second_pass_over_its_own_output_writes_nothing(self, spiel_at: SpielFactory, side: SideFactory):
-        """Writes applied as `crud.py` does, then re-run: a resolver that appended rather than recomputed fails only here."""
+        """Writes applied as the save applies them, then re-run: a resolver that appended rather than recomputed fails only here."""
 
         spiele = [
             spiel_at(25, team1=side(1, 3), team2=side(2, 1), ergebnis="3:1"),
@@ -230,10 +223,7 @@ class TestResolveBracket:
 
     @pytest.mark.parametrize("sonderereignis", get_args(FLSonderereignis.__value__))
     def test_a_result_advances_its_winner_whatever_the_event_says(self, spiel_at: SpielFactory, side: SideFactory, sonderereignis: str):
-        """A forfeit counts, and `_outcome_of` reads no event, so the bracket follows the `ergebnis` the table scores.
-
-        Only a hand edit reaches the two states barred from a result; this walk special-cases none.
-        """
+        """A forfeit counts and the walk reads no event, so the bracket follows the `ergebnis` the table scores."""
 
         spiele = [
             spiel_at(25, team1=side(1, 3), team2=side(2, 0), ergebnis="3:0", sonderereignis=sonderereignis),
@@ -398,11 +388,9 @@ class TestReportingAFault:
 
     @pytest.mark.parametrize("source", ["spiel", "gruppe"])
     def test_a_source_feeding_two_spiele_is_reported_on_both(self, spiel_at: SpielFactory, side: SideFactory, source: str):
-        """Followed into both, it would field one club twice, and on one Spieltag refuse every result save of the season.
+        """Followed into both, it would field one club twice, and on one Spieltag refuse every result save of the season."""
 
-        The placing is still undecided, so following it would empty both slots the stored clubs hold.
-        """
-
+        # Undecided, so following the placing would empty both slots the stored clubs hold.
         standings: Standings = {"A": DecidedStanding(eligible=2, is_complete=False, by_platz={})}
         if source == "spiel":
             spiele = [
@@ -468,10 +456,7 @@ class TestReportingAFault:
         assert resolved(spiele, standings) == {}
 
     def test_a_group_handed_no_standing_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
-        """A group the season does not run, since the save hands a standing to every group it runs.
-
-        Never as a table too short: the repair is the reference, where a short table's is the group's entrants.
-        """
+        """A group the season does not run is a wiring fault, never a table too short, since its repair is the reference."""
 
         spiele = [spiel_at(25, team1=side(1), quelle1=gruppenplatz("C", 1))]
 

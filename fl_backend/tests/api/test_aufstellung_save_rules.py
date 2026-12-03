@@ -1,10 +1,4 @@
-"""
-API · the rules a line-up's save judges whom it names by, pinned on fabricated squads
-
-A nominee is named only while the line-up names fewer than eleven regular players, and no more of them than the gap.
-Only a pupil the stored line-up does not name is judged against the squad, and an entry naming nobody is one the stored
-line-up holds, never one a save adds. The payload names each pupil once and eleven starters at most.
-"""
+"""The rules a line-up's save judges whom it names by, pinned on made-up squads."""
 
 from typing import Any
 
@@ -50,10 +44,7 @@ def judged(entries: list[FLAufstellungEntry]) -> APIError | None:
     ],
 )
 def test_nominees_fill_the_gap_below_eleven_and_no_more(regular: int, nominees: int, refused: bool):
-    """Off by one here and a club fields a nominee a regular player's place was owed to, or is refused one it was owed.
-
-    A club naming more regular players than a side, its bench among them, names no nominee and is refused nothing.
-    """
+    """Off by one here and a club fields a nominee a regular player's place was owed to, or is refused one it was owed."""
 
     refusal = judged([FLAufstellungEntry(spieler_id=pupil, starts=False) for pupil in [*REGULAR[:regular], *NOMINEES[:nominees]]])
 
@@ -82,10 +73,7 @@ def test_a_pupil_newly_named_outside_the_live_kader_is_refused_on_each_entry_nam
 
 
 def test_a_first_save_judges_everyone_it_names_against_the_kader():
-    """With no stored line-up, none of its pupils is spared the squad's judgement.
-
-    A pupil a stored line-up names is spared it, so the line-up keeps one ausgetragen since; the case above holds that.
-    """
+    """With no stored line-up, none of its pupils is spared the squad's judgement, as one a stored line-up names is."""
 
     entries = [FLAufstellungEntry(spieler_id=pupil, starts=False) for pupil in REGULAR[:2]]
 

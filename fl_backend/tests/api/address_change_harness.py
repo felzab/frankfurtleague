@@ -1,9 +1,4 @@
-"""
-TESTS · one person holding every kind of record an address change moves, and every route driving a change, for the address-change suites
-
-Each route is called as its handler, every collection it takes by its own name off one database, so a case names only
-what it changes: the address, the instant, the actor.
-"""
+"""One person holding every record an address change moves, and each route driving a change, called as its handler off one database."""
 
 import inspect
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
@@ -64,7 +59,6 @@ NEW_EMAIL = "lenore.q@neupost.example.org"
 OTHER_EMAIL = "jonte.wirbelauer@schule.example"
 FOREIGN_EMAIL = "fremd@anderswo.example"
 
-# The suite's owner and three administrators (`tests/config.py :: grants_for_the_suite`).
 OWNER, ADMIN, SECOND_ADMIN, THIRD_ADMIN = ADMINISTRATORS
 
 SPIELER_OID = ObjectId("6890a1b2c3d4e5f607850001")
@@ -226,11 +220,7 @@ async def granted(database: AsyncDatabase, address: str = EMAIL, *, admin_tier: 
 
 
 def call(handler: Callable[..., Awaitable[Any]], database: AsyncDatabase, client: AsyncMongoClient, **given: Any) -> Awaitable[Any]:
-    """The handler with every collection it names taken off `database` by its parameter's spelling, and the rest defaulted.
-
-    An administrator's call acts as the suite's first administrator, signed in a minute ago, unless the case names another;
-    a person's as the suite's person, by code a minute ago.
-    """
+    """The handler with each collection it names taken off `database`, acting as the suite's first administrator or its person."""
 
     supplied: dict[str, Any] = {}
     handles = wired(handler, database)
@@ -264,7 +254,7 @@ def call(handler: Callable[..., Awaitable[Any]], database: AsyncDatabase, client
         # A person's handler names no operator, and its route binds no administrator.
         with acting_as(supplied["operator"]) if "operator" in supplied else nullcontext():
             if "session" in parameters and "session" not in given:
-                # The request's snapshot session (`app/core/dependencies.py :: SnapshotSession`), open for the handler's run.
+                # The snapshot session the route's dependency opens for the handler's run.
                 async with client.start_session(snapshot=True) as session:
                     return await handler(**supplied, session=session)
 
@@ -283,10 +273,7 @@ _LINKS = {"address_change_link": "token", "address_change_notice": "stop_token"}
 
 @dataclass(frozen=True)
 class Minted:
-    """The change a write started or re-sent, and the raw links the hand-out minted for the mails it owed, as the drain receives them.
-
-    A link is `None` where the write owed no such mail.
-    """
+    """The change a write started or re-sent, and the raw links the hand-out minted for the mails it owed, `None` where it owed none."""
 
     id: ObjectId
     token: str | None
@@ -327,10 +314,7 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, address_
 
 
 async def start(database: AsyncDatabase, client: AsyncMongoClient, *, email: str = NEW_EMAIL, released: bool = True, **given: Any) -> Minted:
-    """The person's start, and unless `released` is off the address on file's confirmation through its link.
-
-    That confirmation is what owes the new mailbox its link, which the answer then carries beside the address on file's.
-    """
+    """The person's start and, unless `released` is off, the confirmation through the address on file's link that owes the new one its link."""
 
     now = given.get("germany_now", NOW)
     await call(post_address_change, database, client, address_change_data=FLEmailPayload(email=email), **given)
