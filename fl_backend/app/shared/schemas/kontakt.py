@@ -40,15 +40,7 @@ KONTAKT_NAME_MAX_LENGTH: Final = 80
 
 # A person's name, or one part of one: what the public application form takes, and every payload
 # held to refuse what that form refuses, a referee's whole name among them.
-CustomKontaktName = Annotated[
-    str,
-    # The ceiling and the pattern count what arrives, so a name opening on a space is refused and the
-    # published schema is what the backend accepts. The strip then takes the trailing spaces the
-    # pattern's class admits, so they are never stored nor shown wherever the name is read back.
-    StringConstraints(max_length=KONTAKT_NAME_MAX_LENGTH, pattern=PERSON_NAME_PATTERN),
-    AfterValidator(str.strip),
-    StringConstraints(min_length=1),
-]
+CustomKontaktName = Annotated[str, StringConstraints(min_length=1, max_length=KONTAKT_NAME_MAX_LENGTH, pattern=PERSON_NAME_PATTERN)]
 
 
 # Neither member carries a rule: a stored number the phone rule was

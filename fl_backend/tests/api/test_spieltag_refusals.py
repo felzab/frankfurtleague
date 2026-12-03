@@ -1,3 +1,7 @@
+import pytest
+from pydantic import ValidationError
+
+from app.api.spieltage.schemas import FLPatchSpieltagPayload
 from app.api.spieltage.services import find_spieltag_order_refusal
 from app.core.codes import Code
 
@@ -31,3 +35,16 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
 
         assert towards_the_predecessor == (Code.SPIELTAG_START_OUT_OF_ORDER, ("start",), {"earliest": "2026-05-20"})
         assert away_from_the_follower == (Code.SPIELTAG_START_OUT_OF_ORDER, ("start",), {"latest": "2026-05-05"})
+
+
+class TestTheMatchdaysSpan:
+    """`refuse_reversed_span` under the matchday payload, which names the span by its kind."""
+
+    def test_refuses_a_matchday_ending_before_it_begins(self):
+        with pytest.raises(ValidationError) as failure:
+            FLPatchSpieltagPayload.model_validate({"start": "2026-09-05", "end": "2026-09-04", "version": 0})
+
+        # At the end it judges, as the wire's path names it: a refusal at the model's own path reaches no box.
+        assert [(error["type"], error["loc"], error.get("ctx")) for error in failure.value.errors()] == [
+            ("spieltag_ends_before_start", ("end",), {"start": "2026-09-05"})
+        ]

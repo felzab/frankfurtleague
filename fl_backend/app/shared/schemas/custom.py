@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Annotated, Any, Final
 from urllib.parse import urlsplit
 
@@ -155,11 +155,6 @@ CustomNonEmptyString = Annotated[str, StringConstraints(min_length=1)]
 # `version_stale`. One alias for every editor's save, so the published `minimum` is one.
 CustomVersion = Annotated[int, Field(ge=0)]
 
-# The write-side floor: `min_length` counts characters, so the alias above takes spaces alone -- a
-# value stored and served as empty. Never on a read model, where the strip runs first and a stored
-# blank would refuse.
-CustomStrippedNonEmptyString = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-
 
 # A literal space, never `\s`: the class sits inside the anchors, so `\s` there would let the value
 # carry the newlines and tabs they exclude.
@@ -171,8 +166,7 @@ PHONE_REGEX = r"^([+]?[ 0-9\-().]{2,19}[0-9])$"
 # On the write payloads only: a read model refusing a stored name 500s the response for one bad row.
 PERSON_NAME_PATTERN = r"^\p{L}[\p{L}\-' ]*$"
 
-# Judged on the text as it arrives, before `str.strip` takes the padding, so a line break is refused wherever it stands;
-# the frontend strips what `str.strip` strips, White_Space and U+001C to U+001F.
+# On a payload the base's strip takes a line break at either edge first, so the pattern refuses one inside the text.
 SINGLE_LINE_PATTERN = r"^[^\x00\n\v\f\r\u0085\u2028\u2029]*$"
 
 # A paragraph a person writes, such as a Begr\u00fcndung: its line breaks kept, the line feed and the carriage return a
@@ -198,15 +192,6 @@ def validate_calendar_date(value: str) -> str:
         raise rule_refusal("date_not_in_calendar", "the date names no day of the calendar") from invalid_date_error
     return value
 
-
-def as_utc(moment: datetime) -> datetime:
-    """An instant as the UTC it is, a naive one taken as UTC, so a route serves it with its offset rather than as local time."""
-
-    return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
-
-
-# Every instant a route serves, which then carries its offset.
-FLUtcInstant = Annotated[datetime, AfterValidator(as_utc)]
 
 CustomDateString = Annotated[str, StringConstraints(pattern=DATE_REGEX, strict=True), AfterValidator(validate_calendar_date)]
 CustomTimeString = Annotated[str, StringConstraints(pattern=TIME_REGEX, strict=True)]
@@ -303,12 +288,10 @@ TEAM_WEBSITE_URL_MAX_LENGTH: Final = 300
 # A school's homepage as a payload writes it, for a club and an application alike: the acceptance parses a stored
 # school through the club's payload, so the two keep one rule. Composed from `str` rather than wrapping
 # `CustomExternalUrl`, so the ceiling is judged before the host regex runs, `validate_external_url` reading no length.
-# Stripped, since `validate_external_url` leaves surrounding whitespace on the value.
 CustomOptionalWebsiteUrl = Annotated[
     Annotated[
         str,
         StringConstraints(max_length=TEAM_WEBSITE_URL_MAX_LENGTH),
-        AfterValidator(str.strip),
         AfterValidator(validate_external_url),
     ]
     | None,

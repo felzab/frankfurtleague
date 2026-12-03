@@ -16,7 +16,7 @@ EMAIL_ADDRESSES: Final = Path(__file__).resolve().parent / "email_addresses.json
 class Row(NamedTuple):
     case: str
     typed: str
-    # What a payload stores, or `None` where the rule refuses the address.
+    # What the address rule stores, or `None` where it refuses the address.
     stored: str | None
     folded: str
 

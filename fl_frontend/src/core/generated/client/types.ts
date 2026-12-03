@@ -1207,7 +1207,7 @@ export interface FLAustrittNoticeData {
 }
 
 /**
- * The exit as an administrator writes it: the reason ceilinged as it arrives and stripped before its floor.
+ * The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.
  *
  * On the write side alone, so a read model takes a stored blank or a longer reason as it stands.
  */

@@ -21,12 +21,14 @@ class BaseReadModel(BaseModel):
 class BasePayload(BaseModel):
     """Every request body's base, and the base of each model one nests: a key the model does not declare is refused.
 
+    Every text loses the whitespace at its edges before any bound or pattern judges it, so a floor refuses spaces alone.
+
     Beside the read base, never above it: a read model refusing an unknown key would refuse a stored document the
     collection has grown. A payload deriving from a read shape names this base last, since Pydantic merges a model's
     bases' configurations in order and the later wins.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
 class FLRefusedField(BaseModel):

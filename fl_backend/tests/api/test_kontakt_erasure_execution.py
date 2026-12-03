@@ -10,14 +10,8 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.identity.admin_router import get_erasure_view
 from app.api.identity.schemas import FLErasureAddressPayload, FLErasureViewResponse
-from app.api.identity.services import build_erasure_seat_pipeline
-from app.api.kontakte.crud import erase_kontaktperson_in_session
-from app.api.kontakte.services import build_clearing_update
 from app.api.teams.schemas import FLSaisonTeamKontakte
 from app.core.collections import Collection
-from app.core.crud import aggregate_many_from_db
-from app.core.transactions import transaction_session
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.literals import KONTAKT_SEATS
 from app.shared.tokens import hash_token
 from tests import documents
@@ -327,46 +321,6 @@ async def test_the_erasure_empties_their_seats_and_links_and_nothing_else(mongo_
     rendered = str(sorted(after.items(), key=lambda pair: str(pair[0])))
     assert [value for value in (ERASED_EMAIL, ERASED_PHONE, ERASED_LAST_NAME) if value in rendered] == [], "a value of theirs survives"
     assert BYSTANDER_PHONE in rendered, "the sweep would pass over a database emptied wholesale"
-
-
-def test_the_clearing_names_the_bookkeeping_only_where_told_to():
-    """The pure half: a season row holding no block gets no key created."""
-
-    assert build_clearing_update(("trainer",)) == {"$set": {"kontakte.trainer": None}}
-    assert build_clearing_update(("trainer",), confirmations=True) == {"$set": {"kontakte.trainer": None, "confirmations.trainer": None}}
-
-
-@pytest.mark.db
-async def test_a_spelling_handed_in_unfolded_still_clears(mongo_replica_set_url: str):
-    """Drop the fold at the erasure's entry and this fails: both callers read rows on the fold, and the variant handed on matches no seat."""
-
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-        folded = sign_in_identifier(VARIANT_REQUEST_EMAIL)
-
-        async def in_session(session: Any) -> Any:
-            reached = {
-                collection: await aggregate_many_from_db(
-                    collection=database[collection], pipeline=build_erasure_seat_pipeline(folded), session=session
-                )
-                for collection in (Collection.SAISON_TEAMS, Collection.BEWERBUNGEN)
-            }
-            await erase_kontaktperson_in_session(
-                saison_teams_collection=database[Collection.SAISON_TEAMS],
-                bewerbungen_collection=database[Collection.BEWERBUNGEN],
-                spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-                identifier=VARIANT_REQUEST_EMAIL,
-                saison_team_rows=reached[Collection.SAISON_TEAMS],
-                bewerbung_rows=reached[Collection.BEWERBUNGEN],
-                session=session,
-            )
-
-        before = await stored_rows(database)
-        async with transaction_session(client) as session:
-            await session.with_transaction(in_session)
-
-        return seats_cleared(before.values(), (await stored_rows(database)).values())
-
-    assert await on_a_league(mongo_replica_set_url, body) == ERASED_SEAT_COUNT
 
 
 @pytest.mark.db

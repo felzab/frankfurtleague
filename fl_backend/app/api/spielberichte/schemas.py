@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Annotated, Final, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, model_validator
 
 from app.api.spiele.schemas import SONDEREREIGNIS_NO_SHOW, FLSpielElfmeterschiessen, FLSpielElfmeterschiessenPayload, FLSpielortFieldPublic
 from app.core.exceptions import rule_refusal
@@ -10,7 +11,6 @@ from app.shared.schemas.custom import (
     CustomObjectId,
     CustomTimeString,
     CustomVersion,
-    FLUtcInstant,
     parse_empty_string_to_none,
 )
 from app.shared.schemas.literals import FLSaisonPhase, FLSonderereignis, FLSpielSide
@@ -28,11 +28,7 @@ SPIELBERICHT_REMARKS_MAX_LENGTH: Final = 2000
 
 
 # Multi-line, unlike a confirmation's reason: the referee's prose about the match, read on the editor's panel alone.
-# The ceiling counts what arrives, so the published one is what is accepted; the floor counts after the strip, so
-# spaces alone are no remark.
-CustomSpielberichtRemarks = Annotated[
-    str, StringConstraints(max_length=SPIELBERICHT_REMARKS_MAX_LENGTH), AfterValidator(str.strip), StringConstraints(min_length=1)
-]
+CustomSpielberichtRemarks = Annotated[str, StringConstraints(min_length=1, max_length=SPIELBERICHT_REMARKS_MAX_LENGTH)]
 
 type FLCardColour = Literal["gelb", "gelb_rot", "rot"]
 
@@ -107,7 +103,7 @@ class FLSpielberichtBericht(BaseModel):
     # Its length is the payload's: the read keeps a ban reason's floor alone.
     remarks: CustomNonEmptyString | None
     sides: FLSpielberichtSides
-    submitted_at: FLUtcInstant
+    submitted_at: datetime
     # Whether the administrator's save took this content over. The referee's every write clears it in the same update,
     # so it never outlives the content it was given for; a job writing the document (an erased pupil's entries, the
     # season-end strip) leaves it alone.

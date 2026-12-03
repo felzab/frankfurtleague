@@ -1,6 +1,6 @@
 from typing import Annotated, Final
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.shared.schemas.addresses import FLAddress, FLAddressPayload
 from app.shared.schemas.bounds import TEAM_FULL_NAME_MAX_LENGTH
@@ -26,10 +26,7 @@ SPIELORT_NAME_MAX_LENGTH: Final = TEAM_FULL_NAME_MAX_LENGTH
 # bounded address sits here rather than on the writable base, which the read model shares.
 class _SpielortPayload(_SpielortWritable, BasePayload):
     address: FLAddressPayload
-    # Stripped on the write side alone: the name is shown on every fixture at this ground and composed into
-    # `maps_query`, so spaces alone reach both. The ceiling counts what arrives, so the published `maxLength` is what the
-    # write accepts.
-    name: Annotated[str, StringConstraints(max_length=SPIELORT_NAME_MAX_LENGTH), AfterValidator(str.strip), StringConstraints(min_length=1)]
+    name: Annotated[str, StringConstraints(min_length=1, max_length=SPIELORT_NAME_MAX_LENGTH)]
 
 
 class FLPatchSpielortPayload(_SpielortPayload):

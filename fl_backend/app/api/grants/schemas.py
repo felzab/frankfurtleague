@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import Field
 
 from app.core.crud import Anchored
-from app.shared.schemas.custom import CustomObjectId, FLUtcInstant
+from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.kontakt import CustomStoredAddress
 from app.shared.schemas.literals import FLAdminTier
 from app.shared.schemas.responses import BaseReadModel
@@ -39,9 +39,9 @@ class FLGrantRow(BaseReadModel):
     address: str
     admin_tier: FLAdminTier
     # A future one is an addition still waiting.
-    effective_from: FLUtcInstant
+    effective_from: datetime
     # Set exactly while a handover to this row waits, and stored only then.
-    owner_from: FLUtcInstant | None = None
+    owner_from: datetime | None = None
 
 
 class FLGrantsListResponse(BaseReadModel):

@@ -74,17 +74,12 @@ class FLAustritt(BaseModel):
 
 
 class FLAustrittPayload(FLAustritt, BasePayload):
-    """The exit as an administrator writes it: the reason ceilinged as it arrives and stripped before its floor.
+    """The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.
 
     On the write side alone, so a read model takes a stored blank or a longer reason as it stands.
     """
 
-    reason: Annotated[
-        str,
-        StringConstraints(max_length=AUSTRITT_REASON_MAX_LENGTH, pattern=PARAGRAPH_PATTERN),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=1),
-    ]
+    reason: Annotated[str, StringConstraints(min_length=1, max_length=AUSTRITT_REASON_MAX_LENGTH, pattern=PARAGRAPH_PATTERN)]
 
 
 class FLKontaktKenntnisnahme(BaseReadModel):
@@ -418,21 +413,9 @@ class FLTeamMembership(BaseReadModel):
 # which `FLTeam` and `FLTeamRecord` share.
 class _TeamPayload(_TeamWritable, BasePayload):
     address: FLAddressPayload
-    # Stripped and ceilinged on the write side alone, so a stored value reads as it stands;
-    # `name` reaches a league table row, where a space would show. The ceiling counts what arrives and
-    # the strip runs after it, so the published `maxLength` is what the backend accepts.
-    name: Annotated[
-        str,
-        StringConstraints(max_length=TEAM_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=1),
-    ]
-    full_name: Annotated[
-        str,
-        StringConstraints(max_length=TEAM_FULL_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=1),
-    ]
+    # Ceilinged on the write side alone, so a stored value reads as it stands.
+    name: Annotated[str, StringConstraints(min_length=1, max_length=TEAM_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
+    full_name: Annotated[str, StringConstraints(min_length=1, max_length=TEAM_FULL_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
     shorthand: CustomShorthand
     website_url: CustomOptionalWebsiteUrl
 

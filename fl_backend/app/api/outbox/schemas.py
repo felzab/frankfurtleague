@@ -6,7 +6,7 @@ from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, compute
 from app.api.grants.schemas import FLGrantChange, FLGrantNoticeStage
 from app.api.registrierungen.schemas import FLRegistrierungDecisionReason
 from app.core.collections import Collection
-from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomObjectId, CustomStrippedNonEmptyString, CustomTimeString
+from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId, CustomTimeString
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
 from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier, FLGruppenNames, FLKontaktSeat, FLTrikotFarbe
 from app.shared.schemas.responses import BasePayload, BaseReadModel
@@ -411,7 +411,7 @@ type FLOutboxDeliveryState = Literal["delivered", "delayed", "undeliverable", "s
 UNDELIVERABLE: Final[frozenset[FLOutboxDeliveryState]] = frozenset({"undeliverable", "suppressed", "complaint"})
 
 # The provider's own token for a refusal, bounded and on one line, never its prose.
-CustomDeliveryReason = Annotated[str, StringConstraints(strip_whitespace=True, max_length=128, pattern=SINGLE_LINE_PATTERN)]
+CustomDeliveryReason = Annotated[str, StringConstraints(max_length=128, pattern=SINGLE_LINE_PATTERN)]
 
 
 class FLOutboxReference(BaseModel):
@@ -538,7 +538,7 @@ type FLOutboxResultKind = Literal["sent", "retry", "abandon", "held"]
 class FLOutboxResultPayload(BasePayload):
     """The outcome of one handed-out mail's send, reported as the send returns."""
 
-    lease: CustomStrippedNonEmptyString
+    lease: CustomNonEmptyString
     id: CustomObjectId
     result: FLOutboxResultKind
     # The provider's own name for the refusal a failed send met, the row's one record of why.

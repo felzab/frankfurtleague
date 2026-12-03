@@ -1,6 +1,6 @@
 from typing import Annotated, Final, Literal
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, ValidationInfo, field_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, ValidationInfo, field_validator
 
 from app.api.spiele.schemas import FLSpielbestaetigungParty, FLSpielortFieldPublic
 from app.core.crud import Anchored
@@ -43,14 +43,9 @@ type FLSpielbestaetigungState = Literal["valid", "vorschlag", "agreed", "decline
 SPIELBESTAETIGUNG_REASON_MAX_LENGTH: Final = 500
 
 
-# A paragraph, its line breaks kept, since it is written in a text area and every place showing it keeps them. The
-# ceiling and the pattern judge what arrives and the floor what the strip leaves, so spaces alone are no reason and the
-# published `maxLength` is the one the write keeps.
+# A paragraph, its line breaks kept, since it is written in a text area and every place showing it keeps them.
 CustomSpielbestaetigungReason = Annotated[
-    str,
-    StringConstraints(max_length=SPIELBESTAETIGUNG_REASON_MAX_LENGTH, pattern=PARAGRAPH_PATTERN),
-    AfterValidator(str.strip),
-    StringConstraints(min_length=1),
+    str, StringConstraints(min_length=1, max_length=SPIELBESTAETIGUNG_REASON_MAX_LENGTH, pattern=PARAGRAPH_PATTERN)
 ]
 
 

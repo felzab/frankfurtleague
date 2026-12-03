@@ -166,8 +166,10 @@ are its first fault's.
 A league date or kick-off is German wall-clock time (`Europe/Berlin`), carried as a `YYYY-MM-DD` or
 `HH:MM:SS` string. It is compared as a string, which works because the format sorts
 lexicographically, and is why the format is not negotiable. A moment, such as a deadline, a lock or
-an action-log row's time, is a UTC instant
-(`fl_backend/app/shared/schemas/custom.py :: FLUtcInstant`).
+an action-log row's time, is a UTC instant. The database client reads every stored one back marked
+UTC (`fl_backend/app/core/db.py :: CLIENT_OPTIONS`), and
+`fl_backend/app/core/clock.py :: german_instant` answers a fixture's marks in UTC, so a route serves
+each with its offset.
 
 ## Configuration
 

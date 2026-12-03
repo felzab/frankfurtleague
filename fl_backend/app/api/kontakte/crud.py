@@ -14,7 +14,6 @@ from app.api.spielbestaetigungen.services import (
     build_seat_reasons_filter,
 )
 from app.core.crud import patch_many_in_db, patch_one_in_db
-from app.shared.folding import sign_in_identifier
 
 
 async def clear_seats(
@@ -70,6 +69,7 @@ async def erase_kontaktperson_in_session(
     saison_teams_collection: AsyncCollection,
     bewerbungen_collection: AsyncCollection,
     spielbestaetigungen_collection: AsyncCollection,
+    # Folded: each seat's address is compared on the fold.
     identifier: str,
     # The rows naming the address in a seat, of every status, each carrying its seats' addresses and its
     # `confirmations`, read unbounded in the caller's transaction before any clearing: a cleared row stops matching.
@@ -79,10 +79,6 @@ async def erase_kontaktperson_in_session(
     session: AsyncClientSession,
 ) -> None:
     """Clear this person's seats off the rows the caller read, and every reason typed from a seat they leave."""
-
-    # Folded again, the fold being idempotent: every match below compares the fold, so an unfolded
-    # spelling would match no seat and the erasure would commit having removed nothing.
-    identifier = sign_in_identifier(identifier)
 
     await clear_seats(saison_teams_collection, saison_team_rows, {identifier}, session)
     await clear_seats(bewerbungen_collection, bewerbung_rows, {identifier}, session)
