@@ -260,10 +260,7 @@ def find_shape_refusal(
         return None
 
     qualifiers = proposed.number_of_gruppen * proposed.qualifiers_per_gruppe
-    stored_qualifiers = None if stored is None else stored.number_of_gruppen * stored.qualifiers_per_gruppe
-    # Against the stored product: an unchanged product carries an unchanged verdict, so equality
-    # alone lets the dates-only edit through, `rules` being required on the patch.
-    if not knockout_phases_for(qualifiers) and qualifiers != stored_qualifiers:
+    if not knockout_phases_for(qualifiers):
         return APIError(HTTPStatus.UNPROCESSABLE_CONTENT, Code.RULES_BRACKET_IMPOSSIBLE)
 
     return None
@@ -291,7 +288,7 @@ def find_rules_refusal(
             None if capacity else _qualifiers_refusal(proposed),
             draw,
             None if draw else _loss_refusal(proposed),
-            _forfeit_refusal(stored=stored, proposed=proposed),
+            _forfeit_refusal(proposed),
             None if stored is None else _gruppen_in_use_refusal(stored=stored, proposed=proposed, occupancy_by_gruppe=occupancy_by_gruppe),
             capacity,
             None if stored is None else _kader_refusal(stored=stored, proposed=proposed, largest_kader=largest_kader),
@@ -299,13 +296,13 @@ def find_rules_refusal(
     )
 
 
-def _forfeit_refusal(*, stored: FLSaisonRules | None, proposed: FLSaisonRules) -> FieldFault | None:
-    """A level forfeit award in a season with a bracket, refused on the step that pairs the two.
+def _forfeit_refusal(proposed: FLSaisonRules) -> FieldFault | None:
+    """A level forfeit award in a season with a bracket.
 
     No shoot-out can break it: a composed forfeit discards one, so a level award leaves `_outcome_of` advancing nobody.
     """
 
-    if not _forfeit_unentschieden_in_a_knockout(proposed) or (stored is not None and _forfeit_unentschieden_in_a_knockout(stored)):
+    if not _forfeit_unentschieden_in_a_knockout(proposed):
         return None
 
     return FieldFault(
