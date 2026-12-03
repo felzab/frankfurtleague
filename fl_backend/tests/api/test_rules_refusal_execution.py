@@ -219,7 +219,7 @@ class TestTheStartIsFixedOnceASpielHasTakenPlace:
         [
             pytest.param({"ergebnis": "1:0"}, id="a result"),
             # A save keeps one side's goals while the other's are blank, and stores no result until both are in: read by
-            # `saisons_with_a_spiel_taken_place` through `TAKEN_PLACE_FIELDS`, whose projection drops what it leaves out.
+            # `_pull_recorded_fact_rows` through `TAKEN_PLACE_FIELDS`, whose projection drops what it leaves out.
             pytest.param({"team1": {"team_id": TEAM_OID, "tore": 1}}, id="the home side's goals"),
             pytest.param({"team2": {"team_id": TEAM_OID, "tore": 1}}, id="the away side's goals"),
         ],

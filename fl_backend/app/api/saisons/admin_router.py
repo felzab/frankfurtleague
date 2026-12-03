@@ -35,7 +35,6 @@ from app.api.saisons.crud import (
     listed_create_state,
     pull_create_state,
     pull_finale_by_saison,
-    saisons_with_a_spiel_taken_place,
 )
 from app.api.saisons.overview import SPIELE_AS, FLSaisonOverviewResponse, build_overview_pipeline, overview_of
 from app.api.saisons.schemas import (
@@ -469,7 +468,9 @@ async def patch_saison(
 
         # In the transaction's session: what `rules_shape_after_spielplan` freezes is the draw, and only a draw or an
         # undraw moves whether a fixture stands, and both write `saisons`, so one landing under this save conflicts.
-        drawn = await spiele_collection.find_one({"saison_id": saison_id}, {"_id": 1}, session=session) is not None
+        recorded_rows = await _pull_recorded_fact_rows(spiele_collection=spiele_collection, saison_id=saison_id, session=session)
+        drawn = bool(recorded_rows)
+        taken_place = any(has_taken_place(spiel) for spiel in recorded_rows)
 
         largest_kader_rows = await (
             await saison_spieler_collection.aggregate(
@@ -496,10 +497,6 @@ async def patch_saison(
                 session=session,
             )
         ]
-
-        taken_place = saison_id in await saisons_with_a_spiel_taken_place(
-            spiele_collection=spiele_collection, saison_ids=[saison_id], session=session
-        )
 
         # Validated, not read raw: a season missing a rules key fails here rather than comparing
         # against a default nobody chose.
