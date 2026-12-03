@@ -1,8 +1,4 @@
-"""A seat's route and an administrator's show the same line-up screen and save the same document.
-
-They differ only in what they judge first: a seat holder is asked for the seat and refused from the lock, an
-administrator is asked neither.
-"""
+"""The line-up screen a seat's route and an administrator's both read and save."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -83,7 +79,7 @@ class SeatSaver(SeatHolder):
 
 @dataclass(frozen=True, kw_only=True)
 class AufstellungReads:
-    """Every collection the screen reads, handed on whole so no caller can omit one."""
+    """Every collection the screen reads."""
 
     spiele_collection: SpieleReadCollection
     saison_spieler_collection: SaisonSpielerReadCollection
@@ -96,7 +92,7 @@ AufstellungReadHandles = Annotated[AufstellungReads, Depends()]
 
 @dataclass(frozen=True, kw_only=True)
 class AufstellungSaveCollections:
-    """Every collection a line-up's save reads or writes, handed on whole so no caller can omit one."""
+    """Every collection a line-up's save reads or writes."""
 
     # The fixture the save judges, which it anchors.
     spiele_collection: SpieleCollection
@@ -121,10 +117,7 @@ class _State:
 
 
 async def _pull_spiel(*, spiele_collection: ReadCollection, spiel_id: ObjectId, session: AsyncClientSession) -> Mapping[str, Any] | None:
-    """The fixture as the public reads join it, each side named, with its matchday's position and its season's status.
-
-    None for an id no fixture holds.
-    """
+    """The fixture as the public reads join it, with its matchday's position and its season's status, or None."""
 
     found = await aggregate_many_from_db(
         collection=spiele_collection,
@@ -145,11 +138,7 @@ async def _read_state(
     saison_spieler_collection: ReadCollection,
     session: AsyncClientSession,
 ) -> _State:
-    """The fixture, the seat and the squad, judged in the order the screen's refusals take.
-
-    `document_not_found` for a fixture that does not exist, then `role_not_held` for a person holding no seat on this
-    club in the fixture's season, then `document_not_found` for a fixture fielding this club on neither side.
-    """
+    """The fixture, the seat and the squad, refused in that order: no fixture, no seat on the club, the club on neither side."""
 
     spiel = await _pull_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session)
     if spiel is None:
@@ -174,11 +163,7 @@ async def _read_state(
 
 
 def _judge_the_fixture(state: _State, *, locks: bool, now: datetime) -> None:
-    """The fixture's season and its clock, as a save asks them inside its transaction.
-
-    `saison_past` first, as the match report's write asks it: a finished season's record takes no write at all, from
-    anybody. A seat never meets it, since a finished season grants no seat and `role_not_held` comes first.
-    """
+    """The fixture's season and then its clock, since a finished season's record takes no write from anybody."""
 
     refuse(find_saison_past_refusal(saison_status=state.saison_status))
     # The marks' phase is the clock's alone, so whether one is stored is no part of the judgement.
@@ -322,13 +307,10 @@ async def save_aufstellung_screen(
             spiel_nr=spiel["spiel_nr"],
             session=session,
         )
-        # What else the save judged, after the line-up's own write, as the season's anchor is: a fixture re-dated or
-        # re-fielded under this save then conflicts with it, and the retry judges what that write left. The other club's
-        # save and the fixture's save anchor or write the fixture too, so they retry one another.
+        # A fixture re-dated or re-fielded under this save, or the other club's save, then conflicts with it and is retried.
         await anchor_in_db(collection=collections.spiele_collection, db_filter={"_id": spiel_id}, session=session)
         if seat is not None:
-            # The season row the seat was judged off: a seat ended under this save then conflicts with it, as the
-            # team's answer to a fixture does, so no line-up is saved from a seat its holder has left.
+            # So no line-up is saved from a seat its holder has left under this save.
             await anchor_in_db(collection=seat.saison_teams, db_filter={"saison_id": spiel["saison_id"], "team_id": team_id}, session=session)
 
         return FLVersionResponse(version=written[VERSION_FIELD])

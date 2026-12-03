@@ -1,4 +1,4 @@
-"""The registrations' database reads and writes, kept apart from `services.py`, which decides from its arguments."""
+"""The registrations' database reads and writes."""
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -33,8 +33,7 @@ async def pull_registrierung(
 ) -> Mapping[str, Any]:
     """The registration this id names, of any status, or `role_not_held` where no row holds it.
 
-    Never a 404, which would answer before the caller judges the seat: an unknown id and another team's row answer alike,
-    so nobody learns which ids exist. An admitted row is gone, so its id is one no row holds.
+    Never a 404, so an unknown id and another team's row answer alike and nobody learns which ids exist.
     """
 
     row = await registrierungen_collection.find_one({"_id": registrierung_id}, projection=dict(WITHOUT_TOKEN_HASHES), session=session)
@@ -57,8 +56,7 @@ async def judge_the_mailbox_in_session(
 ) -> bool:
     """Whether the season may mail this address's mailbox another confirmation link, anchoring the mailbox where it may.
 
-    Below `OPEN_LINKS_PER_MAILBOX` unanswered mailed links, as the application's press judges it: the anchor puts two
-    writes mailing one mailbox in one write set, so neither passes on a count the other is about to raise.
+    The anchor puts two writes mailing one mailbox in one write set, so neither passes on a count the other is about to raise.
     """
 
     waiting = await registrierungen_collection.count_documents(
@@ -84,10 +82,8 @@ async def pull_open_registrierungen(
 ) -> list[Mapping[str, Any]]:
     """One team's pending rows, newest first, `OPEN_REGISTRIERUNGEN_CAP` at most, the confirmed ones taken first.
 
-    Anybody holding the team's link writes an unconfirmed row with every press, so a cap taking the newest alone lets one
-    flood of them bury every row a pupil confirmed. A confirmed row costs more: its own bot-checked submission and a
-    mailed link opened and answered, a mailbox holding `OPEN_LINKS_PER_MAILBOX` unanswered at a time. Rows past the cap
-    stay unread. Two reads, each newest first, the second only for the room the first left.
+    Anybody holding the team's link writes an unconfirmed row with every press, where a confirmed one costs a bot-checked
+    submission and an answered link, so the confirmed go first; rows past the cap stay unread.
     """
 
     rows: list[Mapping[str, Any]] = []
@@ -181,7 +177,6 @@ async def erase_registrierungen_in_session(
 ) -> int:
     """Remove these registrations whole, answering how many went: the document is the person's own."""
 
-    # No command for none.
     if not registrierungen:
         return 0
 
