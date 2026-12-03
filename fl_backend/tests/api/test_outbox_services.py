@@ -71,7 +71,7 @@ def test_every_mail_to_a_team_s_seats_names_the_team_it_goes_to():
             team_id=OWN,
             team_name="Adler",
             saison_id=SAISON_ID,
-            recipient=confirmed_recipients(kontakte=SEATED),
+            recipients=confirmed_recipients(kontakte=SEATED),
             occasion="dispatch",
         ),
     ]

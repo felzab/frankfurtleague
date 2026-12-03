@@ -1116,7 +1116,7 @@ async def post_invitation_mail(
                 team_id=team_id,
                 team_name=str(row["name"]),
                 saison_id=saison_id,
-                recipient=recipients,
+                recipients=recipients,
                 occasion=f"mail/{today}",
             ),
             now=germany_now,
