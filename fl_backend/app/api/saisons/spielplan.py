@@ -1,9 +1,4 @@
-"""The documents a season's draw inserts, composed and never written.
-
-Pure by construction: the caller owns the reads that supply the clubs and the writes that follow.
-Nothing here judges the draw against the season, because a half-written draw is all such a rule
-could see.
-"""
+"""The documents a season's draw inserts, composed and never written."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -107,9 +102,8 @@ def bracket_seeding(*, number_of_gruppen: int, qualifiers_per_gruppe: int) -> tu
     # same and ships a different row, so the seeding is this one and no other.
     shift_of = max(number_of_gruppen, qualifiers_per_gruppe)
 
-    # One qualifier of every group per block of `number_of_gruppen` slots, the latest a bracket can
-    # push two qualifiers of one group into meeting. Pairing partnered groups alone fixes who meets
-    # and not where.
+    # One qualifier of every group per block of `number_of_gruppen` slots, the latest two of one group can meet; pairing
+    # partnered groups alone fixes who meets and not where.
     return tuple((offered[(slot % number_of_gruppen) ^ (slot // shift_of)], placing_at[slot % qualifiers_per_gruppe]) for slot in range(field))
 
 
@@ -138,8 +132,7 @@ def _spieltag(*, saison_id: str, phase: FLSaisonPhase, position: int) -> dict[st
 
     return {
         "_id": ObjectId(),
-        # Null because dating a matchday is a separate operation: the draw settles the round and its
-        # place, and `PATCH /spieltage/{id}` -- a dates-only payload -- is where a person sets these.
+        # Null: the draw settles the round and its place, and a person dates the matchday afterwards.
         "start": None,
         "end": None,
         "saison_phase": phase,
@@ -234,10 +227,8 @@ def draw_spielplan(*, saison_id: str, rules: FLSaisonRules, entered: Sequence[En
         spieltag = _spieltag(saison_id=saison_id, phase=phase, position=1)
         spieltage.append(spieltag)
 
-        # The match for third place. No bracket opens narrower than the semi-finals (`MIN_QUALIFIERS`),
-        # so `feeding` is then the two semi-finals, whose losers meet here. Ahead of the final, so the
-        # matchday is played in the order its numbers read, and under the Finale's phase rather than one
-        # of its own, which appended past `finale` would double `MAX_QUALIFIERS`.
+        # The match for third place, between the semi-finals' losers since no bracket opens narrower, ahead of the final so
+        # the matchday plays in number order, and in the Finale's phase, since a phase of its own would double `MAX_QUALIFIERS`.
         if phase == "finale":
             losers = [FLSpielQuelleSpiel(type="spiel", spiel_nr=nr, ausgang="verlierer").model_dump() for nr in feeding]
             spiele.append(

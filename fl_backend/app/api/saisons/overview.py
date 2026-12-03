@@ -1,13 +1,4 @@
-"""The Übersicht: one season's open work, each kind on its card, read in one aggregation.
-
-The read is anchored on the season's own document, and every collection a card draws on is joined to it by an
-uncorrelated `$lookup`: the fixtures through `build_spiele_pipeline`, the confirmation rows in the administrator's
-queue and every row holding its party's question, the clubs' seats, the reports and the undecided applications. That
-makes one round trip and one document. Each kind is judged here in Python, by the predicates the confirmations, the
-reports and the applications already hold, so no rule is spelled a second time in a query. The bracket faults are the
-exception: they need the standings walk, so they are judged over the same fixtures by `bracket_faults_of`, whose own
-reads are the ones no aggregation can fold in.
-"""
+"""The Übersicht: one season's open work, each kind on its card, read in one aggregation."""
 
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
@@ -58,18 +49,16 @@ from app.shared.schemas.responses import BaseReadModel
 # slots and casts, then the applications.
 type FLOverviewCardName = Literal["due", "ergebnisse", "dates", "bewerbungen"]
 
-# What a fixture lacks, read off the fixture alone: its slot, set from the row, or what the match editor sets. A referee
-# missing is one kind whether nobody was booked or the booked one declined, since either asks the same act.
+# What a fixture lacks, read off the fixture alone; a referee missing is one kind whether nobody was booked or the booked
+# one declined, since either asks the same act.
 type FLOverviewGapKind = Literal["ergebnis_missing", "appointment_missing", "spielort_missing", "schiedsrichter_missing", "team_missing"]
 
-# A party's answer still owed, a club's or the booked referee's: lapsed, or not yet.
 type FLOverviewAnswerKind = Literal["spielbestaetigung_overdue", "spielbestaetigung_due"]
 
 type FLOverviewKind = FLOverviewGapKind | FLOverviewAnswerKind | Literal["spielbericht_open", "vorschlag_open", "bracket_fault", "bewerbung"]
 
-# Which card each kind of open work stands on: the one table a placement moves in, so moving a kind is one line here
-# and nothing on the wire changes shape. Its order is the order of the rows within a card, and a fixture standing for
-# several kinds on one card stands once, for the first of them.
+# Which card each kind of open work stands on, in the order of the rows within a card; a fixture standing for several
+# kinds on one card stands once, for the first of them.
 CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     "spielbestaetigung_overdue": "due",
     "spielbestaetigung_due": "due",
@@ -120,14 +109,11 @@ class FLOverviewParty(BaseModel):
     spielbestaetigung_id: CustomObjectId
     party: FLSpielbestaetigungParty
     name: CustomNonEmptyString
-    # The day the party's request was first mailed, as the match editor's row serves it; null where it was never mailed,
-    # its club holding no confirmed seat, so the league enters its Zusage.
+    # Null where the request was never mailed, its club holding no confirmed seat, so the league enters its Zusage.
     asked_at: CustomOptionalDateString
-    # The day the party's answer is due by, as the match editor's row serves it: a club's stored deadline, and a
-    # referee's slot, whom no deadline binds.
+    # A club's stored deadline, and a referee's slot, whom no deadline binds.
     due_by: CustomDateString
-    # The day the party's answer lapsed, its `due_by` gone by; null while it may still answer, as a referee may until
-    # the kick-off.
+    # Null while the party may still answer, as a referee may until the kick-off.
     lapsed_on: CustomDateString | None
 
 
@@ -300,11 +286,9 @@ def build_party_name_stages(*, saison_id: str) -> list[Mapping[str, Any]]:
 
 
 def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, Any]]:
-    """The season's document with everything its cards judge, one `$lookup` per source.
+    """The season's document with everything its cards judge, one uncorrelated `$lookup` per source, the season only the anchor.
 
-    Each `$lookup` is uncorrelated, reading nothing of the season's document, which is only the anchor: no season, no
-    document. Each source's pipeline opens on the season's own key. The whole answer is one document, held by MongoDB's
-    16 MiB document cap: a season's fixtures, rows and reports are bounded by its rules.
+    The answer is one document under MongoDB's 16 MiB cap, which holds since a season's rules bound its fixtures, rows and reports.
     """
 
     return [
@@ -403,7 +387,7 @@ def _gaps(spiel: FLSpielJoinedInternal, *, today: str) -> list[FLOverviewGapKind
 
 
 def _austritte(spiele: Iterable[FLSpielJoinedInternal]) -> dict[Any, str]:
-    """Each club's exit day, as the fixtures' joined sides carry it: what `reason_to_close` asks of a row's clubs."""
+    """Each club's exit day, as the fixtures' joined sides carry it."""
 
     return {
         side.team_id: side.austritt.date
