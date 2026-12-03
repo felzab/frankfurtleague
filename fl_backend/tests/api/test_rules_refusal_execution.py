@@ -237,3 +237,29 @@ class TestTheStartIsFixedOnceASpielHasTakenPlace:
 
         assert code == Code.SAISON_START_TAKEN_PLACE
         assert stored["start_date"] == SAISON_START, "a refused save moved the start"
+
+
+class TestTheRegistrationWindowEndsBeforeTheStart:
+    async def test_a_window_ending_on_the_start_is_refused_on_its_end(self, mongo_replica_set_url: str):
+        """The save asks the window's judge: without it a window reaching the start is stored, and a late pupil enters as an ordinary one."""
+
+        async def body(database: AsyncDatabase) -> tuple[APIError, Mapping[str, Any]]:
+            with pytest.raises(APIError) as refusal:
+                await call_season_save(
+                    database,
+                    saison_id=SAISON_ID,
+                    start_date=SAISON_START,
+                    end_date=SAISON_END,
+                    rules=rules_document(),
+                    today=THE_DAY_BEFORE,
+                    registrierung={"open": True, "end": SAISON_START},
+                )
+
+            return refusal.value, await stored_season(database)
+
+        refusal, stored = await on_a_database(mongo_replica_set_url, body)
+
+        assert [(fault.code, fault.path, fault.bounds) for fault in refusal.faults] == [
+            (Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START, ("registrierung", "end"), {"latest": THE_DAY_BEFORE})
+        ]
+        assert stored.get("registrierung") is None, "a refused save stored the window"

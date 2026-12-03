@@ -13,7 +13,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.admin_router import activate_saison, delete_spielplan, patch_saison, post_spielplan
-from app.api.saisons.schemas import FLPatchSaisonPayload, FLSaisonRules
+from app.api.saisons.schemas import FLPatchSaisonPayload, FLSaisonRegistrierung, FLSaisonRules
 from app.api.teams.services import offered_gruppen
 from app.core.collections import Collection
 from app.shared.schemas.responses import FLVersionResponse
@@ -83,9 +83,10 @@ async def call_season_save(
     end_date: str,
     rules: Mapping[str, Any],
     today: str,
+    registrierung: Mapping[str, Any] | None = None,
     saisons_collection: Any = None,
 ) -> FLVersionResponse:
-    """`PATCH /saisons/{saison_id}` on the version stored now, with neither window: the payload replaces the season whole."""
+    """`PATCH /saisons/{saison_id}` on the version stored now, with no application window: the payload replaces the season whole."""
 
     return await patch_saison(
         saison_id=saison_id,
@@ -93,9 +94,9 @@ async def call_season_save(
             start_date=start_date,
             end_date=end_date,
             rules=FLSaisonRules.model_validate(rules),
-            # Stated rather than omitted: neither window carries a default, and no caller here is about them.
+            # Stated rather than omitted: the window carries no default, and no caller here is about it.
             bewerbung=None,
-            registrierung=None,
+            registrierung=None if registrierung is None else FLSaisonRegistrierung.model_validate(registrierung),
             version=(await database[Collection.SAISONS].find_one({"_id": saison_id}, {"version": 1}) or {})["version"],
         ),
         saisons_collection=database[Collection.SAISONS] if saisons_collection is None else saisons_collection,
