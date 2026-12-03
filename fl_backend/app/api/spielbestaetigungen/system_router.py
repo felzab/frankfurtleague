@@ -18,7 +18,6 @@ from app.api.aufstellungen.services import (
 from app.api.invitations.services import confirmed_recipients
 from app.api.outbox.schemas import (
     FLAufstellungReminderData,
-    FLOutboxData,
     FLOutboxReference,
     FLOutboxTeam,
     FLSpielEinteilungData,
@@ -48,7 +47,7 @@ from app.api.spielbestaetigungen.services import (
     build_reminder_filter,
     build_request_filter,
     build_unasked_filter,
-    cancelled_notice_of,
+    closing_notice_of,
     compose_ansetzung,
     compose_asked_update,
     compose_closing_update,
@@ -56,8 +55,6 @@ from app.api.spielbestaetigungen.services import (
     compose_spielbestaetigung,
     decision_of,
     junction_names_of,
-    moved_notice_of,
-    notice_data_of,
     notice_owed,
     parties_of,
     party_key,
@@ -65,10 +62,8 @@ from app.api.spielbestaetigungen.services import (
     reference_of,
     request_is_due,
     side_of,
-    spiel_mail_ansetzung_from_spiel,
     spiel_mail_ansetzung_of,
     spiel_mail_appointment_of,
-    still_a_party,
     team_mails,
     view_ansetzung_of,
     was_discarded,
@@ -343,18 +338,8 @@ async def sweep_spielbestaetigungen(
                 names = junction_names_of(
                     spielbestaetigung_raw=stored, ansetzung_state=AnsetzungState(spiel=spiel, junctions=list(junctions.values()))
                 )
-                appointment = spiel_mail_appointment_of(spielbestaetigung_raw=stored, names=names)
-                data: FLOutboxData
-                if reason == "ansetzung_changed":
-                    # Its new slot not asked today: told at once, as it stands, a slot to come being asked by the mint.
-                    stays = still_a_party(row=stored, spiel=spiel)
-                    data = moved_notice_of(
-                        appointment=appointment, moved_to=spiel_mail_ansetzung_from_spiel(spiel) if stays else None, stays=stays
-                    )
-                elif reason == "cancelled":
-                    data = cancelled_notice_of(appointment=appointment, sonderereignis=spiel["sonderereignis"])
-                else:
-                    data = notice_data_of(reason=reason, party_kind=party["kind"], appointment=appointment)
+                # A move's new slot not asked today is told at once, as it stands, a slot to come being asked by the mint.
+                data = closing_notice_of(row=stored, reason=reason, spiel=spiel, names=names)
 
                 if party["kind"] == "schiedsrichter":
                     addresses = await _schiedsrichter_addresses(
