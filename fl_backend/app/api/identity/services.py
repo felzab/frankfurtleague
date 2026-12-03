@@ -31,17 +31,11 @@ from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeViewableDe
 
 
 def seat_saisons(rows: Iterable[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
-    """Each row's season, by its id, as `SAISON_LOOKUP` joined it: its status and its span.
-
-    Raised rather than dropped: a seat whose season has no row is a database this read cannot answer truthfully for, and a
-    silently shorter list is a person shown no panel at all.
-    """
+    """Each row's season, by its id, as `SAISON_LOOKUP` joined it: its status and its span."""
 
     saisons: dict[str, Mapping[str, Any]] = {}
     for row in rows:
-        [saison] = row.get(SAISON_AS) or [None]
-        if saison is None:
-            raise RuntimeError(f"saison_teams holds a seat in {row['saison_id']}, which saisons has no row for")
+        [saison] = row[SAISON_AS]
         saisons[row["saison_id"]] = saison
 
     return saisons

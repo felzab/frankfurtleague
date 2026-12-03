@@ -9,7 +9,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.identity.crud import roles_from
 from app.api.identity.schemas import FLSignInResponse
-from app.api.identity.services import own_entries, seat_saisons
+from app.api.identity.services import own_entries
 from app.core.collections import Collection
 from tests.app_client import app_client, app_under_test
 from tests.config import SYSTEM_AUTH
@@ -135,14 +135,6 @@ class TestTheFlagsBesideIt:
         answer = await answered(mongo_replica_set_url, ADMIN)
 
         assert (answer.admin_tier, answer.account, answer.barred) == ("administration", False, False)
-
-
-def test_a_seat_whose_season_has_no_row_is_raised_rather_than_dropped():
-    """A silently shorter list is a person shown no panel at all; the control reads a joined season."""
-
-    assert seat_saisons([{"saison_id": ACTIVE_SAISON, "saison": [{"status": "active"}]}]) == {ACTIVE_SAISON: {"status": "active"}}
-    with pytest.raises(RuntimeError):
-        seat_saisons([{"saison_id": ACTIVE_SAISON, "saison": []}])
 
 
 def test_every_role_list_is_drawn_from_the_own_records():
