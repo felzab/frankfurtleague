@@ -516,7 +516,8 @@ class FLSpielSlotHolder(FLSpielBooking):
 FLSpielSlotHolderListAdapter = TypeAdapter(list[FLSpielSlotHolder])
 
 
-# The reports' base, stating the destroyed result once, and the precondition a save names the results it deletes by.
+# The save's and the preview's record of each fixture a rewrite moves, and the precondition a save names the results it
+# deletes by.
 class FLSpielVoidedErgebnis(BasePayload):
     """A later fixture's stored result that a save deletes: its ground score, its shoot-out and a no-show, each null where it held none."""
 
@@ -708,18 +709,6 @@ class FLSpielJoinedInternal(FLSpielJoinedAdmin):
 FLSpielListAdapter = TypeAdapter(list[FLSpiel])
 FLSpielJoinedListAdapter = TypeAdapter(list[FLSpielJoined])
 FLSpielJoinedInternalListAdapter = TypeAdapter(list[FLSpielJoinedInternal])
-
-
-class FLSpielAdvancement(FLSpielVoidedErgebnis):
-    """One fixture the bracket resolution rewrote, and the result that rewrite destroyed.
-
-    Every voided field is null where a slot merely filled from empty.
-    """
-
-
-# The save's and the preview's own record of a release; the answer serves only its `spiel_nr`.
-class FLSpielReleasedSide(FLSpielVoidedErgebnis):
-    """One side another fixture gave up so a team can play this Spieltag, and the result that destroyed."""
 
 
 # One party a fixture's Ansetzung asks to confirm it: a side, or the booked referee. Beside the fixture, since the
