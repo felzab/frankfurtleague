@@ -46,14 +46,11 @@ from tests.acts import acting_as
 from tests.config import ADMINISTRATORS, GRANTED_FROM, build_test_config, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.handles import wired
-from tests.outbox import claimable
 from tests.records import record_collections
 from tests.session_headers import verified_actor
 from tests.stored import the_row
 
 SAISON_ID = "2026"
-# A century ahead of the real clock: the TTL monitor deletes an expired tombstone or day's count at its next pass,
-# under a case reading it back. Every seeded day moves with it.
 TODAY = "2126-04-01"
 NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 # Past a step's 24 hours, and past a confirmed change's waiting time.
@@ -319,7 +316,7 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, address_
             ban_list_collection=database[Collection.BAN_LIST],
             db=database,
             db_client=client,
-            germany_now=claimable(now),
+            germany_now=now,
         )
     ).mails:
         mails += claim.mails

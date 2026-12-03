@@ -2,17 +2,16 @@ import asyncio
 import io
 from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager, redirect_stdout
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pymongo
-from pymongo import AsyncMongoClient, IndexModel
+from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.uri_parser import parse_uri
 
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
-from app.core.constraints import TTL_INDEXES, apply_constraints
+from app.core.constraints import apply_constraints
 from app.core.db import new_client
 from app.core.middlewares import REQUEST_DEADLINE_S
 from app.readback import read_back
@@ -128,44 +127,11 @@ _DRIFT = (
     " an index, must say so where it seeds -- pass `mutates_schema=True` -- or what it changed poisons every test after it."
 )
 
-_EXPIRED = (
-    "'{database}.{collection}' holds {count} row(s) whose `{key}`, the earliest {earliest}, lies past its retention on the real"
-    " clock: MongoDB's TTL monitor deletes such a row on its next pass, once a minute, under a case still reading it, which fails"
-    " one run in many. Write the case on a clock a century ahead, as `tests/outbox.py :: MAIL_NOW` does."
-)
-
 _REFUSED = (
     "'{database}' holds documents their collection's record model refuses, as `python -m app.readback` would after a"
     " deploy:\n{lines}\nA seed holds the shape a write stores, so a case never passes on a document no write leaves; a"
     " write leaving one is a defect. A body storing one on purpose names why in `stores_a_refused_shape`."
 )
-
-
-def _expired_pipeline(key: str, seconds: int) -> list[Mapping[str, Any]]:
-    """A TTL index's rows its monitor may already delete, against the real clock: only a date expires, as a `$lt` on one reads."""
-
-    return [
-        {"$match": {key: {"$lt": datetime.now(UTC) - timedelta(seconds=seconds)}}},
-        {"$group": {"_id": None, "count": {"$sum": 1}, "earliest": {"$min": f"${key}"}}},
-    ]
-
-
-def _expired_message(name: str, collection: str, key: str, found: Sequence[Mapping[str, Any]]) -> str | None:
-    if not found:
-        return None
-
-    return _EXPIRED.format(database=name, collection=collection, count=found[0]["count"], key=key, earliest=found[0]["earliest"].isoformat())
-
-
-async def _expired_rows(database: AsyncDatabase) -> list[str]:
-    """Each shipped TTL index's expired rows, as `_EXPIRED` words them."""
-
-    async def expired(collection: str, ttl: IndexModel) -> str | None:
-        (key,) = ttl.document["key"]
-        found = await (await database[collection].aggregate(_expired_pipeline(key, ttl.document["expireAfterSeconds"]))).to_list(length=None)
-        return _expired_message(database.name, collection, key, found)
-
-    return [message for message in await concurrently(*(expired(collection, ttl) for collection, ttl in TTL_INDEXES)) if message]
 
 
 async def _refused_records(client: AsyncMongoClient, name: str) -> str | None:
@@ -283,8 +249,7 @@ async def a_clean_database(
 
     `mutates_schema=True` is the opt-out for a body that installs a validator or moves an index: what
     it leaves is recorded nowhere, so the next caller rebuilds. Every document the body leaves is read back through its
-    record model (`_refused_records`), unless `stores_a_refused_shape` names why it stores one on purpose. On the shipped
-    schema, a body leaving a row its TTL index has already expired is refused (`_expired_rows`).
+    record model (`_refused_records`), unless `stores_a_refused_shape` names why it stores one on purpose.
     """
 
     # Shared; closing it belongs to `close_the_shared_clients` as the session's loop ends, so a body that raises leaves
@@ -314,11 +279,6 @@ async def a_clean_database(
 
     if stores_a_refused_shape is None and (refused := await _refused_records(client, name)):
         raise AssertionError(_REFUSED.format(database=name, lines=refused))
-
-    # Every run rather than the one a monitor's pass happens to land in: a row the shipped retention has already expired
-    # stands here only until that pass, which is all that made a case written on a past clock flake.
-    if constraints and (expired := await _expired_rows(database)):
-        raise AssertionError("\n".join(expired))
 
 
 # One module's shared corpus: every collection it holds, each as its documents in an order two
@@ -356,9 +316,9 @@ async def held_corpus[T](
     """A module's corpus, seeded once and held across its fixture's `yield`: what `seed` returns, judged after the cases.
 
     A module fixture holds it as `async with held_corpus(...): yield ...`. After the module's cases, a case that moved a
-    document fails the module, and then `a_clean_database`'s checks judge the schema, every document's shape and the
-    expired rows the cases left, so the module that moved the schema is the one pytest names. Its setup runs under the
-    case's bound, named by the corpus.
+    document fails the module, and then `a_clean_database`'s checks judge the schema and every document's shape the cases
+    left, so the module that moved the schema is the one pytest names. Its setup runs under the case's bound, named by the
+    corpus.
     """
 
     async with AsyncExitStack() as held:

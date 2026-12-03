@@ -58,8 +58,7 @@ DATABASE_NAME = worker_database("fl_bewerbung_triage_test")
 
 SAISON_ID = "2026"
 
-# Injected through `get_germany_now`, so the stamp the decision carries is not the wall clock; a century ahead of it, every
-# seeded day and birthdate with it: the TTL monitor deletes a row whose delete date has passed, under a case reading it back.
+# Injected through `get_germany_now`, so the stamp the decision carries is not the wall clock.
 NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 TODAY = "2126-04-01"
 
