@@ -30,7 +30,7 @@ pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_grants_erasure_test")
 
-NOW =datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
+NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 # When the notices she finds still queued were, so none reads as one the erasure queued.
 QUEUED = datetime(2126, 3, 31, 9, 0, tzinfo=UTC)
 RUNNING = "2026"

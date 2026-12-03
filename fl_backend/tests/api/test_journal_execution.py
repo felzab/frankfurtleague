@@ -49,7 +49,7 @@ pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_journal_test")
 
-NOW =datetime(2126, 10, 3, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
+NOW = datetime(2126, 10, 3, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 TODAY = "2126-10-03"
 SAISON_ID = "2026"
 ADULT = "1990-05-09"
