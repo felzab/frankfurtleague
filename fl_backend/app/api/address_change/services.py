@@ -214,11 +214,12 @@ def previous_state(record: Mapping[str, Any], *, now: datetime) -> FLAddressChan
 
 
 def previous_side_email(record: Mapping[str, Any], *, state: FLAddressChangePreviousState) -> str | None:
-    """The new address the address on file's link names, whole on the person's own change and masked on an administrator's, maybe a pretext."""
+    """The new address the address on file's link names, whole on the person's own change and masked on an administrator's."""
 
     if state == "release_expired":
         return None
 
+    # An administrator's start may be a pretext, so the old mailbox's holder never learns the new address whole.
     return str(record["email"]) if record["way"] == "account" else masked_address(str(record["email"]))
 
 

@@ -99,6 +99,7 @@ def get_session_actor(request: Request) -> SessionActor:
 def session_age_s(actor: SessionActor) -> int:
     """How long ago the session was made, to the second `auth_time` is floored to."""
 
+    # The real clock, never the request's substitutable now: `auth_time` was stamped on it.
     return int(clock.now().timestamp()) - actor.auth_time
 
 

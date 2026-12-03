@@ -156,7 +156,7 @@ async def record_act(
     await post_one_to_db(
         collection=collection.database[Collection.ACTION_LOG],
         document={
-            # A BSON date, the key a TTL index expires on.
+            # A BSON date on the real clock, never a request's substitutable now, the key a TTL index expires on.
             "at": clock.now(),
             "by": by if by is not None else bound_administrator(),
             "team": team,

@@ -434,7 +434,6 @@ class FLOutboxLink(BaseModel):
 class FLOutboxTeam(BaseModel):
     """The club whose contact seats a mail goes to, by its season row: handed out only while a confirmed seat holds its address."""
 
-    # A person holding two seats is sent one mail, which leaving one of them keeps owed.
     saison_id: str
     team_id: CustomObjectId
 

@@ -89,11 +89,12 @@ def _at_of(block: Mapping[str, Any], choice: FLEinwilligungChoice) -> datetime |
 
 
 def evidence_state_of(*, blocks: Sequence[Any]) -> dict[str, str | None]:
-    """Per choice, a digest of each block's value and evidence, null where none has any, never the instant two acts in one second share."""
+    """Per choice, a digest of each block's value and whole evidence, null where none has any."""
 
     state: dict[str, str | None] = {}
     # Every choice, never a subset: a press moves both, so a state over one would let the other move unseen.
     for choice in CHOICES:
+        # The whole evidence, never its instant alone, which two acts in one second share.
         values_and_evidence = [[block.get(choice), _evidence_of(block, choice)] for block in blocks if isinstance(block, Mapping)]
         if all(receipt is None for _, receipt in values_and_evidence):
             state[choice] = None

@@ -172,6 +172,7 @@ def newly_named(
     for side in set() if saved is None else sides_changed(saved["sides"], spiel_raw):
         stored[side] = set()
 
+    # Only the newly named, so a correction keeps a scorer ausgetragen or erased since the match.
     return {side: ids - stored[side] for side, ids in named_ids_of(payload).items()}
 
 
