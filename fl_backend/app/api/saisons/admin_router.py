@@ -58,6 +58,7 @@ from app.api.saisons.schemas import (
 )
 from app.api.saisons.services import (
     RECORDED_FACT_FIELDS,
+    WORKABLE_SHAPES,
     decided_podium,
     find_activation_refusal,
     find_berichte_refusal,
@@ -73,7 +74,6 @@ from app.api.saisons.services import (
     find_undraw_refusal,
     has_started,
     holds_a_recorded_fact,
-    workable_shapes,
 )
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
 from app.api.spielberichte.crud import count_submitted_berichte
@@ -318,7 +318,7 @@ async def get_saison_admin(
         saison=saison,
         teams=[FLSaisonAdminTeam.model_validate(row) for row in rows],
         incoming_teams=[FLSaisonAdminIncomingTeam.model_validate(team) for team in teams if team["_id"] not in entered],
-        shapes=workable_shapes(saison.rules),
+        shapes=list(WORKABLE_SHAPES),
         spielplan=spielplan,
         refusals=FLSaisonActRefusals(
             activate=_code_of(activation[1]),
@@ -841,9 +841,7 @@ async def post_spielplan(
         entered_rows = await pull_whole_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id},
-            # `name` and `shorthand` off the junction: that is the name the season is played under,
-            # and `teams` may since have been renamed.
-            projection=["team_id", "gruppe", "name", "shorthand"],
+            projection=["team_id", "gruppe"],
             session=session,
         )
 
@@ -889,16 +887,7 @@ async def post_spielplan(
         drawn = draw_spielplan(
             saison_id=saison_id,
             rules=rules,
-            entered=[
-                EnteredTeam(
-                    row_id=row["_id"],
-                    team_id=row["team_id"],
-                    gruppe=row["gruppe"],
-                    name=str(row["name"]),
-                    shorthand=str(row["shorthand"]),
-                )
-                for row in entered_rows
-            ],
+            entered=[EnteredTeam(row_id=row["_id"], team_id=row["team_id"], gruppe=row["gruppe"]) for row in entered_rows],
         )
 
         # Both collections together, fixtures first, the reverse of the draw's write order, as the undraw removes them.

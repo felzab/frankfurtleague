@@ -240,8 +240,8 @@ def find_shape_refusal(
 ) -> APIError | None:
     """Why these rules' shape must be refused as a whole, or `None`: a gate, asked before `find_rules_refusal`'s boxes.
 
-    Neither names a box: the editor locks the three numbers once the season is drawn, and offers only the shapes
-    `workable_shapes` admits, so only a page read before a draw or a change of the other rules sends either.
+    Neither names a box: the editor offers only `WORKABLE_SHAPES` and locks the three numbers once the season is drawn,
+    so only a page read before a draw sends one.
     """
 
     # Early, as the freeze is: where a number cannot change at all, naming what it may not drop past
@@ -259,11 +259,7 @@ def find_shape_refusal(
     if _qualifiers_refusal(proposed) is not None or _draw_refusal(proposed) is not None or _loss_refusal(proposed) is not None:
         return None
 
-    qualifiers = proposed.number_of_gruppen * proposed.qualifiers_per_gruppe
-    stored_qualifiers = None if stored is None else stored.number_of_gruppen * stored.qualifiers_per_gruppe
-    # Against the stored product: an unchanged product carries an unchanged verdict, so equality
-    # alone lets the dates-only edit through, `rules` being required on the patch.
-    if not knockout_phases_for(qualifiers) and qualifiers != stored_qualifiers:
+    if not knockout_phases_for(qualifier_count(proposed)):
         return APIError(HTTPStatus.UNPROCESSABLE_CONTENT, Code.RULES_BRACKET_IMPOSSIBLE)
 
     return None
@@ -291,7 +287,7 @@ def find_rules_refusal(
             None if capacity else _qualifiers_refusal(proposed),
             draw,
             None if draw else _loss_refusal(proposed),
-            _forfeit_refusal(stored=stored, proposed=proposed),
+            _forfeit_refusal(proposed),
             None if stored is None else _gruppen_in_use_refusal(stored=stored, proposed=proposed, occupancy_by_gruppe=occupancy_by_gruppe),
             capacity,
             None if stored is None else _kader_refusal(stored=stored, proposed=proposed, largest_kader=largest_kader),
@@ -299,13 +295,13 @@ def find_rules_refusal(
     )
 
 
-def _forfeit_refusal(*, stored: FLSaisonRules | None, proposed: FLSaisonRules) -> FieldFault | None:
-    """A level forfeit award in a season with a bracket, refused on the step that pairs the two.
+def _forfeit_refusal(proposed: FLSaisonRules) -> FieldFault | None:
+    """A level forfeit award in a season with a bracket.
 
     No shoot-out can break it: a composed forfeit discards one, so a level award leaves `_outcome_of` advancing nobody.
     """
 
-    if not _forfeit_unentschieden_in_a_knockout(proposed) or (stored is not None and _forfeit_unentschieden_in_a_knockout(stored)):
+    if not _forfeit_unentschieden_in_a_knockout(proposed):
         return None
 
     return FieldFault(
@@ -402,28 +398,15 @@ def _loss_refusal(proposed: FLSaisonRules) -> FieldFault | None:
     )
 
 
-def workable_shapes(rules: FLSaisonRules) -> list[FLSpielplanShape]:
-    """Every shape these rules' others admit, each judged as a create judges rules.
-
-    So the rules form offers exactly the shapes the write admits, the bracket's sizes among them, rather than a copy of
-    the rules. A product the knockout ladder cannot halve to a final is skipped unjudged, as `find_shape_refusal`'s
-    bracket rule refuses it on every create, and every other shape is judged by `find_rules_refusal`. The occupancy and
-    the span are the season's state, judged on the save itself.
-    """
-
-    shapes: list[FLSpielplanShape] = []
-    for groups in range(1, MAX_NUMBER_OF_GROUPS + 1):
-        for teams in range(MIN_TEAMS_PER_GROUP, MAX_TEAMS_PER_GROUP + 1):
-            for qualifiers in range(1, teams + 1):
-                if not knockout_phases_for(groups * qualifiers):
-                    continue
-                shape = FLSpielplanShape(number_of_gruppen=groups, teams_per_gruppe=teams, qualifiers_per_gruppe=qualifiers)
-                # `model_copy` skips validation, safely: the shape's own model declares the three under the rules' own types.
-                candidate = rules.model_copy(update=shape.model_dump())
-                if not find_rules_refusal(stored=None, proposed=candidate, occupancy_by_gruppe={}):
-                    shapes.append(shape)
-
-    return shapes
+# Every shape the rules admit, the qualifiers within a group and their product a bracket, one list for every season: no
+# other rule a stored season holds bears on the three, and the occupancy and the span are judged on the save itself.
+WORKABLE_SHAPES: tuple[FLSpielplanShape, ...] = tuple(
+    FLSpielplanShape(number_of_gruppen=groups, teams_per_gruppe=teams, qualifiers_per_gruppe=qualifiers)
+    for groups in range(1, MAX_NUMBER_OF_GROUPS + 1)
+    for teams in range(MIN_TEAMS_PER_GROUP, MAX_TEAMS_PER_GROUP + 1)
+    for qualifiers in range(1, teams + 1)
+    if knockout_phases_for(groups * qualifiers)
+)
 
 
 def find_saison_span_refusal(
@@ -614,9 +597,7 @@ def find_spielplan_refusal(
     # group is still the size it owes.
     off_size = any(occupancy_by_gruppe.get(gruppe, 0) != rules.teams_per_gruppe for gruppe in offered)
 
-    # A key outside `offered` is clubs the draw would put in no round robin at all. `_teams_by_gruppe` raises
-    # on these states too, as its own contract against a caller that skipped this rule; the endpoint
-    # is where they become an answer an admin can act on.
+    # A key outside `offered` is clubs the draw would put in no round robin at all.
     off_size = off_size or any(held > 0 and gruppe not in offered for gruppe, held in occupancy_by_gruppe.items())
 
     if off_size:

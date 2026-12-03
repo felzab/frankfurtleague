@@ -69,8 +69,8 @@ def _drawn() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The season's matchdays and fixtures as the draw inserts them, each stamped with the version an insert gives it."""
 
     entered = [
-        EnteredTeam(row_id=ObjectId(f"6890a1b2c3d4e5f607f001{index:02d}"), team_id=team_id, gruppe="A", name=name, shorthand=shorthand)
-        for index, (team_id, name, shorthand) in enumerate(TEAMS)
+        EnteredTeam(row_id=ObjectId(f"6890a1b2c3d4e5f607f001{index:02d}"), team_id=team_id, gruppe="A")
+        for index, (team_id, _, _) in enumerate(TEAMS)
     ]
     plan = draw_spielplan(saison_id=SAISON, rules=FLSaisonRules.model_validate(RULES), entered=entered)
 

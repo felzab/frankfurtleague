@@ -98,10 +98,10 @@ class TestTheBracketMustHaveAShape:
         assert refusal is not None
         assert refusal.error_code == Code.RULES_BRACKET_IMPOSSIBLE
 
-    def test_refuses_moving_from_one_illegal_product_to_another(self):
-        """Legality is boolean, so the permission to resubmit reaches an identical product alone: 12 to 20 is still a step."""
+    def test_refuses_a_product_the_stored_rules_already_hold(self):
+        """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
 
-        refusal = judge(stored=rules(groups=4, qualifiers=3, per_group=8), proposed=rules(groups=4, qualifiers=5, per_group=8))
+        refusal = judge(stored=rules(groups=4, qualifiers=3, per_group=8), proposed=rules(groups=4, qualifiers=3, per_group=8))
 
         assert refusal is not None
         assert refusal.error_code == Code.RULES_BRACKET_IMPOSSIBLE
@@ -125,10 +125,10 @@ class TestADrawnForfeitCannotDecideAKnockout:
     A composed forfeit discards any shoot-out (`app/api/spiele/services.py :: apply_payload_to_spiel`), so nothing breaks that tie.
     """
 
-    def test_drawing_a_bracket_over_a_level_award_is_the_step(self):
-        """The PAIRING is refused, so whichever half arrives last carries it -- here the bracket, over an award the season already held."""
+    def test_refuses_a_level_award_the_stored_rules_already_hold(self):
+        """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
 
-        refusal = judge(stored=rules(groups=3, qualifiers=1, forfeit=(0, 0)), proposed=rules(groups=4, qualifiers=2, forfeit=(0, 0)))
+        refusal = judge(stored=rules(forfeit=(0, 0)), proposed=rules(forfeit=(0, 0)))
 
         assert refusal is not None
         assert refusal.error_code == Code.RULES_FORFEIT_UNENTSCHIEDEN_IN_A_KNOCKOUT
