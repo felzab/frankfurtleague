@@ -20,13 +20,13 @@ from app.api.bewerbungen.schemas import (
     FLBewerbungKontaktSeatPayload,
     FLDeclineBewerbungPayload,
 )
-from app.api.bewerbungen.services import confirmation_deadline_from
 from app.api.outbox.crud import states_of
 from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungLinkData
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.db import new_client
 from app.core.exceptions import APIError
+from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.literals import FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests import documents

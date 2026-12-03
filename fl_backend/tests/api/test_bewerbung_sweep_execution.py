@@ -10,7 +10,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.admin_router import decline_bewerbung
 from app.api.bewerbungen.schemas import FLDeclineBewerbungPayload
-from app.api.bewerbungen.services import compose_confirmation_update, confirmation_deadline_from
+from app.api.bewerbungen.services import compose_confirmation_update
 from app.api.bewerbungen.system_router import sweep_saison
 from app.api.outbox.schemas import FLOutboxEventPayload
 from app.api.outbox.system_router import post_event
@@ -20,6 +20,7 @@ from app.core.collections import Collection
 from app.core.crud import patch_one_in_db
 from app.core.exceptions import DocumentNotFoundError
 from app.core.logging import FL_LOGGER_NAME
+from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests import documents

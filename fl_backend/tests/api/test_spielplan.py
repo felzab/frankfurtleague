@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations, product
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 from bson import ObjectId
@@ -26,11 +26,9 @@ from app.api.saisons.spielplan import EnteredTeam, Spielplan, bracket_seeding, c
 from app.api.spiele.schemas import PHASE_ORDER, PHASE_RANK
 from app.core.codes import Code
 from app.core.exceptions import APIError
-from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase
+from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames, FLSaisonPhase
 from tests.bracket_reference import BRACKET_SEEDING
 from tests.documents import rules_document
-
-GRUPPEN: tuple[FLGruppenNames, ...] = get_args(FLGruppenNames.__value__)
 
 SAISON_ID = "2026"
 
@@ -73,7 +71,7 @@ def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
             team_id=ObjectId(f"6890a1b2c3d4e5f6072{index:05d}"),
             gruppe=gruppe,
         )
-        for index, (_, gruppe) in enumerate(product(range(teams), GRUPPEN[:groups]))
+        for index, (_, gruppe) in enumerate(product(range(teams), GRUPPEN_NAMES[:groups]))
     )
 
 
@@ -213,7 +211,7 @@ class TestTheTableCoversTheWritePath:
         for groups, qualifiers in legal_combinations():
             row = bracket_seeding(number_of_gruppen=groups, qualifiers_per_gruppe=qualifiers)
 
-            assert sorted(row) == sorted((gruppe, platz) for gruppe in GRUPPEN[:groups] for platz in range(1, qualifiers + 1))
+            assert sorted(row) == sorted((gruppe, platz) for gruppe in GRUPPEN_NAMES[:groups] for platz in range(1, qualifiers + 1))
 
 
 class TestEveryRowIsAWholeDraw:
@@ -309,13 +307,13 @@ class TestTheDrawIsTheSeasonTheRulesDescribe:
 
         groups, teams, _ = shape
         entered = entered_for(groups, teams)
-        teams_by_gruppe = {gruppe: [team for team in entered if team.gruppe == gruppe] for gruppe in GRUPPEN[:groups]}
+        teams_by_gruppe = {gruppe: [team for team in entered if team.gruppe == gruppe] for gruppe in GRUPPEN_NAMES[:groups]}
         drawn = [(spiel["team1"]["team_id"], spiel["team2"]["team_id"]) for spiel in draw(*shape).spiele if spiel["team1"] is not None]
 
         assert drawn == [
             (teams_by_gruppe[gruppe][one].team_id, teams_by_gruppe[gruppe][other].team_id)
             for pairs in circle_rounds(teams)
-            for gruppe in GRUPPEN[:groups]
+            for gruppe in GRUPPEN_NAMES[:groups]
             for one, other in pairs
         ]
 

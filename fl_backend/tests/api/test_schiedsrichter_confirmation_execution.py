@@ -35,12 +35,12 @@ from app.api.schiedsrichter.services import (
     CONFIRMATION_FIELD,
     EINWILLIGUNG_FIELD,
     ERASE_AT_FIELD,
-    confirmation_deadline_from,
 )
 from app.api.schiedsrichter.system_router import sweep_schiedsrichter
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
+from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.tokens import hash_token
 from tests import documents

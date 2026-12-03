@@ -17,7 +17,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.bewerbungen.services import SEAT_MIN_AGE_YEARS, confirmation_deadline_from
+from app.api.bewerbungen.services import SEAT_MIN_AGE_YEARS
 from app.api.identity.crud import roles_of
 from app.api.teams.admin_router import replace_saison_team, resend_kontakt_confirmation
 from app.api.teams.schemas import FLReplaceSaisonTeamPayload
@@ -26,6 +26,7 @@ from app.api.teams.services import (
 )
 from app.core.codes import Code
 from app.core.collections import Collection
+from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.literals import FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests import documents

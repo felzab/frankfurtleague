@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from functools import cache
 from itertools import product
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 from bson import ObjectId
@@ -11,11 +11,9 @@ from app.api.saisons.spielplan import EnteredTeam, Spielplan, draw_spielplan
 from app.api.spiele.schemas import FLPatchSpielDataPayload, FLSpiel, FLSpielListAdapter
 from app.api.spiele.services import find_wiring_refusal, judge_spieltag_occupancy, resolve_bracket
 from app.api.teams.standings import DecidedStanding
-from app.shared.schemas.literals import FLGruppenNames
+from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 from tests.documents import rules_document
 from tests.payloads import spiel_patch_body
-
-GRUPPEN: tuple[FLGruppenNames, ...] = get_args(FLGruppenNames.__value__)
 
 SAISON_ID = "2026"
 
@@ -50,7 +48,7 @@ def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
             team_id=ObjectId(f"6890a1b2c3d4e5f6072{index:05d}"),
             gruppe=gruppe,
         )
-        for index, (_, gruppe) in enumerate(product(range(teams), GRUPPEN[:groups]))
+        for index, (_, gruppe) in enumerate(product(range(teams), GRUPPEN_NAMES[:groups]))
     )
 
 
@@ -141,9 +139,9 @@ class TestAFreshDrawResolvesToAnEmptyBracket:
         """An advancement here would be a team seeded off a table nobody has played; a fault would be wiring the draw itself wrote wrong."""
 
         groups, teams, _ = shape
-        # Spelled from `GRUPPEN`, never read from `offered_gruppen`: the draw partitions by that
+        # Spelled from `GRUPPEN_NAMES`, never read from `offered_gruppen`: the draw partitions by that
         # helper, and an expectation taken from the code under test can only ever agree with it.
-        gruppen = GRUPPEN[:groups]
+        gruppen = GRUPPEN_NAMES[:groups]
 
         # `eligible` is the group's size, which is what tells a `platz` the group can never produce
         # from one it has simply not decided yet -- the first is a fault, the second an empty slot.
@@ -167,7 +165,7 @@ def played_up_to_the_finale(shape: Shape) -> tuple[tuple[FLSpiel, ...], dict[int
 
     groups, teams, _ = shape
     entered = entered_for(groups, teams)
-    teams_by_gruppe = {gruppe: [team for team in entered if team.gruppe == gruppe] for gruppe in GRUPPEN[:groups]}
+    teams_by_gruppe = {gruppe: [team for team in entered if team.gruppe == gruppe] for gruppe in GRUPPEN_NAMES[:groups]}
     came_out: dict[tuple[int, str], EnteredTeam] = {}
     decided: dict[int, tuple[ObjectId, ObjectId]] = {}
 
