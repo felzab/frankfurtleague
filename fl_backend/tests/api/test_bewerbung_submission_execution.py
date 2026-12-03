@@ -33,7 +33,6 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_bewerbung_submission_test")
 
 SAISON_ID = "2026"
-# A century ahead of the wall clock, as every seeded day is: the TTL monitor deletes a row whose delete date has passed.
 TODAY = "2126-04-01"
 
 # Fixed rather than generated, so a failure names the same row every run.

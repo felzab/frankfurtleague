@@ -44,9 +44,7 @@ SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607600003")
 SPIELER_OID = ObjectId("6890a1b2c3d4e5f607600004")
 
 SAISON_ID = "2026"
-# A century ahead of the real clock, as `AT` is: the TTL monitor deletes a log row a year after its act, under a case reading
-# it back.
-TODAY = "2126-03-15"
+TODAY ="2126-03-15"
 
 SEEDED_NAME = "Lessing"
 

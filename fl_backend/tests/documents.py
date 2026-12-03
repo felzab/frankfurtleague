@@ -348,7 +348,7 @@ def kontakt_answer_document(seat: str, *, reason: str | None, at: str = "2026-04
 def outbox_document(
     key: str, *, to: str, now: datetime, data: FLOutboxData | None = None, reference: FLOutboxReference | None = None, **fields: Any
 ) -> dict[str, Any]:
-    """One owed mail's row as the outbox stores it, its id minted here; `now` a century ahead, as the TTL index reads it.
+    """One owed mail's row as the outbox stores it, its id minted here.
 
     A ban notice about no record unless `data` and `reference` say otherwise.
     """
