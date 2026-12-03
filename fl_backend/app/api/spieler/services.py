@@ -388,9 +388,10 @@ def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mappi
                     {
                         "$lookup": {
                             "from": Collection.SAISON_TEAMS,
-                            "let": {"team_id": "$team_id"},
+                            "localField": "team_id",
+                            "foreignField": "team_id",
                             "pipeline": [
-                                {"$match": {"saison_id": saison_id, "$expr": {"$eq": ["$team_id", "$$team_id"]}}},
+                                {"$match": {"saison_id": saison_id}},
                                 {"$project": {"_id": 0, "name": 1}},
                             ],
                             "as": "saison_team",

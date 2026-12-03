@@ -81,21 +81,18 @@ def build_team_pipeline(
     if not include_inactive:
         pipeline.extend(build_retirement_stages(saison_id))
 
-    lookup_pipeline: list[Mapping[str, Any]] = [
-        {"$match": {"$expr": {"$eq": ["$team_id", "$$base_team_id"]}}},
-        {"$match": {"saison_id": saison_id}},
-    ]
-
-    # Withheld at the join rather than downstream: the outer `$project` is an allow-list too, so this
-    # is defence in depth -- two of this pipeline's callers are base-tier and the row carries contact records.
-    lookup_pipeline.append({"$project": {"_id": 0, "gruppe": 1, "austritt": 1, "name": 1, "shorthand": 1}})
-
     pipeline.append(
         {
             "$lookup": {
                 "from": Collection.SAISON_TEAMS,
-                "let": {"base_team_id": "$_id"},
-                "pipeline": lookup_pipeline,
+                "localField": "_id",
+                "foreignField": "team_id",
+                "pipeline": [
+                    {"$match": {"saison_id": saison_id}},
+                    # Withheld at the join rather than downstream: the outer `$project` is an allow-list too, so this
+                    # is defence in depth -- two of this pipeline's callers are base-tier and the row carries contact records.
+                    {"$project": {"_id": 0, "gruppe": 1, "austritt": 1, "name": 1, "shorthand": 1}},
+                ],
                 "as": AS_NAME,
             }
         }
