@@ -10,7 +10,13 @@ from app.shared.schemas.responses import BasePayload
 # Never `EmailStr`, which never turns `allow_smtputf8` off and so stores a Unicode address, and no published `format`,
 # which a generated client would judge as a second rule beside this one.
 # `min_length` publishes what `league_address` already refuses, an empty address, so the contract names the box required.
-CustomEmail = Annotated[str, StringConstraints(min_length=1, max_length=KONTAKT_EMAIL_MAX_LENGTH), AfterValidator(league_address)]
+CustomEmail = Annotated[
+    str,
+    # Never the payload base's strip, whose set adds U+0085, which the page refuses at an address's end: `league_address`
+    # trims the page's own set.
+    StringConstraints(min_length=1, max_length=KONTAKT_EMAIL_MAX_LENGTH, strip_whitespace=False),
+    AfterValidator(league_address),
+]
 
 
 class FLEmailPayload(BasePayload):
