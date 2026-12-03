@@ -44,7 +44,7 @@ TEAMS = {ObjectId(f"6890a1b2c3d4e5f6073400{index:02d}"): "ABCD"[index // 4] for 
 OUTGOING_SAISON_ID = "2025"
 A_DAY = "2026-04-01"
 
-Act = Literal["activate", "create", "recreate", "undraw"]
+Act = Literal["activate", "create", "undraw"]
 State = Callable[[AsyncDatabase], Awaitable[None]]
 
 
@@ -68,10 +68,6 @@ async def a_team_short(database: AsyncDatabase) -> None:
     await database[Collection.SAISON_TEAMS].delete_one({"saison_id": SAISON_ID, "team_id": next(iter(TEAMS))})
 
 
-async def the_season_active(database: AsyncDatabase) -> None:
-    await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "active"}})
-
-
 async def the_season_past(database: AsyncDatabase) -> None:
     await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "past"}})
 
@@ -89,14 +85,14 @@ async def dated_beside_an_unfinished_season(database: AsyncDatabase) -> None:
 
 
 async def pressed(act: Act, database: AsyncDatabase, client: AsyncMongoClient) -> str:
-    """The act's own write, as its button presses it: a redraw confirmed with no shape, the season's stored one."""
+    """The act's own write, as its button presses it."""
 
     if act == "activate":
         return await outcome_of(call_activate(database, client, SAISON_ID))
     if act == "undraw":
         return await outcome_of(call_undraw(database, client, saison_id=SAISON_ID))
 
-    return await outcome_of(call_draw(database, client, saison_id=SAISON_ID, replace=act == "recreate", today=TODAY))
+    return await outcome_of(call_draw(database, client, saison_id=SAISON_ID, today=TODAY))
 
 
 class TestTheEditorSaysAFixtureHasTakenPlace:
@@ -142,11 +138,6 @@ class TestTheEditorsActsAreRefusedAsTheirWritesRefuse:
             pytest.param("create", False, as_drawn, None, id="a first draw of full groups"),
             pytest.param("create", False, a_team_short, Code.SPIELPLAN_GRUPPEN_OFF_RULES, id="a first draw a club short"),
             pytest.param("create", True, as_drawn, Code.SPIELPLAN_ALREADY_DRAWN, id="a first draw of a drawn season"),
-            pytest.param("recreate", True, as_drawn, None, id="a redraw of a season nothing is recorded on"),
-            pytest.param("recreate", True, a_result_entered, Code.SPIELPLAN_REPLACE_OUTSIDE_ITS_WINDOW, id="a redraw past a result"),
-            pytest.param("recreate", True, a_report_submitted, Code.SPIELPLAN_BERICHTE_SUBMITTED, id="a redraw over a report"),
-            pytest.param("recreate", True, the_season_active, Code.SPIELPLAN_REPLACE_OUTSIDE_ITS_WINDOW, id="a redraw once activated"),
-            pytest.param("recreate", True, the_season_past, Code.SPIELPLAN_REPLACE_OUTSIDE_ITS_WINDOW, id="a redraw once finished"),
             pytest.param("undraw", True, as_drawn, None, id="an undraw of a season nothing is recorded on"),
             pytest.param("undraw", True, a_result_entered, Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW, id="an undraw past a result"),
             pytest.param("undraw", True, a_report_submitted, Code.SPIELPLAN_BERICHTE_SUBMITTED, id="an undraw over a report"),

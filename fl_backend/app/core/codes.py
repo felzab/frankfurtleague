@@ -105,6 +105,9 @@ class Code(StrEnum):
     BEWERBUNG_KONTAKTE_UNCONFIRMED = auto()
     BEWERBUNG_KONTAKT_REPEATED = auto()
     TRIKOT_FARBE_TAKEN = auto()
+    # A club named as another club of the season is, on every write putting it there: an application, its acceptance, an
+    # entry, a rename and a replacement alike.
+    TEAM_NAME_TAKEN = auto()
     # Judged on a reference the save moves, or keeps on a fixture it reopens: `spielort_still_booked` lets a venue
     # retire while only played or called-off fixtures hold it, so refusing an unrelated edit of one would be false.
     BOOKING_UNKNOWN_RESOURCE = auto()
@@ -130,6 +133,7 @@ class Code(StrEnum):
     # A start moved later while a club's exit is stored: the season would read as not started again, reopening the group
     # swap, which would field a departed club, on a season whose exits are recorded only once it has started.
     SAISON_START_AUSTRITT_STORED = auto()
+    REGISTRIERUNG_WINDOW_REACHES_SAISON_START = auto()
     INVITATION_TEAM_NOT_ENTERED = auto()
     # A consent press whose page was served choices that have moved since, on any of the account page's records: one
     # code, so the page maps one refusal however many writes share it.
@@ -219,7 +223,6 @@ class Code(StrEnum):
     # `teams_per_gruppe`, short or over, and no club standing outside them.
     SPIELPLAN_GRUPPEN_OFF_RULES = auto()
     # One code for both halves of the window -- `future`, and nothing recorded.
-    SPIELPLAN_REPLACE_OUTSIDE_ITS_WINDOW = auto()
     SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW = auto()
     # A code of its own beside the window's: a report is no field of a fixture.
     SPIELPLAN_BERICHTE_SUBMITTED = auto()
@@ -283,7 +286,6 @@ type Rule = Literal[
     "good_spieler_exceed_kader",
     "nichtantreten_with_elfmeterschiessen",
     "nichtantreten_with_scorers",
-    "registrierung_window_reaches_saison_start",
     "saison_ends_before_start",
     "spieler_named_twice",
     "spieltag_ends_before_start",
@@ -301,6 +303,7 @@ type FieldCode = Literal[
     Code.KONTAKT_PHONE_TAKEN,
     Code.BEWERBUNG_KONTAKT_REPEATED,
     Code.TRIKOT_FARBE_TAKEN,
+    Code.TEAM_NAME_TAKEN,
     Code.KADER_ROLLE_TAKEN,
     Code.SPIEL_DOUBLE_BOOKED,
     Code.ADDRESS_CHANGE_TAKEN,
@@ -333,6 +336,7 @@ type FieldCode = Literal[
     Code.AUSTRITT_BEFORE_SAISON_START,
     Code.ANSETZUNG_VORSCHLAG_PAST,
     Code.SAISON_START_AUSTRITT_STORED,
+    Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START,
     Code.CONFIRMATION_AGE,
     Code.SPIEL_OUTSIDE_SPIELTAG,
     Code.SAISON_SPAN_BELOW_SPIELTAGE,

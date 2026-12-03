@@ -59,7 +59,6 @@ import type {
   FLErasurePayload,
   FLErasureSweepResponse,
   FLErasureViewResponse,
-  FLGenerateSpielplanPayload,
   FLGrantHandoverPassResponse,
   FLGrantRemovedResponse,
   FLGrantsListResponse,
@@ -1861,20 +1860,13 @@ export const getSaisonsPostSpielplanUrl = (saisonId: string) => {
 /**
  * Draw the whole season at once, every matchday and every fixture undated, from the season's rules.
  *
- * `replace` first deletes what a planned season holds, its fixtures' confirmations, reports and line-ups with it;
- * nothing writes the removed rows back.
+ * A drawn season is drawn again after its undraw.
  * @summary Draw this Saison's Spielplan
  */
-export const saisonsPostSpielplan = async (
-  saisonId: string,
-  fLGenerateSpielplanPayload?: FLGenerateSpielplanPayload,
-  options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<void> => {
+export const saisonsPostSpielplan = async (saisonId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
   return adminKeyTransport<void>(getSaisonsPostSpielplanUrl(saisonId), {
     ...options,
     method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLGenerateSpielplanPayload),
   });
 };
 

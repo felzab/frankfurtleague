@@ -1,10 +1,14 @@
+from http import HTTPStatus
 from typing import Any
 
 import pytest
 
 from app.api.bewerbungen.services import saison_takes_bewerbungen
 from app.api.registrierungen.services import saison_takes_registrierungen
-from app.api.saisons.services import entry_is_a_nominee
+from app.api.saisons.schemas import FLSaisonRegistrierung
+from app.api.saisons.services import entry_is_a_nominee, find_registrierung_window_refusal
+from app.core.codes import Code
+from app.core.exceptions import FieldFault
 
 START, END = "2026-03-01", "2026-04-30"
 
@@ -77,6 +81,27 @@ class TestTheRegistrationWindow:
 
     def test_a_season_recording_no_window_takes_none(self):
         assert self.runs(registrierung=None) is False
+
+    @pytest.mark.parametrize(
+        ("end", "refused"),
+        [("2026-02-28", False), (START, True)],
+        ids=["ending the day before the start", "ending on the start"],
+    )
+    def test_a_window_reaching_the_start_is_refused_on_its_end(self, end: str, refused: bool):
+        """Saved, a window reaching the start enters a pupil joining after play began as an ordinary registration."""
+
+        fault = find_registrierung_window_refusal(start_date=START, registrierung=FLSaisonRegistrierung(open=True, end=end))
+
+        assert fault == (
+            FieldFault(
+                path=("registrierung", "end"),
+                code=Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START,
+                status=HTTPStatus.UNPROCESSABLE_CONTENT,
+                bounds={"latest": "2026-02-28"},
+            )
+            if refused
+            else None
+        )
 
 
 class TestTheNominee:

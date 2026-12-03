@@ -383,6 +383,19 @@ class TestTheSeasonsOwnEntryRulesReachTheAcceptance:
 
         assert await on_a_league(mongo_replica_set_url, body) == (Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED, "submitted")
 
+    async def test_a_new_school_named_as_a_club_entered_since_is_refused_and_no_team_is_created(self, mongo_replica_set_url: str):
+        """A club may take the name between the application and its acceptance, which then founds no second club under it."""
+
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            await database[Collection.SAISON_TEAMS].insert_one(junction_document(EXISTING_OID, NEW_SCHOOL_NAME, EXISTING_SHORTHAND, "B"))
+            return (
+                await refused_code(accept(database, client, NEW_SCHOOL_BEWERBUNG, shorthand=NEW_SCHOOL_SHORTHAND)),
+                await database[Collection.TEAMS].count_documents({}),
+                (await stored_bewerbung(database, NEW_SCHOOL_BEWERBUNG))["status"],
+            )
+
+        assert await on_a_league(mongo_replica_set_url, body) == (Code.TEAM_NAME_TAKEN, SEEDED_TEAMS, "submitted")
+
 
 UNCONFIRMED_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920008")
 CONFIRMED_BEWERBUNG = ObjectId("6890a1b2c3d4e5f607920009")

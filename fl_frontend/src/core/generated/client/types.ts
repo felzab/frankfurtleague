@@ -55,6 +55,7 @@ export const Code = {
   bewerbung_kontakte_unconfirmed: "bewerbung_kontakte_unconfirmed",
   bewerbung_kontakt_repeated: "bewerbung_kontakt_repeated",
   trikot_farbe_taken: "trikot_farbe_taken",
+  team_name_taken: "team_name_taken",
   booking_unknown_resource: "booking_unknown_resource",
   booking_unconfirmed_schiedsrichter: "booking_unconfirmed_schiedsrichter",
   spiel_double_booked: "spiel_double_booked",
@@ -66,6 +67,7 @@ export const Code = {
   spieltag_start_out_of_order: "spieltag_start_out_of_order",
   saison_start_taken_place: "saison_start_taken_place",
   saison_start_austritt_stored: "saison_start_austritt_stored",
+  registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   invitation_team_not_entered: "invitation_team_not_entered",
   choices_stale: "choices_stale",
   media_age: "media_age",
@@ -121,7 +123,6 @@ export const Code = {
   ban_list_admin: "ban_list_admin",
   spielplan_already_drawn: "spielplan_already_drawn",
   spielplan_gruppen_off_rules: "spielplan_gruppen_off_rules",
-  spielplan_replace_outside_its_window: "spielplan_replace_outside_its_window",
   spielplan_undraw_outside_its_window: "spielplan_undraw_outside_its_window",
   spielplan_berichte_submitted: "spielplan_berichte_submitted",
   spieltag_occupied: "spieltag_occupied",
@@ -1887,19 +1888,6 @@ export const FLBookingResource = {
   schiedsrichter: "schiedsrichter",
 } as const;
 
-export type FLByAdminKind = (typeof FLByAdminKind)[keyof typeof FLByAdminKind];
-
-export const FLByAdminKind = {
-  admin: "admin",
-} as const;
-
-/**
- * An administrator's act, naming nobody: the record keeps how a thing was settled, not who typed it.
- */
-export interface FLByAdmin {
-  kind: FLByAdminKind;
-}
-
 export type FLCardColour = (typeof FLCardColour)[keyof typeof FLCardColour];
 
 export const FLCardColour = {
@@ -2145,15 +2133,6 @@ export interface FLFailureBody {
 }
 
 export type FLFetchTimeoutMs = 15000;
-
-/**
- * Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.
- *
- * An absent body is a first draw: nothing is destroyed by omission.
- */
-export interface FLGenerateSpielplanPayload {
-  replace?: boolean;
-}
 
 export type FLGrantChange = (typeof FLGrantChange)[keyof typeof FLGrantChange];
 
@@ -3844,13 +3823,12 @@ export interface FLReplaceSaisonTeamPayload {
 /**
  * Why each of the editor's season acts would be refused if pressed now, judged by its write's own rules; null where it takes it.
  *
- * `activate` and `undraw` are their writes' whole judgement, and `create` and `recreate` the draw's judgement of the
- * stored rules over the clubs entered, `recreate` then the reports it would delete.
+ * `activate` and `undraw` are their writes' whole judgement, and `create` the draw's judgement of the stored rules
+ * over the clubs entered.
  */
 export interface FLSaisonActRefusals {
   activate: Code | null;
   create: Code | null;
-  recreate: Code | null;
   undraw: Code | null;
 }
 
@@ -4629,6 +4607,19 @@ export interface FLSpielbestaetigungByKontakt {
   seat: FLKontaktSeat;
 }
 
+export type FLSpielbestaetigungByAdminKind = (typeof FLSpielbestaetigungByAdminKind)[keyof typeof FLSpielbestaetigungByAdminKind];
+
+export const FLSpielbestaetigungByAdminKind = {
+  admin: "admin",
+} as const;
+
+/**
+ * An administrator's act, naming nobody: the record keeps how a thing was settled, not who typed it.
+ */
+export interface FLSpielbestaetigungByAdmin {
+  kind: FLSpielbestaetigungByAdminKind;
+}
+
 export type FLSpielbestaetigungBySchiedsrichterKind =
   (typeof FLSpielbestaetigungBySchiedsrichterKind)[keyof typeof FLSpielbestaetigungBySchiedsrichterKind];
 
@@ -4640,7 +4631,7 @@ export interface FLSpielbestaetigungBySchiedsrichter {
   kind: FLSpielbestaetigungBySchiedsrichterKind;
 }
 
-export type FLSpielbestaetigungBy = FLSpielbestaetigungByKontakt | FLByAdmin | FLSpielbestaetigungBySchiedsrichter;
+export type FLSpielbestaetigungBy = FLSpielbestaetigungByKontakt | FLSpielbestaetigungByAdmin | FLSpielbestaetigungBySchiedsrichter;
 
 export type FLSpielbestaetigungAnswerKind = (typeof FLSpielbestaetigungAnswerKind)[keyof typeof FLSpielbestaetigungAnswerKind];
 
@@ -5507,6 +5498,7 @@ export const FieldCode = {
   kontakt_phone_taken: "kontakt_phone_taken",
   bewerbung_kontakt_repeated: "bewerbung_kontakt_repeated",
   trikot_farbe_taken: "trikot_farbe_taken",
+  team_name_taken: "team_name_taken",
   kader_rolle_taken: "kader_rolle_taken",
   spiel_double_booked: "spiel_double_booked",
   address_change_taken: "address_change_taken",
@@ -5539,6 +5531,7 @@ export const FieldCode = {
   austritt_before_saison_start: "austritt_before_saison_start",
   ansetzung_vorschlag_past: "ansetzung_vorschlag_past",
   saison_start_austritt_stored: "saison_start_austritt_stored",
+  registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   confirmation_age: "confirmation_age",
   spiel_outside_spieltag: "spiel_outside_spieltag",
   saison_span_below_spieltage: "saison_span_below_spieltage",
@@ -5568,7 +5561,6 @@ export const Rule = {
   good_spieler_exceed_kader: "good_spieler_exceed_kader",
   nichtantreten_with_elfmeterschiessen: "nichtantreten_with_elfmeterschiessen",
   nichtantreten_with_scorers: "nichtantreten_with_scorers",
-  registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   saison_ends_before_start: "saison_ends_before_start",
   spieler_named_twice: "spieler_named_twice",
   spieltag_ends_before_start: "spieltag_ends_before_start",

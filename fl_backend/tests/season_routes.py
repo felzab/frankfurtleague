@@ -13,7 +13,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.admin_router import activate_saison, delete_spielplan, patch_saison, post_spielplan
-from app.api.saisons.schemas import FLGenerateSpielplanPayload, FLPatchSaisonPayload, FLSaisonRules
+from app.api.saisons.schemas import FLPatchSaisonPayload, FLSaisonRegistrierung, FLSaisonRules
 from app.api.teams.services import offered_gruppen
 from app.core.collections import Collection
 from app.shared.schemas.responses import FLVersionResponse
@@ -22,7 +22,7 @@ from tests.database import a_clean_database
 
 SAISON_ID = "2026"
 
-# A SECOND season, drawn beside the one under test and never asked to be redrawn or undrawn: what a
+# A SECOND season, drawn beside the one under test and never asked to be undrawn: what a
 # removal that lost its `saison_id` would take with it.
 NEIGHBOUR_SAISON_ID = "2025"
 
@@ -37,9 +37,7 @@ TEAMS_PER_GROUP = 4
 QUALIFIERS = 2
 
 
-async def call_draw(
-    database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, replace: bool = False, today: str = TODAY
-) -> None:
+async def call_draw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, today: str = TODAY) -> None:
     """`POST /saisons/{saison_id}/spielplan`, which draws from the rules the season stores."""
 
     await post_spielplan(
@@ -48,11 +46,7 @@ async def call_draw(
         saison_teams_collection=database[Collection.SAISON_TEAMS],
         spiele_collection=database[Collection.SPIELE],
         spieltage_collection=database[Collection.SPIELTAGE],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
         db=client,
-        spielplan_data=FLGenerateSpielplanPayload(replace=replace),
         today=today,
     )
 
@@ -89,9 +83,10 @@ async def call_season_save(
     end_date: str,
     rules: Mapping[str, Any],
     today: str,
+    registrierung: Mapping[str, Any] | None = None,
     saisons_collection: Any = None,
 ) -> FLVersionResponse:
-    """`PATCH /saisons/{saison_id}` on the version stored now, with neither window: the payload replaces the season whole."""
+    """`PATCH /saisons/{saison_id}` on the version stored now, with no application window: the payload replaces the season whole."""
 
     return await patch_saison(
         saison_id=saison_id,
@@ -99,9 +94,9 @@ async def call_season_save(
             start_date=start_date,
             end_date=end_date,
             rules=FLSaisonRules.model_validate(rules),
-            # Stated rather than omitted: neither window carries a default, and no caller here is about them.
+            # Stated rather than omitted: the window carries no default, and no caller here is about it.
             bewerbung=None,
-            registrierung=None,
+            registrierung=None if registrierung is None else FLSaisonRegistrierung.model_validate(registrierung),
             version=(await database[Collection.SAISONS].find_one({"_id": saison_id}, {"version": 1}) or {})["version"],
         ),
         saisons_collection=database[Collection.SAISONS] if saisons_collection is None else saisons_collection,

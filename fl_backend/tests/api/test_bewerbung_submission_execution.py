@@ -445,6 +445,18 @@ class TestTheRefusalsTheWritePathAnswers:
 
         assert (await refused(mongo_replica_set_url, kontakte=repeating)).error_code == Code.BEWERBUNG_KONTAKT_REPEATED
 
+    async def test_a_new_school_named_as_a_club_of_the_season_refuses_beside_a_seat_fault(self, mongo_replica_set_url: str):
+        """Taken in silence, two clubs of one season share a name every page shows; the one answer names both boxes."""
+
+        repeating = {**KONTAKTE, "stellvertretung": {**KONTAKTE["stellvertretung"], "email": KONTAKTE["trainer"]["email"]}}
+
+        failure = await refused(mongo_replica_set_url, team_id=None, schule=schule_block(team_name=ENTERED_NAME), kontakte=repeating)
+
+        assert [(fault.code, fault.path) for fault in failure.faults] == [
+            (Code.BEWERBUNG_KONTAKT_REPEATED, ("kontakte", "stellvertretung", "email")),
+            (Code.TEAM_NAME_TAKEN, ("schule", "team_name")),
+        ]
+
 
 # `good_spieler` is non-nullable on every side, not the payload alone, so the stored shape is an int and no null.
 

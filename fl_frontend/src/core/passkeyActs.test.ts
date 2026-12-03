@@ -51,7 +51,6 @@ function withoutAFreshTouch(): void {
  * still looks guarded.
  */
 const TOUCHED: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
-  ["the draw's regeneration", () => seasonActs.recreateSpielplan({ saison_id: "2027", holder: ADMIN_EMAIL })],
   ["the draw's removal", () => seasonActs.deleteSpielplan({ saison_id: "2027", holder: ADMIN_EMAIL })],
   ["the switch onto a season", () => seasonActs.activateSaison({ saison_id: "2027", holder: ADMIN_EMAIL })],
   ["a ban", () => banActs.enterBan({ email: "max@example.org", ban_reason: "Ein Grund", holder: ADMIN_EMAIL })],

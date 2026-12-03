@@ -1,9 +1,9 @@
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Annotated, Any, Literal, NamedTuple
+from typing import Any, Literal, NamedTuple
 
-from fastapi import APIRouter, Body, status
+from fastapi import APIRouter, status
 from pymongo import AsyncMongoClient, ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
@@ -37,7 +37,6 @@ from app.api.saisons.crud import (
 from app.api.saisons.overview import SPIELE_AS, FLSaisonOverviewResponse, build_overview_pipeline, overview_of
 from app.api.saisons.schemas import (
     SAISON_FRAME_ORDER,
-    FLGenerateSpielplanPayload,
     FLGruppenNamesAdapter,
     FLPatchSaisonPayload,
     FLPostSaisonPayload,
@@ -60,6 +59,7 @@ from app.api.saisons.services import (
     find_activation_refusal,
     find_berichte_refusal,
     find_gruppe_swap_refusal,
+    find_registrierung_window_refusal,
     find_rules_freeze_refusal,
     find_rules_refusal,
     find_saison_create_refusal,
@@ -278,7 +278,7 @@ async def get_saison_admin(
         ),
     )
     recorded_spiele = sum(1 for spiel in recorded_rows if holds_a_recorded_fact(spiel))
-    # The rows a first draw refuses on, and the undraw and the replace remove: the season is drawn exactly while it holds
+    # The rows a first draw refuses on, and the undraw removes: the season is drawn exactly while it holds
     # one, so the editor offers the draw's acts where their writes take them. The draw that wrote them dated the season.
     spielplan = (
         None
@@ -303,16 +303,6 @@ async def get_saison_admin(
     # Withdrawn rows included, as the draw counts them: a club that left keeps its place.
     occupancy = Counter(row["gruppe"] for row in rows)
 
-    def draw_refusal(*, replace: bool) -> APIError | None:
-        return find_spielplan_refusal(
-            saison_status=saison_status,
-            spiele_drawn=len(recorded_rows),
-            rules=saison.rules,
-            occupancy_by_gruppe=occupancy,
-            replace=replace,
-            recorded_spiele=recorded_spiele,
-        )
-
     return FLSaisonAdminResponse(
         saison=saison,
         teams=[FLSaisonAdminTeam.model_validate(row) for row in rows],
@@ -321,9 +311,12 @@ async def get_saison_admin(
         spielplan=spielplan,
         refusals=FLSaisonActRefusals(
             activate=_code_of(activation[1]),
-            # The draw's own judgement of the stored rules, the ones both presses draw, over the clubs entered.
-            create=_code_of(draw_refusal(replace=False)),
-            recreate=_code_of(draw_refusal(replace=True) or find_berichte_refusal(berichte=berichte)),
+            # The draw's own judgement of the stored rules, the ones its press draws, over the clubs entered.
+            create=_code_of(
+                find_spielplan_refusal(
+                    saison_status=saison_status, spiele_drawn=len(recorded_rows), rules=saison.rules, occupancy_by_gruppe=occupancy
+                )
+            ),
             undraw=_code_of(_find_undraw_refusal_of(saison_status=saison_status, recorded_spiele=recorded_spiele, berichte=berichte)),
         ),
         invitations=[
@@ -521,6 +514,7 @@ async def patch_saison(
                 rules=None if rules else saison_data.rules,
                 spieltag_spans=spieltag_spans,
             ),
+            find_registrierung_window_refusal(start_date=saison_data.start_date, registrierung=saison_data.registrierung),
         )
 
         # `AFTER`, read back inside the transaction at no extra round trip: the version answered is the one this commit stores.
@@ -602,9 +596,9 @@ async def _pull_recorded_fact_rows(
 ) -> list[Mapping[str, Any]]:
     """The season's fixtures as `holds_a_recorded_fact` and `has_taken_place` read them.
 
-    The first is what the planning window of the replace and the undraw turns on, the second the start's lock. The
-    predicates' own fields, so the projection cannot fall behind what either reads: a venue, a referee or an admin's
-    note is work a replace would destroy, and the window closes on one exactly as on a result.
+    The first is what the undraw's window turns on, the second the start's lock. The predicates' own fields, so the
+    projection cannot fall behind what either reads: a venue, a referee or an admin's note is work an undraw would
+    destroy, and the window closes on one exactly as on a result.
     """
 
     return await pull_whole_from_db(
@@ -807,19 +801,12 @@ async def post_spielplan(
     saison_teams_collection: SaisonTeamsCollection,
     spiele_collection: SpieleCollection,
     spieltage_collection: SpieltageCollection,
-    spielbestaetigungen_collection: SpielbestaetigungenCollection,
-    spielberichte_collection: SpielberichteCollection,
-    aufstellungen_collection: AufstellungenCollection,
     db: DBClient,
-    # An absent body is `replace: false`, so a first draw needs no confirmation and nothing replaces
-    # a season by leaving the flag out.
-    spielplan_data: Annotated[FLGenerateSpielplanPayload, Body(default_factory=FLGenerateSpielplanPayload)],
     today: GermanDay,
 ) -> None:
     """Draw the whole season at once, every matchday and every fixture undated, from the season's rules.
 
-    `replace` first deletes what a planned season holds, its fixtures' confirmations, reports and line-ups with it;
-    nothing writes the removed rows back.
+    A drawn season is drawn again after its undraw.
     """
 
     async def draw_the_whole_season(session: AsyncClientSession) -> None:
@@ -837,36 +824,19 @@ async def post_spielplan(
 
         occupancy = Counter(row["gruppe"] for row in entered_rows)
 
-        # Listed rather than counted: one read answers `spielplan_already_drawn` and supplies what
-        # `spielplan_replace_outside_its_window` weighs, so the two cannot disagree about what a replace would destroy.
-        stored_spiele = await _pull_recorded_fact_rows(spiele_collection=spiele_collection, saison_id=saison_id, session=session)
-
         refuse(
             find_spielplan_refusal(
                 saison_status=str(saison_raw["status"]),
-                spiele_drawn=len(stored_spiele),
+                spiele_drawn=await spiele_collection.count_documents({"saison_id": saison_id}, session=session),
                 rules=rules,
                 occupancy_by_gruppe=occupancy,
-                replace=spielplan_data.replace,
-                recorded_spiele=sum(1 for spiel in stored_spiele if holds_a_recorded_fact(spiel)),
             )
         )
-        if spielplan_data.replace:
-            # Ahead of the rules, so the administrator reads the reports first. A report written since this snapshot
-            # anchors its fixture and the season, which the replace deletes and writes below, so the two conflict and the
-            # retry counts it.
-            refuse(
-                find_berichte_refusal(
-                    berichte=await count_submitted_berichte(
-                        spielberichte_collection=spielberichte_collection, saison_id=saison_id, session=session
-                    )
-                )
-            )
 
         # `stored=None` is the create's reading, and the one this wants: every rule judging the numbers alone fires on
         # the stored rules, which a save judged only against the rules it replaced, and every rule judging a standing
-        # fixture is skipped, each of those weighing a draw about to cease to exist. On the status line alone: the draw's
-        # body has no rules box for a field to name. The span is not judged again: every create and every save judge it
+        # fixture is skipped, each of those weighing a draw the season does not hold. On the status line alone: the draw
+        # has no body, so no rules box for a field to name. The span is not judged again: every create and every save judge it
         # whole against the rules they store.
         refuse(find_shape_refusal(stored=None, proposed=rules))
         refuse(as_judged_on_stored_state(find_rules_refusal(stored=None, proposed=rules, occupancy_by_gruppe=occupancy)))
@@ -879,15 +849,6 @@ async def post_spielplan(
             rules=rules,
             entered=[EnteredTeam(row_id=row["_id"], team_id=row["team_id"], gruppe=row["gruppe"]) for row in entered_rows],
         )
-
-        # Both collections together, fixtures first, the reverse of the draw's write order, as the undraw removes them.
-        if spielplan_data.replace:
-            # Not extracted, though `delete_spielplan` repeats it: two sites are no pattern yet.
-            await delete_many_from_db(collection=spielbestaetigungen_collection, db_filter={"saison_id": saison_id}, session=session)
-            await delete_many_from_db(collection=spielberichte_collection, db_filter={"saison_id": saison_id}, session=session)
-            await remove_the_seasons_aufstellungen(aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, session=session)
-            await delete_many_from_db(collection=spiele_collection, db_filter={"saison_id": saison_id}, session=session)
-            await delete_many_from_db(collection=spieltage_collection, db_filter={"saison_id": saison_id}, session=session)
 
         # Matchdays first: every fixture already carries the `spieltag_id` of a row in this list, the
         # draw having generated both ids together rather than reading one back.
@@ -907,12 +868,7 @@ async def post_spielplan(
             expected_version=None,
             return_document=ReturnDocument.BEFORE,
         )
-        await record_act(
-            collection=saisons_collection,
-            action="saison.spielplan_recreated" if spielplan_data.replace else "saison.spielplan_created",
-            saison_id=saison_id,
-            session=session,
-        )
+        await record_act(collection=saisons_collection, action="saison.spielplan_created", saison_id=saison_id, session=session)
 
     # `transact`, not a bare `start_transaction`, and a retry is safe because the draw
     # generates its own ids and wires by `spiel_nr`, never by one.

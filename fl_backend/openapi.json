@@ -89,6 +89,7 @@
           "bewerbung_kontakte_unconfirmed",
           "bewerbung_kontakt_repeated",
           "trikot_farbe_taken",
+          "team_name_taken",
           "booking_unknown_resource",
           "booking_unconfirmed_schiedsrichter",
           "spiel_double_booked",
@@ -100,6 +101,7 @@
           "spieltag_start_out_of_order",
           "saison_start_taken_place",
           "saison_start_austritt_stored",
+          "registrierung_window_reaches_saison_start",
           "invitation_team_not_entered",
           "choices_stale",
           "media_age",
@@ -155,7 +157,6 @@
           "ban_list_admin",
           "spielplan_already_drawn",
           "spielplan_gruppen_off_rules",
-          "spielplan_replace_outside_its_window",
           "spielplan_undraw_outside_its_window",
           "spielplan_berichte_submitted",
           "spieltag_occupied",
@@ -4212,21 +4213,6 @@
         ],
         "type": "string"
       },
-      "FLByAdmin": {
-        "description": "An administrator's act, naming nobody: the record keeps how a thing was settled, not who typed it.",
-        "properties": {
-          "kind": {
-            "const": "admin",
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "title": "FLByAdmin",
-        "type": "object"
-      },
       "FLCardColour": {
         "enum": [
           "gelb",
@@ -4750,19 +4736,6 @@
       "FLFetchTimeoutMs": {
         "const": 15000,
         "type": "integer"
-      },
-      "FLGenerateSpielplanPayload": {
-        "additionalProperties": false,
-        "description": "Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.\n\nAn absent body is a first draw: nothing is destroyed by omission.",
-        "properties": {
-          "replace": {
-            "default": false,
-            "title": "Replace",
-            "type": "boolean"
-          }
-        },
-        "title": "FLGenerateSpielplanPayload",
-        "type": "object"
       },
       "FLGrantChange": {
         "enum": [
@@ -8593,7 +8566,7 @@
         "type": "object"
       },
       "FLSaisonActRefusals": {
-        "description": "Why each of the editor's season acts would be refused if pressed now, judged by its write's own rules; null where it takes it.\n\n`activate` and `undraw` are their writes' whole judgement, and `create` and `recreate` the draw's judgement of the\nstored rules over the clubs entered, `recreate` then the reports it would delete.",
+        "description": "Why each of the editor's season acts would be refused if pressed now, judged by its write's own rules; null where it takes it.\n\n`activate` and `undraw` are their writes' whole judgement, and `create` the draw's judgement of the stored rules\nover the clubs entered.",
         "properties": {
           "activate": {
             "anyOf": [
@@ -8606,16 +8579,6 @@
             ]
           },
           "create": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Code"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "recreate": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Code"
@@ -8639,7 +8602,6 @@
         "required": [
           "activate",
           "create",
-          "recreate",
           "undraw"
         ],
         "title": "FLSaisonActRefusals",
@@ -12682,7 +12644,7 @@
       "FLSpielbestaetigungBy": {
         "discriminator": {
           "mapping": {
-            "admin": "#/components/schemas/FLByAdmin",
+            "admin": "#/components/schemas/FLSpielbestaetigungByAdmin",
             "kontakt": "#/components/schemas/FLSpielbestaetigungByKontakt",
             "schiedsrichter": "#/components/schemas/FLSpielbestaetigungBySchiedsrichter"
           },
@@ -12693,12 +12655,27 @@
             "$ref": "#/components/schemas/FLSpielbestaetigungByKontakt"
           },
           {
-            "$ref": "#/components/schemas/FLByAdmin"
+            "$ref": "#/components/schemas/FLSpielbestaetigungByAdmin"
           },
           {
             "$ref": "#/components/schemas/FLSpielbestaetigungBySchiedsrichter"
           }
         ]
+      },
+      "FLSpielbestaetigungByAdmin": {
+        "description": "An administrator's act, naming nobody: the record keeps how a thing was settled, not who typed it.",
+        "properties": {
+          "kind": {
+            "const": "admin",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FLSpielbestaetigungByAdmin",
+        "type": "object"
       },
       "FLSpielbestaetigungByKontakt": {
         "description": "The seat its holder answered from, never the person: of two seats one person holds, the first in order is recorded.",
@@ -16206,6 +16183,7 @@
           "kontakt_phone_taken",
           "bewerbung_kontakt_repeated",
           "trikot_farbe_taken",
+          "team_name_taken",
           "kader_rolle_taken",
           "spiel_double_booked",
           "address_change_taken",
@@ -16238,6 +16216,7 @@
           "austritt_before_saison_start",
           "ansetzung_vorschlag_past",
           "saison_start_austritt_stored",
+          "registrierung_window_reaches_saison_start",
           "confirmation_age",
           "spiel_outside_spieltag",
           "saison_span_below_spieltage",
@@ -16277,7 +16256,6 @@
           "good_spieler_exceed_kader",
           "nichtantreten_with_elfmeterschiessen",
           "nichtantreten_with_scorers",
-          "registrierung_window_reaches_saison_start",
           "saison_ends_before_start",
           "spieler_named_twice",
           "spieltag_ends_before_start",
@@ -19618,7 +19596,7 @@
         ]
       },
       "post": {
-        "description": "Draw the whole season at once, every matchday and every fixture undated, from the season's rules.\n\n`replace` first deletes what a planned season holds, its fixtures' confirmations, reports and line-ups with it;\nnothing writes the removed rows back.",
+        "description": "Draw the whole season at once, every matchday and every fixture undated, from the season's rules.\n\nA drawn season is drawn again after its undraw.",
         "operationId": "saisons_post_spielplan",
         "parameters": [
           {
@@ -19631,15 +19609,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FLGenerateSpielplanPayload"
-              }
-            }
-          }
-        },
         "responses": {
           "204": {
             "description": "Successful Response"

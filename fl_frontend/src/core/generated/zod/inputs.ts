@@ -1562,23 +1562,12 @@ export const SaisonsGetSpielplanParams = zod.object({
 /**
  * Draw the whole season at once, every matchday and every fixture undated, from the season's rules.
  *
- * `replace` first deletes what a planned season holds, its fixtures' confirmations, reports and line-ups with it;
- * nothing writes the removed rows back.
+ * A drawn season is drawn again after its undraw.
  * @summary Draw this Saison's Spielplan
  */
 export const SaisonsPostSpielplanParams = zod.object({
   saison_id: zod.string(),
 });
-
-export const saisonsPostSpielplanBodyReplaceDefault = false;
-
-export const SaisonsPostSpielplanBody = zod
-  .object({
-    replace: zod.boolean().default(saisonsPostSpielplanBodyReplaceDefault),
-  })
-  .describe(
-    "Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.\n\nAn absent body is a first draw: nothing is destroyed by omission.",
-  );
 
 /**
  * Clear one season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.

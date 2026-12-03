@@ -64,8 +64,7 @@ a single-document write and is not one. The boundary is the season's entire fixt
 **A matchday is its own boundary, even though fixtures point at it.** Nothing holds a matchday and
 its fixtures true together: its place is unique among the other matchdays of its phase, and its
 expected match count comes from the season's rules rather than from the fixtures attached to it. The
-one operation that writes both — the season's draw, a confirmed replace of it included — writes them
-as a season's decision.
+one operation that writes both, the season's draw, writes them as a season's decision.
 
 **An application, a pupil's registration and a log row are each held true against nothing, and all
 three are decisions.** Each states what was true when it was written: what one school submitted,
@@ -85,8 +84,8 @@ fixture true together, and the design holds none on purpose:
 
 - an answer writes no fixture but a referee's decline, which lifts that referee's booking and
   nothing else of it;
-- no fixture write reaches a row but a replace or an undraw of the draw, which removes the season's
-  rows with its fixtures;
+- no fixture write reaches a row but an undraw of the draw, which removes the season's rows with its
+  fixtures;
 - the sweep closes a row a move overtook up to an hour later.
 
 What a reader may rely on is a comparison rather than a membership: the answer compares the row's
@@ -147,9 +146,8 @@ resolution, or a side emptied for a Spieltag clash, reopening such a fixture is 
 nothing: the retired row stays booked and is reported. `retire_blocked`, `spielort_still_booked` and
 `schiedsrichter_still_assigned` are every refusal a retirement meets.
 
-**Where a document really is removed, the removal is what the operation is for.** A confirmed
-replace of a season's draw takes its matchdays and fixtures away and writes fresh ones. An undraw
-takes the same two sets away and writes nothing back, and what it is for is
+**Where a document really is removed, the removal is what the operation is for.** An undraw takes a
+season's matchdays and fixtures away and writes nothing back, and what it is for is
 [the rules below](#what-freezes-a-seasons-rules-and-the-way-back). An erasure removes a pupil or a
 referee in one transaction that asks no retirement first, and judges each match they stand in by its
 kick-off. A played match keeps its shape: the booking, the line-up entry, the goal or the card
@@ -179,10 +177,9 @@ already hold is refused whatever is undrawn (`rules_gruppen_in_use`, `rules_capa
 squad, counted over rows no retirement has taken out and no nominee holds (`rules_kader_below_use`).
 Retiring players therefore lowers that cap, where nothing lowers a group's occupancy.
 
-**Only the qualifier count can skip the whole route.** It moves on a confirmed replace's own payload
-(`spielplan_replace_outside_its_window`), because it leaves every group as it stands. Both
-operations are held to a `future` season with nothing recorded against a fixture
-(`spielplan_undraw_outside_its_window`), so what they destroy is a schedule nobody has played.
+**The window is a planned season with nothing recorded.** An undraw is held to a `future` season
+with nothing recorded against a fixture (`spielplan_undraw_outside_its_window`), so what it destroys
+is a schedule nobody has played.
 
 One freeze sits outside that one:
 

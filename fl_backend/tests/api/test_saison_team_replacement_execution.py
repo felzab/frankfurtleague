@@ -495,6 +495,19 @@ class TestWhoMayArrive:
 
         assert code == Code.TEAM_RETIRED
 
+    async def test_a_team_named_as_another_of_the_season_is_refused(self, mongo_replica_set_url: str):
+        """Two clubs of one season under one name are told apart by their Kürzel alone on every page naming them."""
+
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            await database[Collection.TEAMS].update_one({"_id": INCOMING}, {"$set": {"name": PLAYED_AS[RIVAL][0]}})
+            return await _refused(database, client)
+
+        code, row, spiele = await on_a_seeded_season(mongo_replica_set_url, body)
+
+        assert code == Code.TEAM_NAME_TAKEN
+        assert row is not None
+        assert spiele[1]["team1"] == side(WITHDRAWN)
+
     async def test_an_id_naming_no_team_is_a_404(self, mongo_replica_set_url: str):
         """Kills pointing the row at a club that is not there: the season would field a club no `teams` document holds."""
 
