@@ -864,6 +864,30 @@ def notice_owed(*, row: Mapping[str, Any], reason: FLSpielbestaetigungClosedReas
     return row.get("asked_at") is not None and owing and _notice_to_come(row=row, reason=reason, spiel=spiel, now=now)
 
 
+def closings_told_of_the_change(
+    *,
+    rows: Iterable[Mapping[str, Any]],
+    stored: Mapping[str, Any],
+    changed: Mapping[str, Any],
+    stored_austritte: Mapping[Any, str],
+    changed_austritte: Mapping[Any, str],
+    now: datetime,
+) -> list[tuple[Mapping[str, Any], FLSpielbestaetigungClosedReason]]:
+    """Each of a fixture's `rows` holding its question that the close shuts owing a notice once `stored` is `changed`, with its reason."""
+
+    told: list[tuple[Mapping[str, Any], FLSpielbestaetigungClosedReason]] = []
+    for row in rows:
+        reason = reason_to_close(row=row, spiel=changed, austritte=changed_austritte, now=now)
+        # The close's own rules, so the page naming whom an act mails and the pass mailing them cannot disagree; a row the
+        # close ends as the fixture stands is no mail of the change.
+        if reason is None or reason == reason_to_close(row=row, spiel=stored, austritte=stored_austritte, now=now):
+            continue
+        if notice_owed(row=row, reason=reason, spiel=changed, now=now):
+            told.append((row, reason))
+
+    return told
+
+
 def parties_told_of_the_change(
     *,
     rows: Iterable[Mapping[str, Any]],
@@ -873,19 +897,13 @@ def parties_told_of_the_change(
     changed_austritte: Mapping[Any, str],
     now: datetime,
 ) -> list[Mapping[str, Any]]:
-    """The party of each of a fixture's `rows` holding its question that the pass closes owing a notice once `stored` is `changed`."""
+    """The party of each row `closings_told_of_the_change` finds."""
 
-    told: list[Mapping[str, Any]] = []
-    for row in rows:
-        reason = reason_to_close(row=row, spiel=changed, austritte=changed_austritte, now=now)
-        # The close's own rules, so the page naming whom an act mails and the pass mailing them cannot disagree; a row the
-        # close ends as the fixture stands is no mail of the change.
-        if reason is None or reason == reason_to_close(row=row, spiel=stored, austritte=stored_austritte, now=now):
-            continue
-        if notice_owed(row=row, reason=reason, spiel=changed, now=now):
-            told.append(row["party"])
+    closings = closings_told_of_the_change(
+        rows=rows, stored=stored, changed=changed, stored_austritte=stored_austritte, changed_austritte=changed_austritte, now=now
+    )
 
-    return told
+    return [row["party"] for row, _ in closings]
 
 
 def parties_mailed(parties: Iterable[Mapping[str, Any]], *, kontakte: Mapping[Any, Any]) -> list[Mapping[str, Any]]:
@@ -932,39 +950,41 @@ def cancelled_notice_of(*, appointment: FLSpielMailAppointment, sonderereignis: 
     return FLSpielNoticeData(kind="spiel_cancelled", appointment=appointment, sonderereignis=sonderereignis)
 
 
-# What a save tells each party told of the fixture's call-off: the call-off lifted, or the fixture called off again.
-type ToldOccasion = Literal["reinstated", "cancelled"]
+def closing_notice_of(
+    *, row: Mapping[str, Any], reason: FLSpielbestaetigungClosedReason, spiel: Mapping[str, Any], names: tuple[str, str]
+) -> FLOutboxData:
+    """The notice closing `row` for `reason` owes its party, of `spiel` as it stands named through the join, `names` the row's clubs."""
+
+    appointment = spiel_mail_appointment_of(spielbestaetigung_raw=row, names=names)
+    if reason == "ansetzung_changed":
+        stays = still_a_party(row=row, spiel=spiel)
+        return moved_notice_of(appointment=appointment, moved_to=spiel_mail_ansetzung_from_spiel(spiel) if stays else None, stays=stays)
+    if reason == "cancelled":
+        return cancelled_notice_of(appointment=appointment, sonderereignis=spiel["sonderereignis"])
+
+    return notice_data_of(reason=reason, party_kind=row["party"]["kind"], appointment=appointment)
 
 
-def _a_slot_to_come(spiel: Mapping[str, Any], *, now: datetime) -> bool:
-    """Whether a fixture holds its day, its hour and both sides, its kick-off after `now`: a slot a notice can name."""
+def _a_whole_slot(spiel: Mapping[str, Any]) -> bool:
+    """Whether a fixture holds its day, its hour and both sides: a slot a notice can name."""
 
+    return spiel.get("date") is not None and spiel.get("time") is not None and all(team_id_of(spiel, side) is not None for side in SIDES)
+
+
+def lifts_a_call_off(*, stored: Mapping[str, Any], changed: Mapping[str, Any], now: datetime) -> bool:
+    """Whether a save leaving the fixture `stored` as `changed` lifts a call-off: the event gone, and a whole slot to come."""
+
+    # A slot lacking its day, its hour or a side, or already kicked off, would tell nobody when to come.
     return (
-        spiel.get("date") is not None
-        and spiel.get("time") is not None
-        and all(team_id_of(spiel, side) is not None for side in SIDES)
-        and _to_come(spiel, now=now)
+        stored.get("sonderereignis") is not None
+        and changed.get("sonderereignis") is None
+        and _a_whole_slot(changed)
+        and _to_come(changed, now=now)
     )
 
 
-def told_occasion_of(*, stored: Mapping[str, Any], changed: Mapping[str, Any], now: datetime) -> ToldOccasion | None:
-    """What a save leaving the fixture `stored` as `changed` tells each party told of its call-off, or `None`."""
-
-    # The save's to tell, since the call-off's rows are closed and no close reads them again; each about a whole slot
-    # to come, as a slot lacking a day, an hour or a side, or kicked off, would tell nobody when to come.
-    if stored.get("sonderereignis") is not None and changed.get("sonderereignis") is None and _a_slot_to_come(changed, now=now):
-        return "reinstated"
-    # About the slot a lift since the call-off told the parties takes place, the fixture's as stored.
-    if stored.get("sonderereignis") is None and changed.get("sonderereignis") is not None and _a_slot_to_come(stored, now=now):
-        return "cancelled"
-
-    return None
-
-
-def rows_told_of_the_call_off(
-    rows: Iterable[Mapping[str, Any]], *, occasion: ToldOccasion, spiel: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime
-) -> list[Mapping[str, Any]]:
-    """Of a fixture's `rows`, each party's latest the call-off closed after its request, of a party `spiel` fields, that `occasion` reaches."""
+def rows_told_of_the_call_off(rows: Iterable[Mapping[str, Any]], *, spiel: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Of a fixture's `rows`, each party's latest the call-off closed after its request, of a party `spiel` fields."""
 
     # Off the rows rather than the call-off's mails, which an address change deletes once sent, and by no clock, which
     # would find a replay's old slot past: a `cancelled` close owes its notice unless the event followed the row's
@@ -973,72 +993,98 @@ def rows_told_of_the_call_off(
     for row in sorted(rows, key=lambda row: row["_id"]):
         latest[party_key(row["party"])] = row
     fielded = {party_key(party) for party in parties_of(spiel)}
-    told = [
+
+    return [
         row
         for key, row in latest.items()
         if key in fielded and (row.get("closed") or {}).get("reason") == "cancelled" and row.get("asked_at") is not None
     ]
-    if occasion == "reinstated":
-        return told
 
-    # The close's own rules, as for a row still asking: from the fixture's day a no-show decides the match, and a club
-    # out by the day is its exit's to tell.
-    return [row for row in told if reason_to_close(row=row, spiel=spiel, austritte=austritte, now=now) == "cancelled"]
+
+# Why a save tells a party told of the fixture's call-off: the call-off lifted, or a closing the close would tell of.
+type ToldReason = Literal["reinstated"] | FLSpielbestaetigungClosedReason
+
+
+@dataclass(frozen=True)
+class Told:
+    """A row a save tells its party about, and why."""
+
+    row: Mapping[str, Any]
+    reason: ToldReason
+
+
+def told_by_the_save(
+    *, rows: Iterable[Mapping[str, Any]], stored: Mapping[str, Any], changed: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime
+) -> list[Told]:
+    """Each party a save leaving the fixture `stored` as `changed` tells, of a fixture's `rows`, as the row it tells about and why."""
+
+    if lifts_a_call_off(stored=stored, changed=changed, now=now):
+        return [Told(row=row, reason="reinstated") for row in rows_told_of_the_call_off(rows, spiel=changed)]
+    # A lift's notice is the last word to its parties until a pass asks them afresh, and the call-off's rows stay closed,
+    # so no close tells them of a later change: each is judged as a row still asking about the slot the fixture stood at.
+    # A slot lacking its day, its hour or a side is one no lift told and no row asks about.
+    if stored.get("sonderereignis") is not None or not _a_whole_slot(stored):
+        return []
+
+    asking = [{**row, "ansetzung": compose_ansetzung(stored)} for row in rows_told_of_the_call_off(rows, spiel=stored)]
+    closings = closings_told_of_the_change(
+        rows=asking, stored=stored, changed=changed, stored_austritte=austritte, changed_austritte=austritte, now=now
+    )
+
+    return [Told(row=row, reason=reason) for row, reason in closings]
 
 
 @dataclass(frozen=True)
 class ToldNotice:
-    """One mailbox a save tells of its fixture's call-off lifted or made again, and the party of the row it is about."""
+    """One mailbox a save tells of its fixture, and the row it tells about and why."""
 
     mailbox: RowMailbox
-    party: Mapping[str, Any]
+    told: Told
+
+    @property
+    def party(self) -> Mapping[str, Any]:
+        return self.told.row["party"]
 
 
 def told_notices_of(
-    *,
-    told: Iterable[Mapping[str, Any]],
-    kontakte: Mapping[Any, Any],
-    schiedsrichter_addresses: Mapping[Any, str],
-    occasion: ToldOccasion,
-    version: int,
+    *, told: Iterable[Told], kontakte: Mapping[Any, Any], schiedsrichter_addresses: Mapping[Any, str], version: int
 ) -> list[ToldNotice]:
-    """A notice per mailbox of each row in `told`, at its address as it stands, keyed by the row, `occasion`, `version` and the seat."""
+    """A notice per mailbox of each row in `told`, at its address as it stands, keyed by the row, its reason, `version` and the seat."""
 
-    # The fixture's `version` the save was made on, which no other save is: a replay of the save owes nothing again, and
-    # every later lift or call-off tells afresh. Mailboxes rather than mails, as the dry run holds no notice to send.
-    keyed = f"{occasion}/{version}"
     notices: list[ToldNotice] = []
-    for row in told:
-        party = row["party"]
+    for each in told:
+        row, party = each.row, each.row["party"]
+        # The fixture's `version` the save was made on, which no other save is: a replay of the save owes nothing again,
+        # and every later save tells afresh. Mailboxes rather than mails, as the dry run holds no notice to send.
+        keyed = f"{each.reason}/{version}"
         if party["kind"] == "team":
             mailboxes = team_mailboxes(spielbestaetigung_raw=row, kontakte=kontakte.get(party["team_id"]), occasion=keyed)
-            notices += [ToldNotice(mailbox=mailbox, party=party) for mailbox in mailboxes]
+            notices += [ToldNotice(mailbox=mailbox, told=each) for mailbox in mailboxes]
         elif (address := schiedsrichter_addresses.get(party["schiedsrichter_id"])) is not None:
             reference = reference_of(spielbestaetigung_id=row["_id"], seat=None)
             notices.append(
-                ToldNotice(mailbox=RowMailbox(key=f"spielbestaetigung/{row['_id']}/{keyed}", to=address, reference=reference), party=party)
+                ToldNotice(mailbox=RowMailbox(key=f"spielbestaetigung/{row['_id']}/{keyed}", to=address, reference=reference), told=each)
             )
 
     return notices
 
 
-def told_notice_data_of(*, occasion: ToldOccasion, stored: Mapping[str, Any], changed: Mapping[str, Any]) -> FLOutboxData:
-    """The facts a save's notice of `occasion` states, of fixtures named through the join: the slot lifted, or the one called off and why."""
+def told_notice_data_of(*, told: Told, spiel: Mapping[str, Any], names: tuple[str, str]) -> FLOutboxData:
+    """The notice a save owes for `told`, of the fixture as saved named through the join, `names` the clubs of the row it tells about."""
 
-    spiel = changed if occasion == "reinstated" else stored
+    if told.reason != "reinstated":
+        return closing_notice_of(row=told.row, reason=told.reason, spiel=spiel, names=names)
+
     ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
     if ansetzung is None:
-        raise ValueError("a save tells the parties of a slot holding its day, its hour and both sides")
+        raise ValueError("a lifted call-off's fixture holds its day, its hour and both sides")
 
     appointment = FLSpielMailAppointment(team1=ansetzung.team1, team2=ansetzung.team2, date=ansetzung.date, time=ansetzung.time)
-    if occasion == "reinstated":
-        return FLSpielReinstatedData(kind="spiel_reinstated", appointment=appointment)
-
-    return cancelled_notice_of(appointment=appointment, sonderereignis=changed["sonderereignis"])
+    return FLSpielReinstatedData(kind="spiel_reinstated", appointment=appointment)
 
 
 def moved_notice_of(*, appointment: FLSpielMailAppointment, moved_to: FLSpielMailAnsetzung | None, stays: bool) -> FLSpielMovedData:
-    """The „Spiel verlegt“ notice a party is owed where no request about the fixture's new slot goes now, promising no later mail."""
+    """The „Spiel verlegt“ notice a party is owed where no request about the fixture's new slot tells of the move, promising no later mail."""
 
     # A party still the fixture's is asked about a new slot at once where one can be asked, and one told here is asked only once one can be.
     return FLSpielMovedData(kind="spiel_moved", appointment=appointment, moved_to=moved_to, stays=stays)

@@ -18,16 +18,16 @@ from app.api.spielberichte.services import sides_of
 from app.api.spielbestaetigungen.crud import JUDGED_SPIEL_FIELDS, anchor_the_schiedsrichter_told, pull_named_spiele, pull_party_names
 from app.api.spielbestaetigungen.services import (
     CLOSE_FIELDS,
+    AnsetzungState,
     ToldNotice,
-    ToldOccasion,
     build_holding_filter,
+    junction_names_of,
     parties_mailed,
     parties_told_of_the_change,
     party_key,
-    rows_told_of_the_call_off,
+    told_by_the_save,
     told_notice_data_of,
     told_notices_of,
-    told_occasion_of,
 )
 from app.api.spiele.schemas import (
     SPIEL_PATCH_WRITTEN_FIELDS,
@@ -747,20 +747,18 @@ async def preview_spiel_save(
         else []
     )
     told = parties_mailed(told, kontakte={row["team_id"]: row.get("kontakte") for row in seats})
-    # And those the save's own notice tells, read as the save reads them, each party once.
-    if (occasion := told_occasion_of(stored=stored, changed=changed, now=now)) is not None:
-        notices = await pull_told_notices(
-            spiel_id=spiel_id,
-            occasion=occasion,
-            spiel=changed,
-            austritte=austritte,
-            version=stored[VERSION_FIELD],
-            collections=collections,
-            spielbestaetigungen_collection=spielbestaetigungen_collection,
-            now=now,
-            session=session,
-        )
-        told = list({party_key(party): party for party in [*told, *(notice.party for notice in notices)]}.values())
+    # And those the save's own notices tell, read as the save reads them, each party once.
+    notices = await pull_told_notices(
+        spiel_id=spiel_id,
+        stored=stored,
+        changed=changed,
+        austritte=austritte,
+        collections=collections,
+        spielbestaetigungen_collection=spielbestaetigungen_collection,
+        now=now,
+        session=session,
+    )
+    told = list({party_key(party): party for party in [*told, *(notice.party for notice in notices)]}.values())
     names = await pull_party_names(
         parties=told,
         team_names={team_id: member.name for team_id, member in judged.membership.items()},
@@ -788,27 +786,25 @@ async def preview_spiel_save(
 async def pull_told_notices(
     *,
     spiel_id: CustomObjectId,
-    occasion: ToldOccasion,
-    # The fixture as the save leaves it.
-    spiel: Mapping[str, Any],
+    # The fixture before the save, its `version` the one the save is made on, and as the save leaves it.
+    stored: Mapping[str, Any],
+    changed: Mapping[str, Any],
     austritte: Mapping[Any, str],
-    # The fixture's `version` the save is made on.
-    version: int,
     collections: SpielSaveCollections,
     spielbestaetigungen_collection: ReadCollection,
     now: datetime,
     session: AsyncClientSession,
 ) -> list[ToldNotice]:
-    """Every notice of `occasion` a save of `spiel` owes the parties told of its call-off, the one read of the save and its dry run."""
+    """Every notice a save of the fixture owes the parties told of its call-off, the one read of the save and its dry run."""
 
     rows = await pull_whole_from_db(
         collection=spielbestaetigungen_collection, db_filter={"spiel_id": spiel_id}, projection=CLOSE_FIELDS, session=session
     )
-    told = rows_told_of_the_call_off(rows, occasion=occasion, spiel=spiel, austritte=austritte, now=now)
+    told = told_by_the_save(rows=rows, stored=stored, changed=changed, austritte=austritte, now=now)
     if not told:
         return []
 
-    teams = [row for row in told if row["party"]["kind"] == "team"]
+    teams = [each.row for each in told if each.row["party"]["kind"] == "team"]
     seats = (
         await pull_whole_from_db(
             collection=collections.saison_teams_collection,
@@ -819,7 +815,9 @@ async def pull_told_notices(
         if teams
         else []
     )
-    schiedsrichter_ids = sorted({row["party"]["schiedsrichter_id"] for row in told if row["party"]["kind"] == "schiedsrichter"}, key=str)
+    schiedsrichter_ids = sorted(
+        {each.row["party"]["schiedsrichter_id"] for each in told if each.row["party"]["kind"] == "schiedsrichter"}, key=str
+    )
     schiedsrichter = (
         await pull_whole_from_db(
             collection=collections.schiedsrichter_collection,
@@ -834,8 +832,7 @@ async def pull_told_notices(
         told=told,
         kontakte={row["team_id"]: row.get("kontakte") for row in seats},
         schiedsrichter_addresses={record["_id"]: record["kontakt"]["email"] for record in schiedsrichter},
-        occasion=occasion,
-        version=version,
+        version=stored[VERSION_FIELD],
     )
 
 
@@ -865,23 +862,18 @@ async def tell_whom_the_call_off_told(
     now: datetime,
     session: AsyncClientSession,
 ) -> None:
-    """Owe each party told of this fixture's call-off the notice that the save lifted it, or called it off again."""
+    """Owe each party told of this fixture's call-off what the save tells it: the call-off lifted, or what the close would tell of the save."""
 
     saved = await pull_told_spiel(spiel_id=spiel_id, collections=collections, session=session)
-    occasion = told_occasion_of(stored=stored, changed=saved, now=now)
-    if occasion is None:
-        return
-
     # Through the session, as the save judged the clubs: an exit by the day is the exit's to tell.
     membership = await pull_saison_membership(
         saison_teams_collection=collections.saison_teams_collection, saison_id=stored["saison_id"], session=session
     )
     notices = await pull_told_notices(
         spiel_id=spiel_id,
-        occasion=occasion,
-        spiel=saved,
+        stored=stored,
+        changed=saved,
         austritte=departures_of(membership),
-        version=stored[VERSION_FIELD],
         collections=collections,
         spielbestaetigungen_collection=spielbestaetigungen_collection,
         now=now,
@@ -898,13 +890,17 @@ async def tell_whom_the_call_off_told(
             schiedsrichter_collection=collections.schiedsrichter_collection, schiedsrichter_ids=schiedsrichter_ids, session=session
         )
 
-    data = told_notice_data_of(occasion=occasion, stored=stored, changed=saved)
-    await enqueue_mails(
-        outbox_collection=collections.spiele_collection.database[Collection.OUTBOX],
-        session=session,
-        mails=[notice.mailbox.owed(data) for notice in notices],
-        now=now,
-    )
+    # The clubs a notice about a row's slot names, off the season rows as the close names them.
+    state = AnsetzungState(spiel=saved, junctions=[{"team_id": team_id, "name": member.name} for team_id, member in membership.items()])
+    mails = [
+        notice.mailbox.owed(
+            told_notice_data_of(
+                told=notice.told, spiel=saved, names=junction_names_of(spielbestaetigung_raw=notice.told.row, ansetzung_state=state)
+            )
+        )
+        for notice in notices
+    ]
+    await enqueue_mails(outbox_collection=collections.spiele_collection.database[Collection.OUTBOX], session=session, mails=mails, now=now)
 
 
 async def _hold_the_read_version(
