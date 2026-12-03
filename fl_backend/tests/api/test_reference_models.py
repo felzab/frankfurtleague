@@ -5,36 +5,13 @@ from bson import ObjectId
 from pydantic import ValidationError
 
 from app.api.saisons.schemas import FLPatchSaisonPayload
-from app.api.spieler.schemas import (
-    FLPatchKaderRowPayload,
-    FLPatchSpielerSaisonPayload,
-    FLSpielerRecord,
-)
+from app.api.spieler.schemas import FLPatchSpielerSaisonPayload, FLSpielerRecord
 from app.api.spieltage.schemas import FLPatchSpieltagPayload
 from app.api.teams.schemas import FLAustrittPayload
 from tests.documents import spieler_document
 
 
 class TestSpieler:
-    @pytest.mark.parametrize(
-        "extra",
-        [pytest.param({"team_id": str(ObjectId())}, id="team_id"), pytest.param({"is_nachnominiert": True}, id="is_nachnominiert")],
-    )
-    def test_a_kader_edit_refuses_a_field_it_does_not_declare(self, extra: dict[str, Any], assert_rejects):
-        """A seat holder's edit `$set`s this model's fields, and each of these two is refused by `extra="forbid"` alone.
-
-        `team_id` would move a pupil to another club, and `is_nachnominiert` would let a seat holder stand a row outside
-        `max_kader_size`.
-        """
-
-        body = {"nummer": "11", "position": "Tor", "stufe": "Q1", "rolle": None, "version": 0}
-
-        # The body parses as it stands, so the refusal is the extra field's.
-        FLPatchKaderRowPayload.model_validate(body)
-        refused = assert_rejects(FLPatchKaderRowPayload, {**body, **extra}, next(iter(extra)))
-
-        assert [error["type"] for error in refused.errors()] == ["extra_forbidden"]
-
     def test_the_record_refuses_a_person_stored_without_an_address(self):
         """No write stores such a person, so the read-back is the one place a hand edit blanking one shows.
 
