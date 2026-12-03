@@ -51,7 +51,7 @@ async def pull_create_state(*, saisons_collection: ReadCollection, session: Asyn
     )
 
 
-async def pull_governing_saison_id(saisons_collection: ReadCollection, session: AsyncClientSession | None = None) -> str | None:
+async def pull_governing_saison_id(saisons_collection: ReadCollection, session: AsyncClientSession) -> str | None:
     """The season a count of seasons is reckoned from: the running one.
 
     `None` rather than a 404 where none runs, so the caller decides what that means.

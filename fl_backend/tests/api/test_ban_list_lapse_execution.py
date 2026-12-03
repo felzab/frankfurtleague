@@ -11,10 +11,8 @@ from typing import Any
 import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
-from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.crud import pull_governing_saison_id
 from app.core.codes import Code
 from app.core.collections import Collection
 from tests import documents
@@ -90,29 +88,6 @@ async def on_a_league(url: str, seasons: list[dict[str, Any]], body: Body) -> An
 
 async def ban(database: AsyncDatabase, client: AsyncMongoClient, *, email: str = BANNED) -> Any:
     return await ban_through_the_route(database, client, email=email, ban_reason=BAN_REASON, by=ADMIN, today=TODAY)
-
-
-class TestTheSeasonTheBanIsCountedFrom:
-    async def test_the_running_season_is_read_through_the_session(self, mongo_replica_set_url: str):
-        """A season the transaction wrote is seen through its session alone, so the helper answers it only when handed that session."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[str | None, str | None]:
-            saisons = database[Collection.SAISONS]
-
-            async def write_then_read(session: AsyncClientSession) -> tuple[str | None, str | None]:
-                await saisons.insert_one(saison_document("2028", "active"), session=session)
-
-                return (
-                    await pull_governing_saison_id(saisons_collection=saisons, session=session),
-                    await pull_governing_saison_id(saisons_collection=saisons),
-                )
-
-            async with client.start_session() as session:
-                return await session.with_transaction(write_then_read)
-
-        seasons = [saison_document(ENTERED_UNDER, "past"), saison_document("2027", "future")]
-
-        assert await on_a_league(mongo_replica_set_url, seasons, body) == ("2028", None)
 
 
 class TestALeagueWithNoSeasonRunning:
