@@ -1,5 +1,6 @@
 import traceback
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -44,7 +45,7 @@ from tests.worker import worker_database
 pytestmark = pytest.mark.db
 
 
-# The throwaway: every body under it breaks the schema it applies, so `on_a_database` rebuilds it per
+# The throwaway: every case on it breaks the schema it applies, so `on_a_database` rebuilds it per
 # call.
 DATABASE_NAME = worker_database("fl_constraints_test")
 # A second database, so the throwaway above stays the one this suite is free to break.
@@ -173,28 +174,27 @@ def valid_document(collection: Collection, **overrides: Any) -> dict[str, Any]:
     return document
 
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
-
-async def on_a_database(url: str, body: Body) -> Any:
-    """A database dropped for this call, for a body that seeds what makes `apply_constraints` fail and then calls it.
+@asynccontextmanager
+async def on_a_database(url: str) -> AsyncGenerator[AsyncDatabase]:
+    """A database dropped for this call, for a case that seeds what makes `apply_constraints` fail and then calls it.
 
     `mutates_schema=True` records nothing of what a refusal leaves, so every call rebuilds.
     """
 
     async with a_clean_database(url, DATABASE_NAME, constraints=False, mutates_schema=True) as (_, database):
-        return await body(database)
+        yield database
 
 
-async def on_the_shipped_schema(url: str, body: Body) -> Any:
+@asynccontextmanager
+async def on_the_shipped_schema(url: str) -> AsyncGenerator[AsyncDatabase]:
     """A database the shipped constraints were built on ONCE, emptied for this test.
 
-    For a body that only inserts and reads; one that breaks an index takes
+    For a case that only inserts and reads; one that breaks an index takes
     `on_a_database`'s throwaway.
     """
 
     async with a_clean_database(url, SHIPPED_DATABASE_NAME, constraints=True) as (_, database):
-        return await body(database)
+        yield database
 
 
 # Keyed by the index's name, so the pair proves the rule it is filed under rather than the rule that
@@ -302,16 +302,13 @@ assert DUPLICATE_PAIRS.keys() == {index.document["name"] for _, index in UNIQUE_
 async def test_each_unique_index_refuses_the_second_document(
     mongo_replica_set_url: str, collection: str, first: dict[str, Any], second: dict[str, Any]
 ):
-    async def body(database: AsyncDatabase) -> str:
+    async with on_the_shipped_schema(mongo_replica_set_url) as database:
         await database[collection].insert_one(first)
-        try:
+        with pytest.raises(OperationFailure) as refusal:
             await database[collection].insert_one(second)
-        except OperationFailure as failure:
-            return f"rejected:{failure.code}"
-        return "accepted"
 
     # 11000 is DuplicateKey: the index is what refuses the write.
-    assert await on_the_shipped_schema(mongo_replica_set_url, body) == "rejected:11000"
+    assert refusal.value.code == 11000
 
 
 async def test_two_ended_changes_of_one_address_are_both_kept(mongo_replica_set_url: str):
@@ -319,14 +316,14 @@ async def test_two_ended_changes_of_one_address_are_both_kept(mongo_replica_set_
 
     ended = {"address": None, "email": None, "ended": {"kind": "declined", "at": datetime(2126, 3, 17, tzinfo=UTC)}}
 
-    async def body(database: AsyncDatabase) -> int:
+    async with on_the_shipped_schema(mongo_replica_set_url) as database:
         await database[Collection.ADDRESS_CHANGES].insert_one(valid_document(Collection.ADDRESS_CHANGES, **ended))
         await database[Collection.ADDRESS_CHANGES].insert_one(
             valid_document(Collection.ADDRESS_CHANGES, _id=TEAM_OID, stop={"token_hashes": [hash_token("stop-c")]}, **ended)
         )
-        return await database[Collection.ADDRESS_CHANGES].count_documents({})
+        kept = await database[Collection.ADDRESS_CHANGES].count_documents({})
 
-    assert await on_the_shipped_schema(mongo_replica_set_url, body) == 2
+    assert kept == 2
 
 
 async def test_only_an_open_confirmation_meets_the_rule(mongo_replica_set_url: str):
@@ -337,7 +334,7 @@ async def test_only_an_open_confirmation_meets_the_rule(mongo_replica_set_url: s
 
     answer = {"kind": "agreed", "at": "2026-03-01", "by": {"kind": "kontakt", "seat": "trainer"}, "vorschlag": None, "reason": None}
 
-    async def body(database: AsyncDatabase) -> int:
+    async with on_the_shipped_schema(mongo_replica_set_url) as database:
         await database[Collection.SPIELBESTAETIGUNGEN].insert_one(valid_documents()[Collection.SPIELBESTAETIGUNGEN])
         await database[Collection.SPIELBESTAETIGUNGEN].insert_one(valid_document(Collection.SPIELBESTAETIGUNGEN, _id=TEAM_OID, answer=answer))
         await database[Collection.SPIELBESTAETIGUNGEN].insert_one(
@@ -346,9 +343,9 @@ async def test_only_an_open_confirmation_meets_the_rule(mongo_replica_set_url: s
         await database[Collection.SPIELBESTAETIGUNGEN].insert_one(
             valid_document(Collection.SPIELBESTAETIGUNGEN, _id=SPIELTAG_OID, party={"kind": "team", "team_id": OTHER_TEAM_OID})
         )
-        return await database[Collection.SPIELBESTAETIGUNGEN].count_documents({})
+        kept = await database[Collection.SPIELBESTAETIGUNGEN].count_documents({})
 
-    assert await on_the_shipped_schema(mongo_replica_set_url, body) == 4
+    assert kept == 4
 
 
 def _raised(failure: RuntimeError, named: str) -> str:
@@ -367,32 +364,26 @@ def _raised(failure: RuntimeError, named: str) -> str:
 async def test_the_startup_apply_fails_rather_than_skipping_a_broken_support_index(mongo_replica_set_url: str):
     """A support index costs speed rather than correctness, which is exactly why a boot might be tempted to shrug one off."""
 
-    async def body(database: AsyncDatabase) -> str:
+    async with on_a_database(mongo_replica_set_url) as database:
         # The same name over different keys: `create_index` refuses rather than replacing, which is
         # the one way a declared support index fails on a database holding no documents.
         await database[Collection.ADDRESS_CHANGES].create_index([("token_hashes", ASCENDING)], name=CONFLICTING_SUPPORT_INDEX)
-        try:
+        with pytest.raises(RuntimeError) as failure:
             await apply_constraints(database)
-        except RuntimeError as failure:
-            return _raised(failure, CONFLICTING_SUPPORT_INDEX)
-        return "carried on"
 
-    assert await on_a_database(mongo_replica_set_url, body) == "raised"
+    assert _raised(failure.value, CONFLICTING_SUPPORT_INDEX) == "raised"
 
 
 async def test_the_startup_apply_fails_rather_than_skipping_a_broken_ttl_index(mongo_replica_set_url: str):
     """The third kind, and the one whose absence shows in nothing: a log that keeps every row reads exactly like a log being expired."""
 
-    async def body(database: AsyncDatabase) -> str:
+    async with on_a_database(mongo_replica_set_url) as database:
         # Keys no declared index holds, or the build meeting them would be another's and fail under its name.
         await database[Collection.ACTION_LOG].create_index([("action", ASCENDING)], name=CONFLICTING_TTL_INDEX)
-        try:
+        with pytest.raises(RuntimeError) as failure:
             await apply_constraints(database)
-        except RuntimeError as failure:
-            return _raised(failure, CONFLICTING_TTL_INDEX)
-        return "carried on"
 
-    assert await on_a_database(mongo_replica_set_url, body) == "raised"
+    assert _raised(failure.value, CONFLICTING_TTL_INDEX) == "raised"
 
 
 OTHER_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607200010")
@@ -405,7 +396,7 @@ class TestTwoRefereesOpenRowsOnOneAnsetzung:
         Without the referee key that insert collides, passing the fixture over every pass until the close shuts the old row.
         """
 
-        async def body(database: AsyncDatabase) -> int:
+        async with on_the_shipped_schema(mongo_replica_set_url) as database:
             for row_id, schiedsrichter_id in ((SPIELBESTAETIGUNG_OID, SCHIEDSRICHTER_OID), (SPIELER_OID, OTHER_SCHIEDSRICHTER_OID)):
                 await database[Collection.SPIELBESTAETIGUNGEN].insert_one(
                     valid_document(
@@ -414,6 +405,6 @@ class TestTwoRefereesOpenRowsOnOneAnsetzung:
                         party={"kind": "schiedsrichter", "schiedsrichter_id": schiedsrichter_id},
                     )
                 )
-            return await database[Collection.SPIELBESTAETIGUNGEN].count_documents({"answer": None, "closed": None})
+            open_rows = await database[Collection.SPIELBESTAETIGUNGEN].count_documents({"answer": None, "closed": None})
 
-        assert await on_the_shipped_schema(mongo_replica_set_url, body) == 2
+        assert open_rows == 2

@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -23,6 +24,7 @@ from tests.documents import (
     saison_team_document,
     team_document,
 )
+from tests.handles import wired
 from tests.worker import worker_database
 
 # Module level, as the other execution suites mark theirs: every test below reaches a real mongod.
@@ -126,13 +128,13 @@ def season(saison_id: str, status: str) -> dict[str, Any]:
     return saison_document(saison_id, status, rules=rules_document(number_of_gruppen=2, teams_per_gruppe=2))
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-async def on_a_league(url: str, body: Body, *, status: str = "active", mutates_schema: bool = False) -> Any:
+@asynccontextmanager
+async def on_a_league(
+    url: str, *, status: str = "active", mutates_schema: bool = False
+) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The SHIPPED indexes.
 
-    `mutates_schema` for a body that installs a validator through `refuse_writes_breaking`.
+    `mutates_schema` for a case that installs a validator through `refuse_writes_breaking`.
     """
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
@@ -141,16 +143,11 @@ async def on_a_league(url: str, body: Body, *, status: str = "active", mutates_s
         await database[Collection.SAISON_TEAMS].insert_one(saison_team_document(SAISON_ID, TEAM_OID, TEAM_NAME, "ADX"))
         await database[Collection.REGISTRIERUNGEN].insert_many(the_corpus())
 
-        return await body(database, client)
+        yield database, client
 
 
 async def sweep(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-    return await sweep_registrierungen(
-        registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-        saisons_collection=database[Collection.SAISONS],
-        db=client,
-        today=TODAY,
-    )
+    return await sweep_registrierungen(**wired(sweep_registrierungen, database), db=client, today=TODAY)
 
 
 async def stored(database: AsyncDatabase, registrierung_id: ObjectId) -> Mapping[str, Any] | None:
@@ -170,12 +167,12 @@ class TestTheDeadlineClock:
         The past season is walked too, and its end, taking every undecided row, takes none of the running season's.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await sweep(database, client)
 
-            return await standing(database)
+            left = await standing(database)
 
-        assert await on_a_league(mongo_replica_set_url, body) == [
+        assert left == [
             WAITING_OID,
             INSIDE_OID,
             CONFIRMED_OID,
@@ -186,12 +183,11 @@ class TestTheDeadlineClock:
 
 class TestTheSeasonsOwnEnd:
     async def test_it_takes_every_undecided_row_whatever_the_pupil_answered(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url, status="past") as (database, client):
             await sweep(database, client)
 
-            return await deletions_of(database, "retention.registrierungen"), await standing(database)
-
-        erasures, left = await on_a_league(mongo_replica_set_url, body, status="past")
+            erasures = await deletions_of(database, "retention.registrierungen")
+            left = await standing(database)
 
         # The older season's end first, then this season's decline clock's one write and its end's: its four undecided
         # rows, confirmed or not.
@@ -206,15 +202,13 @@ class TestOneRowHoldsBackNoOther:
     async def test_a_refused_retention_row_leaves_its_rows_and_stops_no_later_clock(self, mongo_replica_set_url: str):
         """No deletion stands without its row, and a clock that raised would end the pass ahead of every clock behind it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, client):
             await refuse_writes_breaking(
                 database, Collection.ACTION_LOG, {"properties": {"action": {"not": {"enum": ["retention.registrierungen"]}}}}
             )
             answer = await sweep(database, client)
 
-            return answer, await standing(database)
-
-        answer, left = await on_a_league(mongo_replica_set_url, body, mutates_schema=True)
+            left = await standing(database)
 
         # The past season's end, then the running season's two clocks.
         assert answer.failed == 3

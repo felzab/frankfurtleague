@@ -1,5 +1,5 @@
 import json
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
+from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any, NamedTuple
 
 import pytest
@@ -18,6 +18,7 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
+from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_spieler_public_read_test")
@@ -45,8 +46,6 @@ SPIELER_OIDS = {
 }
 
 STORED_SURNAMES = ("Müller", "Adler", "Öztürk", "Weber")
-
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
 
 
 def _consent(scope: str, **fields: Any) -> dict[str, Any]:
@@ -95,14 +94,7 @@ async def _enter_the_team(database: AsyncDatabase, *saison_ids: str) -> None:
 async def team_page(database: AsyncDatabase) -> FLTeamPageResponse:
     """The club's page in the season, whose squad is the one base-tier read of a squad."""
 
-    return await get_team(
-        saison_id=SAISON,
-        team_id=TEAM_OID,
-        saisons_collection=database.saisons,
-        teams_collection=database.teams,
-        spiele_collection=database.spiele,
-        saison_spieler_collection=database.saison_spieler,
-    )
+    return await get_team(saison_id=SAISON, team_id=TEAM_OID, **wired(get_team, database))
 
 
 @pytest.mark.db
@@ -112,10 +104,7 @@ class TestTheBaseTierReadExecuted:
     async def _read(self, url: str) -> dict[str, Any]:
         """The page's own answer, dumped as the wire carries it -- the only shape that can show nothing leaked."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return (await team_page(database)).model_dump(mode="json", by_alias=True)
-
-        return await on_a_database(url, body)
+        return (await team_page(shared_client(url)[DATABASE_NAME])).model_dump(mode="json", by_alias=True)
 
     async def _by_first_name(self, url: str) -> dict[str, dict[str, Any]]:
         return {row["first_name"]: row for row in (await self._read(url))["kader"]}
@@ -200,10 +189,7 @@ class TestThePublicationGate:
     """The consent gate over the club page's squad, holding one row per state the predicate decides between."""
 
     async def _read(self, url: str) -> dict[str, Any]:
-        async def body(database: AsyncDatabase) -> Any:
-            return (await team_page(database)).model_dump(mode="json", by_alias=True)
-
-        return await _on_the_mask_database(url, body)
+        return (await team_page(shared_client(url)[MASK_DATABASE_NAME])).model_dump(mode="json", by_alias=True)
 
     async def _rows(self, url: str) -> list[dict[str, Any]]:
         return (await self._read(url))["kader"]
@@ -278,10 +264,7 @@ class TestTheOrderIsNoOracleForAWithheldName:
     async def _served_names(self, url: str, corpus: str) -> list[str | None]:
         """Each row's served forename, in the club page's order: `None` is the withheld row, the corpus holding one."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return [row.first_name for row in (await team_page(database)).kader]
-
-        return await body(shared_client(url)[SORT_ORACLE_DATABASE_NAMES[corpus]])
+        return [row.first_name for row in (await team_page(shared_client(url)[SORT_ORACLE_DATABASE_NAMES[corpus]])).kader]
 
     async def test_the_withheld_row_holds_one_place_whatever_forename_it_stores(self, sort_oracle_url: str):
         places = {corpus: (await self._served_names(sort_oracle_url, corpus)).index(None) for corpus in WITHHELD_FORENAMES}
@@ -321,11 +304,3 @@ async def sort_oracle_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         held_corpus(mongo_replica_set_url, SORT_ORACLE_DATABASE_NAMES["last"], withholding(WITHHELD_FORENAMES["last"]), constraints=False),
     ):
         yield mongo_replica_set_url
-
-
-async def _on_the_mask_database(url: str, body: Body) -> Any:
-    return await body(shared_client(url)[MASK_DATABASE_NAME])
-
-
-async def on_a_database(url: str, body: Body) -> Any:
-    return await body(shared_client(url)[DATABASE_NAME])

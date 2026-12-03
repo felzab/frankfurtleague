@@ -6,7 +6,8 @@ are incidental: a case reaches for whichever member of the union the mechanism n
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -47,6 +48,7 @@ from app.core.transactions import transaction_session
 from app.shared.tokens import hash_token
 from tests.database import a_clean_database
 from tests.documents import ban_document, kontakte_document, kontaktperson_document, registrierung_document, saison_team_document
+from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -59,8 +61,6 @@ INVITATION = ObjectId("6890a1b2c3d4e5f607f30001")
 REFERENCE = FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=INVITATION, seat=None)
 NORA = "nora.neu@beispielschule.example.org"
 BAN = FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", barred_until_saison_id="2127")
-
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
 
 def a_registration() -> dict[str, Any]:
@@ -84,10 +84,11 @@ def seat(email: str, *, confirmed: bool = True) -> dict[str, Any]:
     return kontaktperson_document("Nora", confirmed_at="2126-04-01" if confirmed else None, email=email)
 
 
-async def on_a_database(url: str, body: Body, *, stores_a_refused_shape: str | None = None) -> Any:
-    async with a_clean_database(url, DATABASE_NAME, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
+@asynccontextmanager
+async def on_a_database(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.REGISTRIERUNGEN].insert_one(a_registration())
-        return await body(database, client)
+        yield database, client
 
 
 # The one record's link: its array, minted while the record still names the recipient.
@@ -126,13 +127,7 @@ async def stored_by_key(database: AsyncDatabase, key: str) -> Mapping[str, Any]:
 
 
 async def claimed(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime = MAIL_NOW) -> FLOutboxHandoutResponse:
-    return await post_handout(
-        outbox_collection=database[Collection.OUTBOX],
-        ban_list_collection=database[Collection.BAN_LIST],
-        db=database,
-        db_client=client,
-        germany_now=now,
-    )
+    return await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=now)
 
 
 async def reported(
@@ -152,7 +147,7 @@ async def reported(
             result=result,
             delivery_reason=delivery_reason,
         ),
-        outbox_collection=database[Collection.OUTBOX],
+        **wired(post_result, database),
         germany_now=now,
     )
 
@@ -163,18 +158,17 @@ async def stored(database: AsyncDatabase, row_id: ObjectId) -> Mapping[str, Any]
 
 class TestTheEnqueue:
     async def test_a_replay_of_the_same_write_owes_the_mail_once(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[ObjectId, ObjectId, int]:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             first = await owe(database, client, "ban/1")
             again = await owe(database, client, "ban/1")
 
-            return first, again, await database[Collection.OUTBOX].count_documents({})
-
-        first, again, rows = await on_a_database(mongo_replica_set_url, body)
+            rows = await database[Collection.OUTBOX].count_documents({})
 
         assert (again, rows) == (first, 1)
 
     async def test_a_batch_replayed_owes_only_the_mails_its_first_run_did_not(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> list[str]:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
+
             async def batch(*keys: str) -> None:
                 async def write(session: Any) -> None:
                     await enqueue_mails(
@@ -190,24 +184,20 @@ class TestTheEnqueue:
             await batch("ban/1", "ban/2")
             await batch("ban/2", "ban/3")
 
-            return sorted(row["key"] for row in await database[Collection.OUTBOX].find({}).to_list())
+            keys = sorted(row["key"] for row in await database[Collection.OUTBOX].find({}).to_list())
 
-        assert await on_a_database(mongo_replica_set_url, body) == ["ban/1", "ban/2", "ban/3"]
+        assert keys == ["ban/1", "ban/2", "ban/3"]
 
 
 class TestTheDrain:
     async def test_two_concurrent_drains_never_hold_one_row(self, mongo_replica_set_url: str):
         """Both claim at once; the rows both read conflict, and the retried claim finds them held."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             owed = {await owe(database, client, f"ban/{position}") for position in range(4)}
             async with asyncio.TaskGroup() as group:
                 drains = [group.create_task(claimed(database, client)) for _ in range(2)]
-            first, second = (drain.result() for drain in drains)
-
-            return owed, [mail.id for mail in first.mails], [mail.id for mail in second.mails]
-
-        owed, first, second = await on_a_database(mongo_replica_set_url, body)
+            first, second = ([mail.id for mail in drain.result().mails] for drain in drains)
 
         assert (set(first) & set(second), set(first) | set(second)) == (set(), owed)
 
@@ -218,7 +208,7 @@ class TestTheDrain:
         action log keeps no row of the bookkeeping.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             row_id = await owe(database, client, "ban/1", link=True)
             lost = await claimed(database, client)
             inside = await claimed(database, client, now=MAIL_NOW + LEASE_DURATION - timedelta(seconds=1))
@@ -228,9 +218,7 @@ class TestTheDrain:
             record = await database[Collection.REGISTRIERUNGEN].find_one({"_id": INVITATION})
             logged = await database[Collection.ACTION_LOG].count_documents({})
 
-            return lost, inside, after, late, settled, await stored(database, row_id), record, logged
-
-        lost, inside, after, late, settled, row, record, logged = await on_a_database(mongo_replica_set_url, body)
+            row = await stored(database, row_id)
 
         (first,), (second,) = lost.mails, after.mails
         assert (inside.mails, first.attempt, second.attempt) == ([], 1, 2)
@@ -254,7 +242,7 @@ class TestTheDrain:
         )
         reference = FLOutboxReference(collection=Collection.SAISON_TEAMS, id=saison_team, seat="trainer")
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             await database[Collection.SAISON_TEAMS].insert_one(
                 saison_team_document(
                     "2126",
@@ -285,9 +273,7 @@ class TestTheDrain:
             handed_on = await claimed(database, client)
 
             dropped = [*emptied.mails, *handed_on.mails]
-            return minted, first, record, dropped, [(await stored(database, row_id))["state"] for row_id in (empty, continued)]
-
-        minted, first, record, dropped, states = await on_a_database(mongo_replica_set_url, body)
+            states = [(await stored(database, row_id))["state"] for row_id in (empty, continued)]
 
         (mail,) = first.mails
         assert mail.id == minted and mail.token is not None
@@ -317,7 +303,7 @@ class TestTheDrain:
 
         team = FLOutboxTeam(saison_id="2126", team_id=ObjectId("6890a1b2c3d4e5f607f30003"))
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             await database[Collection.SAISON_TEAMS].insert_one(
                 saison_team_document("2126", ObjectId(), "Fremd", "FRX", kontakte=kontakte_document(trainer=seat(NORA)))
             )
@@ -328,30 +314,24 @@ class TestTheDrain:
             row_id = await owe(database, client, "club/1", data=BAN, team=team)
             answer = await claimed(database, client)
 
-            return [mail.id for mail in answer.mails], row_id, (await stored(database, row_id))["state"]
-
-        mails, row_id, state = await on_a_database(mongo_replica_set_url, body)
+            mails = [mail.id for mail in answer.mails]
+            state = (await stored(database, row_id))["state"]
 
         assert (mails, state) == (([row_id], "open") if handed else ([], "dropped"))
 
     async def test_a_mail_to_a_barred_address_stops_at_the_hand_out_and_the_bans_own_notice_goes(self, mongo_replica_set_url: str):
         """The second of the ban's two checkpoints, which a ban entered in any spelling holds against the row's folded address."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             await database[Collection.BAN_LIST].insert_one(ban_document(NORA.upper(), until="2999"))
             code = await owe(database, client, "sign-in-code/1", data=FLSignInCodeData(kind="sign_in_code"))
             linked = await owe(database, client, "link/1", data=FLSignInCodeData(kind="sign_in_code"), link=True)
             ban = await owe(database, client, "ban/1")
             answer = await claimed(database, client)
 
-            return (
-                [mail.id for mail in answer.mails],
-                ban,
-                [await stored(database, row) for row in (code, linked)],
-                await database[Collection.REGISTRIERUNGEN].find_one({"_id": INVITATION}),
-            )
-
-        handed, ban, rows, record = await on_a_database(mongo_replica_set_url, body)
+            handed = [mail.id for mail in answer.mails]
+            rows = [await stored(database, row) for row in (code, linked)]
+            record = await database[Collection.REGISTRIERUNGEN].find_one({"_id": INVITATION})
 
         assert handed == [ban]
         assert [(row["state"], "data" in row, "secret" in row) for row in rows] == [("barred", False, False)] * 2
@@ -362,24 +342,22 @@ class TestTheDrain:
     async def test_a_row_of_an_older_shape_is_given_up_inside_the_claim_and_the_mail_behind_it_goes(self, mongo_replica_set_url: str):
         """One row left by an earlier release would fail every claim until its deadline, and every mail behind it with it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             old = await owe(database, client, "ban/old")
             await database[Collection.OUTBOX].update_one({"_id": old}, {"$unset": {"data.ban_reason": ""}})
             behind = await owe(database, client, "ban/behind")
             answer = await claimed(database, client)
 
-            return [mail.id for mail in answer.mails], answer.abandoned, behind, (await stored(database, old))["state"]
-
-        handed, abandoned, behind, state = await on_a_database(
-            mongo_replica_set_url, body, stores_a_refused_shape="a mail row of an earlier release's shape, which the claim gives up"
-        )
+            handed = [mail.id for mail in answer.mails]
+            abandoned = answer.abandoned
+            state = (await stored(database, old))["state"]
 
         assert (handed, abandoned, state) == ([behind], 1, "abandoned")
 
     async def test_a_failed_send_waits_and_goes_again_its_refusal_on_the_row_until_a_send_goes(self, mongo_replica_set_url: str):
         """The row is a send's one record, so the provider's name for its refusal is the only answer to why it waited."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             row_id = await owe(database, client, "ban/1")
             first = await claimed(database, client)
             failed = await reported(database, first.lease, row_id, "retry", delivery_reason="rate_limit_exceeded")
@@ -388,11 +366,9 @@ class TestTheDrain:
             again = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER)
             await reported(database, again.lease, row_id, "sent", now=MAIL_NOW + REPETITION_AFTER)
 
-            return failed.outcome, waiting.mails, [mail.id for mail in again.mails], row_id, refused, await stored(database, row_id)
+            row = await stored(database, row_id)
 
-        outcome, waiting, again, row_id, refused, row = await on_a_database(mongo_replica_set_url, body)
-
-        assert (outcome, waiting, again) == ("repeated", [], [row_id])
+        assert (failed.outcome, waiting.mails, [mail.id for mail in again.mails]) == ("repeated", [], [row_id])
         assert (refused, row["state"], row["delivery_reason"]) == ("rate_limit_exceeded", "sent", None)
 
     async def test_a_mail_whose_link_supersedes_drops_the_older_one_still_waiting_to_go_again(self, mongo_replica_set_url: str):
@@ -400,7 +376,7 @@ class TestTheDrain:
 
         replacing = FLOutboxLink(paths=["confirmation.token_hashes"], addresses=["email"], replaced=True)
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             older = await owe(database, client, "link/1", link=True, spec=replacing)
             first = await claimed(database, client)
             await reported(database, first.lease, older, "retry")
@@ -410,9 +386,7 @@ class TestTheDrain:
             later = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER)
             record = await database[Collection.REGISTRIERUNGEN].find_one({"_id": INVITATION})
 
-            return second, later, record, (await stored(database, older))["state"]
-
-        second, later, record, older_state = await on_a_database(mongo_replica_set_url, body)
+            older_state = (await stored(database, older))["state"]
 
         (mail,) = second.mails
         assert mail.token is not None
@@ -424,15 +398,13 @@ class TestTheSignInCode:
     async def test_it_is_handed_out_ahead_of_a_full_page_of_older_league_mail(self, mongo_replica_set_url: str):
         """It has one attempt inside its lapse, so a queue of league mail ahead of it would spend the drain's deadline."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             for position in range(PAGE):
                 await owe(database, client, f"ban/{position}")
             code = await owe(database, client, "sign-in-code/1", data=FLSignInCodeData(kind="sign_in_code"))
             answer = await claimed(database, client)
 
-            return code, [mail.id for mail in answer.mails]
-
-        code, handed = await on_a_database(mongo_replica_set_url, body)
+            handed = [mail.id for mail in answer.mails]
 
         assert (handed[0], len(handed)) == (code, PAGE)
 
@@ -441,21 +413,19 @@ class TestTheSignInCode:
 
         valid_until = MAIL_NOW + timedelta(minutes=10)
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             await post_sign_in(
                 sign_in_data=FLOutboxSignInPayload(
                     to=NORA, data=FLSignInCodeData(kind="sign_in_code"), secret="chiffrat", valid_until=valid_until
                 ),
-                outbox_collection=database[Collection.OUTBOX],
+                **wired(post_sign_in, database),
                 germany_now=MAIL_NOW,
             )
             first = await claimed(database, client)
             (mail,) = first.mails
             failed = await reported(database, first.lease, mail.id, "retry")
 
-            return first, failed, await stored(database, mail.id)
-
-        first, failed, row = await on_a_database(mongo_replica_set_url, body)
+            row = await stored(database, mail.id)
 
         assert [mail.secret for mail in first.mails] == ["chiffrat"]
         assert failed.outcome == "abandoned"
@@ -467,19 +437,17 @@ class TestThePasskeyNotice:
     async def test_a_failed_send_hands_it_back(self, mongo_replica_set_url: str, kind: Literal["passkey_added", "passkey_erased"]):
         """Its holder never learns one was owed, so nothing would ask for it again: unlike a code, it is tried until its deadline."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             await post_sign_in(
                 sign_in_data=FLOutboxSignInPayload(to=NORA, data=FLPasskeyData(kind=kind, instant=MAIL_NOW), secret=None, valid_until=None),
-                outbox_collection=database[Collection.OUTBOX],
+                **wired(post_sign_in, database),
                 germany_now=MAIL_NOW,
             )
             first = await claimed(database, client)
             (mail,) = first.mails
             failed = await reported(database, first.lease, mail.id, "retry")
 
-            return failed, (await stored(database, mail.id))["state"]
-
-        failed, state = await on_a_database(mongo_replica_set_url, body)
+            state = (await stored(database, mail.id))["state"]
 
         assert (failed.outcome, state) == ("repeated", "open")
 
@@ -488,32 +456,25 @@ class TestTheExpiry:
     async def test_a_settled_row_is_deleted_a_retention_after_its_final_state_and_keeps_no_data(self, mongo_replica_set_url: str):
         settled_at = MAIL_NOW + timedelta(hours=1)
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Mapping[str, Any]:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             row_id = await owe(database, client, "ban/1")
             answer = await claimed(database, client, now=settled_at)
             await reported(database, answer.lease, row_id, "sent", now=settled_at)
 
-            return await stored(database, row_id)
-
-        row = await on_a_database(mongo_replica_set_url, body)
+            row = await stored(database, row_id)
 
         assert (row["erase_at"], "data" in row) == (settled_at + RETENTION, False)
 
 
 class TestTheDeliveryEvent:
     async def test_an_event_finds_its_row_before_the_report_and_a_state_never_moves_back(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             row_id = await owe(database, client, "ban/1", link=True)
             answer = await claimed(database, client)
 
             async def event(state: FLOutboxDeliveryState, row: ObjectId = row_id) -> bool:
                 payload = FLOutboxEventPayload(id=row, state=state)
-                return (
-                    await post_event(
-                        event_data=payload,
-                        outbox_collection=database[Collection.OUTBOX],
-                    )
-                ).applied
+                return (await post_event(event_data=payload, **wired(post_event, database))).applied
 
             # The provider's event can outrun the send's own report, which has then recorded nothing of the message.
             first = await event("undeliverable")
@@ -521,9 +482,7 @@ class TestTheDeliveryEvent:
             applied = [first, await event("delayed"), await event("delivered"), await event("delivered", ObjectId())]
             newest = await state_of(outbox_collection=database[Collection.OUTBOX], reference=REFERENCE)
 
-            return applied, newest, await stored(database, row_id)
-
-        applied, newest, row = await on_a_database(mongo_replica_set_url, body)
+            row = await stored(database, row_id)
 
         assert applied == [True, False, False, False]
         assert newest is not None and newest.undeliverable

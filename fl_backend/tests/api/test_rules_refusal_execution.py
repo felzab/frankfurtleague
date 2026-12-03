@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -86,15 +87,8 @@ def drawn_spiele() -> list[dict[str, Any]]:
     return [spiel_document(_id=ObjectId(SPIEL_ID.format(nr)), spiel_nr=nr, date=FIRST_SPIEL_DAY) for nr in range(1, DRAWN_SPIELE + 1)]
 
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
-
-async def on_a_database(
-    url: str,
-    body: Body,
-    *,
-    spiele: list[dict[str, Any]] | None = None,
-) -> Any:
+@asynccontextmanager
+async def on_a_database(url: str, *, spiele: list[dict[str, Any]] | None = None) -> AsyncGenerator[AsyncDatabase]:
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document())
         await database[Collection.SAISON_SPIELER].insert_many(kader_rows())
@@ -102,7 +96,7 @@ async def on_a_database(
         if spiele:
             await database[Collection.SPIELE].insert_many(spiele)
 
-        return await body(database)
+        yield database
 
 
 async def date_the_matchday(database: AsyncDatabase, day: str) -> None:
@@ -131,15 +125,11 @@ class TestTheKaderCapIsJudgedAgainstTheSeasonsOwnLiveRows:
     async def test_a_cap_below_the_live_kader_is_refused(self, mongo_replica_set_url: str):
         """An aggregation answering nothing takes a cap under a live squad, leaving the team over a bound no entry was measured by."""
 
-        async def body(database: AsyncDatabase) -> APIError:
+        async with on_a_database(mongo_replica_set_url) as database:
             with pytest.raises(APIError) as refusal:
                 await patch_the_rules(database, max_kader_size=REFUSED_KADER)
 
-            return refusal.value
-
-        refusal = await on_a_database(mongo_replica_set_url, body)
-
-        assert refusal.error_code == Code.RULES_KADER_BELOW_USE
+        assert refusal.value.error_code == Code.RULES_KADER_BELOW_USE
 
 
 class TestTheDrawItselfIsWhatFreezesTheShape:
@@ -148,15 +138,11 @@ class TestTheDrawItselfIsWhatFreezesTheShape:
     async def test_widening_a_group_after_the_draw_is_refused(self, mongo_replica_set_url: str):
         """A widening crosses no other bound: `rules_capacity_below_use` reads the narrowing direction."""
 
-        async def body(database: AsyncDatabase) -> APIError:
+        async with on_a_database(mongo_replica_set_url, spiele=drawn_spiele()) as database:
             with pytest.raises(APIError) as refusal:
                 await patch_the_rules(database, teams_per_gruppe=WIDER_PER_GROUP)
 
-            return refusal.value
-
-        refusal = await on_a_database(mongo_replica_set_url, body, spiele=drawn_spiele())
-
-        assert refusal.error_code == Code.RULES_SHAPE_AFTER_SPIELPLAN
+        assert refusal.value.error_code == Code.RULES_SHAPE_AFTER_SPIELPLAN
 
 
 class TestTheStartIsWhatFreezesTheScoring:
@@ -165,13 +151,9 @@ class TestTheStartIsWhatFreezesTheScoring:
     async def test_a_save_moving_the_start_cannot_lift_its_own_freeze(self, mongo_replica_set_url: str):
         """The freeze reads the stored start: a payload carrying a later start and new points in one is still refused."""
 
-        async def body(database: AsyncDatabase) -> tuple[str, Mapping[str, Any]]:
-            return (
-                await refused_code(patch_the_rules(database, today=FIRST_SPIEL_DAY, start_date=A_WEEK_LATER, win_points=2)),
-                await stored_season(database),
-            )
-
-        code, stored = await on_a_database(mongo_replica_set_url, body, spiele=drawn_spiele())
+        async with on_a_database(mongo_replica_set_url, spiele=drawn_spiele()) as database:
+            code = await refused_code(patch_the_rules(database, today=FIRST_SPIEL_DAY, start_date=A_WEEK_LATER, win_points=2))
+            stored = await stored_season(database)
 
         assert code == Code.RULES_SAISON_STARTED
         assert (stored["start_date"], stored["rules"]["win_points"]) == (SAISON_START, 3), "a refused save wrote something"
@@ -188,7 +170,7 @@ class TestTheStartMovesNoLaterPastAStoredExit:
         exit_record = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": SAISON_START}
         an_earlier_start = "2026-03-08"
 
-        async def body(database: AsyncDatabase) -> tuple[APIError, str, str]:
+        async with on_a_database(mongo_replica_set_url) as database:
             await database[Collection.SAISON_TEAMS].insert_one(
                 documents.saison_team_document(SAISON_ID, TEAM_OID, "Adler", "ADX", austritt=exit_record)
             )
@@ -197,16 +179,14 @@ class TestTheStartMovesNoLaterPastAStoredExit:
             refused_left = (await stored_season(database))["start_date"]
             await patch_the_rules(database, today=SAISON_START, start_date=an_earlier_start)
 
-            return refusal.value, refused_left, (await stored_season(database))["start_date"]
-
-        refusal, refused_left, saved = await on_a_database(mongo_replica_set_url, body)
+            saved = (await stored_season(database))["start_date"]
 
         # The dated matchday falls before the later start too, judged apart: the exit's fault is first on the box.
-        assert [(fault.code, fault.path) for fault in refusal.faults] == [
+        assert [(fault.code, fault.path) for fault in refusal.value.faults] == [
             (Code.SAISON_START_AUSTRITT_STORED, ("start_date",)),
             (Code.SAISON_SPAN_BELOW_SPIELTAGE, ("start_date",)),
         ]
-        assert refusal.faults[0].bounds == {"latest": SAISON_START}
+        assert refusal.value.faults[0].bounds == {"latest": SAISON_START}
         assert refused_left == SAISON_START, "a refused save moved the start"
         assert saved == an_earlier_start
 
@@ -229,11 +209,10 @@ class TestTheStartIsFixedOnceASpielHasTakenPlace:
 
         played = [*drawn_spiele()[1:], spiel_document(spiel_nr=1, date=FIRST_SPIEL_DAY, **taken_place)]
 
-        async def body(database: AsyncDatabase) -> tuple[str, Mapping[str, Any]]:
+        async with on_a_database(mongo_replica_set_url, spiele=played) as database:
             await date_the_matchday(database, A_WEEK_LATER)
-            return await refused_code(patch_the_rules(database, today=THE_DAY_BEFORE, start_date=A_WEEK_LATER)), await stored_season(database)
-
-        code, stored = await on_a_database(mongo_replica_set_url, body, spiele=played)
+            code = await refused_code(patch_the_rules(database, today=THE_DAY_BEFORE, start_date=A_WEEK_LATER))
+            stored = await stored_season(database)
 
         assert code == Code.SAISON_START_TAKEN_PLACE
         assert stored["start_date"] == SAISON_START, "a refused save moved the start"
@@ -243,7 +222,7 @@ class TestTheRegistrationWindowEndsBeforeTheStart:
     async def test_a_window_ending_on_the_start_is_refused_on_its_end(self, mongo_replica_set_url: str):
         """The save asks the window's judge: without it a window reaching the start is stored, and a late pupil enters as an ordinary one."""
 
-        async def body(database: AsyncDatabase) -> tuple[APIError, Mapping[str, Any]]:
+        async with on_a_database(mongo_replica_set_url) as database:
             with pytest.raises(APIError) as refusal:
                 await call_season_save(
                     database,
@@ -255,11 +234,9 @@ class TestTheRegistrationWindowEndsBeforeTheStart:
                     registrierung={"open": True, "end": SAISON_START},
                 )
 
-            return refusal.value, await stored_season(database)
+            stored = await stored_season(database)
 
-        refusal, stored = await on_a_database(mongo_replica_set_url, body)
-
-        assert [(fault.code, fault.path, fault.bounds) for fault in refusal.faults] == [
+        assert [(fault.code, fault.path, fault.bounds) for fault in refusal.value.faults] == [
             (Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START, ("registrierung", "end"), {"latest": THE_DAY_BEFORE})
         ]
         assert stored.get("registrierung") is None, "a refused save stored the window"

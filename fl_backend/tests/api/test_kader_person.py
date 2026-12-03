@@ -6,7 +6,8 @@ seat re-derivation all run as a representative's request meets them. The captain
 calls the handler directly, a rival committing inside its transaction.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -34,9 +35,11 @@ from tests.documents import (
     saison_team_document,
     spieler_document,
 )
+from tests.handles import wired
 from tests.isolation import COMMITTED, InterleavedCollection, outcome_of
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders
+from tests.stored import the_row
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -151,14 +154,12 @@ async def _seed(database: AsyncDatabase) -> None:
     )
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-async def on_a_league(url: str, body: Body) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await _seed(database)
 
-        return await body(database, client)
+        yield database, client
 
 
 def as_person(email: str) -> StampedHeaders:
@@ -195,20 +196,19 @@ def answered(response: Response) -> tuple[int, str | None]:
 async def refused_and_untouched(
     url: str, method: str, path: str, email: str, body: Mapping[str, Any] | None = None
 ) -> tuple[tuple[int, str | None], bool]:
-    async def run(database: AsyncDatabase, _: AsyncMongoClient) -> tuple[tuple[int, str | None], bool]:
+    async with on_a_league(url) as (database, _):
         before = await stored(database)
         response = await send(url, method, path, email, body)
 
         return answered(response), before == await stored(database)
-
-    return await on_a_league(url, run)
 
 
 class TestTheKaderRead:
     """What a seat holder is served: whole surnames, the shirt marker, the season's Stufen, and nobody's address."""
 
     async def test_a_seat_holder_reads_every_row_whole_with_its_shirt_marked_and_no_address(self, mongo_replica_set_url: str):
-        response = await on_a_league(mongo_replica_set_url, lambda database, client: send(mongo_replica_set_url, "GET", kader_url(), ANSPRECH))
+        async with on_a_league(mongo_replica_set_url):
+            response = await send(mongo_replica_set_url, "GET", kader_url(), ANSPRECH)
 
         assert response.status_code == 200, response.text
         body = response.json()
@@ -320,7 +320,7 @@ class TestATrainerOnlySeat:
     """Every operation open to the Trainer's seat exactly as to the Ansprechperson's: the case that goes red if a check narrows by seat."""
 
     async def test_it_reads_edits_all_four_fields_and_retires(self, mongo_replica_set_url: str):
-        async def run(database: AsyncDatabase, _: AsyncMongoClient) -> tuple[list[int], Any, Any]:
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             read = await send(mongo_replica_set_url, "GET", kader_url(), TRAINER_ALONE)
             edit = await send(
                 mongo_replica_set_url,
@@ -330,40 +330,26 @@ class TestATrainerOnlySeat:
                 {"nummer": "9", "position": "Tor", "stufe": "Q1", "rolle": "co_kapitaen", "version": 0},
             )
             out = await send(mongo_replica_set_url, "DELETE", row_url(ZERO_SEVEN), TRAINER_ALONE)
-            rows = database[Collection.SAISON_SPIELER]
+            edited = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": SHARES_THE_SEVEN})
+            retired = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": ZERO_SEVEN})
 
-            return (
-                [response.status_code for response in (read, edit, out)],
-                await rows.find_one({"spieler_id": SHARES_THE_SEVEN}),
-                await rows.find_one({"spieler_id": ZERO_SEVEN}),
-            )
-
-        statuses, edited, out = await on_a_league(mongo_replica_set_url, run)
-
-        assert statuses == [200, 204, 204]
+        assert [response.status_code for response in (read, edit, out)] == [200, 204, 204]
         assert {key: edited[key] for key in ("nummer", "position", "stufe", "rolle")} == {
             "nummer": "9",
             "position": "Tor",
             "stufe": "Q1",
             "rolle": "co_kapitaen",
         }
-        assert out["inactive_since"] == TODAY
+        assert retired["inactive_since"] == TODAY
 
 
 class TestAnEdit:
     async def test_the_four_fields_are_written_and_the_rest_of_the_row_stays(self, mongo_replica_set_url: str):
-        async def run(database: AsyncDatabase, _: AsyncMongoClient) -> tuple[Response, Any, Any, Any]:
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await send(mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), ANSPRECH, {**PAYLOAD, "nummer": "07"})
             seasons = await database[Collection.ACTION_LOG].distinct("saison_id", {"action": "spieler.changed"})
-
-            return (
-                response,
-                await database[Collection.SAISON_SPIELER].find_one({"spieler_id": SHARES_THE_SEVEN}),
-                await acts_of(database),
-                seasons,
-            )
-
-        response, row, acts, seasons = await on_a_league(mongo_replica_set_url, run)
+            row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": SHARES_THE_SEVEN})
+            acts = await acts_of(database)
 
         assert response.status_code == 204, response.text
         assert acts == [("spieler.changed", "kontakt", "Adler", SHARES_THE_SEVEN)]
@@ -375,16 +361,13 @@ class TestAnEdit:
     async def test_a_save_on_the_version_another_save_moved_is_refused_and_the_first_stands(self, mongo_replica_set_url: str):
         """Two seat holders open the row on one version and both save: unchecked, the second overwrites the first unseen."""
 
-        async def run(database: AsyncDatabase, _: AsyncMongoClient) -> tuple[int, tuple[int, str | None], Any]:
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             first = await send(mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), ANSPRECH, {**PAYLOAD, "nummer": "9"})
             second = await send(mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), TRAINER_ALONE, {**PAYLOAD, "nummer": "10"})
+            row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": SHARES_THE_SEVEN})
 
-            return first.status_code, answered(second), await database[Collection.SAISON_SPIELER].find_one({"spieler_id": SHARES_THE_SEVEN})
-
-        first, second, row = await on_a_league(mongo_replica_set_url, run)
-
-        assert first == 204
-        assert second == (409, Code.VERSION_STALE)
+        assert first.status_code == 204
+        assert answered(second) == (409, Code.VERSION_STALE)
         assert (row["nummer"], row["version"]) == ("9", 1)
 
 
@@ -429,13 +412,13 @@ class TestTheCaptaincy:
                 spieler_id=spieler_id,
                 row_data=FLPatchKaderRowPayload(nummer=None, position=None, stufe=None, rolle="co_kapitaen", version=0),
                 identifier=ANSPRECH,
-                saison_spieler_collection=kader_rows,
-                saisons_collection=database[Collection.SAISONS],
+                **wired(patch_kader_row, database, saison_spieler_collection=kader_rows),
                 records=record_collections(database),
                 db=client,
             )
 
-        async def run(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[str, int, int]:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+
             async def the_rival_takes_the_armband() -> None:
                 await give_the_armband(database, client, ZERO_SEVEN, database[Collection.SAISON_SPIELER])
 
@@ -445,11 +428,7 @@ class TestTheCaptaincy:
                 {"saison_id": ACTIVE_SAISON, "team_id": TEAM_A, "rolle": "co_kapitaen", "inactive_since": None}
             )
 
-            return outcome, holders, kader_rows.passes
-
-        outcome, holders, passes = await on_a_league(mongo_replica_set_url, run)
-
-        assert passes >= 1, "the rival never ran, so the edit was raced by nobody"
+        assert kader_rows.passes >= 1, "the rival never ran, so the edit was raced by nobody"
         assert (outcome, holders) == (Code.KADER_ROLLE_TAKEN, 1), (
             f"the edit answered {outcome!r} ({COMMITTED!r} is no refusal), leaving {holders} holders"
         )
@@ -457,13 +436,10 @@ class TestTheCaptaincy:
 
 class TestRetire:
     async def test_it_stamps_the_row(self, mongo_replica_set_url: str):
-        async def run(database: AsyncDatabase, _: AsyncMongoClient) -> tuple[Response, Any, Any]:
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await send(mongo_replica_set_url, "DELETE", row_url(SHARES_THE_SEVEN), ANSPRECH)
-            row = await database[Collection.SAISON_SPIELER].find_one({"spieler_id": SHARES_THE_SEVEN})
-
-            return response, row, await acts_of(database)
-
-        response, row, acts = await on_a_league(mongo_replica_set_url, run)
+            row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": SHARES_THE_SEVEN})
+            acts = await acts_of(database)
 
         assert response.status_code == 204, response.text
         assert acts == [("spieler.deregistered", "kontakt", "Adler", SHARES_THE_SEVEN)]

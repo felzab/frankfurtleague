@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -17,6 +18,7 @@ from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -88,10 +90,10 @@ def registrierung_document(**overrides: Any) -> dict[str, Any]:
     }
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-async def on_a_league(url: str, body: Body, *, registrierungen: list[dict[str, Any]] | None = None) -> Any:
+@asynccontextmanager
+async def on_a_league(
+    url: str, *, registrierungen: list[dict[str, Any]] | None = None
+) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """A clean database carrying the shipped indexes."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
@@ -110,17 +112,11 @@ async def on_a_league(url: str, body: Body, *, registrierungen: list[dict[str, A
         )
         await database[Collection.REGISTRIERUNGEN].insert_many(registrierungen if registrierungen is not None else [registrierung_document()])
 
-        return await body(database, client)
+        yield database, client
 
 
 async def read_view(database: AsyncDatabase, token: str) -> Any:
-    return await get_confirmation_view(
-        view_data=FLTokenPayload(token=token),
-        registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        teams_collection=database[Collection.TEAMS],
-        today=TODAY,
-    )
+    return await get_confirmation_view(view_data=FLTokenPayload(token=token), **wired(get_confirmation_view, database), today=TODAY)
 
 
 async def answer(database: AsyncDatabase, client: AsyncMongoClient, token: str, *, today: str = TODAY, **overrides: Any) -> Any:
@@ -136,8 +132,7 @@ async def answer(database: AsyncDatabase, client: AsyncMongoClient, token: str, 
 
     return await post_confirmation(
         answer_data=FLRegistrierungConfirmationPayload.model_validate(body),
-        registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
+        **wired(post_confirmation, database),
         db=client,
         today=today,
         germany_now=NOW,
@@ -152,7 +147,8 @@ class TestWhatALinkOpens:
     async def test_the_link_carries_no_other_teams_name_and_nothing_else_of_the_registration(self, mongo_replica_set_url: str):
         """A leaked link learns what the mail it arrived in already said, and never a name, the address, the number or the Stufe."""
 
-        rendered = (await on_a_league(mongo_replica_set_url, lambda database, _: read_view(database, RAW))).model_dump_json()
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            rendered = (await read_view(database, RAW)).model_dump_json()
 
         registration = registrierung_document()
         assert OTHER_TEAM_NAME not in rendered and OTHER_SCHOOL not in rendered
@@ -165,12 +161,10 @@ class TestWhatAConfirmationWrites:
     """One `$set`: the pairing lands whole, and the hash stays where it is."""
 
     async def test_the_date_and_the_whole_record_land_together(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await answer(database, client, RAW)
 
-            return await stored(database)
-
-        document = await on_a_league(mongo_replica_set_url, body)
+            document = await stored(database)
 
         assert document["birth_date"] == AT_THE_FLOOR
         assert document["einwilligung"] == {
@@ -190,16 +184,12 @@ class TestTheLinkIsSpentByTheStamp:
     async def test_a_second_press_is_refused_and_the_first_answer_stands(self, mongo_replica_set_url: str):
         """The first answer carries `media`, so a refused press that overwrote either half of the pair turns this red."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await answer(database, client, RAW, birth_date=AT_THE_MEDIA_AGE, media=True)
 
-            return (
-                await refused_code(answer(database, client, RAW, scope="internal", media=False)),
-                await stored(database),
-                await read_view(database, RAW),
-            )
-
-        code, document, view = await on_a_league(mongo_replica_set_url, body)
+            code = await refused_code(answer(database, client, RAW, scope="internal", media=False))
+            document = await stored(database)
+            view = await read_view(database, RAW)
 
         assert code == Code.CONFIRMATION_EXISTS
         assert (document["einwilligung"]["scope"], document["einwilligung"]["media"]) == ("kader_public", True)
@@ -208,14 +198,10 @@ class TestTheLinkIsSpentByTheStamp:
     async def test_an_age_refusal_spends_nothing(self, mongo_replica_set_url: str):
         """A mistyped year is the commonest error on a date field, and a link voided by one has no remedy but registering again."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            return (
-                await refused_code(answer(database, client, RAW, birth_date=A_DAY_SHORT)),
-                await read_view(database, RAW),
-                await stored(database),
-            )
-
-        code, view, document = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            code = await refused_code(answer(database, client, RAW, birth_date=A_DAY_SHORT))
+            view = await read_view(database, RAW)
+            document = await stored(database)
 
         assert code == Code.CONFIRMATION_AGE
         assert (view.state, view.deadline) == ("valid", TOMORROW)
@@ -224,23 +210,22 @@ class TestTheLinkIsSpentByTheStamp:
     async def test_a_confirmed_pupil_pressing_again_after_the_deadline_is_told_the_answer_stands(self, mongo_replica_set_url: str):
         """Judged as the reopened link shows it: an expired link would tell them to doubt an answer that counted."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> str:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await answer(database, client, RAW)
 
             # The day after the seeded deadline.
-            return await refused_code(answer(database, client, RAW, today="2026-04-03"))
+            code = await refused_code(answer(database, client, RAW, today="2026-04-03"))
 
-        assert await on_a_league(mongo_replica_set_url, body) == Code.CONFIRMATION_EXISTS
+        assert code == Code.CONFIRMATION_EXISTS
 
     async def test_an_unanswered_link_past_its_deadline_is_refused(self, mongo_replica_set_url: str):
         expired = registrierung_document(
             confirmation={**compose_confirmation(today="2026-03-20", deadline=YESTERDAY, mailed=True), "token_hashes": [TOKEN_HASH]}
         )
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            return await refused_code(answer(database, client, RAW)), await stored(database)
-
-        code, document = await on_a_league(mongo_replica_set_url, body, registrierungen=[expired])
+        async with on_a_league(mongo_replica_set_url, registrierungen=[expired]) as (database, client):
+            code = await refused_code(answer(database, client, RAW))
+            document = await stored(database)
 
         assert code == Code.LINK_EXPIRED
         assert document["einwilligung"] is None
@@ -251,10 +236,10 @@ class TestTheLinkIsSpentByTheStamp:
         decision = {"made_at": YESTERDAY, "reason": "other_person"}
         declined = registrierung_document(status="declined", decision=decision)
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> str:
-            return await refused_code(answer(database, client, RAW))
+        async with on_a_league(mongo_replica_set_url, registrierungen=[declined]) as (database, client):
+            code = await refused_code(answer(database, client, RAW))
 
-        assert await on_a_league(mongo_replica_set_url, body, registrierungen=[declined]) == Code.LINK_EXPIRED
+        assert code == Code.LINK_EXPIRED
 
     @pytest.mark.parametrize("route", ["austritt", "replacement"])
     async def test_a_departed_teams_link_reads_over_and_takes_no_answer(self, mongo_replica_set_url: str, route: str):
@@ -263,7 +248,7 @@ class TestTheLinkIsSpentByTheStamp:
         Either way out: a replacement hands the club's row to another club, so it leaves no record to read, only no row.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             junction_row = {"saison_id": SAISON_ID, "team_id": TEAM_OID}
             if route == "austritt":
                 austritt = {"type": "rueckzug", "reason": "Schulwechsel", "date": YESTERDAY}
@@ -271,11 +256,10 @@ class TestTheLinkIsSpentByTheStamp:
             else:
                 await database[Collection.SAISON_TEAMS].delete_one(junction_row)
             view = await read_view(database, RAW)
-            return view.state, await refused_code(answer(database, client, RAW)), await stored(database)
+            code = await refused_code(answer(database, client, RAW))
+            document = await stored(database)
 
-        state, code, document = await on_a_league(mongo_replica_set_url, body)
-
-        assert (state, code) == ("expired", Code.LINK_EXPIRED)
+        assert (view.state, code) == ("expired", Code.LINK_EXPIRED)
         assert document["einwilligung"] is None
 
 
@@ -288,13 +272,9 @@ class TestTheMediaAge:
     """`media_age` at the endpoint: the refusal is wired in, and judged before the write."""
 
     async def test_a_yes_a_day_short_of_the_media_age_is_refused_and_spends_nothing(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            return (
-                await refused_code(answer(database, client, RAW, birth_date=A_DAY_SHORT_OF_THE_MEDIA_AGE, media=True)),
-                await stored(database),
-            )
-
-        code, document = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            code = await refused_code(answer(database, client, RAW, birth_date=A_DAY_SHORT_OF_THE_MEDIA_AGE, media=True))
+            document = await stored(database)
 
         assert code == Code.MEDIA_AGE
         assert document == registrierung_document()

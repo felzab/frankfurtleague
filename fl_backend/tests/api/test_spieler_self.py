@@ -1,11 +1,12 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
-from httpx2 import AsyncClient
+from httpx2 import AsyncClient, Response
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.spieler.admin_router import get_spieler_saison
@@ -28,7 +29,9 @@ from tests.documents import (
     spieltag_document,
     team_document,
 )
+from tests.handles import wired
 from tests.session_headers import StampedHeaders
+from tests.stored import the_row
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_spieler_self_test")
@@ -163,37 +166,28 @@ async def _seed(database: AsyncDatabase) -> None:
     )
 
 
-async def served[T](url: str, steps: Callable[[AsyncClient, AsyncDatabase], Awaitable[T]]) -> T:
-    """`steps` against a freshly seeded database, served on the clock `NOW` reads."""
+@asynccontextmanager
+async def served(url: str) -> AsyncGenerator[tuple[AsyncClient, AsyncDatabase]]:
+    """A freshly seeded database, served on the clock `NOW` reads."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_client, database):
         await _seed(database)
         async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-            return await steps(http, database)
+            yield http, database
 
 
 async def _records(database: AsyncDatabase) -> dict[Any, Any]:
     return {row["_id"]: row async for row in database[Collection.SPIELER].find({}, {"einwilligung": 1})}
 
 
-def _read(email: str, *, path: str) -> Callable[[AsyncClient, AsyncDatabase], Awaitable[Any]]:
-    async def steps(http: AsyncClient, _database: AsyncDatabase) -> Any:
-        return await http.get(path, headers=_person(email))
-
-    return steps
-
-
-def _press(email: str, payload: dict[str, Any], *, before: Callable[[AsyncDatabase], Awaitable[None]] | None = None):
+async def _press(
+    http: AsyncClient, database: AsyncDatabase, email: str, payload: dict[str, Any]
+) -> tuple[Response, dict[Any, Any], dict[Any, Any], list[Any]]:
     """One PATCH, with the records as they stood before it and after it, and every fixture as it stands after it."""
 
-    async def steps(http: AsyncClient, database: AsyncDatabase) -> tuple[Any, dict[Any, Any], dict[Any, Any], list[Any]]:
-        if before is not None:
-            await before(database)
-        stored = await _records(database)
-        response = await http.patch(PATCH_PATH, json=payload, headers=_person(email))
-        return response, stored, await _records(database), await database[Collection.SPIELE].find({}).to_list()
-
-    return steps
+    stored = await _records(database)
+    response = await http.patch(PATCH_PATH, json=payload, headers=_person(email))
+    return response, stored, await _records(database), await database[Collection.SPIELE].find({}).to_list()
 
 
 SAISONS_PATH = "/api/spieler/self/saisons"
@@ -245,19 +239,12 @@ async def _seed_the_season(database: AsyncDatabase) -> None:
     )
 
 
-def _read_after_seeding(email: str, *, path: str) -> Callable[[AsyncClient, AsyncDatabase], Awaitable[Any]]:
-    async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
-        await _seed_the_season(database)
-        return await http.get(path, headers=_person(email))
-
-    return steps
-
-
 @pytest.mark.db
 class TestTheOwnSeasons:
     @pytest.mark.parametrize("path", [SAISONS_PATH, _saison_path(ACTIVE_SAISON)], ids=["saisons", "saison"])
     async def test_an_address_holding_no_record_is_refused(self, mongo_replica_set_url: str, path: str):
-        response = await served(mongo_replica_set_url, _read(NOBODY, path=path))
+        async with served(mongo_replica_set_url) as (http, _):
+            response = await http.get(path, headers=_person(NOBODY))
 
         assert (response.status_code, response.json()["error_code"]) == (403, Code.ROLE_NOT_HELD)
 
@@ -265,7 +252,9 @@ class TestTheOwnSeasons:
 @pytest.mark.db
 class TestTheOwnSeason:
     async def test_the_row_and_the_teams_fixtures_each_with_where_its_line_up_puts_the_pupil(self, mongo_replica_set_url: str):
-        response = await served(mongo_replica_set_url, _read_after_seeding(IDENTIFIER, path=_saison_path(ACTIVE_SAISON)))
+        async with served(mongo_replica_set_url) as (http, database):
+            await _seed_the_season(database)
+            response = await http.get(_saison_path(ACTIVE_SAISON), headers=_person(IDENTIFIER))
 
         assert response.status_code == 200, response.text
         body = response.json()
@@ -285,7 +274,8 @@ class TestTheTwoChoices:
     async def test_moving_the_scope_moves_this_record_alone_and_leaves_the_media_answer(self, mongo_replica_set_url: str):
         """With the next case, the pair that goes red the day the handler writes the payload wholesale."""
 
-        response, before, after, spiele = await served(mongo_replica_set_url, _press(IDENTIFIER, _payload(scope="internal")))
+        async with served(mongo_replica_set_url) as (http, database):
+            response, before, after, spiele = await _press(http, database, IDENTIFIER, _payload(scope="internal"))
 
         assert response.status_code == 204, response.text
         assert _block(after[PUPIL_OID]["einwilligung"]) == {**_block(before[PUPIL_OID]["einwilligung"]), "scope": "internal"}
@@ -298,7 +288,8 @@ class TestTheTwoChoices:
     async def test_moving_the_media_answer_leaves_the_scope_and_the_confirmation(self, mongo_replica_set_url: str):
         """The confirmation day is what the panel and the publication mask read."""
 
-        response, before, after, _ = await served(mongo_replica_set_url, _press(IDENTIFIER, _payload(media=True)))
+        async with served(mongo_replica_set_url) as (http, database):
+            response, before, after, _ = await _press(http, database, IDENTIFIER, _payload(media=True))
 
         assert response.status_code == 204, response.text
         assert _block(after[PUPIL_OID]["einwilligung"]) == {**_block(before[PUPIL_OID]["einwilligung"]), "media": True}
@@ -309,15 +300,8 @@ class TestAnEditorReadBeforeThePress:
     async def test_the_editors_save_lands_and_the_press_stands(self, mongo_replica_set_url: str):
         """The press moves no field the Spieler editor saves, so a count it raised would refuse that editor's next save for nothing."""
 
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
-            read = await get_spieler_saison(
-                spieler_id=PUPIL_OID,
-                saison_id=ACTIVE_SAISON,
-                spieler_collection=database[Collection.SPIELER],
-                saison_spieler_collection=database[Collection.SAISON_SPIELER],
-                saison_teams_collection=database[Collection.SAISON_TEAMS],
-                saisons_collection=database[Collection.SAISONS],
-            )
+        async with served(mongo_replica_set_url) as (http, database):
+            read = await get_spieler_saison(spieler_id=PUPIL_OID, saison_id=ACTIVE_SAISON, **wired(get_spieler_saison, database))
             pressed = await http.patch(PATCH_PATH, json=_payload(scope="internal"), headers=_person(IDENTIFIER))
             # The editor's save as its page sends it, by an administrator the suite's grants hold, on the read's version.
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
@@ -335,9 +319,7 @@ class TestAnEditorReadBeforeThePress:
                 ).model_dump(mode="json"),
                 headers=StampedHeaders(EDITOR, ADMIN_KEY),
             )
-            return pressed, saved, await database[Collection.SPIELER].find_one({"_id": PUPIL_OID})
-
-        pressed, saved, stored = await served(mongo_replica_set_url, steps)
+            stored = await the_row(database, Collection.SPIELER, PUPIL_OID)
 
         assert (pressed.status_code, saved.status_code) == (204, 200), (pressed.text, saved.text)
         assert (stored["first_name"], stored["einwilligung"]["scope"]) == ("Ortrun", "internal")
@@ -346,7 +328,8 @@ class TestAnEditorReadBeforeThePress:
 @pytest.mark.db
 class TestTheMediaAge:
     async def test_a_media_consent_below_the_floor_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
-        response, before, after, _ = await served(mongo_replica_set_url, _press(YOUNG, _payload(media=True)))
+        async with served(mongo_replica_set_url) as (http, database):
+            response, before, after, _ = await _press(http, database, YOUNG, _payload(media=True))
 
         assert (response.status_code, response.json()["error_code"]) == (422, Code.MEDIA_AGE)
         assert after == before
@@ -354,13 +337,10 @@ class TestTheMediaAge:
     async def test_a_stored_media_consent_resent_unchanged_lets_the_scope_move(self, mongo_replica_set_url: str):
         """A record stamped while the switch was offered from sixteen: judging the unchanged answer would lock the other switch."""
 
-        async def granted_under_an_earlier_label(database: AsyncDatabase) -> None:
+        async with served(mongo_replica_set_url) as (http, database):
+            # Granted under the earlier label.
             await database[Collection.SPIELER].update_one({"_id": YOUNG_OID}, {"$set": {"einwilligung.media": True}})
-
-        response, _, after, _ = await served(
-            mongo_replica_set_url,
-            _press(YOUNG, _payload(scope="internal", media=True, state=MEDIA_GRANTED_STATE), before=granted_under_an_earlier_label),
-        )
+            response, _, after, _ = await _press(http, database, YOUNG, _payload(scope="internal", media=True, state=MEDIA_GRANTED_STATE))
 
         assert response.status_code == 204, response.text
         assert (after[YOUNG_OID]["einwilligung"]["scope"], after[YOUNG_OID]["einwilligung"]["media"]) == ("internal", True)
@@ -377,9 +357,9 @@ class TestTheEvidence:
     async def test_a_withdrawal_keeps_the_grant_it_ended_and_leaves_the_other_choices_evidence(self, mongo_replica_set_url: str):
         """The case that goes red the day a write sets the block, or its evidence, whole."""
 
-        response, _, after, _ = await served(
-            mongo_replica_set_url, _press(IDENTIFIER, _payload(scope="internal", state=EARLIER_STATE), before=self._earlier_evidence)
-        )
+        async with served(mongo_replica_set_url) as (http, database):
+            await self._earlier_evidence(database)
+            response, _, after, _ = await _press(http, database, IDENTIFIER, _payload(scope="internal", state=EARLIER_STATE))
 
         assert response.status_code == 204, response.text
         assert after[PUPIL_OID]["einwilligung"][EVIDENCE] == {
@@ -390,15 +370,13 @@ class TestTheEvidence:
     async def test_a_grant_after_a_withdrawal_is_its_own_evidence(self, mongo_replica_set_url: str):
         """Seeded with evidence, so the withdrawal names the grant it ended and the re-grant is seen to drop it."""
 
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
+        async with served(mongo_replica_set_url) as (http, database):
             await self._earlier_evidence(database)
             withdrawn = await http.patch(PATCH_PATH, json=_payload(scope="internal", state=EARLIER_STATE), headers=_person(IDENTIFIER))
             between = (await _records(database))[PUPIL_OID]["einwilligung"][EVIDENCE]["scope"]
             served_state = (await http.get(ACCOUNT_PATH, headers=_person(IDENTIFIER))).json()["spieler"]["evidence_state"]
             granted = await http.patch(PATCH_PATH, json=_payload(scope="kader_public", state=served_state), headers=_person(IDENTIFIER))
-            return withdrawn, between, granted, await _records(database)
-
-        withdrawn, between, granted, after = await served(mongo_replica_set_url, steps)
+            after = await _records(database)
 
         assert (withdrawn.status_code, granted.status_code) == (204, 204), granted.text
         assert between["given_before"] == EARLIER_EVIDENCE["scope"], "the withdrawal named no earlier grant, so this case proves nothing"
@@ -410,9 +388,9 @@ class TestTheEvidence:
         assert _block(after[PUPIL_OID]["einwilligung"]) == _block(_einwilligung())
 
     async def test_a_press_moving_nothing_restamps_nothing(self, mongo_replica_set_url: str):
-        response, _, after, _ = await served(
-            mongo_replica_set_url, _press(IDENTIFIER, _payload(state=EARLIER_STATE), before=self._earlier_evidence)
-        )
+        async with served(mongo_replica_set_url) as (http, database):
+            await self._earlier_evidence(database)
+            response, _, after, _ = await _press(http, database, IDENTIFIER, _payload(state=EARLIER_STATE))
 
         assert response.status_code == 204, response.text
         assert after[PUPIL_OID]["einwilligung"][EVIDENCE] == EARLIER_EVIDENCE
@@ -425,7 +403,7 @@ class TestAStalePage:
     async def test_a_page_served_before_a_withdrawal_elsewhere_cannot_re_grant_it(self, mongo_replica_set_url: str):
         """Two tabs: the second withdraws the media consent, then the first, still showing it on, narrows the scope."""
 
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
+        async with served(mongo_replica_set_url) as (http, database):
             await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.media": True}})
             first_tab = (await http.get(ACCOUNT_PATH, headers=_person(IDENTIFIER))).json()["spieler"]
             withdrawn = await http.patch(PATCH_PATH, json=_payload(media=False, state=first_tab["evidence_state"]), headers=_person(IDENTIFIER))
@@ -433,9 +411,7 @@ class TestAStalePage:
             stale = await http.patch(
                 PATCH_PATH, json=_payload(scope="internal", media=True, state=first_tab["evidence_state"]), headers=_person(IDENTIFIER)
             )
-            return withdrawn, stale, before, await _records(database)
-
-        withdrawn, stale, before, after = await served(mongo_replica_set_url, steps)
+            after = await _records(database)
 
         assert withdrawn.status_code == 204, withdrawn.text
         assert (stale.status_code, stale.json()["error_code"]) == (409, Code.CHOICES_STALE)
@@ -445,15 +421,13 @@ class TestAStalePage:
     async def test_two_acts_in_one_second_leave_no_state_a_stale_press_can_echo(self, mongo_replica_set_url: str):
         """The clock is frozen, so both acts stamp one instant: a tab served between them undoes the second unseen, but for content."""
 
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
+        async with served(mongo_replica_set_url) as (http, database):
             withdrawn = await http.patch(PATCH_PATH, json=_payload(scope="internal"), headers=_person(IDENTIFIER))
             between = (await http.get(ACCOUNT_PATH, headers=_person(IDENTIFIER))).json()["spieler"]["evidence_state"]
             granted = await http.patch(PATCH_PATH, json=_payload(scope="kader_public", state=between), headers=_person(IDENTIFIER))
             before = await _records(database)
             stale = await http.patch(PATCH_PATH, json=_payload(scope="internal", state=between), headers=_person(IDENTIFIER))
-            return withdrawn, granted, stale, before, await _records(database)
-
-        withdrawn, granted, stale, before, after = await served(mongo_replica_set_url, steps)
+            after = await _records(database)
 
         assert (withdrawn.status_code, granted.status_code) == (204, 204), granted.text
         assert (stale.status_code, stale.json()["error_code"]) == (409, Code.CHOICES_STALE)

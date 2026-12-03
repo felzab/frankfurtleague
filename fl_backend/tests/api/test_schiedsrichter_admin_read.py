@@ -5,7 +5,8 @@ The chip and the confirmation line of the list and the editor read the served st
 administrator after the wrong referee, and nothing on a page would show it.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -17,6 +18,7 @@ from app.api.schiedsrichter.services import state_of
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import confirmed_referee_document, schiedsrichter_document
+from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_schiedsrichter_admin_read_test")
@@ -49,10 +51,9 @@ ANNA_OID = ObjectId("6890a1b2c3d4e5f608510001")
 BEN_OID = ObjectId("6890a1b2c3d4e5f608510002")
 CARL_OID = ObjectId("6890a1b2c3d4e5f608510003")
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
 
-
-async def on_a_league(url: str, body: Body) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
     """Three referees, one in each state: Anna confirmed, Ben asked, Carl's link lapsed."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
@@ -70,7 +71,7 @@ async def on_a_league(url: str, body: Body) -> Any:
             ]
         )
 
-        return await body(database)
+        yield database
 
 
 def keys_anywhere(served: Any) -> set[str]:
@@ -88,10 +89,8 @@ class TestTheAdministrationsReads:
     async def test_the_list_serves_each_referee_where_their_entry_stands(self, mongo_replica_set_url: str):
         """Its read is projected, so a state judged on a field the projection drops misreads every referee."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return await get_schiedsrichter(schiedsrichter_collection=database[Collection.SCHIEDSRICHTER], today=TODAY)
-
-        listed = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as database:
+            listed = await get_schiedsrichter(**wired(get_schiedsrichter, database), today=TODAY)
 
         assert [(row.name, row.state) for row in listed.schiedsrichter] == [
             ("Anna Arndt", "confirmed"),
@@ -102,17 +101,11 @@ class TestTheAdministrationsReads:
     async def test_neither_read_serves_a_birthdate_or_the_consents_evidence(self, mongo_replica_set_url: str):
         """Both are stored for the age check and the proof, and no page of the administration shows either."""
 
-        async def body(database: AsyncDatabase) -> tuple[Any, Any]:
-            listed = await get_schiedsrichter(schiedsrichter_collection=database[Collection.SCHIEDSRICHTER], today=TODAY)
-            editor = await get_schiedsrichter_by_id(
-                schiedsrichter_id=ANNA_OID,
-                schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                outbox_collection=database[Collection.OUTBOX],
-                today=TODAY,
-            )
-            return listed.model_dump(mode="json", by_alias=True), editor.model_dump(mode="json", by_alias=True)
-
-        listed, editor = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as database:
+            listed = (await get_schiedsrichter(**wired(get_schiedsrichter, database), today=TODAY)).model_dump(mode="json", by_alias=True)
+            editor = (
+                await get_schiedsrichter_by_id(schiedsrichter_id=ANNA_OID, **wired(get_schiedsrichter_by_id, database), today=TODAY)
+            ).model_dump(mode="json", by_alias=True)
 
         assert keys_anywhere(listed) & {"birth_date", "evidence", "einwilligung"} == set()
         assert keys_anywhere(editor) & {"birth_date", "evidence"} == set()
