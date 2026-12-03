@@ -27,7 +27,6 @@ from app.core.dependencies import (
     DBClient,
     GermanyNow,
     SaisonsCollection,
-    SaisonSpielerCollection,
     SaisonSpielerReadCollection,
     SaisonsReadCollection,
     SnapshotSession,
@@ -118,7 +117,7 @@ async def put_spielbericht_bericht(
     identifier: PersonIdentifier,
     spiele_collection: SpieleCollection,
     saisons_collection: SaisonsCollection,
-    saison_spieler_collection: SaisonSpielerCollection,
+    saison_spieler_collection: SaisonSpielerReadCollection,
     spieler_collection: SpielerCollection,
     spielberichte_collection: SpielberichteCollection,
     records: SubjectLookup,
@@ -177,16 +176,9 @@ async def put_spielbericht_bericht(
             # draw's removal and the activation ending the season each write the season's row, so they conflict with the
             # report, and the activation then meets the season's status judged here.
             await anchor_in_db(collection=saisons_collection, db_filter={"_id": context.spiel["saison_id"]}, session=session)
-            # What else the write judged, so a fixture re-dated, called off or given another referee, or a pupil newly
-            # named taken out of the squad, under it conflicts with it, and the retry judges what that write left.
+            # What else the write judged, so a fixture re-dated, called off or given another referee under it conflicts
+            # with it, and the retry judges what that write left.
             await anchor_in_db(collection=spiele_collection, db_filter={"_id": spiel_id}, session=session)
-            named = sorted(set().union(*new.values()))
-            if named:
-                await anchor_in_db(
-                    collection=saison_spieler_collection,
-                    db_filter={"saison_id": context.spiel["saison_id"], "spieler_id": {"$in": named}},
-                    session=session,
-                )
 
         return FLVersionResponse(version=document[VERSION_FIELD])
 
