@@ -3,8 +3,8 @@ API · a referee's link, from the writes that mint it to the person's answer thr
 
 Each case is one whose failure no page shows: a link left live in a mailbox the entry no longer names, a person mailed
 who was not to be asked, an answer stored against the rules it is judged by, an answered entry's sign-in moved by an
-editor's save, or an entry outliving the fourteen days the privacy notice gives it. Served against the shipped indexes,
-every write one transaction.
+editor's save, an editor's save refused over an answer it never edits, or an entry outliving the fourteen days the
+privacy notice gives it. Served against the shipped indexes, every write one transaction.
 """
 
 import dataclasses
@@ -152,13 +152,15 @@ async def create(database: AsyncDatabase, client: AsyncMongoClient, *, email: st
     return await mailed(database, client, answer)
 
 
-async def correct(database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None, today: str = TODAY, **changes: Any) -> Mailed:
-    # The version an editor opened now would be served, as the save sends it back.
-    version = (await stored(database))["version"]
+async def correct(
+    database: AsyncDatabase, client: AsyncMongoClient, *, email: str | None, today: str = TODAY, version: int | None = None, **changes: Any
+) -> Mailed:
+    # The version an editor opened now would be served unless the case names an earlier one, as the save sends it back.
+    sent = (await stored(database))["version"] if version is None else version
     async with client.start_session(snapshot=True) as session:
         answer = await patch_schiedsrichter(
             schiedsrichter_id=SCHIEDSRICHTER_OID,
-            schiedsrichter_data=FLPatchSchiedsrichterPayload.model_validate({**payload_body(email=email), **changes, "version": version}),
+            schiedsrichter_data=FLPatchSchiedsrichterPayload.model_validate({**payload_body(email=email), **changes, "version": sent}),
             schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
             outbox_collection=database[Collection.OUTBOX],
             db=client,
@@ -592,6 +594,26 @@ class TestTheConfirmation:
 
         assert refused.error_code == Code.CONFIRMATION_AGE
         assert row.get("birth_date") is None
+
+    async def test_an_editors_save_on_the_version_read_before_it_lands_beside_it(self, mongo_replica_set_url: str):
+        """The answer moves fields the editor never saves, so it is no edit of the record: refused, the save asks a reload for nothing."""
+
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            minted = await resend(database, client)
+            served = (await stored(database))["version"]
+            await confirm(database, client, minted.token)
+            await correct(database, client, email=EMAIL, schule="Goethe-Gymnasium", version=served)
+
+            return await stored(database)
+
+        row = await on_a_league(mongo_replica_set_url, body)
+
+        assert row["schule"] == "Goethe-Gymnasium"
+        assert (row["birth_date"], row[EINWILLIGUNG_FIELD]["confirmed_at"], row[EINWILLIGUNG_FIELD]["media"]) == (
+            AN_ADULTS_BIRTHDATE,
+            TODAY,
+            True,
+        )
 
 
 class TestTheObjection:
