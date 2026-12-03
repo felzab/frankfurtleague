@@ -51,11 +51,7 @@ def find_exists_refusal(*, address: str, grants: Sequence[Mapping[str, Any]]) ->
 
 
 def find_only_owner_refusal(*, actor: str, auth_time: int, grants: Sequence[Mapping[str, Any]]) -> APIError | None:
-    """`grant_only_owner`: only the owner adds, removes, hands over or withdraws, judged inside the transaction.
-
-    The guard's refused session where the owner's row is dated after the sign-in: a handover completing between the
-    guard's read and this transaction dates the row anew, and a session older than it holds nothing of the role.
-    """
+    """`grant_only_owner`: only the owner adds, removes, hands over or withdraws, judged inside the transaction."""
 
     if not holds_an_owners_power(actor=actor, grants=grants):
         return APIError(HTTPStatus.FORBIDDEN, Code.GRANT_ONLY_OWNER)
@@ -63,6 +59,8 @@ def find_only_owner_refusal(*, actor: str, auth_time: int, grants: Sequence[Mapp
     # Here and never in `holds_an_owners_power`, whose other caller judges the owner's own erasure, which no session's
     # age may let through.
     own = next(grant for grant in grants if grant["address"] == actor)
+    # A handover completing between the guard's read and this transaction dates the row anew, and a session older than
+    # it holds nothing of the role.
     if not signed_in_since(auth_time, own["effective_from"]):
         return refused_session()
 
@@ -70,14 +68,12 @@ def find_only_owner_refusal(*, actor: str, auth_time: int, grants: Sequence[Mapp
 
 
 def find_barred_refusal(*, barred: bool) -> FieldFault | None:
-    """`grant_barred` on the typed address: it is on the ban list, which another administrator decided.
-
-    The target's state, so 409: lifting the ban is what changes it.
-    """
+    """`grant_barred` on the typed address: it is on the ban list, which another administrator decided."""
 
     if not barred:
         return None
 
+    # The target's state, so 409: lifting the ban is what changes it.
     return FieldFault(path=("email",), code=Code.GRANT_BARRED, status=HTTPStatus.CONFLICT)
 
 
