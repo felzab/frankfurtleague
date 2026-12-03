@@ -150,10 +150,7 @@ async def _junctions(
     rows: Iterable[Mapping[str, Any]],
     session: AsyncClientSession | None,
 ) -> dict[Any, Mapping[str, Any]]:
-    """The season rows of the clubs `spiele` field now and `rows` asked about: their seats as they stand now, their exit, and their name.
-
-    Both sets where a step asks `asked_with_its_move`, which judges a row's own clubs and its fixture's current sides.
-    """
+    """The season rows of the clubs `spiele` field now and `rows` asked about, with their seats as they stand, their exit and their name."""
 
     team_ids = [
         *(team_id_of(spiel, side) for spiel in spiele for side in SIDES),
@@ -203,11 +200,7 @@ def _request(
     kind: Literal["spiel_request", "spiel_reminder"],
     moved_from: FLSpielMailAppointment | None = None,
 ) -> list[OwedMail]:
-    """A team row's request or reminder, one mail per mailbox of its club's confirmed seats: the club answers signed in.
-
-    Keyed by the row and the seat alone: the row's stamp, `asked_at` or `reminded_at`, is what keeps a later pass from
-    owing it again.
-    """
+    """A team row's request or reminder, a mail per confirmed seat, keyed by row and seat: the row's stamp keeps it from being owed twice."""
 
     view = view_ansetzung_of(spiel)
     team = view.team1_name if side_of(row) == "team1" else view.team2_name
@@ -279,8 +272,7 @@ async def sweep_spielbestaetigungen(
     """Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.
 
     Each step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's
-    deadline leaves stay due for the next pass. The `active` seasons alone are walked, each apart (`pass_each`): a
-    confirmation serves no purpose once its season is over.
+    deadline leaves stay due for the next pass; the `active` seasons alone are walked, each apart.
     """
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[FLSpielbestaetigungSweepResponse]:
@@ -306,7 +298,7 @@ async def sweep_spielbestaetigungen(
             spiele = await _spiele(
                 spiele_collection=spiele_collection, saison_id=saison_id, ids=[row["spiel_id"] for row in rows], session=session
             )
-            # The fixtures' current sides too, as the mint reads them: whether a move is the mint's to close turns on their exits.
+            # The fixtures' current sides too: whether a move is the mint's to close turns on their exits.
             junctions = await _junctions(
                 saison_teams_collection=saison_teams_collection, saison_id=saison_id, spiele=spiele.values(), rows=rows, session=session
             )
@@ -381,7 +373,7 @@ async def sweep_spielbestaetigungen(
                     await anchor_the_referees_told(
                         schiedsrichter_collection=schiedsrichter_collection, schiedsrichter_ids=[party["schiedsrichter_id"]], session=session
                     )
-                # Read off the season row's seats as they stand now, a mailbox per message with no name in it. A replaced
+                # Read off the season row's seats as they stand now, a mailbox per message with no name in it; a replaced
                 # club's people left with its row, so nobody is told.
                 elif (junction := junctions.get(party["team_id"])) is not None:
                     mails = team_mails(spielbestaetigung_raw=stored, kontakte=junction.get("kontakte"), data=data, occasion=reason)
@@ -488,7 +480,7 @@ async def sweep_spielbestaetigungen(
                         plan.updates.append(
                             (
                                 {"_id": row["_id"], **build_holding_filter()},
-                                # A discard's end keeps the mark of what it answered, as the close step's does.
+                                # A discard's end keeps the mark of what it answered.
                                 compose_closing_update(reason="ansetzung_changed", discarded=was_discarded(row)),
                             )
                         )
@@ -671,7 +663,7 @@ async def sweep_spielbestaetigungen(
             if not mails:
                 return 0
 
-            # Ahead of the writes, as the mint anchors it: the fixture the reminder states.
+            # Ahead of the writes: the fixture the reminder states.
             await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[stored["spiel_id"]], session=session)
             await patch_one_in_db(
                 collection=spielbestaetigungen_collection,
@@ -727,8 +719,7 @@ async def sweep_spielbestaetigungen(
             )
             austritte = austritte_of(junctions.values())
 
-            # The fixture's clubs holding no line-up for it that stands (`aufstellung_stands`), the fixture still theirs to play
-            # on its day.
+            # The fixture's clubs holding no line-up for it that stands, the fixture still theirs to play on its day.
             team_ids = [spiel[side]["team_id"] for side in SIDES]
             if (
                 decision_of(spiel=spiel, austritte=[austritte[team_id] for team_id in team_ids if team_id in austritte], tag=spiel["date"])
@@ -769,7 +760,6 @@ async def sweep_spielbestaetigungen(
                     team=junction["name"],
                     team_id=team_id,
                     saison_id=saison_id,
-                    # As the fixture's request states it, its ground among the rest.
                     ansetzung=spiel_mail_ansetzung_of(view_ansetzung_of(spiel)),
                     due_at=marks.due_at,
                 )
@@ -787,7 +777,7 @@ async def sweep_spielbestaetigungen(
                 ]
 
             if mails:
-                # Ahead of the writes, as the mint anchors it: the fixture the reminders state and time.
+                # Ahead of the writes: the fixture the reminders state and time.
                 await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[spiel["_id"]], session=session)
             await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
 

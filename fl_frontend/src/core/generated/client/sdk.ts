@@ -2276,8 +2276,7 @@ export const getSpielbestaetigungenSweepSpielbestaetigungenUrl = () => {
  * Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.
  *
  * Each step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's
- * deadline leaves stay due for the next pass. The `active` seasons alone are walked, each apart (`pass_each`): a
- * confirmation serves no purpose once its season is over.
+ * deadline leaves stay due for the next pass; the `active` seasons alone are walked, each apart.
  * @summary Run every running season's fixture confirmation pass
  */
 export const spielbestaetigungenSweepSpielbestaetigungen = async (

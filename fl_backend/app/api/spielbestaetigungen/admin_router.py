@@ -171,8 +171,8 @@ async def discard_spielbestaetigung(
             session=session,
         )
 
-        # Owed though no request was ever stamped, as `notice_owed` asks: the decline it discards was the club's own
-        # answer, given signed in. An open proposal's club stands on the fixture, whose every side holds a season row.
+        # Owed though no request was ever stamped, the decline being the club's own answer; an open proposal's club stands
+        # on the fixture, whose every side holds a season row.
         junction = next(junction for junction in state.junctions if junction["team_id"] == row["party"]["team_id"])
         names = junction_names_of(spielbestaetigung_raw=row, ansetzung_state=state)
         data = notice_data_of(
@@ -233,7 +233,7 @@ async def adopt_spielbestaetigung(
             )
         except APIError as refused:
             # The paths the save names are its body's, which this request does not carry: kept, they pick the status
-            # line's sentence, as the save's own page words them, and mark no box.
+            # line's sentence and mark no box.
             refuse(as_judged_on_the_stored_proposal(refused))
 
     await transact(db, adopt_the_proposal)

@@ -33,13 +33,12 @@ type FLSpielbestaetigungClosedReason = Literal[
     "spiel_past",
 ]
 
-# What a row reads as, the first state matching winning (`state_of`).
-# `vorschlag`: the other club's decline proposes another date; `cancelled`: the fixture was called off, whatever was answered.
+# What a row reads as, the first state matching winning: `vorschlag` where the other club's decline proposes another
+# date, `cancelled` where the fixture was called off, whatever was answered.
 type FLSpielbestaetigungState = Literal["valid", "vorschlag", "agreed", "declined", "expired", "invalid", "cancelled"]
 
 
-# A sentence read on a card, as a ban's reason is, neither mailed as a decline's reason is nor kept on a
-# log row as an erasure's reference is.
+# A sentence read on a card.
 SPIELBESTAETIGUNG_REASON_MAX_LENGTH: Final = 500
 
 
@@ -134,9 +133,6 @@ class FLSpielbestaetigungRecord(Anchored):
     closed: FLSpielbestaetigungClosedRecord | None
 
 
-# --- The administrator: a row settled on its party's behalf.
-
-
 class FLSpielbestaetigungEnterPayload(BasePayload):
     """The administrator's Zusage for a party that answered elsewhere, and how it was given.
 
@@ -145,10 +141,6 @@ class FLSpielbestaetigungEnterPayload(BasePayload):
 
     # Required: the row is the league's record of how a date was agreed, and the reason is the part no field holds.
     reason: CustomSpielbestaetigungReason
-
-
-# --- A club's answer, signed in on the person lane, and the fixture its pages state. Every payload forbids an undeclared
-# key. Nothing below names a person, a seat's address or a hash.
 
 
 class FLSpielbestaetigungViewAnsetzung(BaseModel):
@@ -174,9 +166,8 @@ def _an_acceptance_gives_no_reason(reason: str | None, info: ValidationInfo) -> 
     return reason
 
 
-# A team's date as its own pages read it, while its row is open or answered: `valid` asks for its answer, `vorschlag`
-# asks while the other club's decline proposes another date, `expired` is unanswered past its deadline, and `agreed` and
-# `declined` are its own answer. A row closed since reads as none of them: nothing then asks the team.
+# A team's open or answered row as its own pages read it, `expired` unanswered past its deadline; a row closed since reads
+# as none of them, since nothing then asks the team.
 type FLSpielbestaetigungTeamState = Literal["valid", "vorschlag", "expired", "agreed", "declined"]
 
 
@@ -188,10 +179,8 @@ class FLSpielbestaetigungTeamAnswerPayload(BasePayload):
     vorschlag: FLSpielbestaetigungVorschlagPayload | None
     reason: Annotated[CustomSpielbestaetigungReason | None, BeforeValidator(parse_empty_string_to_none)]
 
-    # Field validators, each on the box its rule names, reading `answer` off `info.data`: a model validator's refusal
-    # sits at the body, a path no box answers. `answer` is declared first, so it is validated first; where it failed
-    # it is absent, and its own refusal is the one answered. A 422 like every shape rule about the body: the page offers
-    # no decline without a date, and no proposal or reason beside an acceptance.
+    # Field validators on the boxes their rules name, since a model validator's refusal sits at the body no box answers;
+    # `answer`, declared first, is validated first, so where it failed it is absent and its own refusal is answered.
     @field_validator("vorschlag")
     @classmethod
     def a_decline_proposes_and_an_acceptance_does_not(
@@ -211,10 +200,8 @@ class FLSpielbestaetigungTeamAnswerPayload(BasePayload):
         return _an_acceptance_gives_no_reason(reason, info)
 
 
-# --- A referee's own rows, answered signed in on the person lane. No deadline binds them: a referee answers until the
-# fixture's kick-off, which the Einteilung states.
-
-# A referee's row as their own list reads it. Never `vorschlag`, a referee proposing no date.
+# A referee's row as their own list reads it: never `vorschlag`, since a referee proposes no date, and bound by no
+# deadline, since a referee answers until the kick-off.
 type FLSpielbestaetigungSchiedsrichterState = Literal["valid", "agreed", "declined", "expired", "invalid", "cancelled"]
 
 
@@ -222,10 +209,10 @@ class FLSpielbestaetigungSchiedsrichterAnswerPayload(BasePayload):
     """A referee's answer about one row naming them: a decline gives a reason, which the administrator reads."""
 
     answer: FLSpielbestaetigungAnswerKind
-    # Required as a key and null where unused, as the club's answer spells it.
+    # Required as a key and null where unused: an omitted key would read as a client that forgot it.
     reason: Annotated[CustomSpielbestaetigungReason | None, BeforeValidator(parse_empty_string_to_none)]
 
-    # On the reason's box rather than the body, which no box answers: the panel offers no decline without a reason.
+    # On the reason's box rather than the body, which no box answers.
     @field_validator("reason")
     @classmethod
     def a_decline_gives_a_reason_and_an_acceptance_none(cls, reason: str | None, info: ValidationInfo) -> str | None:
@@ -233,10 +220,6 @@ class FLSpielbestaetigungSchiedsrichterAnswerPayload(BasePayload):
             raise rule_refusal("decline_without_reason", "a decline names its reason")
 
         return _an_acceptance_gives_no_reason(reason, info)
-
-
-# --- The pass, system tier. It owes every mail through the Postausgang, and answers counts alone: no address, no
-# link and no name.
 
 
 class FLSpielbestaetigungSweepResponse(BaseReadModel):

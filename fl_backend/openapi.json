@@ -20300,7 +20300,7 @@
     },
     "/api/spielbestaetigungen/sweep": {
       "post": {
-        "description": "Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.\n\nEach step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's\ndeadline leaves stay due for the next pass. The `active` seasons alone are walked, each apart (`pass_each`): a\nconfirmation serves no purpose once its season is over.",
+        "description": "Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.\n\nEach step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's\ndeadline leaves stay due for the next pass; the `active` seasons alone are walked, each apart.",
         "operationId": "spielbestaetigungen_sweep_spielbestaetigungen",
         "responses": {
           "200": {
