@@ -103,7 +103,7 @@ def _judged(identifier: str, seat_rows: Rows, referee_rows: Rows, pupil_rows: Ro
     # unconfirmed seat's season too, so a seat whose season has no row stays loud whichever list counts it.
     saisons = seat_saisons(row for row, _ in seats_naming(live_seat_rows, identifier))
 
-    # The confirmation narrows here, through the predicates every reader shares, and never at a caller:
+    # The confirmation and the season narrow here, through the predicates every reader shares, and never at a caller:
     # a caller-side check leaves the sign-in gate mailing, and a panel drawn for, a person nobody confirmed.
     return FLSubject(
         seats=[
@@ -122,6 +122,7 @@ def _judged(identifier: str, seat_rows: Rows, referee_rows: Rows, pupil_rows: Ro
                 }
             )
             for row in live_seat_rows
+            if grants_a_panel(saisons[row["saison_id"]]["status"])
             for seat in own_seats(row, identifier)
         ],
         # One row at most, `uniq_spieler_email` holding one pupil per address, which the selection matches by equality.
@@ -145,7 +146,7 @@ def _judged(identifier: str, seat_rows: Rows, referee_rows: Rows, pupil_rows: Ro
 async def find_subject(identifier: str, records: RecordCollections) -> FLSubject:
     """Every confirmed, live record this folded identifier matches, and whether its granting records are all unconfirmed.
 
-    Its reads gathered and outside any transaction; a caller inside one reads `roles_of`, which narrows it to the seats granting a panel.
+    Its reads gathered and outside any transaction; a caller inside one reads `roles_of`.
     """
 
     seat_rows, referee_rows, pupil_rows = await concurrently(
@@ -196,11 +197,10 @@ async def roles_of(
     # forgetting it is a TypeError rather than a read outside its own write.
     session: AsyncClientSession,
 ) -> FLSubject:
-    """What a person endpoint may authorise against: `find_subject`'s answer, its seats narrowed to the seasons granting a panel.
+    """What a person endpoint may authorise against: `find_subject`'s answer, read inside the caller's session.
 
-    Read inside the caller's session one read at a time: a session runs one operation at a time, which PyMongo's
-    `AsyncClientSession` documents and never refuses, so gathered reads would race unseen here. Narrowed here and not in
-    `find_subject`, each caller narrowing for itself.
+    One read at a time: a session runs one operation at a time, which PyMongo's `AsyncClientSession` documents and never
+    refuses, so gathered reads would race unseen here.
     """
 
     # Folded whatever arrived: a header spelled otherwise than the store would otherwise authorise
@@ -212,11 +212,7 @@ async def roles_of(
         for collection, pipeline in _reads(folded, records)
     ]
 
-    return _only_with_panel(_judged(folded, seat_rows, referee_rows, pupil_rows))
-
-
-def _only_with_panel(subject: FLSubject) -> FLSubject:
-    return subject.model_copy(update={"seats": [seat for seat in subject.seats if grants_a_panel(seat.saison_status)]})
+    return _judged(folded, seat_rows, referee_rows, pupil_rows)
 
 
 def roles_from(identifier: str, *, seat_rows: Rows, referee_rows: Rows, pupil_rows: Rows) -> FLSubject:
@@ -226,7 +222,7 @@ def roles_from(identifier: str, *, seat_rows: Rows, referee_rows: Rows, pupil_ro
     each person's stamp and retirement.
     """
 
-    return _only_with_panel(_judged(identifier, seat_rows, referee_rows, pupil_rows))
+    return _judged(identifier, seat_rows, referee_rows, pupil_rows)
 
 
 async def refuse_without_a_seat(

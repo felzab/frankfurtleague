@@ -175,7 +175,6 @@ class TestWhatAConfirmationWrites:
         assert document["birth_date"] == AT_THE_FLOOR
         assert document["einwilligung"] == {
             "scope": "kader_public",
-            "date": TODAY,
             "confirmed_at": TODAY,
             "media": False,
             "evidence": {

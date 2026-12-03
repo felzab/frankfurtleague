@@ -25,7 +25,7 @@ GIVEN_BEFORE: Final = "given_before"
 VIA: Final = "via"
 MAIL: Final = "mail"
 
-FLEinwilligungChoice = Literal["scope", "media"]
+type FLEinwilligungChoice = Literal["scope", "media"]
 CHOICES: Final[tuple[FLEinwilligungChoice, ...]] = ("scope", "media")
 
 # The label of the wording each choice was given under, as a press's `text_versions` names them: the two choices of
@@ -147,7 +147,7 @@ def compose_renewed(*, path: str, saved: Mapping[str, Any], renewed: Mapping[str
     A choice moves only where it was set there later, and only with evidence to carry.
     """
 
-    # The confirmation's day, `date` with it, only from a confirmation no older than the stored one:
+    # The confirmation's day only from a confirmation no older than the stored one:
     # an older registration admitted after a newer one would date the record backwards.
     new_at, old_at = renewed.get("confirmed_at"), saved.get("confirmed_at")
     younger = not (isinstance(old_at, str) and old_at) or (isinstance(new_at, str) and new_at >= old_at)

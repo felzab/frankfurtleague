@@ -6,20 +6,11 @@ from app.shared.folding import refuse_a_domain_beyond_ascii, trimmed
 from app.shared.schemas.bounds import KONTAKT_EMAIL_MAX_LENGTH
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomObjectId, FLUtcInstant
 from app.shared.schemas.einwilligung import FLWithdrawalChoice
-from app.shared.schemas.kontakt import CustomEmail
 
 # The wire's spelling of the three seats, imported rather than restated: a second closed set here
 # would name a seat no other endpoint publishes.
 from app.shared.schemas.literals import FLAdminTier, FLKontaktSeat, FLSaisonStatus
 from app.shared.schemas.responses import BasePayload, BaseReadModel
-
-
-class FLSubjectPayload(BasePayload):
-    """Which mailbox is asking, folded to the one spelling the join, the header and the log agree on."""
-
-    # In the body and on no path or query: an address in a URL reaches the edge's access line, which
-    # the rule keeps a credential out of and an identifier is no better in.
-    email: CustomEmail
 
 
 class FLSubjectSeat(BaseModel):
@@ -35,8 +26,8 @@ class FLSubjectSeat(BaseModel):
     # a club renamed since is still named here as its seats were held.
     team_name: str
     team_shorthand: str
-    # The one read this lookup makes of `saisons`. The current-season narrowing is the caller's, and
-    # the status is what lets it narrow from this answer rather than from a second round trip.
+    # The one read this lookup makes of `saisons`, so a caller takes the running season's seat from this answer rather
+    # than from a second round trip.
     saison_status: FLSaisonStatus
     # The season's span, which a frame names it by: a seat on a `future` season grants a panel, and no public read
     # serves that season.
@@ -61,7 +52,7 @@ class FLSubjectSchiedsrichter(BaseModel):
 
 
 class FLSubject(BaseModel):
-    """Which confirmed, live records one mailbox matches: its seats and referee records as lists, and its pupil record or null.
+    """Which confirmed, live records one mailbox matches: its panel-granting seats and referee records as lists, and its pupil record or null.
 
     One person holds seats at two clubs, and the unique index `uniq_spieler_email` holds one pupil record per address.
     """

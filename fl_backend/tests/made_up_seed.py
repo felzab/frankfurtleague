@@ -949,7 +949,7 @@ class MadeUpLeague:
 
         on = self.consented if consented_on is None else consented_on
         consent = compose_initial(
-            block={"scope": "kader_public", "date": self.day(on), "confirmed_at": self.day(on), "media": False},
+            block={"scope": "kader_public", "confirmed_at": self.day(on), "media": False},
             at=self.stamp(on),
             text_versions=SPIELER_TEXT_VERSIONS,
         )

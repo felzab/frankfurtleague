@@ -12,7 +12,7 @@ from app.core.crud import Anchored
 from app.core.exceptions import rule_refusal
 from app.shared.schemas.addresses import FLAddress, FLAddressPayload
 from app.shared.schemas.bounds import ADDRESS_DISTRICT_MAX_LENGTH, SAISON_ID_LENGTH, TEAM_FULL_NAME_MAX_LENGTH, TEAM_NAME_MAX_LENGTH
-from app.shared.schemas.confirmation import CustomToken
+from app.shared.schemas.confirmation import CustomToken, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
     PARAGRAPH_PATTERN,
     SINGLE_LINE_PATTERN,
@@ -43,7 +43,7 @@ type FLBewerbungStatus = Literal["submitted", "accepted", "declined"]
 
 # Where one seat of an application stands, as its link and the triage both say it. `expired` is a spent link, its deadline
 # passed or its application decided, said one way.
-FLBewerbungSeatState = Literal["valid", "confirmed", "declined", "expired"]
+type FLBewerbungSeatState = Literal["valid", "confirmed", "declined", "expired"]
 
 
 class _FLBewerbungSeatState(BaseReadModel):
@@ -477,7 +477,7 @@ FLBewerbungSchuleOptionListAdapter = TypeAdapter(list[FLBewerbungSchuleOption])
 # `closed` folds a pause into a window past its end, which the submission's refusal tells no anonymous visitor apart,
 # and a pause names no day it lifts. `ended` serves nothing the rule withholds: `future` and
 # `active` answer alike, and a finished season reads as over whatever dates it stores.
-FLBewerbungWindowState = Literal["running", "upcoming", "closed", "ended"]
+type FLBewerbungWindowState = Literal["running", "upcoming", "closed", "ended"]
 
 
 class FLBewerbungFormWindow(BaseModel):
@@ -505,11 +505,11 @@ class FLBewerbungFormResponse(BaseReadModel):
 
 # What a reopened link shows: where its seat stands.
 # `saison_past`, a season row's alone, takes a Widerspruch and no consent (`kontakt_saison_past`).
-FLBewerbungEinwilligungState = Literal[FLBewerbungSeatState, "saison_past"]
+type FLBewerbungEinwilligungState = FLBewerbungSeatState | Literal["saison_past"]
 
 # Which record a link's seat sits on: an application, or a team's season row an administrator seated
 # the person on. The page picks its wording by it.
-FLEinwilligungRecordKind = Literal["bewerbung", "saison"]
+type FLEinwilligungRecordKind = Literal["bewerbung", "saison"]
 
 
 class _FLBewerbungEinwilligungSeatView(BaseReadModel):
@@ -556,20 +556,11 @@ class FLBewerbungEinwilligungViewAnswered(BaseReadModel):
     answered_at: CustomDateString
 
 
-class FLBewerbungEinwilligungViewExpired(BaseReadModel):
-    """A spent link, its deadline passed or its application decided, which opens nothing more."""
-
-    state: Literal["expired"]
-
-
 # One member per state, as the landing's season is: each state is served with exactly the fields its page reads, so an
 # answered link holding no day is a refused answer rather than a null the page must guess about, and no application's
 # link can be written as a closed row.
 FLBewerbungEinwilligungViewResponse = Annotated[
-    FLBewerbungEinwilligungViewValid
-    | FLBewerbungEinwilligungViewSaisonPast
-    | FLBewerbungEinwilligungViewAnswered
-    | FLBewerbungEinwilligungViewExpired,
+    FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired,
     Field(discriminator="state"),
 ]
 
@@ -611,10 +602,3 @@ class FLBewerbungKontaktSeatResponse(BaseReadModel):
 
     # Answered rather than re-derived by the caller, so one function decides the form a message is sent to.
     email: str
-
-
-class FLBewerbungSweepResponse(BaseReadModel):
-    """One season's pass: the rows it passed over, which the next pass meets again."""
-
-    # One sum over every clock rather than a count a clock: the line logging each row names its clock.
-    failed: int

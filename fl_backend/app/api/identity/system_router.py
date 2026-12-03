@@ -14,7 +14,6 @@ from app.api.identity.schemas import (
     FLReferencesPayload,
     FLReferencesResponse,
     FLSignInResponse,
-    FLSubjectPayload,
     FLSubjectResponse,
 )
 from app.api.identity.services import completed_saison_id
@@ -34,6 +33,7 @@ from app.core.security import SYSTEM_TIER
 from app.core.transactions import save_each
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
+from app.shared.schemas.kontakt import FLEmailPayload
 
 # System tier: the key is held by the frontend process alone, which is exactly who may ask which
 # records a mailbox matches, and no session stands behind the caller.
@@ -49,12 +49,12 @@ router = APIRouter(
     openapi_extra=SAFE,
 )
 async def get_subject(
-    subject_data: FLSubjectPayload,
+    subject_data: FLEmailPayload,
     records: SubjectLookup,
     grants_collection: GrantsReadCollection,
     germany_now: GermanyNow,
 ) -> FLSubjectResponse:
-    """Answer which confirmed, live contact seats, pupil records and referee records one mailbox holds, with its grant.
+    """Answer which confirmed, live records one mailbox holds, with its grant: a contact seat only on a season granting a panel.
 
     The address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with empty lists and no pupil
     rather than a 404.
@@ -79,7 +79,7 @@ async def get_subject(
     openapi_extra=SAFE,
 )
 async def get_sign_in(
-    sign_in_data: FLSubjectPayload,
+    sign_in_data: FLEmailPayload,
     records: SubjectLookup,
     ban_list_collection: BanListReadCollection,
     grants_collection: GrantsReadCollection,

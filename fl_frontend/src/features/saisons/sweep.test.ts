@@ -4,12 +4,10 @@ import { APIBadStatusError } from "@/core/errors";
 import { networkFailure, refusal, serveBackend } from "@/test-support/backend";
 import { captureLog } from "@/test-support/stdoutCapture";
 
-import type { FLBewerbungSweepResponse, FLRegistrierungSweepResponse, FLSaisonRetentionResponse } from "@/core/generated/client/types";
+import type { FLSaisonRetentionResponse } from "@/core/generated/client/types";
 
-/** One season half's answer, the rows it passed over counted. */
-const bewerbungPass = (failed = 0): FLBewerbungSweepResponse => ({ failed });
-const registrierungPass = (failed = 0): FLRegistrierungSweepResponse => ({ failed });
-const saisonPass = (failed = 0): FLSaisonRetentionResponse => ({ failed });
+/** One season half's answer, the writes it failed counted. */
+const seasonPass = (failed = 0): FLSaisonRetentionResponse => ({ failed });
 
 /** The season listing, which the contract reads with a GET; every other call of the pass is a POST. */
 const LISTING = "GET /saisons/sweep";
@@ -25,9 +23,9 @@ function seasons(saisonIds: string[], { passedOver = {}, fails = [] }: { passedO
   answers = new Map<string, () => unknown>([
     [LISTING, () => ({ saison_ids: saisonIds })],
     ...saisonIds.flatMap((saisonId): [string, () => unknown][] => [
-      [`POST /bewerbungen/saisons/${saisonId}/sweep`, () => bewerbungPass(passedOver[`/bewerbungen/saisons/${saisonId}/sweep`])],
-      [`POST /registrierungen/saisons/${saisonId}/sweep`, () => registrierungPass(passedOver[`/registrierungen/saisons/${saisonId}/sweep`])],
-      [`POST /saisons/${saisonId}/sweep`, () => saisonPass(passedOver[`/saisons/${saisonId}/sweep`])],
+      [`POST /bewerbungen/saisons/${saisonId}/sweep`, () => seasonPass(passedOver[`/bewerbungen/saisons/${saisonId}/sweep`])],
+      [`POST /registrierungen/saisons/${saisonId}/sweep`, () => seasonPass(passedOver[`/registrierungen/saisons/${saisonId}/sweep`])],
+      [`POST /saisons/${saisonId}/sweep`, () => seasonPass(passedOver[`/saisons/${saisonId}/sweep`])],
     ]),
   ]);
   for (const failing of fails) answers.set(failing, networkFailure);

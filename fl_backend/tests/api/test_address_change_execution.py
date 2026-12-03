@@ -18,7 +18,6 @@ from pymongo import AsyncMongoClient, monitoring
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.account.person_router import post_address_change
-from app.api.account.schemas import FLAccountAddressChangePayload
 from app.api.address_change.admin_router import post_address_change_admin
 from app.api.address_change.schemas import FLAddressChangeAddressPayload, FLAddressChangeAdminPayload
 from app.api.address_change.services import (
@@ -42,6 +41,7 @@ from app.core.db import CLIENT_OPTIONS
 from app.core.exceptions import APIError, DocumentNotFoundError
 from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS, GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
 from app.shared.schemas.confirmation import FLTokenPayload
+from app.shared.schemas.kontakt import FLEmailPayload
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.app_client import app_client, app_under_test
@@ -773,7 +773,7 @@ class TestTheNewAddressesOwnRecords:
         """The person's own notice asks what its link answers, so sent late it asks a question nobody can answer any more."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await call(post_address_change, database, client, address_change_data=FLAccountAddressChangePayload(email=NEW_EMAIL))
+            await call(post_address_change, database, client, address_change_data=FLEmailPayload(email=NEW_EMAIL))
             late = await post_handout(
                 outbox_collection=database[Collection.OUTBOX],
                 ban_list_collection=database[Collection.BAN_LIST],

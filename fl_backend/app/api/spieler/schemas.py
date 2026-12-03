@@ -34,9 +34,7 @@ class FLEinwilligung(BaseModel):
     """
 
     scope: FLEinwilligungScope
-    # The day consent was given. A record is born of its person's own confirmation, so it is that day.
-    date: CustomDateString
-    # The day its person confirmed it: a record is born confirmed.
+    # The day its person gave and confirmed it, in one press: a record is born confirmed.
     confirmed_at: CustomDateString
     # A second consent under one record rather than a third `scope` member: publication and media
     # are independent answers, so withdrawing one leaves the other standing.
@@ -162,12 +160,20 @@ class FLSpielerAdminListResponse(BaseReadModel):
     spieler: list[FLSpielerAdminRow]
 
 
+class FLSpielerAnswer(BaseReadModel):
+    """What a pupil answered, as the administration reads it: the day and the two choices, never the evidence."""
+
+    confirmed_at: CustomDateString
+    scope: FLEinwilligungScope
+    media: bool
+
+
 class FLSpielerSaisonPerson(_SpielerPerson, BaseReadModel):
     """The person as the editor shows them: their own record, which outlives the season."""
 
     birth_date: CustomDateString
     # Read-only here: only the person's own writes grant it.
-    einwilligung: FLEinwilligung
+    einwilligung: FLSpielerAnswer
     email: str
 
 

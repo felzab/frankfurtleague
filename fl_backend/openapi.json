@@ -285,22 +285,6 @@
         "title": "FLAccountAddressChangeOpen",
         "type": "object"
       },
-      "FLAccountAddressChangePayload": {
-        "additionalProperties": false,
-        "properties": {
-          "email": {
-            "maxLength": 254,
-            "minLength": 1,
-            "title": "Email",
-            "type": "string"
-          }
-        },
-        "required": [
-          "email"
-        ],
-        "title": "FLAccountAddressChangePayload",
-        "type": "object"
-      },
       "FLAccountAddressChangeResponse": {
         "description": "The change pending on the signed-in address.",
         "properties": {
@@ -1722,6 +1706,15 @@
         "title": "FLAddressChangeMovesResponse",
         "type": "object"
       },
+      "FLAddressChangeNewState": {
+        "enum": [
+          "valid",
+          "expired",
+          "not_confirmable",
+          "confirmed"
+        ],
+        "type": "string"
+      },
       "FLAddressChangeNoticeData": {
         "description": "The address on file's mail about an address change, its link minted at the hand-out into `stop.token_hashes`.\n\nOn the person's own `account` way the link confirms or declines the change before the new mailbox is asked, and once\nit confirmed, stops the change; on the lost-mailbox way it stops the change.",
         "properties": {
@@ -1775,6 +1768,15 @@
         ],
         "title": "FLAddressChangeOpenMove",
         "type": "object"
+      },
+      "FLAddressChangePreviousState": {
+        "enum": [
+          "release_open",
+          "release_expired",
+          "open",
+          "waiting_period"
+        ],
+        "type": "string"
       },
       "FLAddressChangeRetentionDays": {
         "const": 30,
@@ -1924,14 +1926,7 @@
             "type": "string"
           },
           "state": {
-            "enum": [
-              "valid",
-              "expired",
-              "not_confirmable",
-              "confirmed"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLAddressChangeNewState"
           },
           "way": {
             "$ref": "#/components/schemas/FLAddressChangeWay"
@@ -1992,14 +1987,7 @@
             "type": "string"
           },
           "state": {
-            "enum": [
-              "release_open",
-              "release_expired",
-              "open",
-              "waiting_period"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLAddressChangePreviousState"
           },
           "way": {
             "$ref": "#/components/schemas/FLAddressChangeWay"
@@ -3078,14 +3066,7 @@
             "title": "Sent At"
           },
           "state": {
-            "enum": [
-              "valid",
-              "confirmed",
-              "declined",
-              "expired"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLBewerbungSeatState"
           }
         },
         "required": [
@@ -3259,21 +3240,6 @@
         "title": "FLBewerbungEinwilligungViewAnswered",
         "type": "object"
       },
-      "FLBewerbungEinwilligungViewExpired": {
-        "description": "A spent link, its deadline passed or its application decided, which opens nothing more.",
-        "properties": {
-          "state": {
-            "const": "expired",
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "FLBewerbungEinwilligungViewExpired",
-        "type": "object"
-      },
       "FLBewerbungEinwilligungViewSaisonPast": {
         "description": "A season row's link once its season ended or its club left: it takes a Widerspruch and no consent.",
         "properties": {
@@ -3351,12 +3317,7 @@
             "type": "integer"
           },
           "record": {
-            "enum": [
-              "bewerbung",
-              "saison"
-            ],
-            "title": "Record",
-            "type": "string"
+            "$ref": "#/components/schemas/FLEinwilligungRecordKind"
           },
           "saison_id": {
             "title": "Saison Id",
@@ -3487,14 +3448,7 @@
             "type": "string"
           },
           "state": {
-            "enum": [
-              "running",
-              "upcoming",
-              "closed",
-              "ended"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLBewerbungWindowState"
           }
         },
         "required": [
@@ -4038,6 +3992,15 @@
         "title": "FLBewerbungSchulePayload",
         "type": "object"
       },
+      "FLBewerbungSeatState": {
+        "enum": [
+          "valid",
+          "confirmed",
+          "declined",
+          "expired"
+        ],
+        "type": "string"
+      },
       "FLBewerbungSingleResponse": {
         "description": "One application, with what an acceptance of it would meet.",
         "properties": {
@@ -4101,20 +4064,6 @@
         ],
         "type": "string"
       },
-      "FLBewerbungSweepResponse": {
-        "description": "One season's pass: the rows it passed over, which the next pass meets again.",
-        "properties": {
-          "failed": {
-            "title": "Failed",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "failed"
-        ],
-        "title": "FLBewerbungSweepResponse",
-        "type": "object"
-      },
       "FLBewerbungTrikot": {
         "description": "What kit the school already owns, and the colour it would like; never copied onto the team.",
         "properties": {
@@ -4171,6 +4120,15 @@
         ],
         "title": "FLBewerbungWindow",
         "type": "object"
+      },
+      "FLBewerbungWindowState": {
+        "enum": [
+          "running",
+          "upcoming",
+          "closed",
+          "ended"
+        ],
+        "type": "string"
       },
       "FLBewerbungZusageData": {
         "description": "An acceptance, to one person of the application, naming the seats they were entered for.",
@@ -4310,6 +4268,21 @@
         ],
         "type": "string"
       },
+      "FLConfirmationViewExpired": {
+        "description": "A spent link, which opens nothing more: its deadline passed, or its record was decided or left the season.",
+        "properties": {
+          "state": {
+            "const": "expired",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "FLConfirmationViewExpired",
+        "type": "object"
+      },
       "FLDeclineBewerbungPayload": {
         "additionalProperties": false,
         "description": "Why the application was declined.",
@@ -4365,156 +4338,12 @@
         "const": 2,
         "type": "integer"
       },
-      "FLEinwilligung": {
-        "description": "What this person agreed may be published about them.\n\nIts keys stand together: a scope with no confirmation date claims somebody consented, and no surface can tell\nthat from one somebody gave.",
-        "properties": {
-          "confirmed_at": {
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Confirmed At",
-            "type": "string"
-          },
-          "date": {
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Date",
-            "type": "string"
-          },
-          "evidence": {
-            "$ref": "#/components/schemas/FLEinwilligungEvidenceSet"
-          },
-          "media": {
-            "title": "Media",
-            "type": "boolean"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/FLEinwilligungScope"
-          }
-        },
-        "required": [
-          "scope",
-          "date",
-          "confirmed_at",
-          "media",
-          "evidence"
+      "FLEinwilligungRecordKind": {
+        "enum": [
+          "bewerbung",
+          "saison"
         ],
-        "title": "FLEinwilligung",
-        "type": "object"
-      },
-      "FLEinwilligungEvidence": {
-        "description": "The evidence one consent choice keeps: the act that set its value, and on a withdrawal the grant it ended.",
-        "properties": {
-          "at": {
-            "title": "At",
-            "type": "string"
-          },
-          "given_before": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLEinwilligungReceipt"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "text_version": {
-            "$ref": "#/components/schemas/FLEinwilligungTextVersion"
-          }
-        },
-        "required": [
-          "at",
-          "text_version",
-          "given_before"
-        ],
-        "title": "FLEinwilligungEvidence",
-        "type": "object"
-      },
-      "FLEinwilligungEvidenceSet": {
-        "description": "Each choice's evidence, null until its person sets it: a record no person has answered carries none.",
-        "properties": {
-          "media": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLEinwilligungEvidence"
-              },
-              {
-                "$ref": "#/components/schemas/FLEinwilligungMailWithdrawal"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Media"
-          },
-          "scope": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLEinwilligungEvidence"
-              },
-              {
-                "$ref": "#/components/schemas/FLEinwilligungMailWithdrawal"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scope"
-          }
-        },
-        "required": [
-          "scope",
-          "media"
-        ],
-        "title": "FLEinwilligungEvidenceSet",
-        "type": "object"
-      },
-      "FLEinwilligungMailWithdrawal": {
-        "description": "The evidence of a withdrawal an administrator entered from the person's mail, and the grant it ended.\n\nNo label: the person withdrew in their own words, reading none of the league's.",
-        "properties": {
-          "at": {
-            "title": "At",
-            "type": "string"
-          },
-          "given_before": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLEinwilligungReceipt"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "via": {
-            "const": "mail",
-            "title": "Via",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "via",
-          "given_before"
-        ],
-        "title": "FLEinwilligungMailWithdrawal",
-        "type": "object"
-      },
-      "FLEinwilligungReceipt": {
-        "description": "When a person set one consent choice, and under which wording.",
-        "properties": {
-          "at": {
-            "title": "At",
-            "type": "string"
-          },
-          "text_version": {
-            "$ref": "#/components/schemas/FLEinwilligungTextVersion"
-          }
-        },
-        "required": [
-          "at",
-          "text_version"
-        ],
-        "title": "FLEinwilligungReceipt",
-        "type": "object"
+        "type": "string"
       },
       "FLEinwilligungScope": {
         "enum": [
@@ -4680,6 +4509,23 @@
           "registrierungen"
         ],
         "title": "FLEinwilligungWithdrawalReport",
+        "type": "object"
+      },
+      "FLEmailPayload": {
+        "additionalProperties": false,
+        "description": "One mailbox, in the body: an address on a path or in a query reaches the edge's access line.",
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "FLEmailPayload",
         "type": "object"
       },
       "FLEntryKnownTeam": {
@@ -4918,6 +4764,15 @@
         "title": "FLGenerateSpielplanPayload",
         "type": "object"
       },
+      "FLGrantChange": {
+        "enum": [
+          "granted",
+          "revoked",
+          "handover",
+          "address"
+        ],
+        "type": "string"
+      },
       "FLGrantData": {
         "description": "One step of what changes who holds the administration, as every holder in effect and the person named are told it.",
         "properties": {
@@ -4933,14 +4788,7 @@
             "title": "Address"
           },
           "change": {
-            "enum": [
-              "granted",
-              "revoked",
-              "handover",
-              "address"
-            ],
-            "title": "Change",
-            "type": "string"
+            "$ref": "#/components/schemas/FLGrantChange"
           },
           "effective_from": {
             "anyOf": [
@@ -4971,13 +4819,7 @@
             "title": "New Address"
           },
           "stage": {
-            "enum": [
-              "started",
-              "withdrawn",
-              "completed"
-            ],
-            "title": "Stage",
-            "type": "string"
+            "$ref": "#/components/schemas/FLGrantNoticeStage"
           }
         },
         "required": [
@@ -5004,6 +4846,14 @@
         ],
         "title": "FLGrantHandoverPassResponse",
         "type": "object"
+      },
+      "FLGrantNoticeStage": {
+        "enum": [
+          "started",
+          "withdrawn",
+          "completed"
+        ],
+        "type": "string"
       },
       "FLGrantRemovedResponse": {
         "description": "The address a removal or a withdrawal took the grant from, as the sign-in folds it.",
@@ -6578,6 +6428,15 @@
         "title": "FLOutboxHandoutResponse",
         "type": "object"
       },
+      "FLOutboxResultKind": {
+        "enum": [
+          "sent",
+          "retry",
+          "abandon",
+          "held"
+        ],
+        "type": "string"
+      },
       "FLOutboxResultPayload": {
         "additionalProperties": false,
         "description": "The outcome of one handed-out mail's send, reported as the send returns.",
@@ -6606,14 +6465,7 @@
             "type": "string"
           },
           "result": {
-            "enum": [
-              "sent",
-              "retry",
-              "abandon",
-              "held"
-            ],
-            "title": "Result",
-            "type": "string"
+            "$ref": "#/components/schemas/FLOutboxResultKind"
           }
         },
         "required": [
@@ -6666,6 +6518,17 @@
       "FLOutboxRetentionDays": {
         "const": 30,
         "type": "integer"
+      },
+      "FLOutboxRowState": {
+        "enum": [
+          "open",
+          "sent",
+          "held",
+          "barred",
+          "dropped",
+          "abandoned"
+        ],
+        "type": "string"
       },
       "FLOutboxSignInPayload": {
         "additionalProperties": false,
@@ -6753,16 +6616,7 @@
             ]
           },
           "state": {
-            "enum": [
-              "open",
-              "sent",
-              "held",
-              "barred",
-              "dropped",
-              "abandoned"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLOutboxRowState"
           },
           "undeliverable": {
             "description": "Whether the mail did not arrive: given up, or refused, suppressed or marked as spam by its recipient.",
@@ -6803,10 +6657,6 @@
             "title": "Name",
             "type": "string"
           },
-          "seats": {
-            "title": "Seats",
-            "type": "integer"
-          },
           "seats_confirmed": {
             "title": "Seats Confirmed",
             "type": "integer"
@@ -6816,8 +6666,7 @@
           "kind",
           "bewerbung_id",
           "name",
-          "seats_confirmed",
-          "seats"
+          "seats_confirmed"
         ],
         "title": "FLOverviewBewerbungRow",
         "type": "object"
@@ -8092,22 +7941,6 @@
         "title": "FLPostBewerbungPayload",
         "type": "object"
       },
-      "FLPostGrantPayload": {
-        "additionalProperties": false,
-        "properties": {
-          "email": {
-            "maxLength": 254,
-            "minLength": 1,
-            "title": "Email",
-            "type": "string"
-          }
-        },
-        "required": [
-          "email"
-        ],
-        "title": "FLPostGrantPayload",
-        "type": "object"
-      },
       "FLPostRegistrierungPayload": {
         "additionalProperties": false,
         "description": "One pupil registering through a team's link.\n\nThe team, the season, the state, the deadline and the confirmation link come from the invite and the clock, never from this body.",
@@ -8490,14 +8323,12 @@
           "reason": {
             "anyOf": [
               {
-                "const": "other_person",
-                "type": "string"
+                "$ref": "#/components/schemas/FLRegistrierungDecisionReason"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Reason"
+            ]
           },
           "saison_id": {
             "title": "Saison Id",
@@ -8598,21 +8429,6 @@
         "title": "FLRegistrierungConfirmationViewConfirmed",
         "type": "object"
       },
-      "FLRegistrierungConfirmationViewExpired": {
-        "description": "A lapsed link, or one whose club left the season, which opens nothing more.",
-        "properties": {
-          "state": {
-            "const": "expired",
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "FLRegistrierungConfirmationViewExpired",
-        "type": "object"
-      },
       "FLRegistrierungConfirmationViewValid": {
         "description": "A standing link: what the pupil registered for, until when, and the age bounds their answer is judged by.",
         "properties": {
@@ -8662,6 +8478,10 @@
         "title": "FLRegistrierungConfirmationViewValid",
         "type": "object"
       },
+      "FLRegistrierungDecisionReason": {
+        "const": "other_person",
+        "type": "string"
+      },
       "FLRegistrierungDeclinePayload": {
         "additionalProperties": false,
         "description": "Why the team declines, from a closed set or not at all.",
@@ -8669,14 +8489,12 @@
           "reason": {
             "anyOf": [
               {
-                "const": "other_person",
-                "type": "string"
+                "$ref": "#/components/schemas/FLRegistrierungDecisionReason"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Reason"
+            ]
           }
         },
         "required": [
@@ -8756,20 +8574,6 @@
           "deviates_from"
         ],
         "title": "FLRegistrierungPerson",
-        "type": "object"
-      },
-      "FLRegistrierungSweepResponse": {
-        "description": "One season's pass: the rows it passed over, which the next pass meets again.",
-        "properties": {
-          "failed": {
-            "title": "Failed",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "failed"
-        ],
-        "title": "FLRegistrierungSweepResponse",
         "type": "object"
       },
       "FLReplaceSaisonTeamPayload": {
@@ -9329,7 +9133,7 @@
         "type": "object"
       },
       "FLSaisonRetentionResponse": {
-        "description": "One season's pass over its season rows, fixture answers and match reports: the rows it passed over, which the next pass meets again.",
+        "description": "One season's retention pass: how many of its writes failed, each met again by the next pass.",
         "properties": {
           "failed": {
             "title": "Failed",
@@ -9926,21 +9730,6 @@
         "title": "FLSchiedsrichterConfirmationViewConfirmed",
         "type": "object"
       },
-      "FLSchiedsrichterConfirmationViewExpired": {
-        "description": "A lapsed link, which opens nothing more.",
-        "properties": {
-          "state": {
-            "const": "expired",
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "FLSchiedsrichterConfirmationViewExpired",
-        "type": "object"
-      },
       "FLSchiedsrichterConfirmationViewValid": {
         "description": "A standing link: the question's day and the age bounds its answer is judged by.",
         "properties": {
@@ -10234,21 +10023,12 @@
           "state": {
             "anyOf": [
               {
-                "enum": [
-                  "valid",
-                  "agreed",
-                  "declined",
-                  "expired",
-                  "invalid",
-                  "cancelled"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/FLSpielbestaetigungSchiedsrichterState"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "State"
+            ]
           },
           "submitted_at": {
             "anyOf": [
@@ -12515,6 +12295,14 @@
         "title": "FLSpielberichtSides",
         "type": "object"
       },
+      "FLSpielberichtSonderereignis": {
+        "enum": [
+          "abgebrochen",
+          "nichtantreten_team1",
+          "nichtantreten_team2"
+        ],
+        "type": "string"
+      },
       "FLSpielberichtSpiel": {
         "description": "The fixture a report is about, as its form states it: no money, no booking, no result.",
         "properties": {
@@ -12743,18 +12531,12 @@
           "sonderereignis": {
             "anyOf": [
               {
-                "enum": [
-                  "abgebrochen",
-                  "nichtantreten_team1",
-                  "nichtantreten_team2"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/FLSpielberichtSonderereignis"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Sonderereignis"
+            ]
           },
           "team1_tore": {
             "anyOf": [
@@ -12807,18 +12589,12 @@
           "sonderereignis": {
             "anyOf": [
               {
-                "enum": [
-                  "abgebrochen",
-                  "nichtantreten_team1",
-                  "nichtantreten_team2"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/FLSpielberichtSonderereignis"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Sonderereignis"
+            ]
           }
         },
         "required": [
@@ -13030,17 +12806,7 @@
             "title": "Party"
           },
           "state": {
-            "enum": [
-              "valid",
-              "vorschlag",
-              "agreed",
-              "declined",
-              "expired",
-              "invalid",
-              "cancelled"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLSpielbestaetigungState"
           },
           "vorschlag_open": {
             "anyOf": [
@@ -13211,6 +12977,29 @@
         ],
         "title": "FLSpielbestaetigungSchiedsrichterAnswerPayload",
         "type": "object"
+      },
+      "FLSpielbestaetigungSchiedsrichterState": {
+        "enum": [
+          "valid",
+          "agreed",
+          "declined",
+          "expired",
+          "invalid",
+          "cancelled"
+        ],
+        "type": "string"
+      },
+      "FLSpielbestaetigungState": {
+        "enum": [
+          "valid",
+          "vorschlag",
+          "agreed",
+          "declined",
+          "expired",
+          "invalid",
+          "cancelled"
+        ],
+        "type": "string"
       },
       "FLSpielbestaetigungSweepResponse": {
         "description": "One season's pass, counted: what it closed, the rows it asked or reminded, and the mails it owed the Postausgang.",
@@ -13583,6 +13372,30 @@
         "title": "FLSpielerAdminRow",
         "type": "object"
       },
+      "FLSpielerAnswer": {
+        "description": "What a pupil answered, as the administration reads it: the day and the two choices, never the evidence.",
+        "properties": {
+          "confirmed_at": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "media": {
+            "title": "Media",
+            "type": "boolean"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/FLEinwilligungScope"
+          }
+        },
+        "required": [
+          "confirmed_at",
+          "scope",
+          "media"
+        ],
+        "title": "FLSpielerAnswer",
+        "type": "object"
+      },
       "FLSpielerPosition": {
         "enum": [
           "Tor",
@@ -13809,7 +13622,7 @@
             "type": "string"
           },
           "einwilligung": {
-            "$ref": "#/components/schemas/FLEinwilligung"
+            "$ref": "#/components/schemas/FLSpielerAnswer"
           },
           "email": {
             "title": "Email",
@@ -14659,23 +14472,6 @@
           "saison_status"
         ],
         "title": "FLSpieltagAdminResponse",
-        "type": "object"
-      },
-      "FLSubjectPayload": {
-        "additionalProperties": false,
-        "description": "Which mailbox is asking, folded to the one spelling the join, the header and the log agree on.",
-        "properties": {
-          "email": {
-            "maxLength": 254,
-            "minLength": 1,
-            "title": "Email",
-            "type": "string"
-          }
-        },
-        "required": [
-          "email"
-        ],
-        "title": "FLSubjectPayload",
         "type": "object"
       },
       "FLSubjectResponse": {
@@ -16586,7 +16382,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLAccountAddressChangePayload"
+                "$ref": "#/components/schemas/FLEmailPayload"
               }
             }
           },
@@ -17648,7 +17444,7 @@
                     "mapping": {
                       "confirmed": "#/components/schemas/FLBewerbungEinwilligungViewAnswered",
                       "declined": "#/components/schemas/FLBewerbungEinwilligungViewAnswered",
-                      "expired": "#/components/schemas/FLBewerbungEinwilligungViewExpired",
+                      "expired": "#/components/schemas/FLConfirmationViewExpired",
                       "saison_past": "#/components/schemas/FLBewerbungEinwilligungViewSaisonPast",
                       "valid": "#/components/schemas/FLBewerbungEinwilligungViewValid"
                     },
@@ -17665,7 +17461,7 @@
                       "$ref": "#/components/schemas/FLBewerbungEinwilligungViewAnswered"
                     },
                     {
-                      "$ref": "#/components/schemas/FLBewerbungEinwilligungViewExpired"
+                      "$ref": "#/components/schemas/FLConfirmationViewExpired"
                     }
                   ],
                   "title": "Response Bewerbungen Get Confirmation View"
@@ -17753,7 +17549,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FLBewerbungSweepResponse"
+                  "$ref": "#/components/schemas/FLSaisonRetentionResponse"
                 }
               }
             },
@@ -18131,7 +17927,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLPostGrantPayload"
+                "$ref": "#/components/schemas/FLEmailPayload"
               }
             }
           },
@@ -18528,7 +18324,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLSubjectPayload"
+                "$ref": "#/components/schemas/FLEmailPayload"
               }
             }
           },
@@ -18564,13 +18360,13 @@
     },
     "/api/identity/subject": {
       "post": {
-        "description": "Answer which confirmed, live contact seats, pupil records and referee records one mailbox holds, with its grant.\n\nThe address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with empty lists and no pupil\nrather than a 404.",
+        "description": "Answer which confirmed, live records one mailbox holds, with its grant: a contact seat only on a season granting a panel.\n\nThe address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with empty lists and no pupil\nrather than a 404.",
         "operationId": "identity_get_subject",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLSubjectPayload"
+                "$ref": "#/components/schemas/FLEmailPayload"
               }
             }
           },
@@ -18909,7 +18705,7 @@
                   "discriminator": {
                     "mapping": {
                       "confirmed": "#/components/schemas/FLRegistrierungConfirmationViewConfirmed",
-                      "expired": "#/components/schemas/FLRegistrierungConfirmationViewExpired",
+                      "expired": "#/components/schemas/FLConfirmationViewExpired",
                       "valid": "#/components/schemas/FLRegistrierungConfirmationViewValid"
                     },
                     "propertyName": "state"
@@ -18922,7 +18718,7 @@
                       "$ref": "#/components/schemas/FLRegistrierungConfirmationViewConfirmed"
                     },
                     {
-                      "$ref": "#/components/schemas/FLRegistrierungConfirmationViewExpired"
+                      "$ref": "#/components/schemas/FLConfirmationViewExpired"
                     }
                   ],
                   "title": "Response Registrierungen Get Confirmation View"
@@ -19010,7 +18806,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FLRegistrierungSweepResponse"
+                  "$ref": "#/components/schemas/FLSaisonRetentionResponse"
                 }
               }
             },
@@ -20221,7 +20017,7 @@
                   "discriminator": {
                     "mapping": {
                       "confirmed": "#/components/schemas/FLSchiedsrichterConfirmationViewConfirmed",
-                      "expired": "#/components/schemas/FLSchiedsrichterConfirmationViewExpired",
+                      "expired": "#/components/schemas/FLConfirmationViewExpired",
                       "valid": "#/components/schemas/FLSchiedsrichterConfirmationViewValid"
                     },
                     "propertyName": "state"
@@ -20234,7 +20030,7 @@
                       "$ref": "#/components/schemas/FLSchiedsrichterConfirmationViewConfirmed"
                     },
                     {
-                      "$ref": "#/components/schemas/FLSchiedsrichterConfirmationViewExpired"
+                      "$ref": "#/components/schemas/FLConfirmationViewExpired"
                     }
                   ],
                   "title": "Response Schiedsrichter Get Confirmation View"

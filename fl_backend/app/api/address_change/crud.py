@@ -283,7 +283,7 @@ async def start_the_change_in_session(
 
 
 # Why the effect is refused, in the order the link's view ranks its states.
-FLAddressChangeCause = Literal["expired", "taken"]
+type FLAddressChangeCause = Literal["expired", "taken"]
 
 
 @dataclass(frozen=True, kw_only=True)

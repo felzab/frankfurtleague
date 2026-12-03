@@ -7,7 +7,6 @@ from app.api.saisons.schemas import SAISON_FRAME_FIELDS, SAISON_FRAME_ORDER
 from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP, SPIELTAG_POSITION_LOOKUP, matchday_of
 from app.api.schiedsrichter.schemas import (
     FLSchiedsrichterConfirmationViewConfirmed,
-    FLSchiedsrichterConfirmationViewExpired,
     FLSchiedsrichterConfirmationViewValid,
     FLSchiedsrichterSpiel,
 )
@@ -25,6 +24,7 @@ from app.shared.einwilligung_evidence import TextVersions, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, SCHIEDSRICHTER_MIN_AGE_YEARS
+from app.shared.schemas.confirmation import FLConfirmationViewExpired
 from app.shared.schemas.literals import FLConfirmationState
 
 
@@ -116,15 +116,10 @@ def compose_mint_update(*, today: str) -> dict[str, Any]:
 
 
 def compose_einwilligung(*, scope: str, media: bool, today: str) -> dict[str, Any]:
-    """The record as the person's own press writes it.
-
-    `date` and `confirmed_at` are one day here where a pupil's are two: nobody enters this record
-    administratively, so it is given and confirmed in the same press.
-    """
+    """The record as the person's own press writes it, given and confirmed in that one press."""
 
     return {
         "scope": scope,
-        "date": today,
         "confirmed_at": today,
         "media": media,
     }
@@ -185,7 +180,7 @@ def compose_admin(schiedsrichter_raw: Mapping[str, Any], *, today: str) -> dict[
 
 def confirmation_view(
     *, einwilligung: Any, confirmation: Mapping[str, Any], today: str
-) -> FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLSchiedsrichterConfirmationViewExpired:
+) -> FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLConfirmationViewExpired:
     """What a reopened link shows, `state_of`'s state with the fields its page reads in that state."""
 
     state = state_of(einwilligung=einwilligung, confirmation=confirmation, today=today)
@@ -194,7 +189,7 @@ def confirmation_view(
         return FLSchiedsrichterConfirmationViewConfirmed(state=state, answered_at=str(einwilligung["confirmed_at"]))
 
     if state == "expired":
-        return FLSchiedsrichterConfirmationViewExpired(state=state)
+        return FLConfirmationViewExpired(state=state)
 
     # Served rather than retyped on the page: the floor the write is judged by is the one the paragraph a person reads
     # before consenting has to state.

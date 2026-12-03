@@ -8,7 +8,7 @@ from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungSchiedsrichte
 from app.api.spieler.schemas import FLEinwilligung
 from app.core.crud import Anchored
 from app.shared.schemas.bounds import TEAM_FULL_NAME_MAX_LENGTH
-from app.shared.schemas.confirmation import CustomToken, FLConfirmation
+from app.shared.schemas.confirmation import CustomToken, FLConfirmation, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
     CustomDateString,
     CustomNonEmptyString,
@@ -209,18 +209,12 @@ class FLSchiedsrichterConfirmationViewConfirmed(BaseReadModel):
     answered_at: CustomDateString
 
 
-class FLSchiedsrichterConfirmationViewExpired(BaseReadModel):
-    """A lapsed link, which opens nothing more."""
-
-    state: Literal["expired"]
-
-
 # One member per state, as the landing's season is: each state is served with exactly the fields its page reads, so a
 # confirmed link holding no day is a refused answer rather than a null the page must guess about. Nothing that says who
 # the person is: the link went to an address an administrator typed and nobody has confirmed, which behind a typo is a
 # stranger's.
 FLSchiedsrichterConfirmationViewResponse = Annotated[
-    FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLSchiedsrichterConfirmationViewExpired,
+    FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLConfirmationViewExpired,
     Field(discriminator="state"),
 ]
 

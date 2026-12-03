@@ -9,7 +9,6 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.bewerbungen.schemas import (
     FLBewerbungEinwilligungState,
     FLBewerbungEinwilligungViewAnswered,
-    FLBewerbungEinwilligungViewExpired,
     FLBewerbungEinwilligungViewValid,
     FLBewerbungSeatState,
     FLBewerbungWindowState,
@@ -41,6 +40,7 @@ from app.shared.schemas.bounds import (
     BIRTH_DATE_MAX_AGE_YEARS,
     SIGNATORY_MIN_AGE_YEARS,
 )
+from app.shared.schemas.confirmation import FLConfirmationViewExpired
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktKenntnisnahmeScope, FLKontaktSeat, FLTrikotFarbe
 
 
@@ -612,7 +612,7 @@ def seat_view(
     also: FLKontaktSeat | None,
     saison_id: str,
     schule: str,
-) -> FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewAnswered | FLBewerbungEinwilligungViewExpired:
+) -> FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired:
     """What a link shows in a state both records serve, with the fields its page reads in that state and no others."""
 
     if state == "valid":
@@ -632,7 +632,7 @@ def seat_view(
         )
 
     if state == "expired":
-        return FLBewerbungEinwilligungViewExpired(state=state)
+        return FLConfirmationViewExpired(state=state)
 
     # The decline beside the seat, or the stamp on it or kept beside it, whichever the state was read off.
     if state == "declined":

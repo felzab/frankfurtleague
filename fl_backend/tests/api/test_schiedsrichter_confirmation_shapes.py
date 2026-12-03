@@ -32,7 +32,7 @@ class TestWhatALeakedLinkLearns:
         assert {member.__name__: set(member.model_fields) for member in get_args(members)} == {
             "FLSchiedsrichterConfirmationViewValid": {"state", "minimum_age", "maximum_age", "deadline"},
             "FLSchiedsrichterConfirmationViewConfirmed": {"state", "answered_at"},
-            "FLSchiedsrichterConfirmationViewExpired": {"state"},
+            "FLConfirmationViewExpired": {"state"},
         }
 
     @pytest.mark.parametrize(

@@ -21,7 +21,7 @@ type FLSpielbestaetigungAnswerKind = Literal["agreed", "declined"]
 
 # Why a row stopped applying. `discarded` closes an open decline carrying a proposal alone: the decline stands
 # as the record, and what is discarded is the administrator's obligation to act on its proposal.
-FLSpielbestaetigungClosedReason = Literal[
+type FLSpielbestaetigungClosedReason = Literal[
     "ansetzung_changed",
     "austritt",
     "spiel_decided",
@@ -35,7 +35,7 @@ FLSpielbestaetigungClosedReason = Literal[
 
 # What a row reads as, the first state matching winning (`state_of`).
 # `vorschlag`: the other club's decline proposes another date; `cancelled`: the fixture was called off, whatever was answered.
-FLSpielbestaetigungState = Literal["valid", "vorschlag", "agreed", "declined", "expired", "invalid", "cancelled"]
+type FLSpielbestaetigungState = Literal["valid", "vorschlag", "agreed", "declined", "expired", "invalid", "cancelled"]
 
 
 # A sentence read on a card, as a ban's reason is, neither mailed as a decline's reason is nor kept on a
@@ -220,7 +220,7 @@ class FLSpielbestaetigungTeamAnswerPayload(BasePayload):
 # fixture's kick-off, which the Einteilung states.
 
 # A referee's row as their own list reads it. Never `vorschlag`, a referee proposing no date.
-FLSpielbestaetigungSchiedsrichterState = Literal["valid", "agreed", "declined", "expired", "invalid", "cancelled"]
+type FLSpielbestaetigungSchiedsrichterState = Literal["valid", "agreed", "declined", "expired", "invalid", "cancelled"]
 
 
 class FLSpielbestaetigungSchiedsrichterAnswerPayload(BasePayload):

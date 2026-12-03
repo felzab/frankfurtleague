@@ -21,7 +21,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.grants.admin_router import delete_grant, delete_handover, post_grant, post_handover
 from app.api.grants.crud import move_the_grant_in_session, owe_in_session
-from app.api.grants.schemas import FLPostGrantPayload
 from app.api.grants.services import compose_notice
 from app.api.grants.system_router import post_handover_pass
 from app.core.codes import Code
@@ -30,6 +29,7 @@ from app.core.crud import ANCHOR_FIELD
 from app.core.exceptions import APIError, DocumentNotFoundError
 from app.core.security import PASSKEY_FACTOR, SessionActor
 from app.shared.schemas.bounds import GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
+from app.shared.schemas.kontakt import FLEmailPayload
 from tests import acts
 from tests.app_client import app_client, app_under_test
 from tests.bans import ban_through_the_route
@@ -127,7 +127,7 @@ async def add(
     with acts.acting_as(acting_as):
         async with client.start_session(snapshot=True) as session:
             await post_grant(
-                payload=FLPostGrantPayload(email=email),
+                payload=FLEmailPayload(email=email),
                 grants_collection=grants if grants is not None else database[Collection.GRANTS],
                 ban_list_collection=database[Collection.BAN_LIST],
                 address_changes_collection=database[Collection.ADDRESS_CHANGES],

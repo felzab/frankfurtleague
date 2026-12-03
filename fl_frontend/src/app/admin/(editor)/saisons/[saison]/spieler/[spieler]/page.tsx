@@ -66,7 +66,6 @@ function einwilligungFacts({ person: { einwilligung } }: FLSpielerSaisonAdminRes
   return [
     { label: CONSENT.nameOnSite, value: { record: SPIELER_WORDINGS.scope.options[einwilligung.scope] } },
     { label: CONSENT.media, value: einwilligung.media ? CONSENT.yes : CONSENT.no },
-    { label: WORDS.givenOn, value: { record: formatDate(dayOf(einwilligung.date)) }, figures: true },
     { label: WORDS.confirmedOn, value: { record: formatDate(dayOf(einwilligung.confirmed_at)) }, figures: true },
   ];
 }

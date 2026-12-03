@@ -236,14 +236,6 @@ export interface FLAccountAddressChangeOpen {
   way: FLAddressChangeWay;
 }
 
-export interface FLAccountAddressChangePayload {
-  /**
-   * @minLength 1
-   * @maxLength 254
-   */
-  email: string;
-}
-
 /**
  * The change pending on the signed-in address.
  */
@@ -693,9 +685,9 @@ export interface FLOutboxDelivery {
   state: FLOutboxDeliveryState;
 }
 
-export type FLOutboxStatusState = (typeof FLOutboxStatusState)[keyof typeof FLOutboxStatusState];
+export type FLOutboxRowState = (typeof FLOutboxRowState)[keyof typeof FLOutboxRowState];
 
-export const FLOutboxStatusState = {
+export const FLOutboxRowState = {
   open: "open",
   sent: "sent",
   held: "held",
@@ -709,7 +701,7 @@ export const FLOutboxStatusState = {
  */
 export interface FLOutboxStatus {
   delivery: FLOutboxDelivery | null;
-  state: FLOutboxStatusState;
+  state: FLOutboxRowState;
   /** Whether the mail did not arrive: given up, or refused, suppressed or marked as spam by its recipient. */
   readonly undeliverable: boolean;
 }
@@ -840,6 +832,15 @@ export interface FLAddressChangeMovesResponse {
   moves: FLAddressChangeOpenMove[];
 }
 
+export type FLAddressChangeNewState = (typeof FLAddressChangeNewState)[keyof typeof FLAddressChangeNewState];
+
+export const FLAddressChangeNewState = {
+  valid: "valid",
+  expired: "expired",
+  not_confirmable: "not_confirmable",
+  confirmed: "confirmed",
+} as const;
+
 /**
  * The address on file's mail about an address change, its link minted at the hand-out into `stop.token_hashes`.
  *
@@ -851,6 +852,15 @@ export interface FLAddressChangeNoticeData {
   kind: "address_change_notice";
   way: FLAddressChangeWay;
 }
+
+export type FLAddressChangePreviousState = (typeof FLAddressChangePreviousState)[keyof typeof FLAddressChangePreviousState];
+
+export const FLAddressChangePreviousState = {
+  release_open: "release_open",
+  release_expired: "release_expired",
+  open: "open",
+  waiting_period: "waiting_period",
+} as const;
 
 export type FLAddressChangeRetentionDays = 30;
 
@@ -890,15 +900,6 @@ export interface FLAddressChangeViewEnded {
   way: FLAddressChangeWay;
 }
 
-export type FLAddressChangeViewNewState = (typeof FLAddressChangeViewNewState)[keyof typeof FLAddressChangeViewNewState];
-
-export const FLAddressChangeViewNewState = {
-  valid: "valid",
-  expired: "expired",
-  not_confirmable: "not_confirmable",
-  confirmed: "confirmed",
-} as const;
-
 /**
  * What the new mailbox's link opens while the change stands.
  */
@@ -907,18 +908,9 @@ export interface FLAddressChangeViewNew {
   effective_from: string | null;
   email: string | null;
   side: "new";
-  state: FLAddressChangeViewNewState;
+  state: FLAddressChangeNewState;
   way: FLAddressChangeWay;
 }
-
-export type FLAddressChangeViewPreviousState = (typeof FLAddressChangeViewPreviousState)[keyof typeof FLAddressChangeViewPreviousState];
-
-export const FLAddressChangeViewPreviousState = {
-  release_open: "release_open",
-  release_expired: "release_expired",
-  open: "open",
-  waiting_period: "waiting_period",
-} as const;
 
 /**
  * What the address on file's link opens: the step the change waits on, never whether the new mailbox could confirm it.
@@ -928,7 +920,7 @@ export interface FLAddressChangeViewPrevious {
   email: string | null;
   released_on: string | null;
   side: "previous";
-  state: FLAddressChangeViewPreviousState;
+  state: FLAddressChangePreviousState;
   way: FLAddressChangeWay;
 }
 
@@ -1300,9 +1292,9 @@ export interface FLBanListResponse {
   ban_list: FLBanListRow[];
 }
 
-export type FLBewerbungConfirmationState = (typeof FLBewerbungConfirmationState)[keyof typeof FLBewerbungConfirmationState];
+export type FLBewerbungSeatState = (typeof FLBewerbungSeatState)[keyof typeof FLBewerbungSeatState];
 
-export const FLBewerbungConfirmationState = {
+export const FLBewerbungSeatState = {
   valid: "valid",
   confirmed: "confirmed",
   declined: "declined",
@@ -1318,7 +1310,7 @@ export interface FLBewerbungConfirmation {
   declined_at: string | null;
   delivery: FLOutboxStatus | null;
   sent_at: string | null;
-  state: FLBewerbungConfirmationState;
+  state: FLBewerbungSeatState;
 }
 
 /**
@@ -1556,14 +1548,6 @@ export interface FLBewerbungEinwilligungViewAnswered {
   state: FLBewerbungEinwilligungViewAnsweredState;
 }
 
-/**
- * A spent link, its deadline passed or its application decided, which opens nothing more.
- */
-export const FLBewerbungEinwilligungViewExpiredValue = {
-  state: "expired",
-} as const;
-export type FLBewerbungEinwilligungViewExpired = typeof FLBewerbungEinwilligungViewExpiredValue;
-
 export type FLKontaktRow = (typeof FLKontaktRow)[keyof typeof FLKontaktRow];
 
 export const FLKontaktRow = {
@@ -1585,10 +1569,9 @@ export interface FLBewerbungEinwilligungViewSaisonPast {
   state: "saison_past";
 }
 
-export type FLBewerbungEinwilligungViewValidRecord =
-  (typeof FLBewerbungEinwilligungViewValidRecord)[keyof typeof FLBewerbungEinwilligungViewValidRecord];
+export type FLEinwilligungRecordKind = (typeof FLEinwilligungRecordKind)[keyof typeof FLEinwilligungRecordKind];
 
-export const FLBewerbungEinwilligungViewValidRecord = {
+export const FLEinwilligungRecordKind = {
   bewerbung: "bewerbung",
   saison: "saison",
 } as const;
@@ -1602,7 +1585,7 @@ export interface FLBewerbungEinwilligungViewValid {
   deadline: string;
   maximum_age: number;
   minimum_age: number;
-  record: FLBewerbungEinwilligungViewValidRecord;
+  record: FLEinwilligungRecordKind;
   saison_id: string;
   schule: string;
   seat: FLKontaktSeat;
@@ -1644,9 +1627,9 @@ export interface FLBewerbungSchuleOption {
   name: string;
 }
 
-export type FLBewerbungFormWindowState = (typeof FLBewerbungFormWindowState)[keyof typeof FLBewerbungFormWindowState];
+export type FLBewerbungWindowState = (typeof FLBewerbungWindowState)[keyof typeof FLBewerbungWindowState];
 
-export const FLBewerbungFormWindowState = {
+export const FLBewerbungWindowState = {
   running: "running",
   upcoming: "upcoming",
   closed: "closed",
@@ -1659,7 +1642,7 @@ export const FLBewerbungFormWindowState = {
 export interface FLBewerbungFormWindow {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   start: string;
-  state: FLBewerbungFormWindowState;
+  state: FLBewerbungWindowState;
 }
 
 /**
@@ -1860,13 +1843,6 @@ export interface FLBewerbungSingleResponse {
   shorthand: string | null;
 }
 
-/**
- * One season's pass: the rows it passed over, which the next pass meets again.
- */
-export interface FLBewerbungSweepResponse {
-  failed: number;
-}
-
 export interface FLBewerbungTrikotPayload {
   /** @maxLength 500 */
   existing_set: string;
@@ -1953,6 +1929,14 @@ export const FLConfirmationState = {
 } as const;
 
 /**
+ * A spent link, which opens nothing more: its deadline passed, or its record was decided or left the season.
+ */
+export const FLConfirmationViewExpiredValue = {
+  state: "expired",
+} as const;
+export type FLConfirmationViewExpired = typeof FLConfirmationViewExpiredValue;
+
+/**
  * Why the application was declined.
  */
 export interface FLDeclineBewerbungPayload {
@@ -1979,58 +1963,6 @@ export type FLDeliveryDeadlineDays = 2;
 export type FLNameSpielplanTextVersion = "2026-11-name-spielplan-1";
 
 export type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion;
-
-/**
- * When a person set one consent choice, and under which wording.
- */
-export interface FLEinwilligungReceipt {
-  at: string;
-  text_version: FLEinwilligungTextVersion;
-}
-
-/**
- * The evidence one consent choice keeps: the act that set its value, and on a withdrawal the grant it ended.
- */
-export interface FLEinwilligungEvidence {
-  at: string;
-  given_before: FLEinwilligungReceipt | null;
-  text_version: FLEinwilligungTextVersion;
-}
-
-/**
- * The evidence of a withdrawal an administrator entered from the person's mail, and the grant it ended.
- *
- * No label: the person withdrew in their own words, reading none of the league's.
- */
-export interface FLEinwilligungMailWithdrawal {
-  at: string;
-  given_before: FLEinwilligungReceipt | null;
-  via: "mail";
-}
-
-/**
- * Each choice's evidence, null until its person sets it: a record no person has answered carries none.
- */
-export interface FLEinwilligungEvidenceSet {
-  media: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | null;
-  scope: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | null;
-}
-
-/**
- * What this person agreed may be published about them.
- *
- * Its keys stand together: a scope with no confirmation date claims somebody consented, and no surface can tell
- * that from one somebody gave.
- */
-export interface FLEinwilligung {
-  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  confirmed_at: string;
-  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  date: string;
-  evidence: FLEinwilligungEvidenceSet;
-  media: boolean;
-  scope: FLEinwilligungScope;
-}
 
 export type FLWithdrawalChoice = (typeof FLWithdrawalChoice)[keyof typeof FLWithdrawalChoice];
 
@@ -2063,6 +1995,17 @@ export interface FLEinwilligungWithdrawalReport {
   registrierungen: FLWithdrawalChoice[];
   schiedsrichter: FLWithdrawalChoice[];
   spieler: FLWithdrawalChoice[];
+}
+
+/**
+ * One mailbox, in the body: an address on a path or in a query reaches the edge's access line.
+ */
+export interface FLEmailPayload {
+  /**
+   * @minLength 1
+   * @maxLength 254
+   */
+  email: string;
 }
 
 /**
@@ -2212,18 +2155,18 @@ export interface FLGenerateSpielplanPayload {
   replace?: boolean;
 }
 
-export type FLGrantDataChange = (typeof FLGrantDataChange)[keyof typeof FLGrantDataChange];
+export type FLGrantChange = (typeof FLGrantChange)[keyof typeof FLGrantChange];
 
-export const FLGrantDataChange = {
+export const FLGrantChange = {
   granted: "granted",
   revoked: "revoked",
   handover: "handover",
   address: "address",
 } as const;
 
-export type FLGrantDataStage = (typeof FLGrantDataStage)[keyof typeof FLGrantDataStage];
+export type FLGrantNoticeStage = (typeof FLGrantNoticeStage)[keyof typeof FLGrantNoticeStage];
 
-export const FLGrantDataStage = {
+export const FLGrantNoticeStage = {
   started: "started",
   withdrawn: "withdrawn",
   completed: "completed",
@@ -2234,11 +2177,11 @@ export const FLGrantDataStage = {
  */
 export interface FLGrantData {
   address: string | null;
-  change: FLGrantDataChange;
+  change: FLGrantChange;
   effective_from: string | null;
   kind: "grant";
   new_address: string | null;
-  stage: FLGrantDataStage;
+  stage: FLGrantNoticeStage;
 }
 
 export interface FLGrantHandoverPassResponse {
@@ -2929,12 +2872,14 @@ export interface FLRegistrierungLinkData {
   team: string;
 }
 
+export type FLRegistrierungDecisionReason = "other_person";
+
 /**
  * A team's decline, to a pupil whose address was confirmed.
  */
 export interface FLRegistrierungAbsageData {
   kind: "registrierung_absage";
-  reason: "other_person" | null;
+  reason: FLRegistrierungDecisionReason | null;
   saison_id: string;
   team: string;
 }
@@ -2991,9 +2936,9 @@ export interface FLOutboxHandoutResponse {
   mails: FLOutboxHandout[];
 }
 
-export type FLOutboxResultPayloadResult = (typeof FLOutboxResultPayloadResult)[keyof typeof FLOutboxResultPayloadResult];
+export type FLOutboxResultKind = (typeof FLOutboxResultKind)[keyof typeof FLOutboxResultKind];
 
-export const FLOutboxResultPayloadResult = {
+export const FLOutboxResultKind = {
   sent: "sent",
   retry: "retry",
   abandon: "abandon",
@@ -3009,7 +2954,7 @@ export interface FLOutboxResultPayload {
   id: string;
   /** @minLength 1 */
   lease: string;
-  result: FLOutboxResultPayloadResult;
+  result: FLOutboxResultKind;
 }
 
 export interface FLOutboxResultResponse {
@@ -3062,7 +3007,6 @@ export interface FLOverviewBewerbungRow {
   bewerbung_id: string;
   kind: FLOverviewBewerbungRowKind;
   name: string;
-  seats: number;
   seats_confirmed: number;
 }
 
@@ -3731,14 +3675,6 @@ export interface FLPostBewerbungPayload {
   wunschgegner?: string | null;
 }
 
-export interface FLPostGrantPayload {
-  /**
-   * @minLength 1
-   * @maxLength 254
-   */
-  email: string;
-}
-
 /**
  * One pupil registering through a team's link.
  *
@@ -3872,14 +3808,6 @@ export interface FLRegistrierungConfirmationViewConfirmed {
 }
 
 /**
- * A lapsed link, or one whose club left the season, which opens nothing more.
- */
-export const FLRegistrierungConfirmationViewExpiredValue = {
-  state: "expired",
-} as const;
-export type FLRegistrierungConfirmationViewExpired = typeof FLRegistrierungConfirmationViewExpiredValue;
-
-/**
  * A standing link: what the pupil registered for, until when, and the age bounds their answer is judged by.
  */
 export interface FLRegistrierungConfirmationViewValid {
@@ -3900,17 +3828,10 @@ export interface FLRegistrierungConfirmationViewValid {
  * Why the team declines, from a closed set or not at all.
  */
 export interface FLRegistrierungDeclinePayload {
-  reason: "other_person" | null;
+  reason: FLRegistrierungDecisionReason | null;
 }
 
 export type FLRegistrierungMinAgeYears = 16;
-
-/**
- * One season's pass: the rows it passed over, which the next pass meets again.
- */
-export interface FLRegistrierungSweepResponse {
-  failed: number;
-}
 
 /**
  * Which club takes this season's row over. The path names the club going out.
@@ -4074,7 +3995,7 @@ export interface FLSaisonOverviewResponse {
 }
 
 /**
- * One season's pass over its season rows, fixture answers and match reports: the rows it passed over, which the next pass meets again.
+ * One season's retention pass: how many of its writes failed, each met again by the next pass.
  */
 export interface FLSaisonRetentionResponse {
   failed: number;
@@ -4219,14 +4140,6 @@ export interface FLSchiedsrichterConfirmationViewConfirmed {
 }
 
 /**
- * A lapsed link, which opens nothing more.
- */
-export const FLSchiedsrichterConfirmationViewExpiredValue = {
-  state: "expired",
-} as const;
-export type FLSchiedsrichterConfirmationViewExpired = typeof FLSchiedsrichterConfirmationViewExpiredValue;
-
-/**
  * A standing link: the question's day and the age bounds its answer is judged by.
  */
 export interface FLSchiedsrichterConfirmationViewValid {
@@ -4253,9 +4166,10 @@ export interface FLSchiedsrichterSingleResponse {
   schiedsrichter: FLSchiedsrichterAdmin;
 }
 
-export type FLSchiedsrichterSpielState = (typeof FLSchiedsrichterSpielState)[keyof typeof FLSchiedsrichterSpielState] | null;
+export type FLSpielbestaetigungSchiedsrichterState =
+  (typeof FLSpielbestaetigungSchiedsrichterState)[keyof typeof FLSpielbestaetigungSchiedsrichterState];
 
-export const FLSchiedsrichterSpielState = {
+export const FLSpielbestaetigungSchiedsrichterState = {
   valid: "valid",
   agreed: "agreed",
   declined: "declined",
@@ -4301,7 +4215,7 @@ export interface FLSchiedsrichterSpiel {
   spieltag_id: string;
   /** @minimum 1 */
   spieltag_position: number;
-  state: FLSchiedsrichterSpielState;
+  state: FLSpielbestaetigungSchiedsrichterState | null;
   submitted_at: string | null;
   team1: FLSpielTeamFieldJoined | null;
   team1_quelle: FLSpielQuelle | null;
@@ -4371,10 +4285,9 @@ export interface FLSpielEditorAufstellungen {
   team2: FLAufstellungSummary | null;
 }
 
-export type FLSpielberichtVorschlagSonderereignis =
-  (typeof FLSpielberichtVorschlagSonderereignis)[keyof typeof FLSpielberichtVorschlagSonderereignis] | null;
+export type FLSpielberichtSonderereignis = (typeof FLSpielberichtSonderereignis)[keyof typeof FLSpielberichtSonderereignis];
 
-export const FLSpielberichtVorschlagSonderereignis = {
+export const FLSpielberichtSonderereignis = {
   abgebrochen: "abgebrochen",
   nichtantreten_team1: "nichtantreten_team1",
   nichtantreten_team2: "nichtantreten_team2",
@@ -4388,7 +4301,7 @@ export const FLSpielberichtVorschlagSonderereignis = {
  */
 export interface FLSpielberichtVorschlag {
   elfmeterschiessen: FLSpielElfmeterschiessen | null;
-  sonderereignis: FLSpielberichtVorschlagSonderereignis;
+  sonderereignis: FLSpielberichtSonderereignis | null;
   team1_tore: number | null;
   team2_tore: number | null;
 }
@@ -4617,21 +4530,12 @@ export interface FLSpielberichtCardPayload {
   spieler_id: string | null;
 }
 
-export type FLSpielberichtVorschlagPayloadSonderereignis =
-  (typeof FLSpielberichtVorschlagPayloadSonderereignis)[keyof typeof FLSpielberichtVorschlagPayloadSonderereignis] | null;
-
-export const FLSpielberichtVorschlagPayloadSonderereignis = {
-  abgebrochen: "abgebrochen",
-  nichtantreten_team1: "nichtantreten_team1",
-  nichtantreten_team2: "nichtantreten_team2",
-} as const;
-
 /**
  * What the referee proposes beside the goals: a shoot-out, or the event the match ended in.
  */
 export interface FLSpielberichtVorschlagPayload {
   elfmeterschiessen: FLSpielElfmeterschiessenPayload | null;
-  sonderereignis: FLSpielberichtVorschlagPayloadSonderereignis;
+  sonderereignis: FLSpielberichtSonderereignis | null;
 }
 
 /**
@@ -4757,9 +4661,9 @@ export interface FLSpielbestaetigungAnswer {
   vorschlag: FLSpielbestaetigungAppointment | null;
 }
 
-export type FLSpielbestaetigungEditorRowState = (typeof FLSpielbestaetigungEditorRowState)[keyof typeof FLSpielbestaetigungEditorRowState];
+export type FLSpielbestaetigungState = (typeof FLSpielbestaetigungState)[keyof typeof FLSpielbestaetigungState];
 
-export const FLSpielbestaetigungEditorRowState = {
+export const FLSpielbestaetigungState = {
   valid: "valid",
   vorschlag: "vorschlag",
   agreed: "agreed",
@@ -4797,7 +4701,7 @@ export interface FLSpielbestaetigungEditorRow {
   id: string;
   lapsed_on: string | null;
   party: FLSpielbestaetigungPartyTeam | FLSpielbestaetigungPartySchiedsrichter;
-  state: FLSpielbestaetigungEditorRowState;
+  state: FLSpielbestaetigungState;
   vorschlag_open: FLSpielbestaetigungEditorVorschlag | null;
 }
 
@@ -4947,6 +4851,16 @@ export interface FLSpielerAdminListResponse {
 }
 
 /**
+ * What a pupil answered, as the administration reads it: the day and the two choices, never the evidence.
+ */
+export interface FLSpielerAnswer {
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  confirmed_at: string;
+  media: boolean;
+  scope: FLEinwilligungScope;
+}
+
+/**
  * One squad row as an anonymous visitor may read it: the surname an initial, and no `stufe` or consent record.
  */
 export interface FLSpielerPublic {
@@ -4978,7 +4892,7 @@ export interface FLSpielerSaisonKader {
 export interface FLSpielerSaisonPerson {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   birth_date: string;
-  einwilligung: FLEinwilligung;
+  einwilligung: FLSpielerAnswer;
   email: string;
   /** @minLength 1 */
   first_name: string;
@@ -5121,17 +5035,6 @@ export interface FLSpieltagAdmin {
 export interface FLSpieltagAdminResponse {
   saison_status: FLSaisonStatus;
   spieltag: FLSpieltagAdmin;
-}
-
-/**
- * Which mailbox is asking, folded to the one spelling the join, the header and the log agree on.
- */
-export interface FLSubjectPayload {
-  /**
-   * @minLength 1
-   * @maxLength 254
-   */
-  email: string;
 }
 
 /**

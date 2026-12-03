@@ -9,7 +9,6 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.bewerbungen.schemas import (
     FLBewerbungEinwilligungAnswerPayload,
     FLBewerbungEinwilligungViewAnswered,
-    FLBewerbungEinwilligungViewExpired,
     FLBewerbungEinwilligungViewResponse,
     FLBewerbungEinwilligungViewSaisonPast,
     FLBewerbungEinwilligungViewValid,
@@ -108,7 +107,7 @@ from app.shared.einwilligung import find_self_media_refusal
 from app.shared.idempotency import build_key_filter
 from app.shared.links import confirmation_deadline_from, deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
-from app.shared.schemas.confirmation import FLTokenPayload
+from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice
 from app.shared.tokens import hash_token
 
@@ -303,12 +302,7 @@ async def _saison_view(
     saison_teams_collection: SaisonTeamsReadCollection,
     saisons_collection: SaisonsReadCollection,
     today: str,
-) -> (
-    FLBewerbungEinwilligungViewValid
-    | FLBewerbungEinwilligungViewSaisonPast
-    | FLBewerbungEinwilligungViewAnswered
-    | FLBewerbungEinwilligungViewExpired
-):
+) -> FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired:
     """The view of a link no application holds, read off the season row holding it, or the unknown-token refusal."""
 
     row = await saison_teams_collection.find_one(build_token_filter(token_hash=token_hash), projection=SAISON_EINWILLIGUNG_FIELDS)

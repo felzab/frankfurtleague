@@ -298,7 +298,7 @@ class TestEachKindLandsOnItsCard:
             ],
             key=str,
         )
-        assert (riedberg["bewerbung_id"], riedberg["seats_confirmed"], riedberg["seats"]) == (str(NEW_SCHOOL), 2, 3)
+        assert (riedberg["bewerbung_id"], riedberg["seats_confirmed"]) == (str(NEW_SCHOOL), 2)
 
     async def test_a_fault_row_serves_only_what_its_line_words(self, seeded_url: str):
         """The club standing twice on the clash's matchday, by its season name: the fixture is the row's own, so nothing else is served."""

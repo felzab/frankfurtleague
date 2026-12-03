@@ -4,7 +4,6 @@ from typing import Any
 from fastapi import APIRouter
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.registrierungen.schemas import FLRegistrierungSweepResponse
 from app.api.registrierungen.services import build_decline_filter, build_unconfirmed_filter, build_undecided_filter
 from app.core.crud import delete_many_from_db, pull_many_from_db, pull_one_from_db
 from app.core.dependencies import (
@@ -18,6 +17,7 @@ from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import save_each
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
+from app.shared.schemas.responses import FLSaisonRetentionResponse
 
 # System tier: this pass holds no session, so `bind_actor` would refuse it.
 router = APIRouter(prefix="/registrierungen", dependencies=SYSTEM_TIER)
@@ -34,7 +34,7 @@ async def sweep_registrierungen(
     saisons_collection: SaisonsCollection,
     db: DBClient,
     today: GermanDay,
-) -> FLRegistrierungSweepResponse:
+) -> FLSaisonRetentionResponse:
     """Erase one season's due registrations, as of today in Europe/Berlin.
 
     A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
@@ -99,4 +99,4 @@ async def sweep_registrierungen(
         if saved.cut:
             break
 
-    return FLRegistrierungSweepResponse(failed=failed)
+    return FLSaisonRetentionResponse(failed=failed)

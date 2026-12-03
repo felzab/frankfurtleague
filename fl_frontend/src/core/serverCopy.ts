@@ -13,8 +13,8 @@ import type {
   Code,
   FLBookingResource,
   FLCardColour,
-  FLGrantDataChange,
-  FLGrantDataStage,
+  FLGrantChange,
+  FLGrantNoticeStage,
   FLKontaktSeat,
   FLOverviewCardName,
   FLRefusedField,
@@ -541,8 +541,8 @@ export const SERVER_COPY = catalogue({
           handover: `Übergabe der ${ownerTier} gilt jetzt`,
           address: "Neue Adresse in der Verwaltung gilt jetzt",
         },
-      } satisfies Record<FLGrantDataChange | Exclude<FLGrantDataStage, "started" | "completed">, string> & {
-        completed: Record<Exclude<FLGrantDataChange, "granted" | "revoked">, string>;
+      } satisfies Record<FLGrantChange | Exclude<FLGrantNoticeStage, "started" | "completed">, string> & {
+        completed: Record<Exclude<FLGrantChange, "granted" | "revoked">, string>;
       },
       lead: {
         granted: (address: string) => `${address} bekommt Zugang zur Verwaltung.`,

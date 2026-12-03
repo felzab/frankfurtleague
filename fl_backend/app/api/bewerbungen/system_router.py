@@ -6,7 +6,6 @@ from fastapi import APIRouter
 from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.bewerbungen.schemas import FLBewerbungSweepResponse
 from app.api.bewerbungen.services import (
     build_deletion_filter,
     build_ended_after_filter,
@@ -42,6 +41,7 @@ from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, save_each
 from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS, LIST_LIMIT_DEFAULT
+from app.shared.schemas.responses import FLSaisonRetentionResponse
 
 # System tier: the sweep holds no session, so `bind_actor` would refuse it.
 router = APIRouter(prefix="/bewerbungen", dependencies=SYSTEM_TIER)
@@ -60,7 +60,7 @@ async def sweep_saison(
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
-) -> FLBewerbungSweepResponse:
+) -> FLSaisonRetentionResponse:
     """Run one season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.
 
     A row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock
@@ -226,4 +226,4 @@ async def sweep_saison(
         if saved.cut:
             break
 
-    return FLBewerbungSweepResponse(failed=failed)
+    return FLSaisonRetentionResponse(failed=failed)

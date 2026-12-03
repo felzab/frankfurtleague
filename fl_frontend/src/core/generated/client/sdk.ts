@@ -17,7 +17,6 @@ import type {
   BewerbungenGetBewerbungenAdminParams,
   BewerbungenPostKontaktSeatParams,
   FLAcceptBewerbungPayload,
-  FLAccountAddressChangePayload,
   FLAccountAddressChangeResponse,
   FLAccountEinwilligungenResponse,
   FLAccountEinwilligungPayload,
@@ -44,7 +43,6 @@ import type {
   FLBewerbungEinwilligungDeclined,
   FLBewerbungEinwilligungGiven,
   FLBewerbungEinwilligungViewAnswered,
-  FLBewerbungEinwilligungViewExpired,
   FLBewerbungEinwilligungViewSaisonPast,
   FLBewerbungEinwilligungViewValid,
   FLBewerbungenAdminListResponse,
@@ -52,10 +50,11 @@ import type {
   FLBewerbungKontaktSeatPayload,
   FLBewerbungKontaktSeatResponse,
   FLBewerbungSingleResponse,
-  FLBewerbungSweepResponse,
+  FLConfirmationViewExpired,
   FLDeclineBewerbungPayload,
   FLEinwilligungWithdrawalPayload,
   FLEinwilligungWithdrawalReport,
+  FLEmailPayload,
   FLErasureAddressPayload,
   FLErasurePayload,
   FLErasureSweepResponse,
@@ -94,7 +93,6 @@ import type {
   FLPatchTeamSaisonPayload,
   FLPostBanListEntryPayload,
   FLPostBewerbungPayload,
-  FLPostGrantPayload,
   FLPostRegistrierungPayload,
   FLPostSaisonPayload,
   FLPostSchiedsrichterPayload,
@@ -106,10 +104,8 @@ import type {
   FLRegistrierungAdmitPayload,
   FLRegistrierungConfirmationPayload,
   FLRegistrierungConfirmationViewConfirmed,
-  FLRegistrierungConfirmationViewExpired,
   FLRegistrierungConfirmationViewValid,
   FLRegistrierungDeclinePayload,
-  FLRegistrierungSweepResponse,
   FLReplaceSaisonTeamPayload,
   FLSaisonAdminResponse,
   FLSaisonFrameResponse,
@@ -120,7 +116,6 @@ import type {
   FLSchiedsrichterAccountEinwilligungPayload,
   FLSchiedsrichterConfirmationPayload,
   FLSchiedsrichterConfirmationViewConfirmed,
-  FLSchiedsrichterConfirmationViewExpired,
   FLSchiedsrichterConfirmationViewValid,
   FLSchiedsrichterListResponse,
   FLSchiedsrichterReactivateResponse,
@@ -145,7 +140,6 @@ import type {
   FLSpielPageResponse,
   FLSpielplanResponse,
   FLSpieltagAdminResponse,
-  FLSubjectPayload,
   FLSubjectResponse,
   FLSwapGruppenPayload,
   FLSweepSaisonsResponse,
@@ -240,7 +234,7 @@ export const getAccountPostAddressChangeUrl = (params?: AccountPostAddressChange
  * @summary Start a change of the signed-in person's address
  */
 export const accountPostAddressChange = async (
-  fLAccountAddressChangePayload: FLAccountAddressChangePayload,
+  fLEmailPayload: FLEmailPayload,
   params?: AccountPostAddressChangeParams,
   options?: Parameters<typeof adminKeyDryRunTransport>[1],
 ): Promise<void> => {
@@ -248,7 +242,7 @@ export const accountPostAddressChange = async (
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLAccountAddressChangePayload),
+    body: JSON.stringify(fLEmailPayload),
   });
 };
 
@@ -770,16 +764,10 @@ export const bewerbungenGetConfirmationView = async (
   fLTokenPayload: FLTokenPayload,
   options?: Parameters<typeof baseKeyReadTransport>[1],
 ): Promise<
-  | FLBewerbungEinwilligungViewValid
-  | FLBewerbungEinwilligungViewSaisonPast
-  | FLBewerbungEinwilligungViewAnswered
-  | FLBewerbungEinwilligungViewExpired
+  FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired
 > => {
   return baseKeyReadTransport<
-    | FLBewerbungEinwilligungViewValid
-    | FLBewerbungEinwilligungViewSaisonPast
-    | FLBewerbungEinwilligungViewAnswered
-    | FLBewerbungEinwilligungViewExpired
+    FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired
   >(getBewerbungenGetConfirmationViewUrl(), {
     ...options,
     method: "POST",
@@ -822,8 +810,8 @@ export const getBewerbungenSweepSaisonUrl = (saisonId: string) => {
 export const bewerbungenSweepSaison = async (
   saisonId: string,
   options?: Parameters<typeof systemKeyPassTransport>[1],
-): Promise<FLBewerbungSweepResponse> => {
-  return systemKeyPassTransport<FLBewerbungSweepResponse>(getBewerbungenSweepSaisonUrl(saisonId), {
+): Promise<FLSaisonRetentionResponse> => {
+  return systemKeyPassTransport<FLSaisonRetentionResponse>(getBewerbungenSweepSaisonUrl(saisonId), {
     ...options,
     method: "POST",
   });
@@ -999,7 +987,7 @@ export const getGrantsPostGrantUrl = (params?: GrantsPostGrantParams) => {
  * @summary Add an administrator
  */
 export const grantsPostGrant = async (
-  fLPostGrantPayload: FLPostGrantPayload,
+  fLEmailPayload: FLEmailPayload,
   params?: GrantsPostGrantParams,
   options?: Parameters<typeof adminKeyDryRunTransport>[1],
 ): Promise<void> => {
@@ -1007,7 +995,7 @@ export const grantsPostGrant = async (
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLPostGrantPayload),
+    body: JSON.stringify(fLEmailPayload),
   });
 };
 
@@ -1219,14 +1207,14 @@ export const getIdentityGetSignInUrl = () => {
  * @summary Say whether one mailbox may be offered a sign-in
  */
 export const identityGetSignIn = async (
-  fLSubjectPayload: FLSubjectPayload,
+  fLEmailPayload: FLEmailPayload,
   options?: Parameters<typeof systemKeyReadTransport>[1],
 ): Promise<FLSignInResponse> => {
   return systemKeyReadTransport<FLSignInResponse>(getIdentityGetSignInUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLSubjectPayload),
+    body: JSON.stringify(fLEmailPayload),
   });
 };
 
@@ -1235,21 +1223,21 @@ export const getIdentityGetSubjectUrl = () => {
 };
 
 /**
- * Answer which confirmed, live contact seats, pupil records and referee records one mailbox holds, with its grant.
+ * Answer which confirmed, live records one mailbox holds, with its grant: a contact seat only on a season granting a panel.
  *
  * The address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with empty lists and no pupil
  * rather than a 404.
  * @summary Say which league records one mailbox holds
  */
 export const identityGetSubject = async (
-  fLSubjectPayload: FLSubjectPayload,
+  fLEmailPayload: FLEmailPayload,
   options?: Parameters<typeof systemKeyReadTransport>[1],
 ): Promise<FLSubjectResponse> => {
   return systemKeyReadTransport<FLSubjectResponse>(getIdentityGetSubjectUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLSubjectPayload),
+    body: JSON.stringify(fLEmailPayload),
   });
 };
 
@@ -1422,15 +1410,16 @@ export const getRegistrierungenGetConfirmationViewUrl = () => {
 export const registrierungenGetConfirmationView = async (
   fLTokenPayload: FLTokenPayload,
   options?: Parameters<typeof baseKeyReadTransport>[1],
-): Promise<FLRegistrierungConfirmationViewValid | FLRegistrierungConfirmationViewConfirmed | FLRegistrierungConfirmationViewExpired> => {
-  return baseKeyReadTransport<
-    FLRegistrierungConfirmationViewValid | FLRegistrierungConfirmationViewConfirmed | FLRegistrierungConfirmationViewExpired
-  >(getRegistrierungenGetConfirmationViewUrl(), {
-    ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLTokenPayload),
-  });
+): Promise<FLRegistrierungConfirmationViewValid | FLRegistrierungConfirmationViewConfirmed | FLConfirmationViewExpired> => {
+  return baseKeyReadTransport<FLRegistrierungConfirmationViewValid | FLRegistrierungConfirmationViewConfirmed | FLConfirmationViewExpired>(
+    getRegistrierungenGetConfirmationViewUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+      body: JSON.stringify(fLTokenPayload),
+    },
+  );
 };
 
 export const getRegistrierungenPostInvitationViewUrl = () => {
@@ -1470,8 +1459,8 @@ export const getRegistrierungenSweepRegistrierungenUrl = (saisonId: string) => {
 export const registrierungenSweepRegistrierungen = async (
   saisonId: string,
   options?: Parameters<typeof systemKeyPassTransport>[1],
-): Promise<FLRegistrierungSweepResponse> => {
-  return systemKeyPassTransport<FLRegistrierungSweepResponse>(getRegistrierungenSweepRegistrierungenUrl(saisonId), {
+): Promise<FLSaisonRetentionResponse> => {
+  return systemKeyPassTransport<FLSaisonRetentionResponse>(getRegistrierungenSweepRegistrierungenUrl(saisonId), {
     ...options,
     method: "POST",
   });
@@ -2073,15 +2062,16 @@ export const getSchiedsrichterGetConfirmationViewUrl = () => {
 export const schiedsrichterGetConfirmationView = async (
   fLTokenPayload: FLTokenPayload,
   options?: Parameters<typeof baseKeyReadTransport>[1],
-): Promise<FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLSchiedsrichterConfirmationViewExpired> => {
-  return baseKeyReadTransport<
-    FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLSchiedsrichterConfirmationViewExpired
-  >(getSchiedsrichterGetConfirmationViewUrl(), {
-    ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLTokenPayload),
-  });
+): Promise<FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLConfirmationViewExpired> => {
+  return baseKeyReadTransport<FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLConfirmationViewExpired>(
+    getSchiedsrichterGetConfirmationViewUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+      body: JSON.stringify(fLTokenPayload),
+    },
+  );
 };
 
 export const getSchiedsrichterGetSelfSaisonsUrl = () => {

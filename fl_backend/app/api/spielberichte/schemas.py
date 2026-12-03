@@ -38,7 +38,7 @@ type FLCardColour = Literal["gelb", "gelb_rot", "rot"]
 
 # The events a referee may propose: the three a match that took place can end in. A fixture called off or struck
 # out has no report.
-FLSpielberichtSonderereignis = Literal["abgebrochen", "nichtantreten_team1", "nichtantreten_team2"]
+type FLSpielberichtSonderereignis = Literal["abgebrochen", "nichtantreten_team1", "nichtantreten_team2"]
 
 # Derived on every read from the report and the fixture, and stored nowhere. `cancelled` is a report on a fixture called
 # off or struck out since it was sent: the match took no place, so nothing awaits the administrator.

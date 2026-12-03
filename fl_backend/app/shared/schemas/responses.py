@@ -70,7 +70,7 @@ class FLSweepSaisonsResponse(BaseReadModel):
 
 
 class FLSaisonRetentionResponse(BaseReadModel):
-    """One season's pass over its season rows, fixture answers and match reports: the rows it passed over, which the next pass meets again."""
+    """One season's retention pass: how many of its writes failed, each met again by the next pass."""
 
     # One sum over every clock rather than a count per clock: the line logging each row names its clock.
     failed: int

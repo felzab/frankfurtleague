@@ -16,7 +16,7 @@ from app.api.grants.crud import (
     stop_the_handover_in_session,
 )
 from app.api.grants.guard import ADMIN_TIER
-from app.api.grants.schemas import FLGrantRemovedResponse, FLGrantRow, FLGrantsListResponse, FLPostGrantPayload
+from app.api.grants.schemas import FLGrantRemovedResponse, FLGrantRow, FLGrantsListResponse
 from app.api.grants.services import (
     find_barred_refusal,
     find_exists_refusal,
@@ -41,6 +41,7 @@ from app.core.security import ActorEmail, SessionActor, verify_admin_actor
 from app.core.transactions import transact
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.custom import CustomObjectId
+from app.shared.schemas.kontakt import FLEmailPayload
 
 router = APIRouter(
     prefix="/grants",
@@ -67,7 +68,8 @@ async def get_grants(grants_collection: GrantsReadCollection) -> FLGrantsListRes
     openapi_extra=SAFE_WHEN,
 )
 async def post_grant(
-    payload: FLPostGrantPayload,
+    # No tier in the body: a grant is made as `administration`, and `owner` is reached only by a handover.
+    payload: FLEmailPayload,
     grants_collection: GrantsCollection,
     ban_list_collection: BanListCollection,
     address_changes_collection: AddressChangeCollection,

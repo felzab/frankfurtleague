@@ -84,7 +84,7 @@ KONTAKTE: Final = kontakte_document(
 
 # The pupil's own confirmation, publishing the name and granting media.
 PUPIL_EINWILLIGUNG: Final = compose_initial(
-    block={"scope": "kader_public", "date": "2026-01-20", "confirmed_at": "2026-01-20", "media": True},
+    block={"scope": "kader_public", "confirmed_at": "2026-01-20", "media": True},
     at=confirmed_instant("2026-01-20"),
     text_versions=SPIELER_TEXT_VERSIONS,
 )

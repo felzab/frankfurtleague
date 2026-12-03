@@ -360,7 +360,6 @@ export const ADMIN_COPY = catalogue({
     person: "Person",
     deregisteredOn: "Ausgetragen am",
     einwilligung: "Einwilligung",
-    givenOn: "Erteilt am",
     confirmedOn: CONFIRMED_ON,
     kaderEntry: "Kadereintrag",
     reactivateConsequence: "Die Person steht wieder im Kader.",
