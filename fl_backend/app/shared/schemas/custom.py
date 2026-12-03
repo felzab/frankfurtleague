@@ -78,11 +78,8 @@ class CustomObjectIdAnnotation:
 
     @classmethod
     def __get_pydantic_json_schema__(cls, _core_schema: CoreSchema, handler: GetJsonSchemaHandler) -> JsonSchemaValue:
-        """What an ObjectId looks like on the wire, in both JSON schema modes: a string.
-
-        Declared rather than inferred: serialization walks to a plain validator no JSON schema can
-        describe. Not a `return_schema`, which would warn on every `keep_oid` dump.
-        """
+        """A string on the wire in both modes, declared since serialization walks to a plain validator no JSON schema describes."""
+        # Not a `return_schema` on the serializer, which warns on every `keep_oid` dump.
         return handler(core_schema.str_schema(pattern=f"^{OBJECT_ID_REGEX}$"))
 
 
@@ -105,11 +102,7 @@ BLANK_PATTERN = r"^\s*$"
 
 @dataclass(frozen=True)
 class AdmitsOnInput:
-    """The request-side schema also admits what a before-validator folds away.
-
-    The document describes a value after its fold, and a client generated from it refuses what the
-    backend accepts unless the request side says so; the response side keeps the folded shape.
-    """
+    """The request-side schema also admits what a before-validator folds away, so a generated client accepts what the backend does."""
 
     admitted: JsonSchemaValue
 
@@ -136,10 +129,8 @@ SHORTHAND_PATTERN = rf"^[A-Z]{{{TEAM_SHORTHAND_LENGTH}}}$"
 # What the fold turns into `SHORTHAND_PATTERN`: either case, and padding the strip takes off.
 SHORTHAND_INPUT_PATTERN = rf"^\s*[A-Za-z]{{{TEAM_SHORTHAND_LENGTH}}}\s*$"
 
-# Folded before the pattern judges it, on every model carrying a club's code: `uniq_shorthand` and
-# every comparison of codes are byte for byte, so `abc` and `ABC` would otherwise be two clubs. The
-# fold sits outermost, after the constraint, so it runs first; the request side publishes what the
-# fold accepts, the response side the folded code.
+# Folded before the pattern judges it, since `uniq_shorthand` compares byte for byte; the fold sits outermost so it runs
+# first, the request side publishing what the fold accepts and the response side the folded code.
 CustomShorthand = Annotated[
     str,
     StringConstraints(pattern=SHORTHAND_PATTERN),
@@ -198,11 +189,7 @@ CustomTimeString = Annotated[str, StringConstraints(pattern=TIME_REGEX, strict=T
 
 
 def refuse_reversed_span(*, start: str, end: str, kind: Rule) -> None:
-    """From a payload's validator alone: refusing a stored reversal on read would hide it from the edit that repairs it.
-
-    `kind` names the span, since one helper judges every span; a caller raising it from the end date's field validator
-    places it on that date, a model validator's refusal sitting at the model, where no box shows it.
-    """
+    """From a payload's end-date validator alone: refusing a stored reversal on read would hide it from the edit repairing it."""
 
     if end < start:
         raise rule_refusal(kind, "the span ends before it starts", {"start": start})
@@ -220,11 +207,7 @@ CustomOptionalPhoneString = Annotated[
 
 
 def validate_external_url(value: str) -> str:
-    """An http(s) URL safe to render into an href.
-
-    Scheme-restricted: a bare "is this a URL" check accepts `javascript:`, an XSS sink once React
-    renders it into an href. Not `AnyHttpUrl`, which normalises and would rewrite a stored value.
-    """
+    """An http(s) URL safe to render into an href, never `javascript:`, checked here since `AnyHttpUrl` would rewrite the value."""
     # The space is not among `URL_STRIPPED_CHARACTERS`, so surrounding spaces are the caller's to strip:
     # `urlsplit` ignores them internally, so a leading space would pass every check and be returned.
     parsed = value.translate(URL_STRIPPED_CHARACTERS)
@@ -240,9 +223,8 @@ def validate_external_url(value: str) -> str:
     if parts.scheme.lower() not in EXTERNAL_URL_SCHEMES:
         raise rule_refusal("url_not_accepted", "the URL must use http or https")
 
-    # `https://frankfurtleague.de@evil.example` resolves to `evil.example`: everything before the `@`
-    # is userinfo, which every host check below excludes and never sees. A surface that renders the
-    # string and follows the host sends a trusting reader to the attacker.
+    # `https://frankfurtleague.de@evil.example` resolves to `evil.example`, the part before the `@` being userinfo that
+    # every host check below never sees, so a reader trusting the rendered string would reach the attacker.
     if parts.username or parts.password:
         raise rule_refusal("url_not_accepted", "the URL must not carry credentials before the @")
 
@@ -274,9 +256,8 @@ def validate_external_url(value: str) -> str:
 
 CustomExternalUrl = Annotated[str, AfterValidator(validate_external_url)]
 
-# Absence spelled as null, as every other optional value here spells it, and the empty string
-# coerced to it first -- `validate_external_url` would reject `""`, and an empty `href` is a live
-# link to the current page rather than no link at all.
+# Absence spelled as null, the empty string coerced to it first, since an empty `href` is a live link to the current
+# page rather than no link at all.
 CustomOptionalExternalUrl = Annotated[CustomExternalUrl | None, BeforeValidator(parse_empty_string_to_none)]
 
 
@@ -285,9 +266,8 @@ CustomOptionalExternalUrl = Annotated[CustomExternalUrl | None, BeforeValidator(
 TEAM_WEBSITE_URL_MAX_LENGTH: Final = 300
 
 
-# A school's homepage as a payload writes it, for a club and an application alike: the acceptance parses a stored
-# school through the club's payload, so the two keep one rule. Composed from `str` rather than wrapping
-# `CustomExternalUrl`, so the ceiling is judged before the host regex runs, `validate_external_url` reading no length.
+# A school's homepage as a club's and an application's payload write it, one rule for both, composed from `str` so the
+# ceiling is judged before the host regex runs.
 CustomOptionalWebsiteUrl = Annotated[
     Annotated[
         str,

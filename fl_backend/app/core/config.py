@@ -11,9 +11,8 @@ from pydantic import AfterValidator, BaseModel, Field, SecretStr, ValidationErro
 from pydantic_core import ErrorDetails
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SecretsSettingsSource, SettingsConfigDict, SettingsError
 
-# The length the frontend pins each internal key to. An equality rather than a floor: the pair only
-# works when the two values are identical, so a key one side alone would refuse is a deployment
-# already broken.
+# The length the frontend pins each internal key to, an equality rather than a floor: the pair works only when both
+# values are identical.
 INTERNAL_API_KEY_LENGTH: Final = 64
 
 # RFC 9110's `VCHAR`, which a header carries as written: the guard's `secrets.compare_digest` raises
@@ -43,11 +42,7 @@ InternalAPIKey = Annotated[
 
 
 class EnvironmentValidationError(Exception):
-    """The settings refused, naming variables, secret files or a failure type, and nothing else.
-
-    Its own type rather than pydantic's: a `ValidationError` renders `input_value=`, so one reaching
-    the container log publishes the value that was rejected.
-    """
+    """The settings refused, naming variables, secret files or a failure type alone, as a `ValidationError` would print its input."""
 
 
 class _SecretFields(BaseModel):
@@ -79,10 +74,7 @@ SECRET_FILES: Final = tuple(str(field.validation_alias or name) for name, field 
 
 
 class BackendConfig(BaseSettings, _SecretFields):
-    """The settings: each credential from its own file, every other value from the environment.
-
-    Built without `_secrets_dir`, it opens no secret file: `get_config` hands it the directory `SECRETS_DIR` names.
-    """
+    """The settings: each credential from its own file under `_secrets_dir`, every other value from the environment."""
 
     # The characters MongoDB accepts in a database name: a value carrying a separator or a space
     # would otherwise open a namespace no other tool on this host can name.
@@ -112,21 +104,13 @@ class BackendConfig(BaseSettings, _SecretFields):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        # The secret files above the environment, "the order of the returned callables decides the
-        # priority of inputs" (https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/):
-        # the default ranks a variable above its file, so one left behind would win in silence. No
-        # dotenv source: every stack hands a setting as a variable, so a `.env` would be read by nothing
-        # but a run that should not see one.
+        # The secret files above the environment, whose default ranks a variable above its file so one left behind would
+        # win in silence; no dotenv source, since every stack hands a setting as a variable.
         return init_settings, file_secret_settings, env_settings
 
 
 def _refusal(issues: list[ErrorDetails], *, files: set[str]) -> EnvironmentValidationError:
-    """Each failing variable upper-cased as the environment spells it, and each failing file by name.
-
-    A failing credential is named by its file. An issue's own message and its `input_value` each quote
-    what was rejected, so neither is read. The first sentence is the frontend gate's too, so an
-    operator reading either service's refusal reads one wording.
-    """
+    """Each failing variable upper-cased and each failing file by name, in the frontend gate's wording, never quoting the input."""
     # `<unknown>` mirrors the frontend gate's answer for a locationless issue.
     failing = {str(issue["loc"][0]) if issue["loc"] else "<unknown>" for issue in issues}
     read_from_files = failing & set(SECRET_FILES)
@@ -145,13 +129,11 @@ def _absent(directory: Path) -> set[str]:
 
 
 def _unreadable(failure: BaseException, directory: Path) -> EnvironmentValidationError:
-    """A failed read as `<path> (<errno>)` where the failure carries both, by its type otherwise: never its text, which can quote a file.
-
-    The source wraps what a file's read raised, a warning included: the one it raises is its word for a directory at a
-    file's path, what Docker leaves where a bind mount's source file was missing.
-    """
+    """A failed read as `<path> (<errno>)` where the failure carries both, by its type otherwise: never its text, which can quote a file."""
     if isinstance(failure, SettingsError) and failure.__cause__ is not None:
         failure = failure.__cause__
+    # The source's warning is its word for a directory at a file's path, which Docker leaves where a bind mount's source
+    # file was missing.
     if isinstance(failure, Warning):
         found = (SecretsSettingsSource.find_case_path(directory, name, case_sensitive=False) for name in SECRET_FILES)
         paths = [f"{path} (EISDIR)" for path in found if path is not None and path.is_dir()]
@@ -166,11 +148,7 @@ def _unreadable(failure: BaseException, directory: Path) -> EnvironmentValidatio
 
 @lru_cache
 def get_config() -> BackendConfig:
-    """The settings, built once and reused, the credentials read from the directory `SECRETS_DIR` names.
-
-    A function rather than a module-level instance, which would make importing any module touching
-    configuration read the environment as a side effect.
-    """
+    """The settings, built once and reused, the credentials read from the directory `SECRETS_DIR` names."""
     # Read before the build, which takes the directory as an argument: the settings loader is the one
     # reader of the environment the ban permits.
     directory = Path(os.environ.get("SECRETS_DIR", DEFAULT_SECRETS_DIR))  # noqa: TID251
@@ -193,9 +171,5 @@ def get_config() -> BackendConfig:
 
 
 def get_app_config(request: Request) -> BackendConfig:
-    """The settings the application was built with, read per request rather than from `get_config`.
-
-    Held on the application, so one built with other settings answers with them and no dependency is
-    replaced to make it do so.
-    """
+    """The settings the application was built with, held on it, so one built with other settings answers with them."""
     return request.app.state.config

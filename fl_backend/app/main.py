@@ -71,9 +71,8 @@ from app.shared.schemas.bounds import (
 from app.shared.schemas.einwilligung import FLEinwilligungTextVersion
 from app.shared.schemas.responses import FLFailureBody
 
-# Every router under its slice's tag, the first segment of each path it serves, so an operation's id
-# is `<tag>_<handler>`: a handler's name is unique within its slice. Which key a router takes its
-# guard publishes, as the operation's `security`.
+# Every router under its slice's tag, the first segment of each path it serves, so an operation's id is
+# `<tag>_<handler>`, a handler's name being unique within its slice.
 ROUTERS: Mapping[str, tuple[APIRouter, ...]] = {
     "address_change": (address_change_public_router, address_change_admin_router, address_change_system_router),
     "action_log": (action_log_admin_router,),
@@ -120,10 +119,7 @@ FAILURE_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
 
 
 def with_failure_responses(document: Mapping[str, Any]) -> dict[str, Any]:
-    """`document` publishing the shared response every operation's `FAILURE_RESPONSES` refers to, and the bodies it carries.
-
-    FastAPI publishes a model only where an operation names it, and this one is named by reference.
-    """
+    """`document` publishing the shared failure response and its bodies, which FastAPI publishes only where an operation names one."""
 
     components = document.get("components", {})
     bodies = models_json_schema([(FLFailureBody, "serialization")], ref_template=SCHEMA_REF)[1]["$defs"]
@@ -143,9 +139,8 @@ type FLFetchTimeoutMs = Literal[15000]
 type FLPassFetchTimeoutMs = Literal[65000]
 type FLMailTimeoutMs = Literal[15000]
 
-# Every alias a frontend constant is checked against: a value a page, a mail or a control states, the frontend's call
-# bounds, and the domain rules' kinds and the field codes, which the catalogue's phrases are keyed by. No model names
-# `Rule` or `FieldCode`: a refused field's `kind` is one of Pydantic's own error types as often.
+# Every alias a frontend constant is checked against, `Rule` and `FieldCode` among them, which no model names since a
+# refused field's `kind` is one of Pydantic's own error types as often.
 MIRRORED_CONSTANTS: Final = (
     *ADDRESS_CHANGE_BOUNDS,
     *GRANT_BOUNDS,
@@ -172,10 +167,7 @@ MIRRORED_CONSTANTS: Final = (
 
 
 def with_mirrored_constants(document: Mapping[str, Any]) -> dict[str, Any]:
-    """`document` publishing each of `MIRRORED_CONSTANTS` as a schema of its own, which the frontend's constants are checked against.
-
-    No operation names one alone, and Pydantic inlines an alias that a model references only once.
-    """
+    """`document` publishing each of `MIRRORED_CONSTANTS` as its own schema, which Pydantic inlines where one model alone uses it."""
 
     components = document.get("components", {})
     adapters: list[tuple[str, JsonSchemaMode, TypeAdapter[Any]]] = [
@@ -205,11 +197,7 @@ def publish_document(app: FastAPI) -> None:
 
 
 def mount_api(app: FastAPI) -> None:
-    """Every router under `/api`, and the document they publish.
-
-    Apart from `create_app`, since nothing here reads the configuration: the document is built from
-    the routes alone, with no settings to supply.
-    """
+    """Every router under `/api` and the document they publish, built from the routes alone with no configuration read."""
 
     for tag, routers in ROUTERS.items():
         for router in routers:
@@ -228,11 +216,7 @@ BOOT_REFUSED: Final = 3
 
 
 def create_shell() -> FastAPI:
-    """The application every route is served inside: the trace layer, the failure handlers and the lifespan, with no route.
-
-    Apart from `create_app`, which mounts the routers into it, so the stack a request passes through
-    is assembled in one place.
-    """
+    """The application every route is served inside: the trace layer, the failure handlers and the lifespan, with no route."""
 
     # FastAPI's `openapi_url=None` serves no document and so no `/docs` or `/redoc` page: the published
     # contract is the committed one, built from the routes alone, and no route here answers unguarded but the two probes.
@@ -243,12 +227,7 @@ def create_shell() -> FastAPI:
 
 
 def create_app(config: BackendConfig | None = None) -> FastAPI:
-    """Build the application.
-
-    A function, so the composition root is a choice rather than an import side effect. `config` is
-    what every request reads, the environment's and the secret files' where none is passed. The caller
-    sets up logging first, so a refusal of those settings is logged in the service's format.
-    """
+    """Build the application on `config`, the environment's and the secret files' where none is passed, its caller logging first."""
 
     try:
         config = config or get_config()

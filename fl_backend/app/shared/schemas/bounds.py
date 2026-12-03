@@ -17,9 +17,8 @@ ADDRESS_DISTRICT_MAX_LENGTH: Final = 80
 # alphabet of digits, a hyphen and a/b/c can spell as a real address. Anything longer is not one.
 ADDRESS_HOUSE_NUMBER_MAX_LENGTH: Final = 16
 
-# RFC 5321's whole-address ceiling, the one email-validator already applies. Published, so the frontend's address rule
-# refuses at the same length: past it the API's payload_refused marks the box with a generic sentence rather than the
-# length's own German.
+# RFC 5321's whole-address ceiling, which email-validator applies, published so the frontend's address rule refuses at
+# the same length with the length's own German rather than the API's generic sentence.
 type FLKontaktEmailMaxLength = Literal[254]
 KONTAKT_EMAIL_MAX_LENGTH: Final[FLKontaktEmailMaxLength] = 254
 
@@ -34,11 +33,8 @@ BIRTH_DATE_MAX_AGE_YEARS: Final = 120
 type FLSignatoryMinAgeYears = Literal[18]
 SIGNATORY_MIN_AGE_YEARS: Final[FLSignatoryMinAgeYears] = 18
 
-# How long every link asking a person to confirm themselves answers: an application's seat, a season row's seat, a
-# pupil's registration and a referee's entry, a re-send restarting the clock. A declined application or registration
-# goes this long after its decision too, as an unconfirmed one goes after its deadline, so the privacy notice states one
-# figure for both. A row stores the deadline it was given, so raising this moves no link already mailed. Published, since
-# the privacy notice, the mails and the link pages state it.
+# How long every link asking a person to confirm themselves answers, and a declined application or registration stays,
+# one figure the privacy notice states; a row stores the deadline it was given, so raising this moves no mailed link.
 type FLConfirmationDeadlineDays = Literal[14]
 CONFIRMATION_DEADLINE_DAYS: Final[FLConfirmationDeadlineDays] = 14
 
@@ -61,9 +57,8 @@ SAISON_ID_LENGTH: Final = 4
 # The most rows one list read takes: no request names a page size, so a list is cut here and a whole read refuses a set past it.
 LIST_LIMIT_DEFAULT: Final = 1024
 
-# How long the action log keeps a row, counted from the write it recorded. Published in years, which the privacy notice
-# states in months; a plain year of seconds below, because the database counts no calendar months and seconds are the
-# unit an index's `expireAfterSeconds` takes.
+# How long the action log keeps a row from the write it recorded, in years, and as a plain year of seconds for the
+# index's `expireAfterSeconds`, which counts no calendar months.
 type FLActionLogRetentionYears = Literal[1]
 ACTION_LOG_RETENTION_YEARS: Final[FLActionLogRetentionYears] = 1
 ACTION_LOG_ENTRY_RETENTION_SECONDS: Final = ACTION_LOG_RETENTION_YEARS * 365 * 24 * 60 * 60
@@ -78,9 +73,8 @@ ACTION_LOG_PAGE_SIZE: Final[FLActionLogPageSize] = 50
 type FLBanDurationSaisons = Literal[5]
 BAN_DURATION_SAISONS: Final[FLBanDurationSaisons] = 5
 
-# How long a step of an address change waits from its asking: the new mailbox's link, or the question
-# the person's own change asks the address on file. NIST SP 800-63B-4 `#issuedrecovery` caps an emailed recovery code
-# at 24 hours.
+# How long a step of an address change waits from its asking, as NIST SP 800-63B-4 `#issuedrecovery` caps an emailed
+# recovery code at 24 hours.
 type FLAddressChangeValidHours = Literal[24]
 ADDRESS_CHANGE_VALID_HOURS: Final[FLAddressChangeValidHours] = 24
 
@@ -89,10 +83,8 @@ ADDRESS_CHANGE_VALID_HOURS: Final[FLAddressChangeValidHours] = 24
 type FLAddressChangeWaitingPeriodDays = Literal[7]
 ADDRESS_CHANGE_WAITING_PERIOD_DAYS: Final[FLAddressChangeWaitingPeriodDays] = 7
 
-# Published as schemas of their own, though no operation names one: the privacy notice, the mails and the link page
-# state both figures, and the frontend checks its constants against them, so a bound moved here alone fails the
-# frontend's type check rather than the notice stating a figure the backend does not keep. Each value is typed by its
-# alias, so neither moves without the other.
+# Published as schemas of their own, so a bound moved here alone fails the frontend's type check rather than the notice
+# stating a figure the backend does not keep.
 ADDRESS_CHANGE_BOUNDS: Final = (FLAddressChangeValidHours, FLAddressChangeWaitingPeriodDays)
 
 # The largest squad a season's `max_kader_size` may set, and the first season's own.
@@ -131,17 +123,14 @@ SPIEL_REQUEST_LEAD_TIME_DAYS: Final = 14
 # The one reminder falls this many days before a team row's deadline.
 SPIEL_REMINDER_DAYS: Final = 3
 
-# A line-up's three marks, each counted back from its fixture's kick-off, here and nowhere else: from the first a team
-# holding none is owed its one reminder, from the second a missing line-up reads overdue, and from the third the team's
-# line-up is locked and the administration alone writes it. The first two are days back at the kick-off's clock time in
-# Berlin, so a team reads the same hour every week of the year; the lock is real hours.
+# A line-up's three marks counted back from the kick-off, the reminder, the overdue mark and the lock: the first two in
+# days at the kick-off's Berlin clock time, so a team reads the same hour all year, and the lock in real hours.
 AUFSTELLUNG_REMINDER_DAYS: Final = 2
 AUFSTELLUNG_DUE_DAYS: Final = 1
 AUFSTELLUNG_LOCK_HOURS: Final = 1
 
-# Each mark inside the one before it: a lock ahead of the due mark would close a line-up before it is owed, and a
-# reminder inside the due mark would remind of one already overdue. A day back across the autumn clock change is 25
-# real hours and across the spring one 23, so the lock stays inside the shorter.
+# Each mark inside the one before it, the lock inside the 23 real hours a day back across the spring clock change makes
+# of the due mark.
 if not (AUFSTELLUNG_LOCK_HOURS < 24 * AUFSTELLUNG_DUE_DAYS - 1 and AUFSTELLUNG_DUE_DAYS < AUFSTELLUNG_REMINDER_DAYS):
     raise RuntimeError("A line-up's marks nest: the lock inside the due mark, the due mark inside the reminder's.")
 
@@ -150,21 +139,15 @@ if not (AUFSTELLUNG_LOCK_HOURS < 24 * AUFSTELLUNG_DUE_DAYS - 1 and AUFSTELLUNG_D
 type FLAufstellungStartersMax = Literal[11]
 AUFSTELLUNG_STARTERS_MAX: Final[FLAufstellungStartersMax] = 11
 
-# The age a referee consents at. Its own constant rather than the application contact's, though the
-# numbers agree: the two floors are separate judgements, so raising one must not silently raise the
-# other.
+# The age a referee consents at, its own constant though the numbers agree, the floors being separate judgements.
 type FLSchiedsrichterMinAgeYears = Literal[16]
 SCHIEDSRICHTER_MIN_AGE_YEARS: Final[FLSchiedsrichterMinAgeYears] = 16
 
-# The age a pupil consents at. Its own constant rather than the referee's or the application
-# contact's, though the numbers agree: the floors are separate judgements, so raising one must not
-# silently raise another.
+# The age a pupil consents at, its own constant though the numbers agree, the floors being separate judgements.
 type FLRegistrierungMinAgeYears = Literal[16]
 REGISTRIERUNG_MIN_AGE_YEARS: Final[FLRegistrierungMinAgeYears] = 16
 
-# One constant for the pupil and the referee, unlike the floors above: the media consent is one
-# judgement over every record carrying `media`, and nobody below it is recognisable in a published
-# photograph or video, or interviewed.
+# One constant for the pupil and the referee: the media consent is one judgement over every record carrying `media`.
 type FLMediaMinAgeYears = Literal[18]
 MEDIA_MIN_AGE_YEARS: Final[FLMediaMinAgeYears] = 18
 
@@ -179,9 +162,8 @@ CONSENT_BOUNDS: Final = (
     FLMediaMinAgeYears,
 )
 
-# The frontend's administrator cap, NIST SP 800-63B-4 §2.2.3's AAL2 overall timeout:
-# the backend refuses an administrator's session whose sign-in is older, as a looser backend honours a
-# session the frontend believes gone.
+# The frontend's administrator cap, NIST SP 800-63B-4 §2.2.3's AAL2 overall timeout, which the backend holds too lest it
+# honour a session the frontend believes gone.
 type FLAdminWindowHours = Literal[24]
 ADMIN_WINDOW_HOURS: Final[FLAdminWindowHours] = 24
 

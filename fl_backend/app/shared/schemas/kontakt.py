@@ -7,9 +7,8 @@ from app.shared.schemas.bounds import KONTAKT_EMAIL_MAX_LENGTH
 from app.shared.schemas.custom import PERSON_NAME_PATTERN, CustomOptionalPhoneString
 from app.shared.schemas.responses import BasePayload
 
-# Never `EmailStr`, which never turns `allow_smtputf8` off and so stores a Unicode local part and
-# domain. The published schema states the bounds and no `format`: this check is the one authority,
-# and a generated pattern would be a second rule beside it.
+# Never `EmailStr`, which never turns `allow_smtputf8` off and so stores a Unicode address, and no published `format`,
+# which a generated client would judge as a second rule beside this one.
 # `min_length` publishes what `league_address` already refuses, an empty address, so the contract names the box required.
 CustomEmail = Annotated[str, StringConstraints(min_length=1, max_length=KONTAKT_EMAIL_MAX_LENGTH), AfterValidator(league_address)]
 
@@ -27,9 +26,8 @@ def _held_folded(address: str) -> str:
     return address
 
 
-# Every stored address field's type on a record model, and on no read a page takes: every lookup of a person by
-# address is an equality on the asker's fold, so a row stored otherwise is missed in silence. The fold alone and
-# never the address rule, whose tables move without us.
+# Every stored address on a record model, never on a page's read: a lookup by address is an equality on the asker's
+# fold, so a row stored otherwise is missed in silence; the fold alone, since the address rule's tables move without us.
 CustomStoredAddress = Annotated[str, StringConstraints(min_length=1), AfterValidator(_held_folded)]
 
 
@@ -51,10 +49,8 @@ class FLKontakt(BaseModel):
     email: str | None
 
 
-# What both referee payloads embed. The address rule belongs where a refusal reaches a box, and
-# `email-validator`'s own tables move without us, so a read judging one ages into a 500. Derived
-# from the read shape and never the other way round: `extra` is inherited, so forbidding on a base
-# would refuse a stored key the collection has grown.
+# Derived from the read shape, never the reverse: `extra` is inherited, so a forbidding base would refuse a stored key on
+# read, and the address rule, whose tables move without us, stays off the read lest it age into a 500.
 class FLKontaktPayload(FLKontakt, BasePayload):
     phone: CustomOptionalPhoneString
     # Required where the telephone is not: an administrator enters a referee, and the address is the
