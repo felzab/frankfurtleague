@@ -16,7 +16,15 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.crud import VERSION_FIELD, patch_many_in_db, patch_one_in_db, patch_past_the_version_in_db, post_one_to_db
+from app.core.crud import (
+    ANCHOR_FIELD,
+    VERSION_FIELD,
+    patch_many_in_db,
+    patch_one_in_db,
+    patch_past_the_version_in_db,
+    post_one_to_db,
+    pull_and_anchor_one_in_db,
+)
 from app.core.exceptions import APIError
 from app.core.transactions import transaction_session
 from tests import documents
@@ -179,3 +187,25 @@ class TestAWritePastTheVersion:
         assert pressed == [1, 0]
         assert {path: at(path) for path in (*moved_to, *edited)} == {**moved_to, **edited}
         assert saved[VERSION_FIELD] == 1
+
+
+class TestAReadAndAnchor:
+    async def test_the_document_it_answers_stands_one_count_higher_inside_the_transaction(self, mongo_replica_set_url: str):
+        """An anchor left out, or written outside the transaction, lets a rival writing the document since the read go unseen."""
+
+        async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (client, database):
+            spiele = database[Collection.SPIELE]
+            await post_one_to_db(collection=spiele, document=created(FIRST, 1), session=None)
+
+            async def read(session: AsyncClientSession) -> tuple[Mapping[str, Any], Any, Any, Any]:
+                answer = await pull_and_anchor_one_in_db(collection=spiele, db_filter={"_id": FIRST}, projection=["spiel_nr"], session=session)
+                inside = await spiele.find_one({"_id": FIRST}, session=session) or {}
+                outside = await spiele.find_one({"_id": FIRST}) or {}
+
+                return answer, inside.get(ANCHOR_FIELD), outside.get(ANCHOR_FIELD), inside.get(VERSION_FIELD)
+
+            async with transaction_session(client) as session:
+                read_back = await session.with_transaction(read)
+
+        # The version stands, since an anchor changes nothing a form saves.
+        assert read_back == ({"_id": FIRST, "spiel_nr": 1}, 1, None, 0)

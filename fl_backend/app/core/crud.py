@@ -59,6 +59,26 @@ async def pull_one_from_db(
     return doc
 
 
+async def pull_and_anchor_one_in_db(
+    *,
+    collection: AsyncCollection,
+    db_filter: Mapping[str, Any],
+    projection: Mapping[str, Any] | list[str],
+    # Required: committed on its own, an anchor conflicts with nobody.
+    session: AsyncClientSession,
+) -> Mapping[str, Any]:
+    """The document a judgement reads, anchored as `anchor_in_db` anchors in the same command, so a rival writing it since conflicts.
+
+    Past the `version`, as every anchor is: it changes nothing a form saves.
+    """
+
+    doc = await collection.find_one_and_update(filter=db_filter, update={"$inc": {ANCHOR_FIELD: 1}}, projection=projection, session=session)
+    if doc is None:
+        raise DocumentNotFoundError()
+
+    return doc
+
+
 async def pull_by_token(
     *,
     collection: ReadCollection,
@@ -248,7 +268,7 @@ ANCHOR_FIELD: Final = "bounded_writes"
 
 
 class Anchored(BaseModel):
-    """The stored field of every collection `anchor_in_db` writes, which that collection's record model inherits.
+    """The stored field of every collection an anchor writes, which that collection's record model inherits.
 
     Absent until the first anchor, and withheld from every answer: it changes nothing a reader sees.
     """
@@ -288,7 +308,7 @@ async def patch_past_the_version_in_db(
 ) -> int:
     """Write fields no form saves onto the documents the filter names, each one's `version` left standing, and answer how many it matched.
 
-    The one way past the count, for five kinds of write: an anchor, which changes nothing a reader sees; a link's
+    A way past the count, for five kinds of write: an anchor, which changes nothing a reader sees; a link's
     hash, minted when its mail is handed out; a person's own press on their own block, a consent moved or a seat
     confirmed; an administrator's entry of a withdrawal its person asked for by mail, which moves what their press
     moves; and a job writing only bookkeeping no form saves, a reminder stamped, so no
