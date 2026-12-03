@@ -3,7 +3,6 @@ import logging
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
-import pymongo
 import pytest
 from bson import ObjectId
 from fastapi import Depends, FastAPI, Request
@@ -11,15 +10,14 @@ from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel, Field, ValidationError
-from pymongo.errors import BulkWriteError, ExecutionTimeout, PyMongoError
+from pymongo.errors import AutoReconnect, BulkWriteError, PyMongoError
 
 from app.core.codes import Code
 from app.core.exception_handlers import db_exception_handler, pydantic_validation_exception_handler
 from app.core.logging import FL_LOGGER_NAME, JSONFormatter
 from app.main import create_shell
 from app.shared.schemas.custom import PERSON_NAME_PATTERN, CustomObjectId
-from tests.app_client import app_client
-from tests.config import ADMIN_AUTH, BASE_AUTH, UNANSWERED_DEADLINE_S, UNANSWERED_URI
+from tests.config import BASE_AUTH
 from tests.core.app_source import application
 
 
@@ -256,8 +254,8 @@ async def break_after_the_status() -> StreamingResponse:
     return StreamingResponse(body())
 
 
-# What `with_transaction` raises for a commit sent and never answered within the deadline.
-LOST_COMMIT = ExecutionTimeout("timed out", 50, {"ok": 0, "code": 50, "errorLabels": ["UnknownTransactionCommitResult"]})
+# What `with_transaction` raises for a commit whose connection broke before its answer came.
+LOST_COMMIT = AutoReconnect("connection closed", {"errorLabels": ["UnknownTransactionCommitResult"]})
 
 
 async def lose_the_commit() -> None:
@@ -317,38 +315,9 @@ class TestACrashIsAnsweredInsideItsRequest:
         assert crashes == [access[0][2:]]
 
 
-# A read served over POST, which its route marks safe, and a save its route marks safe when it is a dry run. Each meets the
-# database first in its guard's grant read, before its body is judged.
-CUT_READ = "/api/action_log/view"
-CUT_SAVE = f"/api/spiele/{QUERY_ID}"
-
-CUTS = [
-    pytest.param("POST", CUT_READ, Code.DATABASE_FAILED, id="a read over POST, marked safe"),
-    pytest.param("PATCH", f"{CUT_SAVE}?dry_run=true", Code.DATABASE_FAILED, id="a save's dry run, marked safe when asked for"),
-    pytest.param("PATCH", CUT_SAVE, Code.UNKNOWN_OUTCOME, id="the same save, which may have written"),
-    # Present and false is a save: a mark read by presence would judge it safe and send the person to repeat it.
-    pytest.param("PATCH", f"{CUT_SAVE}?dry_run=false", Code.UNKNOWN_OUTCOME, id="the same save, its dry run declined"),
-]
-
-
-@pytest.mark.parametrize(("method", "path", "code"), CUTS)
-async def test_a_deadline_s_cut_is_of_unknown_outcome_only_where_the_request_could_write(method: str, path: str, code: Code):
-    """A cut read answered unknown tells the person a view may have saved something.
-
-    The frontend reads the same marks for its own lost answers. The driver's own timeout cuts the request, at a server
-    that never answers.
-    """
-
-    async with app_client(UNANSWERED_URI, app=application()) as http:
-        with pymongo.timeout(UNANSWERED_DEADLINE_S):
-            response = await http.request(method, path, headers=ADMIN_AUTH)
-
-    assert (response.status_code, response.json()["error_code"]) == (500, code)
-
-
 class TestACommitOfUnknownOutcomeIsNotCalledFailed:
-    def test_it_answers_its_own_code_over_a_safe_method(self):
-        """Over a safe method, so the label alone can answer: a commit lost to anything but a timeout carries nothing else saying so."""
+    def test_it_answers_its_own_code(self):
+        """A commit lost to a broken connection is no timeout, so the label alone says it may have landed."""
 
         response = TestClient(_crashing_app(), raise_server_exceptions=False).get("/lost-commit")
 

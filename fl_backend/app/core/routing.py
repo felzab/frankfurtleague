@@ -2,17 +2,12 @@ from http import HTTPStatus
 from typing import Annotated, Any, Final
 
 from fastapi import Query
-from pydantic import TypeAdapter, ValidationError
 from starlette.convertors import Convertor, register_url_convertor
-from starlette.requests import Request
 from starlette.responses import Response
 
 from app.shared.schemas.custom import OBJECT_ID_REGEX
 
 CONVERTOR_NAME = "objectid"
-
-# RFC 9110 section 9.2.1: the methods whose semantics are read-only.
-SAFE_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 
 # An operation writing nothing although it is served over POST, a token or an address travelling in its body rather
 # than its URL: "safe" as RFC 9110 section 9.2.1 means it. Stated as an OpenAPI specification extension, through
@@ -37,34 +32,6 @@ def dry_run_passed() -> Response:
     """The answer of a dry run the write would pass, which `DRY_RUN_PASSED` publishes."""
 
     return Response(status_code=HTTPStatus.NO_CONTENT)
-
-
-(_SAFE_KEY,) = SAFE
-(_SAFE_WHEN_KEY,) = SAFE_WHEN
-
-# The parse FastAPI gives a `bool` query parameter, so a value the route reads as true is one here.
-_FLAG: Final = TypeAdapter(bool)
-
-
-def writes_nothing(request: Request) -> bool:
-    """Whether a request cannot have written, as the published contract states it and the frontend reads it.
-
-    A safe method, or an operation its route marks safe. The route is the one the router matched, which Starlette
-    records in the request's scope; a request no route matched reached no handler.
-    """
-
-    if request.method in SAFE_METHODS:
-        return True
-    marks = getattr(request.scope.get("route"), "openapi_extra", None) or {}
-    if marks.get(_SAFE_KEY) is True:
-        return True
-    parameter = marks.get(_SAFE_WHEN_KEY)
-    if parameter is None or parameter not in request.query_params:
-        return False
-    try:
-        return _FLAG.validate_python(request.query_params[parameter])
-    except ValidationError:
-        return False
 
 
 class ObjectIdConvertor(Convertor[str]):
