@@ -34,7 +34,7 @@ from app.api.spielbestaetigungen.services import (
 )
 from app.api.spiele.crud import SpielSaveCollections, save_spiel_in_session
 from app.api.spiele.schemas import FLSpiel
-from app.core.crud import anchor_in_db, patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse
+from app.core.crud import patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse
 from app.core.dependencies import (
     AufstellungenCollection,
     DBClient,
@@ -74,7 +74,7 @@ async def enter_spielbestaetigung(
     enter_data: FLSpielbestaetigungEnterPayload,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spiele_collection: SpieleCollection,
-    saison_teams_collection: SaisonTeamsCollection,
+    saison_teams_collection: SaisonTeamsReadCollection,
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -121,14 +121,9 @@ async def enter_spielbestaetigung(
             session=session,
         )
 
-        # What the settle judged and does not write, so a save moving the fixture or an exit landing under it conflicts with
-        # it, and the retry judges what that write left.
+        # What the settle judged and does not write, so a save moving the fixture landing under it conflicts with it, and
+        # the retry judges what that write left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
-        await anchor_in_db(
-            collection=saison_teams_collection,
-            db_filter={"saison_id": row["saison_id"], "team_id": {"$in": [junction["team_id"] for junction in state.junctions]}},
-            session=session,
-        )
 
     await transact(db, settle_for_the_party)
 
