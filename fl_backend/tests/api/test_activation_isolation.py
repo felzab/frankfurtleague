@@ -1,7 +1,7 @@
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
 from itertools import product
-from typing import Any, Literal, cast
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -32,7 +32,7 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
-from tests.isolation import InterleavedCollection, Rival, SeasonsRunningARivalAfterTheSessionRead, outcome_of
+from tests.isolation import InterleavedCollection, SeasonsRunningARivalAfterTheSessionRead, outcome_of
 from tests.payloads import spiel_patch_body
 from tests.season_routes import call_activate, call_draw, call_season_save
 from tests.spiel_saves import save_collections
@@ -105,37 +105,6 @@ def entry_rows(saison_id: str) -> list[dict[str, Any]]:
     ]
 
 
-class SeasonsRunningOneHook(InterleavedCollection):
-    """A `saisons` stand-in running one hook once, so the interleaving is a fact rather than a race.
-
-    Just before the write by default -- a rollover's demotion, a patch's update -- or just after the
-    first read returns, between the season row's read and the write resting on it.
-    """
-
-    def __init__(self, collection: Any, hook: Rival, *, at: Literal["after_the_first_read", "before_the_write"] = "before_the_write") -> None:
-        super().__init__(collection, hook)
-        self._at = at
-
-    async def find_one(self, *args: Any, **kwargs: Any) -> Any:
-        found = await self._collection.find_one(*args, **kwargs)
-        if self._at == "after_the_first_read":
-            await self.run_the_rival()
-
-        return found
-
-    async def update_many(self, *args: Any, **kwargs: Any) -> Any:
-        if self._at == "before_the_write":
-            await self.run_the_rival()
-
-        return await self._collection.update_many(*args, **kwargs)
-
-    async def find_one_and_update(self, *args: Any, **kwargs: Any) -> Any:
-        if self._at == "before_the_write":
-            await self.run_the_rival()
-
-        return await self._collection.find_one_and_update(*args, **kwargs)
-
-
 Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
 
@@ -175,10 +144,12 @@ async def on_a_league(
 
 
 async def rollover_under(database: AsyncDatabase, client: AsyncMongoClient, hook: Callable[[], Awaitable[Any]]) -> str:
-    """`hook` lands between the rollover's judgement and its write."""
+    """`hook` lands between the rollover's judgement and its write, the demotion."""
 
     return await outcome_of(
-        call_activate(database, client, TARGET, saisons_collection=SeasonsRunningOneHook(database[Collection.SAISONS], hook))
+        call_activate(
+            database, client, TARGET, saisons_collection=InterleavedCollection(database[Collection.SAISONS], hook, before="update_many")
+        )
     )
 
 
@@ -264,7 +235,7 @@ class TestAResultLandingMidPatchIsJudgedAgain:
             async def score_between() -> None:
                 await call_enter_a_result(database)
 
-            seasons = SeasonsRunningOneHook(database[Collection.SAISONS], score_between)
+            seasons = InterleavedCollection(database[Collection.SAISONS], score_between, before="find_one_and_update")
 
             with pytest.raises(APIError) as refusal:
                 await call_patch_start(database, saisons_collection=seasons, start_date=MOVED_START)
@@ -298,7 +269,7 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
 
             spiel = await database[Collection.SPIELE].find_one({"saison_id": OUTGOING, "saison_phase": "gruppenphase"})
             assert spiel is not None, "the draw left the incumbent no group fixture to save"
-            seasons = SeasonsRunningOneHook(database[Collection.SAISONS], roll_over_between, at="after_the_first_read")
+            seasons = InterleavedCollection(database[Collection.SAISONS], roll_over_between, after="find_one")
 
             async with client.start_session(snapshot=True) as session:
                 outcome = await outcome_of(
@@ -339,7 +310,7 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
             row = await database[Collection.SAISON_TEAMS].find_one({"saison_id": OUTGOING})
             assert row is not None, "the seed entered no club in the incumbent"
             await database[Collection.TEAMS].insert_one(team_document(row["team_id"], row["name"], row["shorthand"]))
-            seasons = SeasonsRunningOneHook(database[Collection.SAISONS], roll_over_between, at="after_the_first_read")
+            seasons = InterleavedCollection(database[Collection.SAISONS], roll_over_between, after="find_one")
 
             outcome = await outcome_of(
                 save_the_team(

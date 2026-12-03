@@ -25,7 +25,7 @@ from tests.documents import (
     spiel_document,
     team_document,
 )
-from tests.isolation import COMMITTED, SeasonsRunningARivalAfterTheSessionRead, outcome_of, refused_code
+from tests.isolation import COMMITTED, InterleavedCollection, SeasonsRunningARivalAfterTheSessionRead, outcome_of, refused_code
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -266,21 +266,8 @@ async def call_replace(
     )
 
 
-class _LineUpRemovalFails:
-    """The real line-up collection with its removal raising, handed to the parameter the endpoint declares.
-
-    A write that fails after the squad's retirement, inside the same transaction; a fake rather than a patch, so nothing
-    in production knows it exists.
-    """
-
-    def __init__(self, collection: Any) -> None:
-        self._collection = collection
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._collection, name)
-
-    async def delete_many(self, *_: Any, **__: Any) -> Any:
-        raise OperationFailure("the write could not be applied")
+async def the_write_fails() -> None:
+    raise OperationFailure("the write could not be applied")
 
 
 async def row_of(database: AsyncDatabase, team_id: ObjectId) -> dict[str, Any] | None:
@@ -418,7 +405,11 @@ class TestAnAbortTakesTheRetirementBack:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             with pytest.raises(OperationFailure):
-                await call_replace(database, client, aufstellungen_collection=_LineUpRemovalFails(database[Collection.AUFSTELLUNGEN]))
+                await call_replace(
+                    database,
+                    client,
+                    aufstellungen_collection=InterleavedCollection(database[Collection.AUFSTELLUNGEN], the_write_fails, before="delete_many"),
+                )
             return await kader_now(database)
 
         kader = await on_a_seeded_season(mongo_replica_set_url, body)
