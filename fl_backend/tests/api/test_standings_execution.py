@@ -9,12 +9,13 @@ from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
 from app.api.spiele.schemas import FLSpiel
 from app.api.teams.crud import pull_tabelle
 from app.api.teams.schemas import FLTeamStatistik
-from app.api.teams.services import build_statistik_by_team, build_team_pipeline
+from app.api.teams.services import build_statistik_by_team, build_team_pipeline, counted_goals
 from app.core.collections import Collection
 from app.shared.schemas.literals import FLSonderereignis, FLSpielerStufe
 from tests import documents
 from tests.database import held_corpus
 from tests.documents import AUSTRITT
+from tests.payloads import PayloadFactory
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_standings_test")
@@ -190,6 +191,26 @@ class TestEachBranchOfTheCountingRule:
         derived = build_statistik_by_team(group_phase(), RULES)
 
         assert {NAMES[team_id]: row for team_id, row in derived.items()} == {NAMES[team_id]: row for team_id, row in GRUPPENPHASE.items()}
+
+    def test_a_shoot_out_leaves_the_goals_it_was_played_over_alone(self, spiel: PayloadFactory, spiel_team_field: PayloadFactory):
+        """A shoot-out decides the bracket and never the table.
+
+        `counted_goals` is asked directly because the standings are handed the group phase alone, so
+        no standing reaches a knockout tie.
+        """
+        level = FLSpiel.model_validate(
+            spiel(saison_phase="halbfinale", team1=spiel_team_field(tore=1), ergebnis="1:1", elfmeterschiessen={"team1": 4, "team2": 3})
+        )
+
+        counted = counted_goals(level)
+
+        assert counted is not None
+        _, tore1, _, tore2 = counted
+
+        assert (tore1, tore2) == (1, 1)
+        # A draw for each side, whoever won the kicks after it.
+        each_side = build_statistik_by_team([level], RULES)
+        assert [(row.siege, row.unentschieden, row.niederlagen) for row in each_side.values()] == [(0, 1, 0)] * 2
 
 
 @pytest.fixture(scope="module")

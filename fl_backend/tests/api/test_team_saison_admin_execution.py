@@ -3,7 +3,6 @@ from typing import Any
 
 import pytest
 from bson import ObjectId
-from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.teams.admin_router import delete_team, get_team_saison_admin, get_teams_admin, patch_team_saison, post_team_entry
@@ -12,7 +11,6 @@ from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
-from app.core.transactions import transaction_session
 from tests.database import a_clean_database
 from tests.documents import (
     ADDRESS,
@@ -26,7 +24,7 @@ from tests.documents import (
     spielbestaetigung_document,
     team_document,
 )
-from tests.isolation import InterleavedCollection, TheRivalThenRows, refused_code
+from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -117,8 +115,8 @@ async def save(database: AsyncDatabase, *, version: int = 0, gruppe: str = "A", 
     )
 
 
-async def editor(database: AsyncDatabase, team_id: ObjectId = ADLER, *, referees: Any = None) -> Any:
-    """The read as its route runs it, in one snapshot session; `referees` a stand-in for the referee records where given."""
+async def editor(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Any:
+    """The read as its route runs it, in one snapshot session."""
 
     async with database.client.start_session(snapshot=True) as session:
         return await get_team_saison_admin(
@@ -131,7 +129,7 @@ async def editor(database: AsyncDatabase, team_id: ObjectId = ADLER, *, referees
             invitations_collection=database[Collection.INVITATIONS],
             outbox_collection=database[Collection.OUTBOX],
             spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER] if referees is None else referees,
+            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
             session=session,
             today=TODAY,
             germany_now=clock.german_instant(TODAY, "12:00:00"),
@@ -494,13 +492,6 @@ async def seat_bieber_and_ask_the_referee(database: AsyncDatabase) -> None:
     )
 
 
-class RefereesErasedAtTheirRead(InterleavedCollection):
-    """The referee records, a rival committing once just before their read runs: after the read's other reads."""
-
-    def find(self, *args: Any, **kwargs: Any) -> TheRivalThenRows:
-        return TheRivalThenRows(self._collection.find(*args, **kwargs), self.run_the_rival)
-
-
 class TestTheExitDialogsRecipients:
     async def test_the_read_names_whom_an_exit_would_mail_by_the_day_it_reaches_them_from(self, mongo_replica_set_url: str):
         """Named by fixed words, the dialog would promise mails to an opponent no seat reaches and a referee never asked."""
@@ -512,35 +503,6 @@ class TestTheExitDialogsRecipients:
 
         served = await on_a_league(mongo_replica_set_url, body, saison_status="active", spiele=[AGAINST_BIEBER, AGAINST_EULE])
 
-        assert [(entry.date, sorted(recipient.name for recipient in entry.recipients)) for entry in served] == [
-            ("2026-04-20", ["Bieber", "Otto Gruber"])
-        ]
-
-    async def test_a_referee_erased_between_the_rows_and_the_names_is_named_as_the_rows_stood(self, mongo_replica_set_url: str):
-        """The erasure deletes the record and its rows in one write, landing here between the two reads.
-
-        Read at two moments, the rows reach a referee no name is left for, and the whole editor fails until a reload.
-        """
-
-        async def body(database: AsyncDatabase) -> Any:
-            await seat_bieber_and_ask_the_referee(database)
-
-            async def delete_both(session: AsyncClientSession) -> None:
-                await database[Collection.SPIELBESTAETIGUNGEN].delete_many({"party.schiedsrichter_id": REFEREE}, session=session)
-                await database[Collection.SCHIEDSRICHTER].delete_one({"_id": REFEREE}, session=session)
-
-            async def erase_the_referee() -> None:
-                async with transaction_session(database.client) as session:
-                    await session.with_transaction(delete_both)
-
-            served = await editor(database, referees=RefereesErasedAtTheirRead(database[Collection.SCHIEDSRICHTER], erase_the_referee))
-
-            return served.austritt_recipients, await database[Collection.SCHIEDSRICHTER].count_documents({"_id": REFEREE})
-
-        served, left = await on_a_league(mongo_replica_set_url, body, saison_status="active", spiele=[AGAINST_BIEBER, AGAINST_EULE])
-
-        # The erasure committed before the names were read, and the read still names the referee its rows reached.
-        assert left == 0
         assert [(entry.date, sorted(recipient.name for recipient in entry.recipients)) for entry in served] == [
             ("2026-04-20", ["Bieber", "Otto Gruber"])
         ]

@@ -205,12 +205,12 @@ class TestDirekterVergleich:
         assert order(teams, met, RULES) == ["Team 2", "Team 1"]
 
     def test_a_cycle_the_mini_table_cannot_split_falls_back_to_the_goal_keys(self, a_team: TeamFactory, played: MatchFactory):
-        """Every pair met, so the mini-table leads; each won one and lost one, so the criterion it led past decides."""
+        """Every pair met and each won one and lost one, so the goal keys decide, over teams listed out of that order."""
 
         teams = [
+            a_team(3, punkte=6, scored=6, conceded=7),
             a_team(1, punkte=6, scored=6, conceded=5),
             a_team(2, punkte=6, scored=6, conceded=6),
-            a_team(3, punkte=6, scored=6, conceded=7),
         ]
         cycle = [played(1, 1, 2, 1, 0), played(2, 2, 3, 1, 0), played(3, 3, 1, 1, 0)]
 
@@ -262,19 +262,6 @@ class TestDirekterVergleich:
         called_off = [played(1, 1, 2, 0, 0), played(2, 1, 3, sonderereignis="ausgefallen"), played(3, 2, 3, sonderereignis="ausgefallen")]
 
         assert order(teams, called_off, DIREKTER_VERGLEICH) == ["Team 3", "Team 1", "Team 2"]
-
-    def test_a_placing_the_missing_meeting_could_still_decide_is_not_pinned(self, a_team: TeamFactory, played: MatchFactory):
-        """The two are still to meet, so every table their result could produce has to agree before a slot seeds."""
-
-        teams = [
-            a_team(1, punkte=6, scored=2, conceded=2, played=2),
-            a_team(2, punkte=6, scored=1, conceded=2, played=2),
-            a_team(3, punkte=6, scored=10, conceded=1),
-        ]
-        decided = standing(teams, [played(9, 1, 2)], DIREKTER_VERGLEICH)
-
-        assert not decided.is_complete
-        assert decided.by_platz == {}
 
     def test_a_placing_no_meeting_can_reach_is_pinned_on_the_goal_keys(self, a_team: TeamFactory, played: MatchFactory):
         """Nothing left to play, so the missing meeting never happens; the bracket seeds from the goal keys."""

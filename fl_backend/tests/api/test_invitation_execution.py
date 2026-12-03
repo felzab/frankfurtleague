@@ -15,7 +15,7 @@ from app.api.invitations.services import (
     owed_invitation_mails,
 )
 from app.api.outbox.services import enqueue_mails, final_update
-from app.api.saisons.admin_router import get_saison_admin, post_invitations_mail
+from app.api.saisons.admin_router import post_invitations_mail
 from app.api.teams.admin_router import delete_invitation, get_team_saison_admin, post_invitation, post_invitation_mail
 from app.core import clock
 from app.core.codes import Code
@@ -26,6 +26,7 @@ from tests.database import a_clean_database
 from tests.documents import kontaktperson_document, rules_document, saison_document, saison_team_document, team_document
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW
+from tests.whole_database import where_held
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -33,7 +34,6 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_invitation_test")
 
 SAISON_ID = "2026"
-ADMIN = "admin@frankfurtleague.de"
 TODAY = "2026-04-01"
 CONFIRMED_ON = "2026-03-20"
 
@@ -203,22 +203,6 @@ async def read_state(database: AsyncDatabase, team_id: ObjectId) -> Any:
         )
 
 
-async def editor(database: AsyncDatabase) -> Any:
-    """The season editor's read, whose registration links' rows are the press's own plan."""
-
-    return await get_saison_admin(
-        saison_id=SAISON_ID,
-        saisons_collection=database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        spiele_collection=database[Collection.SPIELE],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        teams_collection=database[Collection.TEAMS],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-        invitations_collection=database[Collection.INVITATIONS],
-        today=TODAY,
-    )
-
-
 async def press(database: AsyncDatabase) -> Any:
     return await post_invitations_mail(
         saison_id=SAISON_ID,
@@ -278,32 +262,19 @@ def as_collection(stub: _InsertFailsForOneTeam) -> AsyncCollection:
 
 
 class TestWhatAMintStores:
-    async def test_the_raw_link_reaches_the_answer_and_no_stored_field(self, mongo_replica_set_url: str):
-        """A link recoverable from the row would make the admin read the place every live credential leaks from."""
+    async def test_the_raw_link_reaches_the_answer_and_nothing_stored(self, mongo_replica_set_url: str):
+        """A link recoverable from any stored row, its log row included, would make every read of the database a leak of it."""
 
         async def body(database: AsyncDatabase) -> Any:
             response = await mint(database, TWO_SEATS)
-            stored = await database[Collection.INVITATIONS].find_one({})
+            logged = await database[Collection.ACTION_LOG].count_documents({"action": "team.invitation_created"})
 
-            return response.token, repr(stored)
+            return response.token, logged, await where_held(database, response.token)
 
-        token, stored = await on_a_league(mongo_replica_set_url, body)
+        token, logged, held = await on_a_league(mongo_replica_set_url, body)
 
-        assert token
-        assert token not in stored
-
-    async def test_the_write_is_logged_without_the_raw_link(self, mongo_replica_set_url: str):
-        """The log is the second place a value survives a feature built to keep none."""
-
-        async def body(database: AsyncDatabase) -> Any:
-            response = await mint(database, TWO_SEATS)
-
-            return response.token, repr([row async for row in database[Collection.ACTION_LOG].find()])
-
-        token, recorded = await on_a_league(mongo_replica_set_url, body)
-
-        assert "team.invitation_created" in recorded, "the mint filed no log row at all, so the assertion below holds of nothing"
-        assert token not in recorded
+        assert logged == 1, "the mint filed no log row, so the search below holds of none"
+        assert held == {token: []}
 
     async def test_the_withdrawal_is_logged_under_the_team(self, mongo_replica_set_url: str):
         """A row naming only a season says nothing of whose link went, and a search by the club misses it."""
