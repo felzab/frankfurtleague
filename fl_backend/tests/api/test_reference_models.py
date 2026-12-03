@@ -116,11 +116,6 @@ class TestTheSeasonsSpans:
                 ("bewerbung_window_ends_before_start", ("bewerbung", "end"), {"start": "2025-10-31"}),
                 id="the application window's end",
             ),
-            pytest.param(
-                {"registrierung": {"open": True, "end": "2026-01-01"}},
-                ("registrierung_window_reaches_saison_start", ("registrierung", "end"), {"latest": "2025-12-31"}),
-                id="the registration window's end",
-            ),
         ],
     )
     def test_refuses_each_span_at_its_end_with_its_kind_and_bound(self, saison, overrides, refused):

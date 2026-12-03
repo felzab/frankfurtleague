@@ -66,6 +66,7 @@ export const Code = {
   spieltag_start_out_of_order: "spieltag_start_out_of_order",
   saison_start_taken_place: "saison_start_taken_place",
   saison_start_austritt_stored: "saison_start_austritt_stored",
+  registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   invitation_team_not_entered: "invitation_team_not_entered",
   choices_stale: "choices_stale",
   media_age: "media_age",
@@ -1885,19 +1886,6 @@ export const FLBookingResource = {
   spielort: "spielort",
   schiedsrichter: "schiedsrichter",
 } as const;
-
-export type FLByAdminKind = (typeof FLByAdminKind)[keyof typeof FLByAdminKind];
-
-export const FLByAdminKind = {
-  admin: "admin",
-} as const;
-
-/**
- * An administrator's act, naming nobody: the record keeps how a thing was settled, not who typed it.
- */
-export interface FLByAdmin {
-  kind: FLByAdminKind;
-}
 
 export type FLCardColour = (typeof FLCardColour)[keyof typeof FLCardColour];
 
@@ -4618,6 +4606,19 @@ export interface FLSpielbestaetigungByKontakt {
   seat: FLKontaktSeat;
 }
 
+export type FLSpielbestaetigungByAdminKind = (typeof FLSpielbestaetigungByAdminKind)[keyof typeof FLSpielbestaetigungByAdminKind];
+
+export const FLSpielbestaetigungByAdminKind = {
+  admin: "admin",
+} as const;
+
+/**
+ * An administrator's act, naming nobody: the record keeps how a thing was settled, not who typed it.
+ */
+export interface FLSpielbestaetigungByAdmin {
+  kind: FLSpielbestaetigungByAdminKind;
+}
+
 export type FLSpielbestaetigungBySchiedsrichterKind =
   (typeof FLSpielbestaetigungBySchiedsrichterKind)[keyof typeof FLSpielbestaetigungBySchiedsrichterKind];
 
@@ -4629,7 +4630,7 @@ export interface FLSpielbestaetigungBySchiedsrichter {
   kind: FLSpielbestaetigungBySchiedsrichterKind;
 }
 
-export type FLSpielbestaetigungBy = FLSpielbestaetigungByKontakt | FLByAdmin | FLSpielbestaetigungBySchiedsrichter;
+export type FLSpielbestaetigungBy = FLSpielbestaetigungByKontakt | FLSpielbestaetigungByAdmin | FLSpielbestaetigungBySchiedsrichter;
 
 export type FLSpielbestaetigungAnswerKind = (typeof FLSpielbestaetigungAnswerKind)[keyof typeof FLSpielbestaetigungAnswerKind];
 
@@ -5528,6 +5529,7 @@ export const FieldCode = {
   austritt_before_saison_start: "austritt_before_saison_start",
   ansetzung_vorschlag_past: "ansetzung_vorschlag_past",
   saison_start_austritt_stored: "saison_start_austritt_stored",
+  registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   confirmation_age: "confirmation_age",
   spiel_outside_spieltag: "spiel_outside_spieltag",
   saison_span_below_spieltage: "saison_span_below_spieltage",
@@ -5557,7 +5559,6 @@ export const Rule = {
   good_spieler_exceed_kader: "good_spieler_exceed_kader",
   nichtantreten_with_elfmeterschiessen: "nichtantreten_with_elfmeterschiessen",
   nichtantreten_with_scorers: "nichtantreten_with_scorers",
-  registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   saison_ends_before_start: "saison_ends_before_start",
   spieler_named_twice: "spieler_named_twice",
   spieltag_ends_before_start: "spieltag_ends_before_start",

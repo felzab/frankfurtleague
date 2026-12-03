@@ -1,16 +1,8 @@
 from collections.abc import Mapping
 from datetime import date, datetime, time
-from typing import Annotated, Final, Literal, LiteralString, get_args
+from typing import Annotated, Final, Literal, get_args
 
-from pydantic import (
-    BaseModel,
-    Field,
-    TypeAdapter,
-    ValidationError,
-    ValidationInfo,
-    field_validator,
-)
-from pydantic_core import InitErrorDetails
+from pydantic import BaseModel, Field, TypeAdapter, ValidationInfo, field_validator
 
 from app.api.aufstellungen.schemas import FLAufstellungenPublic
 from app.api.invitations.schemas import FLInvitationLinkRow
@@ -21,9 +13,8 @@ from app.api.spieler.schemas import FLSpielerPublic, FLSpielerSelfKaderRow
 # Imported rather than restated. Acyclic: no model of `teams` imports this file.
 from app.api.teams.schemas import MAX_NUMBER_OF_GROUPS, FLAustritt, FLSaisonTeamEntry, FLTabelleRow, FLTeamPageTeam
 from app.core import clock
-from app.core.codes import Code, Rule
+from app.core.codes import Code
 from app.core.crud import Anchored
-from app.core.exceptions import Bound, rule_refusal
 from app.shared.schemas.bounds import KADER_SIZE_MAX, SAISON_ID_LENGTH
 from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion, refuse_reversed_span
 from app.shared.schemas.literals import FLGruppenNames, FLSaisonStatus, FLSonderereignis, FLSpielerStufe
@@ -141,20 +132,6 @@ class _SaisonWritable(_SaisonSpan):
     registrierung: FLSaisonRegistrierung | None
 
 
-def _refused_at_the_end(
-    window: FLSaisonBewerbung | FLSaisonRegistrierung, rule: Rule, message: LiteralString, bounds: Mapping[str, Bound]
-) -> ValidationError:
-    """`rule_refusal`'s refusal placed on a window's `end`, which the field validator naming the window prefixes with its own key.
-
-    A line error at `("end",)`, as `pydantic_core.InitErrorDetails` spells one: a field validator's own refusal sits at its
-    field, the window, which is no box a form can mark.
-    """
-
-    return ValidationError.from_exception_data(
-        type(window).__name__, [InitErrorDetails(type=rule_refusal(rule, message, bounds), loc=("end",), input=window.end)]
-    )
-
-
 class _SaisonSpanPayload(_SaisonSpan, BasePayload):
     # Field validators, each at the end its rule judges, reading the start off `info.data`: a model validator's refusal sits at
     # the model, a path no box answers. `start_date` is declared first, so it is validated first; where it failed it is absent
@@ -176,28 +153,6 @@ class _SaisonSpanPayload(_SaisonSpan, BasePayload):
 class _SaisonPayload(_SaisonSpanPayload, _SaisonWritable):
     # The window's own payload, which judges its span at its `end`.
     bewerbung: FLSaisonBewerbungPayload | None
-
-    @field_validator("registrierung")
-    @classmethod
-    def the_registration_window_ends_before_the_season_starts(
-        cls, registrierung: FLSaisonRegistrierung | None, info: ValidationInfo
-    ) -> FLSaisonRegistrierung | None:
-        """Registration closes before the season's first day: a pupil joining once play has begun is a Nachnominierung, not a registration.
-
-        `latest` is the last day the window may end on, the day before `start_date`.
-        """
-
-        start_date = info.data.get("start_date")
-        if registrierung is not None and start_date is not None and registrierung.end >= start_date:
-            latest = clock.days_after(day=start_date, days=-1)
-            raise _refused_at_the_end(
-                registrierung,
-                "registrierung_window_reaches_saison_start",
-                "the registration window reaches the season's start",
-                {"latest": latest},
-            )
-
-        return registrierung
 
 
 class _SaisonStored(_SaisonWritable):

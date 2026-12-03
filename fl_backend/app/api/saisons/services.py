@@ -4,7 +4,14 @@ from http import HTTPStatus
 from typing import Any
 
 from app.api.saisons.schedule import knockout_phases_for, qualifier_count, schedule_for
-from app.api.saisons.schemas import FIRST_SAISON_YEAR, MAX_TEAMS_PER_GROUP, MIN_TEAMS_PER_GROUP, FLSaisonRules, FLSpielplanShape
+from app.api.saisons.schemas import (
+    FIRST_SAISON_YEAR,
+    MAX_TEAMS_PER_GROUP,
+    MIN_TEAMS_PER_GROUP,
+    FLSaisonRegistrierung,
+    FLSaisonRules,
+    FLSpielplanShape,
+)
 from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
 from app.api.spiele.services import podium_of
 from app.api.teams.schemas import MAX_NUMBER_OF_GROUPS
@@ -448,6 +455,23 @@ def find_saison_span_refusal(
     )
 
     return faults_of((length, matchdays))
+
+
+def find_registrierung_window_refusal(*, start_date: str, registrierung: FLSaisonRegistrierung | None) -> FieldFault | None:
+    """Why the registration window must be refused on its end, or `None`: it reaches the season's first day.
+
+    A pupil joining once play has begun is a Nachnominierung, not a registration; `latest` is the day before the start.
+    """
+
+    if registrierung is None or registrierung.end < start_date:
+        return None
+
+    return FieldFault(
+        path=("registrierung", "end"),
+        code=Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START,
+        status=HTTPStatus.UNPROCESSABLE_CONTENT,
+        bounds={"latest": days_after(day=start_date, days=-1)},
+    )
 
 
 # The projection `holds_a_recorded_fact` reads, beside the predicate itself: a field in one and not

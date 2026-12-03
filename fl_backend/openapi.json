@@ -100,6 +100,7 @@
           "spieltag_start_out_of_order",
           "saison_start_taken_place",
           "saison_start_austritt_stored",
+          "registrierung_window_reaches_saison_start",
           "invitation_team_not_entered",
           "choices_stale",
           "media_age",
@@ -4210,21 +4211,6 @@
           "schiedsrichter"
         ],
         "type": "string"
-      },
-      "FLByAdmin": {
-        "description": "An administrator's act, naming nobody: the record keeps how a thing was settled, not who typed it.",
-        "properties": {
-          "kind": {
-            "const": "admin",
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "title": "FLByAdmin",
-        "type": "object"
       },
       "FLCardColour": {
         "enum": [
@@ -12657,7 +12643,7 @@
       "FLSpielbestaetigungBy": {
         "discriminator": {
           "mapping": {
-            "admin": "#/components/schemas/FLByAdmin",
+            "admin": "#/components/schemas/FLSpielbestaetigungByAdmin",
             "kontakt": "#/components/schemas/FLSpielbestaetigungByKontakt",
             "schiedsrichter": "#/components/schemas/FLSpielbestaetigungBySchiedsrichter"
           },
@@ -12668,12 +12654,27 @@
             "$ref": "#/components/schemas/FLSpielbestaetigungByKontakt"
           },
           {
-            "$ref": "#/components/schemas/FLByAdmin"
+            "$ref": "#/components/schemas/FLSpielbestaetigungByAdmin"
           },
           {
             "$ref": "#/components/schemas/FLSpielbestaetigungBySchiedsrichter"
           }
         ]
+      },
+      "FLSpielbestaetigungByAdmin": {
+        "description": "An administrator's act, naming nobody: the record keeps how a thing was settled, not who typed it.",
+        "properties": {
+          "kind": {
+            "const": "admin",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FLSpielbestaetigungByAdmin",
+        "type": "object"
       },
       "FLSpielbestaetigungByKontakt": {
         "description": "The seat its holder answered from, never the person: of two seats one person holds, the first in order is recorded.",
@@ -16213,6 +16214,7 @@
           "austritt_before_saison_start",
           "ansetzung_vorschlag_past",
           "saison_start_austritt_stored",
+          "registrierung_window_reaches_saison_start",
           "confirmation_age",
           "spiel_outside_spieltag",
           "saison_span_below_spieltage",
@@ -16252,7 +16254,6 @@
           "good_spieler_exceed_kader",
           "nichtantreten_with_elfmeterschiessen",
           "nichtantreten_with_scorers",
-          "registrierung_window_reaches_saison_start",
           "saison_ends_before_start",
           "spieler_named_twice",
           "spieltag_ends_before_start",

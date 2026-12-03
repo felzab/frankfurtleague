@@ -130,6 +130,7 @@ class Code(StrEnum):
     # A start moved later while a club's exit is stored: the season would read as not started again, reopening the group
     # swap, which would field a departed club, on a season whose exits are recorded only once it has started.
     SAISON_START_AUSTRITT_STORED = auto()
+    REGISTRIERUNG_WINDOW_REACHES_SAISON_START = auto()
     INVITATION_TEAM_NOT_ENTERED = auto()
     # A consent press whose page was served choices that have moved since, on any of the account page's records: one
     # code, so the page maps one refusal however many writes share it.
@@ -282,7 +283,6 @@ type Rule = Literal[
     "good_spieler_exceed_kader",
     "nichtantreten_with_elfmeterschiessen",
     "nichtantreten_with_scorers",
-    "registrierung_window_reaches_saison_start",
     "saison_ends_before_start",
     "spieler_named_twice",
     "spieltag_ends_before_start",
@@ -332,6 +332,7 @@ type FieldCode = Literal[
     Code.AUSTRITT_BEFORE_SAISON_START,
     Code.ANSETZUNG_VORSCHLAG_PAST,
     Code.SAISON_START_AUSTRITT_STORED,
+    Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START,
     Code.CONFIRMATION_AGE,
     Code.SPIEL_OUTSIDE_SPIELTAG,
     Code.SAISON_SPAN_BELOW_SPIELTAGE,

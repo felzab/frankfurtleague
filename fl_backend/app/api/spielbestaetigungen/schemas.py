@@ -78,7 +78,7 @@ class FLSpielbestaetigungByKontakt(BaseModel):
     seat: FLKontaktSeat
 
 
-class FLByAdmin(BaseModel):
+class FLSpielbestaetigungByAdmin(BaseModel):
     """An administrator's act, naming nobody: the record keeps how a thing was settled, not who typed it."""
 
     kind: Literal["admin"]
@@ -90,7 +90,7 @@ class FLSpielbestaetigungBySchiedsrichter(BaseModel):
 
 # A `type` statement, so the document publishes who answered as one component the three answers reference.
 type FLSpielbestaetigungBy = Annotated[
-    FLSpielbestaetigungByKontakt | FLByAdmin | FLSpielbestaetigungBySchiedsrichter,
+    FLSpielbestaetigungByKontakt | FLSpielbestaetigungByAdmin | FLSpielbestaetigungBySchiedsrichter,
     Field(discriminator="kind"),
 ]
 

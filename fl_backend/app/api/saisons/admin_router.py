@@ -59,6 +59,7 @@ from app.api.saisons.services import (
     find_activation_refusal,
     find_berichte_refusal,
     find_gruppe_swap_refusal,
+    find_registrierung_window_refusal,
     find_rules_freeze_refusal,
     find_rules_refusal,
     find_saison_create_refusal,
@@ -513,6 +514,7 @@ async def patch_saison(
                 rules=None if rules else saison_data.rules,
                 spieltag_spans=spieltag_spans,
             ),
+            find_registrierung_window_refusal(start_date=saison_data.start_date, registrierung=saison_data.registrierung),
         )
 
         # `AFTER`, read back inside the transaction at no extra round trip: the version answered is the one this commit stores.
