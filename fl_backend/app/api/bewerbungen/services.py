@@ -56,8 +56,8 @@ def find_triage_refusal(*, status: str) -> APIError | None:
     return None
 
 
-# The school's field names in the club's. `team_name` becomes the club's `name`; the other three are
-# spelled alike on both sides, and `description` and `shorthand` are on neither.
+# The school's field names in the club's. `team_name` becomes the club's `name`; the other four are
+# spelled alike on both sides, and `description` and `shorthand` are the club's alone.
 _TEAM_FIELDS_FROM_SCHULE = {
     "team_name": "name",
     "full_name": "full_name",
