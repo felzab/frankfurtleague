@@ -547,7 +547,7 @@ class TestADecisionReadBeforeAJobsMailBookkeeping:
 REFUSED_ADDRESS = "müller@example.com"
 
 
-class TestABarredMailbox:
+class TestAnAddressTheRuleRefusesIsStillMailed:
     async def test_an_address_the_rule_refuses_is_barred_by_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.BEWERBUNGEN].update_one(
