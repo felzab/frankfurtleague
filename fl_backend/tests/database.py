@@ -1,3 +1,5 @@
+"""The bound each case runs under, the client per url, a case's database and a module's corpus judged after use, a validator failing a write."""
+
 import asyncio
 import io
 from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence

@@ -182,8 +182,10 @@ credential from its own file under `SECRETS_DIR`; a required one missing refuses
 `uv run pytest -m db` runs the tier marked `@pytest.mark.db`, against a real `mongod` it starts in
 Docker; `fl_backend/pyproject.toml :: addopts` deselects that marker by default. Both need uv and
 the Python `fl_backend/pyproject.toml :: requires-python` names, and the database tier a running
-Docker daemon; `uv run pytest -m db <file>` runs one file of it. `fl_backend/tests/README.md` lists
-what each support module provides.
+Docker daemon; `uv run pytest -m db <file>` runs one file of it. The folders under `tests/` mirror
+`app/`'s, save that `tests/api/` is flat, its suites split by concern rather than by entity, and
+each support module's docstring says what it provides. The frontend's suite reads the JSON tables in
+`tests/shared/` as well, so both sides are held to one set of cases.
 
 ## Read next
 

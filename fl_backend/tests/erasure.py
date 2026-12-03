@@ -1,3 +1,5 @@
+"""A person's erasure run outside a request by the person route's or the administrator route's own function, collections by name."""
+
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any

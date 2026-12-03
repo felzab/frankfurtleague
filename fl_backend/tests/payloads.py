@@ -1,3 +1,5 @@
+"""The request bodies a test submits, built from a stored document, the factories' type and the bracket's source builders."""
+
 from collections.abc import Callable, Mapping
 from typing import Any
 

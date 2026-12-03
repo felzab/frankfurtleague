@@ -1,3 +1,5 @@
+"""The refusal of a test that asks for a server without `@pytest.mark.db`."""
+
 from collections.abc import Iterable
 
 import pytest

@@ -1,3 +1,5 @@
+"""A rival run once inside a write, and what the write reports: its refusal's code, or that it committed."""
+
 from collections.abc import Awaitable, Callable
 from typing import Any
 

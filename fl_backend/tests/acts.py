@@ -1,3 +1,5 @@
+"""The `action_log` rows a write left, the journal lines a case captured, and the administrator a direct call acts as."""
+
 import logging
 from collections.abc import Generator
 from contextlib import contextmanager

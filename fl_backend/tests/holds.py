@@ -1,3 +1,5 @@
+"""A write parked mid-transaction until a concurrent one commits."""
+
 import asyncio
 from typing import Any, ClassVar
 

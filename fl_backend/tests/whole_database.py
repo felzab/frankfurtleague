@@ -1,3 +1,5 @@
+"""Each collection holding a value anywhere in the database, so a value is looked for where nobody thought to put it."""
+
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 

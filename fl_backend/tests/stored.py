@@ -1,3 +1,5 @@
+"""The one row a case reads back, by its id or by a filter."""
+
 from collections.abc import Mapping
 from typing import Any
 

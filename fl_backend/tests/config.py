@@ -1,3 +1,5 @@
+"""The settings an application under test is built with, the keys its requests carry and the grants its suite holds."""
+
 from datetime import UTC, datetime
 from typing import Any
 

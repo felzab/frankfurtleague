@@ -24,7 +24,6 @@ rest up when a question needs them.
 | [`ops/spec.md`](ops/spec.md)                                      | The deployed system's services, routing, headers and gate                                                            |
 | [`ops/runbooks.md`](ops/runbooks.md)                              | A procedure to run while operating                                                                                   |
 | [`scripts/README.md`](../scripts/README.md)                       | What each script and checker does, that Git Bash runs them on Windows, and that the local stack is Windows-only      |
-| [`fl_backend/tests/README.md`](../fl_backend/tests/README.md)     | What each backend test support module provides                                                                       |
 | [`SECURITY.md`](../SECURITY.md)                                   | Where to report a vulnerability                                                                                      |
 | [`pull_request_template.md`](../.github/pull_request_template.md) | A pull request body's sections                                                                                       |
 

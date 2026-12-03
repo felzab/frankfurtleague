@@ -1,3 +1,5 @@
+"""The clock a case owes mail under, and one drain of the Postausgang as the frontend's drain settles it."""
+
 from datetime import UTC, datetime
 
 from pymongo import AsyncMongoClient

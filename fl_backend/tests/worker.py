@@ -1,3 +1,5 @@
+"""The database names each xdist worker keeps to itself."""
+
 import os
 
 # xdist's own variable, never a setting: `xdist/remote.py` sets it in every worker process; it is
