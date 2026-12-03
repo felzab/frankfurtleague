@@ -30,7 +30,6 @@ from app.core.exceptions import DocumentNotFoundError
 from app.core.recording import record_act
 from app.core.routing import SAFE_WHEN, DryRun, by_id
 from app.core.transactions import transact
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.custom import CustomObjectId
 
 router = APIRouter(
@@ -80,7 +79,7 @@ async def post_ban_list_entry(
         running_saison_id = await pull_governing_saison_id(saisons_collection=saisons_collection, session=session)
         refuse(find_no_saison_refusal(running_saison_id=running_saison_id))
 
-        holders = [sign_in_identifier(str(grant["address"])) for grant in grants]
+        holders = [str(grant["address"]) for grant in grants]
         incoming = await address_changes_collection.find_one(
             build_incoming_filter(email=address, holders=holders), projection={"_id": 1}, session=session
         )

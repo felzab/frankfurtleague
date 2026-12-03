@@ -39,7 +39,6 @@ from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.routing import SAFE
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import save_each
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.tokens import hash_token
 
@@ -251,4 +250,4 @@ async def get_address_change_address(
     )
     record = await address_changes_collection.find_one(db_filter, projection={"email": 1})
 
-    return FLAddressChangeAddressResponse(email=None if record is None else sign_in_identifier(str(record["email"])))
+    return FLAddressChangeAddressResponse(email=None if record is None else str(record["email"]))
