@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -164,22 +165,18 @@ def bewerbung_document(row_id: ObjectId, team_id: ObjectId) -> dict[str, Any]:
 # Why a case stores seats the read-back refuses: a near miss the erasure must not reach is a spelling no fold holds.
 UNFOLDED_ON_PURPOSE = "seats naming spellings no fold holds, which an erasure must miss"
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
 # Both collections keyed by `_id`, before the erasure and after: what most cases below read.
 Snapshot = tuple[dict[Any, Mapping[str, Any]], dict[Any, Mapping[str, Any]]]
 
 
-async def on_a_league(url: str, body: Body, *, mutates_schema: bool = False, stores_a_refused_shape: str | None = None) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str, *, stores_a_refused_shape: str | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped support indexes, so a namespace a transaction cannot create is there.
 
-    `mutates_schema=True` where the body plants a validator of its own to make one write fail, and `stores_a_refused_shape`
-    where it stores an address no fold holds.
+    `stores_a_refused_shape` where the case stores an address no fold holds.
     """
 
-    async with a_clean_database(
-        url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema, stores_a_refused_shape=stores_a_refused_shape
-    ) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
         await database[Collection.SAISON_TEAMS].insert_many(
             [
                 saison_team_document(ROW_A_EARLIER_OID, EARLIER_SAISON, TEAM_A_OID),
@@ -191,7 +188,7 @@ async def on_a_league(url: str, body: Body, *, mutates_schema: bool = False, sto
             [bewerbung_document(BEWERBUNG_OID, TEAM_A_OID), bewerbung_document(OTHER_BEWERBUNG_OID, TEAM_B_OID)]
         )
 
-        return await body(database, client)
+        yield database, client
 
 
 async def call_erasure(database: AsyncDatabase, client: AsyncMongoClient, email: str = ERASED_EMAIL) -> None:
@@ -256,28 +253,26 @@ def a_row_naming(row_id: ObjectId, email: str) -> dict[str, Any]:
 async def after_erase_the_near_misses(url: str) -> Snapshot:
     """The seeded league plus the stored mailbox and its near misses, erased with an unfolded spelling of the mailbox."""
 
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+    async with on_a_league(url, stores_a_refused_shape=UNFOLDED_ON_PURPOSE) as (database, client):
         await database[Collection.SAISON_TEAMS].insert_many(
             [a_row_naming(row_id, email) for email, row_id in ((ERASED_EMAIL, MATCHED_ROW_OID), *NEAR_ROW_OIDS.items())]
         )
         before = await stored_rows(database)
         await call_erasure(database, client, VARIANT_REQUEST_EMAIL)
+        after = await stored_rows(database)
 
-        return before, await stored_rows(database)
-
-    return await on_a_league(url, body, stores_a_refused_shape=UNFOLDED_ON_PURPOSE)
+    return before, after
 
 
 async def after_erasure(url: str, email: str = ERASED_EMAIL) -> Snapshot:
     """Both collections before and after: one seeded database serves both."""
 
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+    async with on_a_league(url) as (database, client):
         before = await stored_rows(database)
         await call_erasure(database, client, email)
+        after = await stored_rows(database)
 
-        return before, await stored_rows(database)
-
-    return await on_a_league(url, body)
+    return before, after
 
 
 class TestTheSeatsAreReadOffTheModel:
@@ -327,11 +322,9 @@ async def test_the_erasure_empties_their_seats_and_links_and_nothing_else(mongo_
 async def test_an_address_naming_nobody_is_a_clean_no_op(mongo_replica_set_url: str):
     """Kills an erasure overwriting what the fold never judged."""
 
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+    async with on_a_league(mongo_replica_set_url) as (database, client):
         await call_erasure(database, client, UNKNOWN_EMAIL)
-        return await stored_rows(database)
-
-    rows = await on_a_league(mongo_replica_set_url, body)
+        rows = await stored_rows(database)
 
     assert all(rows[row_id]["kontakte"] == SEEDED_BLOCKS[row_id] for row_id in (*SAISON_TEAM_OIDS, *BEWERBUNG_OIDS))
 
@@ -365,13 +358,10 @@ async def test_erase_one_of_two_people_parted_by_sharp_s_leaves_the_other_seated
         "ansprechperson": {**person(BYSTANDER_LAST_NAME, BYSTANDER_PHONE), "email": DOUBLE_S_EMAIL},
     }
 
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+    async with on_a_league(mongo_replica_set_url) as (database, client):
         await database[Collection.SAISON_TEAMS].insert_one(a_junction_row(SHARP_S_ROW_OID, LATER_SAISON, block))
         await call_erasure(database, client, DOUBLE_S_EMAIL)
-
-        return (await stored_rows(database))[SHARP_S_ROW_OID]["kontakte"]
-
-    kontakte = await on_a_league(mongo_replica_set_url, body)
+        kontakte = (await stored_rows(database))[SHARP_S_ROW_OID]["kontakte"]
 
     assert (kontakte["trainer"] is not None, kontakte["ansprechperson"]) == (True, None)
 
@@ -389,25 +379,23 @@ async def test_erase_one_of_two_people_parted_by_sharp_s_leaves_the_other_seated
 async def test_a_seat_stored_under_an_address_no_payload_takes_now_is_erased(mongo_replica_set_url: str, stored: str):
     """GDPR Art. 17: a row edited by hand past the address rule still names a person, so the lookup holds the request to no rule."""
 
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+    async with on_a_league(mongo_replica_set_url) as (database, client):
         await database[Collection.SAISON_TEAMS].insert_one(a_row_naming(HAND_EDITED_ROW_OID, stored))
         await call_erasure(database, client, stored)
+        trainer = (await stored_rows(database))[HAND_EDITED_ROW_OID]["kontakte"]["trainer"]
 
-        return (await stored_rows(database))[HAND_EDITED_ROW_OID]["kontakte"]["trainer"]
-
-    assert await on_a_league(mongo_replica_set_url, body) is None
+    assert trainer is None
 
 
 @pytest.mark.db
 async def test_the_reveal_lists_exactly_the_seats_the_erasure_then_clears(mongo_replica_set_url: str):
     """What one matcher buys: a confirmation naming a different set from the one the write reaches is worse than none."""
 
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+    async with on_a_league(mongo_replica_set_url) as (database, client):
         view, before = await call_view(database, client), await stored_rows(database)
         await call_erasure(database, client)
-        return view, seats_cleared(before.values(), (await stored_rows(database)).values())
+        cleared = seats_cleared(before.values(), (await stored_rows(database)).values())
 
-    view, cleared = await on_a_league(mongo_replica_set_url, body)
     named = view.kontakt_seats + view.bewerbung_seats
 
     # Against the table above as well as the count: two figures agreeing on zero agree on nothing.
