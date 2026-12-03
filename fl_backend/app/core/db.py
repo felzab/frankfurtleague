@@ -18,37 +18,24 @@ from app.core.logging import fl_logger
 
 
 class Refusal(NamedTuple):
-    """A boot refusal's log line key and the sentence its error carries.
-
-    One object rather than two constants, so a cause cannot be given a key and left without a sentence.
-    """
+    """A boot refusal's log line key and the sentence its error carries."""
 
     event: str
     sentence: str
 
 
-# The secret file's name and the fact, in one sentence each, for the error. The three share their
-# opening, so an operator who found one of them reads which by its continuation.
 UNREACHABLE = Refusal("db.unreachable", f"{MONGODB_URI_FILE}: the MongoDB server could not be reached, so the application will not start.")
 NO_SERVER = Refusal("db.no_server", f"{MONGODB_URI_FILE}: the value did not yield a server to connect to, so the application will not start.")
 REJECTED = Refusal("db.rejected", f"{MONGODB_URI_FILE}: the server refused to authenticate this value, so the application will not start.")
 
 
 class DatabaseUnreachableError(Exception):
-    """The boot's database refusal, named by the secret file that configures it and nothing else.
-
-    Its own type rather than the driver's: pymongo quotes what it parsed out of the URI, which is how
-    a mistyped value reaches a log.
-    """
+    """The boot's database refusal, its own type since the driver's quotes what it parsed out of the URI."""
 
 
 def _refusal_for(error: BaseException) -> Refusal:
-    """Which of the three refusals an operator is handed, taken from the driver's exception class.
-
-    `str(error)` quotes what the driver parsed or resolved, so nothing derived from it is read here.
-    """
-    # The server answered and refused: a password restored from a manager that does not match lands
-    # here, and it sends an operator to the secret file rather than to the network.
+    """Which refusal an operator is handed, by the driver's exception class alone: `str(error)` quotes what it parsed."""
+    # The server answered and refused, which sends an operator to the secret file rather than to the network.
     if isinstance(error, OperationFailure):
         return REJECTED
     # `AsyncMongoClient.__init__` parses the URI, so these arrive from the construction as well as
@@ -60,18 +47,14 @@ def _refusal_for(error: BaseException) -> Refusal:
     return UNREACHABLE
 
 
-# The two lines the boot goes on past: nobody can enter the administration, or no grant is out of an
-# administrator's reach. Warnings rather than refusals: the public site needs no administrator, and a
-# boot refused over the grants would take it down to repair a state only a hand-run `mongosh` file repairs.
+# Warnings rather than refusals: the public site needs no administrator, and a boot refused over the grants would take
+# it down until a hand-run `mongosh` file repaired them.
 NO_GRANT = "grants.no_grant"
 NO_OWNER = "grants.no_owner"
 
 
 async def warn_about_the_grants(grants_collection: AsyncCollection) -> None:
-    """Name a list that admits nobody or protects nobody, at boot.
-
-    Counts alone reach the line and never an address: the log outlives the grants it describes.
-    """
+    """Warn at boot of a list that admits nobody or protects nobody, naming no address: the log outlives the grants."""
 
     grants = await grants_collection.find({}, projection={"admin_tier": 1}).to_list(length=None)
 
@@ -83,15 +66,12 @@ async def warn_about_the_grants(grants_collection: AsyncCollection) -> None:
         fl_logger.warning(NO_OWNER)
 
 
-# Wider than the frontend's, which a visitor's first request waits on: here a request's shorter
-# deadline governs, so only the boot waits this long. Kept well inside the time a deploy waits for the
-# stack's health, so a failed ping's reason is logged while the deploy still waits, and the log lines
-# it prints on a failure carry it.
+# Only the boot waits this long, a request's deadline being shorter; well inside a deploy's wait for the stack's health,
+# so a failed ping's reason reaches the log lines the deploy prints.
 SERVER_SELECTION_TIMEOUT_MS = 15_000
 
-# The options of every client that reads or writes documents: `standard` reads a stored UUID back as `uuid.UUID`, where
-# the driver's default reads it as `Binary`, and `tz_aware` reads a stored instant back marked UTC, where the default
-# reads it with no offset. A client without either compares and serialises such a field differently.
+# `standard` reads a stored UUID back as `uuid.UUID` rather than `Binary`, and `tz_aware` a stored instant marked UTC: a
+# client without either compares and serialises such a field differently.
 CLIENT_OPTIONS: Final[Mapping[str, Any]] = {
     "serverSelectionTimeoutMS": SERVER_SELECTION_TIMEOUT_MS,
     "uuidRepresentation": "standard",
@@ -105,27 +85,20 @@ def new_client(uri: str) -> AsyncMongoClient:
     return AsyncMongoClient(host=uri, **CLIENT_OPTIONS)
 
 
-# The stop's last step, which must end before the kill. Compose's `stop_grace_period` gives the backend
-# 62 s from the signal; uvicorn spends up to 0.2 s before its graceful wait and up to 61 s in it
-# (`--timeout-graceful-shutdown`), which leaves 0.8 s for this close and the process's exit. `close`
-# selects a server for its `endSessions`, and with no member answering that selection would otherwise
-# wait out the boot's 15 s above. Cutting it loses nothing: the sessions specification says "Drivers
-# MUST ignore any errors returned by the endSessions command", and the server ends a session left open
-# after 30 minutes.
+# Inside the 0.8 s the stop grace leaves past uvicorn's graceful wait, where `close` would otherwise wait out the boot's
+# server selection for its `endSessions`, whose errors drivers ignore and whose sessions the server ends in 30 minutes.
 CLOSE_TIMEOUT_S: Final = 0.5
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # The settings the application was built with, which its requests read too.
     config: BackendConfig = app.state.config
     client: AsyncMongoClient | None = None
 
     try:
         try:
-            # Constructed inside the handled region: the driver parses the URI here rather than at
-            # the ping, so a value the scheme check passed and the parser refuses would otherwise
-            # leave as the driver's own traceback, quoting what it read.
+            # Constructed inside the handled region: the driver parses the URI here, so a value it refuses would
+            # otherwise leave as its own traceback, quoting what it read.
             client = new_client(config.mongodb_uri.get_secret_value())
             app.state.db_client = client
             await client.admin.command("ping")
@@ -178,10 +151,7 @@ async def get_database(
 
 
 async def get_snapshot_session(client: Annotated[AsyncMongoClient, Depends(get_db_client)]) -> AsyncIterator[AsyncClientSession]:
-    """A session whose reads all see one moment, for an operation writing nothing that reads several times.
-
-    The session alone rather than the client it came from, so such an operation holds no handle to write through.
-    """
+    """A session whose reads all see one moment, for an operation writing nothing that reads several times."""
 
     async with client.start_session(snapshot=True) as session:
         yield session

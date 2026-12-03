@@ -3,11 +3,7 @@ import secrets
 
 
 def hash_token(raw: str) -> str:
-    """The form the database holds a token in.
-
-    Unkeyed: 256 random bits have no dictionary to search, and a pepper would cost a backend
-    environment name reaching the server, CI and the local stack.
-    """
+    """The form the database holds a token in, unkeyed, since 256 random bits have no dictionary a pepper would guard."""
 
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 

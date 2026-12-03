@@ -1,16 +1,7 @@
 """Art. 7(1) DSGVO puts the proof of a consent on the league.
 
-Each choice a person makes on their record, `scope` and `media`, keeps when they set it and under
-which wording, and a withdrawal keeps the grant it ended: proof for as long as the record stands,
-bounded at one act per choice.
-
-Invariants:
-- Only the person's own writes grant a choice, an admission renewing from their own registration among them; no
-  administrative write does.
-- Only the person's own writes stamp evidence under a wording, a restore replaying their journalled withdrawal among
-  them. The one administrative write stamping any is a withdrawal the person asked for by mail, which withholds alone
-  and names no wording, the person having read none.
-- A choice and its evidence move in one update, never one without the other.
+Each choice keeps when it was set and under which wording, and a withdrawal the grant it ended, the choice and its
+evidence moving in one update.
 """
 
 import hashlib
@@ -28,8 +19,7 @@ MAIL: Final = "mail"
 type FLEinwilligungChoice = Literal["scope", "media"]
 CHOICES: Final[tuple[FLEinwilligungChoice, ...]] = ("scope", "media")
 
-# The label of the wording each choice was given under, as a press's `text_versions` names them: the two choices of
-# one press stand beside two wordings.
+# The label of the wording each choice was given under: one press's two choices stand beside two wordings.
 type TextVersions = Mapping[FLEinwilligungChoice, str]
 
 # The values that grant, across both vocabularies; every other value of a choice withholds. A
@@ -77,10 +67,7 @@ def _receipt(stamp: Mapping[str, Any], *, saved: Mapping[str, Any], choice: FLEi
 def compose_choices(
     *, path: str, saved: Mapping[str, Any], set_fields: Mapping[FLEinwilligungChoice, Any], at: str, text_versions: TextVersions
 ) -> dict[str, Any]:
-    """The dotted `$set` moving these choices and their evidence on the block at `path`, read in the writer's transaction.
-
-    Never the block whole: its provenance and its other choice's evidence are the record's, not this act's.
-    """
+    """The dotted `$set` a person's own press makes on the block at `path`, never the block whole, which is the record's."""
 
     set_document: dict[str, Any] = {}
     for choice, value in set_fields.items():
@@ -127,10 +114,7 @@ def evidence_state_of(*, blocks: Sequence[Any]) -> dict[str, str | None]:
 
 
 def receipt_of(block: Mapping[str, Any], choice: FLEinwilligungChoice) -> tuple[datetime, dict[str, str]] | None:
-    """When a block's choice was set, and its evidence but the grant it ended; `None` where no evidence says, its person never having set it.
-
-    The evidence names its label, or its mark where an administrator entered a withdrawal by mail.
-    """
+    """When a block's choice was set, and its evidence but the grant it ended; `None` where no evidence says, its person never having set it."""
 
     at = _at_of(block, choice)
     if at is None:
@@ -171,9 +155,8 @@ def compose_mail_withdrawal(
 ) -> dict[str, Any]:
     """The dotted `$set` withdrawing every choice of `withheld` a block grants, `blocks` keyed by their path; empty where none grants.
 
-    For a withdrawal the person asked for by mail: each receipt carries the mark `via` where a press's carries its
-    label, and names the grant it ended as a press's withdrawal does. A choice the block already withholds keeps its
-    own evidence, so a second mail moves nothing.
+    The one administrative write stamping evidence, marked `via` mail in place of a wording; a choice already withheld
+    keeps its own, so a second mail moves nothing.
     """
 
     if any(is_given(choice, value) for choice, value in withheld.items()):

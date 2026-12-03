@@ -22,35 +22,26 @@ TRACEPARENT = re.compile(r"00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}")
 ZERO_TRACE_ID = "0" * 32
 ZERO_PARENT_ID = "0" * 16
 
-# The two probes, whose answers would outnumber every other line: Docker's healthcheck asks the first
-# every 30 seconds, a monitor outside asks the second on a schedule of its own, and the edge logs
-# every request from outside. A failed answer is still logged: it marks when the probe began failing.
+# The probes, whose answers would outnumber every other line; a failed answer is still logged, marking when the probe
+# began failing.
 PROBE_PATHS: Final = frozenset({"/api/system/is_live", "/api/system/is_ready"})
 
 # Under the frontend's fetch timeout by what the page's clock counts and this one cannot: the hop
 # in, the queue before this runs, the answer's way back.
 REQUEST_DEADLINE_S: Final = 10.0
 
-# An hourly pass's operation, which takes its rows one at a time, or a clock's rows in one write, until it has none
-# left or `PASS_DEADLINE_S` cuts it.
-# Stated as an OpenAPI specification extension, as `SAFE` is, so the frontend's generated client sends such a call
-# under the bound that outlasts this deadline. A pass outrunning it finishes in the hours after.
+# An hourly pass's operation, published as an OpenAPI extension so the frontend's client calls it under a bound outlasting
+# `PASS_DEADLINE_S`; a pass the deadline cuts finishes in the hours after.
 PASS: Final[dict[str, Any]] = {"x-pass": True}
 (_PASS_KEY,) = PASS
 
-# The longest a deploy should wait on a pass the stop met, which uvicorn's graceful wait and the backend's stop grace
-# outlast; not a measured count. The code admits thousands of pupils due together, well over an hour of one erasure
-# after another, so no wait a deploy can take covers the largest pass.
+# The longest a deploy should wait on a pass the stop met, inside uvicorn's graceful wait, and not measured: no wait a
+# deploy can take covers the largest pass.
 PASS_DEADLINE_S: Final = 60.0
 
 
 def pass_routes(routes: Sequence[BaseRoute]) -> list[RouteContext]:
-    """Each operation marked `x-pass`, as the router serves it: under the prefix it was included with, with its own pattern.
-
-    Kept only where the published document lists the operation, whose `x-pass` FastAPI copies from this same
-    `openapi_extra`: the frontend's client is generated from that document, so the two halves of the bound cannot name
-    different operations.
-    """
+    """Each operation marked `x-pass` that the published document lists, so this deadline and the frontend's client agree."""
 
     return [
         context
@@ -109,10 +100,7 @@ class TraceContextMiddleware:
         self.passes = passes
 
     def deadline_s(self, scope: Scope) -> float:
-        """The request's deadline: a pass's own, or every other request's.
-
-        Chosen here, before the routing: `pymongo.timeout` entered inside this one only narrows it.
-        """
+        """A pass's deadline or every other request's, chosen before the routing, as a `pymongo.timeout` inside only narrows it."""
 
         # Matched as the router matches: the route's own convertors, its methods, and the path past any `root_path`.
         if any(context.matches(scope)[0] is Match.FULL for context in self.passes):
@@ -144,9 +132,8 @@ class TraceContextMiddleware:
             await send(message)
 
         try:
-            # A deadline, not the client's `timeoutMS`: `with_transaction` retries a transient failure,
-            # an unreachable server's included, for 120 s, and a deadline is the one limit its loop
-            # checks sooner.
+            # A deadline, not the client's `timeoutMS`: `with_transaction` retries a transient failure for 120 s, and a
+            # deadline is the one limit its loop checks sooner.
             with pymongo.timeout(deadline_s):
                 await self.app(scope, receive, send_noting_status)
         except Exception:
@@ -185,10 +172,7 @@ class TraceContextMiddleware:
 
 
 class TracedApp(FastAPI):
-    """`add_middleware` places a layer inside `ServerErrorMiddleware`, which runs the catch-all handler once that layer returned.
-
-    The handler's line and body would then read ids already reset.
-    """
+    """The trace layer outside `ServerErrorMiddleware`, where `add_middleware` would leave the catch-all reading reset ids."""
 
     def build_middleware_stack(self) -> ASGIApp:
         # The method FastAPI itself overrides to place a layer Starlette's builder has no slot for. Built at the first

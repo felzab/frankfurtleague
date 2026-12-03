@@ -1,12 +1,4 @@
-"""
-The journal: a line for each erasure, withdrawal and objection, the acts a restore undoes.
-
-A restore rolls the database and its action log back together, so what must be done again stands in the backend's
-stream instead. A line names the act and where its person stands by id, a confirmed seat's
-day beside it, never an address or a name, since it outlives the erasure it reports.
-
-Invariant: a line is written once its transaction committed or lost its answer, never by an attempt that rolled back.
-"""
+"""The journal: a line for each erasure, withdrawal and objection, which a restore of the database and its log undoes."""
 
 import secrets
 from collections.abc import Awaitable, Callable, Sequence
@@ -30,16 +22,10 @@ PART_ENTRIES_MAX: Final = 120
 def privacy_line(
     act: PrivacyAct, records: Sequence[str], choices: Sequence[str] = (), seats: Sequence[str] = (), rows: Sequence[str] = ()
 ) -> None:
-    """INFO lines naming the act and each record as `collection/id`, with a withdrawal's choices and, on a seat's row, its seats by name.
+    """INFO lines naming the act and each record as `collection/id`, never an address or a name, in parts sharing an `act_id`.
 
-    One line, or as many as `PART_ENTRIES_MAX` asks of a former owner's hundreds of rows, each carrying the same `act_id` and
-    its `part` of `parts`. Every key stands on every line, so a reader can rely on it.
-
-    An erasure's `records` hold one person each, a seat's row holds three, so its `seats` read `collection/id/seat`, a
-    confirmed seat's confirmation day after them, which tells its sitter apart on a restored row; its `rows` are every other
-    field that named the address, as `collection/id/path`, which is how an address holding no record of its own is found
-    again, and how a row naming two people says which of them this is. A withdrawal's or an objection's `records` hold the
-    record it landed on, a seat's row or application among them, so its `seats` name the seats that say whose block it was.
+    An erasure's `seats` read `collection/id/seat`, a confirmed seat's day after them, and its `rows` `collection/id/path`
+    for every other field that named the address; a withdrawal's or an objection's `seats` say whose block it was.
     """
 
     held = {"records": records, "choices": choices, "seats": seats, "rows": rows}
