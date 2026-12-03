@@ -45,6 +45,7 @@ from app.core.dependencies import (
     GermanyNow,
     SaisonsCollection,
     SaisonTeamsCollection,
+    SaisonTeamsReadCollection,
     SpielbestaetigungenCollection,
     SpieleCollection,
     SpieltageReadCollection,
@@ -90,7 +91,7 @@ async def post_schiedsrichter_answer(
     identifier: PersonIdentifier,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spiele_collection: SpieleCollection,
-    saison_teams_collection: SaisonTeamsCollection,
+    saison_teams_collection: SaisonTeamsReadCollection,
     saisons_collection: SaisonsCollection,
     records: SubjectLookup,
     db: DBClient,
@@ -174,14 +175,9 @@ async def post_schiedsrichter_answer(
                 # Mapped to that judgement's refusal, so no `document_not_found` is published for a miss no caller meets.
                 refuse(unanswerable_refusal())
         else:
-            # What the acceptance judged and does not write, so a move, a reassignment or a club's exit landing under it
-            # conflicts with it, and the retry judges what that write left.
+            # What the acceptance judged and does not write, so a move or a reassignment landing under it conflicts with
+            # it, and the retry judges what that write left.
             await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
-            await anchor_in_db(
-                collection=saison_teams_collection,
-                db_filter={"saison_id": row["saison_id"], "team_id": {"$in": [junction["team_id"] for junction in ansetzung_state.junctions]}},
-                session=session,
-            )
 
     await transact(db, answer)
 
