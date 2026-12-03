@@ -69,7 +69,7 @@ def _junction(row_id: ObjectId, saison_id: str, team_id: ObjectId, *, name: str,
             **{seat: None for seat in KONTAKT_SEATS},
             **{seat: _person(held) if isinstance(held, str) else held for seat, held in seats.items()},
             # A declaration about two seats rather than a seat of its own, so it names nobody and
-            # no case here turns on it (`app/api/teams/schemas.py :: KONTAKT_SEATS`).
+            # no case here turns on it.
             "trainer_is_also": None,
         },
     )
