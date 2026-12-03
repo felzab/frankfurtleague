@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -64,17 +65,14 @@ def team_spiel_document(team_id: ObjectId, side: str) -> dict[str, Any]:
     )
 
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
-
+@asynccontextmanager
 async def on_a_season(
     url: str,
-    body: Body,
     *,
     saison_status: str = "future",
     spiele: Sequence[dict[str, Any]] = (),
     seeded_kontakte: dict[str, Any] | None = None,
-) -> Any:
+) -> AsyncGenerator[AsyncDatabase]:
     """`future` by default, the one status a group move is open in.
 
     So a refusal a test reaches is the gate it names rather than the season's standing.
@@ -89,7 +87,7 @@ async def on_a_season(
         if spiele:
             await database[Collection.SPIELE].insert_many(list(spiele))
 
-        return await body(database)
+        yield database
 
 
 async def call_put(database: AsyncDatabase, austritt: dict[str, Any], *, today: str = TODAY) -> None:
@@ -121,12 +119,10 @@ class TestRecordingAnExitFromTheSeason:
 
         another_exit = {"type": "disqualifikation", "reason": "Nicht angetreten", "date": "2026-05-01"}
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_season(mongo_replica_set_url) as database:
             await call_put(database, dict(EXIT))
             before = await stored_row(database)
-            return await refused_code(call_put(database, another_exit)), before, await stored_row(database)
-
-        code, before, after = await on_a_season(mongo_replica_set_url, body)
+            code, after = await refused_code(call_put(database, another_exit)), await stored_row(database)
 
         assert code == Code.VERSION_STALE
         assert after == before, "a refused write changed the row"
@@ -134,11 +130,9 @@ class TestRecordingAnExitFromTheSeason:
     async def test_a_finished_season_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str):
         """`saison_past`: an exit recorded on a finished season would move its table and podium after the fact."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_season(mongo_replica_set_url, saison_status="past") as database:
             before = await stored_row(database)
-            return await refused_code(call_put(database, dict(EXIT))), before, await stored_row(database)
-
-        code, before, after = await on_a_season(mongo_replica_set_url, body, saison_status="past")
+            code, after = await refused_code(call_put(database, dict(EXIT))), await stored_row(database)
 
         assert code == Code.SAISON_PAST
         assert after == before, "a refused write changed the row"
@@ -149,14 +143,12 @@ class TestRecordingAnExitFromTheSeason:
         Refused whatever day the exit is dated, its start date the first day one may be recorded.
         """
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_season(mongo_replica_set_url) as database:
             before = await stored_row(database)
             with pytest.raises(APIError) as refused:
                 await call_put(database, dict(EXIT), today=BEFORE_THE_START)
 
-            return refused.value, before, await stored_row(database)
-
-        refusal, before, after = await on_a_season(mongo_replica_set_url, body)
+            refusal, after = refused.value, await stored_row(database)
 
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults), refusal.faults[0].bounds) == (
             Code.AUSTRITT_BEFORE_SAISON_START,
@@ -171,10 +163,8 @@ class TestMovingATeamBetweenGroups:
     async def test_a_started_season_with_a_spiel_drawn_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str, side: str):
         """`entry_gruppe_locked`'s move lock through the route: the group phase is a round robin, so a move after the draw strands it."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return await refused_code(save_the_team(database, team_id=ADLER, saison_id=SAISON_ID, gruppe="B")), await stored_row(database)
-
-        code, row = await on_a_season(mongo_replica_set_url, body, saison_status="active", spiele=[team_spiel_document(ADLER, side)])
+        async with on_a_season(mongo_replica_set_url, saison_status="active", spiele=[team_spiel_document(ADLER, side)]) as database:
+            code, row = await refused_code(save_the_team(database, team_id=ADLER, saison_id=SAISON_ID, gruppe="B")), await stored_row(database)
 
         assert code == Code.ENTRY_GRUPPE_LOCKED
         assert row["gruppe"] == "A"
@@ -203,22 +193,18 @@ class TestTheContactBlockTheseWritesDoNotOwn:
     """A seat's write stores it. No `$set` here names a `kontakte` key, so the stored block stands."""
 
     async def test_a_stored_block_survives_a_group_move(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_season(mongo_replica_set_url, seeded_kontakte=dict(KONTAKTE)) as database:
             await save_the_team(database, team_id=ADLER, saison_id=SAISON_ID, gruppe="B")
 
-            return await stored_row(database)
-
-        row = await on_a_season(mongo_replica_set_url, body, seeded_kontakte=dict(KONTAKTE))
+            row = await stored_row(database)
 
         assert row["gruppe"] == "B"
         assert row["kontakte"] == KONTAKTE
 
     async def test_a_stored_block_survives_an_exit(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_season(mongo_replica_set_url, seeded_kontakte=dict(KONTAKTE)) as database:
             await call_put(database, dict(EXIT))
 
-            return await stored_row(database)
-
-        row = await on_a_season(mongo_replica_set_url, body, seeded_kontakte=dict(KONTAKTE))
+            row = await stored_row(database)
 
         assert row["kontakte"] == KONTAKTE

@@ -5,6 +5,8 @@ The save judges the club's exit on its season row, which it reads and never writ
 season's fixtures makes the two writes meet.
 """
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, cast
 from zoneinfo import ZoneInfo
@@ -71,7 +73,8 @@ def spiel(spiel_id: ObjectId, spiel_nr: int, team1: ObjectId, team2: ObjectId, d
     )
 
 
-async def on_a_league(url: str, body: Any) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
         await database[Collection.SAISON_TEAMS].insert_many(
@@ -85,7 +88,7 @@ async def on_a_league(url: str, body: Any) -> Any:
             ]
         )
 
-        return await body(database, client)
+        yield database, client
 
 
 async def record_the_exit(database: AsyncDatabase, client: AsyncMongoClient) -> None:
@@ -119,7 +122,7 @@ class TestAnExitLandingMidSaveIsJudgedAgain:
     async def test_the_save_is_refused_on_the_exit_that_landed_under_it(self, mongo_replica_set_url: str, spiel_id: ObjectId, overrides: Any):
         """Drop the season's fixtures' anchor from `put_austritt` and this fails: both commit."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             stored = await database[Collection.SPIELE].find_one({"_id": spiel_id})
             assert stored is not None
             # Just before the fixture's write, after every read the judgement makes.
@@ -145,9 +148,7 @@ class TestAnExitLandingMidSaveIsJudgedAgain:
             assert now_stored is not None
             slot = ("date", "team1")
 
-            return outcome, row["austritt"]["date"], [stored[key] for key in slot], [now_stored[key] for key in slot]
-
-        outcome, exit_day, slot_before, slot_after = await on_a_league(mongo_replica_set_url, body)
+            exit_day, slot_before, slot_after = row["austritt"]["date"], [stored[key] for key in slot], [now_stored[key] for key in slot]
 
         assert (outcome, exit_day) == (Code.ELIGIBILITY_DISQUALIFIED, EXIT_DAY)
         assert slot_after == slot_before, "the save landed beside the exit, fielding a club that left"

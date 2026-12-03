@@ -1,5 +1,6 @@
 import copy
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -212,17 +213,15 @@ SEASON_SPIELE = [
     gruppen_spiel(5, WITHDRAWN, RIVAL, ergebnis="3:1", tore=(3, 1), saison_id=PRIOR_SAISON_ID),
 ]
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
-
+@asynccontextmanager
 async def on_a_seeded_season(
     url: str,
-    body: Body,
     *,
     spiele: Sequence[dict[str, Any]] | None = None,
     saison_status: str = "active",
     start_date: str = FIRST_GROUP_SPIEL_DAY,
-) -> Any:
+) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """Activated and not yet started by default: a club leaving before the start is the one a replacement takes."""
 
     async with a_clean_database(url, DATABASE_NAME) as (client, database):
@@ -237,7 +236,7 @@ async def on_a_seeded_season(
         await database[Collection.SAISON_SPIELER].insert_many(list(KADER_ROWS))
         await database[Collection.SPIELE].insert_many(list(SEASON_SPIELE if spiele is None else spiele))
 
-        return await body(database, client)
+        yield database, client
 
 
 async def call_replace(
@@ -340,7 +339,7 @@ class TestAReplacementHandsTheWholePlaceOver:
     """
 
     async def test_everything_the_outgoing_team_held_moves_or_retires_and_nothing_else_changes(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[League, League]:
+        async with on_a_seeded_season(mongo_replica_set_url) as (database, client):
             await database[Collection.AUFSTELLUNGEN].insert_many(
                 [
                     aufstellung_document({"_id": ObjectId(), "saison_id": saison_id}, team_id, starters=[ObjectId()])
@@ -350,9 +349,7 @@ class TestAReplacementHandsTheWholePlaceOver:
             before = await league_now(database)
             await call_replace(database, client)
 
-            return before, await league_now(database)
-
-        before, after = await on_a_seeded_season(mongo_replica_set_url, body)
+            after = await league_now(database)
 
         # The seed read first: a cleared colour or block proves nothing about a row that went in holding none.
         outgoing = before.rows[WITHDRAWN]
@@ -403,16 +400,14 @@ class TestAnAbortTakesTheRetirementBack:
     async def test_the_kader_stays_live_when_a_later_write_fails(self, mongo_replica_set_url: str):
         """Kills dropping `session=`, which retires a squad for a replacement that never landed. The line-ups' removal fails after it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_seeded_season(mongo_replica_set_url) as (database, client):
             with pytest.raises(OperationFailure):
                 await call_replace(
                     database,
                     client,
                     aufstellungen_collection=InterleavedCollection(database[Collection.AUFSTELLUNGEN], the_write_fails, before="delete_many"),
                 )
-            return await kader_now(database)
-
-        kader = await on_a_seeded_season(mongo_replica_set_url, body)
+            kader = await kader_now(database)
 
         assert [kader[index]["inactive_since"] for index in (1, 2)] == [None, None]
 
@@ -421,12 +416,10 @@ class TestAStartedSeasonIsNotReplaced:
     async def test_a_season_starting_on_the_replacement_day_refuses_it(self, mongo_replica_set_url: str):
         """From the season's `start_date` a club leaves by its Austritt and is not replaced, with the whole write rolled back."""
 
-        code, row, spiele = await on_a_seeded_season(
-            mongo_replica_set_url,
-            _refused,
-            spiele=[gruppen_spiel(1, WITHDRAWN, RIVAL), gruppen_spiel(2, RIVAL, WITHDRAWN)],
-            start_date=REPLACED_ON,
-        )
+        async with on_a_seeded_season(
+            mongo_replica_set_url, spiele=[gruppen_spiel(1, WITHDRAWN, RIVAL), gruppen_spiel(2, RIVAL, WITHDRAWN)], start_date=REPLACED_ON
+        ) as (database, client):
+            code, row, spiele = await _refused(database, client)
 
         assert code == Code.REPLACE_SAISON_STARTED
         assert row is not None, "the junction row was handed over anyway"
@@ -439,7 +432,10 @@ class TestAStartMovedUnderTheReplacementIsJudgedAgain:
     async def test_the_replacement_is_refused_on_the_start_moved_under_it(self, mongo_replica_set_url: str):
         """Drop the season's anchor from `replace_saison_team` and this fails: it reads the start and never writes the season."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_seeded_season(
+            mongo_replica_set_url, spiele=[gruppen_spiel(1, WITHDRAWN, RIVAL), gruppen_spiel(2, RIVAL, WITHDRAWN)]
+        ) as (database, client):
+
             async def move_the_start_to_the_replacement_day() -> None:
                 # The season patch's own write, the one document both share.
                 await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": REPLACED_ON}})
@@ -447,11 +443,7 @@ class TestAStartMovedUnderTheReplacementIsJudgedAgain:
             seasons = SeasonsRunningARivalAfterTheSessionRead(database[Collection.SAISONS], move_the_start_to_the_replacement_day)
             outcome = await outcome_of(call_replace(database, client, saisons_collection=seasons))
 
-            return outcome, await row_of(database, WITHDRAWN)
-
-        outcome, row = await on_a_seeded_season(
-            mongo_replica_set_url, body, spiele=[gruppen_spiel(1, WITHDRAWN, RIVAL), gruppen_spiel(2, RIVAL, WITHDRAWN)]
-        )
+            row = await row_of(database, WITHDRAWN)
 
         assert outcome != COMMITTED, "the replacement committed on a start it judged before the patch moved it"
         assert outcome == Code.REPLACE_SAISON_STARTED
@@ -462,7 +454,8 @@ class TestTheSeasonGateOnTheRoute:
     async def test_a_finished_season_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str):
         """`saison_past` through the route: a past season's fixtures are the record of who played."""
 
-        code, row, spiele = await on_a_seeded_season(mongo_replica_set_url, _refused, saison_status="past")
+        async with on_a_seeded_season(mongo_replica_set_url, saison_status="past") as (database, client):
+            code, row, spiele = await _refused(database, client)
 
         assert code == Code.SAISON_PAST
         assert row is not None
@@ -473,7 +466,8 @@ class TestWhoMayArrive:
     async def test_a_team_the_season_already_holds_is_refused(self, mongo_replica_set_url: str):
         """`saison_teams` holds one row a club, and the row handed over would be its second."""
 
-        code, row, spiele = await on_a_seeded_season(mongo_replica_set_url, lambda database, client: _refused(database, client, incoming=RIVAL))
+        async with on_a_seeded_season(mongo_replica_set_url) as (database, client):
+            code, row, spiele = await _refused(database, client, incoming=RIVAL)
 
         assert code == Code.REPLACE_INCOMING_ALREADY_ENTERED
         assert row is not None
@@ -482,18 +476,17 @@ class TestWhoMayArrive:
     async def test_a_team_that_left_the_league_is_refused(self, mongo_replica_set_url: str):
         """The entry gate's own code, because a replacement is one more way of bringing a club into a season."""
 
-        code, _, _ = await on_a_seeded_season(mongo_replica_set_url, lambda database, client: _refused(database, client, incoming=RETIRED))
+        async with on_a_seeded_season(mongo_replica_set_url) as (database, client):
+            code, _, _ = await _refused(database, client, incoming=RETIRED)
 
         assert code == Code.TEAM_RETIRED
 
     async def test_a_team_named_as_another_of_the_season_is_refused(self, mongo_replica_set_url: str):
         """Two clubs of one season under one name are told apart by their Kürzel alone on every page naming them."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_seeded_season(mongo_replica_set_url) as (database, client):
             await database[Collection.TEAMS].update_one({"_id": INCOMING}, {"$set": {"name": PLAYED_AS[RIVAL][0]}})
-            return await _refused(database, client)
-
-        code, row, spiele = await on_a_seeded_season(mongo_replica_set_url, body)
+            code, row, spiele = await _refused(database, client)
 
         assert code == Code.TEAM_NAME_TAKEN
         assert row is not None
@@ -502,11 +495,9 @@ class TestWhoMayArrive:
     async def test_an_id_naming_no_team_is_a_404(self, mongo_replica_set_url: str):
         """Kills pointing the row at a club that is not there: the season would field a club no `teams` document holds."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_seeded_season(mongo_replica_set_url) as (database, client):
             with pytest.raises(DocumentNotFoundError):
                 await call_replace(database, client, incoming_team_id=ABSENT)
-            return await row_of(database, WITHDRAWN)
-
-        row = await on_a_seeded_season(mongo_replica_set_url, body)
+            row = await row_of(database, WITHDRAWN)
 
         assert row is not None, "the row was rewritten before the incoming club was resolved"

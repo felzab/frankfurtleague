@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -64,15 +65,13 @@ def seeded_team(team_id: ObjectId, inactive_since: str | None) -> dict[str, Any]
     return team_document(team_id, name, shorthand, website_url="https://example.com", inactive_since=inactive_since)
 
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
-
-async def on_a_league(url: str, body: Body, *, saison_status: str = "future") -> Any:
+@asynccontextmanager
+async def on_a_league(url: str, *, saison_status: str = "future") -> AsyncGenerator[AsyncDatabase]:
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, saison_status, rules=RULES.model_dump(mode="json")))
         await database[Collection.TEAMS].insert_many([seeded_team(LIVE_OID, None), seeded_team(RETIRED_OID, "2026-03-01")])
 
-        return await body(database)
+        yield database
 
 
 async def enter(database: AsyncDatabase, team_id: ObjectId) -> Any:
@@ -95,10 +94,8 @@ class TestEnteringATeamThroughTheEndpoint:
     """`team_retired` and the 404 beside it, against a real mongod: a refusal that exists is not a refusal that is reached."""
 
     async def test_a_retired_team_is_refused_with_the_rule_that_stopped_it(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
-            return await refused_code(enter(database, RETIRED_OID)), await junction_rows(database)
-
-        code, rows = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as database:
+            code, rows = await refused_code(enter(database, RETIRED_OID)), await junction_rows(database)
 
         assert code == Code.TEAM_RETIRED
         # The refusal has to stop the write, not merely accompany it.
@@ -107,18 +104,18 @@ class TestEnteringATeamThroughTheEndpoint:
     async def test_a_team_no_document_names_is_a_404_and_writes_nothing(self, mongo_replica_set_url: str):
         """The referential hole the club read closes: without it, the row would name a club `teams` does not hold."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             with pytest.raises(DocumentNotFoundError):
                 await enter(database, ABSENT_OID)
 
-            return await junction_rows(database)
+            rows = await junction_rows(database)
 
-        assert await on_a_league(mongo_replica_set_url, body) == []
+        assert rows == []
 
     async def test_a_running_season_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         """The status gate is the entry's own call, so a route that skipped it would enter a club into a season under way."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return await refused_code(enter(database, LIVE_OID)), await junction_rows(database)
+        async with on_a_league(mongo_replica_set_url, saison_status="active") as database:
+            code, rows = await refused_code(enter(database, LIVE_OID)), await junction_rows(database)
 
-        assert await on_a_league(mongo_replica_set_url, body, saison_status="active") == (Code.ENTRY_SAISON_NOT_FUTURE, [])
+        assert (code, rows) == (Code.ENTRY_SAISON_NOT_FUTURE, [])
