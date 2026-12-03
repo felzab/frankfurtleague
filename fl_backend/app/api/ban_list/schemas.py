@@ -21,11 +21,7 @@ class FLBanListRow(BaseModel):
 
 
 class FLBanListRecord(FLBanListRow):
-    """One ban as the collection stores it, its address folded as the sign-in folds it, for the record models alone.
-
-    The list serves `FLBanListRow` with the plain address, so one stray row is named by the read-back rather than refusing
-    the whole list it stands in.
-    """
+    """One ban as the collection stores it, its address folded as the sign-in folds it, for the record models alone."""
 
     address: CustomStoredAddress
 
