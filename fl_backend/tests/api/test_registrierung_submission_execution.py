@@ -495,6 +495,14 @@ class TestWhatASubmissionIsRefused:
 
         assert await on_a_league(mongo_replica_set_url, body) == (Code.LINK_INVALID, 0)
 
+    async def test_a_season_that_has_ended_is_refused_while_its_dates_still_run(self, mongo_replica_set_url: str):
+        """The window's end is still ahead and its link is not paused: only the season's status closes it, as minting the link already does."""
+
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[str, int]:
+            return await refused_code(register(database, client)), await database[Collection.REGISTRIERUNGEN].count_documents({})
+
+        assert await on_a_league(mongo_replica_set_url, body, saison_status="past") == (Code.REGISTRIERUNG_CLOSED, 0)
+
     async def test_a_team_the_season_does_not_hold_is_refused(self, mongo_replica_set_url: str):
         """The second club's own live link, for a club with no junction row: the invite opens and the write refuses."""
 
