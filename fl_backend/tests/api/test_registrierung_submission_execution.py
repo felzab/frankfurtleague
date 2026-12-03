@@ -52,7 +52,6 @@ NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 # submission to the bound whatever the bound reads.
 DEADLINE = days_after(day=TODAY, days=CONFIRMATION_DEADLINE_DAYS)
 
-# Fixed rather than generated, so a failure names the same row every run.
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607960001")
 OTHER_TEAM_OID = ObjectId("6890a1b2c3d4e5f607960002")
 INVITATION_OID = ObjectId("6890a1b2c3d4e5f607960003")
@@ -132,15 +131,12 @@ async def on_a_league(
     kader_size: int = 0,
     saison_status: str = "active",
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """A clean database carrying the shipped indexes, so a duplicate production would refuse fails here too.
-
-    A junction row for the FIRST club alone, and a live invite for each: the second club's link is
-    what makes the junction refusal reachable.
-    """
+    """A clean database carrying the shipped indexes, so a duplicate production would refuse fails here too."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, saison_status, registrierung))
         await database[Collection.TEAMS].insert_many([seeded_team(TEAM_OID, TEAM_NAME), seeded_team(OTHER_TEAM_OID, OTHER_TEAM_NAME)])
+        # A junction row for the first club alone, so the second club's live link reaches the junction refusal.
         await database[Collection.SAISON_TEAMS].insert_one(junction_document(SAISON_ID, TEAM_OID, TEAM_NAME))
         await database[Collection.INVITATIONS].insert_many(
             [
@@ -375,16 +371,14 @@ class TestAMailboxPastTheBound:
         assert sent_at == TODAY
 
     async def test_two_presses_at_once_stop_at_the_bound(self, mongo_replica_set_url: str):
-        """The second read its count before the first committed, so only a conflict sends it back to the first's row.
-
-        Tags of one mailbox, its document gone as a mailbox's is after an hour, so the two meet on the insert and on one key.
-        """
+        """The second read its count before the first committed, so only a conflict sends it back to the first's row."""
 
         first, second_address = "victim+first@example.com", "victim+second@example.com"
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             for tag in range(OPEN_LINKS_PER_MAILBOX - 1):
                 await register(database, client, email=f"victim+{tag}@example.com")
+            # Gone, as a mailbox's document is after an hour, so the two tags meet on the insert and on one key.
             await database[Collection.MAILBOX_ANCHORS].delete_many({})
             committed = asyncio.Event()
             held = HoldsAfterItsLookup(database[Collection.REGISTRIERUNGEN], committed)
@@ -549,11 +543,7 @@ class TestWhatTheInvitesOwnReadAnswers:
         assert code == Code.LINK_INVALID
 
     async def test_a_team_the_season_does_not_hold_is_a_state_the_page_can_word(self, mongo_replica_set_url: str):
-        """The second club's link opens: the read answers rather than refusing, and says the team is not entered.
-
-        Without this the page renders a whole form whose every submission meets
-        `registrierung_closed` after the pupil has typed their name and address.
-        """
+        """Read as not entered, or the page renders a whole form whose every submission meets `registrierung_closed`."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             entered = await view(database)
@@ -562,10 +552,7 @@ class TestWhatTheInvitesOwnReadAnswers:
         assert (entered.team_entered, not_entered.team_entered) == (True, False)
 
     async def test_a_season_not_yet_activated_is_read_as_a_shut_window(self, mongo_replica_set_url: str):
-        """The withheld-season guard is waived for the invite's read, and a link minted before the activation opens no form yet.
-
-        Calling `resolve_public_saison` here would 404 the link; the invite is the authorisation instead.
-        """
+        """The invite is its read's authorisation, so the withheld-season guard is waived and a link minted early opens no form."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="future") as (database, _):
             answer = await view(database)

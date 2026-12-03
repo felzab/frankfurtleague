@@ -94,10 +94,7 @@ class TestADrawIsNeverWorthMoreThanAWin:
 
 
 class TestADrawnForfeitCannotDecideAKnockout:
-    """A knockout round has to produce a winner, and a level award composes a draw the bracket cannot advance out of.
-
-    A composed forfeit discards any shoot-out (`app/api/spiele/services.py :: apply_payload_to_spiel`), so nothing breaks that tie.
-    """
+    """A knockout needs a winner, and a level award composes a draw no shoot-out breaks, since a composed forfeit discards one."""
 
     def test_refuses_a_level_award_the_stored_rules_already_hold(self):
         """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
@@ -236,11 +233,9 @@ class TestAStartedSeasonFreezes:
         assert refusal.error_code == Code.RULES_SAISON_STARTED
 
     def test_a_finished_season_stays_frozen_whatever_its_dates(self):
-        """`past` freezes too, so a finished season none of whose group fixtures carries a date is not reopened.
+        """`past` freezes too, so a finished season none of whose group fixtures carries a date is not reopened."""
 
-        One field: the status is judged once ahead of the field comparison, which the case above walks field by field.
-        """
-
+        # One field, since the status is judged once ahead of the field comparison the case above walks.
         _, changed = FROZEN_CASES[0]
         refusal = judge(status="past", stored=rules(), proposed=rules(**changed))
 

@@ -1,9 +1,4 @@
-"""
-API · the Postausgang against a real replica set: the enqueue, the drain's lease, its report, the delivery event and the expiry
-
-Each case drives the slice's own functions with a database and a clock of its own, as the routes hand them. The kinds
-are incidental: a case reaches for whichever member of the union the mechanism needs.
-"""
+"""The Postausgang against a real replica set: the enqueue, the drain's lease, its report, the delivery event and the expiry."""
 
 import asyncio
 from collections.abc import AsyncGenerator, Mapping
@@ -202,11 +197,7 @@ class TestTheDrain:
         assert (set(first) & set(second), set(first) | set(second)) == (set(), owed)
 
     async def test_a_lost_report_leaves_the_mail_to_the_drain_after_the_lease_with_a_fresh_link(self, mongo_replica_set_url: str):
-        """The first drain's report never arrives, so the drain after its lease hands the mail out again.
-
-        Inside the lease nobody takes it, and the first drain's late report is ignored. Both links stay valid, and the
-        action log keeps no row of the bookkeeping.
-        """
+        """The first drain's report never arrives, so the drain after its lease hands the mail out again."""
 
         async with on_a_database(mongo_replica_set_url) as (database, client):
             row_id = await owe(database, client, "ban/1", link=True)
@@ -229,10 +220,7 @@ class TestTheDrain:
         assert logged == 0
 
     async def test_a_link_goes_into_every_seat_it_names_and_a_mail_whose_seat_moved_on_since_is_dropped(self, mongo_replica_set_url: str):
-        """One link for a person holding two seats, minted into both; a seat emptied or re-addressed since mints nothing.
-
-        The emptied seat is the case a write through its null entry would refuse, aborting the claim for every row on it.
-        """
+        """One link for a person holding two seats, minted into both; a seat emptied or re-addressed since mints nothing."""
 
         saison_team = ObjectId("6890a1b2c3d4e5f607f30002")
         spec = FLOutboxLink(
@@ -261,6 +249,7 @@ class TestTheDrain:
             first = await claimed(database, client)
             record = await database[Collection.SAISON_TEAMS].find_one({"_id": saison_team})
 
+            # A write through the emptied seat's null entry would be refused, aborting the claim for every row on it.
             await database[Collection.SAISON_TEAMS].update_one(
                 {"_id": saison_team}, {"$set": {"kontakte.ansprechperson": None, "kontakte.trainer_is_also": None}}
             )
@@ -296,14 +285,12 @@ class TestTheDrain:
     async def test_a_team_mail_goes_only_while_a_confirmed_seat_of_its_team_holds_its_address(
         self, mongo_replica_set_url: str, seats: dict[str, Any] | None, handed: bool
     ):
-        """A send that failed is retried for days, and its seat may change hands meanwhile: the mail carries no link to judge.
-
-        Another club's row holding the address confirmed sends nothing either: the seat is the mail's club's.
-        """
+        """A send that failed is retried for days, and its seat may change hands meanwhile: the mail carries no link to judge."""
 
         team = FLOutboxTeam(saison_id="2126", team_id=ObjectId("6890a1b2c3d4e5f607f30003"))
 
         async with on_a_database(mongo_replica_set_url) as (database, client):
+            # Another club's row holding the address confirmed sends nothing: the seat is the mail's club's.
             await database[Collection.SAISON_TEAMS].insert_one(
                 saison_team_document("2126", ObjectId(), "Fremd", "FRX", kontakte=kontakte_document(trainer=seat(NORA)))
             )

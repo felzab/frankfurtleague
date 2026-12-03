@@ -54,10 +54,7 @@ EXIT_READ = datetime(2026, 4, 20, 12, tzinfo=clock.GERMANY)
 
 
 def test_every_mail_to_a_team_s_seats_names_the_team_it_goes_to():
-    """Unnamed, the hand-out cannot drop a mail whose seat changed hands before it went, and nothing else fails.
-
-    The Austritt notice names the opponent it goes to, never the departed club its reference names.
-    """
+    """Unnamed, the hand-out cannot drop a mail whose seat changed hands before it went, and nothing else fails."""
 
     request = FLSpielNoticeData(kind="spiel_cancelled", appointment=APPOINTMENT, sonderereignis="ausgefallen")
     row = {"_id": ObjectId(), "saison_id": SAISON_ID, "party": {"kind": "team", "team_id": OWN}}
@@ -83,6 +80,7 @@ def test_every_mail_to_a_team_s_seats_names_the_team_it_goes_to():
     ]
 
     assert [mail.team for mail in owed] == [FLOutboxTeam(saison_id=SAISON_ID, team_id=OWN)] * 2
+    # The Austritt notice names the opponent it goes to, never the departed club its reference names.
     assert notice.team == FLOutboxTeam(saison_id=SAISON_ID, team_id=OPPONENT)
 
 
@@ -142,11 +140,9 @@ def test_a_recipient_read_off_a_row_stored_unfolded_is_owed_in_the_fold():
 
 @pytest.mark.parametrize("missing", ["data", "secret"])
 def test_the_read_back_refuses_an_open_row_lacking_a_key_the_hand_out_reads(missing: str):
-    """Passed, a row written by hand without the key fails every claim of the Postausgang, and no mail behind it goes.
+    """Passed, a row written by hand without the key fails every claim of the Postausgang, and no mail behind it goes."""
 
-    A settled row, which its final state empties of both, still passes: the database tier reads back what each case leaves.
-    """
-
+    # A settled row, emptied of both by its final state, still passes: the database tier reads back what each case leaves.
     stored = {"_id": ObjectId(), **row_of(MAIL, now=BEFORE_THE_CLOCK_FALLS_BACK, secret=None, valid_until=None)}
     del stored[missing]
 
@@ -155,10 +151,7 @@ def test_the_read_back_refuses_an_open_row_lacking_a_key_the_hand_out_reads(miss
 
 
 def test_the_lease_outlasts_a_page_of_sends_and_reports_at_their_bounds():
-    """A claim's rows go to the next drain once its lease lapses, so a page outliving it is sent twice.
-
-    The second mail carries a fresh link, which kills the first one's.
-    """
+    """A claim's rows go to the next drain once its lease lapses, so a page outliving it is sent twice, killing the first link."""
 
     (call_ms,) = get_args(FLFetchTimeoutMs.__value__)
     (send_ms,) = get_args(FLMailTimeoutMs.__value__)

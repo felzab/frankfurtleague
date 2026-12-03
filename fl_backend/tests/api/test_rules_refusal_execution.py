@@ -36,7 +36,6 @@ STORED_KADER = 18
 LIVE_KADER_SIZE = 3
 REFUSED_KADER = 2
 
-# Fixed rather than generated, so a failure names the same rows every run.
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607240001")
 SPIELTAG_OID = ObjectId("6890a1b2c3d4e5f6072400a1")
 MEMBERSHIP_ID = "6890a1b2c3d4e5f60724{:04d}"
@@ -82,7 +81,7 @@ A_WEEK_LATER = "2026-03-22"
 
 
 def drawn_spiele() -> list[dict[str, Any]]:
-    """One matchday's fixtures. A null `quelle` on either side, so nothing here can be read as a wired placing."""
+    """One matchday's fixtures, a null `quelle` on either side, so nothing here can be read as a wired placing."""
 
     return [spiel_document(_id=ObjectId(SPIEL_ID.format(nr)), spiel_nr=nr, date=FIRST_SPIEL_DAY) for nr in range(1, DRAWN_SPIELE + 1)]
 
@@ -146,7 +145,7 @@ class TestTheDrawItselfIsWhatFreezesTheShape:
 
 
 class TestTheStartIsWhatFreezesTheScoring:
-    """`rules_saison_started` through the endpoint, whose read of the season's STORED start is what the rule turns on."""
+    """`rules_saison_started` through the endpoint, whose read of the season's stored start is what the rule turns on."""
 
     async def test_a_save_moving_the_start_cannot_lift_its_own_freeze(self, mongo_replica_set_url: str):
         """The freeze reads the stored start: a payload carrying a later start and new points in one is still refused."""
@@ -198,8 +197,8 @@ class TestTheStartIsFixedOnceASpielHasTakenPlace:
         "taken_place",
         [
             pytest.param({"ergebnis": "1:0"}, id="a result"),
-            # A save keeps one side's goals while the other's are blank, and stores no result until both are in: read by
-            # `_pull_recorded_fact_rows` through `TAKEN_PLACE_FIELDS`, whose projection drops what it leaves out.
+            # A save keeps one side's goals while the other's are blank, and stores no result until both are in, so the
+            # read's projection of the fixtures has to carry each side's goals.
             pytest.param({"team1": {"team_id": TEAM_OID, "tore": 1}}, id="the home side's goals"),
             pytest.param({"team2": {"team_id": TEAM_OID, "tore": 1}}, id="the away side's goals"),
         ],
