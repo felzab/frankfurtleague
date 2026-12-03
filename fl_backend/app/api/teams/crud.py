@@ -94,14 +94,22 @@ async def find_taken_shorthand_refusal(
 
 
 async def find_taken_name_refusal(
-    *, saison_teams_collection: AsyncCollection, saison_id: str, name: str, path: FieldPath, session: AsyncClientSession
+    *,
+    saison_teams_collection: AsyncCollection,
+    saison_id: str,
+    name: str,
+    path: FieldPath,
+    # The club whose own row the write renames, which is no other's; `None` for a club the season does not hold.
+    own_team_id: Any,
+    session: AsyncClientSession,
 ) -> FieldFault | None:
-    """`team_name_taken` on the box a new club's name was typed in: a club of the season plays under it, one that left included.
+    """`team_name_taken` on the box naming the club: another club of the season plays under the name, one that left included.
 
     Two clubs of one season under one name leave every page naming them ambiguous, told apart by their Kürzel alone.
     """
 
-    held = await saison_teams_collection.find_one({"saison_id": saison_id, "name": name}, projection={"_id": 1}, session=session)
+    others = {} if own_team_id is None else {"team_id": {"$ne": own_team_id}}
+    held = await saison_teams_collection.find_one({"saison_id": saison_id, "name": name, **others}, projection={"_id": 1}, session=session)
     if held is None:
         return None
 
@@ -222,11 +230,14 @@ async def enter_a_team(
         None
         if new_team is None
         else await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=shorthand, own_id=None, session=session),
-        # A club the league holds plays the season under its own name, which this write does not choose.
-        None
-        if new_team is None
-        else await find_taken_name_refusal(
-            saison_teams_collection=saison_teams_collection, saison_id=saison_id, name=name, path=("name",), session=session
+        # On the new club's name box, or the picker naming a club the league holds.
+        await find_taken_name_refusal(
+            saison_teams_collection=saison_teams_collection,
+            saison_id=saison_id,
+            name=name,
+            path=("team",) if new_team is None else ("name",),
+            own_team_id=None,
+            session=session,
         ),
     )
 
@@ -281,7 +292,7 @@ async def write_the_team(
     """Write a club and rewrite the name and shorthand its unfinished seasons' rows carry; the stored club.
 
     The caller judged its version, on reads this transaction's writes conflict with, and its shorthand
-    (`find_taken_shorthand_refusal`).
+    (`find_taken_shorthand_refusal`); the name is judged here, against each season the rename reaches.
 
     Every fixture reads its sides' names from their season rows, so a rename reaches the fixtures of each season it
     rewrites; a `past` season keeps the name it was played under.
@@ -304,8 +315,27 @@ async def write_the_team(
     open_saison_ids = [row["_id"] for row in open_saisons]
     # A read alone joins no write set, and the rollover writes no club row, so without this a season closed under the
     # rename would have its rows renamed after it closed; anchored, the rollover's demotion conflicts with the rename and
-    # the retry reads the season `past`.
+    # the retry reads the season `past`. The same anchor puts a rival entry or rename of that season in conflict.
     await anchor_in_db(collection=saisons_collection, db_filter={"_id": {"$in": open_saison_ids}}, session=session)
+
+    # The rows this save renames alone: a pair of names already stored locks none of the club's other fields.
+    renamed = await pull_whole_from_db(
+        collection=saison_teams_collection,
+        db_filter={"team_id": team_id, "saison_id": {"$in": open_saison_ids}, "name": {"$ne": team["name"]}},
+        projection=["saison_id"],
+        session=session,
+    )
+    for row in renamed:
+        refuse_faults(
+            await find_taken_name_refusal(
+                saison_teams_collection=saison_teams_collection,
+                saison_id=row["saison_id"],
+                name=team["name"],
+                path=("name",),
+                own_team_id=team_id,
+                session=session,
+            )
+        )
 
     await patch_many_in_db(
         collection=saison_teams_collection,

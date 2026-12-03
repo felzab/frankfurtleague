@@ -162,7 +162,7 @@ export const SERVER_COPY = catalogue({
     grant_barred: ADDRESS_BARRED,
     /** A club the form or the acceptance picked that already stands in the season. */
     bewerbung_picked_team_already_entered: "Diese Schule spielt in dieser Saison schon mit.",
-    /** A new school's name a club of the season took since its application, on the acceptance, which shows no name box. */
+    /** A club's name another club of the season plays under, on the acceptance and the replacement, which show no name box. */
     team_name_taken: "Der Teamname ist schon vergeben.",
     /** A seat write or a fresh link for a seat erased at its person's request, which its row marks „Gelöscht“. */
     bewerbung_seat_erased: "Dieser Sitz ist gelöscht.",

@@ -38,6 +38,7 @@ from app.api.spielbestaetigungen.crud import owe_the_austritt_notices_in_session
 from app.api.teams.crud import (
     enter_a_team,
     find_taken_colour_refusal,
+    find_taken_name_refusal,
     find_taken_shorthand_refusal,
     pull_a_team_to_enter,
     refuse_a_gruppe_move,
@@ -820,6 +821,17 @@ async def replace_saison_team(
                 started=has_started(start_date=str(saison_raw["start_date"]), today=today),
                 incoming_inactive_since=incoming_raw.get("inactive_since"),
                 incoming_already_entered=bool(incoming_rows),
+            )
+        )
+        # The outgoing club's row takes the incoming name, so it is no other's; under the anchor above.
+        refuse_faults(
+            await find_taken_name_refusal(
+                saison_teams_collection=saison_teams_collection,
+                saison_id=saison_id,
+                name=str(incoming_raw["name"]),
+                path=("incoming_team_id",),
+                own_team_id=team_id,
+                session=session,
             )
         )
 

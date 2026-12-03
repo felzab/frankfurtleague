@@ -243,6 +243,7 @@ async def post_bewerbung(
                 saison_id=bewerbung_data.saison_id,
                 name=schule.team_name,
                 path=("schule", "team_name"),
+                own_team_id=None,
                 session=session,
             ),
         )

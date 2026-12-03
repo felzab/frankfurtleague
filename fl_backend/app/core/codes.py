@@ -105,7 +105,8 @@ class Code(StrEnum):
     BEWERBUNG_KONTAKTE_UNCONFIRMED = auto()
     BEWERBUNG_KONTAKT_REPEATED = auto()
     TRIKOT_FARBE_TAKEN = auto()
-    # A new club named as a club of the season is, on an application's box, its acceptance and an entry founding it alike.
+    # A club named as another club of the season is, on every write putting it there: an application, its acceptance, an
+    # entry, a rename and a replacement alike.
     TEAM_NAME_TAKEN = auto()
     # Judged on a reference the save moves, or keeps on a fixture it reopens: `spielort_still_booked` lets a venue
     # retire while only played or called-off fixtures hold it, so refusing an unrelated edit of one would be false.

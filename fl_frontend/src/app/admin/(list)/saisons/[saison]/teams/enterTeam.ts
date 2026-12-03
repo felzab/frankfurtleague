@@ -71,14 +71,15 @@ function teamOf(entered: Entered): FLPostTeamEntryPayload["team"] {
 /**
  * Enters a club into a planned season from the dialog over its list, founding it first where it is new, in one
  * transaction: a refused entry leaves no new club behind. A Kürzel another club holds, a retired one's included, a name
- * a club of the season plays under and a colour another row holds are refused on their boxes, and a club retired since
- * the dialog opened on the status line. A season gone live and a group filled since are a stale page.
+ * another club of the season plays under, on the new club's name or the picked club, and a colour another row holds are
+ * refused on their boxes, and a club retired since the dialog opened on the status line. A season gone live and a group
+ * filled since are a stale page.
  */
 export const enterTeam = action({
   lane: "admin",
   name: "enterTeam",
   input: EnterTeam,
-  boxes: ["name", "shorthand", "trikot_farbe"],
+  boxes: ["team", "name", "shorthand", "trikot_farbe"],
   examples: {
     shorthand: COPY.team.shorthandExample,
     postcode: COPY.shared.address.postcodeExample,

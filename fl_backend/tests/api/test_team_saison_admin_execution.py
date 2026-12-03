@@ -192,6 +192,18 @@ class TestTheOneSave:
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults)) == (Code.TRIKOT_FARBE_TAKEN, (("trikot_farbe",),))
         assert row["trikot_farbe"] is None
 
+    async def test_a_rename_onto_another_club_of_the_season_is_refused_on_its_box(self, mongo_replica_set_url: str):
+        async def body(database: AsyncDatabase) -> Any:
+            with pytest.raises(APIError) as refused:
+                await save(database, name="Bieber")
+
+            return refused.value, await team_now(database), await row_now(database)
+
+        refusal, team, row = await on_a_league(mongo_replica_set_url, body)
+
+        assert (refusal.error_code, tuple(fault.path for fault in refusal.faults)) == (Code.TEAM_NAME_TAKEN, (("name",),))
+        assert (team["name"], row["name"]) == ("Adler", "Adler")
+
     async def test_a_stored_pair_of_colours_locks_neither_team_s_other_fields(self, mongo_replica_set_url: str):
         """A pair the ruling found standing: refused on every save, the rename would need the other club's colour moved first."""
 
@@ -329,6 +341,18 @@ class TestTheEntry:
         code, rows = await on_a_league(mongo_replica_set_url, body)
 
         assert (code, rows) == (Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED, 1)
+
+    async def test_a_team_named_as_another_of_the_season_is_refused_on_the_picker(self, mongo_replica_set_url: str):
+        async def body(database: AsyncDatabase) -> Any:
+            await database[Collection.TEAMS].update_one({"_id": CRONBERG}, {"$set": {"name": "Bieber"}})
+            with pytest.raises(APIError) as refused:
+                await enter(database, {"kind": "known", "team_id": str(CRONBERG)})
+
+            return refused.value, await database[Collection.SAISON_TEAMS].count_documents({"team_id": CRONBERG})
+
+        refusal, rows = await on_a_league(mongo_replica_set_url, body)
+
+        assert (refusal.error_code, tuple(fault.path for fault in refusal.faults), rows) == (Code.TEAM_NAME_TAKEN, (("team",),), 0)
 
     async def test_a_colour_another_row_holds_is_refused_on_its_box_and_writes_no_row(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase) -> Any:
