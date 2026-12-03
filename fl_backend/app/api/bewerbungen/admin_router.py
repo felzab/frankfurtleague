@@ -23,6 +23,7 @@ from app.api.bewerbungen.schemas import (
 from app.api.bewerbungen.services import (
     BEWERBUNG_LIST_FIELDS,
     WITHOUT_TOKEN_HASHES,
+    PressedSeat,
     assigned_trikot_farben,
     bewerbung_list_row,
     build_bewerbungen_sort,
@@ -37,7 +38,6 @@ from app.api.bewerbungen.services import (
     confirmation_deadline_from,
     find_acceptance_code_refusal,
     find_already_answered_refusal,
-    find_already_entered_refusal,
     find_seat_contact_refusal,
     find_seat_write_refusal,
     find_triage_refusal,
@@ -51,7 +51,6 @@ from app.api.bewerbungen.services import (
     people_with_address,
     pull_schule_name,
     schule_name,
-    seat_named,
     seats_confirmed_of,
     with_delivery,
 )
@@ -61,23 +60,15 @@ from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungZusageData,
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal
-from app.api.teams.crud import (
-    find_taken_colour_refusal,
-    find_taken_shorthand_refusal,
-    pull_a_team_to_enter,
-    pull_team_names_and_codes,
-    refuse_a_full_gruppe,
-)
-from app.api.teams.services import find_entry_saison_refusal, find_team_entry_refusal, offered_gruppen
+from app.api.teams.crud import enter_a_team, pull_team_names_and_codes
+from app.api.teams.services import offered_gruppen
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
 from app.core.crud import (
     VERSION_FIELD,
     aggregate_many_from_db,
     find_stale_save_refusal,
-    insert_live,
     patch_one_in_db,
-    post_one_to_db,
     pull_many_from_db,
     pull_one_from_db,
     refuse,
@@ -276,108 +267,35 @@ async def accept_bewerbung(
 
         refuse(find_triage_refusal(status=str(bewerbung_raw["status"])))
         schule = bewerbung_raw.get("schule")
-        picked_team_id = bewerbung_raw.get("team_id")
         # In-session, so the block copied into `saison_teams` below carries every person's own date and stamp, a
         # confirmation landing mid-request among them.
         refuse(find_unconfirmed_kontakte_refusal(kontakte=bewerbung_raw.get("kontakte")))
-        # Asked with the colour and the taken code below, in one answer; read first, as the school's parse waits on it.
-        code = find_acceptance_code_refusal(new_school=schule is not None, shorthand=acceptance_data.shorthand)
+        # Ahead of the entry's own faults rather than in their answer: only a drifted client sends the wrong side of it,
+        # and a new school's missing code leaves the entry no club to judge.
+        refuse_faults(find_acceptance_code_refusal(new_school=schule is not None, shorthand=acceptance_data.shorthand))
 
         saison_id = str(bewerbung_raw["saison_id"])
-        # In-session, as the season's own patch reads it: `activate_saison` moves `status` in a
-        # transaction of its own, and entry is refused outside `future` (`entry_saison_not_future`).
-        saison_raw = await pull_one_from_db(
-            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "rules"], session=session
+        # Parsed before the entry judges the season, as a picked club's standing is: a school whose own details make no
+        # club is not repaired by picking another group.
+        new_team = (
+            None if schule is None else parse_new_team(composed_team=compose_new_team(schule=schule, shorthand=acceptance_data.shorthand))
         )
-
-        # One of the two is filled in below, a stored school taking its branch whatever `team_id` holds -- declared here
-        # so the write at the end reads one variable, not two.
-        picked_team: Any = None
-        new_team: dict[str, Any] | None = None
-        # Left empty only where a missing code is refused before the write reads them.
-        name, shorthand = "", ""
-
-        # Read before the count, as `enter_a_team` reads it: a club's standing in the league is
-        # not repaired by picking another group, so nobody is handed a capacity figure first. A
-        # school being created cannot have left, so only a picked club is checked.
-        if schule is None:
-            team_raw = await pull_a_team_to_enter(teams_collection=teams_collection, team_id=picked_team_id, session=session)
-            refuse(find_team_entry_refusal(inactive_since=team_raw.get("inactive_since")))
-            # The club's own `_id`, never the application's copy of it: this read is what proves the
-            # club exists, so the id the junction row carries comes from the document it resolved.
-            picked_team = team_raw["_id"]
-            # Two applications may name one club, so the first's acceptance reaches the second here: on the status
-            # line by this code, ahead of the junction's unique index, which answers only a race.
-            entered = await saison_teams_collection.find_one(
-                {"saison_id": saison_id, "team_id": picked_team}, projection={"_id": 1}, session=session
-            )
-            refuse(find_already_entered_refusal(entered=entered is not None))
-            name, shorthand = str(team_raw["name"]), str(team_raw["shorthand"])
-        elif code is None:
-            # Judged where the picked club's standing is judged, and for that reason: a school whose own details make no
-            # club is not repaired by picking another group. Parsed before it is stored, so this path and `POST /teams`
-            # put one document in `teams` for one school. Behind the code's check: a school parsed under no code would
-            # read as the school's fault for the box's slip.
-            new_team = parse_new_team(composed_team=compose_new_team(schule=schule, shorthand=acceptance_data.shorthand))
-            # Read off the document the write stores rather than the school a second time, so no
-            # field is composed twice and differently.
-            name, shorthand = new_team["name"], new_team["shorthand"]
-
-        refuse(find_entry_saison_refusal(saison_status=str(saison_raw["status"])))
-        # The helper rather than `find_entry_refusal` directly: the count it takes is a read, which no
-        # snapshot re-validates, so the group's capacity holds only where the season is written inside
-        # this transaction too.
-        await refuse_a_full_gruppe(
+        row = await enter_a_team(
+            teams_collection=teams_collection,
             saison_teams_collection=saison_teams_collection,
             saisons_collection=saisons_collection,
+            # A stored school takes the founding branch, whatever `team_id` holds.
+            team_id=bewerbung_raw.get("team_id") if new_team is None else None,
+            new_team=new_team,
             saison_id=saison_id,
             gruppe=acceptance_data.gruppe,
-            # Validated, not read raw: a season missing the capacity keys fails here rather than
-            # admitting a school against a bound nobody chose.
-            rules=FLSaisonRules.model_validate(saison_raw["rules"]),
+            trikot_farbe=acceptance_data.trikot_farbe,
+            # The three people arrive with the row rather than in a later write: they are what the application was, and
+            # the team editor reads them from there.
+            kontakte=bewerbung_raw["kontakte"],
             session=session,
         )
-        refuse_faults(
-            code,
-            await find_taken_colour_refusal(
-                saison_teams_collection=saison_teams_collection,
-                saison_id=saison_id,
-                trikot_farbe=acceptance_data.trikot_farbe,
-                own_id=None,
-                session=session,
-            ),
-            # A new school's code alone, which a missing code leaves unparsed.
-            None
-            if new_team is None
-            else await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=shorthand, own_id=None, session=session),
-        )
-
-        # Every refusal is behind us, so the writes follow with nothing left to judge: a new school's code missing was
-        # refused above, so `new_team` holds its club.
-        if new_team is None:
-            team_id = picked_team
-        else:
-            created = await insert_live(collection=teams_collection, document=new_team, session=session)
-            team_id = created.inserted_id
-
-        await post_one_to_db(
-            collection=saison_teams_collection,
-            document={
-                "saison_id": saison_id,
-                "team_id": team_id,
-                "gruppe": acceptance_data.gruppe,
-                "austritt": None,
-                "trikot_farbe": acceptance_data.trikot_farbe,
-                # The three people arrive with the row rather than in a later write: they are what the
-                # application was, and the team editor reads them from here. Copied whole, each seat
-                # confirmed by its own person before acceptance was allowed (`bewerbung_kontakte_unconfirmed`).
-                "kontakte": bewerbung_raw["kontakte"],
-                # Copied rather than joined on read.
-                "name": name,
-                "shorthand": shorthand,
-            },
-            session=session,
-        )
+        team_id, name, shorthand = row["team_id"], str(row["name"]), str(row["shorthand"])
 
         await patch_one_in_db(
             collection=bewerbungen_collection,
@@ -500,7 +418,7 @@ async def decline_bewerbung(
 )
 async def resend_kontakt_confirmation(
     bewerbung_id: CustomObjectId,
-    seat: str,
+    seat: PressedSeat,
     bewerbungen_collection: BewerbungenCollection,
     saisons_collection: SaisonsCollection,
     outbox_collection: OutboxCollection,
@@ -514,28 +432,22 @@ async def resend_kontakt_confirmation(
     no fresh link.
     """
 
-    # A 404 rather than a 422, as a malformed path id answers: the segment names no seat any
-    # application has, which is a miss and not a body fault.
-    pressed = seat_named(seat)
-    if pressed is None:
-        raise DocumentNotFoundError()
-
     def seats_judged_on(stored: Mapping[str, Any]) -> tuple[FLKontaktSeat, ...]:
         """Refuse, or answer every seat the fresh link will open: the pressed one and the mirror the confirmation also answers."""
 
         kontakte, confirmations = stored.get("kontakte"), stored.get("confirmations")
         refuse(find_triage_refusal(status=str(stored["status"])))
-        refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=pressed))
+        refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=seat))
 
         # One entry left standing would keep the replaced address's link alive. The mirror is judged
         # too: `paired_seat` adds a seat that merely stands.
-        other = paired_seat(kontakte=kontakte, confirmations=confirmations, seat=pressed)
+        other = paired_seat(kontakte=kontakte, confirmations=confirmations, seat=seat)
         if other is None:
-            return (pressed,)
+            return (seat,)
 
         refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=other))
 
-        return (pressed, other)
+        return (seat, other)
 
     confirmation_deadline = confirmation_deadline_from(today=today)
     # Outside the callback, so a retried transaction owes the press's one mail and a second press its own.
@@ -598,7 +510,7 @@ async def resend_kontakt_confirmation(
 )
 async def post_kontakt_seat(
     bewerbung_id: CustomObjectId,
-    seat: str,
+    seat: PressedSeat,
     seat_data: FLBewerbungKontaktSeatPayload,
     bewerbungen_collection: BewerbungenCollection,
     teams_collection: TeamsCollection,
@@ -630,11 +542,6 @@ async def post_kontakt_seat(
             session=session,
         )
 
-        # A 404 rather than a 422, as the re-send's is: the segment names no seat any application has.
-        pressed = seat_named(seat)
-        if pressed is None:
-            raise DocumentNotFoundError()
-
         kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
         refuse(find_triage_refusal(status=str(bewerbung_raw["status"])))
 
@@ -647,8 +554,8 @@ async def post_kontakt_seat(
 
         # The pair is claimed rather than read off the seats, so it holds on the emptied seats too, and it is judged
         # with the pressed seat: `claimed_pair_seat` adds a mirror in any state at all.
-        other = claimed_pair_seat(kontakte=kontakte, seat=pressed)
-        seats = (pressed,) if other is None else (pressed, other)
+        other = claimed_pair_seat(kontakte=kontakte, seat=seat)
+        seats = (seat,) if other is None else (seat, other)
 
         refuse(find_seat_write_refusal(confirmations=confirmations, seats=seats))
         # Read as well as filtered on: a dry run patches nothing for the version to refuse, and the patch's filter still

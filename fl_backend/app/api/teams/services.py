@@ -22,7 +22,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
 from app.shared.einwilligung import seat_is_confirmed
-from app.shared.folding import normalise_phone, person_name_key, sign_in_identifier
+from app.shared.folding import person_name_key, sign_in_identifier
 from app.shared.links import deadline_passed
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import KONTAKT_SEATS, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLTrikotFarbe
@@ -203,7 +203,7 @@ def build_membership_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[s
     ]
 
 
-def _seat_state(row: Mapping[str, Any], seat: str) -> str:
+def _delivery_seat(row: Mapping[str, Any], seat: str) -> str:
     """The seat the mail carrying this seat's link was owed about: the one a Trainer mirrors, where one link holds both.
 
     One link holds both exactly where the two entries are one: the write minting it stores the same entry under each,
@@ -235,7 +235,7 @@ def with_link_state(row: Mapping[str, Any], *, today: str, states: Mapping[tuple
     return {
         **row,
         "confirmations": {
-            seat: {**link, "expired": expired(seat, link), "delivery": states.get((row["_id"], _seat_state(row, seat)))}
+            seat: {**link, "expired": expired(seat, link), "delivery": states.get((row["_id"], _delivery_seat(row, seat)))}
             if link is not None
             else None
             for seat, link in confirmations.items()
@@ -362,24 +362,6 @@ def compose_seat_block(
     seated = {**person, "einwilligung": compose_einwilligung(today=today)}
 
     return {**block, **dict.fromkeys(seats, seated), "trainer_is_also": claim}, seats
-
-
-def find_kontakt_taken_refusal(*, kontakte: Mapping[str, Any], seats: Sequence[FLKontaktSeat]) -> tuple[FieldFault, ...]:
-    """Why this person cannot hold these seats: a fault on the address and one on the number another seat's person holds.
-
-    Asked of the seats this write leaves. The seats it writes are one person, so they are never compared with each
-    other.
-    """
-
-    person = kontakte[seats[0]]
-    others = [held for seat in KONTAKT_SEATS if seat not in seats and (held := kontakte.get(seat)) is not None]
-    faults: list[FieldFault] = []
-    if sign_in_identifier(person["email"]) in {sign_in_identifier(str(held.get("email") or "")) for held in others}:
-        faults.append(FieldFault(path=("email",), code=Code.KONTAKT_EMAIL_TAKEN, status=HTTPStatus.CONFLICT))
-    if normalise_phone(person["phone"]) in {normalise_phone(str(held.get("phone") or "")) for held in others}:
-        faults.append(FieldFault(path=("phone",), code=Code.KONTAKT_PHONE_TAKEN, status=HTTPStatus.CONFLICT))
-
-    return tuple(faults)
 
 
 def compose_kontakt_confirmation(*, today: str) -> dict[str, Any]:
@@ -550,9 +532,16 @@ def build_team_spiele_filter(*, saison_id: str, team_id: Any) -> Mapping[str, An
 
 
 def compose_saison_team(
-    *, saison_id: str, team_id: Any, gruppe: FLGruppenNames, trikot_farbe: FLTrikotFarbe | None, name: str, shorthand: str
+    *,
+    saison_id: str,
+    team_id: Any,
+    gruppe: FLGruppenNames,
+    trikot_farbe: FLTrikotFarbe | None,
+    name: str,
+    shorthand: str,
+    kontakte: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    """One club's row of a season as an entry writes it: no departure and no people yet."""
+    """One club's row of a season as an entry writes it: no departure, and the people an acceptance brings or none."""
 
     return {
         "saison_id": saison_id,
@@ -561,7 +550,7 @@ def compose_saison_team(
         # These two required by `FLTeamMembership`, so a row without one is unreadable.
         "austritt": None,
         "trikot_farbe": trikot_farbe,
-        "kontakte": None,
+        "kontakte": kontakte,
         # Copied rather than joined on read: once the season is `past` this is the name it was played under, which every
         # fixture of it reads.
         "name": name,
@@ -629,19 +618,6 @@ def teams_admin_rows(
             chosen = [row for row in chosen if row.austritt_type is not None]
 
     return [row for row in chosen if gruppe is None or row.gruppe == gruppe]
-
-
-def find_shorthand_refusal(*, taken: bool) -> FieldFault | None:
-    """`duplicate_key` on the shorthand: another club, a retired one included, holds it.
-
-    Takes the answer rather than the lookup, so the caller's read runs in the caller's transaction. The unique index still
-    answers a race between two writes, as `duplicate_key` with no field.
-    """
-
-    if not taken:
-        return None
-
-    return FieldFault(path=("shorthand",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
 
 
 def find_team_entry_refusal(*, inactive_since: str | None) -> APIError | None:

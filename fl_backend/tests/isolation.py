@@ -95,9 +95,10 @@ class InterleavedCollection:
 
 
 class SeasonsRunningARivalAfterTheSessionRead(InterleavedCollection):
-    """A `saisons` stand-in running its rival once, just after the first read made inside a transaction.
+    """A `saisons` stand-in running its rival once inside a transaction: just after a `find_one`, or just before a read-and-anchor.
 
-    A read before the transaction, such as a route's 404 check, would place the rival ahead of any snapshot.
+    Either point reaches a read and an anchor alike, made apart or in one `find_one_and_update`. A read before the
+    transaction, such as a route's 404 check, would place the rival ahead of any snapshot.
     """
 
     async def find_one(self, *args: Any, **kwargs: Any) -> Any:
@@ -106,6 +107,12 @@ class SeasonsRunningARivalAfterTheSessionRead(InterleavedCollection):
             await self.run_the_rival()
 
         return found
+
+    async def find_one_and_update(self, *args: Any, **kwargs: Any) -> Any:
+        if kwargs.get("session") is not None:
+            await self.run_the_rival()
+
+        return await self._collection.find_one_and_update(*args, **kwargs)
 
 
 class RowsThenTheRival:
@@ -128,15 +135,6 @@ class RowsThenTheRival:
         await self._reached()
 
         return rows
-
-
-class TheRivalThenRows(RowsThenTheRival):
-    """A `find` cursor reaching the rival's point as its read runs, before any of its rows arrives."""
-
-    async def to_list(self, *args: Any, **kwargs: Any) -> list[Any]:
-        await self._reached()
-
-        return await self._cursor.to_list(*args, **kwargs)
 
 
 class GrantsRunningARivalAfterTheFirstRead(InterleavedCollection):

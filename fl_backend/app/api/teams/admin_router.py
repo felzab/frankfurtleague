@@ -10,7 +10,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import remove_the_seasons_aufstellungen
-from app.api.bewerbungen.services import assigned_trikot_farben, seat_named
+from app.api.bewerbungen.services import PressedSeat, assigned_trikot_farben, find_seat_contact_refusal
 from app.api.grants.guard import ADMIN_TIER
 from app.api.invitations.schemas import (
     FLInvitation,
@@ -73,7 +73,6 @@ from app.api.teams.services import (
     find_gruppe_move_refusal,
     find_kontakt_row_refusal,
     find_kontakt_seat_refusal,
-    find_kontakt_taken_refusal,
     find_replacement_pair_refusal,
     find_replacement_refusal,
     find_retire_refusal,
@@ -99,7 +98,7 @@ from app.core.crud import (
     patch_many_in_db,
     patch_one_in_db,
     post_one_to_db,
-    pull_many_from_db,
+    pull_and_anchor_one_in_db,
     pull_one_from_db,
     pull_whole_from_db,
     refuse,
@@ -128,7 +127,7 @@ from app.core.dependencies import (
     TeamsCollection,
     TeamsReadCollection,
 )
-from app.core.exceptions import APIError, DocumentNotFoundError
+from app.core.exceptions import APIError
 from app.core.readonly import ReadCollection
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
@@ -353,27 +352,21 @@ async def get_team_saison_admin(
         ),
         pull_whole_from_db(collection=saisons_collection, db_filter={"_id": {"$in": held_saison_ids}}, projection=["status"]),
         spiele_collection.find_one(build_team_spiele_filter(saison_id=saison_id, team_id=team_id), {"_id": 1}),
-        # A list read where the answer is one row: a team legitimately holds no live invitation, and
-        # `pull_one_from_db` would make that absence a 404.
-        pull_many_from_db(
-            collection=invitations_collection,
-            db_filter=build_live_team_filter(saison_id=saison_id, team_id=team_id),
-            limit=1,
-            projection=WITHOUT_TOKEN_HASH,
-        ),
+        # `find_one` rather than `pull_one_from_db`: a team legitimately holds no live invitation, which is no 404.
+        invitations_collection.find_one(build_live_team_filter(saison_id=saison_id, team_id=team_id), WITHOUT_TOKEN_HASH),
     )
 
     link = None
     if row_raw is not None:
         registrierung = saison_raw.get("registrierung")
         link = FLTeamLinkState(
-            invitation=FLInvitation.model_validate(live[0]) if live else None,
+            invitation=None if live is None else FLInvitation.model_validate(live),
             running=saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=registrierung),
             paused=registrierung is not None and not registrierung["open"],
             skipped=plan_invitation_mail(
                 austritt=row_raw.get("austritt"),
                 kontakte=row_raw.get("kontakte"),
-                invitation_raw=live[0] if live else None,
+                invitation_raw=live,
             ).skipped,
         )
 
@@ -433,7 +426,7 @@ async def post_team_entry(
 
     async def found_and_enter(session: AsyncClientSession) -> None:
         picked = entry_data.team
-        team_id, name = await enter_a_team(
+        row = await enter_a_team(
             teams_collection=teams_collection,
             saison_teams_collection=saison_teams_collection,
             saisons_collection=saisons_collection,
@@ -442,9 +435,12 @@ async def post_team_entry(
             saison_id=saison_id,
             gruppe=entry_data.gruppe,
             trikot_farbe=entry_data.trikot_farbe,
+            kontakte=None,
             session=session,
         )
-        await record_act(collection=saison_teams_collection, action="team.entered", record_id=team_id, label=name, session=session)
+        await record_act(
+            collection=saison_teams_collection, action="team.entered", record_id=row["team_id"], label=str(row["name"]), session=session
+        )
 
     # One transaction: a refused entry leaves no new club behind it, which the list would then offer as if chosen.
     await transact(db, found_and_enter)
@@ -652,8 +648,9 @@ async def put_austritt(
 
         # Anchored, so the status and the start belong to the write set: `activate_saison` and `PATCH /saisons/{saison_id}`
         # write this document, so either landing under the exit conflicts and the retry judges the season it left.
-        saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
-        await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
+        saison_raw = await pull_and_anchor_one_in_db(
+            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date"], session=session
+        )
         # A finished season's table and podium are read off these rows.
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
@@ -701,7 +698,7 @@ async def put_austritt(
 async def put_kontakt_seat(
     team_id: CustomObjectId,
     saison_id: str,
-    seat: str,
+    seat: PressedSeat,
     seat_data: FLKontaktSeatPayload,
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
@@ -719,11 +716,6 @@ async def put_kontakt_seat(
     writes nothing where it would land.
     """
 
-    # A 404 rather than a 422, as a malformed path id answers: the segment names no seat any row has.
-    pressed = seat_named(seat)
-    if pressed is None:
-        raise DocumentNotFoundError()
-
     # Unset fields left out, so an omitted claim stands rather than reading as the null that ends it.
     sent = seat_data.model_dump(mode="json", exclude={"version"}, exclude_unset=True)
     # Outside the callback, so a retried transaction owes this save's mail once and a second save its own.
@@ -740,8 +732,8 @@ async def put_kontakt_seat(
         # Read as well as filtered on: a dry run patches nothing for the version to refuse, and the patch's filter still
         # refuses a write racing past this read.
         refuse(find_stale_save_refusal(stored, version=seat_data.version))
-        kontakte, seats = compose_seat_block(stored=stored.get("kontakte"), seat=pressed, sent=sent, today=today)
-        refuse_faults(find_kontakt_taken_refusal(kontakte=kontakte, seats=seats))
+        kontakte, seats = compose_seat_block(stored=stored.get("kontakte"), seat=seat, sent=sent, today=today)
+        refuse_faults(find_seat_contact_refusal(kontakte=kontakte, seats=seats, email=seat_data.email, phone=seat_data.phone))
         return stored, kontakte
 
     if dry_run:
@@ -811,13 +803,12 @@ async def replace_saison_team(
             session=session,
         )
 
-        saison_raw = await pull_one_from_db(
-            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date"], session=session
-        )
         # Anchored, so the start and the status this is judged on belong to its write set: `PATCH /saisons/{saison_id}`
         # moves the one and `activate_saison` the other, each writing this document, so either landing under the
         # judgement conflicts and the retry judges the season it left.
-        await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
+        saison_raw = await pull_and_anchor_one_in_db(
+            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date"], session=session
+        )
 
         # The one read of the incoming club: an id naming nothing 404s here, and the row's name and
         # shorthand are reseeded from it.
@@ -904,7 +895,7 @@ async def replace_saison_team(
 async def resend_kontakt_confirmation(
     team_id: CustomObjectId,
     saison_id: str,
-    seat: str,
+    seat: PressedSeat,
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
     outbox_collection: OutboxCollection,
@@ -918,11 +909,6 @@ async def resend_kontakt_confirmation(
     """
 
     db_filter = {"team_id": team_id, "saison_id": saison_id}
-
-    # A 404 rather than a 422, as a malformed path id answers: the segment names no seat any row has.
-    pressed = seat_named(seat)
-    if pressed is None:
-        raise DocumentNotFoundError()
 
     # Outside the callback, so a retried transaction owes this press's mail once and a second press its own.
     nonce = secrets.token_hex(8)
@@ -938,11 +924,11 @@ async def resend_kontakt_confirmation(
         refuse(find_kontakt_row_refusal(saison_status=saison_raw.get("status"), austritt=stored.get("austritt")))
 
         kontakte = stored.get("kontakte")
-        refuse(find_kontakt_seat_refusal(kontakte=kontakte, seat=pressed))
+        refuse(find_kontakt_seat_refusal(kontakte=kontakte, seat=seat))
         # The refusal answered a null block, so this only narrows the type.
         assert kontakte is not None
 
-        seats = seats_one_link_answers(kontakte=kontakte, seat=pressed)
+        seats = seats_one_link_answers(kontakte=kontakte, seat=seat)
 
         entry = compose_kontakt_confirmation(today=today)
         await patch_one_in_db(

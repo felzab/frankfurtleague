@@ -13,12 +13,14 @@ from app.api.bewerbungen.schemas import FLBewerbungKontaktSeatPayload
 from app.core.clock import utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, DocumentNotFoundError
+from app.core.exceptions import APIError
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS
-from app.shared.schemas.literals import KONTAKT_SEATS
+from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests import documents
+from tests.app_client import app_client, app_under_test
 from tests.bewerbung_routes import answered, resent, viewed
+from tests.config import ADMIN_AUTH, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import kontaktperson_document, saison_document, team_document
 from tests.isolation import refused_code
@@ -131,7 +133,7 @@ async def answer(
     return await answered(database, client, body, today=today, germany_now=now)
 
 
-async def resend(database: AsyncDatabase, seat: str, bewerbung_id: ObjectId = BEWERBUNG_OID) -> Any:
+async def resend(database: AsyncDatabase, seat: FLKontaktSeat, bewerbung_id: ObjectId = BEWERBUNG_OID) -> Any:
     return await resent(database, bewerbung_id, seat, today=TODAY, germany_now=MAIL_NOW)
 
 
@@ -669,10 +671,18 @@ class TestAResend:
         assert await on_a_league(mongo_replica_set_url, body, documents=[decided]) == Code.BEWERBUNG_ALREADY_DECIDED
 
     async def test_a_path_naming_no_seat_is_a_miss(self, mongo_replica_set_url: str):
+        """Posted over the wire, since the route's dependency judges the segment before the handler runs."""
+
         async def body(database: AsyncDatabase, _: AsyncMongoClient) -> Any:
-            with pytest.raises(DocumentNotFoundError):
-                await resend(database, "trainer_is_also")
+            await database[Collection.GRANTS].insert_many(grants_for_the_suite())
+            async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
+                response = await http.post(
+                    f"/api/bewerbungen/{BEWERBUNG_OID}/kontakte/trainer_is_also/confirmation/resend", headers=dict(ADMIN_AUTH)
+                )
 
-            return await stored(database)
+            return (response.status_code, response.json()["error_code"]), await stored(database)
 
-        assert await on_a_league(mongo_replica_set_url, body) == bewerbung_document()
+        refusal, after = await on_a_league(mongo_replica_set_url, body)
+
+        assert refusal == (404, Code.DOCUMENT_NOT_FOUND)
+        assert after == bewerbung_document()

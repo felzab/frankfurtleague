@@ -12,6 +12,7 @@ from app.api.teams.schemas import FLKontaktSeatPayload, FLKontaktSeatResponse
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
+from app.shared.schemas.literals import FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests.bewerbung_routes import answered
 from tests.database import a_clean_database
@@ -92,7 +93,7 @@ async def on_a_row(
 
 
 async def write_seat(
-    database: AsyncDatabase, seat: str, sent: dict[str, Any], *, version: int = 0, saison_teams_collection: Any = None
+    database: AsyncDatabase, seat: FLKontaktSeat, sent: dict[str, Any], *, version: int = 0, saison_teams_collection: Any = None
 ) -> FLKontaktSeatResponse:
     """`PUT .../kontakte/{seat}` on the row's `version` it read; `saison_teams_collection` a stand-in for the rows where given."""
 
@@ -124,7 +125,7 @@ async def row_and_mails(database: AsyncDatabase) -> tuple[Mapping[str, Any], lis
 
 
 async def refused(
-    url: str, seat: str, sent: dict[str, Any], *, kontakte: dict[str, Any] | None, version: int = 0
+    url: str, seat: FLKontaktSeat, sent: dict[str, Any], *, kontakte: dict[str, Any] | None, version: int = 0
 ) -> tuple[Code, Any, Mapping[str, Any]]:
     """The refusal and the row it left, which must be the row as seeded."""
 

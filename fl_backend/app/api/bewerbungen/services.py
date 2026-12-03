@@ -1,7 +1,8 @@
 from collections.abc import Container, Iterable, Mapping, Sequence
 from http import HTTPStatus
-from typing import Any, Final, Literal, TypeIs, get_args
+from typing import Annotated, Any, Final, Literal, TypeIs, get_args
 
+from fastapi import Depends
 from pydantic import ValidationError
 from pymongo.asynchronous.client_session import AsyncClientSession
 
@@ -28,7 +29,7 @@ from app.api.teams.schemas import FLPostTeamPayload
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, FieldFault, FieldPath, link_expired, link_invalid
+from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_expired, link_invalid
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_choices
@@ -351,6 +352,21 @@ def seat_named(value: Any) -> FLKontaktSeat | None:
     """The seat this value names, or `None`."""
 
     return value if is_seat(value) else None
+
+
+def pressed_seat(seat: str) -> FLKontaktSeat:
+    """The seat a route's `{seat}` segment names; one naming no seat is a miss, a 404 as a malformed path id answers."""
+
+    pressed = seat_named(seat)
+    if pressed is None:
+        raise DocumentNotFoundError()
+
+    return pressed
+
+
+# The segment stays a plain string in the published path: typed as the seat, a miss would meet the request's validation
+# rather than this 404.
+PressedSeat = Annotated[FLKontaktSeat, Depends(pressed_seat)]
 
 
 # The two null levels a seat has below its record, each read here alone. A whole block is null where the contact block's
@@ -967,19 +983,14 @@ def compose_kontakt_seat_update(
 # container. Dates, never instants: an instant would move the boundary with the hour a pass happens to run.
 
 
-def next_saison_id(saison_id: str) -> str:
-    """The lowest id the next season can hold, a year being four ASCII digits as the season's record model holds it."""
-
-    return str(int(saison_id) + 1)
-
-
 def build_ended_after_filter(saison_id: str) -> Mapping[str, Any]:
     """Every season later than this one that has ended, which the accepted clock and the season rows' contact blocks wait on.
 
     Any later one rather than the next year's, as a squad row's pupil goes.
     """
 
-    return {"_id": {"$gte": next_saison_id(saison_id)}, "status": "past"}
+    # An id is four ASCII digits, so its string order is its year order.
+    return {"_id": {"$gt": saison_id}, "status": "past"}
 
 
 # The age at which one seat's link is due its single reminder, counted from the mint and set more
@@ -1033,22 +1044,6 @@ def reminder_seats(*, bewerbung_raw: Mapping[str, Any], today: str, unreachable:
         for seat in KONTAKT_SEATS
         if seat_reminder_is_due(kontakte=kontakte, confirmations=confirmations, seat=seat, today=today, unreachable=seat in unreachable)
     ]
-
-
-def group_seats_by_mailbox(*, kontakte: Mapping[str, Any] | None, seats: Sequence[FLKontaktSeat]) -> list[tuple[str, list[FLKontaktSeat]]]:
-    """The seats as the mails go out: one message per stored address, in first-seen order."""
-
-    grouped: dict[str, tuple[str, list[FLKontaktSeat]]] = {}
-
-    for seat in seats:
-        person = person_of(kontakte, seat)
-        email = "" if person is None else str(person.get("email") or "").strip()
-        if not email:
-            continue
-        address, held = grouped.setdefault(email, (email, []))
-        held.append(seat)
-
-    return list(grouped.values())
 
 
 def compose_reminder_update(*, seats: Sequence[str], today: str) -> Mapping[str, Any]:
@@ -1246,10 +1241,14 @@ def people_with_address(
     person `trainer_is_also` names twice. The Trainer last, so the seat a delivery is read by is the one it mirrors.
     """
 
-    return [
-        (email, sorted(held, key=lambda seat: seat == "trainer"))
-        for email, held in group_seats_by_mailbox(kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat in seats])
-    ]
+    grouped: dict[str, list[FLKontaktSeat]] = {}
+    for seat in KONTAKT_SEATS:
+        person = person_of(kontakte, seat)
+        email = "" if person is None else str(person.get("email") or "").strip()
+        if seat in seats and email:
+            grouped.setdefault(email, []).append(seat)
+
+    return [(email, sorted(held, key=lambda seat: seat == "trainer")) for email, held in grouped.items()]
 
 
 def owed_link(

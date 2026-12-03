@@ -19,7 +19,6 @@ from app.api.teams.services import (
     find_entry_refusal,
     find_entry_saison_refusal,
     find_gruppe_move_refusal,
-    find_shorthand_refusal,
     find_team_entry_refusal,
 )
 from app.api.teams.standings import build_tabelle
@@ -34,6 +33,7 @@ from app.core.crud import (
     patch_many_in_db,
     patch_one_in_db,
     post_one_to_db,
+    pull_and_anchor_one_in_db,
     pull_many_from_db,
     pull_one_from_db,
     pull_whole_from_db,
@@ -87,9 +87,10 @@ async def find_taken_shorthand_refusal(
     Read ahead of `uniq_shorthand`, which answers only a race, so the code is refused on the box a person typed it in.
     """
 
-    taken = await is_held_elsewhere(collection=teams_collection, key="shorthand", value=shorthand, own_id=own_id, session=session)
+    if not await is_held_elsewhere(collection=teams_collection, key="shorthand", value=shorthand, own_id=own_id, session=session):
+        return None
 
-    return find_shorthand_refusal(taken=taken)
+    return FieldFault(path=("shorthand",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
 
 
 async def refuse_a_full_gruppe(
@@ -135,22 +136,11 @@ async def pull_a_team_to_enter(
     reached from two packages is one a package can enter past.
     """
 
-    team = await pull_one_from_db(
-        collection=teams_collection,
-        db_filter={"_id": team_id},
-        projection=["name", "shorthand", "inactive_since"],
-        session=session,
+    # Anchored: a retirement judges junction rows and writes only the club, so only a write to the club puts an entry in
+    # its write set.
+    return await pull_and_anchor_one_in_db(
+        collection=teams_collection, db_filter={"_id": team_id}, projection=["name", "shorthand", "inactive_since"], session=session
     )
-
-    # A retirement judges junction rows and writes only the club, so only a write to the club puts an
-    # entry in its write set.
-    await anchor_in_db(
-        collection=teams_collection,
-        db_filter={"_id": team_id},
-        session=session,
-    )
-
-    return team
 
 
 async def found_a_team(*, teams_collection: AsyncCollection, team: Mapping[str, Any], session: AsyncClientSession) -> Any:
@@ -170,9 +160,11 @@ async def enter_a_team(
     saison_id: str,
     gruppe: FLGruppenNames,
     trikot_farbe: FLTrikotFarbe | None,
+    # The people an acceptance brings, each seat confirmed by its own person; `None` for an entry, which seats nobody.
+    kontakte: Mapping[str, Any] | None,
     session: AsyncClientSession,
-) -> tuple[Any, str]:
-    """Judge this club's entry into the season and write its row, founding the club first where it is new; its id and name.
+) -> Mapping[str, Any]:
+    """Judge this club's entry into the season and write its row, founding the club first where it is new; the row written.
 
     In the caller's transaction, so a refused entry leaves no new club behind it.
     """
@@ -188,8 +180,8 @@ async def enter_a_team(
         # should be handed a capacity figure to act on first.
         refuse(find_team_entry_refusal(inactive_since=team_raw.get("inactive_since")))
 
-        # A club a dialog offered and an acceptance entered since: by this code, ahead of the junction's unique index,
-        # which answers only a race.
+        # A club entered since the page offered it, by an entry or by another application naming it: by this code, ahead
+        # of the junction's unique index, which answers only a race.
         entered = await saison_teams_collection.find_one({"saison_id": saison_id, "team_id": team_id}, projection={"_id": 1}, session=session)
         refuse(find_already_entered_refusal(entered=entered is not None))
         name, shorthand = str(team_raw["name"]), str(team_raw["shorthand"])
@@ -220,11 +212,11 @@ async def enter_a_team(
     if new_team is not None:
         team_id = await found_a_team(teams_collection=teams_collection, team=new_team, session=session)
     document = compose_saison_team(
-        saison_id=saison_id, team_id=team_id, gruppe=gruppe, trikot_farbe=trikot_farbe, name=name, shorthand=shorthand
+        saison_id=saison_id, team_id=team_id, gruppe=gruppe, trikot_farbe=trikot_farbe, name=name, shorthand=shorthand, kontakte=kontakte
     )
     await post_one_to_db(collection=saison_teams_collection, document=document, session=session)
 
-    return team_id, name
+    return document
 
 
 async def refuse_a_gruppe_move(

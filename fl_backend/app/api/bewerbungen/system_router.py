@@ -1,4 +1,5 @@
 from collections.abc import Awaitable, Callable, Mapping
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter
@@ -98,7 +99,7 @@ async def sweep_saison(
 
         return result.deleted_count
 
-    async def due_ids(db_filter: Mapping[str, Any], *, sort_by: list[tuple[str, int]] | None = None) -> list[Mapping[str, Any]]:
+    async def due_rows(db_filter: Mapping[str, Any], *, sort_by: list[tuple[str, int]] | None = None) -> list[Mapping[str, Any]]:
         """One read's worth of a clock's rows, each judged again in its own transaction.
 
         The deadline ends the pass long before the read's last row, and the rest are the next pass's.
@@ -108,41 +109,25 @@ async def sweep_saison(
             collection=bewerbungen_collection, db_filter=db_filter, projection=["_id"], sort_by=sort_by, limit=LIST_LIMIT_DEFAULT
         )
 
-    async def erase_with_its_notices(session: AsyncClientSession, row: Mapping[str, Any]) -> int:
-        """One application gone, each notice it owes owed in the same write: nothing of it is left to read once this commits."""
-
-        await enqueue_mails(
-            outbox_collection=outbox_collection,
-            session=session,
-            mails=owed_deletion_notices(bewerbung_raw=row, saison_id=saison_id),
-            now=germany_now,
-        )
-
-        return await erase([row["_id"]], session)
-
-    async def erase_the_undecided() -> Saved[int]:
-        """The season's own end, undecided having served nothing: owe the notice and erase, one application at a time."""
-
-        clock = {"saison_id": saison_id, "status": "submitted"}
+    async def erase_due(clock: Mapping[str, Any], label: str) -> Saved[int]:
+        """Owe each application `clock` takes its notices and erase it, one at a time, the clock judged again in each one's write."""
 
         async def erase_one(session: AsyncClientSession, row: Mapping[str, Any]) -> int:
             stored = await bewerbungen_collection.find_one({"_id": row["_id"], **clock}, session=session)
+            if stored is None:
+                return 0
 
-            return 0 if stored is None else await erase_with_its_notices(session, stored)
+            # In the erasure's own write: nothing of the application is left to read once this commits.
+            await enqueue_mails(
+                outbox_collection=outbox_collection,
+                session=session,
+                mails=owed_deletion_notices(bewerbung_raw=stored, saison_id=saison_id),
+                now=germany_now,
+            )
 
-        return await save_each(db=db, rows=await due_ids(clock), save=erase_one, what="Application", clock="season's end")
+            return await erase([stored["_id"]], session)
 
-    async def erase_the_unconfirmed() -> Saved[int]:
-        """The confirmation deadline's clock: owe the notice and erase, one application at a time."""
-
-        clock = build_deletion_filter(saison_id=saison_id, today=today)
-
-        async def erase_one(session: AsyncClientSession, row: Mapping[str, Any]) -> int:
-            stored = await bewerbungen_collection.find_one({"_id": row["_id"], **clock}, session=session)
-
-            return 0 if stored is None else await erase_with_its_notices(session, stored)
-
-        return await save_each(db=db, rows=await due_ids(clock), save=erase_one, what="Application", clock="confirmation deadline")
+        return await save_each(db=db, rows=await due_rows(clock), save=erase_one, what="Application", clock=label)
 
     async def remind() -> Saved[int]:
         """Stamp each seat due its one reminder and owe its person the mail, one application at a time."""
@@ -195,63 +180,44 @@ async def sweep_saison(
 
         # Oldest first, as near the confirmation deadline's order as a key on the record comes, each seat keeping its own
         # day; `_id` makes the read the same whichever plan the server picks.
-        rows = await due_ids(clock, sort_by=[("submitted_at", ASCENDING), ("_id", ASCENDING)])
+        rows = await due_rows(clock, sort_by=[("submitted_at", ASCENDING), ("_id", ASCENDING)])
 
         return await save_each(db=db, rows=rows, save=remind_one, what="Application", clock="reminder")
 
-    # The two pure deletions below are one write each rather than one a row: no validator guards what they write and no
-    # unique index the rows they take, so no row can fail alone, and a write that fails leaves every row due and is
-    # logged under the season.
-
-    async def erase_declined() -> Saved[int]:
-        """The decline clock: a declined application goes a confirmation deadline's days after the decision, that day included."""
+    # One write rather than one a row: no validator guards what it writes and no unique index the rows it takes, so no row
+    # can fail alone, and a write that fails leaves every row due and is logged under the season.
+    async def erase_all(db_filter: Mapping[str, Any], label: str) -> Saved[int]:
+        """Erase every application `db_filter` takes, in one write."""
 
         async def erase_them(session: AsyncClientSession, _: Mapping[str, Any]) -> int:
             rows = await pull_many_from_db(
-                collection=bewerbungen_collection,
-                # The rule in the query: a read full of fresh decisions would hide a due one.
-                db_filter={
-                    "saison_id": saison_id,
-                    "status": "declined",
-                    "decision.made_at": {"$lte": days_after(day=today, days=-CONFIRMATION_DEADLINE_DAYS)},
-                },
-                projection=["_id"],
-                limit=LIST_LIMIT_DEFAULT,
-                session=session,
+                collection=bewerbungen_collection, db_filter=db_filter, projection=["_id"], limit=LIST_LIMIT_DEFAULT, session=session
             )
             ids = [row["_id"] for row in rows]
 
             return await erase(ids, session) if ids else 0
 
-        return await save_each(db=db, rows=the_season, save=erase_them, what="Season", clock="decline")
-
-    async def erase_accepted() -> Saved[int]:
-        """The season-and-one clock: an accepted application goes once a later season has ended, as its season row's blocks do."""
-
-        async def erase_them(session: AsyncClientSession, _: Mapping[str, Any]) -> int:
-            rows = await pull_many_from_db(
-                collection=bewerbungen_collection,
-                db_filter={"saison_id": saison_id, "status": "accepted"},
-                projection=["_id"],
-                limit=LIST_LIMIT_DEFAULT,
-                session=session,
-            )
-            ids = [row["_id"] for row in rows]
-
-            return await erase(ids, session) if ids else 0
-
-        return await save_each(db=db, rows=the_season, save=erase_them, what="Season", clock="acceptance")
+        return await save_each(db=db, rows=the_season, save=erase_them, what="Season", clock=label)
 
     steps: list[Callable[[], Awaitable[Saved[Any]]]] = []
-    # Ahead of the confirmation deadline's clock and the reminder, which read the collection after it: a season that has ended
-    # leaves nobody to chase, and a notice about an application this pass erased is a notice about nothing.
+    # The season's own end, undecided having served nothing. Ahead of the confirmation deadline's clock and the reminder,
+    # which read the collection after it: a season that has ended leaves nobody to chase, and a notice about an
+    # application this pass erased is a notice about nothing.
     if season_has_ended(saison_status=saison_status):
-        steps.append(erase_the_undecided)
-    steps.append(erase_declined)
+        steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's end"))
+    # A declined application goes a confirmation deadline's days after the decision, that day included; the rule in the
+    # query, as a read full of fresh decisions would hide a due one.
+    declined = {
+        "saison_id": saison_id,
+        "status": "declined",
+        "decision.made_at": {"$lte": days_after(day=today, days=-CONFIRMATION_DEADLINE_DAYS)},
+    }
+    steps.append(partial(erase_all, declined, "decline"))
+    # An accepted application goes once a later season has ended, as its season row's blocks do.
     if season_has_ended(saison_status=later_saison_status):
-        steps.append(erase_accepted)
+        steps.append(partial(erase_all, {"saison_id": saison_id, "status": "accepted"}, "acceptance"))
     # Every erasure before the reminder, which owes a mail only to an application still standing.
-    steps += [erase_the_unconfirmed, remind]
+    steps += [partial(erase_due, build_deletion_filter(saison_id=saison_id, today=today), "confirmation deadline"), remind]
 
     failed = 0
     for step in steps:

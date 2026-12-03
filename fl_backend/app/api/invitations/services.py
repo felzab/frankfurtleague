@@ -2,7 +2,6 @@ from collections.abc import Mapping, Sequence
 from http import HTTPStatus
 from typing import Any, Final, NamedTuple
 
-from app.api.bewerbungen.services import seat_named
 from app.api.invitations.schemas import FLInvitationSkipReason
 from app.api.outbox.schemas import FLInvitationData, FLOutboxLink, FLOutboxReference, FLOutboxTeam
 from app.api.outbox.services import OwedMail
@@ -118,9 +117,8 @@ def confirmed_recipients(*, kontakte: Mapping[str, Any] | None) -> list[Invitati
 
     for seat in KONTAKT_SEATS:
         entry = (kontakte or {}).get(seat)
-        named = seat_named(seat)
         # An address nobody has proven gets no credential.
-        if not seat_is_confirmed(entry) or named is None:
+        if not seat_is_confirmed(entry):
             continue
 
         address = str(entry.get("email") or "")
@@ -128,7 +126,7 @@ def confirmed_recipients(*, kontakte: Mapping[str, Any] | None) -> list[Invitati
             continue
 
         seen.add(address)
-        recipients.append(InvitationRecipient(seat=named, email=address))
+        recipients.append(InvitationRecipient(seat=seat, email=address))
 
     return recipients
 

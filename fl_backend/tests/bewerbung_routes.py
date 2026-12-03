@@ -16,6 +16,7 @@ from app.api.bewerbungen.admin_router import resend_kontakt_confirmation
 from app.api.bewerbungen.public_router import get_confirmation_view, post_confirmation
 from app.api.bewerbungen.schemas import FLBewerbungEinwilligungAnswerPayload
 from app.shared.schemas.confirmation import FLTokenPayload
+from app.shared.schemas.literals import FLKontaktSeat
 from tests.handles import wired
 
 
@@ -39,7 +40,7 @@ async def viewed(database: AsyncDatabase, token: str, *, today: str) -> Any:
     return await get_confirmation_view(view_data=FLTokenPayload(token=token), **wired(get_confirmation_view, database), today=today)
 
 
-async def resent(database: AsyncDatabase, bewerbung_id: Any, seat: str, *, today: str, germany_now: datetime, **replaced: Any) -> Any:
+async def resent(database: AsyncDatabase, bewerbung_id: Any, seat: FLKontaktSeat, *, today: str, germany_now: datetime, **replaced: Any) -> Any:
     """A seat's link mailed again by an administrator."""
 
     return await resend_kontakt_confirmation(
