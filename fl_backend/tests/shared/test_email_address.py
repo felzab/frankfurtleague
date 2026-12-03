@@ -6,7 +6,8 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from app.api.identity.schemas import FLErasureAddressPayload
-from app.shared.folding import league_address, sign_in_identifier
+from app.shared.folding import sign_in_identifier
+from app.shared.schemas.kontakt import FLEmailPayload
 
 # One table the backend's and the frontend's suites each run their own rule and fold over, so the two folds cannot part.
 EMAIL_ADDRESSES: Final = Path(__file__).resolve().parent / "email_addresses.json"
@@ -22,14 +23,16 @@ class Row(NamedTuple):
 
 ROWS: Final = tuple(Row(**row) for row in json.loads(EMAIL_ADDRESSES.read_bytes().decode("utf-8")))
 
+ADDRESS_PAYLOAD: Final = TypeAdapter(FLEmailPayload)
+
 
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row.case)
 def test_a_payload_stores_each_row_as_the_table_records(row: Row):
     if row.stored is None:
-        with pytest.raises(ValueError):
-            league_address(row.typed)
+        with pytest.raises(ValidationError):
+            ADDRESS_PAYLOAD.validate_python({"email": row.typed})
     else:
-        assert league_address(row.typed) == row.stored
+        assert ADDRESS_PAYLOAD.validate_python({"email": row.typed}).email == row.stored
 
 
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row.case)
