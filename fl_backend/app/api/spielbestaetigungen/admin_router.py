@@ -18,15 +18,12 @@ from app.api.spielbestaetigungen.schemas import (
 from app.api.spielbestaetigungen.services import (
     AnsetzungState,
     as_judged_on_the_stored_proposal,
-    build_answerable_filter,
-    build_discardable_filter,
     compose_closing_update,
     compose_enter_update,
     find_enter_refusal,
     find_proposal_refusal,
     find_vorschlag_past_refusal,
     junction_names_of,
-    not_actionable_refusal,
     notice_data_of,
     proposal_payload,
     spiel_mail_appointment_of,
@@ -91,19 +88,15 @@ async def enter_spielbestaetigung(
             raise DocumentNotFoundError()
         refuse(find_enter_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
 
-        try:
-            # The state term as a seat's press writes it. A seat's answer committing under
-            # this one conflicts with the write instead, and the retry's read above refuses.
-            await patch_one_in_db(
-                collection=spielbestaetigungen_collection,
-                db_filter={"_id": spielbestaetigung_id, **build_answerable_filter()},
-                update=compose_enter_update(reason=enter_data.reason, today=today),
-                session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
-            )
-        except DocumentNotFoundError as miss:
-            raise not_actionable_refusal() from miss
+        # A seat's answer committing under this one conflicts with the write, and the retry's read above refuses.
+        await patch_one_in_db(
+            collection=spielbestaetigungen_collection,
+            db_filter={"_id": spielbestaetigung_id},
+            update=compose_enter_update(reason=enter_data.reason, today=today),
+            session=session,
+            expected_version=None,
+            return_document=ReturnDocument.BEFORE,
+        )
 
         await record_act(
             collection=spielbestaetigungen_collection,
@@ -161,17 +154,14 @@ async def discard_spielbestaetigung(
         # that a slot stands which the match has left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
 
-        try:
-            await patch_one_in_db(
-                collection=spielbestaetigungen_collection,
-                db_filter={"_id": spielbestaetigung_id, **build_discardable_filter()},
-                update=compose_closing_update(reason="discarded"),
-                session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
-            )
-        except DocumentNotFoundError as miss:
-            raise not_actionable_refusal() from miss
+        await patch_one_in_db(
+            collection=spielbestaetigungen_collection,
+            db_filter={"_id": spielbestaetigung_id},
+            update=compose_closing_update(reason="discarded"),
+            session=session,
+            expected_version=None,
+            return_document=ReturnDocument.BEFORE,
+        )
 
         await record_act(
             collection=spielbestaetigungen_collection,

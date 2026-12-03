@@ -24,7 +24,6 @@ from app.api.spielbestaetigungen.schemas import (
 )
 from app.api.spielbestaetigungen.services import (
     as_judged_on_the_stored_proposal,
-    build_answerable_filter,
     compose_answer_update,
     compose_schiedsrichter_answer_update,
     find_foreign_row_refusal,
@@ -33,7 +32,6 @@ from app.api.spielbestaetigungen.services import (
     find_vorschlag_unchanged_refusal,
     foreign_row_refusal,
     proposal_payload,
-    unanswerable_refusal,
 )
 from app.api.spiele.crud import pull_booked_slots, pull_saison_membership, pull_spieltag_span
 from app.api.spiele.schemas import FLSpiel
@@ -50,7 +48,6 @@ from app.core.dependencies import (
     SpieleCollection,
     SpieltageReadCollection,
 )
-from app.core.exceptions import DocumentNotFoundError
 from app.core.recording import ACT_BY_KONTAKT, ACT_BY_SCHIEDSRICHTER, record_act
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
@@ -136,17 +133,14 @@ async def post_schiedsrichter_answer(
         assert ansetzung_state is not None
         refuse(find_unanswerable_refusal(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=germany_now))
 
-        try:
-            await patch_one_in_db(
-                collection=spielbestaetigungen_collection,
-                db_filter={"_id": spielbestaetigung_id, **build_answerable_filter()},
-                update=compose_schiedsrichter_answer_update(answer=answer_data.answer, reason=answer_data.reason, today=today),
-                session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
-            )
-        except DocumentNotFoundError:
-            refuse(unanswerable_refusal())
+        await patch_one_in_db(
+            collection=spielbestaetigungen_collection,
+            db_filter={"_id": spielbestaetigung_id},
+            update=compose_schiedsrichter_answer_update(answer=answer_data.answer, reason=answer_data.reason, today=today),
+            session=session,
+            expected_version=None,
+            return_document=ReturnDocument.BEFORE,
+        )
 
         await record_act(
             collection=spielbestaetigungen_collection,
@@ -160,19 +154,14 @@ async def post_schiedsrichter_answer(
         if answer_data.answer == "declined":
             # Never `PATCH /spiele/{spiel_id}`, which re-resolves the season's bracket: a person's press moves this one
             # block. A rival save of the fixture writes this document too, so the two conflict and one retries.
-            try:
-                await patch_one_in_db(
-                    collection=spiele_collection,
-                    db_filter={"_id": row["spiel_id"], "schiedsrichter.schiedsrichter_id": row["party"]["schiedsrichter_id"]},
-                    update={"$set": {"schiedsrichter": None}},
-                    session=session,
-                    expected_version=None,
-                    return_document=ReturnDocument.BEFORE,
-                )
-            except DocumentNotFoundError:
-                # Unreachable: the snapshot judged above books them, and a write since conflicts rather than missing.
-                # Mapped to that judgement's refusal, so no `document_not_found` is published for a miss no caller meets.
-                refuse(unanswerable_refusal())
+            await patch_one_in_db(
+                collection=spiele_collection,
+                db_filter={"_id": row["spiel_id"], "schiedsrichter.schiedsrichter_id": row["party"]["schiedsrichter_id"]},
+                update={"$set": {"schiedsrichter": None}},
+                session=session,
+                expected_version=None,
+                return_document=ReturnDocument.BEFORE,
+            )
         else:
             # What the acceptance judged and does not write, so a move or a reassignment landing under it conflicts with
             # it, and the retry judges what that write left.
@@ -262,19 +251,15 @@ async def post_team_answer(
             )
             refuse(as_judged_on_the_stored_proposal(find_clash_refusal(date=proposed.date, time=proposed.time, booked=booked)))
 
-        try:
-            await patch_one_in_db(
-                collection=spielbestaetigungen_collection,
-                db_filter={"_id": spielbestaetigung_id, **build_answerable_filter()},
-                update=compose_answer_update(answer=answer_data.answer, seat=seat, vorschlag=vorschlag, reason=answer_data.reason, today=today),
-                session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
-            )
-        except DocumentNotFoundError:
-            # Never a seat answering under this press, which conflicts with the write and meets the retry's judgement:
-            # the filter repeats that judgement on the write.
-            refuse(unanswerable_refusal())
+        # A seat answering under this press conflicts with the write, and the retry's judgement above refuses it.
+        await patch_one_in_db(
+            collection=spielbestaetigungen_collection,
+            db_filter={"_id": spielbestaetigung_id},
+            update=compose_answer_update(answer=answer_data.answer, seat=seat, vorschlag=vorschlag, reason=answer_data.reason, today=today),
+            session=session,
+            expected_version=None,
+            return_document=ReturnDocument.BEFORE,
+        )
 
         # Both clubs' season rows: the seat was judged off its own club's, so an erasure or a Widerspruch emptying the seat
         # under this answer conflicts with it, and no reason typed from a seat its holder has left outlives the step taking

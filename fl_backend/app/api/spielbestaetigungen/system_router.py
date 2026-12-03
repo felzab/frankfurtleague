@@ -43,7 +43,6 @@ from app.api.spielbestaetigungen.services import (
     answers_at_its_end,
     asked_with_its_move,
     austritte_of,
-    build_answerable_filter,
     build_held_filter,
     build_holding_filter,
     build_reminder_filter,
@@ -676,7 +675,7 @@ async def sweep_spielbestaetigungen(
             await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[stored["spiel_id"]], session=session)
             await patch_one_in_db(
                 collection=spielbestaetigungen_collection,
-                db_filter={"_id": stored["_id"], **build_answerable_filter()},
+                db_filter={"_id": stored["_id"]},
                 update=compose_reminder_update(today=today),
                 session=session,
                 expected_version=None,
