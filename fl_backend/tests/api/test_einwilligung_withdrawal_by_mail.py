@@ -40,7 +40,7 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
-from tests.erasure_corpus import everything_in
+from tests.whole_database import everything_in
 from tests.worker import worker_database
 
 # Module level: each entry is one transaction on a real mongod.

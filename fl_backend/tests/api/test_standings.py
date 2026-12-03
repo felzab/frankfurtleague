@@ -3,32 +3,18 @@ from typing import Any
 
 import pytest
 
-from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
+from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_A_RESULT, FLBracketFaultGruppe, FLSpielListAdapter
 from app.api.spiele.services import BracketResolution, resolve_bracket
 from app.api.teams.schemas import FLTabelleRow, FLTeam
 from app.api.teams.standings import CERTAINTY_SPIEL_LIMIT, build_decided_standings, build_tabelle
-from app.shared.schemas.literals import FLSpielerStufe
+from tests.documents import rules_document
 from tests.payloads import PayloadFactory
 
 TEAM_ID = "6890a1b2c3d4e5f60719{:04d}"
 MATCH_ID = "6890a1b2c3d4e5f60718{:04d}"
 
-# Typed as the `Literal` list `FLSaisonRules` declares: a bare `list[str]` is invariant against it.
-STUFEN: list[FLSpielerStufe] = ["E1", "Q1", "Q2", "Q3", "Q4"]
-
-RULES = FLSaisonRules(
-    win_points=3,
-    draw_points=1,
-    loss_points=0,
-    qualifiers_per_gruppe=2,
-    number_of_gruppen=4,
-    teams_per_gruppe=4,
-    tiebreak_order="tordifferenz",
-    max_kader_size=18,
-    forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
-    allowed_stufen=STUFEN,
-)
+RULES = FLSaisonRules.model_validate(rules_document())
 
 # The day before every fixture the factory dates (2026-03-15), so every case using it reads an exit before the group
 # was decided; the cases on the date itself spell theirs out.

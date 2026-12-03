@@ -14,9 +14,10 @@ from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD, VERSION_FIELD
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_AUTH, grants_for_the_suite
-from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database
+from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import saison_document, saison_team_document, spiel_document
 from tests.isolation import COMMITTED, SeasonsRunningARivalAfterTheSessionRead, outcome_of, refused_code
+from tests.whole_database import everything_in
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -161,14 +162,6 @@ async def spiele_now(database: AsyncDatabase) -> dict[int, dict[str, Any]]:
     return {row["spiel_nr"]: row for row in rows if "spiel_nr" in row}
 
 
-async def league_now(database: AsyncDatabase) -> dict[str, list[Any]]:
-    """The season, its clubs' rows, its fixtures and the action log, each as it stands."""
-
-    names = (Collection.SAISONS, Collection.SAISON_TEAMS, Collection.SPIELE, Collection.ACTION_LOG)
-
-    return {name: await database[name].find().sort("_id", 1).to_list(length=None) for name in names}
-
-
 # Each drawn against their own group's rival, neither dated, so the season has not started.
 DRAWN_ROUND_ROBIN = [gruppen_spiel(1, ALPHA, ALPHA_RIVAL), gruppen_spiel(2, BETA_RIVAL, BETA)]
 
@@ -225,13 +218,13 @@ class TestWhatTheSwapJudgesBeforeItsFirstWrite:
 
         async def body(database: AsyncDatabase, _: AsyncMongoClient) -> Any:
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
-            before = await league_now(database)
+            before = await everything_in(database)
             async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME)) as http:
                 response = await http.post(
                     f"/api/saisons/{SAISON_ID}0/gruppen/swap", json={"team1_id": str(ALPHA), "team2_id": str(BETA)}, headers=dict(ADMIN_AUTH)
                 )
 
-            return (response.status_code, response.json()["error_code"]), before, await league_now(database)
+            return (response.status_code, response.json()["error_code"]), before, await everything_in(database)
 
         answer, before, after = await on_a_seeded_season(mongo_replica_set_url, body, spiele=list(DRAWN_ROUND_ROBIN))
 
@@ -260,12 +253,7 @@ class TestAMidFlightFailureTakesBothWritesBack:
         """A narrower `$jsonSchema` refuses group A, so the second write fails inside an already-changed transaction."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database.command(
-                "collMod",
-                Collection.SAISON_TEAMS.value,
-                validator={"$jsonSchema": {"bsonType": "object", "properties": {"gruppe": {"enum": ["B", "C", "D"]}}}},
-                validationLevel="strict",
-            )
+            await refuse_writes_breaking(database, Collection.SAISON_TEAMS, {"properties": {"gruppe": {"enum": ["B", "C", "D"]}}})
 
             with pytest.raises(OperationFailure) as failure:
                 await call_swap(database, client, ALPHA, BETA)

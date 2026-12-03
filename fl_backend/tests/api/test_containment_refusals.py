@@ -6,7 +6,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
+from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_span_refusal
 from app.api.schiedsrichter.admin_router import delete_schiedsrichter
 from app.api.schiedsrichter.services import find_referee_retire_refusal
@@ -24,24 +24,14 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault, Subject
 from tests.database import a_clean_database
-from tests.documents import schiedsrichter_document, spiel_document, spielort_document
+from tests.documents import rules_document, schiedsrichter_document, spiel_document, spielort_document
+from tests.whole_database import everything_in
 from tests.worker import worker_database
 
 SPAN = {"saison_start": "2026-03-01", "saison_end": "2026-09-30"}
 
 # Every span in the containment class below is months long, so `saison_span_below_spielplan` passes.
-SAISON_RULES = FLSaisonRules(
-    number_of_gruppen=4,
-    teams_per_gruppe=4,
-    qualifiers_per_gruppe=2,
-    win_points=3,
-    draw_points=1,
-    loss_points=0,
-    tiebreak_order="tordifferenz",
-    max_kader_size=18,
-    forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
-    allowed_stufen=["E1"],
-)
+SAISON_RULES = FLSaisonRules.model_validate(rules_document())
 
 
 class TestASpielSitsInsideItsMatchday:
@@ -136,19 +126,8 @@ class TestASeasonIsLongEnoughForItsSchedule:
     def test_the_floor_follows_the_rules_rather_than_a_constant(self):
         """The same span is legal under one rules set and refused under a wider one; a hardcoded floor could not tell them apart."""
 
-        # `teams_per_gruppe` alone differs from `SAISON_RULES`, which is the figure the floor turns on.
-        wider = FLSaisonRules(
-            number_of_gruppen=4,
-            teams_per_gruppe=6,
-            qualifiers_per_gruppe=2,
-            win_points=3,
-            draw_points=1,
-            loss_points=0,
-            tiebreak_order="tordifferenz",
-            max_kader_size=18,
-            forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
-            allowed_stufen=["E1"],
-        )
+        # `teams_per_gruppe`, the figure the floor turns on.
+        wider = SAISON_RULES.model_copy(update={"teams_per_gruppe": 6})
 
         assert find_saison_span_refusal(start_date="2026-03-01", end_date="2026-03-06", rules=SAISON_RULES, spieltag_spans=[]) == ()
 
@@ -236,12 +215,6 @@ def booked_on(spiel_nr: int, **fields: Any) -> dict[str, Any]:
     )
 
 
-async def everything_written(database: AsyncDatabase) -> dict[str, list[Any]]:
-    """Each collection's documents in `_id` order, so a stamp or a log row the refusal left behind shows."""
-
-    return {name: await database[name].find({}, sort=[("_id", 1)]).to_list() for name in await database.list_collection_names()}
-
-
 async def refusal_of(call: Awaitable[None]) -> tuple[str, Mapping[str, Any]]:
     """The code and the bounds a refused route answers; a retirement taken is a failure here."""
 
@@ -287,7 +260,7 @@ class TestRetiringAVenueOrAReferee:
             await database[Collection.SPIELE].insert_many(
                 [booked_on(spiel_nr, **fields) for spiel_nr, fields in ((8, {}), (3, ABANDONED), (5, PLAYED), (6, CALLED_OFF))]
             )
-            before = await everything_written(database)
+            before = await everything_in(database)
             refusals = [
                 await refusal_of(
                     delete_spielort(
@@ -309,7 +282,7 @@ class TestRetiringAVenueOrAReferee:
                 ),
             ]
 
-            return refusals, before, await everything_written(database)
+            return refusals, before, await everything_in(database)
 
         async def seeded() -> Any:
             async with a_clean_database(mongo_replica_set_url, RETIRE_DATABASE) as (client, database):

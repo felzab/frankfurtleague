@@ -42,12 +42,11 @@ from tests.erasure_corpus import (
     a_grant,
     a_person_holding_everything,
     as_person,
-    everything_in,
 )
 from tests.erasure_corpus import PATH as OWN_ERASURE_PATH
 from tests.isolation import InterleavedCollection
 from tests.session_headers import StampedHeaders
-from tests.whole_database import where_held
+from tests.whole_database import everything_in, where_held
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_erasure_on_request_test")

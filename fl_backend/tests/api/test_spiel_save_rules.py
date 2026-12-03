@@ -79,23 +79,11 @@ DORNBUSCH = "6890a1b2c3d4e5f607220004"
 # The season's own copy of each club's name, which is what a saved side is composed from.
 TEAMS = {ADLER: "Adler", BIEBER: "Bieber", CRONBERG: "Cronberg", DORNBUSCH: "Dornbusch"}
 
-# A forfeit is composed from the SEASON's regulation, so the two sets below share no number: a
-# constant 3:0 would satisfy the first and fail the second.
-STANDARD_FORFEIT = FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0)
-UNUSUAL_FORFEIT = FLSaisonForfeitErgebnis(sieger_tore=2, verlierer_tore=1)
+RULES = FLSaisonRules.model_validate(documents.rules_document())
 
-RULES = FLSaisonRules(
-    win_points=3,
-    draw_points=1,
-    loss_points=0,
-    qualifiers_per_gruppe=2,
-    number_of_gruppen=4,
-    teams_per_gruppe=4,
-    tiebreak_order="tordifferenz",
-    max_kader_size=18,
-    forfeit_ergebnis=STANDARD_FORFEIT,
-    allowed_stufen=["E1"],
-)
+# A forfeit is composed from the SEASON's regulation, so this set shares no number with the 3:0 of `RULES`: a constant
+# 3:0 would satisfy the one and fail the other.
+UNUSUAL_FORFEIT = FLSaisonForfeitErgebnis(sieger_tore=2, verlierer_tore=1)
 
 
 def team(team_id: str, name: str, tore: int | None = None) -> dict[str, Any]:

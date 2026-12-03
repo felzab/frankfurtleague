@@ -47,7 +47,7 @@ from app.core.transactions import transaction_session
 from app.shared.tokens import hash_token
 from tests.database import a_clean_database
 from tests.documents import ban_document, kontakte_document, kontaktperson_document, registrierung_document, saison_team_document
-from tests.outbox import MAIL_NOW, claimable
+from tests.outbox import MAIL_NOW
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -131,7 +131,7 @@ async def claimed(database: AsyncDatabase, client: AsyncMongoClient, *, now: dat
         ban_list_collection=database[Collection.BAN_LIST],
         db=database,
         db_client=client,
-        germany_now=claimable(now),
+        germany_now=now,
     )
 
 

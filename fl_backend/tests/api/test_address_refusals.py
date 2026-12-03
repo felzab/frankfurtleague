@@ -20,8 +20,8 @@ from app.core.codes import Code
 from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY
-from tests.erasure_corpus import everything_in
 from tests.session_headers import StampedHeaders
+from tests.whole_database import everything_in
 from tests.worker import worker_database
 
 from .address_change_harness import ADMIN, EMAIL, NEW_EMAIL, NOW, OWNER, administrator_starts, granted, on_a_person

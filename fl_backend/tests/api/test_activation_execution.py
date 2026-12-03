@@ -10,7 +10,7 @@ from pymongo.errors import OperationFailure
 from app.core.codes import Code
 from app.core.collections import Collection
 from tests import documents
-from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database
+from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import saison_document, spiel_document
 from tests.isolation import refused_code
 from tests.season_routes import call_activate
@@ -124,12 +124,7 @@ class TestAMidFlightFailureTakesTheDemotionBack:
         """A validator refusing `active` lets the demotion land and stops the promotion -- the half-rollover the transaction exists for."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database.command(
-                "collMod",
-                Collection.SAISONS.value,
-                validator={"$jsonSchema": {"bsonType": "object", "properties": {"status": {"enum": ["past", "future"]}}}},
-                validationLevel="strict",
-            )
+            await refuse_writes_breaking(database, Collection.SAISONS, {"properties": {"status": {"enum": ["past", "future"]}}})
 
             with pytest.raises(OperationFailure) as failure:
                 await call_activate(database, client, TARGET)

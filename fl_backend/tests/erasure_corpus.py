@@ -48,8 +48,6 @@ from tests.session_headers import StampedHeaders
 
 PATH = "/api/identity/self/erasure"
 
-# A century ahead of the real clock: the TTL monitor deletes an expired tombstone, request or day's count at its next
-# pass, under a case reading it back. Every seeded day moves with it.
 SAISON_ID = "2026"
 TODAY = "2126-04-01"
 YESTERDAY = "2126-03-31"
@@ -359,7 +357,6 @@ def a_mail(kind: str, *, to: str) -> dict[str, Any]:
         # Ahead of the erasure, whose own rows carry its `now` and stand on no line.
         "recorded_at": NOW - timedelta(days=1),
         "deadline": NOW,
-        # Far off, so the TTL monitor reads nothing a case is about.
         "erase_at": datetime(2199, 1, 1, tzinfo=UTC),
         "lease": None,
         "leased_until": None,
@@ -436,12 +433,6 @@ async def a_grant(database: AsyncDatabase, grant_id: ObjectId, address: str, adm
     """A grant by a paste, for the cases about a grant the address holds."""
 
     await database[Collection.GRANTS].insert_one({"_id": grant_id, "address": address, "admin_tier": admin_tier, "effective_from": GRANTED})
-
-
-async def everything_in(database: AsyncDatabase) -> dict[str, list[Any]]:
-    """Every document of every collection, in a fixed order, so two reads compare equal only where nothing was written."""
-
-    return {name: await database[name].find().sort("_id", 1).to_list(length=None) for name in sorted(await database.list_collection_names())}
 
 
 def action_log_row(row_id: ObjectId, *, by: str, label: str | None = None) -> dict[str, Any]:

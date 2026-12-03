@@ -67,7 +67,7 @@ from tests.session_headers import StampedHeaders
 from tests.stored import the_row
 from tests.subject_corpus import IDENTIFIER as SUBJECTS_SEAT_HOLDER
 from tests.subject_corpus import the_subjects_corpus
-from tests.whole_database import where_held
+from tests.whole_database import everything_in, where_held
 from tests.worker import worker_database
 
 # The one database every case here seeds, whichever suite's records it borrows.
@@ -305,12 +305,12 @@ class TestThePersonsOwnErasure:
             )
             # An act of theirs as an administrator, which the erasure reattributes.
             await database[Collection.ACTION_LOG].insert_one(action_log_row(ObjectId(), by=IDENTIFIER))
-            before = await _every_document(database)
+            before = await everything_in(database)
             async with failing_client(client, mongo_replica_set_url, REFUSED_FOR_GOOD, mode={"times": 1}, listener=commits) as refusing:
                 with pytest.raises(PyMongoError):
                     await erased_by_the_person(refusing[database.name], refusing)
 
-            return commits.answered, before, await _every_document(database)
+            return commits.answered, before, await everything_in(database)
 
         with caplog.at_level(logging.INFO):
             commits, before, after = await on_a_league(mongo_replica_set_url, a_person_holding_everything, body)
@@ -319,12 +319,6 @@ class TestThePersonsOwnErasure:
         assert commits == [NO_SUCH_TRANSACTION]
         assert [name for name in sorted(before.keys() | after.keys()) if before.get(name) != after.get(name)] == []
         assert journal_records(caplog) == []
-
-
-async def _every_document(database: AsyncDatabase) -> dict[str, list[Any]]:
-    """Each collection's documents in `_id` order."""
-
-    return {name: await database[name].find({}, sort=[("_id", 1)]).to_list() for name in await database.list_collection_names()}
 
 
 @pytest.mark.db

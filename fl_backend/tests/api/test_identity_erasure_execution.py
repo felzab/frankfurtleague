@@ -29,7 +29,7 @@ from tests import documents
 from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
-from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database
+from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import (
     SPIELER_TEXT_VERSIONS,
     aufstellung_document,
@@ -88,7 +88,6 @@ from tests.erasure_corpus import (
     action_log_row,
     as_person,
     erased_by_the_handler,
-    everything_in,
     pending_changes,
     referee,
     their_seat,
@@ -97,7 +96,7 @@ from tests.isolation import InterleavedCollection, outcome_of
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders, actor_headers
 from tests.stored import the_row
-from tests.whole_database import where_folded_to, where_held, where_referenced
+from tests.whole_database import everything_in, where_folded_to, where_held, where_referenced
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -325,12 +324,7 @@ class TestOneTransaction:
             await database[Collection.AUFSTELLUNGEN].insert_one(
                 aufstellung_document({"_id": TO_COME_SPIEL_OID, "saison_id": SAISON_ID}, HOME_TEAM_OID, starters=[PUPIL_OID])
             )
-            await database.command(
-                "collMod",
-                Collection.ACTION_LOG.value,
-                validator={"$jsonSchema": {"bsonType": "object", "properties": {"action": {"not": {"enum": ["erasure.own"]}}}}},
-                validationLevel="strict",
-            )
+            await refuse_writes_breaking(database, Collection.ACTION_LOG, {"properties": {"action": {"not": {"enum": ["erasure.own"]}}}})
 
             with pytest.raises(OperationFailure) as failure:
                 await erased_by_the_handler(database, client)

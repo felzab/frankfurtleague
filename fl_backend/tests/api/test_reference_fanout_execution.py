@@ -8,7 +8,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
 from app.core.collections import Collection
-from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database
+from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import ADDRESS, saison_document, saison_team_document, team_document
 from tests.team_writes import save_the_team
 from tests.worker import worker_database
@@ -106,9 +106,9 @@ async def stored_teams(database: AsyncDatabase) -> dict[Any, Mapping[str, Any]]:
 
 
 def only_these_names(allowed: Iterable[str]) -> dict[str, Any]:
-    """A `$jsonSchema` refusing any other value at `name`, which is how this repo forces a failure mid-transaction."""
+    """A `$jsonSchema` refusing any other value at `name`."""
 
-    return {"bsonType": "object", "properties": {"name": {"enum": sorted(allowed)}}}
+    return {"properties": {"name": {"enum": sorted(allowed)}}}
 
 
 @pytest.mark.db
@@ -144,9 +144,7 @@ class TestAMidFlightFailureTakesTheWholeRenameBack:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             allowed = [name for name, _ in TEAM_NAMES.values()]
             # Installed after the seeding, so it constrains only what the rename is about to write.
-            await database.command(
-                "collMod", Collection.SAISON_TEAMS.value, validator={"$jsonSchema": only_these_names(allowed)}, validationLevel="strict"
-            )
+            await refuse_writes_breaking(database, Collection.SAISON_TEAMS, only_these_names(allowed))
 
             with pytest.raises(OperationFailure) as failure:
                 await rename_the_team(database, client)

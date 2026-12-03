@@ -33,7 +33,7 @@ from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.bewerbung_routes import answered, resent, viewed
 from tests.config import ADMIN_KEY, grants_for_the_suite
-from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database
+from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.delivery import a_mail_that_bounced
 from tests.documents import (
     ADDRESS,
@@ -58,8 +58,7 @@ DATABASE_NAME = worker_database("fl_bewerbung_triage_test")
 
 SAISON_ID = "2026"
 
-# Injected through `get_germany_now`, so the stamp the decision carries is not the wall clock; a century ahead of it, every
-# seeded day and birthdate with it: the TTL monitor deletes a row whose delete date has passed, under a case reading it back.
+# Injected through `get_germany_now`, so the stamp the decision carries is not the wall clock.
 NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 TODAY = "2126-04-01"
 
@@ -526,12 +525,7 @@ class TestAPartialAcceptanceCommitsNothing:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             # Narrow enough to refuse the patch's `$set`, wide enough to admit the seeded application
             # this same body reads back afterwards.
-            await database.command(
-                "collMod",
-                Collection.BEWERBUNGEN.value,
-                validator={"$jsonSchema": {"bsonType": "object", "properties": {"status": {"enum": ["submitted"]}}}},
-                validationLevel="strict",
-            )
+            await refuse_writes_breaking(database, Collection.BEWERBUNGEN, {"properties": {"status": {"enum": ["submitted"]}}})
 
             with pytest.raises(OperationFailure) as failure:
                 await accept(database, client, NEW_SCHOOL_BEWERBUNG, shorthand=NEW_SCHOOL_SHORTHAND)

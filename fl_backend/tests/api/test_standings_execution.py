@@ -5,13 +5,13 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
+from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import FLSpiel
 from app.api.teams.crud import pull_tabelle
 from app.api.teams.schemas import FLTeamStatistik
 from app.api.teams.services import build_statistik_by_team, build_team_pipeline, counted_goals
 from app.core.collections import Collection
-from app.shared.schemas.literals import FLSonderereignis, FLSpielerStufe
+from app.shared.schemas.literals import FLSonderereignis
 from tests import documents
 from tests.database import held_corpus
 from tests.documents import AUSTRITT
@@ -23,22 +23,8 @@ DATABASE_NAME = worker_database("fl_standings_test")
 SAISON_ID = "2026"
 PRIOR_SAISON_ID = "2025"
 
-# Typed as the `Literal` list `FLSaisonRules` declares: a bare `list[str]` is invariant against it.
-STUFEN: list[FLSpielerStufe] = ["E1", "Q1", "Q2", "Q3", "Q4"]
-
-RULES = FLSaisonRules(
-    # Each term unlike the usual 3, 1 and 0, so a derivation scoring any of them by a constant disagrees with the table.
-    win_points=4,
-    draw_points=2,
-    loss_points=1,
-    qualifiers_per_gruppe=2,
-    number_of_gruppen=4,
-    teams_per_gruppe=4,
-    tiebreak_order="tordifferenz",
-    max_kader_size=18,
-    forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
-    allowed_stufen=STUFEN,
-)
+# Each term unlike the usual 3, 1 and 0, so a derivation scoring any of them by a constant disagrees with the table.
+RULES = FLSaisonRules.model_validate(documents.rules_document(win_points=4, draw_points=2, loss_points=1))
 
 # Fixed rather than generated, so a failure names the same club every run.
 ANNA = ObjectId("6890a1b2c3d4e5f607230001")
