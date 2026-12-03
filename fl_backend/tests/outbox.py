@@ -1,3 +1,5 @@
+"""The clock a case owes mail under, and one drain of the Postausgang as the frontend's drain settles it."""
+
 from datetime import UTC, datetime
 
 from pymongo import AsyncMongoClient
@@ -7,7 +9,6 @@ from app.api.outbox.schemas import FLOutboxHandout, FLOutboxResultPayload
 from app.api.outbox.system_router import post_handout, post_result
 from tests.handles import wired
 
-# The clock a case owes and drains its mails under.
 MAIL_NOW = datetime(2126, 4, 16, 12, 30, tzinfo=UTC)
 
 

@@ -1,3 +1,5 @@
+"""Each collection holding a value anywhere in the database, so a value is looked for where nobody thought to put it."""
+
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
@@ -21,11 +23,7 @@ async def everything_in(database: AsyncDatabase) -> dict[str, list[Any]]:
 
 
 async def where_held(database: AsyncDatabase, *values: str, folded: bool = False, beside: Sequence[str] = ()) -> dict[str, list[str]]:
-    """Per value, the collections holding it, looked for where nobody thought to put it.
-
-    Named rather than rendered, so a failure says where. Exact unless `folded`, since a case may tell a typed spelling from
-    its stored fold.
-    """
+    """Per value, the collections holding it, named so a failure says where, exact unless `folded`."""
 
     def matchable(text: str) -> str:
         return text.casefold() if folded else text
@@ -66,10 +64,7 @@ async def _leaves_by_collection(database: AsyncDatabase, *, apart: Mapping[str, 
 
 
 async def where_folded_to(database: AsyncDatabase, identifier: str) -> list[str]:
-    """The collections holding a string the sign-in fold reads as `identifier`, where no case-blind match would see it.
-
-    A fullwidth or decomposed domain is the person's address all the same.
-    """
+    """The collections holding a string the sign-in fold reads as `identifier`, a fullwidth or decomposed domain among them."""
 
     return sorted(
         name

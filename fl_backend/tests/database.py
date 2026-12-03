@@ -1,3 +1,5 @@
+"""The bound each case runs under, the client per url, a case's database and a module's corpus judged after use, a validator failing a write."""
+
 import asyncio
 import io
 from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
@@ -16,9 +18,8 @@ from app.core.db import new_client
 from app.core.middlewares import REQUEST_DEADLINE_S
 from app.readback import read_back
 
-# MongoDB's code for a document a `$jsonSchema` refused, which the driver names nowhere: a case forcing a
-# failure mid-transaction installs one. Asserted on rather than caught broadly, so an unrelated failure
-# cannot pass as the refusal a case drives.
+# MongoDB's code for a document a `$jsonSchema` refused, which the driver names nowhere; asserted on rather than caught
+# broadly, so no other failure passes as the refusal a case drives.
 DOCUMENT_VALIDATION_FAILED = 121
 
 
@@ -32,17 +33,16 @@ async def refuse_writes_breaking(database: AsyncDatabase, collection: Collection
 Enforcement = dict[str, Any]
 Schema = dict[str, Enforcement]
 
-# One database: the servers a url names and the database's name. A url's options never enter it, so
-# two spellings of one server -- a case adding `appName` for a fail point -- share one baseline;
-# keyed apart, the second spelling's rebuild drops what the first one's baseline still lists.
+# A url's options never enter the key, so two spellings of one server, one adding `appName` for a fail point, share one
+# baseline rather than one rebuild dropping what the other's baseline lists.
 _Key = tuple[tuple[tuple[str, int], ...], str]
 
-# A module global rather than a fixture: what reads it is the plain `on_a_*` helper each suite
-# defines, and the tier -- one worker of it, under `-n` -- runs in one process.
+# A module global rather than a fixture, since the runner a case enters takes no fixture; the tier -- one
+# worker of it, under `-n` -- runs in one process.
 _BUILT: dict[_Key, tuple[bool, Schema]] = {}
 
-# A module global, as `_BUILT` is, since the plain helpers read it. A client belongs to the loop it first ran on, and
-# every async case and fixture runs on the session's.
+# A module global, as `_BUILT` is. A client belongs to the loop it first ran on, and every async case and fixture runs
+# on the session's.
 _CLIENTS: dict[str, AsyncMongoClient] = {}
 
 # Bounds each close. A serial `pytest -m db` may have stopped the containers by the time the session's loop closes its
@@ -57,10 +57,8 @@ LONGEST_WAIT_S = REQUEST_DEADLINE_S + 10
 # (https://www.mongodb.com/docs/manual/reference/parameters/#mongodb-parameter-param.transactionLifetimeLimitSeconds).
 SERVER_TRANSACTION_LIFETIME_S = 60
 
-# Each case's bound, and a module corpus's setup's (`held_corpus`). A rival a case runs inside a write that then waits on
-# that write's own transaction deadlocks until the server aborts the transaction at its lifetime, and the retry that
-# follows passes the case: under that lifetime, the case fails under its own name. Above the longest wait, no case that
-# would finish is cut.
+# Under the server's transaction lifetime, so a rival deadlocked on its write's own transaction fails the case by name
+# before the server's abort lets a retry pass it; above the longest wait, so no case that would finish is cut.
 CASE_BOUND_S = 30.0
 
 assert LONGEST_WAIT_S < CASE_BOUND_S < SERVER_TRANSACTION_LIFETIME_S, (
@@ -75,10 +73,7 @@ _UNFINISHED = (
 
 
 async def bounded[T](work: Awaitable[T], *, what: str = "this", bound_s: float = CASE_BOUND_S) -> T:
-    """`work` under `bound_s`, failing as cut past it; a `TimeoutError` the work raises itself passes as it was.
-
-    Past the bound the work is cancelled and unwound before this raises, so its sessions abort their transactions here.
-    """
+    """`work` under `bound_s`, cancelled and unwound past it; a `TimeoutError` the work raises itself passes as it was."""
 
     bound = asyncio.timeout(bound_s)
     try:
@@ -93,27 +88,18 @@ async def bounded[T](work: Awaitable[T], *, what: str = "this", bound_s: float =
 
 
 async def close_the_shared_clients() -> None:
-    """Every client `shared_client` opened, closed on the session's loop before it stops.
-
-    On the loop, not after it: `close` is a coroutine, so a bare call would close nothing and leave a warning where the
-    connections should have gone.
-    """
+    """Every client `shared_client` opened, closed on the session's loop before it stops, since `close` is a coroutine."""
 
     while _CLIENTS:
         _, client = _CLIENTS.popitem()
-        # `close` selects a server to end the client's sessions, so a deadline is the only thing
-        # bounding it. The error one raises is swallowed inside `close`: an `endSessions` failure
-        # is one a driver must ignore.
+        # Only a deadline bounds `close`, which selects a server to end the sessions; the error a deadline raises there is
+        # swallowed, as a driver must ignore an `endSessions` failure.
         with pymongo.timeout(_CLOSE_TIMEOUT_S):
             await client.close()
 
 
 def shared_client(url: str) -> AsyncMongoClient:
-    """One client per url for the whole tier: a topology handshake costs a client to open, not a case to run.
-
-    Public because a module reading a seeded corpus needs that client without `a_clean_database`'s clearing. It connects
-    on its first operation.
-    """
+    """One client per url for the whole tier, connecting on its first operation: a handshake costs a client, not a case."""
 
     client = _CLIENTS.get(url)
     if client is None:
@@ -242,15 +228,12 @@ async def a_clean_database(
     name: str,
     *,
     constraints: bool = True,
+    # A body that installs a validator or moves an index, which the next caller then rebuilds.
     mutates_schema: bool = False,
+    # Why a body stores on purpose a document its record model refuses.
     stores_a_refused_shape: str | None = None,
 ) -> AsyncGenerator[tuple[AsyncMongoClient, AsyncDatabase]]:
-    """The tier's client for this url, and a database emptied for this case on a schema built once, judged as it leaves.
-
-    `mutates_schema=True` is the opt-out for a body that installs a validator or moves an index: what
-    it leaves is recorded nowhere, so the next caller rebuilds. Every document the body leaves is read back through its
-    record model (`_refused_records`), unless `stores_a_refused_shape` names why it stores one on purpose.
-    """
+    """The tier's client and a database emptied on a schema built once, its schema and each document's shape judged as it leaves."""
 
     # Shared; closing it belongs to `close_the_shared_clients` as the session's loop ends, so a body that raises leaves
     # the next test a client rather than none.
@@ -313,13 +296,7 @@ async def held_corpus[T](
     constraints: bool = True,
     stores_a_refused_shape: str | None = None,
 ) -> AsyncGenerator[T]:
-    """A module's corpus, seeded once and held across its fixture's `yield`: what `seed` returns, judged after the cases.
-
-    A module fixture holds it as `async with held_corpus(...): yield ...`. After the module's cases, a case that moved a
-    document fails the module, and then `a_clean_database`'s checks judge the schema and every document's shape the cases
-    left, so the module that moved the schema is the one pytest names. Its setup runs under the case's bound, named by the
-    corpus.
-    """
+    """A module's corpus, seeded once and held across its fixture's `yield`, what `seed` returns, judged after the cases."""
 
     async with AsyncExitStack() as held:
 
@@ -333,5 +310,7 @@ async def held_corpus[T](
 
         yield result
 
+        # Judged after the cases, so a moved document fails this module, and the checks the database runs as it leaves
+        # blame the schema and shapes the cases left on this module rather than the next.
         if moved := _moved_documents(seeded, await _corpus(database)):
             raise AssertionError(_WROTE.format(database=name, moved=", ".join(moved)))

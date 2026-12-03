@@ -1,3 +1,5 @@
+"""A rival run once inside a write, and what the write reports: its refusal's code, or that it committed."""
+
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -5,19 +7,14 @@ import pytest
 
 from app.core.exceptions import APIError
 
-# What a case reports where nothing refused at all. Reported rather than raised, so a write that
-# lands names the state it left instead of an exception that failed to arrive.
+# Reported rather than raised, so a write that lands names the state it left instead of an exception that failed to arrive.
 COMMITTED = "the write committed"
 
 Rival = Callable[[], Awaitable[Any]]
 
 
 async def outcome_of(call: Awaitable[Any]) -> str:
-    """A refusal's code, or `COMMITTED`.
-
-    Only a refusal is caught: a write conflict reaching the caller is a retry that never happened,
-    and must surface as itself rather than as a write that declined.
-    """
+    """A refusal's code, or `COMMITTED`; a write conflict is no refusal but a retry that never happened, so it surfaces as itself."""
 
     try:
         await call
@@ -37,12 +34,7 @@ async def refused_code(call: Awaitable[Any]) -> str:
 
 
 class InterleavedCollection:
-    """A collection one write reaches through, running a rival write inside it once, at one operation.
-
-    `before` or `after` names that operation, one the driver awaits; a subclass placing the rival anywhere else
-    overrides the operation itself. Not a subclass of the driver's collection: the driver builds one off a
-    database handle, so every other call delegates.
-    """
+    """A collection one write reaches through, running a rival write inside it once, before or after the operation named."""
 
     def __init__(self, collection: Any, rival: Rival, *, before: str | None = None, after: str | None = None) -> None:
         self._collection = collection
@@ -52,6 +44,7 @@ class InterleavedCollection:
         # Every arrival at the rival's point, the rival's own included.
         self.passes = 0
 
+    # Delegating rather than subclassing the driver's collection, which the driver builds off a database handle.
     def __getattr__(self, name: str) -> Any:
         operation = getattr(self._collection, name)
         if name == self._before:
@@ -73,11 +66,7 @@ class InterleavedCollection:
         return operation
 
     def assert_landed_inside(self, *, serially: int) -> None:
-        """`serially` is how often the write arrives at the rival's point with the rival committed before it.
-
-        A rival landing inside takes the write further, to a retry or past a refusal, exceeding that
-        count where the outcomes can match.
-        """
+        """More arrivals at the rival's point than `serially`, the count with the rival committed first, as a rival inside forces."""
 
         if self.passes <= serially:
             pytest.fail(
@@ -87,7 +76,7 @@ class InterleavedCollection:
 
     async def run_the_rival(self) -> None:
         self.passes += 1
-        # ONE-SHOT: a retry of the write's transaction has to meet what the rival left rather than run
+        # One-shot: a retry of the write's transaction has to meet what the rival left rather than run
         # it again, and a second rival would answer on its own account and mask what the case proves.
         if self._rival is not None:
             rival, self._rival = self._rival, None
@@ -95,14 +84,11 @@ class InterleavedCollection:
 
 
 class SeasonsRunningARivalAfterTheSessionRead(InterleavedCollection):
-    """A `saisons` stand-in running its rival once inside a transaction: just after a `find_one`, or just before a read-and-anchor.
-
-    Either point reaches a read and an anchor alike, made apart or in one `find_one_and_update`. A read before the
-    transaction, such as a route's 404 check, would place the rival ahead of any snapshot.
-    """
+    """A `saisons` stand-in running its rival once inside a transaction: just after a `find_one`, or just before a read-and-anchor."""
 
     async def find_one(self, *args: Any, **kwargs: Any) -> Any:
         found = await self._collection.find_one(*args, **kwargs)
+        # Inside a session alone: a read before the transaction, such as a route's 404 check, would run the rival ahead of it.
         if kwargs.get("session") is not None:
             await self.run_the_rival()
 
@@ -138,11 +124,7 @@ class RowsThenTheRival:
 
 
 class GrantsRunningARivalAfterTheFirstRead(InterleavedCollection):
-    """The grants a judging transaction reads, a rival write run once after that read and before its anchor.
-
-    So only the anchor can make the two conflict. The read is `read_grants`, a `find`; a `find_one` reads through the
-    driver's own collection, never this one, so it reaches no rival.
-    """
+    """The grants a judging transaction reads with a `find`, a rival write run once after that read, so only the anchor conflicts."""
 
     def __init__(self, collection: Any, rival: Rival) -> None:
         async def reported() -> None:
@@ -151,5 +133,6 @@ class GrantsRunningARivalAfterTheFirstRead(InterleavedCollection):
         super().__init__(collection, reported)
         self.rival_outcome: str | None = None
 
+    # A `find_one` reads through the driver's own collection, never this one, so only a `find` reaches the rival.
     def find(self, *args: Any, **kwargs: Any) -> RowsThenTheRival:
         return RowsThenTheRival(self._collection.find(*args, **kwargs), self.run_the_rival)

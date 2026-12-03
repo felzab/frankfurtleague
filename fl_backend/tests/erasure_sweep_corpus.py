@@ -1,9 +1,4 @@
-"""
-TESTS · pupils the erasure's season-after rule judges, the league they play in, and one run of the rule
-
-The league has two seasons ended, one running and one planned, so the rule keeps a squad row in the
-latest ended one and every later one. Each suite seeds it on a database of its own.
-"""
+"""Pupils the erasure's season-after rule judges, the league they play in, and one run of the rule."""
 
 from collections.abc import Mapping
 from datetime import datetime

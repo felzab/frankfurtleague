@@ -49,7 +49,6 @@ pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_journal_test")
 
-# A century ahead of the real clock, as every seeded day here: the TTL monitor deletes an expired row under a case reading it back.
 NOW = datetime(2126, 10, 3, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 TODAY = "2126-10-03"
 SAISON_ID = "2026"

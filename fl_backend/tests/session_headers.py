@@ -1,9 +1,4 @@
-"""
-TESTS · the session headers the frontend's server sends beside the admin key
-
-What `app/core/security.py :: get_session_actor` reads, stated as a session of either guard would
-state it: an administrator's by passkey, a person's by code.
-"""
+"""The session headers the frontend's server sends beside the admin key, an administrator's by passkey or a person's by code."""
 
 import time
 from collections.abc import Iterator, Mapping
@@ -51,11 +46,7 @@ def verified_actor(
 
 
 class StampedHeaders(Mapping[str, str]):
-    """`base` beside the session headers, stamped when they are read.
-
-    Stamped at the read, not at construction: a case collected long before it runs would otherwise
-    send a session older than its name says.
-    """
+    """`base` beside the session headers, stamped at the read, since a case collected long before it runs would send an older session."""
 
     def __init__(
         self,

@@ -32,8 +32,8 @@ AWAY_TEAM_OID = ObjectId("6890a1b2c3d4e5f607400002")
 # The club a replacement hands the home club's junction row to.
 INCOMING_TEAM_OID = ObjectId("6890a1b2c3d4e5f607400003")
 
-# Any well-formed date: no rule judges a pupil's age (`docs/domain.md`'s what the model permits on purpose),
-# so a value chosen for how old it makes somebody would pin a refusal nothing runs.
+# Any well-formed date: no rule judges a pupil's age, on purpose, so a value chosen for how old it
+# makes somebody would pin a refusal nothing runs.
 BIRTH_DATE = "2008-05-17"
 
 ROW_FIELDS = ("nummer", "position", "stufe", "rolle")

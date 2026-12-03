@@ -1,18 +1,4 @@
-"""
-TESTS · the stored shapes both tiers build from: seeds, and the rules and consent that payload fixtures and rules models take
-
-Each document as the shipped indexes judge it. Plain functions rather than fixtures: the `on_a_*`
-helpers and module-scoped corpora that seed them take no fixture.
-
-Invariants:
-- A value default (an address, a date, a rule, a consent) is one no test reads: a test asserting on a
-  value passes it at the call, even one equal to the default.
-- A null, `False` or `gruppenphase` default is the ordinary state a seed stands in (active, not
-  withdrawn, not yet filled in), which tests rely on: a test wanting another state passes it.
-- A builder of a whole stored document answers only what its record model reads back as
-  `python -m app.readback` does, the overrides at the call included: a seed that breaks a document on
-  purpose lays the break over the builder's answer.
-"""
+"""The stored shapes both tiers build from, plain functions, since the runner a case enters and a module's corpus take no fixture."""
 
 import copy
 from collections.abc import Mapping, Sequence
@@ -43,6 +29,8 @@ from app.shared.schemas.einwilligung import FLMediaTextVersion, FLNameKaderTextV
 from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeWay
 from app.shared.tokens import hash_token
 
+# A value default here is one no test reads, so a case asserting on a value passes it at the call; a null, `False` or
+# `gruppenphase` default is the ordinary state a seed stands in, and a case wanting another passes it.
 ADDRESS: Final[Mapping[str, str]] = {
     "street": "Hanauer Landstraße",
     "house_number": "12a",
@@ -59,13 +47,10 @@ _GERMANY: Final = ZoneInfo("Europe/Berlin")
 
 
 def read_back_document(collection: Collection, document: dict[str, Any]) -> dict[str, Any]:
-    """`document`, once `collection`'s record model has read it as the read-back does.
+    """`document`, once its record model has read it as the read-back does, so a seed breaking one on purpose lays the break over this."""
 
-    The models ignore an unknown key at runtime, so a seed still writing a field its model dropped passes every case,
-    and an assertion reading that field back holds whatever the code under test did.
-    """
-
-    # The id the insert mints where the builder leaves one to it, as every stored document holds one.
+    # `forbid`, since the models ignore an unknown key at runtime: a seed writing a field its model dropped would pass.
+    # The id is the one the insert mints where the builder leaves it out.
     RECORD_MODELS[collection].model_validate({"_id": ObjectId(), **document}, extra="forbid")
     return document
 
@@ -200,10 +185,7 @@ def saison_team_document(saison_id: str, team_id: Any, name: str, shorthand: str
 
 
 def spiel_document(*, spiel_id: Any, saison_id: str, spiel_nr: int, spieltag_id: Any, **fields: Any) -> dict[str, Any]:
-    """Every nullable key written null rather than omitted, as the draw and a save write them.
-
-    `spiel_nr` has no default: `uniq_saison_id_spiel_nr` refuses a second fixture reusing one.
-    """
+    """Every nullable key written null, as the draw and a save write them; `spiel_nr` takes no default, being unique per season."""
 
     return read_back_document(
         Collection.SPIELE,
@@ -232,11 +214,7 @@ def spiel_document(*, spiel_id: Any, saison_id: str, spiel_nr: int, spieltag_id:
 
 
 def joined_spiel_document(spiel: Mapping[str, Any]) -> dict[str, Any]:
-    """`spiel` as `build_spiele_pipeline` serves it, for a report judging joined fixtures without the database.
-
-    Each side's club still in its season, nobody asked to confirm, no match for third place. A stored document holds no
-    name, so each joined name is a stand-in unless `spiel` states the one a case reads.
-    """
+    """`spiel` as `build_spiele_pipeline` serves it, each joined name a stand-in unless `spiel` states the one a case reads."""
 
     def side(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None if stored is None else {"name": "Carl-Schurz", "shorthand": "CSX", "austritt": None, **stored}
@@ -348,10 +326,7 @@ def kontakt_answer_document(seat: str, *, reason: str | None, at: str = "2026-04
 def outbox_document(
     key: str, *, to: str, now: datetime, data: FLOutboxData | None = None, reference: FLOutboxReference | None = None, **fields: Any
 ) -> dict[str, Any]:
-    """One owed mail's row as the outbox stores it, its id minted here; `now` a century ahead, as the TTL index reads it.
-
-    A ban notice about no record unless `data` and `reference` say otherwise.
-    """
+    """One owed mail's row as the outbox stores it, its id minted here, a ban notice about no record unless `data` says otherwise."""
 
     if data is None:
         data = FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", barred_until_saison_id="2127")
@@ -468,11 +443,7 @@ def bewerbung_document(
     sent_at: str | None = None,
     **fields: Any,
 ) -> dict[str, Any]:
-    """A stored application, its school an existing club by `team_id` or a new one in `schule`.
-
-    Each link is minted from `<link_prefix>-<seat>` on `sent_at`, by default the id and the submission day,
-    the deadline counted from the mint.
-    """
+    """A stored application, each link minted from `<link_prefix>-<seat>` on `sent_at`, by default the id and the submission day."""
 
     prefix = str(bewerbung_id) if link_prefix is None else link_prefix
     minted = sent_at or submitted_at
@@ -528,11 +499,7 @@ def registrierung_document(
     confirmed: Mapping[str, Any] | None = None,
     **fields: Any,
 ) -> dict[str, Any]:
-    """A registration as the submission leaves it and, given `confirmed`, as its pupil's own confirmation then does, through their composers.
-
-    `token` is the raw link its hash is minted from; `confirmed` the confirmation composer's keywords. Keyed by its own id,
-    a replay key no other row holds.
-    """
+    """A registration as the submission leaves it and, given the composer's keywords in `confirmed`, as its pupil's confirmation does."""
 
     document = {
         "_id": registrierung_id,
@@ -564,10 +531,7 @@ def kontaktperson_document(
     at: str | None = None,
     **fields: Any,
 ) -> dict[str, Any]:
-    """One contact seat as its seating stores it, or, given `confirmed_at`, as its own person's confirmation left it.
-
-    `einwilligung` holds the record's keys a case sets itself, its choices among them, laid over the seat's own.
-    """
+    """One contact seat as its seating stores it, or, given `confirmed_at`, as its person's confirmation left it, `einwilligung` laid over."""
 
     seated = compose_einwilligung(today="2026-03-20")
     if confirmed_at is None:
@@ -576,8 +540,7 @@ def kontaktperson_document(
         # A blank stamp, which only a hand edit stores and every reader takes for none: nobody answered.
         block = {**seated, "confirmed_at": confirmed_at, **(einwilligung or {})}
     else:
-        # As `app/api/bewerbungen/services.py :: compose_confirmation_update` answers the seat: both
-        # choices with their evidence, judged against the seat as seated.
+        # As the confirmation answers the seat: both choices with their evidence, judged against the seat as seated.
         block = {**seated, "confirmed_at": confirmed_at, **(einwilligung or {})}
         if EVIDENCE not in block:
             receipt_at = at if at is not None else confirmed_instant(confirmed_at)
@@ -606,10 +569,7 @@ def confirmed_kenntnisnahme(*, date: str = "2026-01-15", confirmed_at: str = "20
 
 
 def ban_document(address: str, *, until: str, **fields: Any) -> dict[str, Any]:
-    """One ban as the shipped write stores it.
-
-    `until` has no default: an activation lapses the row on it, so each case names the bound it seeds.
-    """
+    """One ban as the shipped write stores it, `until` with no default, since an activation lapses the row on it."""
 
     return read_back_document(
         Collection.BAN_LIST,
@@ -634,7 +594,7 @@ def grant_document(address: str, admin_tier: str, *, effective_from: datetime, *
 
 
 def action_log_document(action: str, *, by: str, at: datetime, **fields: Any) -> dict[str, Any]:
-    """One act's row as `app/core/recording.py :: record_act` writes it, about no record and no team unless `fields` names one."""
+    """One act's row as `record_act` writes it, about no record and no team unless `fields` names one."""
 
     return read_back_document(
         Collection.ACTION_LOG,
@@ -656,7 +616,7 @@ def action_log_document(action: str, *, by: str, at: datetime, **fields: Any) ->
 
 
 def mailbox_anchor_document(address: str, *, anchored_at: datetime) -> dict[str, Any]:
-    """The anchor one public press left on `address`'s mailbox, as `app/core/crud.py :: anchor_mailboxes_in_db` upserts it."""
+    """The anchor one public press left on `address`'s mailbox, as `anchor_mailboxes_in_db` upserts it."""
 
     (anchor_id,) = mailbox_anchor_ids(addresses=[address])
     return read_back_document(Collection.MAILBOX_ANCHORS, {"_id": anchor_id, ANCHOR_FIELD: 1, "anchored_at": anchored_at})
@@ -683,16 +643,11 @@ def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fie
     )
 
 
-# --- A person's OWN records, as the sign-in gate and the account page read them. The address, the stamps
-# and every label a case asserts are passed at the call.
+# --- A person's own records, as the sign-in gate and the account page read them.
 
 
 def own_einwilligung_document(*, text_versions: TextVersions, confirmed_at: str, at: str | None = None, **fields: Any) -> dict[str, Any]:
-    """A pupil's or a referee's consent as their own confirmation left it, publishing the name and no media.
-
-    Each choice evidenced at `at`, noon of `confirmed_at` unless a case names it, under its kind's `text_versions`;
-    `fields` laid over the block.
-    """
+    """A pupil's or a referee's consent as their own confirmation left it, publishing the name and no media, evidenced at `at`."""
 
     born = compose_initial(
         block={
@@ -710,12 +665,7 @@ def own_einwilligung_document(*, text_versions: TextVersions, confirmed_at: str,
 def schiedsrichter_document(
     schiedsrichter_id: Any, *, email: str, name: str, default_payment: int, einwilligung: Mapping[str, Any] | None, **fields: Any
 ) -> dict[str, Any]:
-    """One referee row, `name` unique across the collection (`app/core/constraints.py :: uniq_schiedsrichter_name`).
-
-    `einwilligung=None` is the row before the person's confirmation: `birth_date` and `einwilligung` null, which only
-    that confirmation writes. The create's link block stands, owed so far ahead that no clock runs, unless `fields`
-    names another.
-    """
+    """One referee row, `name` unique across the collection, `einwilligung=None` the row before the person's confirmation."""
 
     return read_back_document(
         Collection.SCHIEDSRICHTER,
@@ -726,6 +676,7 @@ def schiedsrichter_document(
             "default_payment": default_payment,
             "kontakt": {"phone": "+49 69 90009202", "email": email},
             "inactive_since": None,
+            # The create's link block, owed so far ahead that no clock runs, unless `fields` names another.
             **compose_mint_update(today="2199-01-01"),
             "einwilligung": None if einwilligung is None else dict(einwilligung),
             "birth_date": None,
@@ -794,12 +745,7 @@ def address_change_document(
     day: str,
     way: FLAddressChangeWay = "account",
 ) -> dict[str, Any]:
-    """A live change's record as a start inserts it at noon of `day` in Germany, its links as their hand-outs minted them.
-
-    `token_hash` the new mailbox's, none where its link is not yet owed; the address on file's link a hash nobody holds.
-    The person's own way owes the new mailbox its link only once its address on file confirmed, so a
-    `token_hash` there stands for an approval at the start.
-    """
+    """A live change's record as a start inserts it at noon of `day` in Germany, `token_hash` the new mailbox's link or none owed yet."""
 
     started = datetime.fromisoformat(f"{day}T12:00:00").replace(tzinfo=ZoneInfo("Europe/Berlin"))
     asked_first = way == "account"
@@ -810,6 +756,8 @@ def address_change_document(
             **compose_record(address=address, email=email, way=way, now=started),
             "token_hashes": [] if token_hash is None else [token_hash],
             "stop": {"token_hashes": [hash_token(f"stop-{token_hash}")]},
+            # The person's own way owes the new mailbox its link only once the address on file confirmed, so a `token_hash`
+            # there stands for an approval at the start.
             "released_at": started.astimezone(UTC) if asked_first and token_hash is not None else None,
         },
     )

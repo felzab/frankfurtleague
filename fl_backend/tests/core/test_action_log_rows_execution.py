@@ -44,8 +44,6 @@ SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607600003")
 SPIELER_OID = ObjectId("6890a1b2c3d4e5f607600004")
 
 SAISON_ID = "2026"
-# A century ahead of the real clock, as `AT` is: the TTL monitor deletes a log row a year after its act, under a case reading
-# it back.
 TODAY = "2126-03-15"
 
 SEEDED_NAME = "Lessing"
@@ -58,7 +56,7 @@ OTHER_ADDRESS = "other@example.invalid"
 
 @asynccontextmanager
 async def on_a_replica_set(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The client comes with the database, a transaction needing a session only it can open; a standalone `mongod` refuses one."""
+    """The client comes with the database, since a transaction needs a session only it can open."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         yield database, client

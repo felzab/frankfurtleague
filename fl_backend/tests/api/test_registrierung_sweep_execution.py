@@ -233,8 +233,6 @@ async def through_the_app(url: str, path: str, *, auth: Mapping[str, str]) -> tu
 
 
 class TestTheSystemTierOverTheWire:
-    """On the replica set: the erasure runs in a transaction, which a standalone mongod refuses outright."""
-
     async def test_the_erasure_answers_on_the_system_tier_and_writes_its_row(self, mongo_replica_set_url: str):
         status, rows = await through_the_app(mongo_replica_set_url, "/registrierungen/sweep", auth=SYSTEM_AUTH)
 

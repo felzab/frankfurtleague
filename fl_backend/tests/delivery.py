@@ -1,3 +1,5 @@
+"""A mail the provider reported undeliverable, seeded straight into the Postausgang."""
+
 from datetime import datetime
 from typing import Any
 

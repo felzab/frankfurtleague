@@ -53,10 +53,7 @@ def junction_document(team_id: ObjectId, saison_id: str) -> dict[str, Any]:
 
 @asynccontextmanager
 async def on_a_database(url: str, *, mutates_schema: bool = False) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """A replica set, not the standalone: the rename writes in a transaction, and seeding runs outside it.
-
-    `mutates_schema=True` where the case attaches a validator (`tests/database.py :: a_clean_database`).
-    """
+    """`mutates_schema=True` where the case attaches a validator."""
 
     async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await database[Collection.TEAMS].insert_many([seeded_team_document(oid) for oid in TEAM_NAMES])

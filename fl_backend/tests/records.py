@@ -1,3 +1,5 @@
+"""The subject lookup's collections as a request holds them, any one replaced by name, and the sign-in's read outside a request."""
+
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any

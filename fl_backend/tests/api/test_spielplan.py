@@ -489,11 +489,7 @@ class TestAFinishedSeason:
 
 
 class TestWhetherEveryOfferedGroupHoldsItsSize:
-    """`spielplan_gruppen_off_rules`, and all three answers it gives.
-
-    A group short of `teams_per_gruppe`, a group past it, and a club standing in a group the season
-    does not offer -- one class, because `Rule.tested_by` cites one.
-    """
+    """`spielplan_gruppen_off_rules` for a group short of `teams_per_gruppe`, a group past it, and a club in a group not offered."""
 
     def test_a_short_group_refuses_the_draw(self):
         refusal = refusal_for(occupancy={**FULL, "B": 4})

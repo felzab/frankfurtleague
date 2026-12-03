@@ -1,3 +1,5 @@
+"""A person's erasure run outside a request by the person route's or the administrator route's own function, collections by name."""
+
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
@@ -25,12 +27,10 @@ def erasure_collections(database: AsyncDatabase | Mapping[Collection, Any], **re
 async def erased(
     database: AsyncDatabase | Mapping[Collection, Any], client: AsyncMongoClient, address: str, *, germany_now: datetime, **replaced: Any
 ) -> None:
-    """Every record `address` holds, erased by the person route's own function outside a request, any collection replaced by name.
-
-    Folded here as the route's binder folds the signed address: handed on as typed, it would match no stored record.
-    """
+    """Every record `address` holds, erased by the person route's own function, any collection replaced by name."""
 
     await post_account_erasure(
+        # Folded as the route's binder folds the signed address: handed on as typed, it would match no stored record.
         identifier=sign_in_identifier(address),
         collections=erasure_collections(database, **replaced),
         db=client,
@@ -48,10 +48,7 @@ async def erased_on_request(
     germany_now: datetime,
     **replaced: Any,
 ) -> None:
-    """The erasure administrator `by` enters on a mailed request, run by the administrator route's own function outside a request.
-
-    Any collection replaced by name, as `erased` takes them.
-    """
+    """The erasure administrator `by` enters on a mailed request, run by the administrator route's own function."""
 
     with acting_as(by):
         await post_erasure(
@@ -76,10 +73,7 @@ def seats_cleared(before: Iterable[Mapping[str, Any]], after: Iterable[Mapping[s
 
 
 def what_the_erasure_took(before: Snapshot, after: Snapshot) -> dict[str, int]:
-    """Each kind the erasure preview counts, read off the stored data on either side of the erasure, keyed as the preview's answer.
-
-    Address-blind, so a step reaching past the address counts what it took, and one skipping a collection counts short.
-    """
+    """Each kind the erasure preview counts, read address-blind off the data on either side, so a step overreaching counts too."""
 
     def ids(name: Collection, snapshot: Snapshot) -> set[Any]:
         return {row["_id"] for row in snapshot.get(name, [])}

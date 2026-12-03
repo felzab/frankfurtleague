@@ -1,3 +1,5 @@
+"""The factory fixtures, the wrapping that runs every async case under its bound, and the session's `mongod` replica set, yielded as a url."""
+
 import copy
 import functools
 import inspect
@@ -50,10 +52,7 @@ def _factory(base: dict[str, Any]) -> PayloadFactory:
 
 @pytest.fixture(scope="session", autouse=True)
 async def the_shared_clients() -> AsyncIterator[None]:
-    """Every client `tests/database.py :: shared_client` opened, closed on the session's loop before it stops.
-
-    Opens no client itself: one is opened by the first case asking for it.
-    """
+    """Every shared client a case opened, closed on the session's loop before it stops."""
 
     yield
     await close_the_shared_clients()
@@ -61,11 +60,7 @@ async def the_shared_clients() -> AsyncIterator[None]:
 
 @pytest.fixture(autouse=True)
 def an_administrator_bound() -> Iterator[None]:
-    """What `bind_actor` binds on a request, for the suite's direct calls of an admin handler, which `record_act` reads.
-
-    Set in the test's own context, which pytest-asyncio copies for each async case, and bound to nobody again for what
-    `tests/app_client.py :: app_client` serves.
-    """
+    """What `bind_actor` binds on a request, for a direct call of an admin handler, set in the context pytest-asyncio copies per case."""
 
     token = actor_var.set("admin@frankfurtleague.de")
     try:
@@ -88,13 +83,9 @@ def a_capture_stamped_as_the_service_s_handler(caplog: pytest.LogCaptureFixture)
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Every async case runs under `tests/database.py :: bounded`, in its own task, where an expiry fails it by name.
+    """Every async case run under its bound in its own task, wrapped in `obj`, which both pytest and pytest-asyncio call."""
 
-    Wrapped at collection, in `obj`, which pytest's `pytest_pyfunc_call` calls and pytest-asyncio's `runtest` takes the
-    case from. A deadline around a fixture's `yield` cannot stand in for it: pytest-asyncio runs the setup and the
-    teardown as two tasks.
-    """
-
+    # Not a deadline around a fixture's `yield`: pytest-asyncio runs the setup and the teardown as two tasks.
     for item in items:
         if isinstance(item, pytest.Function) and inspect.iscoroutinefunction(item.obj):
             item.obj = _bounded(item.obj)
@@ -113,7 +104,7 @@ RejectsAssertion = Callable[[type[BaseModel], dict[str, Any], str], ValidationEr
 
 @pytest.fixture
 def assert_rejects() -> RejectsAssertion:
-    """Names the field that refused: a payload rejected for an UNRELATED field would otherwise read as the constraint holding."""
+    """Names the field that refused: a payload rejected for an unrelated field would otherwise read as the constraint holding."""
 
     def _assert(model: type[BaseModel], payload: dict[str, Any], field: str) -> ValidationError:
         with pytest.raises(ValidationError) as excinfo:
@@ -250,13 +241,10 @@ def saison() -> PayloadFactory:
 
 
 def _the_local_stack_s_mongo() -> str:
-    """The local stack's server, read from the one line of `docker-compose.local.yml` that types it.
+    """The local stack's server, read from the one line of `docker-compose.local.yml` Dependabot moves, so no copy runs another."""
 
-    That line is the one Dependabot moves, so a copy here would run a server it never proposed. A
-    line read rather than YAML: no parser is a dependency of ours, and a second mongo image or a
-    reshaped line fails here rather than starting a server nothing names.
-    """
     stack = Path(__file__).resolve().parents[2] / "docker-compose.local.yml"
+    # A line rather than YAML, which no dependency of ours parses; a second image or a reshaped line fails here.
     images = re.findall(r"^    image: (mongo:\S+)$", stack.read_text(encoding="utf-8"), re.MULTILINE)
     if len(images) != 1:
         raise RuntimeError(f"{stack} names the mongo image {images}, where this reader takes exactly one `    image: mongo:…` line")
@@ -272,15 +260,12 @@ TMPFS_DATA_PATH = "/data/db"
 # daemon refuses at start. Bounded at all because an unsized tmpfs takes half the host's memory.
 TMPFS_DATA_OPTIONS = "size=1g"
 
-# Megabytes, and it moves with the bound above: mongod would derive its 990 MiB floor, a ceiling
-# over the ~820 MiB the mount leaves free. It truncates on that, not the filesystem: a full mount
-# is ENOSPC, then `WT_PANIC`, then a dead container.
+# Megabytes, moving with the mount's bound: mongod's derived 990 MiB floor exceeds the ~820 MiB the mount leaves free,
+# and a full mount is ENOSPC, then `WT_PANIC`, then a dead container.
 REPLICA_SET_OPLOG_MB = 128
 
-# In the url `_elected` builds, so every client of the tier polls: a streaming monitor's close leaves
-# no TIME_WAIT on Windows, so its port is reused at once, and under load WSL's mirrored loopback
-# relay stalls a connect on it past the request deadline; and the loop stands still between cases,
-# where a streaming check outliving its timeout clears the pool on resume, cancelling the next case's operations.
+# Every client polls: a streaming monitor's port is reused at once on Windows, where WSL's relay stalls a connect past the
+# deadline, and its check outliving the loop's stillness between cases clears the pool under the next case.
 POLLING_MONITORS = "serverMonitoringMode=poll"
 
 # What `pytest_configure_node` hands each worker, so one container serves the whole run.
@@ -317,12 +302,9 @@ def _log_tail(container: DockerContainer) -> str | None:
 
 @contextmanager
 def _started(container: DockerContainer, ready: Callable[[], str]) -> Generator[str]:
-    """`with container:`, but a start failing before `ready` returns carries the tail of the container's log.
+    """`with container:`, but a start failing before `ready` returns carries the container's log tail in its message."""
 
-    Neither phase's own error carries it, and stopping the container discards it. In the message,
-    never a note: `pytest_configure_node` hands the workers `str(error)`.
-    """
-
+    # In the message, never a note: the workers are handed `str(error)`, and stopping the container discards its log.
     try:
         container.start()
         url = ready()
@@ -376,10 +358,7 @@ def _replica_set_mongod() -> Generator[str]:
     from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
     # `enableTestCommands` admits `configureFailPoint`, the one way to land a commit inside one server
-    # command. MongoDB holds one configuration of a fail point for the whole server, which every worker
-    # shares, so every case configuring one sits in `tests/api/test_commit_fail_points.py`, which
-    # `--dist loadfile` keeps on one worker: `fl_backend/pyproject.toml :: addopts` passes it to every
-    # run, so a bare `-n` distributes by file too.
+    # command.
     container = (
         DockerContainer(MONGO_IMAGE)
         # No `--auth`: with `--replSet` mongod demands a bind-mounted keyFile whose permissions it checks,
@@ -405,10 +384,7 @@ def _start_shared_server() -> None:
 
 
 def _default_tier_markexpr(config: pytest.Config) -> str | None:
-    """The `-m` that `fl_backend/pyproject.toml :: addopts` passes, or `None` where it passes none.
-
-    Read rather than copied: a copy kept here drifts from that line with nothing to say so.
-    """
+    """The `-m` the project's `addopts` passes, or `None`, read rather than copied, since a copy would drift in silence."""
 
     addopts: list[str] = config.getini("addopts")
     for index, option in enumerate(addopts):
@@ -427,22 +403,19 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
         refuse_server_fixtures(item.nodeid, getattr(item, "fixturenames", ()))
 
 
-# `optionalhook`, because xdist SPECS this hook. Where an environment is behind `uv.lock` the plugin
-# is absent, and pluggy answers an unknown hook with `PluginValidationError` -- an INTERNALERROR at
-# exit 3 on every run, the default tier included.
+# `optionalhook`, since xdist specs this hook: without the plugin, pluggy answers it with `PluginValidationError`, an
+# INTERNALERROR at exit 3 on every run.
 @pytest.hookimpl(optionalhook=True)
 def pytest_configure_node(node: Any) -> None:
-    """xdist's controller hook, unreached without `-n`.
-
-    A worker is a session of its own and would start a server of its own. The controller also KEEPS
-    it: a server stops with its starter's teardown, and the reaper reclaims only after a kill.
-    """
+    """xdist's controller hook, unreached without `-n`: the controller starts and keeps the one server a worker would not share."""
 
     # A cost heuristic, never a decision: the default tier's own `-m` is the one run known to want
     # no server, and any other spelling pays a start.
     if node.config.option.markexpr.strip() == _default_tier_markexpr(node.config):
         return
 
+    # Started here rather than in a worker, whose teardown stops what it started as it exits; the reaper reclaims a server
+    # only after a kill.
     if not _SHARED_SERVERS and not _UNSTARTED:
         try:
             _start_shared_server()
@@ -465,17 +438,14 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 
 
 def _shared(request: pytest.FixtureRequest) -> str | None:
-    """The controller's url, or `None` on a serial run, where this process starts its own.
-
-    A worker starts none: reaching this without one means the controller's start failed, and a
-    server per worker is the arithmetic the shared one avoids.
-    """
+    """The controller's url, or `None` on a serial run, where this process starts its own; a worker never starts one."""
 
     workerinput: dict[str, Any] | None = getattr(request.config, "workerinput", None)
     if workerinput is None:
         return None
 
     url = workerinput.get(REPLICA_SET_KEY)
+    # No url means the controller's start failed: a server per worker is the cost the shared one exists to avoid.
     if url is None:
         pytest.fail(_UNSTARTABLE.format(reason=workerinput[UNSTARTED_KEY]))
 

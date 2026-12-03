@@ -1,3 +1,5 @@
+"""A ban entered through its route rather than seeded."""
+
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo

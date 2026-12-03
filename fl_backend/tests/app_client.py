@@ -1,16 +1,4 @@
-"""
-TESTS · the application under test, served in process to an HTTP client of the test's own
-
-The app reads through the tier's shared client for the url (`tests/database.py :: shared_client`), as a deployed app
-reads through one client for its life: one per request would pay a topology handshake each time, which pymongo's
-documentation names the mistake to avoid. No lifespan: it would open a client of its own and apply the constraints.
-
-Invariants:
-- An app a caller hands in leaves as it came: no `db_client`, and the overrides it held, so the
-  next case serving through it meets none of this one's.
-- No administrator stays bound while it serves: a request is bound by `bind_actor` or by nothing,
-  as in production, so a route that forgets its `by` fails here rather than recording the suite's.
-"""
+"""The application under test, served in process to an HTTP client of the test's own."""
 
 import functools
 from collections.abc import AsyncGenerator
@@ -29,11 +17,7 @@ from tests.database import shared_client
 
 @functools.cache
 def app_under_test(database_name: str | None = None) -> FastAPI:
-    """The suite's settings built into an app reading `database_name`, or the shared corpus where none is named.
-
-    One for each database a process serves, since a build costs more than most requests sent through it, and every
-    module naming that database shares it: `app_client` hands it back as it came.
-    """
+    """The suite's settings built into an app reading `database_name`, or the shared corpus, once per database, as a build is dear."""
 
     config = build_test_config()
 
@@ -47,10 +31,7 @@ async def app_client(
     now: datetime | None = None,
     app: FastAPI | None = None,
 ) -> AsyncGenerator[AsyncClient]:
-    """The app served through the tier's shared client, whose 15 s server selection a request's own deadline cuts short.
-
-    So a server that never answers is bounded by that deadline, or by a shorter `pymongo.timeout` the caller holds around the request.
-    """
+    """The app served through the tier's shared client, a server that never answers cut by the request's deadline."""
 
     served = app or app_under_test()
     # A client still bound is a case still serving, or one that never unbound: either would hand this
@@ -67,9 +48,12 @@ async def app_client(
     # came: an override applied ahead of a client that failed to build would otherwise meet the next case.
     async with AsyncExitStack() as undo:
         undo.callback(restore_the_overrides)
+        # No administrator bound while it serves, as in production, so a route that forgets its `by` fails here.
         undo.callback(actor_var.reset, actor_var.set(None))
         if now is not None:
             served.dependency_overrides[get_germany_now] = lambda: now
+        # One client for the app's life, as deployed, since one per request pays a handshake each time; no lifespan, which
+        # would open its own client and apply the constraints.
         served.state.db_client = shared_client(url)
         undo.callback(delattr, served.state, "db_client")
 

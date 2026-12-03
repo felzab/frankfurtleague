@@ -5,10 +5,7 @@ The erasures' and a press's line, a recorded act's row, the confirmation pass's 
 pupil's repointed report entries and the notices a club's exit owes meet a refused or unanswered write; the subject
 lookup's reads are held on the server, so that the ones a transaction runs are seen going one at a time.
 
-Every case configuring `failCommand` lives in this module, through `fail_point`: MongoDB holds one configuration of a
-fail point for the whole server, which every worker shares, so a second module configuring it on another worker would
-replace this one's configuration, and either case's `off` would clear both. The `--dist loadfile` that
-`fl_backend/pyproject.toml` passes every run runs one module on one worker, its cases one after another.
+Every case configuring `failCommand` lives in this module, through `fail_point`, so its cases share one worker.
 """
 
 import logging

@@ -23,8 +23,6 @@ from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.worker import worker_database
 
-# Module level, as the application's confirmation suite marks its own: every test below reaches a
-# real mongod.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_registrierung_einwilligung_test")
