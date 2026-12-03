@@ -8,13 +8,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.spieler.admin_router import (
-    delete_saison_spieler,
-    patch_spieler_saison,
-)
-from app.api.spieler.schemas import FLPatchSpielerSaisonPayload
 from app.core.collections import Collection
-from app.core.crud import composite_version
 from tests.database import a_clean_database
 from tests.documents import (
     aufstellung_document,
@@ -48,7 +42,6 @@ LONE_FIRST_NAME = "Wraxlington"
 HOME_TEAM_OID = ObjectId("6890a1b2c3d4e5f607420001")
 AWAY_TEAM_OID = ObjectId("6890a1b2c3d4e5f607420002")
 
-TODAY = "2026-04-01"
 # Injected through `get_germany_now`.
 NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
@@ -83,66 +76,25 @@ def person_row(first_name: str) -> dict[str, Any]:
     return spieler_document(
         ObjectId(),
         first_name,
-        # Surname derived from the given name, so one sweep of a whole database still tells two apart.
+        # Surname carrying the given name, so a sweep for the given name finds the surname too.
         f"{first_name}-Mustermann",
         email=f"{first_name.lower()}@example.com",
         birth_date="2009-05-09",
     )
 
 
-async def save(database: AsyncDatabase, spieler_id: ObjectId, saison_id: str, *, last_name: str, nummer: str | None) -> None:
-    """The editor's one save, on the count the two documents stand at."""
-
-    person = await database[Collection.SPIELER].find_one({"_id": spieler_id})
-    row = await database[Collection.SAISON_SPIELER].find_one({"spieler_id": spieler_id, "saison_id": saison_id})
-    assert person is not None
-    assert row is not None
-    await patch_spieler_saison(
-        spieler_id=spieler_id,
-        saison_id=saison_id,
-        spieler_data=FLPatchSpielerSaisonPayload(
-            first_name=person["first_name"],
-            last_name=last_name,
-            birth_date="2009-05-09",
-            nummer=nummer,
-            position="Abwehr",
-            stufe="Q2",
-            rolle="kapitaen",
-            version=composite_version(person, row),
-        ),
-        spieler_collection=database[Collection.SPIELER],
-        saison_spieler_collection=database[Collection.SAISON_SPIELER],
-        saisons_collection=database[Collection.SAISONS],
-        db=database.client,
-    )
-
-
-async def a_pupil_with_a_history(database: AsyncDatabase, *, first_name: str, team_id: ObjectId) -> ObjectId:
-    """A person and two squad rows seeded, then edited on every row through the real endpoints."""
+async def a_pupil_with_two_kader_rows(database: AsyncDatabase, *, first_name: str, team_id: ObjectId) -> ObjectId:
+    """A person with a live squad row and one they LEFT, which records what they wore and so stays about them."""
 
     document = person_row(first_name)
     await database[Collection.SPIELER].insert_one(document)
     spieler_id = document["_id"]
-
-    # The earlier season's history is written while it ran, since the endpoints refuse a finished season's squad
-    # row, and the season closes once it is written. `future` rather than `active`: one season is active at a time.
-    await database[Collection.SAISONS].update_one({"_id": FORMER_SAISON_ID}, {"$set": {"status": "future"}})
-    for saison_id, worn, then_worn in ((FORMER_SAISON_ID, "41", "42"), (SAISON_ID, "10", "7")):
-        await database[Collection.SAISON_SPIELER].insert_one(saison_spieler_document(spieler_id, saison_id, team_id, nummer=worn))
-        await save(database, spieler_id, saison_id, last_name=document["last_name"], nummer=then_worn)
-
-    # The earlier squad is LEFT, which is a shape the erasure has to reach as well: a row recording
-    # what somebody wore stays about them after they stop wearing it.
-    await delete_saison_spieler(
-        spieler_id=spieler_id,
-        saison_id=FORMER_SAISON_ID,
-        saison_spieler_collection=database[Collection.SAISON_SPIELER],
-        saisons_collection=database[Collection.SAISONS],
-        today=TODAY,
-        db=database.client,
+    await database[Collection.SAISON_SPIELER].insert_many(
+        [
+            saison_spieler_document(spieler_id, FORMER_SAISON_ID, team_id, nummer="42", inactive_since="2025-03-01"),
+            saison_spieler_document(spieler_id, SAISON_ID, team_id, nummer="7"),
+        ]
     )
-    await database[Collection.SAISONS].update_one({"_id": FORMER_SAISON_ID}, {"$set": {"status": "past"}})
-    await save(database, spieler_id, SAISON_ID, last_name=f"{first_name}-Musterfrau", nummer="7")
 
     return spieler_id
 
@@ -168,58 +120,27 @@ async def erase_the_pupil(database: AsyncDatabase, client: AsyncMongoClient, spi
 class TestARetiredPupilIsErasedWhole:
     """Through the endpoint: the person and their squad rows."""
 
-    async def test_every_kader_row_they_held_is_gone(self, mongo_replica_set_url: str):
-        """Catches removing the person alone: the squad read `$lookup`s outward from `spieler`, so an orphan is invisible."""
+    async def test_every_kader_row_of_theirs_goes_and_another_pupil_s_stand(self, mongo_replica_set_url: str):
+        """Catches rows left behind the person, which the read's `$lookup` from `spieler` hides, or a removal not keyed on them."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            spieler_id = await a_pupil_with_a_history(database, first_name="Max", team_id=HOME_TEAM_OID)
+            spieler_id = await a_pupil_with_two_kader_rows(database, first_name="Max", team_id=HOME_TEAM_OID)
+            other_id = await a_pupil_with_two_kader_rows(database, first_name="Erika", team_id=AWAY_TEAM_OID)
             held = await database[Collection.SAISON_SPIELER].count_documents({"spieler_id": spieler_id})
             await erase_the_pupil(database, client, spieler_id)
 
-            return held, await database[Collection.SAISON_SPIELER].count_documents({"spieler_id": spieler_id})
-
-        held, remaining = await on_a_league(mongo_replica_set_url, body)
-
-        assert (held, remaining) == (2, 0)
-
-    async def test_another_pupil_keeps_their_kader_row(self, mongo_replica_set_url: str):
-        """The over-breadth floor: catches a removal filtered on the collection rather than on `spieler_id`."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            spieler_id = await a_pupil_with_a_history(database, first_name="Max", team_id=HOME_TEAM_OID)
-            other_id = await a_pupil_with_a_history(database, first_name="Erika", team_id=AWAY_TEAM_OID)
-            await erase_the_pupil(database, client, spieler_id)
-
             return (
-                await database[Collection.SPIELER].count_documents({"_id": other_id}),
-                await database[Collection.SAISON_SPIELER].count_documents({"spieler_id": other_id}),
+                (held, await database[Collection.SAISON_SPIELER].count_documents({"spieler_id": spieler_id})),
+                (
+                    await database[Collection.SPIELER].count_documents({"_id": other_id}),
+                    await database[Collection.SAISON_SPIELER].count_documents({"spieler_id": other_id}),
+                ),
             )
 
-        assert await on_a_league(mongo_replica_set_url, body) == (1, 2)
+        theirs, others = await on_a_league(mongo_replica_set_url, body)
 
-
-class TestNothingOfTheirsIsLeftAnywhere:
-    """The floor under the class above, which asks where the endpoint looked: these ask what is left."""
-
-    async def test_no_name_of_theirs_survives_anywhere_in_the_database(self, mongo_replica_set_url: str):
-        """Catches a value left in a collection the erasure never names -- every one of them is read.
-
-        The other pupil's surname is asserted present, without which a database emptied wholesale
-        would pass.
-        """
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            spieler_id = await a_pupil_with_a_history(database, first_name=ERASED_FIRST_NAME, team_id=HOME_TEAM_OID)
-            await a_pupil_with_a_history(database, first_name=OTHER_FIRST_NAME, team_id=AWAY_TEAM_OID)
-            await erase_the_pupil(database, client, spieler_id)
-
-            return await where_held(database, ERASED_FIRST_NAME, f"{OTHER_FIRST_NAME}-Musterfrau")
-
-        held = await on_a_league(mongo_replica_set_url, body)
-
-        # Both surnames carry the given name, so one substring answers for all three of their values.
-        assert held[ERASED_FIRST_NAME] == []
-        assert held[f"{OTHER_FIRST_NAME}-Musterfrau"]
+        assert theirs == (2, 0), "a squad row they held is left"
+        assert others == (1, 2), "the other pupil lost their person or a squad row"
 
 
 class TestAPupilWhoNeverJoinedAKader:

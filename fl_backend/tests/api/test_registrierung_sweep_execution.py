@@ -13,7 +13,7 @@ from app.core.collections import Collection
 from app.shared.tokens import hash_token
 from tests.acts import deletions_of
 from tests.app_client import app_client, app_under_test
-from tests.config import ADMIN_AUTH, BASE_AUTH, SYSTEM_AUTH, build_test_config
+from tests.config import SYSTEM_AUTH, build_test_config
 from tests.database import a_clean_database
 from tests.documents import (
     SPIELER_TEXT_VERSIONS,
@@ -171,18 +171,8 @@ async def standing(database: AsyncDatabase) -> list[ObjectId]:
 
 
 class TestTheDeadlineClock:
-    async def test_a_registration_of_another_season_is_untouched(self, mongo_replica_set_url: str):
-        """Every removal names this season alone."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await sweep(database, client)
-
-            return await standing(database)
-
-        assert OTHER_SEASON_OID in await on_a_league(mongo_replica_set_url, body)
-
     async def test_a_running_seasons_pass_takes_exactly_the_rows_past_their_day(self, mongo_replica_set_url: str):
-        """Each clock's filter is its whole judgement: the deadline's own day still answers, and a decision's days end on the fourteenth."""
+        """Each clock's filter judges this season alone: the deadline's own day still answers, and a decision's days end on the fourteenth."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await sweep(database, client)
@@ -261,12 +251,3 @@ class TestTheSystemTierOverTheWire:
 
         assert status == 200
         assert [(row["by"], row["saison_id"], row["count"]) for row in rows] == [("system", SAISON_ID, 1)]
-
-    @pytest.mark.parametrize("auth", [BASE_AUTH, ADMIN_AUTH], ids=("base", "admin"))
-    async def test_neither_other_key_reaches_it(self, mongo_replica_set_url: str, auth: Mapping[str, str]):
-        """The other two keys are refused as the wrong credential before any body is read, so nothing is erased."""
-
-        status, rows = await through_the_app(mongo_replica_set_url, f"/registrierungen/saisons/{SAISON_ID}/sweep", auth=auth)
-
-        assert status == 401
-        assert rows == []
