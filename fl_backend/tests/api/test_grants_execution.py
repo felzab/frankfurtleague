@@ -783,7 +783,7 @@ class TestTheMountedRouteReadsTheGrants:
         assert await on_a_league(mongo_replica_set_url, body) == ([200, 200, 403], {"address": BERND})
 
     async def test_an_addition_over_http_is_attributed_to_the_token_s_administrator_everywhere(self, mongo_replica_set_url: str):
-        """The only grant case reaching `get_actor_email`: a mixed-case identity is stored folded in the log."""
+        """The only grant case reaching `ActorEmail`: a mixed-case identity is stored folded in the log."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[Any, ...]:
             async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME)) as http:
