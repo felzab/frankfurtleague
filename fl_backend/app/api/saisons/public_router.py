@@ -50,7 +50,7 @@ from app.api.teams.schemas import (
 from app.api.teams.services import build_team_pipeline, counting_spiele_match
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
-from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
+from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, pull_many_from_db, pull_whole_from_db
 from app.core.dependencies import (
     GermanDay,
     SaisonSpielerReadCollection,
@@ -131,15 +131,6 @@ async def _no_rows() -> list[Mapping[str, Any]]:
     return []
 
 
-async def _active_or_none(saisons_collection: ReadCollection) -> Mapping[str, Any] | None:
-    """The season the site is on, its id and `start_date`; the `active` one, which no tier withholds."""
-
-    try:
-        return await pull_one_from_db(collection=saisons_collection, db_filter=CURRENT_SAISON_FILTER, projection=["_id", "start_date"])
-    except DocumentNotFoundError:
-        return None
-
-
 def _listed_team(past_ids: list[Any]) -> tuple[Mapping[str, Any], ...]:
     """A club a season's Teams page lists: one that has not left the league, or one whose row is in a season now `past`."""
 
@@ -206,8 +197,8 @@ async def _landing_saison(
 ) -> FLLandingBeforeStart | FLLandingRunning | FLLandingDecided | None:
     """The season the site is on in its state, null for a league that has none."""
 
-    saison_raw = await _active_or_none(saisons_collection)
-
+    # The `active` season, which no tier withholds.
+    saison_raw = await saisons_collection.find_one(CURRENT_SAISON_FILTER, projection=["_id", "start_date"])
     if saison_raw is None:
         return None
 

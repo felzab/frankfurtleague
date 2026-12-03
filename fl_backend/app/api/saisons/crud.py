@@ -8,8 +8,7 @@ from app.api.saisons.schemas import FIRST_SAISON_RULES, FLSaisonRules
 from app.api.saisons.services import next_saison_id
 from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielJoinedInternalListAdapter
 from app.api.spiele.services import build_spiele_pipeline
-from app.core.crud import aggregate_many_from_db, pull_one_from_db, pull_whole_from_db
-from app.core.exceptions import DocumentNotFoundError
+from app.core.crud import aggregate_many_from_db, pull_whole_from_db
 from app.core.readonly import ReadCollection
 from app.shared.saison import SAISON_NOT_ENDED_FILTER
 
@@ -58,14 +57,11 @@ async def pull_governing_saison_id(saisons_collection: ReadCollection, session: 
     `None` rather than a 404 where none runs, so the caller decides what that means.
     """
 
-    try:
-        running = await pull_one_from_db(collection=saisons_collection, db_filter=CURRENT_SAISON_FILTER, projection=["_id"], session=session)
-    except DocumentNotFoundError:
-        # Never the newest `past` season instead: after the first activation no route leaves the
-        # league without a running one, and a ban counted from a guessed season bars a person for the wrong five.
-        return None
+    running = await saisons_collection.find_one(CURRENT_SAISON_FILTER, projection=["_id"], session=session)
 
-    return str(running["_id"])
+    # Never the newest `past` season instead: after the first activation no route leaves the
+    # league without a running one, and a ban counted from a guessed season bars a person for the wrong five.
+    return None if running is None else str(running["_id"])
 
 
 class LandingWindows(NamedTuple):
