@@ -76,7 +76,6 @@ from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload
 
@@ -118,7 +117,7 @@ async def get_open_registrierungen(
 
     persons = await persons_at(
         spieler_collection=spieler_collection,
-        addresses=[sign_in_identifier(str(row["email"])) for row in confirmed],
+        addresses=[str(row["email"]) for row in confirmed],
         session=session,
     )
     by_address = {person["email"]: person for person in persons}
@@ -154,7 +153,7 @@ async def get_open_registrierungen(
 
     def as_served(row: Mapping[str, Any]) -> FLOpenRegistrierung:
         admissible = registrierung_is_confirmed(einwilligung=row.get("einwilligung"))
-        person = by_address.get(sign_in_identifier(str(row["email"]))) if admissible else None
+        person = by_address.get(str(row["email"])) if admissible else None
         nominee = admits_a_nominee(
             kader_raw=None if person is None else kader_by_person.get(person["_id"]),
             registrierung=saison_raw.get("registrierung"),
@@ -261,7 +260,7 @@ async def admit(
         rules = FLSaisonRules.model_validate(saison_raw["rules"])
         refuse(find_stufe_refusal(stufe=registrierung_raw.get("stufe"), allowed_stufen=rules.allowed_stufen))
 
-        address = sign_in_identifier(str(registrierung_raw["email"]))
+        address = str(registrierung_raw["email"])
         resolved = await persons_at(spieler_collection=spieler_collection, addresses=[address], session=session)
         address_raw = resolved[0] if resolved else None
         refuse(find_person_refusal(registrierung_raw=registrierung_raw, address_raw=address_raw, spieler_id=admit_data.spieler_id))
