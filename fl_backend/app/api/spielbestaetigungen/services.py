@@ -280,7 +280,7 @@ def _answers_the_spiel(
     if matched is not None:
         return matched
 
-    # A row no close judged, open, held or closed without the key, by the close's rule against the fixture as it stands.
+    # A row no close judged (open, held, or closed without the key) is judged by the close's rule against the fixture as it stands.
     return answers_at_its_end(spielbestaetigung_raw=spielbestaetigung_raw, spiel=ansetzung_state.spiel, reason=reason)
 
 
@@ -932,22 +932,6 @@ def cancelled_notice_of(*, appointment: FLSpielMailAppointment, sonderereignis: 
     return FLSpielNoticeData(kind="spiel_cancelled", appointment=appointment, sonderereignis=sonderereignis)
 
 
-# The states of a call-off's mail that told its recipient or still will: handed out, or owed. `held` is a hand-out the
-# deployment filed rather than sent, as a stack that mails nobody files every mail.
-CALL_OFF_TOLD_STATES: Final = ("open", "sent", "held")
-
-
-def build_call_off_told_filter(row_ids: Sequence[Any]) -> dict[str, Any]:
-    """The call-off notices about these rows that told their recipient or still will: whom a lift tells, and nobody else."""
-
-    return {
-        "kind": "spiel_cancelled",
-        "reference.collection": str(Collection.SPIELBESTAETIGUNGEN),
-        "reference.id": {"$in": list(row_ids)},
-        "state": {"$in": list(CALL_OFF_TOLD_STATES)},
-    }
-
-
 def lifts_a_call_off(*, stored: Mapping[str, Any], changed: Mapping[str, Any], now: datetime) -> bool:
     """Whether a save leaving the fixture `stored` as `changed` lifts a call-off: the event gone, and a whole slot to come."""
 
@@ -963,45 +947,50 @@ def lifts_a_call_off(*, stored: Mapping[str, Any], changed: Mapping[str, Any], n
     )
 
 
+def rows_told_of_the_call_off(rows: Iterable[Mapping[str, Any]], *, spiel: Mapping[str, Any], now: datetime) -> list[Mapping[str, Any]]:
+    """Of a fixture's `rows`, each party's latest where the call-off closed it owing a notice and the party is still `spiel`'s."""
+
+    # Judged off the rows rather than the call-off's mails, which an address change deletes once sent; the latest alone,
+    # so an earlier call-off of the fixture is never told again.
+    latest: dict[tuple[str, Any], Mapping[str, Any]] = {}
+    for row in sorted(rows, key=lambda row: row["_id"]):
+        latest[party_key(row["party"])] = row
+    fielded = {party_key(party) for party in parties_of(spiel)}
+
+    return [
+        row
+        for key, row in latest.items()
+        if key in fielded
+        and (row.get("closed") or {}).get("reason") == "cancelled"
+        and notice_owed(row=row, reason="cancelled", spiel=spiel, now=now)
+    ]
+
+
 @dataclass(frozen=True)
 class LiftNotice:
-    """One mailbox a lifted call-off tells, as the call-off's own mail went: its key, address, row and seat, and the row's party."""
+    """One mailbox a lifted call-off tells, and the party of the row it is about."""
 
-    key: str
-    to: str
-    reference: FLOutboxReference
-    team: FLOutboxTeam | None
+    mailbox: RowMailbox
     party: Mapping[str, Any]
-
-    def owed(self, data: FLSpielReinstatedData) -> OwedMail:
-        return OwedMail(key=self.key, to=self.to, data=data, reference=self.reference, team=self.team)
 
 
 def lift_notices_of(
-    *,
-    told: Iterable[Mapping[str, Any]],
-    parties: Mapping[Any, Mapping[str, Any]],
-    schiedsrichter_addresses: Mapping[Any, str],
-    spiel: Mapping[str, Any],
+    *, told: Iterable[Mapping[str, Any]], kontakte: Mapping[Any, Any], schiedsrichter_addresses: Mapping[Any, str]
 ) -> list[LiftNotice]:
-    """One notice for each call-off mail in `told` whose party is still `spiel`'s, keyed so a replayed save owes nothing twice."""
+    """A notice per mailbox of each row in `told`, at its address as it stands, keyed by the row and its seat so nothing is told twice."""
 
-    fielded = {party_key(party) for party in parties_of(spiel)}
     notices: list[LiftNotice] = []
-    for mail in told:
-        reference = FLOutboxReference.model_validate(mail["reference"])
-        party = parties[reference.id]
-        if party_key(party) not in fielded:
-            continue
-        # A club's goes to the mailbox the call-off told, about the same seat, so the hand-out drops it where that seat no
-        # longer holds it; a referee's goes to their address as it stands.
+    for row in told:
+        party = row["party"]
+        # Mailboxes rather than mails, since the dry run asking whom a lift tells holds no notice to send.
         if party["kind"] == "team":
-            key = f"spielbestaetigung/{reference.id}/reinstated/{reference.seat}"
-            team = FLOutboxTeam.model_validate(mail["team"])
-            notices.append(LiftNotice(key=key, to=mail["to"], reference=reference, team=team, party=party))
+            mailboxes = team_mailboxes(spielbestaetigung_raw=row, kontakte=kontakte.get(party["team_id"]), occasion="reinstated")
+            notices += [LiftNotice(mailbox=mailbox, party=party) for mailbox in mailboxes]
         elif (address := schiedsrichter_addresses.get(party["schiedsrichter_id"])) is not None:
-            key = f"spielbestaetigung/{reference.id}/reinstated"
-            notices.append(LiftNotice(key=key, to=address, reference=reference, team=None, party=party))
+            reference = reference_of(spielbestaetigung_id=row["_id"], seat=None)
+            notices.append(
+                LiftNotice(mailbox=RowMailbox(key=f"spielbestaetigung/{row['_id']}/reinstated", to=address, reference=reference), party=party)
+            )
 
     return notices
 
@@ -1053,22 +1042,40 @@ def reference_of(*, spielbestaetigung_id: Any, seat: FLKontaktSeat | None) -> FL
     return FLOutboxReference(collection=Collection.SPIELBESTAETIGUNGEN, id=spielbestaetigung_id, seat=seat)
 
 
-def team_mails(*, spielbestaetigung_raw: Mapping[str, Any], kontakte: Any, data: FLOutboxData, occasion: str) -> list[OwedMail]:
-    """A team row's mail, one per mailbox of its club's confirmed seats as they stand now, keyed by the row, the occasion and the seat."""
+@dataclass(frozen=True)
+class RowMailbox:
+    """One mailbox a row's mail goes to: its key, address, row and seat, and the club where a club's seat holds it."""
+
+    key: str
+    to: str
+    reference: FLOutboxReference
+    team: FLOutboxTeam | None = None
+
+    def owed(self, data: FLOutboxData) -> OwedMail:
+        return OwedMail(key=self.key, to=self.to, data=data, reference=self.reference, team=self.team)
+
+
+def team_mailboxes(*, spielbestaetigung_raw: Mapping[str, Any], kontakte: Any, occasion: str) -> list[RowMailbox]:
+    """A team row's mailboxes, one per confirmed seat of its club as they stand now, keyed by the row, the occasion and the seat."""
 
     row_id = spielbestaetigung_raw["_id"]
 
     # An address nobody proved is mailed nothing, as no invitation goes to one.
     return [
-        OwedMail(
+        RowMailbox(
             key=f"spielbestaetigung/{row_id}/{occasion}/{recipient.seat}",
             to=recipient.email,
-            data=data,
             reference=reference_of(spielbestaetigung_id=row_id, seat=recipient.seat),
             team=FLOutboxTeam(saison_id=spielbestaetigung_raw["saison_id"], team_id=spielbestaetigung_raw["party"]["team_id"]),
         )
         for recipient in confirmed_recipients(kontakte=kontakte)
     ]
+
+
+def team_mails(*, spielbestaetigung_raw: Mapping[str, Any], kontakte: Any, data: FLOutboxData, occasion: str) -> list[OwedMail]:
+    """A team row's mail to each of its `team_mailboxes`."""
+
+    return [mailbox.owed(data) for mailbox in team_mailboxes(spielbestaetigung_raw=spielbestaetigung_raw, kontakte=kontakte, occasion=occasion)]
 
 
 def build_austritt_spiele_filter(*, saison_id: str, team_id: Any, austritt_day: str) -> dict[str, Any]:
