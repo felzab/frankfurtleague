@@ -3,12 +3,11 @@ from typing import Any
 import pytest
 from bson import ObjectId
 
-from app.api.bewerbungen.services import compose_einwilligung
+from app.api.bewerbungen.services import compose_einwilligung, find_seat_contact_refusal
 from app.api.outbox.schemas import FLOutboxStatus
 from app.api.teams.services import (
     compose_kontakte_origin,
     compose_seat_block,
-    find_kontakt_taken_refusal,
     kontakt_row_of,
     links_owed,
     with_link_state,
@@ -159,7 +158,7 @@ def seat_sent(first_name: str, **fields: Any) -> dict[str, Any]:
 
 
 class TestTheSeatWriteDecidesFromItsArguments:
-    """`compose_seat_block`, `find_kontakt_taken_refusal` and `links_owed` as `put_kontakt_seat` calls them, without a container."""
+    """`compose_seat_block`, `find_seat_contact_refusal` and `links_owed` as `put_kontakt_seat` calls them, without a container."""
 
     def test_the_trainers_write_sending_null_ends_the_claim_and_the_other_seat_keeps_its_person(self):
         kontakte, seats = compose_seat_block(stored=PAIRED_BLOCK, seat="trainer", sent=seat_sent("Lea", trainer_is_also=None), today=TODAY)
@@ -196,8 +195,9 @@ class TestTheSeatWriteDecidesFromItsArguments:
     def test_a_number_another_seats_person_holds_in_another_spelling_is_refused_on_its_box(self):
         """The block's rule, which no payload can judge: the other seats are stored, not sent."""
 
-        kontakte, seats = compose_seat_block(stored=SEAT_BLOCK, seat="trainer", sent=seat_sent("Lea", phone="0176 04069002"), today=TODAY)
-        refusal = find_kontakt_taken_refusal(kontakte=kontakte, seats=seats)
+        sent = seat_sent("Lea", phone="0176 04069002")
+        kontakte, seats = compose_seat_block(stored=SEAT_BLOCK, seat="trainer", sent=sent, today=TODAY)
+        refusal = find_seat_contact_refusal(kontakte=kontakte, seats=seats, email=sent["email"], phone=sent["phone"])
 
         assert [(fault.code, fault.path) for fault in refusal] == [(Code.KONTAKT_PHONE_TAKEN, ("phone",))]
 
@@ -206,8 +206,9 @@ class TestTheSeatWriteDecidesFromItsArguments:
 
         sent = seat_sent("Lea", email="JONAS@example.com", phone="0176 04069002")
         kontakte, seats = compose_seat_block(stored=SEAT_BLOCK, seat="trainer", sent=sent, today=TODAY)
+        refusal = find_seat_contact_refusal(kontakte=kontakte, seats=seats, email=sent["email"], phone=sent["phone"])
 
-        assert [(fault.code, fault.path) for fault in find_kontakt_taken_refusal(kontakte=kontakte, seats=seats)] == [
+        assert [(fault.code, fault.path) for fault in refusal] == [
             (Code.KONTAKT_EMAIL_TAKEN, ("email",)),
             (Code.KONTAKT_PHONE_TAKEN, ("phone",)),
         ]

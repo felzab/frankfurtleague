@@ -10,7 +10,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import remove_the_seasons_aufstellungen
-from app.api.bewerbungen.services import PressedSeat, assigned_trikot_farben
+from app.api.bewerbungen.services import PressedSeat, assigned_trikot_farben, find_seat_contact_refusal
 from app.api.grants.guard import ADMIN_TIER
 from app.api.invitations.schemas import (
     FLInvitation,
@@ -73,7 +73,6 @@ from app.api.teams.services import (
     find_gruppe_move_refusal,
     find_kontakt_row_refusal,
     find_kontakt_seat_refusal,
-    find_kontakt_taken_refusal,
     find_replacement_pair_refusal,
     find_replacement_refusal,
     find_retire_refusal,
@@ -729,7 +728,7 @@ async def put_kontakt_seat(
         # refuses a write racing past this read.
         refuse(find_stale_save_refusal(stored, version=seat_data.version))
         kontakte, seats = compose_seat_block(stored=stored.get("kontakte"), seat=seat, sent=sent, today=today)
-        refuse_faults(find_kontakt_taken_refusal(kontakte=kontakte, seats=seats))
+        refuse_faults(find_seat_contact_refusal(kontakte=kontakte, seats=seats, email=seat_data.email, phone=seat_data.phone))
         return stored, kontakte
 
     if dry_run:

@@ -22,7 +22,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
 from app.shared.einwilligung import seat_is_confirmed
-from app.shared.folding import normalise_phone, person_name_key, sign_in_identifier
+from app.shared.folding import person_name_key, sign_in_identifier
 from app.shared.links import deadline_passed
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import KONTAKT_SEATS, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLTrikotFarbe
@@ -362,24 +362,6 @@ def compose_seat_block(
     seated = {**person, "einwilligung": compose_einwilligung(today=today)}
 
     return {**block, **dict.fromkeys(seats, seated), "trainer_is_also": claim}, seats
-
-
-def find_kontakt_taken_refusal(*, kontakte: Mapping[str, Any], seats: Sequence[FLKontaktSeat]) -> tuple[FieldFault, ...]:
-    """Why this person cannot hold these seats: a fault on the address and one on the number another seat's person holds.
-
-    Asked of the seats this write leaves. The seats it writes are one person, so they are never compared with each
-    other.
-    """
-
-    person = kontakte[seats[0]]
-    others = [held for seat in KONTAKT_SEATS if seat not in seats and (held := kontakte.get(seat)) is not None]
-    faults: list[FieldFault] = []
-    if sign_in_identifier(person["email"]) in {sign_in_identifier(str(held.get("email") or "")) for held in others}:
-        faults.append(FieldFault(path=("email",), code=Code.KONTAKT_EMAIL_TAKEN, status=HTTPStatus.CONFLICT))
-    if normalise_phone(person["phone"]) in {normalise_phone(str(held.get("phone") or "")) for held in others}:
-        faults.append(FieldFault(path=("phone",), code=Code.KONTAKT_PHONE_TAKEN, status=HTTPStatus.CONFLICT))
-
-    return tuple(faults)
 
 
 def compose_kontakt_confirmation(*, today: str) -> dict[str, Any]:
