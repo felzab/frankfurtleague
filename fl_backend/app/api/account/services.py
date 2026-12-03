@@ -164,7 +164,7 @@ MayGive = Callable[[], Awaitable[bool]]
 
 
 async def may_always_give(_session: AsyncClientSession) -> bool:
-    """`Grants.may_give` of a record no state of which refuses a grant: a pupil's, whose every confirmed record stands live."""
+    """`Giving.may_give` of a record no state of which refuses a grant: a pupil's, whose every confirmed record stands live."""
 
     return True
 
@@ -226,7 +226,7 @@ async def press_withdrawal(
 
 
 @dataclass(frozen=True, kw_only=True)
-class Grants:
+class Giving:
     """What a kind taking grants judges one by: whether its found record may take one, and the day the media age is reckoned on."""
 
     # Asked in the press's own transaction, so a read behind it sees what the press's read saw.
@@ -250,14 +250,14 @@ async def press_own_einwilligung(
     own_entry: Mapping[str, Any],
     projection: Mapping[str, Any],
     owns: Callable[[Mapping[str, Any]], bool],
-    grants: Grants | None,
+    giving: Giving | None,
     write: OwnWrite,
     db: AsyncMongoClient,
     now: datetime,
 ) -> None:
     """One press on a person's own consent record of `kind`, found by `own_entry` and refused unless it `owns` it.
 
-    `grants` is `None` for a kind taking withdrawals alone, and what the press withdrew is journalled once its transaction lands.
+    `giving` is `None` for a kind taking withdrawals alone, and what the press withdrew is journalled once its transaction lands.
     """
 
     chosen: dict[FLEinwilligungChoice, object] = {"scope": einwilligung_data.scope, "media": einwilligung_data.media}
@@ -273,7 +273,7 @@ async def press_own_einwilligung(
         assert row is not None
         saved = row["einwilligung"]
 
-        if grants is None:
+        if giving is None:
             await press_withdrawal(blocks=[saved], chosen=chosen, evidence_state=evidence_state)
         else:
             await press_einwilligung(
@@ -281,8 +281,8 @@ async def press_own_einwilligung(
                 birth_dates=[row.get("birth_date")],
                 chosen=chosen,
                 evidence_state=evidence_state,
-                may_give=partial(grants.may_give, session),
-                today=grants.today,
+                may_give=partial(giving.may_give, session),
+                today=giving.today,
             )
 
         update = compose_person_move(saved=saved, chosen=chosen, at=at, text_versions=by_choice(einwilligung_data.text_versions))

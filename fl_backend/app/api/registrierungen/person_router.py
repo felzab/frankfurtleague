@@ -466,7 +466,7 @@ async def patch_einwilligung(
         projection={"status": 1, "email": 1, "einwilligung": 1},
         owns=lambda row: is_own_registrierung(row, identifier),
         # Withdraw-only: a pending registration grants no panel to answer a grant against.
-        grants=None,
+        giving=None,
         write=partial(patch_one_in_db, expected_version=None, return_document=ReturnDocument.BEFORE),
         db=db,
         now=germany_now,
