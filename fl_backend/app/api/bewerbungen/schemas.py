@@ -170,8 +170,7 @@ class FLBewerbungRecord(FLBewerbung):
 
     kontakte: FLSaisonTeamKontakteRecord
     confirmations: FLBewerbungConfirmationsRecord
-    # The retention sweep's announcement, and the submission's replay key.
-    erasure_announced_at: str | None = None
+    # The submission's replay key.
     idempotency_key: str | None = None
 
     @model_validator(mode="after")

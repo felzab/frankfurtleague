@@ -41,8 +41,8 @@ def departing_seats(row: Mapping[str, Any], identifiers: Iterable[str]) -> tuple
     return tuple(seat for seat in KONTAKT_SEATS if seat in seats)
 
 
-def build_clearing_update(seats: Sequence[str], *, confirmations: bool = False, takes_the_notice_back: bool = False) -> Mapping[str, Any]:
-    """Null the named seats, their confirmation bookkeeping where the caller found a block, and a deletion notice whose day this moves.
+def build_clearing_update(seats: Sequence[str], *, confirmations: bool = False) -> Mapping[str, Any]:
+    """Null the named seats and their confirmation bookkeeping where the caller found a block.
 
     Dotted keys, so the block itself survives: a season row's block requires all four fields, and on an application the
     block is non-nullable outright.
@@ -54,7 +54,5 @@ def build_clearing_update(seats: Sequence[str], *, confirmations: bool = False, 
     # alike: a live link would otherwise outlive the erasure and confirm a seat that names nobody.
     if confirmations:
         cleared.update({f"confirmations.{seat}": None for seat in seats})
-    if takes_the_notice_back:
-        cleared["erasure_announced_at"] = None
 
     return {"$set": cleared}

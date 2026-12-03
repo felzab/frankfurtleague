@@ -712,13 +712,11 @@ def compose_confirmation_update(
     whatsapp: bool,
     media: bool,
     at: str,
-    takes_the_notice_back: bool,
 ) -> Mapping[str, Any]:
     """The one update a confirmation is, on every seat the person holds.
 
     The date and the stamp land together, which is why
-    this is one update and never two. `takes_the_notice_back` where the answer moves the day a deletion notice named
-    (`leaving_moves_the_deletion_day`).
+    this is one update and never two.
     """
 
     scope: FLKontaktKenntnisnahmeScope = "kontakt_data_whatsapp" if whatsapp else "kontakt_data"
@@ -738,8 +736,6 @@ def compose_confirmation_update(
                 text_versions=text_versions,
             )
         )
-    if takes_the_notice_back:
-        written["erasure_announced_at"] = None
 
     return {"$set": written}
 
@@ -814,25 +810,16 @@ def seats_past_the_bound(*, kontakte: Mapping[str, Any] | None, open_links: Mapp
     return past
 
 
-def objection_is_announced(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, seats: Sequence[str]) -> bool:
-    """Whether a decline of these seats is told to an Ansprechperson who still stands, in a notice naming the deletion day."""
-
-    return "ansprechperson" not in seats and ansprechperson_mailbox(kontakte=kontakte, confirmations=confirmations)[0] is not None
-
-
-def compose_decline_update(*, seats: Sequence[str], today: str, announced: bool) -> Mapping[str, Any]:
+def compose_decline_update(*, seats: Sequence[str], today: str) -> Mapping[str, Any]:
     """A decline empties the person's seat and records the day beside it, where the emptying cannot reach.
 
-    On an application or a season row alike. `announced` where the objection notice goes out: it names the deletion
-    day, so it is the deletion notice too. Never on a season row, which carries no deletion notice.
+    On an application or a season row alike.
     """
 
     written: dict[str, Any] = {}
     for seat in seats:
         written[f"kontakte.{seat}"] = None
         written[f"confirmations.{seat}.declined_at"] = today
-    if announced:
-        written["erasure_announced_at"] = today
 
     return {"$set": written}
 
@@ -842,44 +829,14 @@ def _fresh_links(*, seats: Sequence[str], today: str) -> dict[str, Any]:
     return {f"confirmations.{seat}": compose_confirmation(today=today) for seat in seats}
 
 
-def _moves_the_deletion_day(
-    *, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, seats: Sequence[str], today: str
-) -> bool:
-    """Whether fresh links on these seats move `deletion_day`, the earliest day and not always the declining seat's, which a notice named."""
-
-    fresh = {**(confirmations or {}), **{seat: compose_confirmation(today=today) for seat in seats}}
-    unanswered = {**(kontakte or {}), **dict.fromkeys(seats)}
-
-    return deletion_day(kontakte=unanswered, confirmations=fresh) != deletion_day(kontakte=kontakte, confirmations=confirmations)
-
-
-def leaving_moves_the_deletion_day(
-    *, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, seats: Sequence[str]
-) -> bool:
-    """Whether these seats going moves `deletion_day`, whose earliest may be theirs.
-
-    A confirmed seat stops counting, and an erased one holds no day.
-    """
-
-    outstanding = pending_seats(kontakte=kontakte)
-    staying = [seat for seat in outstanding if seat not in seats]
-
-    return _earliest_deadline(confirmations=confirmations, seats=staying) != _earliest_deadline(confirmations=confirmations, seats=outstanding)
-
-
-def compose_resend_update(
-    *, seats: Sequence[str], today: str, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None
-) -> Mapping[str, Any]:
+def compose_resend_update(*, seats: Sequence[str], today: str) -> Mapping[str, Any]:
     """A re-send: one fresh entry per seat this person holds, restarting those seats' deadlines and no other's.
 
     Both seats one person holds, as the confirmation writes both: one entry left standing would keep
     the replaced address's link alive through `paired_seat`.
     """
 
-    moved = _moves_the_deletion_day(kontakte=kontakte, confirmations=confirmations, seats=seats, today=today)
-
-    # A day that stands keeps its announcement, since a second notice would announce one deletion twice; a moved one is told afresh.
-    return {"$set": {**_fresh_links(seats=seats, today=today), **({"erasure_announced_at": None} if moved else {})}}
+    return {"$set": _fresh_links(seats=seats, today=today)}
 
 
 def find_repeated_contact_refusal(*, kontakte: Mapping[str, Any]) -> tuple[FieldFault, ...]:
@@ -957,17 +914,9 @@ def claimed_pair_seat(*, kontakte: Mapping[str, Any] | None, seat: str) -> FLKon
     return seat_named(also) if seat == "trainer" else ("trainer" if seat == also else None)
 
 
-def compose_kontakt_seat_update(
-    *, seats: Sequence[str], person: Mapping[str, Any], today: str, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None
-) -> Mapping[str, Any]:
+def compose_kontakt_seat_update(*, seats: Sequence[str], person: Mapping[str, Any], today: str) -> Mapping[str, Any]:
     """The person and their fresh link, in one `$set`. Two writes would seat them behind the link the seat's last holder still holds."""
 
-    # A Widerspruch on a seat this write leaves still stands, and so does the deletion its notice announced, on the day it named.
-    stands = any(_declined_on(confirmations, seat) is not None for seat in KONTAKT_SEATS if seat not in seats)
-    moved = _moves_the_deletion_day(kontakte=kontakte, confirmations=confirmations, seats=seats, today=today)
-    # The notice told the mailbox this write may replace, and a mistyped one told nobody: the person now seated is owed it.
-    told = "ansprechperson" not in seats
-    announced = {} if stands and not moved and told else {"erasure_announced_at": None}
     # Born afresh: nothing of the seat's last holder, a confirmed one's answer included, travels to the one seated.
     einwilligung = compose_einwilligung(today=today)
     # Null rather than left off, as the submission writes it: the key marks a date not yet entered,
@@ -976,7 +925,7 @@ def compose_kontakt_seat_update(
 
     # The whole person per seat, never a dotted path under it: a decline nulled the person, and a dotted
     # `$set` under a null is `PathNotViable`, which aborts the transaction.
-    return {"$set": {**{f"kontakte.{seat}": dict(seated) for seat in seats}, **_fresh_links(seats=seats, today=today), **announced}}
+    return {"$set": {**{f"kontakte.{seat}": dict(seated) for seat in seats}, **_fresh_links(seats=seats, today=today)}}
 
 
 # Each retention clock below is a pure predicate over one document and `today`, so every boundary is pinned without a
@@ -1059,19 +1008,9 @@ def _earliest_deadline(*, confirmations: Mapping[str, Any] | None, seats: Iterab
 
 
 def deletion_day(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
-    """The last day this application stands on: the earliest deadline among its outstanding seats, what a Widerspruch's notice names.
-
-    Every write moving it takes the notice's stamp back, and so does one seating an Ansprechperson, so a stamp means the
-    named day still holds and the person in that seat was told it.
-    """
+    """The last day this application stands on: the earliest deadline among its outstanding seats, what a Widerspruch's notice names."""
 
     return _earliest_deadline(confirmations=confirmations, seats=pending_seats(kontakte=kontakte))
-
-
-def deletion_was_announced(*, bewerbung_raw: Mapping[str, Any]) -> bool:
-    """Whether a Widerspruch's notice named this application's deletion day to its Ansprechperson, who is told nothing twice."""
-
-    return isinstance(bewerbung_raw.get("erasure_announced_at"), str)
 
 
 # The terms `seat_reminder_is_due` asks of one seat, as a query, so a reminded seat leaves the read. Not its last mail's
@@ -1318,16 +1257,10 @@ def owed_at_submission(
 def owed_deletion_notices(*, bewerbung_raw: Mapping[str, Any], saison_id: str) -> list[OwedMail]:
     """One notice per person who confirmed a seat of an application that never served, owed in the erasure's own write.
 
-    A seat that never confirmed hears nothing: that person may be a stranger the form named. The Ansprechperson a
-    Widerspruch's notice told is told nothing twice, and every other confirmed person still is.
+    A seat that never confirmed hears nothing: that person may be a stranger the form named.
     """
 
-    kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
-    told = (
-        ansprechperson_mailbox(kontakte=kontakte, confirmations=confirmations)[0]
-        if deletion_was_announced(bewerbung_raw=bewerbung_raw)
-        else None
-    )
+    kontakte = bewerbung_raw.get("kontakte")
 
     return [
         OwedMail(
@@ -1338,7 +1271,6 @@ def owed_deletion_notices(*, bewerbung_raw: Mapping[str, Any], saison_id: str) -
         for email, seats in people_with_address(
             kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat_is_confirmed(person_of(kontakte, seat))]
         )
-        if email != told
     ]
 
 
