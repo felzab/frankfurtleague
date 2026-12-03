@@ -472,17 +472,16 @@ async def patch_saison(
         drawn = bool(recorded_rows)
         taken_place = any(has_taken_place(spiel) for spiel in recorded_rows)
 
-        largest_kader_rows = await (
-            await saison_spieler_collection.aggregate(
-                [
-                    {"$match": {"saison_id": saison_id, **CAPPED_KADER_ROW}},
-                    {"$group": {"_id": "$team_id", "held": {"$sum": 1}}},
-                    {"$sort": {"held": -1}},
-                    {"$limit": 1},
-                ],
-                session=session,
-            )
-        ).to_list(length=1)
+        largest_kader_rows = await aggregate_many_from_db(
+            collection=saison_spieler_collection,
+            pipeline=[
+                {"$match": {"saison_id": saison_id, **CAPPED_KADER_ROW}},
+                {"$group": {"_id": "$team_id", "held": {"$sum": 1}}},
+                {"$sort": {"held": -1}},
+                {"$limit": 1},
+            ],
+            session=session,
+        )
         largest_kader = int(largest_kader_rows[0]["held"]) if largest_kader_rows else 0
 
         # Dated rows only, filtered in the query rather than after `str()`: a generated matchday carries
