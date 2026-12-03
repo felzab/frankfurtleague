@@ -3,14 +3,13 @@
 from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from itertools import combinations, product
-from typing import get_args
 
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_A_RESULT, FLSpielCommon
 from app.api.teams.schemas import FLAustritt, FLGruppenTeam, FLTabelle, FLTabelleRow, FLTeam
 from app.api.teams.services import counted_goals, offered_gruppen
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import FLGruppenNames
+from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 
 # How much enumeration the bracket's advance will pay for inside the write transaction it holds open.
 # Past it the group decides no placing yet, and seeds once no more than this many fixtures stay open.
@@ -256,7 +255,7 @@ def _spiele_by_gruppe(
 ) -> dict[FLGruppenNames, list[FLSpielCommon]]:
     """Each group's own fixtures: those whose BOTH sides are teams of it, which the draw makes every group fixture."""
 
-    by_gruppe: dict[FLGruppenNames, list[FLSpielCommon]] = {name: [] for name in get_args(FLGruppenNames.__value__)}
+    by_gruppe: dict[FLGruppenNames, list[FLSpielCommon]] = {name: [] for name in GRUPPEN_NAMES}
 
     for spiel in spiele:
         left = gruppe_of.get(spiel.team1.team_id) if spiel.team1 is not None else None
@@ -473,10 +472,9 @@ def build_decided_standings(
     by_gruppe = _spiele_by_gruppe(spiele, gruppe_of)
     still_to_play = _still_to_play(spiele)
 
-    teams_by_gruppe: dict[FLGruppenNames, list[FLTeam]] = {name: [] for name in get_args(FLGruppenNames.__value__)}
+    teams_by_gruppe: dict[FLGruppenNames, list[FLTeam]] = {name: [] for name in GRUPPEN_NAMES}
     for team in teams:
-        if team.gruppe in teams_by_gruppe:
-            teams_by_gruppe[team.gruppe].append(team)
+        teams_by_gruppe[team.gruppe].append(team)
 
     return {
         name: _decide_one_gruppe(
@@ -485,6 +483,6 @@ def build_decided_standings(
             rules=rules,
             still_to_play=still_to_play,
         )
-        for name in get_args(FLGruppenNames.__value__)
+        for name in GRUPPEN_NAMES
         if gruppen is None or name in gruppen
     }

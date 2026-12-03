@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Annotated, Final, Literal, get_args
+from typing import Annotated, Final, Literal
 
 from pydantic import (
     AfterValidator,
@@ -33,6 +33,7 @@ from app.shared.schemas.einwilligung import (
 )
 from app.shared.schemas.kontakt import CustomEmail, CustomKontaktName, CustomStoredAddress
 from app.shared.schemas.literals import (
+    GRUPPEN_NAMES,
     FLAustrittType,
     FLGruppenNames,
     FLKontaktKenntnisnahmeScope,
@@ -45,7 +46,7 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 # Read off the closed set rather than chosen beside it: a cap over the set size is one
 # `offered_gruppen` serves short while refusing nothing.
-MAX_NUMBER_OF_GROUPS: Final = len(get_args(FLGruppenNames.__value__))
+MAX_NUMBER_OF_GROUPS: Final = len(GRUPPEN_NAMES)
 
 # Which second seat one person may hold beside the Trainer's. A closed set rather than a flag per seat: the
 # two are alternatives, and nothing can mean holding both.

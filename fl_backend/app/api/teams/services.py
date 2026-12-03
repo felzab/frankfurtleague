@@ -1,7 +1,7 @@
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from http import HTTPStatus
-from typing import Any, get_args
+from typing import Any
 
 from app.api.bewerbungen.services import (
     claimed_pair_seat,
@@ -24,7 +24,7 @@ from app.shared.einwilligung import seat_is_confirmed
 from app.shared.folding import person_name_key, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import KONTAKT_SEATS, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLTrikotFarbe
+from app.shared.schemas.literals import GRUPPEN_NAMES, KONTAKT_SEATS, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLTrikotFarbe
 
 AS_NAME = "saison_data"
 SAISON_PAST_AS_NAME = "saison_past_data"
@@ -630,7 +630,7 @@ def find_team_entry_refusal(*, inactive_since: str | None) -> APIError | None:
 
 
 def offered_gruppen(number_of_gruppen: int) -> tuple[FLGruppenNames, ...]:
-    return get_args(FLGruppenNames.__value__)[:number_of_gruppen]
+    return GRUPPEN_NAMES[:number_of_gruppen]
 
 
 def find_gruppe_move_refusal(*, drawn: bool) -> APIError | None:

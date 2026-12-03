@@ -17,6 +17,9 @@ type FLSaisonPhase = Literal["gruppenphase", "achtelfinale", "viertelfinale", "h
 # them, so widening the set is arithmetic rather than a choice.
 type FLGruppenNames = Literal["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]
 
+# Every group name in order, a season running the first `rules.number_of_gruppen` of them.
+GRUPPEN_NAMES: Final[tuple[FLGruppenNames, ...]] = get_args(FLGruppenNames.__value__)
+
 # The two sides of one fixture, as its document's fields name them.
 type FLSpielSide = Literal["team1", "team2"]
 
