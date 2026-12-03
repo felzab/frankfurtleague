@@ -1,7 +1,4 @@
-"""The handles a person's records are read and written through, one bundle per path, each its own class dependency.
-
-Each field takes the per-collection dependency every route takes, so an override of one collection reaches it.
-"""
+"""The handles a person's records are read and written through, one class dependency per path over the per-collection ones every route takes."""
 
 from dataclasses import dataclass
 from typing import Annotated

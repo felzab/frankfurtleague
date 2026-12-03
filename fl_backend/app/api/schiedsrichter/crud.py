@@ -26,11 +26,7 @@ async def owe_the_confirmation(
     # The mail is owed by the write that minted the block, and stands or falls with it.
     session: AsyncClientSession,
 ) -> None:
-    """Owe the referee their confirmation link at the address the write left them, the link minted when it is handed out.
-
-    Minted only while the record still holds this address, so a correction since stops the mail rather than sending a
-    live link to the replaced mailbox.
-    """
+    """Owe the referee their confirmation link at the address the write left them, the link minted when it is handed out."""
 
     await enqueue_mails(
         outbox_collection=outbox_collection,
@@ -41,6 +37,8 @@ async def owe_the_confirmation(
                 to=email,
                 data=FLSchiedsrichterConfirmationData(kind="schiedsrichter_confirmation", deadline=deadline),
                 reference=FLOutboxReference(collection=Collection.SCHIEDSRICHTER, id=schiedsrichter_id, seat=None),
+                # Minted only while the record still holds this address, so a correction since stops the mail rather than
+                # sending a live link to the replaced mailbox.
                 link=FLOutboxLink(paths=[TOKEN_HASHES_PATH], addresses=[ADDRESS_PATH], replaced=True),
             )
         ],

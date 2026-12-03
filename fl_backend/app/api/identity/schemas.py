@@ -49,10 +49,7 @@ class FLSubjectSchiedsrichter(BaseModel):
 
 
 class FLSubject(BaseModel):
-    """Which confirmed, live records one mailbox matches: its panel-granting seats and referee records as lists, and its pupil record or null.
-
-    One person may hold seats at two clubs, and an address holds one pupil record at most.
-    """
+    """Which confirmed, live records one mailbox matches: its panel-granting seats and referee records, and its pupil record or null."""
 
     seats: list[FLSubjectSeat]
     spieler: FLSubjectSpieler | None

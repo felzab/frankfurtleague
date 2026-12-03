@@ -17,10 +17,7 @@ type FLGrantNoticeStage = Literal["started", "withdrawn", "completed"]
 
 
 class FLGrantRecord(Anchored):
-    """One grant as the collection stores it, its address folded as the sign-in folds it, for the record models alone.
-
-    The list reads its rows as `FLGrantRow`, so one stray row is named by the read-back rather than refusing the whole list.
-    """
+    """One grant as the collection stores it, its address folded as the sign-in folds it, for the record models alone."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     address: CustomStoredAddress
