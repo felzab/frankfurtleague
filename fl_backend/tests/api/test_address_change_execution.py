@@ -1332,7 +1332,6 @@ class TestTheWaitingTime:
 
 
 DECLINED_REG_OID = ObjectId("6890a1b2c3d4e5f607850053")
-ANSWERED_OID = ObjectId("6890a1b2c3d4e5f607850063")
 # The day before `TODAY`: its link died at that midnight, and the hourly sweep has not yet taken the row.
 LAPSED_DEADLINE = "2126-03-31"
 # The address on file's own mailbox, plus-tagged: a move there, and two siblings' open links already in it.

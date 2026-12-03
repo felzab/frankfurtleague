@@ -23,7 +23,6 @@ from app.api.spielbestaetigungen.services import (
     compose_ansetzung,
     compose_answer_update,
     compose_closing_update,
-    compose_spielbestaetigung,
 )
 from app.api.spiele.schemas import FLPatchSpielDataResponse
 from app.api.spiele.services import ANSETZUNG_CONFIRMED, build_spiele_pipeline
@@ -85,22 +84,6 @@ OTHER_SPIEL = ObjectId("6890a1b2c3d4e5f6077500d2")
 PAST_SPIEL = ObjectId("6890a1b2c3d4e5f6077500d3")
 TODAYS_SPIEL = ObjectId("6890a1b2c3d4e5f6077500d4")
 FRESH_SPIEL = ObjectId("6890a1b2c3d4e5f6077500d5")
-CALLED_OFF_SPIEL = ObjectId("6890a1b2c3d4e5f6077500d6")
-
-
-def mailed_row(*, spiel: Mapping[str, Any], party: Mapping[str, Any], asked_at: str | None, **fields: Any) -> dict[str, Any]:
-    """A row an earlier pass wrote, as the mint writes it."""
-
-    row = compose_spielbestaetigung(
-        row_id=ObjectId(),
-        saison_id=fields.pop("saison_id", SAISON_ID),
-        spiel=spiel,
-        party=party,
-        today=fields.pop("today", days_after(day=TODAY, days=-10)),
-        asked=asked_at is not None,
-    )
-
-    return {**row, "asked_at": asked_at, **fields}
 
 
 @asynccontextmanager

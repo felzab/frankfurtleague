@@ -889,12 +889,6 @@ class TestTheSaisonsWalked:
         assert erased == [True, True]
 
 
-def numbered(position: int) -> ObjectId:
-    """One id per seeded row, clear of the fixed ids above."""
-
-    return ObjectId(f"6890a1b2c3d4e5f6078{position:05d}")
-
-
 def open_spielbestaetigung(team_id: ObjectId) -> dict[str, Any]:
     """One team's open row about a fixture, asked today."""
 
@@ -915,25 +909,6 @@ def open_spielbestaetigung(team_id: ObjectId) -> dict[str, Any]:
         deadline="2026-04-11",
         asked_at=TODAY,
     )
-
-
-def lapsed_row(position: int, seats: tuple[str, ...]) -> dict[str, Any]:
-    """A season row of three people, these seats past their day and the others still running."""
-
-    links = documents.row_confirmations(hashes=first_hashes(f"row-{position}"), today=MAILED_ON_THE_MARK)
-
-    return {
-        **junction_row(),
-        "_id": numbered(position),
-        "team_id": numbered(position),
-        "kontakte": {
-            "trainer": person(f"Trainer{position}"),
-            "ansprechperson": person(f"Ansprechperson{position}"),
-            "stellvertretung": person(f"Stellvertretung{position}"),
-            "trainer_is_also": None,
-        },
-        "confirmations": {seat: {**entry, "deadline": YESTERDAY} if seat in seats else entry for seat, entry in links.items()},
-    }
 
 
 class TestTheSaisonRowSeatClock:
