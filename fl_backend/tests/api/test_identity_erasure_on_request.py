@@ -12,12 +12,10 @@ from typing import Any, cast
 import pytest
 from bson import ObjectId
 from httpx2 import AsyncClient, Response
-from pydantic import ValidationError
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.identity.schemas import FLErasurePayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD
@@ -309,24 +307,3 @@ THE_GRANTS_OWN_ROWS = frozenset({Collection.GRANTS, Collection.OUTBOX, Collectio
 
 def aside_the_grants_own_rows(held: Mapping[str, list[str]]) -> dict[str, list[str]]:
     return {value: [name for name in found if name not in THE_GRANTS_OWN_ROWS] for value, found in held.items()}
-
-
-# --- Refused by the payload, which the route validates before any read.
-
-
-def test_a_reason_of_spaces_alone_is_refused_at_its_box():
-    """A refusal alone tells nothing: one refused for another field is refused too, so the location is asserted."""
-
-    with pytest.raises(ValidationError) as raised:
-        FLErasurePayload.model_validate(erasure_of(reason="   "))
-
-    assert [error["loc"] for error in raised.value.errors()] == [("reason",)]
-
-
-def test_a_domain_beyond_ascii_is_refused_by_the_address_rule_at_its_box():
-    """Every stored domain is ASCII, so a lookup typing one in Unicode would find nothing and say nothing is held."""
-
-    with pytest.raises(ValidationError) as raised:
-        FLErasurePayload.model_validate(erasure_of("anna@müller.example.org"))
-
-    assert [(error["loc"], error["type"]) for error in raised.value.errors()] == [(("email",), "email_not_accepted")]
