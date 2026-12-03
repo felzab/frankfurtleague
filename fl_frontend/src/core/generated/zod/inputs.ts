@@ -329,7 +329,7 @@ export const AufstellungenPutAufstellungBody = zod
  * Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
  *
  * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A
- * `dry_run` is refused as the ban would be, and answers 204 and writes nothing where it would land.
+ * `dry_run` is refused as the ban would be, and writes nothing.
  * @summary Ban an email address
  */
 export const banListPostBanListEntryBodyBanReasonMin = 1;
@@ -362,7 +362,7 @@ export const BanListDeleteBanListEntryParams = zod.object({
 /**
  * Store one school's application to play one season, and mail each contact person their confirmation link, one per person.
  *
- * A second press with an `Idempotency-Key` already stored answers the application that key holds and stores nothing.
+ * A second press with an `Idempotency-Key` already stored answers as the first did and stores nothing.
  * @summary Submit a Bewerbung
  */
 export const bewerbungenPostBewerbungBodyKaderExpectedSizeMin = 1;
@@ -876,7 +876,7 @@ export const BewerbungenResendKontaktConfirmationParams = zod.object({
  * Add an address as `administration`, holding once its wait has passed; only the owner adds one, and no request grants `owner`.
  *
  * Every holder in effect and the address named are told, with the date it holds from. A `dry_run` is refused as the
- * addition would be, and answers 204 and writes nothing where it would land.
+ * addition would be, and writes nothing.
  * @summary Add an administrator
  */
 export const grantsPostGrantBodyEmailMin = 1;
@@ -1122,8 +1122,8 @@ export const OutboxPostSignInBody = zod
 /**
  * Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.
  *
- * A press repeating a stored `Idempotency-Key` answers the registration the first one stored, whatever its body says,
- * and owes no second mail.
+ * A press repeating a stored `Idempotency-Key` answers as the first one did, whatever its body says, and owes no second
+ * mail.
  * @summary Register through a team's link
  */
 export const registrierungenPostRegistrierungBodyEmailMin = 1;
@@ -1342,7 +1342,7 @@ export const RegistrierungenPatchEinwilligungBody = zod
   .describe("A pupil's or a registration's own two choices on their record.");
 
 /**
- * Create the next season, always `future`, from its two days, answering the id it minted.
+ * Create the next season, always `future`, from its two days.
  *
  * Its id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league
  * holds at most one planned season.

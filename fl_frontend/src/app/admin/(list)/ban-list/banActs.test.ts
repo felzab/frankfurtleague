@@ -5,7 +5,7 @@ import { ADMIN_EMAIL } from "@/test-support/authDoubles";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
-import type { FLCreatedResponse, FLPostBanListEntryPayload, FLRefusedField } from "@/core/generated/client/types";
+import type { FLPostBanListEntryPayload, FLRefusedField } from "@/core/generated/client/types";
 
 const ADDRESS = "max@example.org";
 const BAN = { email: ADDRESS, ban_reason: "Ein Grund", holder: ADMIN_EMAIL };
@@ -22,7 +22,7 @@ const backend = serveBackend(({ method, path, search }) => {
   if (method !== "POST" || path !== "/ban_list") return undefined;
   if (search.get("dry_run") === "true") return new Response(null, { status: 204 });
   atThePost.push(sessionsOfMax().length);
-  return { created_id: "65a000000000000000000001" } satisfies FLCreatedResponse;
+  return new Response(null, { status: 204 });
 });
 // The administrator, signed in by passkey just now, which the touch a ban sits behind takes.
 const { store } = signedInRequest();

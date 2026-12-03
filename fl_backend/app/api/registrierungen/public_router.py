@@ -71,7 +71,6 @@ from app.shared.schemas.bounds import (
 )
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice
-from app.shared.schemas.responses import FLCreatedResponse
 from app.shared.tokens import hash_token
 
 router = APIRouter(prefix="/registrierungen", dependencies=BASE_TIER)
@@ -181,7 +180,7 @@ async def post_invitation_view(
 
 @router.post(
     "",
-    status_code=201,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Register through a team's link",
 )
 async def post_registrierung(
@@ -199,24 +198,24 @@ async def post_registrierung(
     # Version 4 alone: a guessable key lets a stranger store a registration under it first, and the
     # pupil's own press is then answered as that one.
     idempotency_key: Annotated[UUID4, Header()],
-) -> FLCreatedResponse:
+) -> None:
     """Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.
 
-    A press repeating a stored `Idempotency-Key` answers the registration the first one stored, whatever its body says,
-    and owes no second mail.
+    A press repeating a stored `Idempotency-Key` answers as the first one did, whatever its body says, and owes no second
+    mail.
     """
 
     key = str(idempotency_key)
 
-    async def store_or_replay(session: AsyncClientSession) -> FLCreatedResponse:
+    async def store_or_replay(session: AsyncClientSession) -> None:
         # Before every judgement: a replay answers what the first request did, even where the invite
         # has been revoked or the window has closed since.
         # The id alone: the registration its first press stored, whose mail that press owed. A form whose details
         # changed sends a new key. The key goes with its registration: a press after the row was admitted or lapsed is
-        # a new registration, and one after a decline answers the declined row until the sweep erases it.
+        # a new registration, and one after a decline replays the declined row's press until the sweep erases it.
         stored = await registrierungen_collection.find_one(build_key_filter(key=key), ["_id"], session=session)
         if stored is not None:
-            return FLCreatedResponse(created_id=stored["_id"])
+            return
 
         invitation_raw = await _open_invitation(invitations_collection=invitations_collection, token=registrierung_data.token, session=session)
         saison_id = str(invitation_raw["saison_id"])
@@ -310,11 +309,9 @@ async def post_registrierung(
             now=germany_now,
         )
 
-        return FLCreatedResponse(created_id=registrierung_id)
-
     # The key lookup is the transaction's first read: a first press committed before this snapshot is
     # found, and one committed after it makes the anchor or the insert a write conflict `transact` retries.
-    return await transact(db, store_or_replay)
+    await transact(db, store_or_replay)
 
 
 # The confirmation link's two endpoints: the token is the whole credential, so both are base-tier as

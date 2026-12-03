@@ -8,7 +8,6 @@ from pymongo import AsyncMongoClient, ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import PyMongoError
-from pymongo.results import InsertOneResult
 
 from app.api.aufstellungen.crud import remove_the_seasons_aufstellungen
 from app.api.grants.guard import ADMIN_TIER
@@ -42,7 +41,6 @@ from app.api.saisons.schemas import (
     FLGruppenNamesAdapter,
     FLPatchSaisonPayload,
     FLPostSaisonPayload,
-    FLPostSaisonResponse,
     FLSaisonActRefusals,
     FLSaisonAdmin,
     FLSaisonAdminIncomingTeam,
@@ -380,21 +378,21 @@ async def get_saison_overview(
 
 @router.post(
     "",
-    status_code=201,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Create a Saison",
 )
 async def post_saison(
     saison_data: FLPostSaisonPayload,
     saisons_collection: SaisonsCollection,
     db: DBClient,
-) -> FLPostSaisonResponse:
-    """Create the next season, always `future`, from its two days, answering the id it minted.
+) -> None:
+    """Create the next season, always `future`, from its two days.
 
     Its id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league
     holds at most one planned season.
     """
 
-    async def enter_the_season(session: AsyncClientSession) -> InsertOneResult:
+    async def enter_the_season(session: AsyncClientSession) -> None:
         state = await pull_create_state(saisons_collection=saisons_collection, session=session)
         refuse(find_saison_create_refusal(future_stands=state.future_stands))
         refuse(find_shape_refusal(stored=None, proposed=state.rules))
@@ -409,7 +407,7 @@ async def post_saison(
                 spieltag_spans=[],
             ),
         )
-        created = await post_one_to_db(
+        await post_one_to_db(
             collection=saisons_collection,
             document={
                 **saison_data.model_dump(mode="json"),
@@ -423,13 +421,7 @@ async def post_saison(
         )
         await record_act(collection=saisons_collection, action="saison.created", saison_id=state.saison_id, session=session)
 
-        return created
-
-    post_operation = await transact(db, enter_the_season)
-
-    return FLPostSaisonResponse(
-        created_id=str(post_operation.inserted_id),
-    )
+    await transact(db, enter_the_season)
 
 
 @router.patch(

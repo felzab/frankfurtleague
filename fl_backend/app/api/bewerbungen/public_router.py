@@ -110,7 +110,6 @@ from app.shared.links import confirmation_deadline_from, deadline_passed, find_a
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice
-from app.shared.schemas.responses import FLCreatedResponse
 from app.shared.tokens import hash_token
 
 # Base-tier at the prefix the admin and person routers share: a member of the public applies here, and nothing served
@@ -173,7 +172,7 @@ async def _open_links_by_mailbox(
 
 @router.post(
     "",
-    status_code=201,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Submit a Bewerbung",
 )
 async def post_bewerbung(
@@ -190,10 +189,10 @@ async def post_bewerbung(
     idempotency_key: Annotated[UUID4, Header()],
     today: GermanDay,
     germany_now: GermanyNow,
-) -> FLCreatedResponse:
+) -> None:
     """Store one school's application to play one season, and mail each contact person their confirmation link, one per person.
 
-    A second press with an `Idempotency-Key` already stored answers the application that key holds and stores nothing.
+    A second press with an `Idempotency-Key` already stored answers as the first did and stores nothing.
     """
 
     key = str(idempotency_key)
@@ -202,7 +201,7 @@ async def post_bewerbung(
     kontakte = bewerbung_data.kontakte
     addresses = sorted({str(person.email) for person in (kontakte.trainer, kontakte.ansprechperson, kontakte.stellvertretung)})
 
-    async def store_or_replay(session: AsyncClientSession) -> FLCreatedResponse:
+    async def store_or_replay(session: AsyncClientSession) -> None:
         """The replay or the judged insert, in one transaction: either write is the request's only one."""
 
         # Before every judgement: a replay answers what the first request did, whatever has closed since and whatever its
@@ -210,7 +209,7 @@ async def post_bewerbung(
         # The id alone, and nothing about a person: the application its first press stored, whose mails that press owed.
         stored = await bewerbungen_collection.find_one(build_key_filter(key=key), ["_id"], session=session)
         if stored is not None:
-            return FLCreatedResponse(created_id=stored["_id"])
+            return
 
         # The season first, so a submission arriving after the deadline is refused before anything about
         # the applicant is looked up.
@@ -293,11 +292,9 @@ async def post_bewerbung(
             now=germany_now,
         )
 
-        return FLCreatedResponse(created_id=created.inserted_id)
-
     # The key lookup is the transaction's first read: a first press committed before this snapshot is
     # found, and one committed after it makes the anchors or the insert a write conflict `transact` retries.
-    return await transact(db, store_or_replay)
+    await transact(db, store_or_replay)
 
 
 async def _saison_view(

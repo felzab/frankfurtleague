@@ -129,12 +129,13 @@ async def on_a_league(url: str, body: Body, *, bewerbung: Any = OPEN_WINDOW, sai
 KEY = UUID("1b4e28ba-2fa1-4d2b-883f-0016d3cca427")
 
 
-async def submit(database: AsyncDatabase, *, key: UUID | None = None, bewerbungen: Any = None, **overrides: Any) -> Any:
-    """A fresh key per call unless the case names one, so every other case here is a first press."""
+async def submit(database: AsyncDatabase, *, key: UUID | None = None, bewerbungen: Any = None, **overrides: Any) -> UUID:
+    """The press's key, a fresh one unless the case names one, so every other case here is a first press."""
 
-    return await post_bewerbung(
+    pressed = key or uuid4()
+    await post_bewerbung(
         bewerbung_data=FLPostBewerbungPayload.model_validate(payload(**overrides)),
-        idempotency_key=key or uuid4(),
+        idempotency_key=pressed,
         bewerbungen_collection=bewerbungen if bewerbungen is not None else database[Collection.BEWERBUNGEN],
         saisons_collection=database[Collection.SAISONS],
         teams_collection=database[Collection.TEAMS],
@@ -145,6 +146,13 @@ async def submit(database: AsyncDatabase, *, key: UUID | None = None, bewerbunge
         today=TODAY,
         germany_now=MAIL_NOW,
     )
+    return pressed
+
+
+async def stored_by(database: AsyncDatabase, press: UUID) -> Mapping[str, Any]:
+    """The application `press` stored, found by its key."""
+
+    return await the_row(database, Collection.BEWERBUNGEN, {"idempotency_key": str(press)})
 
 
 async def view(database: AsyncDatabase, token: str) -> Any:
@@ -172,13 +180,11 @@ class TestWhatASubmissionStores:
         """One mail a person in the create's own transaction, and no link before its hand-out: the inbox is the one place a raw token exists."""
 
         async def body(database: AsyncDatabase) -> Any:
-            response = await submit(database)
-            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
+            stored = await stored_by(database, await submit(database))
 
-            assert stored is not None
-            return response.created_id, stored, await owed(database)
+            return stored, await owed(database)
 
-        created_id, stored, mails = await on_a_league(mongo_replica_set_url, body)
+        stored, mails = await on_a_league(mongo_replica_set_url, body)
 
         assert stored["status"] == "submitted"
         assert stored["submitted_at"] == TODAY
@@ -200,7 +206,7 @@ class TestWhatASubmissionStores:
             assert "birth_date" in stored["kontakte"][seat] and stored["kontakte"][seat]["birth_date"] is None
 
         deadline = deadline_from_today()
-        stem = f"{Collection.BEWERBUNGEN}/{created_id}"
+        stem = f"{Collection.BEWERBUNGEN}/{stored['_id']}"
         assert mails == [
             {
                 "key": f"{stem}/confirmation/stellvertretung",
@@ -257,11 +263,7 @@ class TestWhatASubmissionStores:
         }
 
         async def body(database: AsyncDatabase) -> Mapping[str, Any]:
-            response = await submit(database, **answers)
-            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
-
-            assert stored is not None
-            return stored
+            return await stored_by(database, await submit(database, **answers))
 
         stored = await on_a_league(mongo_replica_set_url, body)
 
@@ -273,13 +275,11 @@ class TestWhatTheCreateOwes:
         """The link the drain sends is the one the confirmation page answers: the hand-out writes its hash where the lookup reads."""
 
         async def body(database: AsyncDatabase) -> Any:
-            response = await submit(database)
+            press = await submit(database)
             mails = await drained(database, database.client)
             views = {mail.to: await view(database, mail.token or "") for mail in mails}
-            document = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
 
-            assert document is not None
-            return mails, views, document
+            return mails, views, await stored_by(database, press)
 
         mails, views, document = await on_a_league(mongo_replica_set_url, body)
 
@@ -295,15 +295,13 @@ class TestTheSubmissionKey:
     """Over the shipped unique index."""
 
     async def test_a_second_press_stores_no_second_application_and_answers_as_the_first(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
-            first = await submit(database, key=KEY)
-            second = await submit(database, key=KEY)
+        async def body(database: AsyncDatabase) -> int:
+            await submit(database, key=KEY)
+            await submit(database, key=KEY)
 
-            return first, second, await database[Collection.BEWERBUNGEN].count_documents({})
+            return await database[Collection.BEWERBUNGEN].count_documents({})
 
-        first, second, stored = await on_a_league(mongo_replica_set_url, body)
-
-        assert (stored, second.created_id) == (1, first.created_id)
+        assert await on_a_league(mongo_replica_set_url, body) == 1
 
     async def test_a_replay_owes_no_mail_the_first_press_owed(self, mongo_replica_set_url: str):
         """Each mail is keyed by the application and its person, so a press the route lost answers and owes nothing twice."""
@@ -323,16 +321,15 @@ class TestTheSubmissionKey:
     async def test_a_replay_answers_after_the_window_has_closed(self, mongo_replica_set_url: str):
         """Looked up before every judgement: the first press arrived in time, and its answer does not expire with the window."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            first = await submit(database, key=KEY)
+        async def body(database: AsyncDatabase) -> int:
+            await submit(database, key=KEY)
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"bewerbung.open": False}})
-            second = await submit(database, key=KEY)
+            # Refused, it raises rather than answering.
+            await submit(database, key=KEY)
 
-            return first.created_id, second.created_id
+            return await database[Collection.BEWERBUNGEN].count_documents({})
 
-        first, second = await on_a_league(mongo_replica_set_url, body)
-
-        assert first == second
+        assert await on_a_league(mongo_replica_set_url, body) == 1
 
     async def test_applications_stored_without_a_key_neither_collide_nor_move(self, mongo_replica_set_url: str):
         """The partial filter: two keyless presses' rows would otherwise both index as null and collide."""
@@ -358,21 +355,14 @@ class TestTheSubmissionKey:
             async with asyncio.TaskGroup() as group:
                 second = group.create_task(submit(database, key=KEY, bewerbungen=held))
                 await held.until_held(second)
-                first = await submit(database, key=KEY)
+                await submit(database, key=KEY)
                 committed.set()
-            answered = second.result()
 
-            return (
-                first.created_id,
-                answered.created_id,
-                held.lookups,
-                held.insert_failures,
-                await database[Collection.BEWERBUNGEN].count_documents({}),
-            )
+            return held.lookups, held.insert_failures, await database[Collection.BEWERBUNGEN].count_documents({})
 
-        first, second, lookups, failures, stored = await on_a_league(mongo_replica_set_url, body)
+        lookups, failures, stored = await on_a_league(mongo_replica_set_url, body)
 
-        assert (second, stored) == (first, 1)
+        assert stored == 1
         # `with_transaction` retries the anchors' `WriteConflict`, ahead of any insert: the second run's lookup finds the row.
         assert (lookups, failures) == (2, [])
 
@@ -494,10 +484,10 @@ def naming(**addresses: str) -> dict[str, Any]:
     return {**KONTAKTE, **{seat: {**KONTAKTE[seat], "email": address} for seat, address in addresses.items()}}
 
 
-async def sent_days(database: AsyncDatabase, press: Any) -> dict[str, Any]:
+async def sent_days(database: AsyncDatabase, press: UUID) -> dict[str, Any]:
     """Each seat's `sent_at` on the application this press stored."""
 
-    stored = await the_row(database, Collection.BEWERBUNGEN, {"_id": press.created_id})
+    stored = await stored_by(database, press)
 
     return {seat: entry["sent_at"] for seat, entry in stored["confirmations"].items()}
 

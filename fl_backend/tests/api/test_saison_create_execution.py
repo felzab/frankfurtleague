@@ -25,8 +25,8 @@ def _payload() -> FLPostSaisonPayload:
     return FLPostSaisonPayload.model_validate({"start_date": stored["start_date"], "end_date": stored["end_date"]})
 
 
-async def _create(database: AsyncDatabase) -> Any:
-    return await post_saison(saison_data=_payload(), saisons_collection=database[Collection.SAISONS], db=database.client)
+async def _create(database: AsyncDatabase) -> None:
+    await post_saison(saison_data=_payload(), saisons_collection=database[Collection.SAISONS], db=database.client)
 
 
 async def _listed(database: AsyncDatabase) -> Any:
@@ -63,13 +63,13 @@ class TestTheCreateMakesTheNextSeason:
 
         async def body(database: AsyncDatabase) -> Any:
             listed = await _listed(database)
-            created = await _create(database)
+            await _create(database)
 
-            return listed.next_saison_id, listed.refusals.create, created.created_id, await _seasons(database)
+            return listed.next_saison_id, listed.refusals.create, await _seasons(database)
 
-        listed_id, refusal, created_id, seasons = await _on(mongo_replica_set_url, stored, body)
+        listed_id, refusal, seasons = await _on(mongo_replica_set_url, stored, body)
 
-        assert (listed_id, refusal, created_id) == (minted, None, minted)
+        assert (listed_id, refusal) == (minted, None)
         assert seasons == sorted([*stored, (minted, "future")])
 
     @pytest.mark.parametrize(
@@ -87,9 +87,10 @@ class TestTheCreateMakesTheNextSeason:
         async def body(database: AsyncDatabase) -> Any:
             # The older season's rules apart from the newest's, so a create reading the wrong one is caught.
             await database[Collection.SAISONS].update_one({"_id": "2027"}, {"$set": {"rules.win_points": 4}})
-            created = await _create(database)
+            await _create(database)
 
-            return await database[Collection.SAISONS].find_one({"_id": created.created_id})
+            # The one planned season a league holds, which the create stores.
+            return await database[Collection.SAISONS].find_one({"status": "future"})
 
         new = await _on(mongo_replica_set_url, stored, body)
 

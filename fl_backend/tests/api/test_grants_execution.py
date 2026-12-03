@@ -30,7 +30,6 @@ from app.core.crud import ANCHOR_FIELD
 from app.core.exceptions import APIError, DocumentNotFoundError
 from app.core.security import PASSKEY_FACTOR, SessionActor
 from app.shared.schemas.bounds import GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
-from app.shared.schemas.responses import FLCreatedResponse
 from tests import acts
 from tests.app_client import app_client, app_under_test
 from tests.bans import ban_through_the_route
@@ -124,10 +123,10 @@ async def add(
     grants: Any = None,
     outbox: Any = None,
     now: datetime = NOW,
-) -> ObjectId:
+) -> None:
     with acts.acting_as(acting_as):
         async with client.start_session(snapshot=True) as session:
-            added = await post_grant(
+            await post_grant(
                 payload=FLPostGrantPayload(email=email),
                 grants_collection=grants if grants is not None else database[Collection.GRANTS],
                 ban_list_collection=database[Collection.BAN_LIST],
@@ -139,9 +138,6 @@ async def add(
                 germany_now=now,
                 session=session,
             )
-    # Only a dry run answers the bare 204, and this call asks none.
-    assert isinstance(added, FLCreatedResponse)
-    return added.created_id
 
 
 async def remove(
@@ -281,9 +277,9 @@ class TestAnAddition:
         """Folded, or the actor check's equality misses the person. The starter is told too: a hijacked session's owner learns of it so."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[Any, Any]:
-            created = await add(database, client)
+            await add(database, client)
 
-            return await database[Collection.GRANTS].find_one({"_id": created}, {"_id": 0, ANCHOR_FIELD: 0}), await owed(database)
+            return await database[Collection.GRANTS].find_one({"address": NORA}, {"_id": 0, ANCHOR_FIELD: 0}), await owed(database)
 
         row, notices = await on_a_league(mongo_replica_set_url, body)
 
@@ -379,10 +375,10 @@ class TestAWaitCountsHours:
         """Added to a Berlin value the hours would be the wall clock's, and this wait would run 25 of them."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[Any, Any]:
-            created = await add(database, client, now=BEFORE_THE_CLOCK_FALLS_BACK)
+            await add(database, client, now=BEFORE_THE_CLOCK_FALLS_BACK)
             await hand_over(database, client, now=BEFORE_THE_CLOCK_FALLS_BACK)
 
-            return (await the_row(database, Collection.GRANTS, created))["effective_from"], (
+            return (await the_row(database, Collection.GRANTS, {"address": NORA}))["effective_from"], (
                 await the_row(database, Collection.GRANTS, ANNA_ID)
             )["owner_from"]
 
@@ -618,8 +614,8 @@ class TestThePass:
         assert (outcome, held[OWNER]) == (COMMITTED, "owner")
 
 
-async def ban(database: AsyncDatabase, client: AsyncMongoClient, email: str = NORA_TYPED, *, grants: Any = None) -> Any:
-    return await ban_through_the_route(database, client, email=email, ban_reason=BAN_REASON, by=ANNA, today=TODAY, grants=grants)
+async def ban(database: AsyncDatabase, client: AsyncMongoClient, email: str = NORA_TYPED, *, grants: Any = None) -> None:
+    await ban_through_the_route(database, client, email=email, ban_reason=BAN_REASON, by=ANNA, today=TODAY, grants=grants)
 
 
 class TestTheAnchorClosesEachRace:
@@ -794,4 +790,4 @@ class TestTheMountedRouteReadsTheGrants:
 
             return response.status_code, await acts_on(database, row["_id"])
 
-        assert await on_a_league(mongo_replica_set_url, body) == (201, [("grant.added", OWNER, NORA)])
+        assert await on_a_league(mongo_replica_set_url, body) == (204, [("grant.added", OWNER, NORA)])

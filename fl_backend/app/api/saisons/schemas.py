@@ -372,10 +372,6 @@ class FLOwnSaisonsResponse(BaseReadModel):
     saisons: list[FLSaisonFrameEntry]
 
 
-class FLPostSaisonResponse(BaseReadModel):
-    created_id: str
-
-
 class FLSpielplanShape(BaseReadModel):
     """The three rules a season's fixture list is a function of, as one combination the season's other rules admit."""
 

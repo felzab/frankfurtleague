@@ -2,7 +2,6 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from bson import ObjectId
 from pymongo import ASCENDING, ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
@@ -135,8 +134,8 @@ async def grant_in_session(
     outbox_collection: AsyncCollection,
     now: datetime,
     session: AsyncClientSession,
-) -> ObjectId:
-    """Write an addition, which holds once its wait ends, and owe its notice, answering its id.
+) -> None:
+    """Write an addition, which holds once its wait ends, and owe its notice.
 
     Its row stands from the first moment, so the address counts as held for everyone reading the list as stored.
     """
@@ -168,8 +167,6 @@ async def grant_in_session(
         now=now,
         session=session,
     )
-
-    return created.inserted_id
 
 
 async def move_the_grant_in_session(

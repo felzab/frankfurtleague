@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.address_change.crud import end_the_change_in_session
@@ -36,12 +36,11 @@ from app.core.dependencies import (
     SnapshotSession,
 )
 from app.core.exceptions import DocumentNotFoundError, as_judged_on_stored_state
-from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
+from app.core.routing import SAFE_WHEN, DryRun, by_id
 from app.core.security import ActorEmail, SessionActor, verify_admin_actor
 from app.core.transactions import transact
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.responses import FLCreatedResponse
 
 router = APIRouter(
     prefix="/grants",
@@ -63,11 +62,9 @@ async def get_grants(grants_collection: GrantsReadCollection) -> FLGrantsListRes
 
 @router.post(
     "",
-    status_code=201,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Add an administrator",
-    response_model=FLCreatedResponse,
     openapi_extra=SAFE_WHEN,
-    responses=DRY_RUN_PASSED,
 )
 async def post_grant(
     payload: FLPostGrantPayload,
@@ -81,11 +78,11 @@ async def post_grant(
     signed_in: Annotated[SessionActor, Depends(verify_admin_actor)],
     germany_now: GermanyNow,
     dry_run: DryRun = False,
-) -> FLCreatedResponse | Response:
+) -> None:
     """Add an address as `administration`, holding once its wait has passed; only the owner adds one, and no request grants `owner`.
 
     Every holder in effect and the address named are told, with the date it holds from. A `dry_run` is refused as the
-    addition would be, and answers 204 and writes nothing where it would land.
+    addition would be, and writes nothing.
     """
 
     # The spelling every admin-tier request is judged by.
@@ -99,9 +96,9 @@ async def post_grant(
 
     if dry_run:
         await judge(await read_grants(grants_collection=grants_collection, session=session), session)
-        return dry_run_passed()
+        return
 
-    async def judge_and_grant(session: AsyncClientSession) -> FLCreatedResponse:
+    async def judge_and_grant(session: AsyncClientSession) -> None:
         grants = await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
         await judge(grants, session)
 
@@ -117,7 +114,7 @@ async def post_grant(
                 session=session,
             )
 
-        grant_id = await grant_in_session(
+        await grant_in_session(
             address=address,
             grants_collection=grants_collection,
             outbox_collection=outbox_collection,
@@ -125,9 +122,7 @@ async def post_grant(
             session=session,
         )
 
-        return FLCreatedResponse(created_id=grant_id)
-
-    return await transact(db, judge_and_grant)
+    await transact(db, judge_and_grant)
 
 
 @router.delete(by_id("grant_id"), summary="Remove an administrator, or withdraw a waiting addition")

@@ -1,7 +1,6 @@
 from fastapi import APIRouter, status
 from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.results import InsertOneResult
 
 from app.api.grants.guard import ADMIN_TIER
 from app.api.spiele.schemas import unplayed_filter
@@ -30,7 +29,7 @@ from app.core.recording import record_act
 from app.core.routing import by_id
 from app.core.transactions import transact
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.responses import FLCreatedResponse, FLVersionResponse
+from app.shared.schemas.responses import FLVersionResponse
 
 # Admin-guarded, not base. `default_mietpreis` is money, which only an administrator reads, and the only field
 # withheld: `address` moves with it because no public page reads the parts, not to hide them -- `maps_query` publishes
@@ -64,18 +63,18 @@ async def get_spielort(spielort_id: CustomObjectId, spielorte_collection: Spielo
     return FLSpielorteSingleResponse(spielort=FLSpielort.model_validate(spielort_raw))
 
 
-@router.post("", status_code=201, summary="Create a Spielort")
+@router.post("", status_code=status.HTTP_204_NO_CONTENT, summary="Create a Spielort")
 async def post_spielort(
     spielort_data: FLPostSpielortPayload,
     spielorte_collection: SpielorteCollection,
     db: DBClient,
-) -> FLCreatedResponse:
+) -> None:
     """Create a venue, its `maps_query` derived from the name and the address.
 
     A name another venue holds, a retired one included, is refused.
     """
 
-    async def enter_the_venue(session: AsyncClientSession) -> InsertOneResult:
+    async def enter_the_venue(session: AsyncClientSession) -> None:
         taken = await is_held_elsewhere(collection=spielorte_collection, key="name", value=spielort_data.name, own_id=None, session=session)
         refuse_faults(find_venue_name_refusal(taken=taken))
         created = await insert_live(
@@ -90,13 +89,7 @@ async def post_spielort(
             collection=spielorte_collection, action="spielort.created", record_id=created.inserted_id, label=spielort_data.name, session=session
         )
 
-        return created
-
-    post_operation = await transact(db, enter_the_venue)
-
-    return FLCreatedResponse(
-        created_id=post_operation.inserted_id,
-    )
+    await transact(db, enter_the_venue)
 
 
 @router.patch(

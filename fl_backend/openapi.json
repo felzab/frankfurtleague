@@ -4310,21 +4310,6 @@
         ],
         "type": "string"
       },
-      "FLCreatedResponse": {
-        "description": "The id a create minted, which the caller reads the new record by.",
-        "properties": {
-          "created_id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Created Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "created_id"
-        ],
-        "title": "FLCreatedResponse",
-        "type": "object"
-      },
       "FLDeclineBewerbungPayload": {
         "additionalProperties": false,
         "description": "Why the application was declined.",
@@ -8221,19 +8206,6 @@
         "title": "FLPostSaisonPayload",
         "type": "object"
       },
-      "FLPostSaisonResponse": {
-        "properties": {
-          "created_id": {
-            "title": "Created Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "created_id"
-        ],
-        "title": "FLPostSaisonResponse",
-        "type": "object"
-      },
       "FLPostSchiedsrichterPayload": {
         "additionalProperties": false,
         "properties": {
@@ -8275,19 +8247,13 @@
         "type": "object"
       },
       "FLPostSchiedsrichterResponse": {
-        "description": "The created referee and the link the create owed them, which every create owes.",
+        "description": "The link the create owed the referee, which every create owes.",
         "properties": {
           "confirmation": {
             "$ref": "#/components/schemas/FLSchiedsrichterMint"
-          },
-          "created_id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Created Id",
-            "type": "string"
           }
         },
         "required": [
-          "created_id",
           "confirmation"
         ],
         "title": "FLPostSchiedsrichterResponse",
@@ -17441,7 +17407,7 @@
         ]
       },
       "post": {
-        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A\n`dry_run` is refused as the ban would be, and answers 204 and writes nothing where it would land.",
+        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A\n`dry_run` is refused as the ban would be, and writes nothing.",
         "operationId": "ban_list_post_ban_list_entry",
         "parameters": [
           {
@@ -17468,18 +17434,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLCreatedResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
           "204": {
-            "description": "The `dry_run` found nothing the write would refuse"
+            "description": "Successful Response"
           },
           "default": {
             "$ref": "#/components/responses/Failure",
@@ -17576,7 +17532,7 @@
         ]
       },
       "post": {
-        "description": "Store one school's application to play one season, and mail each contact person their confirmation link, one per person.\n\nA second press with an `Idempotency-Key` already stored answers the application that key holds and stores nothing.",
+        "description": "Store one school's application to play one season, and mail each contact person their confirmation link, one per person.\n\nA second press with an `Idempotency-Key` already stored answers as the first did and stores nothing.",
         "operationId": "bewerbungen_post_bewerbung",
         "parameters": [
           {
@@ -17601,14 +17557,7 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLCreatedResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "default": {
@@ -18162,7 +18111,7 @@
         ]
       },
       "post": {
-        "description": "Add an address as `administration`, holding once its wait has passed; only the owner adds one, and no request grants `owner`.\n\nEvery holder in effect and the address named are told, with the date it holds from. A `dry_run` is refused as the\naddition would be, and answers 204 and writes nothing where it would land.",
+        "description": "Add an address as `administration`, holding once its wait has passed; only the owner adds one, and no request grants `owner`.\n\nEvery holder in effect and the address named are told, with the date it holds from. A `dry_run` is refused as the\naddition would be, and writes nothing.",
         "operationId": "grants_post_grant",
         "parameters": [
           {
@@ -18189,18 +18138,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLCreatedResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
           "204": {
-            "description": "The `dry_run` found nothing the write would refuse"
+            "description": "Successful Response"
           },
           "default": {
             "$ref": "#/components/responses/Failure",
@@ -18870,7 +18809,7 @@
     },
     "/api/registrierungen": {
       "post": {
-        "description": "Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.\n\nA press repeating a stored `Idempotency-Key` answers the registration the first one stored, whatever its body says,\nand owes no second mail.",
+        "description": "Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.\n\nA press repeating a stored `Idempotency-Key` answers as the first one did, whatever its body says, and owes no second\nmail.",
         "operationId": "registrierungen_post_registrierung",
         "parameters": [
           {
@@ -18895,14 +18834,7 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLCreatedResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "default": {
@@ -19322,7 +19254,7 @@
         ]
       },
       "post": {
-        "description": "Create the next season, always `future`, from its two days, answering the id it minted.\n\nIts id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league\nholds at most one planned season.",
+        "description": "Create the next season, always `future`, from its two days.\n\nIts id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league\nholds at most one planned season.",
         "operationId": "saisons_post_saison",
         "requestBody": {
           "content": {
@@ -19335,14 +19267,7 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLPostSaisonResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "default": {
@@ -21789,14 +21714,7 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLCreatedResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "default": {
