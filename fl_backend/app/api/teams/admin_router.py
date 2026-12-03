@@ -99,7 +99,6 @@ from app.core.crud import (
     patch_many_in_db,
     patch_one_in_db,
     post_one_to_db,
-    pull_many_from_db,
     pull_one_from_db,
     pull_whole_from_db,
     refuse,
@@ -353,27 +352,21 @@ async def get_team_saison_admin(
         ),
         pull_whole_from_db(collection=saisons_collection, db_filter={"_id": {"$in": held_saison_ids}}, projection=["status"]),
         spiele_collection.find_one(build_team_spiele_filter(saison_id=saison_id, team_id=team_id), {"_id": 1}),
-        # A list read where the answer is one row: a team legitimately holds no live invitation, and
-        # `pull_one_from_db` would make that absence a 404.
-        pull_many_from_db(
-            collection=invitations_collection,
-            db_filter=build_live_team_filter(saison_id=saison_id, team_id=team_id),
-            limit=1,
-            projection=WITHOUT_TOKEN_HASH,
-        ),
+        # `find_one` rather than `pull_one_from_db`: a team legitimately holds no live invitation, which is no 404.
+        invitations_collection.find_one(build_live_team_filter(saison_id=saison_id, team_id=team_id), WITHOUT_TOKEN_HASH),
     )
 
     link = None
     if row_raw is not None:
         registrierung = saison_raw.get("registrierung")
         link = FLTeamLinkState(
-            invitation=FLInvitation.model_validate(live[0]) if live else None,
+            invitation=None if live is None else FLInvitation.model_validate(live),
             running=saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=registrierung),
             paused=registrierung is not None and not registrierung["open"],
             skipped=plan_invitation_mail(
                 austritt=row_raw.get("austritt"),
                 kontakte=row_raw.get("kontakte"),
-                invitation_raw=live[0] if live else None,
+                invitation_raw=live,
             ).skipped,
         )
 
