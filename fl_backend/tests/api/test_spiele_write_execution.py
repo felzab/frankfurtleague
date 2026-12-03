@@ -361,8 +361,6 @@ class TestTheBookingRefusalIsReachedThroughTheRoute:
 
 # An hour after the group fixtures' kick-off, at 18:00 in Berlin on their day.
 AFTER_THE_GROUP_KICK_OFF = datetime(2026, 3, 15, 19, tzinfo=clock.GERMANY)
-# The day before, while they are still to come.
-BEFORE_THE_GROUP_DAY = datetime(2026, 3, 14, 12, tzinfo=clock.GERMANY)
 
 
 class TestARefereeAndLineUpEntriesNamingNobody:
