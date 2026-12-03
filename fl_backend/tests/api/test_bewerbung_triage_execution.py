@@ -1127,21 +1127,6 @@ class TestAResend:
         assert code == Code.BEWERBUNG_SEAT_ALREADY_ANSWERED
         assert after == landed, "the re-send overwrote the objection that landed inside it"
 
-    async def test_a_resend_moving_the_day_a_notice_named_owes_the_deletion_its_notice_again(self, mongo_replica_set_url: str):
-        """The read the re-send judged reaches its update: a stamp left on a moved day leaves the Ansprechperson told of a day that went."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await seed_an_open_ansprechperson_seat(database)
-            await database[Collection.BEWERBUNGEN].update_one(
-                {"_id": RESEND_BEWERBUNG},
-                {"$set": {"erasure_announced_at": "2126-03-30", "confirmations.ansprechperson.deadline": "2126-04-05"}},
-            )
-            await resend(database, "ansprechperson")
-
-            return await stored_bewerbung(database, RESEND_BEWERBUNG)
-
-        assert (await on_a_league(mongo_replica_set_url, body))["erasure_announced_at"] is None
-
     @pytest.mark.parametrize("pressed", ["ansprechperson", "trainer"])
     async def test_a_person_holding_two_seats_is_answered_for_both(self, mongo_replica_set_url: str, pressed: FLKontaktSeat):
         """The mail words its role text from `seats`, so one seat named would cover half the link."""

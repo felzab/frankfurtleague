@@ -278,7 +278,6 @@ async def confirm_every_seat(database: AsyncDatabase, bewerbung_id: ObjectId) ->
             whatsapp=False,
             media=False,
             at=f"{MAILED_ON_THE_MARK}T08:00:00+00:00",
-            takes_the_notice_back=False,
         ),
         expected_version=None,
         session=None,
@@ -432,18 +431,6 @@ class TestTheFourteenDayClock:
         ]
         # Nothing of the people outlives the application in the notice.
         assert LAST_NAME not in str(notices)
-
-    async def test_an_objections_notice_stands_as_the_deletion_notice(self, mongo_replica_set_url: str):
-        """It named the deletion day to the Ansprechperson, who confirmed and is owed no second notice."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await confirm_the_seats(database, DELETE_OID, "trainer", "ansprechperson")
-            await database[Collection.BEWERBUNGEN].update_one({"_id": DELETE_OID}, {"$set": {"erasure_announced_at": "2026-03-30"}})
-            await sweep(database, client, now=MAIL_NOW)
-
-            return await stored(database, DELETE_OID), await owed(database, "deletion_notice")
-
-        assert await on_a_league(mongo_replica_set_url, body) == (None, [])
 
     async def test_an_emptied_ansprechperson_seat_is_erased_with_nobody_told(self, mongo_replica_set_url: str):
         """No mailbox is left to tell, which is not a refused address: the application cannot complete and goes."""

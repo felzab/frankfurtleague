@@ -47,10 +47,8 @@ from app.api.bewerbungen.services import (
     find_unknown_token_refusal,
     find_window_refusal,
     form_window_state,
-    leaving_moves_the_deletion_day,
     link_is_over,
     minimum_age_for,
-    objection_is_announced,
     open_links_on,
     outbox_key,
     owed_at_submission,
@@ -494,8 +492,6 @@ async def post_confirmation(
                     whatsapp=answer_data.whatsapp,
                     media=answer_data.media,
                     at=at,
-                    # A season row carries no deletion notice.
-                    takes_the_notice_back=False,
                 ),
                 session=session,
             )
@@ -504,8 +500,7 @@ async def post_confirmation(
         before = await patch_one_in_db(
             collection=saison_teams_collection,
             db_filter={"_id": row["_id"]},
-            # Never announced: a season row carries no deletion notice.
-            update=compose_decline_update(seats=seats, today=today, announced=False),
+            update=compose_decline_update(seats=seats, today=today),
             session=session,
             expected_version=None,
             return_document=ReturnDocument.BEFORE,
@@ -587,7 +582,6 @@ async def post_confirmation(
                     whatsapp=answer_data.whatsapp,
                     media=answer_data.media,
                     at=at,
-                    takes_the_notice_back=leaving_moves_the_deletion_day(kontakte=kontakte, confirmations=confirmations, seats=seats),
                 ),
                 session=session,
             )
@@ -596,9 +590,7 @@ async def post_confirmation(
         updated_raw = await patch_one_in_db(
             collection=bewerbungen_collection,
             db_filter={"_id": bewerbung_raw["_id"]},
-            update=compose_decline_update(
-                seats=seats, today=today, announced=objection_is_announced(kontakte=kontakte, confirmations=confirmations, seats=seats)
-            ),
+            update=compose_decline_update(seats=seats, today=today),
             session=session,
             expected_version=None,
             return_document=ReturnDocument.AFTER,
@@ -621,7 +613,6 @@ async def post_confirmation(
             kontakte=updated_raw.get("kontakte"), confirmations=updated_raw.get("confirmations")
         )
         if declined_email is not None:
-            # In the decline's own transaction, which stamped the notice as the deletion's: one cannot stand without the other.
             await enqueue_mails(
                 outbox_collection=outbox_collection,
                 session=session,

@@ -106,8 +106,6 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 "team_id": 1,
                 "name": 1,
                 "confirmations": 1,
-                # What the clearing judges a deletion notice's day by (`leaving_moves_the_deletion_day`).
-                "erasure_announced_at": 1,
                 **{f"kontakte.{seat}.einwilligung.confirmed_at": 1 for seat in KONTAKT_SEATS},
                 **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ERASURE_SEAT_FIELDS},
             }

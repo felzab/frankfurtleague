@@ -758,7 +758,6 @@ class MadeUpLeague:
             whatsapp=False,
             media=False,
             at=self.stamp(answered_on),
-            takes_the_notice_back=False,
         )
         return applied({"kontakte": {"trainer": person}}, answer)["kontakte"]["trainer"]
 
@@ -1272,7 +1271,7 @@ class MadeUpLeague:
                     "stellvertretung": self.open_seat("Kim", "Kunze"),
                 },
             ),
-            # A confirmed seat, a reminded one and a Widerspruch, whose notice to the Ansprechperson named the deletion day.
+            # A confirmed seat, a reminded one and a Widerspruch.
             self.application(
                 new_school=("Holunder", 2),
                 submitted_on=-6,
@@ -1282,7 +1281,6 @@ class MadeUpLeague:
                     "ansprechperson": self.open_seat("Hauke", "Hoff", reminded_on=-3),
                     "stellvertretung": self.objected_seat(-2),
                 },
-                erasure_announced_at=self.day(-2),
             ),
             # A seat emptied by an erasure, the others' links still running.
             self.application(

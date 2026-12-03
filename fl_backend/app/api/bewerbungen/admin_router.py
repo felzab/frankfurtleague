@@ -464,7 +464,6 @@ async def resend_kontakt_confirmation(
             session=session,
         )
         seats = seats_judged_on(bewerbung_raw)
-        kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
 
         # So a season closed before this press mails nobody a link its season's end deletes with the application.
         # Unanchored, as the confirmation's read is: the rollover reads nothing this press writes, so one committing
@@ -477,7 +476,7 @@ async def resend_kontakt_confirmation(
         await patch_one_in_db(
             collection=bewerbungen_collection,
             db_filter=db_filter,
-            update=compose_resend_update(seats=seats, today=today, kontakte=kontakte, confirmations=confirmations),
+            update=compose_resend_update(seats=seats, today=today),
             session=session,
             expected_version=None,
             return_document=ReturnDocument.AFTER,
@@ -573,7 +572,6 @@ async def post_kontakt_seat(
 
     async def seat_and_mint(session: AsyncClientSession) -> FLBewerbungKontaktSeatResponse:
         bewerbung_raw, seats = await judge(session)
-        kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
 
         # Restarted even where it had passed: left where it was, the person would be handed a link that opens nothing.
         confirmation_deadline = confirmation_deadline_from(today=today)
@@ -586,8 +584,6 @@ async def post_kontakt_seat(
                 # The person as the seat stores them, so a sixth field added here reaches storage.
                 person=seat_data.model_dump(mode="json", exclude={"version"}),
                 today=today,
-                kontakte=kontakte,
-                confirmations=confirmations,
             ),
             session=session,
             expected_version=seat_data.version,

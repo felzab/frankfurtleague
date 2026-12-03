@@ -7,7 +7,6 @@ from pydantic import ValidationError
 from app.api.bewerbungen.schemas import FLDeclineBewerbungPayload
 from app.api.bewerbungen.services import (
     compose_kontakt_seat_update,
-    compose_resend_update,
     find_seat_contact_refusal,
     parse_new_team,
 )
@@ -69,65 +68,13 @@ class TestADeclinesReason:
 class TestWhatASeatWriteMoves:
     """Per seat: a write restarting the application's other seats keeps their details past their own 14 days."""
 
-    SEAT = {"token_hashes": [], "sent_at": "2026-03-01", "deadline": "2026-03-15", "reminded_at": None, "declined_at": None}
-
-    def written(self, seats: tuple[str, ...] = ("trainer",), /, **confirmations: Any) -> Mapping[str, Any]:
+    def test_only_the_written_seat_restarts(self):
         person = {"first_name": "Berta", "last_name": "Beispiel", "email": "berta@example.net", "phone": "069 90009123"}
 
-        return compose_kontakt_seat_update(seats=seats, person=person, today="2026-04-01", kontakte={}, confirmations=confirmations)["$set"]
-
-    def re_sent(self, **confirmations: Any) -> Mapping[str, Any]:
-        return compose_resend_update(seats=("trainer",), today="2026-04-01", kontakte={}, confirmations=confirmations)["$set"]
-
-    def test_only_the_written_seat_restarts(self):
-        written = self.written(trainer=self.SEAT, ansprechperson=self.SEAT, stellvertretung=self.SEAT)
+        written = compose_kontakt_seat_update(seats=("trainer",), person=person, today="2026-04-01")["$set"]
 
         assert written["confirmations.trainer"]["deadline"] == "2026-04-15"
         assert not any("ansprechperson" in path or "stellvertretung" in path for path in written)
-
-    def test_filling_the_last_declined_seat_takes_the_announcement_back(self):
-        """The notice named a deletion this write calls off, so the next deletion is announced afresh.
-
-        Another seat holds the same day, as all three do from the submission, so the objection's end decides and no moved day does.
-        """
-
-        assert self.written(trainer={**self.SEAT, "declined_at": "2026-03-20"}, stellvertretung=self.SEAT)["erasure_announced_at"] is None
-
-    def test_an_objection_on_another_seat_keeps_the_announcement(self):
-        """That seat still takes the application on the day the notice named, and a second notice would announce one deletion twice."""
-
-        assert "erasure_announced_at" not in self.written(trainer=self.SEAT, stellvertretung={**self.SEAT, "declined_at": "2026-03-20"})
-
-    @pytest.mark.parametrize("seats", [("ansprechperson",), ("trainer", "ansprechperson")], ids=["alone", "as the Trainer's mirror"])
-    def test_seating_an_ansprechperson_takes_the_announcement_back_though_the_day_stands(self, seats: tuple[str, ...]):
-        """The notice told the mailbox this write replaces, so the person seated hears of the deletion from the sweep or from nobody."""
-
-        confirmations = {"trainer": self.SEAT, "ansprechperson": self.SEAT, "stellvertretung": {**self.SEAT, "declined_at": "2026-03-20"}}
-
-        assert self.written(seats, **confirmations)["erasure_announced_at"] is None
-
-    def test_a_fresh_link_moving_the_day_the_notice_named_takes_the_announcement_back(self):
-        """The notice named the earliest day, not always the declining seat's: the application now goes on a later one nobody was told."""
-
-        earliest = {"trainer": {**self.SEAT, "deadline": "2026-03-10"}, "stellvertretung": {**self.SEAT, "declined_at": "2026-03-05"}}
-
-        assert self.written(**earliest)["erasure_announced_at"] is None
-        assert self.re_sent(**earliest)["erasure_announced_at"] is None
-
-    def test_a_confirmed_seats_old_deadline_counts_for_neither_day(self):
-        """Counted, the day reads moved and the stamp goes, so a person is told of one deletion twice."""
-
-        kontakte = {
-            "trainer": kontaktperson_document("Quillhilde", confirmed_at="2026-03-02"),
-            "ansprechperson": kontaktperson_document("Ansgar"),
-            "stellvertretung": kontaktperson_document("Stellan"),
-            "trainer_is_also": None,
-        }
-        confirmations = {"trainer": {**self.SEAT, "deadline": "2026-03-10"}, "ansprechperson": self.SEAT, "stellvertretung": self.SEAT}
-
-        update = compose_resend_update(seats=("ansprechperson",), today="2026-04-01", kontakte=kontakte, confirmations=confirmations)
-
-        assert "erasure_announced_at" not in update["$set"]
 
 
 class TestCorrectingOneContactAddress:

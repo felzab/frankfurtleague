@@ -519,8 +519,9 @@ bound's conditions follow the table.
   seat's link runs (`fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`).
 - **Only a person who confirmed hears of an application's deletion**
   (`fl_backend/app/api/bewerbungen/services.py :: owed_deletion_notices`). A seat never confirmed
-  may be a stranger's, and an Ansprechperson a Widerspruch's notice told hears nothing twice. A
-  decline's own mail names the deletion, and an application that served ends with no mail.
+  may be a stranger's. A decline's own mail names the deletion day to the Ansprechperson, who, where
+  they confirmed, is told again when the deletion happens. An application that served ends with no
+  mail.
 - **No delivery state has a clock of its own**: each goes with what holds it, the Postausgang row
   its message was sent from or the link entry it went out for. No open or click tracking is
   subscribed ([`ops/runbooks.md`](ops/runbooks.md#10-the-mail-providers-dashboard)).

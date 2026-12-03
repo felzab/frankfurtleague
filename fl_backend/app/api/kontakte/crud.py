@@ -5,7 +5,6 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.bewerbungen.services import deletion_was_announced, leaving_moves_the_deletion_day
 from app.api.kontakte.services import (
     build_clearing_update,
     departing_seats,
@@ -32,17 +31,10 @@ async def clear_seats(
         if not seats:
             continue
 
-        update = build_clearing_update(
-            seats,
-            confirmations=isinstance(row.get("confirmations"), Mapping),
-            # The seat a notice named may be the one going: the application then falls on a later day nobody was told.
-            takes_the_notice_back=deletion_was_announced(bewerbung_raw=row)
-            and leaving_moves_the_deletion_day(kontakte=row.get("kontakte"), confirmations=row.get("confirmations"), seats=seats),
-        )
         await patch_one_in_db(
             collection=collection,
             db_filter={"_id": row["_id"]},
-            update=update,
+            update=build_clearing_update(seats, confirmations=isinstance(row.get("confirmations"), Mapping)),
             session=session,
             expected_version=None,
             return_document=ReturnDocument.BEFORE,
