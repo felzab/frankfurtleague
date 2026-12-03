@@ -276,12 +276,6 @@ async def delete_kader_row(
     await transact(db, take_the_row_out)
 
 
-spieler_router = APIRouter(
-    prefix="/spieler",
-    dependencies=PERSON_TIER,
-)
-
-
 def _own_pupil_row(rows: Sequence[Mapping[str, Any]]) -> Mapping[str, Any]:
     """The address's one pupil row an own read answered, refused `role_not_held` where it holds no confirmed one."""
 
@@ -292,7 +286,7 @@ def _own_pupil_row(rows: Sequence[Mapping[str, Any]]) -> Mapping[str, Any]:
     return row
 
 
-@spieler_router.patch(
+@router.patch(
     "/self/einwilligung",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Change a signed-in pupil's own publication and media consent",
@@ -328,7 +322,7 @@ async def patch_einwilligung(
     )
 
 
-@spieler_router.get("/self/saisons", summary="The seasons a signed-in pupil holds a squad row in")
+@router.get("/self/saisons", summary="The seasons a signed-in pupil holds a squad row in")
 async def get_self_saisons(identifier: PersonIdentifier, spieler_collection: SpielerReadCollection) -> FLOwnSaisonsResponse:
     """
     Every season the signed-in pupil holds a squad row in, the newest first, each with its span.
@@ -341,7 +335,7 @@ async def get_self_saisons(identifier: PersonIdentifier, spieler_collection: Spi
     return FLOwnSaisonsResponse.model_validate({"saisons": row["saisons"]})
 
 
-@spieler_router.get(
+@router.get(
     "/self/saisons/{saison_id}",
     summary="A signed-in pupil's own season: their squad row and their team's fixtures",
 )

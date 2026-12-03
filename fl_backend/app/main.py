@@ -27,7 +27,6 @@ from app.api.identity.system_router import router as identity_system_router
 from app.api.outbox.services import FLDeliveryDeadlineDays, FLOutboxRetentionDays
 from app.api.outbox.system_router import router as outbox_system_router
 from app.api.registrierungen.person_router import router as registrierungen_person_router
-from app.api.registrierungen.person_router import spieler_router as registrierungen_person_spieler_router
 from app.api.registrierungen.public_router import router as registrierungen_public_router
 from app.api.registrierungen.system_router import router as registrierungen_system_router
 from app.api.saisons.admin_router import router as saisons_admin_router
@@ -44,7 +43,6 @@ from app.api.spielbestaetigungen.system_router import router as spielbestaetigun
 from app.api.spiele.admin_router import router as spiele_admin_router
 from app.api.spieler.admin_router import router as spieler_admin_router
 from app.api.spieler.person_router import router as spieler_person_router
-from app.api.spieler.person_router import spieler_router as spieler_person_spieler_router
 from app.api.spielorte.admin_router import router as spielorte_admin_router
 from app.api.spieltage.admin_router import router as spieltage_admin_router
 from app.api.system.router import router as system_router
@@ -84,12 +82,7 @@ ROUTERS: Mapping[str, tuple[APIRouter, ...]] = {
     "identity": (identity_system_router, identity_admin_router, identity_person_router),
     "account": (account_person_router,),
     "outbox": (outbox_system_router,),
-    "registrierungen": (
-        registrierungen_public_router,
-        registrierungen_person_router,
-        registrierungen_person_spieler_router,
-        registrierungen_system_router,
-    ),
+    "registrierungen": (registrierungen_public_router, registrierungen_person_router, registrierungen_system_router),
     # The public and system routers first: the administration's `/{saison_id}` would take their `/frame`, `/landing` and
     # `/sweep` as season ids.
     "saisons": (saisons_public_router, saisons_system_router, saisons_admin_router),
@@ -98,7 +91,7 @@ ROUTERS: Mapping[str, tuple[APIRouter, ...]] = {
     "spielberichte": (spielberichte_person_router,),
     "spielbestaetigungen": (spielbestaetigungen_admin_router, spielbestaetigungen_person_router, spielbestaetigungen_system_router),
     "spiele": (spiele_admin_router,),
-    "spieler": (spieler_admin_router, spieler_person_router, spieler_person_spieler_router),
+    "spieler": (spieler_admin_router, spieler_person_router),
     "spielorte": (spielorte_admin_router,),
     "spieltage": (spieltage_admin_router,),
     "system": (system_router,),
