@@ -198,11 +198,9 @@ async def roles_of(
 
 
 def roles_from(identifier: str, *, seat_rows: Rows, schiedsrichter_rows: Rows, pupil_rows: Rows) -> FLSubject:
-    """`roles_of`'s answer over rows a caller already read through the subject's own selections.
+    """`roles_of`'s answer over rows a caller already read through the subject's own selections."""
 
-    Each seat row carries `austritt`, `name`, `shorthand`, its seats and its season, and each person row its stamp and retirement.
-    """
-
+    # Each seat row carries `austritt`, `name`, `shorthand`, its seats and its season, and each person row its stamp and retirement.
     return _judged(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
 
 
@@ -220,6 +218,7 @@ def _seat_entry(collection: Collection, row: Mapping[str, Any], seat: str) -> st
     entry = f"{collection}/{row['_id']}/{seat}"
     person = person_of(row.get("kontakte"), seat)
 
+    # A confirmed seat adds its `confirmed_at`, telling a replay whether the snapshot's row still seats this person.
     return f"{entry}/{person['einwilligung']['confirmed_at']}" if seat_is_confirmed(person) else entry
 
 
@@ -253,10 +252,7 @@ class Subject:
         return [f"{collection}/{row['_id']}" for collection, rows in kinds for row in rows]
 
     def seats(self) -> list[str]:
-        """Each seat the address sits in as `collection/id/seat`, so a restore's replay reads this person's address.
-
-        A confirmed seat adds its `confirmed_at`, telling a replay whether the snapshot's row still seats this person.
-        """
+        """Each seat the address sits in as `collection/id/seat`, so a restore's replay reads this person's address."""
 
         kinds: tuple[tuple[Collection, Rows], ...] = ((Collection.SAISON_TEAMS, self.saison_teams), (Collection.BEWERBUNGEN, self.bewerbungen))
 
@@ -361,11 +357,9 @@ async def erase_the_pupil_in_session(
     now: datetime,
     session: AsyncClientSession,
 ) -> FLErasure:
-    """Erase what this folded address holds as a pupil, in the caller's transaction, answering the counts the sweep totals.
+    """Erase what this folded address holds as a pupil, in the caller's transaction, answering the counts the sweep totals."""
 
-    A seat, a referee row, a grant, a mail or a log line at the same address is another purpose's, so nothing here reaches one.
-    """
-
+    # A seat, a referee row, a grant, a mail or a log line at the same address is another purpose's, so nothing here reaches one.
     erased_registrierungen = await erase_registrierungen_in_session(
         registrierungen_collection=collections.registrierungen_collection, registrierungen=registrierungen, session=session
     )
