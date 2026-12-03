@@ -280,7 +280,7 @@ def _answers_the_spiel(
     if matched is not None:
         return matched
 
-    # A row no close judged, open, held or closed without the key, by the close's rule against the fixture as it stands.
+    # A row no close judged (open, held, or closed without the key) is judged by the close's rule against the fixture as it stands.
     return answers_at_its_end(spielbestaetigung_raw=spielbestaetigung_raw, spiel=ansetzung_state.spiel, reason=reason)
 
 
