@@ -19,8 +19,8 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.services import SEAT_MIN_AGE_YEARS
 from app.api.identity.crud import roles_of
-from app.api.teams.admin_router import replace_saison_team, resend_kontakt_confirmation
-from app.api.teams.schemas import FLReplaceSaisonTeamPayload
+from app.api.teams.admin_router import put_kontakt_seat, replace_saison_team, resend_kontakt_confirmation
+from app.api.teams.schemas import FLKontaktSeatPayload, FLKontaktSeatResponse, FLReplaceSaisonTeamPayload
 from app.api.teams.services import (
     compose_kontakt_confirmation,
 )
@@ -64,6 +64,8 @@ AN_ADULTS_BIRTHDATE = "1984-05-09"
 PHONE = {"Ida": "+491713920001", "Jonas": "+491713920002", "Klara": "+491713920003", "Lea": "+491713920004"}
 
 SEATS = ("trainer", "ansprechperson", "stellvertretung")
+
+AUSTRITT = {"type": "rueckzug", "reason": "Keine Mannschaft mehr", "date": "2026-03-01"}
 
 
 def person(first_name: str) -> dict[str, Any]:
@@ -217,6 +219,30 @@ async def save(database: AsyncDatabase, kontakte: Any) -> Mailed:
     )
 
     return await mailed(database, answer, answer.confirmations)
+
+
+async def write_seat(database: AsyncDatabase, seat: FLKontaktSeat, sent: Mapping[str, Any]) -> Mailed:
+    """`PUT .../kontakte/{seat}` on the row's `version` as stored, and the link it owed."""
+
+    row = await row_now(database)
+    async with database.client.start_session(snapshot=True) as session:
+        answer = await put_kontakt_seat(
+            team_id=TEAM_OID,
+            saison_id=SAISON_ID,
+            seat=seat,
+            seat_data=FLKontaktSeatPayload.model_validate({**sent, "version": row["version"]}),
+            saison_teams_collection=database[Collection.SAISON_TEAMS],
+            saisons_collection=database[Collection.SAISONS],
+            outbox_collection=database[Collection.OUTBOX],
+            db=database.client,
+            today=TODAY,
+            germany_now=MAIL_NOW,
+            session=session,
+        )
+    # Only a dry run answers the bare 204, and this call asks none.
+    assert isinstance(answer, FLKontaktSeatResponse)
+
+    return await mailed(database, answer, None)
 
 
 async def resend(database: AsyncDatabase, seat: FLKontaktSeat, *, today: str = TODAY) -> Mailed:
@@ -621,37 +647,26 @@ class TestARowNoLongerInTheSeason:
         ("saison_status", "row_fields", "kontakt_row"),
         [
             pytest.param("past", {}, "saison_past", id="a season that has ended"),
-            pytest.param(
-                "active",
-                {"austritt": {"type": "rueckzug", "reason": "Keine Mannschaft mehr", "date": "2026-03-01"}},
-                "exited",
-                id="a team that left",
-            ),
+            pytest.param("active", {"austritt": AUSTRITT}, "exited", id="a team that left"),
         ],
     )
-    async def test_a_person_the_save_newly_seats_is_minted_a_link_taking_their_objection(
+    async def test_a_link_minted_before_the_row_closed_takes_their_objection_alone(
         self, mongo_replica_set_url: str, saison_status: str, row_fields: dict[str, Any], kontakt_row: str
     ):
-        """The link is how a person entered there learns of it (Art. 14 (3)(a) GDPR), so the save mints one all the same."""
-
         async def body(database: AsyncDatabase, _: AsyncMongoClient) -> Any:
             response = await save(database, THREE)
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": saison_status}})
+            if row_fields:
+                await database[Collection.SAISON_TEAMS].update_one({"_id": ROW_OID}, {"$set": row_fields})
             token = response.confirmations[0].token
             view = await read_view(database, token)
             consent = await refused_code(answer(database, token))
             await answer(database, token, answer="declined")
 
-            return response, view, consent, await row_now(database), await read_view(database, token)
+            return view, consent, await row_now(database), await read_view(database, token)
 
-        response, view, consent, row, reopened = await on_a_league(
-            mongo_replica_set_url, body, saison_status=saison_status, row_fields=row_fields
-        )
+        view, consent, row, reopened = await on_a_league(mongo_replica_set_url, body)
 
-        assert [(mint.seats, mint.row) for mint in response.confirmations] == [
-            (["trainer"], kontakt_row),
-            (["ansprechperson"], kontakt_row),
-            (["stellvertretung"], kontakt_row),
-        ]
         assert (view.state, view.row, consent) == ("saison_past", kontakt_row, Code.KONTAKT_SAISON_PAST)
         assert row["kontakte"]["trainer"] is None
         assert row["confirmations"]["trainer"]["declined_at"] == TODAY
@@ -662,18 +677,23 @@ class TestARowNoLongerInTheSeason:
         ("saison_status", "row_fields"),
         [
             pytest.param("past", {}, id="a season that has ended"),
-            pytest.param(
-                "active",
-                {"austritt": {"type": "rueckzug", "reason": "Keine Mannschaft mehr", "date": "2026-03-01"}},
-                id="a team that left",
-            ),
+            pytest.param("active", {"austritt": AUSTRITT}, id="a team that left"),
         ],
     )
-    async def test_a_resend_is_refused_and_writes_nothing(self, mongo_replica_set_url: str, saison_status: str, row_fields: dict[str, Any]):
+    @pytest.mark.parametrize(
+        "write",
+        [
+            pytest.param(lambda database: resend(database, "trainer"), id="the resend"),
+            pytest.param(lambda database: write_seat(database, "trainer", person("Lea")), id="the seat write"),
+        ],
+    )
+    async def test_a_write_owing_a_link_is_refused_and_writes_nothing(
+        self, mongo_replica_set_url: str, saison_status: str, row_fields: dict[str, Any], write: Callable[[AsyncDatabase], Awaitable[Mailed]]
+    ):
         async def body(database: AsyncDatabase, _: AsyncMongoClient) -> Any:
             before = await row_now(database)
 
-            return await refused_code(resend(database, "trainer")), before, await row_now(database)
+            return await refused_code(write(database)), before, await row_now(database)
 
         code, before, after = await on_a_league(
             mongo_replica_set_url, body, kontakte=STORED_UNCONFIRMED, saison_status=saison_status, row_fields=row_fields

@@ -211,8 +211,6 @@ async def write_the_contact_block(
 
     kontakte = compose_kontakte_origin(kontakte=proposed, stored=stored.get("kontakte"))
 
-    # A closed row's newcomer too: their link is how they learn of the entry, and it takes their
-    # Widerspruch alone.
     owed = links_owed(kontakte=kontakte, stored=stored.get("kontakte"))
 
     entry = compose_kontakt_confirmation(today=today)
@@ -729,6 +727,9 @@ async def put_kontakt_seat(
             projection=[*KONTAKT_WRITE_FIELDS, VERSION_FIELD],
             session=session,
         )
+        saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
+        # Judged as the resend judges it, before the seat: no seat repairs the row.
+        refuse(find_kontakt_row_refusal(saison_status=saison_raw.get("status"), austritt=stored.get("austritt")))
         # Read as well as filtered on: a dry run patches nothing for the version to refuse, and the patch's filter still
         # refuses a write racing past this read.
         refuse(find_stale_save_refusal(stored, version=seat_data.version))
