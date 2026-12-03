@@ -928,7 +928,7 @@ export const SERVER_COPY = catalogue({
           `Jede Kontaktperson bestätigt ihren Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} über einen eigenen Link mit ihrem Geburtsdatum, oder sie widerspricht ihm. Das gilt auch, wenn die Liga sie selbst einträgt. Liegen an einer E-Mail-Adresse schon mehrere offene Links der Saison, bekommt sie keinen weiteren, außer die Liga sendet ihn. Das Mindestalter ist ${boundBy(formatNumber(otherAge), "Jahre")}. Für eine Trainerin oder einen Trainer ohne zweite Rolle ist es ${boundBy(formatNumber(trainerAge), "Jahre")}.`,
         // An objection's mail names the seat it emptied, never its holder.
         visibility:
-          "Sobald wir die Ansprechperson angeschrieben haben, erfährt sie die Rollen der anderen Kontaktpersonen. Widerspricht eine Kontaktperson, erfährt die Ansprechperson ihre Rolle, nicht ihren Namen. Die Kontaktpersonen eines Teams sehen in dessen Übersicht die Namen und Rollen der anderen und wer bestätigt hat. E-Mail-Adresse, Telefonnummer und Geburtsdatum der anderen sehen sie nicht.",
+          "Widerspricht eine Kontaktperson, erfährt die Ansprechperson ihre Rolle, nicht ihren Namen. Die Kontaktpersonen eines Teams sehen in dessen Übersicht die Namen und Rollen der anderen und wer bestätigt hat. E-Mail-Adresse, Telefonnummer und Geburtsdatum der anderen sehen sie nicht.",
         outcome:
           "Widerspricht eine Kontaktperson, entfernen wir ihre Angaben aus der Bewerbung. Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung und schreiben das allen, die ihren Eintrag bestätigt haben. Hat die Liga sie direkt bei einem Team eingetragen, löschen wir nur ihren Eintrag.",
       },
