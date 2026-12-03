@@ -37,6 +37,7 @@ from tests.documents import kontaktperson_document
 from tests.erasure import erased
 from tests.handles import wired
 from tests.isolation import COMMITTED, InterleavedCollection, Rival, RowsThenTheRival, outcome_of
+from tests.outbox import drained
 from tests.records import record_collections
 from tests.spiel_saves import call_patch, payload_for
 from tests.spielbestaetigung_corpus import (
@@ -56,6 +57,8 @@ from tests.spielbestaetigung_corpus import (
     SPIEL,
     TODAY,
     Pass,
+    SchiedsrichterNotice,
+    TeamNotice,
     a_pass,
     a_spiel,
     address,
@@ -72,6 +75,9 @@ from tests.spielbestaetigung_corpus import (
 )
 from tests.team_writes import replace_the_team
 from tests.worker import worker_database
+
+from .address_change_harness import answer as press_the_change_link
+from .address_change_harness import start as start_an_address_change
 
 pytestmark = pytest.mark.db
 
@@ -1072,17 +1078,31 @@ class TestACalledOffSpielTellsEveryPartyItAsked:
         assert Counter((row["closed"] or {}).get("reason") for row in stored) == {"cancelled": 3, None: 3}
 
 
+def told_mailboxes(teams: list[TeamNotice], schiedsrichter: list[SchiedsrichterNotice]) -> list[str]:
+    """Every mailbox a pass's notices of one kind went to, sorted, a mailbox told twice standing twice."""
+
+    team_addresses = [recipient.address for notice in teams for recipient in notice.recipients]
+    return sorted([*team_addresses, *(notice.address for notice in schiedsrichter)])
+
+
+async def a_called_off_league(database: AsyncDatabase, client: AsyncMongoClient) -> Pass:
+    """Every party asked, then the fixture called off: the pass handing out the call-off's notices."""
+
+    # Confirmed, as the save lifting the call-off books the referee again.
+    einwilligung = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=YESTERDAY)
+    await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"einwilligung": einwilligung}})
+    await sweep(database, client)
+    await move(database, client, SPIEL, sonderereignis="ausgefallen")
+
+    return await sweep(database, client)
+
+
 class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
     async def test_each_mailbox_told_of_the_call_off_is_told_once_that_the_spiel_takes_place(self, mongo_replica_set_url: str):
         """Told by nothing else, a party would stay away from a match played after all, since the call-off closed its rows."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
-            # Confirmed, as the save lifting the call-off books the referee again.
-            einwilligung = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=YESTERDAY)
-            await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"einwilligung": einwilligung}})
-            await sweep(database, client)
-            await move(database, client, SPIEL, sonderereignis="ausgefallen")
-            called_off = await sweep(database, client)
+            called_off = await a_called_off_league(database, client)
             asked = [await move(database, client, SPIEL, sonderereignis=None)]
             lifted = await sweep(database, client)
             await move(database, client, SPIEL, sonderereignis="ausgefallen")
@@ -1091,18 +1111,39 @@ class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
 
             again = await sweep(database, client)
 
-        def mailboxes(teams: list[Any], schiedsrichter: list[Any]) -> list[str]:
-            team_addresses = [recipient.address for notice in teams for recipient in notice.recipients]
-            return sorted([*team_addresses, *(notice.address for notice in schiedsrichter)])
-
-        told = mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled)
+        told = told_mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled)
         assert len(told) == 7, told
-        assert mailboxes(lifted.spiel_reinstated, lifted.schiedsrichter_spiel_reinstated) == told
+        assert told_mailboxes(lifted.spiel_reinstated, lifted.schiedsrichter_spiel_reinstated) == told
         reinstated = [*lifted.spiel_reinstated, *lifted.schiedsrichter_spiel_reinstated]
         assert {(notice.team1_name, notice.team2_name, notice.old.date, notice.old.time) for notice in reinstated} == {
             ("Alpha", "Beta", NEXT_WEEK, "18:00:00")
         }
         assert (again.spiel_reinstated, again.schiedsrichter_spiel_reinstated) == ([], []), "a lift was told twice"
+        assert named == [["Alpha", "Beta", "Pfiff"], []], "the save's question names other parties than it mails"
+
+    async def test_a_party_whose_address_moved_since_the_call_off_is_told_at_the_address_it_holds(self, mongo_replica_set_url: str):
+        """An address change deletes the call-off's mails sent to the replaced address, so a lift judged by them tells that party nothing."""
+
+        moved = {SCHIEDSRICHTER_EMAIL: "pfeife-neu@example.com", address(ALPHA, "ansprechperson"): "anwen-neu@example.com"}
+        async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
+            called_off = await a_called_off_league(database, client)
+            for old, new in moved.items():
+                started = await start_an_address_change(database, client, identifier=old, email=new)
+                await press_the_change_link(database, client, started.token)
+            # The notice each change owes the replaced address, which is about no fixture.
+            await drained(database, client, now=NOW)
+            asked = [await move(database, client, SPIEL, sonderereignis=None)]
+            # Called off and lifted again before any pass, so the rows the call-off closed are still each party's latest.
+            await move(database, client, SPIEL, sonderereignis="ausgefallen")
+            asked.append(await move(database, client, SPIEL, sonderereignis=None))
+            named = [sorted(party.name for party in answer.recipients or []) for answer in asked]
+
+            lifted = await sweep(database, client)
+
+        told = told_mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled)
+        assert set(moved) <= set(told), told
+        expected = sorted(moved.get(mailbox, mailbox) for mailbox in told)
+        assert told_mailboxes(lifted.spiel_reinstated, lifted.schiedsrichter_spiel_reinstated) == expected, "not each told once, where it is"
         assert named == [["Alpha", "Beta", "Pfiff"], []], "the save's question names other parties than it mails"
 
 
