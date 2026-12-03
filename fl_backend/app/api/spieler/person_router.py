@@ -4,11 +4,10 @@ from typing import Any
 from fastapi import APIRouter, status
 from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.account.services import Grants, find_own_entry_refusal, may_always_give, press_own_einwilligung
 from app.api.identity.crud import refuse_without_a_seat
-from app.api.identity.lookup import RecordCollections, SubjectLookup
+from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_spieler
 from app.api.saisons.schemas import FLOwnSaisonsResponse, FLSaisonRules, FLSpielerSaisonSelfResponse
 from app.api.saisons.services import matchday_of
@@ -50,7 +49,7 @@ from app.core.dependencies import (
     SpielerReadCollection,
 )
 from app.core.readonly import ReadCollection
-from app.core.recording import ACT_BY_KONTAKT, FLAction, record_act
+from app.core.recording import ACT_BY_KONTAKT, record_act, seat_team_name
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
@@ -68,35 +67,6 @@ router = APIRouter(
 
 KADER_PATH = f"/teams{by_id('team_id')}/saisons/{{saison_id}}"
 ROW_PATH = f"{by_id('spieler_id')}{KADER_PATH}"
-
-
-async def _record_the_seats_act(
-    action: FLAction,
-    *,
-    collection: AsyncCollection,
-    records: RecordCollections,
-    team_id: CustomObjectId,
-    saison_id: str,
-    spieler_id: CustomObjectId,
-    session: AsyncClientSession,
-) -> None:
-    """One row of a seat's act on a pupil: the seat's club by its name at the act, the pupil by id alone."""
-
-    junction = await pull_one_from_db(
-        collection=records.saison_teams_collection,
-        db_filter={"team_id": team_id, "saison_id": saison_id},
-        projection=["name"],
-        session=session,
-    )
-    await record_act(
-        collection=collection,
-        action=action,
-        by=ACT_BY_KONTAKT,
-        team=str(junction["name"]),
-        record_id=spieler_id,
-        saison_id=saison_id,
-        session=session,
-    )
 
 
 def _live_row(*, team_id: CustomObjectId, saison_id: str, spieler_id: CustomObjectId) -> Mapping[str, Any]:
@@ -218,13 +188,13 @@ async def patch_kader_row(
             session=session,
             return_document=ReturnDocument.BEFORE,
         )
-        await _record_the_seats_act(
-            "spieler.changed",
+        await record_act(
             collection=saison_spieler_collection,
-            records=records,
-            team_id=team_id,
+            action="spieler.changed",
+            by=ACT_BY_KONTAKT,
+            team=await seat_team_name(records.saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session),
+            record_id=spieler_id,
             saison_id=saison_id,
-            spieler_id=spieler_id,
             session=session,
         )
 
@@ -263,13 +233,13 @@ async def delete_kader_row(
             when=today,
             session=session,
         )
-        await _record_the_seats_act(
-            "spieler.deregistered",
+        await record_act(
             collection=saison_spieler_collection,
-            records=records,
-            team_id=team_id,
+            action="spieler.deregistered",
+            by=ACT_BY_KONTAKT,
+            team=await seat_team_name(records.saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session),
+            record_id=spieler_id,
             saison_id=saison_id,
-            spieler_id=spieler_id,
             session=session,
         )
 

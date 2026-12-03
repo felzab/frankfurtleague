@@ -72,7 +72,7 @@ from app.core.dependencies import (
     SpielerReadCollection,
 )
 from app.core.exceptions import DocumentNotFoundError
-from app.core.recording import ACT_BY_KONTAKT, record_act
+from app.core.recording import ACT_BY_KONTAKT, record_act, seat_team_name
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
@@ -341,15 +341,11 @@ async def admit(
             db_filter=build_admission_erasure_filter(registrierung_id=registrierung_id, saison_id=saison_id, address=address),
             session=session,
         )
-        # The seat check just found this junction row, so it stands.
-        junction_raw = await pull_one_from_db(
-            collection=saison_teams_collection, db_filter={"saison_id": saison_id, "team_id": team_id}, projection=["name"], session=session
-        )
         await record_act(
             collection=registrierungen_collection,
             action="registrierung.admitted",
             by=ACT_BY_KONTAKT,
-            team=str(junction_raw["name"]),
+            team=await seat_team_name(saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session),
             record_id=registrierung_id,
             # The address's other pending rows the admission erased, another team's among them, which leave no act of
             # their own: every row deleted but the admitted one.
@@ -406,15 +402,12 @@ async def decline(
             return_document=ReturnDocument.BEFORE,
         )
 
-        # The seat check just found this junction row, so it stands.
-        junction_raw = await pull_one_from_db(
-            collection=saison_teams_collection, db_filter={"saison_id": saison_id, "team_id": team_id}, projection=["name"], session=session
-        )
+        team = await seat_team_name(saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session)
         await record_act(
             collection=registrierungen_collection,
             action="registrierung.declined",
             by=ACT_BY_KONTAKT,
-            team=str(junction_raw["name"]),
+            team=team,
             record_id=registrierung_id,
             session=session,
         )
@@ -438,7 +431,7 @@ async def decline(
                         to=str(registrierung_raw["email"]),
                         data=FLRegistrierungAbsageData(
                             kind="registrierung_absage",
-                            team=str(junction_raw["name"]),
+                            team=team,
                             saison_id=saison_id,
                             reason=decline_data.reason,
                         ),

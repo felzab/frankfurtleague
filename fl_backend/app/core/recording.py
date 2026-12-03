@@ -16,8 +16,9 @@ from pymongo.asynchronous.collection import AsyncCollection
 
 from app.core import clock
 from app.core.collections import Collection
-from app.core.crud import post_one_to_db
+from app.core.crud import post_one_to_db, pull_one_from_db
 from app.core.logging import trace_id_var
+from app.core.readonly import ReadCollection
 
 # Stands where an erased person's address stood in a record or a log row: fixed, so it singles nobody out. No `@`, so
 # no address equals it. Published, since the Protokoll words it and its „Wer“ filter sends it back.
@@ -180,6 +181,16 @@ async def record_act(
         },
         session=session,
     )
+
+
+async def seat_team_name(saison_teams_collection: ReadCollection, *, team_id: ObjectId, saison_id: str, session: AsyncClientSession) -> str:
+    """The `team` a contact seat's act records beside `ACT_BY_KONTAKT`: its club's name, off the season row its seat check found."""
+
+    junction = await pull_one_from_db(
+        collection=saison_teams_collection, db_filter={"team_id": team_id, "saison_id": saison_id}, projection=["name"], session=session
+    )
+
+    return str(junction["name"])
 
 
 def bound_administrator() -> str:
