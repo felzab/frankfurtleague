@@ -59,7 +59,6 @@ from app.core.exceptions import DocumentNotFoundError
 from app.core.routing import SAFE_WHEN, DryRun
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.kontakt import FLEmailPayload
 
 router = APIRouter(
@@ -172,7 +171,7 @@ async def post_address_change(
         holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)
         refuse(find_nothing_refusal(empty=holdings.empty))
         # What the new address holds, another pupil or a grant, is never judged, so the start answers alike whatever it holds.
-        refuse_faults(find_unchanged_refusal(address=identifier, folded=sign_in_identifier(email)))
+        refuse_faults(find_unchanged_refusal(address=identifier, folded=email))
         return holdings
 
     if dry_run:
