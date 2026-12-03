@@ -67,21 +67,11 @@ async def sweep_saison_retention(
         # row can fail alone, and a write that fails leaves every row due and is logged under the season.
         async def clear_the_blocks() -> Saved[int]:
             async def clear_them(session: AsyncClientSession, _: Mapping[str, Any]) -> int:
-                junction_rows = await pull_many_from_db(
+                result = await patch_many_in_db(
                     collection=saison_teams_collection,
                     # Either block standing, not `kontakte` alone, so no row's links, and their delivery records,
                     # outlive its people whichever write cleared them.
                     db_filter={"saison_id": saison_id, "$or": [{"kontakte": {"$ne": None}}, {"confirmations": {"$ne": None}}]},
-                    projection=["_id"],
-                    limit=LIST_LIMIT_DEFAULT,
-                    session=session,
-                )
-                if not junction_rows:
-                    return 0
-
-                result = await patch_many_in_db(
-                    collection=saison_teams_collection,
-                    db_filter={"_id": {"$in": [row["_id"] for row in junction_rows]}},
                     # The links go with their people: each holds a token hash and the delivery record of the
                     # message it went out in, and no delivery state has a clock of its own.
                     update={"$set": {"kontakte": None, "confirmations": None}},
