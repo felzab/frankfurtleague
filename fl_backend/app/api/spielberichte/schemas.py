@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Final, Literal, Self
 
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, model_validator
@@ -10,7 +11,6 @@ from app.shared.schemas.custom import (
     CustomObjectId,
     CustomTimeString,
     CustomVersion,
-    FLUtcInstant,
     parse_empty_string_to_none,
 )
 from app.shared.schemas.literals import FLSaisonPhase, FLSonderereignis, FLSpielSide
@@ -103,7 +103,7 @@ class FLSpielberichtBericht(BaseModel):
     # Its length is the payload's: the read keeps a ban reason's floor alone.
     remarks: CustomNonEmptyString | None
     sides: FLSpielberichtSides
-    submitted_at: FLUtcInstant
+    submitted_at: datetime
     # Whether the administrator's save took this content over. The referee's every write clears it in the same update,
     # so it never outlives the content it was given for; a job writing the document (an erased pupil's entries, the
     # season-end strip) leaves it alone.

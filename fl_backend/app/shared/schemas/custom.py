@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Annotated, Any, Final
 from urllib.parse import urlsplit
 
@@ -192,15 +192,6 @@ def validate_calendar_date(value: str) -> str:
         raise rule_refusal("date_not_in_calendar", "the date names no day of the calendar") from invalid_date_error
     return value
 
-
-def as_utc(moment: datetime) -> datetime:
-    """An instant as the UTC it is, a naive one taken as UTC, so a route serves it with its offset rather than as local time."""
-
-    return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
-
-
-# Every instant a route serves, which then carries its offset.
-FLUtcInstant = Annotated[datetime, AfterValidator(as_utc)]
 
 CustomDateString = Annotated[str, StringConstraints(pattern=DATE_REGEX, strict=True), AfterValidator(validate_calendar_date)]
 CustomTimeString = Annotated[str, StringConstraints(pattern=TIME_REGEX, strict=True)]

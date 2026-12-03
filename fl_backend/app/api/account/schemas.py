@@ -1,8 +1,10 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from app.api.schiedsrichter.schemas import FLSchiedsrichterSelfPerson
 from app.api.spieler.schemas import FLSpielerSelfPerson
-from app.shared.schemas.custom import CustomObjectId, CustomOptionalDateString, FLUtcInstant
+from app.shared.schemas.custom import CustomObjectId, CustomOptionalDateString
 from app.shared.schemas.einwilligung import FLEinwilligungState
 from app.shared.schemas.literals import (
     FLAddressChangeWaitsOn,
@@ -117,8 +119,8 @@ class FLAccountAddressChangeOpen(BaseModel):
     email: str
     way: FLAddressChangeWay
     waits_on: FLAddressChangeWaitsOn
-    valid_until: FLUtcInstant | None
-    effective_from: FLUtcInstant | None
+    valid_until: datetime | None
+    effective_from: datetime | None
     # Judged as the hourly pass ends one, so the page closes a lapsed step's press without a clock of its own.
     expired: bool
 

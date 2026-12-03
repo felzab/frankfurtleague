@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
@@ -7,7 +8,7 @@ from app.api.spieler.schemas import FLSpielerRolle
 from app.core.crud import Anchored
 from app.core.exceptions import rule_refusal
 from app.shared.schemas.bounds import AUFSTELLUNG_STARTERS_MAX
-from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion, FLUtcInstant
+from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion
 from app.shared.schemas.literals import FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerPosition
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
@@ -118,7 +119,7 @@ class FLAufstellungMarks(BaseReadModel):
     # A line-up holding no entry counts as none stored.
     stored: bool
     phase: FLAufstellungPhase
-    due_at: FLUtcInstant
+    due_at: datetime
 
 
 class FLAufstellungResponse(BaseReadModel):

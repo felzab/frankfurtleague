@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Final, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
@@ -16,7 +17,6 @@ from app.shared.schemas.custom import (
     CustomOptionalDateString,
     CustomOptionalString,
     CustomVersion,
-    FLUtcInstant,
 )
 from app.shared.schemas.einwilligung import FLSchiedsrichterTextVersions, cite_their_kind
 from app.shared.schemas.kontakt import CustomKontaktName, CustomStoredAddress, FLKontakt, FLKontaktPayload
@@ -268,7 +268,7 @@ class FLSchiedsrichterSpiel(FLTeamPageSpiel):
     # rule that closes the booking, so a page offers no answer the booking no longer takes.
     past: bool
     # When its report was first sent, whoever wrote it; null where none stands.
-    submitted_at: FLUtcInstant | None
+    submitted_at: datetime | None
     # Whether the referee writes its report now, as the Spielbericht read's `reportable` judges the same fixture: booked to
     # them still, played, neither called off nor struck out, its season running. A no-show's included, which nobody owes.
     reportable: bool

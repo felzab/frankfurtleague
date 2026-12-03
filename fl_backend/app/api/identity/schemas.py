@@ -1,10 +1,11 @@
+from datetime import datetime
 from typing import Annotated, Any, Final
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints
 
 from app.shared.folding import refuse_a_domain_beyond_ascii, trimmed
 from app.shared.schemas.bounds import KONTAKT_EMAIL_MAX_LENGTH
-from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomObjectId, FLUtcInstant
+from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomObjectId
 from app.shared.schemas.einwilligung import FLWithdrawalChoice
 
 # The wire's spelling of the three seats, imported rather than restated: a second closed set here
@@ -72,7 +73,7 @@ class FLSubjectResponse(FLSubject, BaseReadModel):
     # the endpoint's alone: no person endpoint authorises against it.
     admin_tier: FLAdminTier | None
     # Null exactly where `admin_tier` is.
-    granted_since: FLUtcInstant | None
+    granted_since: datetime | None
 
 
 class FLSignIn(BaseModel):
