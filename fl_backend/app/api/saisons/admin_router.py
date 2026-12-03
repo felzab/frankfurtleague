@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Annotated, Any, Literal, NamedTuple
@@ -128,7 +129,6 @@ from app.core.logging import fl_logger
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.transactions import transact
-from app.shared.schemas.literals import FLGruppenNames
 from app.shared.schemas.responses import FLVersionResponse
 
 router = APIRouter(
@@ -302,9 +302,7 @@ async def get_saison_admin(
     )
 
     # Withdrawn rows included, as the draw counts them: a club that left keeps its place.
-    occupancy: dict[FLGruppenNames, int] = {}
-    for row in rows:
-        occupancy[row["gruppe"]] = occupancy.get(row["gruppe"], 0) + 1
+    occupancy = Counter(row["gruppe"] for row in rows)
 
     def draw_refusal(*, replace: bool) -> APIError | None:
         return find_spielplan_refusal(
@@ -463,15 +461,11 @@ async def patch_saison(
 
         # Disqualified rows included: a team never leaves a season. The same read says whether any club's exit is
         # stored, which a start moved later must not leave on a season reading as unstarted.
-        occupancy: dict[Any, int] = {}
-        austritt_stored = False
-        for row in await pull_whole_from_db(
+        entered_rows = await pull_whole_from_db(
             collection=saison_teams_collection, db_filter={"saison_id": saison_id}, projection={"gruppe": 1, "austritt": 1}, session=session
-        ):
-            gruppe = row.get("gruppe")
-            if gruppe is not None:
-                occupancy[gruppe] = occupancy.get(gruppe, 0) + 1
-            austritt_stored = austritt_stored or row.get("austritt") is not None
+        )
+        occupancy = Counter(row["gruppe"] for row in entered_rows)
+        austritt_stored = any(row.get("austritt") is not None for row in entered_rows)
 
         # In the transaction's session: what `rules_shape_after_spielplan` freezes is the draw, and only a draw or an
         # undraw moves whether a fixture stands, and both write `saisons`, so one landing under this save conflicts.
@@ -860,10 +854,7 @@ async def post_spielplan(
             session=session,
         )
 
-        occupancy: dict[FLGruppenNames, int] = {}
-        for row in entered_rows:
-            gruppe = row["gruppe"]
-            occupancy[gruppe] = occupancy.get(gruppe, 0) + 1
+        occupancy = Counter(row["gruppe"] for row in entered_rows)
 
         # Listed rather than counted: one read answers `spielplan_already_drawn` and supplies what
         # `spielplan_replace_outside_its_window` weighs, so the two cannot disagree about what a replace would destroy.
