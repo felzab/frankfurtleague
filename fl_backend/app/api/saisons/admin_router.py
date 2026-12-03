@@ -620,9 +620,7 @@ async def _pull_recorded_fact_rows(
 
     The first is what the planning window of the replace and the undraw turns on, the second the start's lock. The
     predicates' own fields, so the projection cannot fall behind what either reads: a venue, a referee or an admin's
-    note is work a replace would destroy, and the window closes on one exactly as on a result. Read one over the cap and
-    refused past it: a truncated list counts fewer records than the season holds, and the window opens on work the
-    removal would destroy, or the start stays open while a fixture that took place fell past the page.
+    note is work a replace would destroy, and the window closes on one exactly as on a result.
     """
 
     return await pull_whole_from_db(
@@ -1023,11 +1021,7 @@ async def delete_spielplan(
 
 
 async def _entered_teams(*, saison_teams_collection: ReadCollection, saison_id: str) -> list[Mapping[str, Any]]:
-    """Every team this season holds, ordered as its other lists are.
-
-    Read one over the cap and refused past it: a truncated list silently leaves teams unmailed, which is what this press
-    exists to stop.
-    """
+    """Every team this season holds, ordered as its other lists are."""
 
     return await pull_whole_from_db(
         collection=saison_teams_collection,
