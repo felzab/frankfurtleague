@@ -1079,7 +1079,6 @@ class MadeUpLeague:
                 )
                 if confirmed
                 else None,
-                invitation_id=self.invitations[team_name]["_id"],
                 **({} if decision is None else {"status": "declined", "decision": dict(decision)}),
             )
 

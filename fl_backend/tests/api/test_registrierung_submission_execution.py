@@ -232,7 +232,7 @@ async def rows_of(database: AsyncDatabase) -> list[Mapping[str, Any]]:
 class TestWhatASubmissionStores:
     """The document `FLRegistrierungRecord` reads back, which is the only shape a later read can rely on."""
 
-    async def test_the_row_names_the_invite_the_team_and_the_season_it_was_opened_with(self, mongo_replica_set_url: str):
+    async def test_the_row_names_the_team_and_the_season_it_was_opened_with(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Mapping[str, Any]:
             await register(database, client)
             stored = await database[Collection.REGISTRIERUNGEN].find_one({})
@@ -244,7 +244,6 @@ class TestWhatASubmissionStores:
 
         assert stored["saison_id"] == SAISON_ID
         assert stored["team_id"] == TEAM_OID
-        assert stored["invitation_id"] == INVITATION_OID
         assert stored["status"] == "submitted"
         assert stored["submitted_at"] == TODAY
         assert stored["confirmation"]["deadline"] == DEADLINE

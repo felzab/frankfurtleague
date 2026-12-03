@@ -94,7 +94,6 @@ def compose_registrierung(
     *,
     saison_id: str,
     team_id: Any,
-    invitation_id: Any,
     first_name: str,
     last_name: str,
     email: str,
@@ -113,7 +112,6 @@ def compose_registrierung(
     return {
         "saison_id": saison_id,
         "team_id": team_id,
-        "invitation_id": invitation_id,
         "submitted_at": today,
         "status": SUBMITTED,
         "first_name": first_name,
@@ -275,16 +273,6 @@ def find_already_confirmed_refusal(*, einwilligung: Any) -> APIError | None:
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.CONFIRMATION_EXISTS)
-
-
-def build_addresses_filter(addresses: Iterable[str]) -> Mapping[str, Any]:
-    """The persons stored under these folded addresses, matched as `uniq_spieler_email` serves it.
-
-    The `$type` term is the index's partial filter: an equality alone does not imply it, and without
-    it the planner scans every person.
-    """
-
-    return {"email": {"$in": sorted(set(addresses)), "$type": "string"}}
 
 
 PERSON_IDENTITY_FIELDS: tuple[str, ...] = ("first_name", "last_name")
@@ -491,11 +479,6 @@ def compose_person_update(*, registrierung_raw: Mapping[str, Any], saved: Any, a
     """
 
     fields = _person_fields(registrierung_raw=registrierung_raw, address=address)
-    # No write stores a person without a record, so a matched person holding none is a hand edit: renewing fails on the
-    # dotted paths below, and leaving it keeps a person nobody asked.
-    if not isinstance(saved, Mapping):
-        raise ValueError("a matched person holding no consent record is no person to admit")
-
     renewed = compose_renewed(
         path="einwilligung",
         saved=saved,

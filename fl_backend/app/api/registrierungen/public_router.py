@@ -240,6 +240,8 @@ async def post_registrierung(
                 saison_status=saison_raw["status"], registrierung=saison_raw.get("registrierung"), entered=junction_raw is not None
             )
         )
+        # The closed refusal has raised where the club holds no row.
+        assert junction_raw is not None
 
         refuse(find_stufe_refusal(stufe=registrierung_data.stufe, allowed_stufen=rules.allowed_stufen))
 
@@ -275,7 +277,6 @@ async def post_registrierung(
                 **compose_registrierung(
                     saison_id=saison_id,
                     team_id=team_id,
-                    invitation_id=invitation_raw["_id"],
                     first_name=registrierung_data.first_name,
                     last_name=registrierung_data.last_name,
                     email=str(registrierung_data.email),
@@ -299,9 +300,8 @@ async def post_registrierung(
                     registrierung_id=registrierung_id,
                     key=f"{Collection.REGISTRIERUNGEN}/{registrierung_id}/confirmation",
                     address=str(registrierung_data.email),
-                    # Off the invite the token opened. `or {}` for the type checker alone: `refuse` above has raised where
-                    # the row is missing.
-                    team=str((junction_raw or {}).get("name", "")),
+                    # Off the invite the token opened.
+                    team=str(junction_raw["name"]),
                     saison_id=saison_id,
                     deadline=deadline,
                 )

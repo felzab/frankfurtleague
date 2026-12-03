@@ -50,7 +50,6 @@ DECIDED_INSIDE_OID = ObjectId("6890a1b2c3d4e5f607970008")
 DECIDED_ON_THE_DAY_OID = ObjectId("6890a1b2c3d4e5f607970009")
 DECIDED_UNDATED_OID = ObjectId("6890a1b2c3d4e5f60797000a")
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607970011")
-INVITATION_OID = ObjectId("6890a1b2c3d4e5f607970021")
 
 TEAM_NAME = "Adler"
 
@@ -77,7 +76,6 @@ def registrierung(registrierung_id: ObjectId, *, saison_id: str = SAISON_ID, **o
         "_id": registrierung_id,
         "saison_id": saison_id,
         "team_id": TEAM_OID,
-        "invitation_id": INVITATION_OID,
         "submitted_at": MAILED_ON_THE_MARK,
         "status": "submitted",
         "first_name": "Quillhilde",
