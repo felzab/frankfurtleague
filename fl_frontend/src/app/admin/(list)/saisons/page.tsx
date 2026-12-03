@@ -73,8 +73,8 @@ async function readCreate(read: ReturnType<typeof getAdminSaisons>): Promise<Lis
     act: { verb: "create", object: name },
     run: createSaison,
     rules: boxRulesOf(createSaison),
-    // Read oldest first, the order `getAdminSaisons` asks for.
-    children: <CreateFields next={nextSaisonOf(saisons.at(-1))} />,
+    // Read newest first, the order `getAdminSaisons` serves.
+    children: <CreateFields next={nextSaisonOf(saisons.at(0))} />,
     ...(refusals.create === null ? {} : { locked: lockedOf(refusals.create) }),
   };
 }
@@ -95,8 +95,8 @@ async function readSaisons(read: ReturnType<typeof getAdminSaisons>) {
   return {
     table: {
       label: ROUTES.adminSaisons.title,
-      // Read oldest first, the order `getAdminSaisons` asks for.
-      rows: saisons.toReversed().map(rowOf),
+      // Read newest first, the order `getAdminSaisons` serves.
+      rows: saisons.map(rowOf),
       empty: { kind: "none", plural: ROUTES.adminSaisons.title, glyph: "saisons" } as const,
     },
   };

@@ -38,6 +38,7 @@ from app.api.saisons.crud import (
 )
 from app.api.saisons.overview import SPIELE_AS, FLSaisonOverviewResponse, build_overview_pipeline, overview_of
 from app.api.saisons.schemas import (
+    SAISON_FRAME_ORDER,
     FLGenerateSpielplanPayload,
     FLGruppenNamesAdapter,
     FLPatchSaisonPayload,
@@ -187,8 +188,8 @@ async def get_saisons_admin(
     now, or null.
     """
 
-    # Oldest first: a season's id is its starting year.
-    saisons_raw = await pull_whole_from_db(collection=saisons_collection, db_filter={}, sort_by=[("_id", 1)])
+    # Newest first, as every season list orders them: a season's id is its starting year.
+    saisons_raw = await pull_whole_from_db(collection=saisons_collection, db_filter={}, sort_by=list(SAISON_FRAME_ORDER.items()))
 
     saison_ids = [str(raw["_id"]) for raw in saisons_raw]
     finale_by_saison, teams_by_saison, spiele_by_saison = await concurrently(
