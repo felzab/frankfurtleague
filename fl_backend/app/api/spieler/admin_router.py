@@ -86,7 +86,7 @@ async def get_spieler_admin(
     `nummer_double` marks a live row whose number another live row of its own squad wears, compared as stored.
     """
 
-    # Read whole, as every list but the Protokoll is, the page narrowing what it holds.
+    # Read whole, the page narrowing what it holds.
     await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
     rows, team_names = await concurrently(
         aggregate_many_from_db(
@@ -185,7 +185,7 @@ async def patch_spieler_saison(
         refuse(find_stale_save_refusal(person_raw, row_raw, version=spieler_data.version))
 
         moves_the_row = any(row_raw.get(field) != value for field, value in row_part.items())
-        # Judged per part, as the team editor's save is: the person's own facts belong to no season.
+        # Judged per part: the person's own facts belong to no season.
         if moves_the_row:
             await refuse_a_closed_kader(saisons_collection=saisons_collection, saison_id=saison_id, session=session)
 
@@ -300,9 +300,7 @@ async def reactivate_saison_spieler(
     """
 
     async def bring_the_player_back(session: AsyncClientSession) -> None:
-        # Read for its `team_id` and its `rolle`: the row names the squad it is returning to and the
-        # role it comes back holding, and the payload carries neither.
-        # A missing row 404s here rather than inside `set_inactive_since`, which would answer the same.
+        # Read for the squad the row returns to and the role it comes back holding, which the payload carries neither of.
         stored_raw = await pull_one_from_db(
             collection=saison_spieler_collection,
             db_filter={"spieler_id": spieler_id, "saison_id": saison_id},

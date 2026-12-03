@@ -91,14 +91,12 @@ async def _read_the_kader(
 
 
 async def _allowed_stufen(*, saisons_collection: ReadCollection, saison_id: str, session: AsyncClientSession) -> list[FLSpielerStufe]:
-    # `find_one` rather than `pull_one_from_db`: every caller passed `refuse_without_a_seat` first on this
-    # session, which read this season for the seat, and no season is ever deleted, so a miss is a broken
-    # invariant rather than a 404.
+    # `find_one`, never a 404: every caller's seat check read this season on this session, and no season is ever deleted,
+    # so a miss is a broken invariant.
     saison_raw = await saisons_collection.find_one({"_id": saison_id}, projection={"rules": 1}, session=session)
     assert saison_raw is not None
 
-    # Through the model the rules are written under: a list
-    # that model refuses, an empty one included, fails here rather than reaching the page.
+    # Through the model the rules are written under, so a list it refuses fails here rather than reaching the page.
     return FLSaisonRules.model_validate(saison_raw["rules"]).allowed_stufen
 
 

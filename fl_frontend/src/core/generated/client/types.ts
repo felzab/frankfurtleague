@@ -4781,8 +4781,8 @@ export interface FLSpielplanSpieltagAdmin {
 /**
  * A season's matchdays and knockout rounds in playing order, matches in the admin shape, and the one to open on.
  *
- * `current_spieltag_id` is the Spielplan's own: the first matchday holding a match still to be played, else the last,
- * and the last in a finished season; null for a season with no matchday.
+ * `current_spieltag_id` is the first matchday holding a match still to be played, else the last, and the last in a
+ * finished season; null for a season with no matchday.
  */
 export interface FLSpieleSpielplanAdminResponse {
   current_spieltag_id: string | null;
