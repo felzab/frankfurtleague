@@ -96,8 +96,6 @@ async def _make_the_due_change_take_effect(
         record=record,
         holdings=holdings,
         records=collections.records,
-        spieler_collection=collections.spieler_collection,
-        grants_collection=collections.grants_collection,
         occupancy=Occupancy(grants_collection=collections.grants_collection, address_changes_collection=collections.address_changes_collection),
         expired=False,
         session=session,

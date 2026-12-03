@@ -11,11 +11,6 @@ from app.core.exceptions import FieldFault
 from app.core.readonly import ReadCollection
 from app.shared.folding import sign_in_identifier
 
-# What a served row may hold beyond `_id`, which the projection keeps unless something drops it. An
-# inclusion rather than an exclusion: a field added to the collection is withheld until somebody
-# names it here.
-SERVED_FIELDS: Mapping[str, int] = {"address": 1, "ban_reason": 1, "created_at": 1, "barred_until_saison_id": 1}
-
 
 async def read_ban_list(*, ban_list_collection: ReadCollection) -> list[Mapping[str, Any]]:
     """Every ban, newest first, read whole: one left unread would bar an address nobody could lift it from.
@@ -28,7 +23,6 @@ async def read_ban_list(*, ban_list_collection: ReadCollection) -> list[Mapping[
         collection=ban_list_collection,
         db_filter={},
         sort_by=[("created_at", DESCENDING), ("_id", DESCENDING)],
-        projection=dict(SERVED_FIELDS),
     )
 
 

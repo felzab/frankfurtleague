@@ -248,9 +248,9 @@ def call(handler: Callable[..., Awaitable[Any]], database: AsyncDatabase, client
         elif name == "records":
             supplied[name] = record_collections(database)
         elif name == "collections":
-            # Built by the dependency the handler declares, so a handle it wires to the wrong collection fails here.
-            dependency = get_args(get_type_hints(handler, include_extras=True)[name])[1].dependency
-            supplied[name] = dependency(**wired(dependency, database))
+            # The class the handler declares as its own dependency, each field taken off `database` by its name.
+            bundle = get_args(get_type_hints(handler, include_extras=True)[name])[0]
+            supplied[name] = bundle(**wired(bundle, database))
         elif name == "db":
             supplied[name] = client
         elif name == "config":

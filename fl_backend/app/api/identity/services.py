@@ -6,7 +6,7 @@ A judgement left beside a collection handle is one that can grow a read of its o
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from http import HTTPStatus
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from bson import ObjectId
 
@@ -18,7 +18,7 @@ from app.api.registrierungen.services import SUBMITTED, build_erasure_registrier
 from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP
 from app.api.schiedsrichter.services import build_assignment_filter, build_self_referee_filter
 from app.api.spieler.services import build_self_pupil_filter
-from app.core.codes import Code
+from app.core.codes import Code, FieldCode
 from app.core.collections import Collection as DbCollection
 from app.core.exceptions import APIError, FieldFault, FieldPath
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
@@ -31,17 +31,11 @@ from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeViewableDe
 
 
 def seat_saisons(rows: Iterable[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
-    """Each row's season, by its id, as `SAISON_LOOKUP` joined it: its status and its span.
-
-    Raised rather than dropped: a seat whose season has no row is a database this read cannot answer truthfully for, and a
-    silently shorter list is a person shown no panel at all.
-    """
+    """Each row's season, by its id, as `SAISON_LOOKUP` joined it: its status and its span."""
 
     saisons: dict[str, Mapping[str, Any]] = {}
     for row in rows:
-        [saison] = row.get(SAISON_AS) or [None]
-        if saison is None:
-            raise RuntimeError(f"saison_teams holds a seat in {row['saison_id']}, which saisons has no row for")
+        [saison] = row[SAISON_AS]
         saisons[row["saison_id"]] = saison
 
     return saisons
@@ -143,9 +137,9 @@ def build_erasure_registrierung_pipeline(identifier: str) -> list[Mapping[str, A
 
 
 def build_erasure_grant_pipeline(identifier: str) -> list[Mapping[str, Any]]:
-    """A grant by its id: the one record an administrator's erasure may take alone."""
+    """A grant by its id, and its tier for the person's preview: the one record an administrator's erasure may take alone."""
 
-    return [{"$match": {"address": identifier}}, {"$project": {"_id": 1}}]
+    return [{"$match": {"address": identifier}}, {"$project": {"admin_tier": 1}}]
 
 
 def build_season_team_pipeline(rows: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
@@ -449,16 +443,16 @@ def find_owner_erasure_refusal(*, identifier: str, grants: Sequence[Mapping[str,
     return APIError(HTTPStatus.CONFLICT, Code.OWNER_ERASURE)
 
 
-def is_own_address(*, identifier: str, actor: str) -> bool:
-    """`own_address`'s judgement, both folded."""
-
-    return identifier == actor
-
-
 def admin_address_denied(*, identifier: str, actor: str, grants: Sequence[Mapping[str, Any]]) -> bool:
     """`admin_address`'s judgement: the address holds a grant and the actor no owner's power."""
 
     return admin_tier_of(identifier, grants) is not None and not holds_an_owners_power(actor=actor, grants=grants)
+
+
+_OFF_LIMITS_CODES: Final[Mapping[FLAddressChangeViewableDenied, FieldCode]] = {
+    "own_address": Code.OWN_ADDRESS,
+    "admin_address": Code.ADMIN_ADDRESS,
+}
 
 
 def find_off_limits_refusal(*, identifier: str, actor: str, grants: Sequence[Mapping[str, Any]], path: FieldPath) -> FieldFault | None:
@@ -470,13 +464,9 @@ def find_off_limits_refusal(*, identifier: str, actor: str, grants: Sequence[Map
     `as_judged_on_stored_state`.
     """
 
-    if is_own_address(identifier=identifier, actor=actor):
-        return FieldFault(path=path, code=Code.OWN_ADDRESS, status=HTTPStatus.FORBIDDEN)
+    denied = address_change_viewable_denied(identifier, actor=actor, grants=grants)
 
-    if admin_address_denied(identifier=identifier, actor=actor, grants=grants):
-        return FieldFault(path=path, code=Code.ADMIN_ADDRESS, status=HTTPStatus.FORBIDDEN)
-
-    return None
+    return None if denied is None else FieldFault(path=path, code=_OFF_LIMITS_CODES[denied], status=HTTPStatus.FORBIDDEN)
 
 
 def find_foreign_address_change_refusal(*, addresses: Iterable[str], actor: str, grants: Sequence[Mapping[str, Any]]) -> APIError | None:
@@ -497,7 +487,8 @@ def address_change_viewable_denied(identifier: str, *, actor: str, grants: Seque
     Their judgements, never their finders: a list leaves out each row it would refuse rather than refusing the list.
     """
 
-    if is_own_address(identifier=identifier, actor=actor):
+    # Both folded.
+    if identifier == actor:
         return "own_address"
     if admin_address_denied(identifier=identifier, actor=actor, grants=grants):
         return "admin_address"

@@ -281,7 +281,7 @@ async def start_the_change_in_session(
 
 
 # Why the effect is refused, in the order the link's view ranks its states.
-FLAddressChangeCause = Literal["expired", "taken", "new_granted", "occupied"]
+FLAddressChangeCause = Literal["expired", "taken"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -477,8 +477,6 @@ async def judge_the_effect_in_session(
     record: Mapping[str, Any],
     holdings: Holdings,
     records: RecordCollections,
-    spieler_collection: ReadCollection,
-    grants_collection: ReadCollection,
     occupancy: Occupancy,
     # The link's own deadline, judged first.
     expired: bool,
@@ -489,7 +487,7 @@ async def judge_the_effect_in_session(
     """Every judgement the effect makes, in the order the link's view ranks its states, read in `session`.
 
     One judgement for every caller, so none parts on what refuses, but for one case: at the hourly pass a holder's change
-    meets only `taken`, `new_granted` and an entry a person confirmed (`a_confirmed_person_stands_at`).
+    meets only another pupil, a grant and an entry a person confirmed at the new address (`a_confirmed_person_stands_at`).
     """
 
     new_address = str(record["email"])
@@ -499,30 +497,30 @@ async def judge_the_effect_in_session(
     if holdings.empty:
         return Verdict(cause=None, empty=True)
 
-    if holdings.spieler is not None and await another_pupil_holds(
-        spieler_collection=spieler_collection, identifier=sign_in_identifier(new_address), spieler_id=holdings.spieler["_id"], session=session
-    ):
-        return Verdict(cause="taken", empty=False)
+    # Judged in the effect's own read, so nothing reaches the new address between this judgement and the move.
+    if at_the_pass and holdings.grant is not None:
+        folded = sign_in_identifier(new_address)
+        taken = (
+            (
+                holdings.spieler is not None
+                and await another_pupil_holds(
+                    spieler_collection=records.spieler_collection, identifier=folded, spieler_id=holdings.spieler["_id"], session=session
+                )
+            )
+            or await live_grant_of(folded, grants_collection=occupancy.grants_collection, session=session) is not None
+            or await a_confirmed_person_stands_at(new_address, records=records, occupancy=occupancy, session=session)
+        )
+    else:
+        taken = await address_taken(new_address, records=records, occupancy=occupancy, session=session)
 
-    if holdings.grant is not None and (
-        await live_grant_of(sign_in_identifier(new_address), grants_collection=grants_collection, session=session) is not None
-    ):
-        return Verdict(cause="new_granted", empty=False)
-
-    # After the causes naming one kind of entry, so a press names the specific one; judged in the effect's own read, so
-    # nothing reaches the new address between this judgement and the move.
-    judged = a_confirmed_person_stands_at if at_the_pass and holdings.grant is not None else address_taken
-    if await judged(new_address, records=records, occupancy=occupancy, session=session):
-        return Verdict(cause="occupied", empty=False)
-
-    return Verdict(cause=None, empty=False)
+    return Verdict(cause="taken" if taken else None, empty=False)
 
 
 def refusal_of(cause: FLAddressChangeCause | None) -> APIError | None:
     """The refusal a press answers for the judgement's cause, where the link's view shows a state and the pass ends the change.
 
-    Every cause naming who stands at the new address answers `find_taken_refusal`'s one code, so the link's holder learns
-    no more than that the address is someone's.
+    `taken` answers `find_taken_refusal`'s one code whoever stands at the new address, so the link's holder learns no more
+    than that the address is someone's.
     """
 
     match cause:
@@ -530,7 +528,7 @@ def refusal_of(cause: FLAddressChangeCause | None) -> APIError | None:
             return None
         case "expired":
             return link_expired()
-        case "taken" | "new_granted" | "occupied":
+        case "taken":
             return APIError(HTTPStatus.CONFLICT, Code.ADDRESS_CHANGE_TAKEN)
 
 

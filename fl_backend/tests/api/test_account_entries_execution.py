@@ -8,6 +8,7 @@ selections and predicates, so each case also holds the set to what the seed mean
 both sides alike would leave the two equal.
 """
 
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -23,7 +24,7 @@ from app.shared.einwilligung_evidence import TextVersions
 from app.shared.folding import sign_in_identifier
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY
-from tests.database import a_clean_database
+from tests.database import held_corpus, shared_client
 from tests.documents import (
     AUSTRITT,
     SCHIEDSRICHTER_TEXT_VERSIONS,
@@ -238,32 +239,36 @@ def _counted(entries: frozenset[tuple[str, Any]]) -> set[tuple[str, str]]:
     return {(kind, f"{key[0]}/{key[1]}" if kind == "seats" else str(key)) for kind, key in entries}
 
 
+# Module-scoped, under the shipped indexes: every case below reads this corpus and none writes it, which `held_corpus`
+# keeps from being left as a claim.
+@pytest.fixture(scope="module")
+async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
+    async with held_corpus(mongo_replica_set_url, DATABASE_NAME, _seed):
+        yield mongo_replica_set_url
+
+
 @pytest.mark.db
 @pytest.mark.parametrize(
     "address", list(EXPECTED), ids=["every kind and state", "a domain asked in capitals", "the local part at another domain", "nothing held"]
 )
-async def test_the_gate_counts_exactly_what_the_account_page_serves(mongo_replica_set_url: str, address: str):
-    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME, constraints=True) as (_client, database):
-        await _seed(database)
-        _subject, entries = await find_own_entries(sign_in_identifier(address), record_collections(database))
-        async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-            response = await http.get(ACCOUNT_PATH, headers=_person(address))
-            assert response.status_code == 200, response.text
+async def test_the_gate_counts_exactly_what_the_account_page_serves(seeded_league: str, address: str):
+    _subject, entries = await find_own_entries(sign_in_identifier(address), record_collections(shared_client(seeded_league)[DATABASE_NAME]))
+    async with app_client(seeded_league, app=app_under_test(DATABASE_NAME), now=NOW) as http:
+        response = await http.get(ACCOUNT_PATH, headers=_person(address))
+        assert response.status_code == 200, response.text
 
-        counted, served = _counted(entries), _served(response.json())
+    counted, served = _counted(entries), _served(response.json())
 
     assert served == counted
     assert served == EXPECTED[address]
 
 
 @pytest.mark.db
-async def test_the_account_page_serves_a_registration_as_its_pupil_stored_it(mongo_replica_set_url: str):
+async def test_the_account_page_serves_a_registration_as_its_pupil_stored_it(seeded_league: str):
     """The stored fields the box names its pupil by, and the words' fill read today."""
 
-    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME, constraints=True) as (_client, database):
-        await _seed(database)
-        async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-            response = await http.get(ACCOUNT_PATH, headers=_person(WILTRUDIS))
+    async with app_client(seeded_league, app=app_under_test(DATABASE_NAME), now=NOW) as http:
+        response = await http.get(ACCOUNT_PATH, headers=_person(WILTRUDIS))
 
     assert response.status_code == 200, response.text
     [entry] = [entry for entry in response.json()["registrierungen"] if entry["registrierung_id"] == str(REGISTRIERUNG_NEW)]

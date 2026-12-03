@@ -327,11 +327,7 @@ class Subject:
 async def resolve_subject(
     identifier: str,
     *,
-    saison_teams_collection: ReadCollection,
-    bewerbungen_collection: ReadCollection,
-    schiedsrichter_collection: ReadCollection,
-    spieler_collection: ReadCollection,
-    registrierungen_collection: ReadCollection,
+    records: RecordCollections,
     address_changes_collection: ReadCollection,
     grants_collection: ReadCollection,
     # The erasure's transaction, or the preview's snapshot, so the preview names the records of one moment.
@@ -347,11 +343,11 @@ async def resolve_subject(
 
     return Subject(
         identifier=identifier,
-        saison_teams=await read(saison_teams_collection, build_erasure_seat_pipeline(identifier)),
-        bewerbungen=await read(bewerbungen_collection, build_erasure_seat_pipeline(identifier)),
-        schiedsrichter=await read(schiedsrichter_collection, build_erasure_referee_pipeline(identifier)),
-        spieler=next(iter(await read(spieler_collection, build_erasure_pupil_pipeline(identifier))), None),
-        registrierungen=await read(registrierungen_collection, build_erasure_registrierung_pipeline(identifier)),
+        saison_teams=await read(records.saison_teams_collection, build_erasure_seat_pipeline(identifier)),
+        bewerbungen=await read(records.bewerbungen_collection, build_erasure_seat_pipeline(identifier)),
+        schiedsrichter=await read(records.schiedsrichter_collection, build_erasure_referee_pipeline(identifier)),
+        spieler=next(iter(await read(records.spieler_collection, build_erasure_pupil_pipeline(identifier))), None),
+        registrierungen=await read(records.registrierungen_collection, build_erasure_registrierung_pipeline(identifier)),
         address_change=await read(address_changes_collection, build_erasure_address_change_pipeline(identifier)),
         grants=await read(grants_collection, build_erasure_grant_pipeline(identifier)),
     )
@@ -469,30 +465,20 @@ async def erase_the_pupil_in_session(
 
 
 async def erase_everything(
-    identifier: str,
+    subject: Subject,
     *,
     collections: ErasureCollections,
     now: datetime,
-    # The caller's transaction, every step committing together or none.
+    # The caller's transaction, the one `subject` was resolved in, every step committing together or none.
     session: AsyncClientSession,
 ) -> Erasure:
-    """Erase every record of this folded address, in the caller's transaction.
+    """Erase every record of the subject's folded address, in the caller's transaction.
 
     Every step reaching a person's references runs before the step removing the person. A request's route notes the
     answer's `records`, `seats` and `rows` in its `Journal`, which writes the erasure's lines once it commits.
     """
 
-    subject = await resolve_subject(
-        identifier,
-        saison_teams_collection=collections.saison_teams_collection,
-        bewerbungen_collection=collections.bewerbungen_collection,
-        schiedsrichter_collection=collections.schiedsrichter_collection,
-        spieler_collection=collections.spieler_collection,
-        registrierungen_collection=collections.registrierungen_collection,
-        address_changes_collection=collections.address_changes_collection,
-        grants_collection=collections.grants_collection,
-        session=session,
-    )
+    identifier = subject.identifier
 
     await erase_kontaktperson_in_session(
         saison_teams_collection=collections.saison_teams_collection,

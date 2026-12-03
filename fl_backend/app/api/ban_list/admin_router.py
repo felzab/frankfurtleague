@@ -14,7 +14,7 @@ from app.api.grants.guard import ADMIN_TIER
 from app.api.outbox.schemas import FLBanData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.saisons.crud import pull_governing_saison_id
-from app.core.crud import anchor_in_db, delete_many_from_db, post_one_to_db, pull_one_from_db, refuse, refuse_faults
+from app.core.crud import delete_many_from_db, post_one_to_db, refuse, refuse_faults
 from app.core.dependencies import (
     AddressChangeReadCollection,
     BanListCollection,
@@ -27,6 +27,7 @@ from app.core.dependencies import (
     SaisonsCollection,
     SnapshotSession,
 )
+from app.core.exceptions import DocumentNotFoundError
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
@@ -109,9 +110,6 @@ async def post_ban_list_entry(
         # Through the grants' anchor: a grant of this address committing beside this ban writes the
         # same rows, so one of the two retries and meets the other's refusal.
         running_saison_id = await judge(await pull_the_list_to_judge(grants_collection=grants_collection, session=session), session)
-        # The rollover demotes this season, and its sweep cannot see a row inserted after its snapshot:
-        # without this write both commit, and a bound the sweep never judged stands past its season.
-        await anchor_in_db(collection=saisons_collection, db_filter={"_id": running_saison_id}, session=session)
         barred_until_saison_id = compose_barred_until_saison_id(running_saison_id=running_saison_id)
 
         document: dict[str, Any] = {
@@ -159,10 +157,8 @@ async def delete_ban_list_entry(
     """Lift a ban before it lapses, deleting its row for good."""
 
     async def lift_the_ban(session: AsyncClientSession) -> None:
-        # Resolved first so a miss is a 404: a removal taking no row is an ordinary empty result and would answer 204.
-        await pull_one_from_db(collection=ban_list_collection, db_filter={"_id": ban_list_entry_id}, projection=["_id"], session=session)
-
-        await delete_many_from_db(collection=ban_list_collection, db_filter={"_id": ban_list_entry_id}, session=session)
+        if not (await delete_many_from_db(collection=ban_list_collection, db_filter={"_id": ban_list_entry_id}, session=session)).deleted_count:
+            raise DocumentNotFoundError()
         await record_act(collection=ban_list_collection, action="ban.removed", record_id=ban_list_entry_id, session=session)
 
     await transact(db, lift_the_ban)

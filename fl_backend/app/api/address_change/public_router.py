@@ -58,7 +58,6 @@ from app.core.dependencies import (
     GrantsCollection,
     GrantsReadCollection,
     OutboxCollection,
-    SpielerReadCollection,
 )
 from app.core.exceptions import link_expired
 from app.core.recording import ACT_BY_SYSTEM, record_act
@@ -93,11 +92,6 @@ def _day_of(moment: datetime | None) -> str | None:
     return None if moment is None else german_day(moment)
 
 
-# Causes the press refuses for the replaced address's sake, which the view reads alike as unconfirmable, as the press
-# answers all three with one code: the link's holder learns no more than that the new address is someone's.
-_NOT_CONFIRMABLE = frozenset({"taken", "new_granted", "occupied"})
-
-
 # A POST that reads, so the token travels in a body and never in a second URL.
 @router.post(
     "/view",
@@ -108,7 +102,6 @@ async def get_address_change_view(
     view_data: FLTokenPayload,
     address_changes_collection: AddressChangeReadCollection,
     records: SubjectLookup,
-    spieler_collection: SpielerReadCollection,
     grants_collection: GrantsReadCollection,
     germany_now: GermanyNow,
 ) -> FLAddressChangeViewResponse:
@@ -163,14 +156,12 @@ async def get_address_change_view(
             record=record,
             holdings=holdings,
             records=records,
-            spieler_collection=spieler_collection,
-            grants_collection=grants_collection,
             occupancy=Occupancy(grants_collection=grants_collection, address_changes_collection=address_changes_collection),
             expired=False,
             session=None,
         )
         # An address left holding nothing to move too: the press refuses `address_change_nothing`, and the link lapses.
-        not_confirmable = verdict.cause in _NOT_CONFIRMABLE or verdict.empty
+        not_confirmable = verdict.cause is not None or verdict.empty
 
     state = new_state(record, now=germany_now, not_confirmable=not_confirmable)
 
@@ -187,8 +178,9 @@ async def get_address_change_view(
 @router.post(
     "",
     summary="Confirm or decline a pending address",
-    # `uniq_spieler_email` and `uniq_grant_address` stay unreached: the in-session reads of another pupil and of the new
-    # address's grant include every row either index holds.
+    # A press alone never reaches `uniq_spieler_email` or `uniq_grant_address`, whose rows `address_taken`'s in-session
+    # reads refuse first; two presses at once meet the pupil's index as a write conflict, which those reads refuse on
+    # the retry.
 )
 async def post_address_change_answer(
     answer_data: FLAddressChangeAnswerPayload,
@@ -243,8 +235,6 @@ async def post_address_change_answer(
             record=record,
             holdings=holdings,
             records=collections.records,
-            spieler_collection=collections.spieler_collection,
-            grants_collection=collections.grants_collection,
             occupancy=Occupancy(
                 grants_collection=collections.grants_collection, address_changes_collection=collections.address_changes_collection
             ),

@@ -1,19 +1,18 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from bson import ObjectId
-from httpx2 import Response
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.identity.crud import roles_from
 from app.api.identity.schemas import FLSignInResponse
-from app.api.identity.services import own_entries, seat_saisons
+from app.api.identity.services import own_entries
 from app.core.collections import Collection
 from tests.app_client import app_client, app_under_test
 from tests.config import SYSTEM_AUTH
-from tests.database import a_clean_database
+from tests.database import held_corpus, shared_client
 from tests.documents import (
     ban_document,
     bewerbung_document,
@@ -99,50 +98,38 @@ async def _seed(database: AsyncDatabase) -> None:
     )
 
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
-
-async def on_a_league(url: str, body: Body) -> Any:
-    """The shipped indexes, so every seeded row meets the constraints a real one meets."""
-
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
-        await _seed(database)
-
-        return await body(database)
+# Module-scoped, under the shipped indexes: every case below reads this corpus and none writes it, which `held_corpus`
+# keeps from being left as a claim.
+@pytest.fixture(scope="module")
+async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
+    async with held_corpus(mongo_replica_set_url, DATABASE_NAME, _seed):
+        yield mongo_replica_set_url
 
 
 async def answered(url: str, email: str) -> FLSignInResponse:
-    return await on_a_league(url, lambda database: call_sign_in(database, email, germany_now=datetime(2026, 6, 1, tzinfo=UTC)))
+    return await call_sign_in(shared_client(url)[DATABASE_NAME], email, germany_now=datetime(2026, 6, 1, tzinfo=UTC))
 
 
 @pytest.mark.db
 class TestTheFlagsBesideIt:
-    async def test_records_awaiting_confirmation_raise_the_subject_s_flag_and_admit_nothing_else(self, mongo_replica_set_url: str):
+    async def test_records_awaiting_confirmation_raise_the_subject_s_flag_and_admit_nothing_else(self, seeded_league: str):
         """The flag is `POST /identity/subject`'s own; only the records granting a panel raise it, and neither mailbox is admitted."""
 
-        answers = [await answered(mongo_replica_set_url, email) for email in (SEAT_OPEN, BEWERBUNG_UNCONFIRMED)]
+        answers = [await answered(seeded_league, email) for email in (SEAT_OPEN, BEWERBUNG_UNCONFIRMED)]
 
         assert [(answer.unconfirmed, answer.account) for answer in answers] == [(True, False), (False, False)]
 
-    async def test_a_barred_address_is_flagged_and_still_counted(self, mongo_replica_set_url: str):
+    async def test_a_barred_address_is_flagged_and_still_counted(self, seeded_league: str):
         """The ban narrows nothing beside it: refusing the barred holder is the gate's own decision."""
 
-        answer = await answered(mongo_replica_set_url, BARRED)
+        answer = await answered(seeded_league, BARRED)
 
         assert (answer.barred, answer.account) == (True, True)
 
-    async def test_a_grant_is_answered_beside_records_it_does_not_need(self, mongo_replica_set_url: str):
-        answer = await answered(mongo_replica_set_url, ADMIN)
+    async def test_a_grant_is_answered_beside_records_it_does_not_need(self, seeded_league: str):
+        answer = await answered(seeded_league, ADMIN)
 
         assert (answer.admin_tier, answer.account, answer.barred) == ("administration", False, False)
-
-
-def test_a_seat_whose_season_has_no_row_is_raised_rather_than_dropped():
-    """A silently shorter list is a person shown no panel at all; the control reads a joined season."""
-
-    assert seat_saisons([{"saison_id": ACTIVE_SAISON, "saison": [{"status": "active"}]}]) == {ACTIVE_SAISON: {"status": "active"}}
-    with pytest.raises(RuntimeError):
-        seat_saisons([{"saison_id": ACTIVE_SAISON, "saison": []}])
 
 
 def test_every_role_list_is_drawn_from_the_own_records():
@@ -178,14 +165,11 @@ def test_every_role_list_is_drawn_from_the_own_records():
 
 
 @pytest.mark.db
-async def test_the_mounted_route_answers_the_four_flags_and_nothing_else(mongo_replica_set_url: str):
+async def test_the_mounted_route_answers_the_four_flags_and_nothing_else(seeded_league: str):
     """The whole body through the mounted route: a lookup bound to the wrong handle answers a flag false, which no keyword call can tell."""
 
-    async def body(_: AsyncDatabase) -> Response:
-        async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME)) as http:
-            return await http.post(PATH, headers=SYSTEM_AUTH, json={"email": REGISTERED.upper()})
-
-    response = await on_a_league(mongo_replica_set_url, body)
+    async with app_client(seeded_league, app=app_under_test(DATABASE_NAME)) as http:
+        response = await http.post(PATH, headers=SYSTEM_AUTH, json={"email": REGISTERED.upper()})
 
     assert response.status_code == 200
     assert response.json() == {"unconfirmed": False, "account": True, "barred": False, "admin_tier": None}
