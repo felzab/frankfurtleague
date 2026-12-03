@@ -172,6 +172,7 @@ async def press_answer(database: AsyncDatabase, client: AsyncMongoClient, row_id
         records=record_collections(database),
         db=client,
         germany_now=NOW,
+        today=TODAY,
     )
 
 
@@ -1203,6 +1204,7 @@ async def as_the_referee(database: AsyncDatabase, client: AsyncMongoClient, answ
         records=record_collections(database),
         db=client,
         germany_now=NOW,
+        today=TODAY,
     )
 
 

@@ -38,10 +38,10 @@ from app.api.spielbestaetigungen.services import (
 from app.api.spiele.crud import pull_booked_slots, pull_saison_membership, pull_spieltag_span
 from app.api.spiele.schemas import FLSpiel
 from app.api.spiele.services import find_claims_made, find_clash_refusal, find_eligibility_refusal, find_spiel_date_refusal
-from app.core import clock
 from app.core.crud import anchor_in_db, patch_one_in_db, pull_many_from_db, refuse, refuse_faults
 from app.core.dependencies import (
     DBClient,
+    GermanDay,
     GermanyNow,
     SaisonsCollection,
     SaisonTeamsCollection,
@@ -96,14 +96,13 @@ async def post_schiedsrichter_answer(
     records: SubjectLookup,
     db: DBClient,
     germany_now: GermanyNow,
+    today: GermanDay,
 ) -> None:
     """Record the signed-in referee's first answer about a fixture they are booked on, until its kick-off: accept, or decline giving a reason.
 
     A decline takes them off the fixture, and the caller drops the cached fixture list after a successful answer, since
     either answer can move the referee's name on the public fixture.
     """
-
-    today = clock.german_day(germany_now)
 
     async def answer(session: AsyncClientSession) -> None:
         subject = await roles_of(identifier, records, session=session)
@@ -198,6 +197,7 @@ async def post_team_answer(
     records: SubjectLookup,
     db: DBClient,
     germany_now: GermanyNow,
+    today: GermanDay,
 ) -> None:
     """Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.
 
@@ -205,7 +205,6 @@ async def post_team_answer(
     administrator's own save of that date would be.
     """
 
-    today = clock.german_day(germany_now)
     vorschlag = (
         None
         if answer_data.vorschlag is None

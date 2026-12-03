@@ -80,7 +80,6 @@ from app.api.spielberichte.crud import count_submitted_berichte
 from app.api.spiele.crud import bracket_faults_of
 from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternalListAdapter, has_taken_place, unplayed_filter
 from app.api.spieler.services import CAPPED_KADER_ROW
-from app.core import clock
 from app.core.codes import Code
 from app.core.concurrency import concurrently
 from app.core.crud import (
@@ -349,6 +348,7 @@ async def get_saison_overview(
     spielorte_collection: SpielorteReadCollection,
     schiedsrichter_collection: SchiedsrichterReadCollection,
     germany_now: GermanyNow,
+    today: GermanDay,
 ) -> FLSaisonOverviewResponse:
     """The administrator's Übersicht for one season: its open work on the cards `due`, `ergebnisse`, `dates` and `bewerbungen`.
 
@@ -356,9 +356,7 @@ async def get_saison_overview(
     among it.
     """
 
-    read = await aggregate_many_from_db(
-        collection=saisons_collection, pipeline=build_overview_pipeline(saison_id=saison_id, today=clock.german_day(germany_now))
-    )
+    read = await aggregate_many_from_db(collection=saisons_collection, pipeline=build_overview_pipeline(saison_id=saison_id, today=today))
     if not read:
         raise DocumentNotFoundError()
 

@@ -216,6 +216,7 @@ async def press_answer(
         records=record_collections(database),
         db=client,
         germany_now=now,
+        today=clock.german_day(now),
     )
 
 
@@ -801,6 +802,7 @@ async def einsatz_answer(
         records=record_collections(database),
         db=client,
         germany_now=NOW,
+        today=clock.german_day(NOW),
     )
 
 
