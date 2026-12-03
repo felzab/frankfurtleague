@@ -39,7 +39,6 @@ TODAY = "2026-04-01"
 YESTERDAY = "2026-03-31"
 NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
-# Fixed rather than generated, so a failure names the same row every run.
 BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607950001")
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607950011")
 
@@ -160,7 +159,7 @@ class TestWhatALinkOpens:
     async def test_a_double_seated_persons_link_names_their_second_seat_and_no_other_link_does(
         self, mongo_replica_set_url: str, seat: str, also_seat: str | None
     ):
-        """The third seat is load-bearing: serving the declaration itself would tell the Stellvertretung that two OTHER seats are one person."""
+        """The third seat is load-bearing: serving the declaration itself would tell the Stellvertretung that two other seats are one person."""
 
         paired = bewerbung_document(kontakte=kontakte(trainer_is_also="ansprechperson"))
 
@@ -194,7 +193,7 @@ class TestWhatAConfirmationWrites:
                 "media": {"at": "2026-04-01T10:30:00+00:00", "text_version": documents.SEAT_TEXT_VERSIONS["media"]},
             },
         }
-        # NOT nulled on use: single use is the stamp's doing, so the reopened link can show its state.
+        # Not nulled on use: single use is the stamp's doing, so the reopened link can show its state.
         assert document["confirmations"]["trainer"]["token_hashes"] == [HASHES["trainer"]]
         for seat in ("ansprechperson", "stellvertretung"):
             assert document["kontakte"][seat] == bewerbung_document()["kontakte"][seat], f"the {seat} moved with the Trainer's answer"
@@ -340,7 +339,7 @@ class TestTheLinkIsSpentByTheStamp:
 
 
 class TestADecline:
-    """The person's seat is emptied in ONE transaction, as an erasure does: a person who refuses is not held."""
+    """The person's seat is emptied in one transaction, as an erasure does: a person who refuses is not held."""
 
     async def test_the_seat_is_emptied_the_day_recorded_beside_it_and_still_outstanding(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):

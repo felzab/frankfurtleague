@@ -1,8 +1,4 @@
-"""
-API · which choices an account press's journal line says it withdrew
-
-A restore replays this line: a kept choice named on it takes a consent back from a person who gave it.
-"""
+"""Which choices an account press's journal line names as withdrawn, since a restore replaying a kept one takes a consent back."""
 
 from app.api.account.services import withdrawal_line
 

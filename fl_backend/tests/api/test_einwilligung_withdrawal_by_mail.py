@@ -1,12 +1,4 @@
-"""
-API · an administrator's entry of a withdrawal a person asked for by mail, on every record the address holds
-
-The entry withholds each choice the mail names wherever a record at the address grants it and never grants: the name
-on a pupil's, a referee's and a registration's own record, WhatsApp on a seat, the media consent on every one. Each
-receipt is marked `via` `mail` where a press names a wording, and names the grant it ended, so the record still proves
-what was given before. It moves past each record's count, as the person's own press does, and is recorded in the
-Protokoll and journalled per record. Its dry run answers the same report and writes nothing.
-"""
+"""An administrator's entry of a withdrawal a person asked for by mail, on every record the address holds, and its dry run."""
 
 import logging
 from collections.abc import Mapping
@@ -43,7 +35,6 @@ from tests.documents import (
 from tests.whole_database import everything_in
 from tests.worker import worker_database
 
-# Module level: each entry is one transaction on a real mongod.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_einwilligung_withdrawal_by_mail_test")

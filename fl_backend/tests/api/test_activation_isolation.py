@@ -58,8 +58,7 @@ GROUPS = 4
 TEAMS_PER_GROUP = 4
 QUALIFIERS = 2
 
-# What the seed enters on every fixture of a season it needs FINISHED: `is_unplayed` counts
-# the fixtures owing a result, and one carrying any result owes none.
+# The result the seed enters on every fixture of a season it needs finished, since a fixture carrying any result owes none.
 FINAL_SCORE = "3:0"
 
 # One block of junction-row ids per season, so two seeded seasons cannot collide on `_id`.
@@ -68,16 +67,13 @@ ENTRY_BLOCK = {OUTGOING: "1", TARGET: "2", RIVAL: "3"}
 # The one pupil a case seats, in the incumbent's squad.
 SPIELER = ObjectId("6890a1b2c3d4e5f607a00001")
 
-# Days ahead of the target's seeded start and still after `TODAY`: earlier, so every matchday the seed dates stays
-# inside the season (`saison_span_below_spieltage`), and the start moved is the only thing the patch asks.
+# Days ahead of the target's seeded start and still after `TODAY`, so every matchday the seed dates stays inside the
+# season and the start is all the patch moves.
 MOVED_START = f"{TARGET}-08-28"
 
 
 def seeded_saison(saison_id: str, status: str) -> dict[str, Any]:
-    """The shape rules spelled out: the seed fills and draws each season by them.
-
-    From September of the id's year, so the target has not started on `TODAY` and its rules stay open to a patch.
-    """
+    """A season the seed fills and draws, from September of its year so the target has not started on `TODAY` and stays open."""
 
     return saison_document(
         saison_id,
@@ -124,13 +120,12 @@ async def on_a_league(
         for saison_id in entered:
             await database[Collection.SAISON_TEAMS].insert_many(entry_rows(saison_id))
 
-        # Through the ROUTE rather than by hand: the fixtures an interference then adds to or
+        # Through the route rather than by hand: the fixtures an interference then adds to or
         # removes from are the ones a drawn season really holds, watermark included.
         for saison_id in drawn:
             await call_draw(database, client, saison_id=saison_id, today=TODAY)
-            # The draw leaves every matchday undated, so without this `activate_spieltage_undated` would
-            # answer every case in this file before the interference it is about could be judged. Inside
-            # the season's span, so a patch of its dates is not refused on them.
+            # Dated inside the season's span, since the rollover refuses an undated matchday before any
+            # interference here is judged.
             await database[Collection.SPIELTAGE].update_many(
                 {"saison_id": saison_id}, {"$set": {"start": f"{saison_id}-09-15", "end": f"{saison_id}-09-16"}}
             )
@@ -218,10 +213,7 @@ class TestTwoFirstActivationsRacing:
 
 
 class TestAResultLandingMidPatchIsJudgedAgain:
-    """Two administrators on one season: nothing has taken place when the patch judges, and a result has when it writes.
-
-    The rival writes `spiele`, which a moved start anchors: the anchor conflicts, and the retry refuses.
-    """
+    """A result lands in `spiele`, which a moved start anchors, between the season patch's judgement and its write."""
 
     async def test_the_moved_start_is_refused_on_the_result_entered_under_it(self, mongo_replica_set_url: str):
         """Drop the fixtures' anchor from `patch_saison` and this fails."""
@@ -250,11 +242,7 @@ class TestAResultLandingMidPatchIsJudgedAgain:
 
 
 class TestARolloverLandingMidSaveIsJudgedAgain:
-    """A save on the incumbent: `active` when it judges `saison_past`, `past` when it writes.
-
-    Each save only reads the season's status, so its own write meets the rollover only through an anchor: the rollover's
-    on the incumbent's fixtures, and the club move's and the squad row's on the season document.
-    """
+    """A save on the incumbent judged while it is `active` and written once it is `past`, meeting the rollover only through an anchor."""
 
     async def test_a_spiel_save_is_refused_on_the_rollover_that_landed_under_it(self, mongo_replica_set_url: str):
         """Drop the outgoing fixtures' anchor from `activate_saison` and this fails."""

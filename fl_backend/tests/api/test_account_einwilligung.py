@@ -1,10 +1,4 @@
-"""
-API · the account page's read, and the press its person makes on each record it serves
-
-Four kinds of record beside the pupil's, whose press its own suite holds: a referee row, the seats one person holds
-on a season row, their seats on a pending application, and a pending registration. Each press is judged against the
-page that sent it, so a grant is taken only where the read offered one and a press from an older page is refused.
-"""
+"""The account page's read, and the press its person makes on each record it serves beside the pupil's."""
 
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -105,8 +99,8 @@ def _einwilligung(*, text_versions: TextVersions = SCHIEDSRICHTER_TEXT_VERSIONS,
 
 
 def _referee(referee_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
-    # A name per referee: `app/core/constraints.py :: uniq_schiedsrichter_name` indexes it. Its `version` as the create
-    # writes it, which the editor's save is checked against.
+    # A name per referee, which a unique index holds; and the `version` the create writes, which the editor's save is
+    # checked against.
     return schiedsrichter_document(
         referee_id,
         email=email,
@@ -168,10 +162,7 @@ async def _editor_save(http: AsyncClient, database: AsyncDatabase, *, version: i
 
 
 async def _served_state(http: AsyncClient, email: str, arm: str, **key: str) -> Any:
-    """The state the account read serves one record, by the ids naming it: what a page loaded after the last press posts.
-
-    A press answers nothing, so a second press reads its precondition where the page does.
-    """
+    """The state the account read serves the record the ids name, which a second press echoes, since a press answers nothing."""
 
     served = (await http.get(ACCOUNT_PATH, headers=_person(email))).json()[arm]
     entries = served if isinstance(served, list) else [served]
@@ -370,7 +361,7 @@ class TestGivableIsTheGrantThePressTakes:
 
     @staticmethod
     async def _a_withdrawn_teams_confirmed_seat(database: AsyncDatabase) -> None:
-        # Beside the asker's live seat of the same season, so an `givable` judged by the season alone offers it a grant.
+        # Beside the asker's live seat of the same season, so a `givable` judged by the season alone offers it a grant.
         await database[Collection.SAISON_TEAMS].update_one(
             {"team_id": TEAM_A_OID, "saison_id": ACTIVE_SAISON},
             {"$set": {"kontakte.trainer.einwilligung.confirmed_at": "2026-09-03", "austritt": dict(AUSTRITT)}},
@@ -681,9 +672,8 @@ class TestTheSeatsWhatsAppChoice:
         assert seat[EVIDENCE]["scope"] == SEAT_WITHDRAWAL["scope"]
 
 
-# The unanswered application reads first in the season, the account read sorting a season's applications by id: a
-# read stopping at an application holding none of the person's confirmed seats, rather than passing it, then drops the
-# pending one.
+# The unanswered application sorts first by its id, so a read stopping at an application holding none of the person's
+# confirmed seats, rather than passing it, drops the pending one.
 UNANSWERED_OID = ObjectId("6890a1b2c3d4e5f607850050")
 PENDING_OID = ObjectId("6890a1b2c3d4e5f607850051")
 DECIDED_OID = ObjectId("6890a1b2c3d4e5f607850052")
@@ -995,10 +985,7 @@ class TestAPendingRegistration:
 
 
 async def _seats_disagreeing(database: AsyncDatabase) -> None:
-    """The asker's two seats on each row answered apart: WhatsApp on the first and off on the second, media on both.
-
-    Each seat's link is minted and answered on its own, so a stored row may hold this.
-    """
+    """The asker's two seats on each row answered apart, as each seat's own link may leave them: WhatsApp on the first alone."""
 
     await database[Collection.SAISON_TEAMS].update_one(
         {"team_id": TEAM_A_OID, "saison_id": PAST_SAISON}, {"$set": {"kontakte.trainer.einwilligung.scope": "kontakt_data_whatsapp"}}

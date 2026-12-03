@@ -1,12 +1,4 @@
-"""
-API · the sign-in gate and the account page answer one set of own records
-
-The gate admits an address holding any own record, and the account page is where that person lands: a record
-the gate counts and the page leaves out is a person signed in to an empty page, and one the page serves and
-the gate misses is a person who cannot sign in to withdraw a consent. Both sides read through the shared
-selections and predicates, so each case also holds the set to what the seed means, where a predicate wrong on
-both sides alike would leave the two equal.
-"""
+"""The sign-in gate and the account page answer one set of own records."""
 
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -239,8 +231,7 @@ def _counted(entries: frozenset[tuple[str, Any]]) -> set[tuple[str, str]]:
     return {(kind, f"{key[0]}/{key[1]}" if kind == "seats" else str(key)) for kind, key in entries}
 
 
-# Module-scoped, under the shipped indexes: every case below reads this corpus and none writes it, which `held_corpus`
-# keeps from being left as a claim.
+# One corpus for the module, since no case writes it, which `held_corpus` checks.
 @pytest.fixture(scope="module")
 async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
     async with held_corpus(mongo_replica_set_url, DATABASE_NAME, _seed):
@@ -260,6 +251,7 @@ async def test_the_gate_counts_exactly_what_the_account_page_serves(seeded_leagu
     counted, served = _counted(entries), _served(response.json())
 
     assert served == counted
+    # Both sides read through the same predicates, so one wrong on both alike leaves them equal.
     assert served == EXPECTED[address]
 
 

@@ -19,11 +19,7 @@ class ZorbanaxBoom(RuntimeError):
 
 
 class ExplodingSchule(Mapping[str, Any]):
-    """A block whose every read raises, provoking a non-validation failure inside the guard.
-
-    Pydantic reads a mapping to validate it, so what the `except` catches decides whether a fault in
-    this code reads to an administrator as the school's fault.
-    """
+    """A block whose every read raises inside the guard, where what the `except` catches decides whether it reads as the school's fault."""
 
     def __getitem__(self, key: str) -> Any:
         raise ZorbanaxBoom("the block blew up")

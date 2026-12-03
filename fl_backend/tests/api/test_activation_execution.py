@@ -70,14 +70,13 @@ async def on_a_league(
     spieltage: list[dict[str, Any]] | None = None,
     mutates_schema: bool = False,
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """`mutates_schema=True` where the case attaches a validator (`tests/database.py :: a_clean_database`)."""
+    """`mutates_schema=True` where the case attaches a validator, so the next case rebuilds the schema."""
 
     async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await database[Collection.SAISONS].insert_many(saisons)
         if spiele:
             await database[Collection.SPIELE].insert_many(spiele)
-        # Absent on every case but `activate_spieltage_undated`'s: a season holding no matchday row owes no
-        # date, which is the state each of the older cases here is about.
+        # Only the undated-matchday case seeds matchdays, since a season holding none owes no date.
         if spieltage:
             await database[Collection.SPIELTAGE].insert_many(spieltage)
 

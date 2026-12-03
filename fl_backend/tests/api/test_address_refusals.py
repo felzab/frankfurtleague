@@ -1,11 +1,4 @@
-"""
-API · each administrator operation of `ACTS_ON_AN_ADDRESS` refuses the administrator's own address and a grant holder's
-
-`own_address` refuses the address the administrator acts as, and `admin_address` an address holding a grant to anyone
-without an owner's power, each through `app/api/identity/services.py :: find_off_limits_refusal`: on the box where the
-address is typed, and as a gate where a change's id names it. Each row is asked by an administrator holding no owner's
-power.
-"""
+"""Each operation of `ACTS_ON_AN_ADDRESS` refuses the administrator's own address and a grant holder's to one without an owner's power."""
 
 import logging
 from collections.abc import Awaitable, Callable
@@ -80,10 +73,7 @@ ACTS_ON_AN_ADDRESS: dict[tuple[str, str], Act] = {
 async def asked(
     url: str, caplog: pytest.LogCaptureFixture, key: tuple[str, str], address: str, *, granted_first: bool
 ) -> tuple[str, bool, list[Any]]:
-    """The operation asked at `address` by an administrator holding no owner's power: its refusal, whether nothing moved, its journal.
-
-    The refusal stands on the box the address was typed into, and on none where a change's id names it.
-    """
+    """The operation asked at `address` by an administrator holding no owner's power: its refusal, whether nothing moved, its journal."""
 
     method, _ = key
     box = ACTS_ON_AN_ADDRESS[key].box

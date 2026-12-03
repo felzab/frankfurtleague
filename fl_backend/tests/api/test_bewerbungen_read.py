@@ -40,11 +40,7 @@ def bewerbung_document(
     submitted_at: str = "2026-02-01",
     team_id: ObjectId | None = None,
 ) -> dict[str, Any]:
-    """One stored application. Validated by the route, so every required field is here.
-
-    A `team_id` empties `schule`: the two are exclusive, and a row
-    naming both collides on neither.
-    """
+    """One stored application, its `schule` emptied where a `team_id` names its club, since the two are exclusive."""
 
     return documents.bewerbung_document(
         ObjectId(BEWERBUNG_ID.format(index)),

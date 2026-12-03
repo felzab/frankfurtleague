@@ -1,9 +1,4 @@
-"""
-API · a ban's five-season bound, from the season the write counts it from to the activation that removes the row
-
-The boundary is pinned on BOTH sides: a sweep that always deletes passes one of them, and one that
-never does the other.
-"""
+"""A ban's five-season bound, from the season the write counts it from to the activation that removes the row, pinned on both sides."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -55,11 +50,7 @@ def saison_document(saison_id: str, status: str) -> dict[str, Any]:
 
 
 async def a_drawn_target(database: AsyncDatabase, saison_id: str) -> None:
-    """A `future` season and the one fixture that makes it activatable at all.
-
-    `activate_target_undrawn` refuses an undrawn target before the rollover writes anything, and no matchday
-    row is seeded, a season holding none owing no date (`activate_spieltage_undated`).
-    """
+    """A `future` season and the one fixture that makes it activatable, with no matchday row, since a season holding none owes no date."""
 
     await database[Collection.SAISONS].insert_one(saison_document(saison_id, "future"))
     await database[Collection.SPIELE].insert_one(

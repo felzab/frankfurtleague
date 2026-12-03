@@ -30,7 +30,6 @@ from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.worker import worker_database
 
-# Module level, as the other execution suites mark theirs: every test below reaches a real mongod.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_austritt_notice_test")
@@ -62,10 +61,7 @@ async def save_the_exit(database: AsyncDatabase, client: AsyncMongoClient) -> No
 
 
 class TestAnOpponentHearsOfAnExitAtTheExitsOwnWrite:
-    """No confirmation row names a fixture past the asking window, and the pass never asks one once a club is out.
-
-    The close's list reaching only rows already asked, an opponent of those fixtures would go to the ground unaware.
-    """
+    """No confirmation row names a fixture past the asking window, so a notice reaching only rows already asked leaves an opponent unaware."""
 
     async def test_each_opponent_is_owed_one_notice_over_its_open_spiele_and_the_departed_team_nothing(self, mongo_replica_set_url: str):
         spiele = [
