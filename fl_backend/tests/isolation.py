@@ -130,15 +130,6 @@ class RowsThenTheRival:
         return rows
 
 
-class TheRivalThenRows(RowsThenTheRival):
-    """A `find` cursor reaching the rival's point as its read runs, before any of its rows arrives."""
-
-    async def to_list(self, *args: Any, **kwargs: Any) -> list[Any]:
-        await self._reached()
-
-        return await self._cursor.to_list(*args, **kwargs)
-
-
 class GrantsRunningARivalAfterTheFirstRead(InterleavedCollection):
     """The grants a judging transaction reads, a rival write run once after that read and before its anchor.
 
