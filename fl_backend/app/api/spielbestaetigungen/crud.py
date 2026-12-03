@@ -76,7 +76,7 @@ async def pull_ansetzung_state(
     junction_projection: Mapping[str, Any],
     session: AsyncClientSession | None = None,
 ) -> AnsetzungState | None:
-    """`None` where the fixture is gone: an undraw or a replace removes it with its rows, so a row read outside a transaction can outlive it."""
+    """`None` where the fixture is gone: an undraw removes it with its rows, so a row read outside a transaction can outlive it."""
 
     # The stored fixture whole, which a judgement validates as `FLSpiel` and which names nothing.
     spiel = await spiele_collection.find_one({"_id": spielbestaetigung_raw["spiel_id"]}, session=session)

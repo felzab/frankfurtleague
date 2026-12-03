@@ -443,8 +443,8 @@ def build_spiele_pipeline(
     """Every match read runs this; each side's name and withdrawal join on the document's own `saison_id`.
 
     The fixture stores no name: a side's comes from its season row, so a past season keeps the name a club played it
-    under, and the venue's and the referee's from their current rows. Both spellings of a withdrawal are projected
-    and each read model declares the one it serves: the document is the data, the model the allow-list.
+    under, and the venue's and the referee's from their current rows. A side's `austritt` is projected whole, and each
+    read model declares what it serves: the document is the data, the model the allow-list.
     """
 
     pipeline = _ordered(db_filter, sort_by, limit)
