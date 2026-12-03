@@ -7,7 +7,6 @@ from app.api.outbox.services import enqueue_mails
 from app.api.spielbestaetigungen.crud import (
     JUDGED_JUNCTION_FIELDS,
     JUDGED_SPIEL_FIELDS,
-    anchor_the_mailboxes_told,
     anchor_the_spiele_acted_on,
     pull_ansetzung_state,
     pull_named_spiele,
@@ -44,6 +43,7 @@ from app.core.dependencies import (
     OutboxCollection,
     SaisonsCollection,
     SaisonTeamsCollection,
+    SaisonTeamsReadCollection,
     SchiedsrichterCollection,
     SpielberichteCollection,
     SpielbestaetigungenCollection,
@@ -142,7 +142,7 @@ async def discard_spielbestaetigung(
     spielbestaetigung_id: CustomObjectId,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spiele_collection: SpieleCollection,
-    saison_teams_collection: SaisonTeamsCollection,
+    saison_teams_collection: SaisonTeamsReadCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     germany_now: GermanyNow,
@@ -202,9 +202,6 @@ async def discard_spielbestaetigung(
             reason="discarded", party_kind="team", appointment=spiel_mail_appointment_of(spielbestaetigung_raw=row, names=names)
         )
         mails = team_mails(spielbestaetigung_raw=row, kontakte=junction.get("kontakte"), data=data, occasion="discarded")
-        if mails:
-            # A seat emptied or an address moved beside this write conflicts with it rather than leaving the old mailbox told.
-            await anchor_the_mailboxes_told(saison_teams_collection=saison_teams_collection, saison_team_ids=[junction["_id"]], session=session)
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
 
     await transact(db, discard_the_proposal)
