@@ -24,7 +24,6 @@ from app.api.invitations.services import (
     build_live_team_filter,
     compose_invitation,
     compose_revocation_update,
-    find_invitation_saison_past_refusal,
     owed_invitation_mails,
     plan_invitation_mail,
 )
@@ -66,6 +65,7 @@ from app.api.saisons.services import (
     find_rules_freeze_refusal,
     find_rules_refusal,
     find_saison_create_refusal,
+    find_saison_past_refusal,
     find_saison_span_refusal,
     find_saison_start_austritt_refusal,
     find_saison_start_refusal,
@@ -1170,7 +1170,7 @@ async def post_invitations_mail(
     """
 
     saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"])
-    refuse(find_invitation_saison_past_refusal(saison_status=str(saison_raw["status"])))
+    refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
     entered = await _entered_teams(saison_teams_collection=saison_teams_collection, saison_id=saison_id)
 
