@@ -553,7 +553,13 @@ row expires after twelve months.
 **A rectification is the ordinary admin edit**, made on the page above. Two carry a trap worth
 reading before you save: a club rename fans out into the matches of every season that is not `past`
 ([`../glossary.md`](../glossary.md#spiel)), and a referee rename fans out into every season's
-matches, a referee not being season-scoped.
+matches, a referee not being season-scoped. A contact seat on a row whose season has ended or whose
+club has left it takes no edit, since the contacts editor refuses such a row before it reads the
+seat (`fl_backend/app/api/teams/services.py :: find_kontakt_row_refusal`). The owner corrects such a
+seat by a hand write in [a sitting against the cluster](#23-a-sitting-against-the-cluster), which
+reaches the site as [section 20](#20-after-a-hand-edit-in-mongodb) says; its address moves only as
+the next paragraph says. An erasure is no rectification: it deletes what the person asked to have
+corrected.
 
 **An email address is not an ordinary rectification: it is who can sign in as the person.** A change
 of an address moves, in one step, every pupil row, confirmed referee row, confirmed contact seat,
@@ -572,9 +578,11 @@ registration and grant the address holds, so one sign-in stays whole.
   through, never by replying to the requesting mail: for a pupil, a confirmed contact person of
   their current team, the Trainer or the Ansprechperson on the season row, confirming in writing
   from their own confirmed address; for a referee, a call to the telephone number on their record,
-  or in person at a fixture. Where neither is possible, refuse and say why. Record how you checked
-  as the reason, naming nobody and no address: nothing checks it for a name. Start the change in the
-  address tool with it. The new address confirms by link within
+  or in person at a fixture; for a contact person, an Ansprechperson, a Stellvertretung or a
+  Trainer, another confirmed contact person of the same season row, confirming in writing from their
+  own confirmed address. Where none of the three is possible, refuse and say why. Record how you
+  checked as the reason, naming nobody and no address: nothing checks it for a name. Start the
+  change in the address tool with it. The new address confirms by link within
   `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS` hours, and the change
   takes effect `:: ADDRESS_CHANGE_WAITING_PERIOD_DAYS` days later, judged again then: nothing left
   to move ends it, and so does any entry naming the new address, confirmed or not, a grant and an
@@ -640,7 +648,9 @@ administrator starts a change only for a lost mailbox, as above. A person holdin
 changes theirs there too. Where they cannot sign in, an administrator may instead seat them afresh
 in the contacts editor under the new address, on a row still in its season: the seat is then a new
 entry, its consent, media choice and birthdate asked again through the fresh link, and the old
-entry's records stay at the old address.
+entry's records stay at the old address. A row whose season has ended or whose club has left it
+takes no fresh seat: the address change above moves a confirmed seat there, and the hourly pass
+empties an unconfirmed one past its own day.
 
 **A consent withdrawn by mail is entered on „Widerrufe“, `/admin/withdrawals`, for the address the
 mail came from, and never by an erasure or an edit by hand.** Paste that address, tick exactly what

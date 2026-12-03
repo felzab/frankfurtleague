@@ -17,7 +17,8 @@ than the modules they import:
 - where you touched `fl_backend/app`, every test reading the routes or the OpenAPI document of the
   app `fl_backend/tests/app_client.py :: app_under_test` builds, through
   `fl_backend/tests/core/app_source.py :: api_routes` or the app's `openapi()`, since the sweeps
-  among them judge every operation of the mounted application;
+  among them judge every operation of the mounted application, and
+  `fl_backend/tests/core/test_recording.py`, which reads every module's source;
 - where you touched `fl_frontend/src`, every test importing
   `fl_frontend/src/test-support/treeWalk.ts`, which reads the tree's source, directly or through a
   module importing it.

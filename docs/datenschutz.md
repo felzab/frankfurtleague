@@ -143,11 +143,11 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     confirmation or Widerspruch, and each consent choice with its evidence. Beside them, the
     school's details, its address among them. The persons are named by whoever submits the
     application or by an administrator, so their data is taken from a third party (Art. 14).
-  - Recipients: administrators; an application's Ansprechperson, who is told which other seats are
-    still open and which objected, naming no holder, at an address that may be unconfirmed; every
-    seat holder of a season row, who sees on the team's overview each other seat's holder by name,
-    the seats they hold and whether they confirmed, never their address, telephone number or
-    birthdate (`fl_backend/app/api/teams/schemas.py :: FLTeamSeat`).
+  - Recipients: administrators; an application's Ansprechperson, who is told which seats objected,
+    naming no holder, at an address that may be unconfirmed; every seat holder of a season row, who
+    sees on the team's overview each other seat's holder by name, the seats they hold and whether
+    they confirmed, never their address, telephone number or birthdate
+    (`fl_backend/app/api/teams/schemas.py :: FLTeamSeat`).
 - **Squads** (`registrierungen`, `spieler`, `saison_spieler`, `invitations`).
   - Purpose and basis: entering a pupil in a team's squad and fielding them; Art. 6(1)(f), the
     name's publication and media on consent.
@@ -519,9 +519,9 @@ bound's conditions follow the table.
   seat's link runs (`fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`).
 - **Only a person who confirmed hears of an application's deletion**
   (`fl_backend/app/api/bewerbungen/services.py :: owed_deletion_notices`). A seat never confirmed
-  may be a stranger's. A decline's own mail names the deletion day to the Ansprechperson, who, where
-  they confirmed, is told again when the deletion happens. An application that served ends with no
-  mail.
+  may be a stranger's. A Widerspruch's mail names the deletion day to the Ansprechperson, who, where
+  they confirmed, is told again when the deletion happens. An Absage names the deletion, and no
+  notice follows it; an application that served ends with no mail.
 - **No delivery state has a clock of its own**: each goes with what holds it, the Postausgang row
   its message was sent from or the link entry it went out for. No open or click tracking is
   subscribed ([`ops/runbooks.md`](ops/runbooks.md#10-the-mail-providers-dashboard)).
@@ -535,10 +535,10 @@ bound's conditions follow the table.
   (`fl_backend/app/api/address_change/crud.py :: _move_the_registrierung_in_session`). A move mails
   none where the new mailbox holds its three links or the registration's link is over.
 - **A sent mail's row goes once an address change replaces its address**, as an erasure deletes it
-  (`fl_backend/app/api/address_change/crud.py :: _carry_the_mail`), so nothing about the replaced
-  mailbox outlives the change. Two writes decide by such a row whether a mail is owed, and may owe
-  the new address one mail again: the line-up reminder, to a club whose every reminded seat moved
-  since, and the team's own invitation mail, pressed again on the same day.
+  (`fl_backend/app/api/address_change/crud.py :: _carry_the_mail`). Two writes decide by such a row
+  whether a mail is owed, and may owe the new address one mail again: the line-up reminder, to a
+  club whose every reminded seat moved since, and the team's own invitation mail, pressed again on
+  the same day.
 - **A ban removes itself on the league's calendar rather than a count of days**, at the activation
   that passes its bound: somebody too young stays barred until too old. Its row goes with no
   message. The one sent at the ban goes to an address holding a sign-in account alone
