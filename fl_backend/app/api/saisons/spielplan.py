@@ -31,11 +31,7 @@ class Spielplan:
 
 
 def circle_rounds(teams: int) -> tuple[tuple[tuple[int, int], ...], ...]:
-    """Every round of one group's round robin, as index pairs into its ordered team list.
-
-    A pair's first index is `team1`. Position 0 is pinned while the rest rotate, so its pair flips
-    on odd rounds -- otherwise that club is listed first in every round.
-    """
+    """Every round of one group's round robin, as index pairs into its ordered team list, a pair's first index being `team1`."""
 
     if teams < 2:
         return ()
@@ -53,6 +49,7 @@ def circle_rounds(teams: int) -> tuple[tuple[tuple[int, int], ...], ...]:
             one, other = field[offset], field[size - 1 - offset]
             if one is None or other is None:
                 continue
+            # Position 0's pair flips on odd rounds, or that club would be listed first in every round.
             pairs.append((other, one) if offset == 0 and index % 2 else (one, other))
         rounds.append(tuple(pairs))
         # Position 0 stays put while the rest rotate: rotating the whole list maps this pairing onto
@@ -63,11 +60,7 @@ def circle_rounds(teams: int) -> tuple[tuple[tuple[int, int], ...], ...]:
 
 
 def _seed_at_slot(field: int) -> tuple[int, ...]:
-    """The seed each slot of a `field`-slot bracket holds, left to right.
-
-    Folded rather than tabulated: the fold answers any size, where a table answers the sizes somebody
-    wrote rows for.
-    """
+    """The seed each slot of a `field`-slot bracket holds, left to right."""
 
     seeds = (1,)
     while len(seeds) < field:
@@ -78,11 +71,7 @@ def _seed_at_slot(field: int) -> tuple[int, ...]:
 
 
 def bracket_seeding(*, number_of_gruppen: int, qualifiers_per_gruppe: int) -> tuple[tuple[FLGruppenNames, int], ...]:
-    """Which qualifier stands in each slot of the first knockout round, left to right.
-
-    Constructed rather than searched: the placements grow factorially in the group count, so a search
-    cannot follow a widened `FLGruppenNames`.
-    """
+    """Which qualifier stands in each slot of the first knockout round, left to right."""
 
     field = number_of_gruppen * qualifiers_per_gruppe
     # The product alone settles both factors, every divisor of a power of two being one.
@@ -118,17 +107,14 @@ def _teams_by_gruppe(rules: FLSaisonRules, entered: Sequence[EnteredTeam]) -> di
 
 
 def _side(team: EnteredTeam) -> dict[str, Any]:
-    """One side of a group fixture, composed through the model every read validates against.
+    """One side of a group fixture, composed through the model every read validates against."""
 
-    `keep_oid` holds `team_id` as an ObjectId: dumped to its string, every filter naming the club by
-    its id would miss the fixture.
-    """
-
+    # `keep_oid` holds `team_id` as an ObjectId: dumped to its string, every filter naming the club by its id would miss the fixture.
     return FLSpielTeamField(team_id=team.team_id, tore=None).model_dump(context={"keep_oid": True})
 
 
 def _spieltag(*, saison_id: str, phase: FLSaisonPhase, position: int) -> dict[str, Any]:
-    """One matchday. `position` restarts at 1 in each phase, which is what `uniq_saison_id_saison_phase_position` keys on."""
+    """One matchday, its `position` restarting at 1 in each phase, as `uniq_saison_id_saison_phase_position` keys it."""
 
     return {
         "_id": ObjectId(),
@@ -152,11 +138,7 @@ def _spiel(
     team1_quelle: dict[str, Any] | None = None,
     team2_quelle: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """One fixture carrying every key the fixture's record model requires.
-
-    Nothing is scheduled and nothing has happened, so the rest is null: a date, a venue and a
-    referee are the admin's, and a drawn season states none of them.
-    """
+    """One fixture carrying every key the fixture's record model requires, null where the draw settles nothing."""
 
     return {
         # Real ObjectIds, never their strings, which no filter or join on these ids would match.

@@ -33,24 +33,18 @@ def qualifier_count(rules: FLSaisonRules) -> int:
 
 
 def knockout_phases_for(qualifiers: int) -> tuple[FLSaisonPhase, ...]:
-    """The rounds a bracket of `qualifiers` teams plays, in playing order.
-
-    Read from the end of `KNOCKOUT_PHASES`, which lets a phase be added at the wide end without
-    renaming a round anybody plays. Empty for anything not a power of two in range.
-    """
+    """The rounds a bracket of `qualifiers` teams plays, in playing order, or none for a count not a power of two in range."""
 
     if qualifiers < MIN_QUALIFIERS or qualifiers > MAX_QUALIFIERS or qualifiers & (qualifiers - 1) != 0:
         return ()
 
     rounds = qualifiers.bit_length() - 1
+    # From the end, so a phase added at the wide end renames no round anybody plays.
     return KNOCKOUT_PHASES[-rounds:]
 
 
 def schedule_for(rules: FLSaisonRules) -> tuple[PhaseSchedule, ...]:
-    """The whole season, phase by phase, in playing order.
-
-    A rules combination with no bracket contributes no knockout phases rather than raising.
-    """
+    """The whole season, phase by phase, in playing order, rules no bracket fits contributing no knockout phase rather than raising."""
 
     schedule = [
         PhaseSchedule(

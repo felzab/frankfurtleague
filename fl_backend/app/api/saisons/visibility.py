@@ -17,11 +17,7 @@ class PublicSaison(NamedTuple):
 
 
 async def resolve_public_saison(*, saisons_collection: ReadCollection, saison_id: str | None) -> PublicSaison:
-    """The season named, else the `active` one; 404 where none is, and where the one named is withheld from this tier.
-
-    One read: the withheld status is a term of the filter, so a season being drawn up misses exactly as an id naming
-    none does, and no 403 confirms that it exists.
-    """
+    """The season named, else the `active` one; 404 where none is, and where the one named is withheld from this tier."""
 
     db_filter = CURRENT_SAISON_FILTER if saison_id is None else {"_id": saison_id, **base_tier_status_term()}
     saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter=db_filter, projection=["_id", "rules", "status"])
