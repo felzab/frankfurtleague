@@ -251,7 +251,7 @@ class TestANameAnotherRefereeHolds:
         """Left to the unique index, the refusal names no box and reaches the shared failure line, which sends the administrator to a retry."""
 
         holders = [
-            referee_document(name="Howard Webb", email=CORRECTED_EMAIL),
+            referee_document(name="Max Mustermann", email=CORRECTED_EMAIL),
             referee_document(_id=ObjectId(), email="alte.pfeife@example.com", inactive_since="2026-01-01"),
         ]
 
@@ -563,7 +563,7 @@ class TestTheObjection:
 
 
 CONFIRMED_OID = ObjectId("6890a1b2c3d4e5f607810002")
-CONFIRMED_EMAIL = "rosetti@example.com"
+CONFIRMED_EMAIL = "lieschen.mueller@example.com"
 
 
 class TestTheClock:
@@ -573,7 +573,7 @@ class TestTheClock:
         Erased early, or a confirmed entry erased at all, a referee the league keeps is gone.
         """
 
-        referees = [referee_document(), referee_document(_id=CONFIRMED_OID, name="Roberto Rosetti", email=CONFIRMED_EMAIL)]
+        referees = [referee_document(), referee_document(_id=CONFIRMED_OID, name="Lieschen Müller", email=CONFIRMED_EMAIL)]
 
         async with on_a_league(mongo_replica_set_url, referees=referees) as (database, client):
             await resend(database, client)
