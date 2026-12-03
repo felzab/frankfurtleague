@@ -410,7 +410,7 @@ class TestASeasonEndingUnderAFirstWrite:
 
 class TestAPupilErasedMidWriteConflictsWithTheAnchor:
     async def test_the_write_retries_and_is_refused_on_the_kader_the_erasure_left(self, mongo_replica_set_url: str):
-        """The erasure removes the squad row and the person after this write judged them: the anchor on either conflicts."""
+        """The erasure removes the squad row and the person after this write judged them: the anchor on the person conflicts."""
 
         async def erase_lina(database: AsyncDatabase) -> None:
             await database[Collection.SAISON_SPIELER].delete_one({"spieler_id": LINA})
