@@ -638,9 +638,9 @@ registration and grant the address holds, so one sign-in stays whole.
 address changes there, confirmed by the address on file's link and then by the new mailbox's; an
 administrator starts a change only for a lost mailbox, as above. A person holding only contact seats
 changes theirs there too. Where they cannot sign in, an administrator may instead seat them afresh
-in the contacts editor under the new address: the seat is then a new entry, its consent, media
-choice and birthdate asked again through the fresh link, and the old entry's records stay at the old
-address.
+in the contacts editor under the new address, on a row still in its season: the seat is then a new
+entry, its consent, media choice and birthdate asked again through the fresh link, and the old
+entry's records stay at the old address.
 
 **A consent withdrawn by mail is entered on „Widerrufe“, `/admin/withdrawals`, for the address the
 mail came from, and never by an erasure or an edit by hand.** Paste that address, tick exactly what
@@ -1137,8 +1137,9 @@ evidence having gone with the lost window:
 - **A withdrawal** is set again on its record; a seat's in the `einwilligung` of each seat its
   `seats` name, and no other.
 - **A seat's Widerspruch** empties its seats again.
-- **A referee's** erases the entry again: its file sets the record's `erase_at` to the run's
-  instant, so the next hourly pass erases it as an objection does, its coming bookings with it.
+- **A referee's** erases the entry again: its file sets the record's `confirmation.deadline` to the
+  day before the run, so the next hourly pass erases it as an objection does, its coming bookings
+  with it.
 
 A line names the choice and no value, and each choice withholds by one value on each kind of record.
 `scope` is set to `internal` on a pupil, a referee or a registration, and to `kontakt_data` on a

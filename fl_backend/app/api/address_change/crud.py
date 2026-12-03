@@ -42,7 +42,7 @@ from app.api.outbox.schemas import (
     FLOutboxReference,
     FLOutboxStatus,
 )
-from app.api.outbox.services import SIGN_IN_KINDS, TOMBSTONE_UPDATE, OwedMail, enqueue_mails, final_update, reference_filter
+from app.api.outbox.services import SIGN_IN_KINDS, OwedMail, enqueue_mails, final_update, reference_filter
 from app.api.registrierungen.crud import judge_the_mailbox_in_session
 from app.api.registrierungen.services import (
     build_erasure_registrierung_filter,
@@ -666,16 +666,14 @@ async def move_the_address_in_session(
 
 
 async def _carry_the_mail(outbox_collection: AsyncCollection, old: str, new: str, *, session: AsyncClientSession) -> None:
-    """The person's mail follows them: what is owed the replaced address goes to the new one, and what was sent there keeps its key alone.
+    """The person's mail follows them: what is owed the replaced address goes to the new one, and what was sent there goes.
 
-    A sent mail's recipient and delivery state describe the replaced mailbox, which on the lost-mailbox way may be a
-    stranger's, so they go, and with them the record and seat it is about, so no editor reads that mailbox's delivery as
-    the seat's. The row stands as a tombstone of its key: a pass deciding by its key whether a mail was owed (the line-up
-    reminder's) or a replayed write would otherwise owe it a second time, to the new address. The tombstone goes a
-    retention after its final state, as the row would have. A sign-in library's mail still owed stays where it was owed
-    until it is sent, since it tells of a sign-in asked from that address, and keeps that address until a retention after
-    its final state, as every row does. Matched by equality on `old`, folded as every recipient is stored; then written by
-    id.
+    A sent mail's row describes the replaced mailbox, which on the lost-mailbox way may be a stranger's, so it is deleted
+    as an erasure deletes it. Two writes decide by a sent row's key whether a mail is owed, and may owe the new address
+    one mail again: the line-up reminder, to a club whose every reminded seat moved since, and the team's own invitation
+    press, pressed again the same day. A sign-in library's mail still owed stays where it was owed until it is sent,
+    since it tells of a sign-in asked from that address, and keeps that address until a retention after its final state,
+    as every row does. Matched by equality on `old`, folded as every recipient is stored; then written by id.
     """
 
     rows = await aggregate_many_from_db(
@@ -686,7 +684,7 @@ async def _carry_the_mail(outbox_collection: AsyncCollection, old: str, new: str
     if open := [row["_id"] for row in rows if row["state"] == "open" and row["kind"] not in SIGN_IN_KINDS]:
         await patch_many_in_db(collection=outbox_collection, db_filter={"_id": {"$in": open}}, update={"$set": {"to": new}}, session=session)
     if sent := [row["_id"] for row in rows if row["state"] != "open"]:
-        await patch_many_in_db(collection=outbox_collection, db_filter={"_id": {"$in": sent}}, update=TOMBSTONE_UPDATE, session=session)
+        await delete_many_from_db(collection=outbox_collection, db_filter={"_id": {"$in": sent}}, session=session)
 
 
 def _seat_move(seats: Sequence[str], new_address: str) -> dict[str, Any]:

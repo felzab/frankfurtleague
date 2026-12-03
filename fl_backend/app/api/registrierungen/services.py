@@ -435,11 +435,6 @@ def nummern_in_kader(rows: Iterable[Mapping[str, Any]]) -> frozenset[str]:
 
 
 def _person_fields(*, registrierung_raw: Mapping[str, Any], address: str) -> dict[str, Any]:
-    # Here as well as in the `spieler` record model, which the read-back alone applies: every person the admission
-    # writes passes here, and the administrator's edit requires one by its payload.
-    if not person_name_key(registrierung_raw.get("first_name")):
-        raise ValueError("a registration carrying no forename names no person")
-
     return {
         **{field: registrierung_raw[field] for field in (*PERSON_IDENTITY_FIELDS, "birth_date")},
         "email": address,

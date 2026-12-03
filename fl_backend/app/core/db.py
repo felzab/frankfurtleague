@@ -99,10 +99,10 @@ CLIENT_OPTIONS: Final[Mapping[str, Any]] = {
 }
 
 
-def new_client(uri: str, **options: Any) -> AsyncMongoClient:
-    """A client of `uri` on `CLIENT_OPTIONS`, with a caller's own `options` beside them; constructed, not yet connected."""
+def new_client(uri: str) -> AsyncMongoClient:
+    """A client of `uri` on `CLIENT_OPTIONS`; constructed, not yet connected."""
 
-    return AsyncMongoClient(host=uri, **{**CLIENT_OPTIONS, **options})
+    return AsyncMongoClient(host=uri, **CLIENT_OPTIONS)
 
 
 # The stop's last step, which must end before the kill. Compose's `stop_grace_period` gives the backend

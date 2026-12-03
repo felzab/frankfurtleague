@@ -332,8 +332,6 @@ async def post_event(
             "_id": event_data.id,
             # Never back from a later state, so a redelivery or an event arriving after a later one changes nothing.
             "delivery.state": {"$in": list(FOLLOWS[event_data.state])},
-            # A tombstone takes no event: what its replaced mailbox reports is no longer the person's.
-            "to": {"$type": "string"},
         },
         update={"$set": {"delivery": {"state": event_data.state, "reason": event_data.reason, "at": event_data.at}}},
         session=None,

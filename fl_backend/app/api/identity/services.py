@@ -590,8 +590,8 @@ def erasure_due(*, email: Any, kader_saison_ids: Iterable[str], pending_addresse
     return kept is not None and isinstance(email, str) and email not in pending_addresses and kept.isdisjoint(kader_saison_ids)
 
 
-def build_erasure_due_pipeline(*, kept: frozenset[str], pending_addresses: AbstractSet[str]) -> list[Mapping[str, Any]]:
-    """Every due pupil's id and address: `erasure_due` as one read."""
+def build_erasure_due_page_pipeline(*, kept: frozenset[str], pending_addresses: AbstractSet[str], size: int) -> list[Mapping[str, Any]]:
+    """The first `size` due pupils' ids and addresses in `_id` order: `erasure_due` as one read."""
 
     return [
         # The `$type` term keeps an addressless pupil out: the erasure goes by address.
@@ -608,10 +608,6 @@ def build_erasure_due_pipeline(*, kept: frozenset[str], pending_addresses: Abstr
         },
         {"$match": {"kept": {"$size": 0}}},
         {"$project": {"_id": 1, "email": 1}},
+        {"$sort": {"_id": 1}},
+        {"$limit": size},
     ]
-
-
-def build_erasure_due_page_pipeline(*, kept: frozenset[str], pending_addresses: AbstractSet[str], size: int) -> list[Mapping[str, Any]]:
-    """The first `size` due pupils in `_id` order."""
-
-    return [*build_erasure_due_pipeline(kept=kept, pending_addresses=pending_addresses), {"$sort": {"_id": 1}}, {"$limit": size}]

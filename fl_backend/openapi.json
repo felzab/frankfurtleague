@@ -4302,6 +4302,14 @@
         "const": 14,
         "type": "integer"
       },
+      "FLConfirmationState": {
+        "enum": [
+          "valid",
+          "confirmed",
+          "expired"
+        ],
+        "type": "string"
+      },
       "FLCreatedResponse": {
         "description": "The id a create minted, which the caller reads the new record by.",
         "properties": {
@@ -5580,9 +5588,6 @@
             "title": "Kind",
             "type": "string"
           },
-          "row": {
-            "$ref": "#/components/schemas/FLKontaktRow"
-          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -5605,8 +5610,7 @@
           "saison_id",
           "schule",
           "seats",
-          "deadline",
-          "row"
+          "deadline"
         ],
         "title": "FLKontaktLinkData",
         "type": "object"
@@ -9725,14 +9729,7 @@
         "description": "One referee as their editor reads them: the list's row, the fields the save writes, and the link's days.\n\nNo birthdate: it is asked once for the age check, and no page of the administration shows it.",
         "properties": {
           "confirmation": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLConfirmation"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/FLConfirmation"
           },
           "default_payment": {
             "title": "Default Payment",
@@ -9785,7 +9782,7 @@
             "title": "Schule"
           },
           "state": {
-            "$ref": "#/components/schemas/FLSchiedsrichterEntryState"
+            "$ref": "#/components/schemas/FLConfirmationState"
           },
           "version": {
             "title": "Version",
@@ -9836,7 +9833,7 @@
             "type": "string"
           },
           "state": {
-            "$ref": "#/components/schemas/FLSchiedsrichterEntryState"
+            "$ref": "#/components/schemas/FLConfirmationState"
           }
         },
         "required": [
@@ -9997,15 +9994,6 @@
         ],
         "title": "FLSchiedsrichterConfirmationViewValid",
         "type": "object"
-      },
-      "FLSchiedsrichterEntryState": {
-        "enum": [
-          "unasked",
-          "valid",
-          "expired",
-          "confirmed"
-        ],
-        "type": "string"
       },
       "FLSchiedsrichterKontakt": {
         "description": "A referee's channel as the administration reads it.",

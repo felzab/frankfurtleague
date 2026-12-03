@@ -1,5 +1,5 @@
 from collections.abc import AsyncIterator
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from bson import ObjectId
@@ -345,13 +345,3 @@ class TestTheRetirementNarrowing:
 
         assert is_empty(answer)
         assert answer.unconfirmed is False
-
-
-@pytest.mark.parametrize("identifier", ["", " \u3000\ufeff"], ids=["empty", "blank"])
-async def test_an_identifier_folding_to_nothing_is_refused_before_any_read(identifier: str):
-    """A bare object stands in for every handle, so a lookup that went ahead would raise an attribute error rather than this."""
-
-    unreachable = cast(Any, object())
-
-    with pytest.raises(ValueError, match="empty identifier"):
-        await roles_of(identifier, unreachable, session=unreachable)

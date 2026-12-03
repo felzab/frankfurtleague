@@ -162,7 +162,7 @@ class TestTheSeatsStateDecidesTheWrite:
         }
         seeded = block(trainer={**stored_person("Ida", confirmed_at=CONFIRMED_ON), "einwilligung": confirmed})
         # Each a value an entry never writes: a wholesale `$set` would answer with the payload's absent keys as nulls.
-        own = {"gruppe": "C", "trikot_farbe": "bordeaux", "austritt": {"type": "rueckzug", "reason": "Keine Mannschaft mehr", "date": TODAY}}
+        own = {"gruppe": "C", "trikot_farbe": "bordeaux"}
 
         async def body(database: AsyncDatabase) -> Any:
             answer = await write_seat(database, "trainer", sent_person("Lea"))

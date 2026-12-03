@@ -30,15 +30,15 @@ from app.api.identity.admin_router import post_erasure
 from app.api.identity.crud import find_sign_in, find_subject, unreferenced_of
 from app.api.identity.lookup import MoveCollections
 from app.api.identity.schemas import FLErasurePayload
-from app.api.outbox.schemas import FLBanData, FLOutboxEventPayload, FLOutboxLink, FLOutboxReference, FLPasskeyData, FLRegistrierungLinkData
+from app.api.outbox.schemas import FLBanData, FLOutboxLink, FLOutboxReference, FLPasskeyData, FLRegistrierungLinkData
 from app.api.outbox.services import OwedMail, final_update, row_of
-from app.api.outbox.system_router import post_event, post_handout
+from app.api.outbox.system_router import post_handout
 from app.api.registrierungen.public_router import get_confirmation_view
 from app.api.registrierungen.services import compose_decline_update
 from app.api.spieler.services import build_self_pupil_filter
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.db import new_client
+from app.core.db import CLIENT_OPTIONS
 from app.core.exceptions import APIError, DocumentNotFoundError
 from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS, GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
 from app.shared.schemas.confirmation import FLTokenPayload
@@ -509,7 +509,7 @@ class TestTheConfirmation:
             await database[Collection.SAISON_TEAMS].insert_one(documents.saison_team_document(SAISON_ID, SECOND_TEAM_OID, "Quellbrunn", "QBX"))
             minted = await start(database, client)
             # A client of this case's own, so the spy sees the effect's commands rather than the seeding's.
-            watched = new_client(mongo_replica_set_url, event_listeners=[spy])
+            watched = AsyncMongoClient(host=mongo_replica_set_url, **CLIENT_OPTIONS, event_listeners=[spy])
             try:
                 answered = await answer(watched[DATABASE_NAME], watched, minted.token)
                 # Read before the close sends `endSessions`, which is no command of the effect's.
@@ -1351,7 +1351,7 @@ class TestTheMovedAddressLeavesNothingBehind:
         assert await on_a_person(mongo_replica_set_url, body) == {NEW_EMAIL: []}
 
     async def test_a_holder_s_sent_notices_keep_no_trace_of_the_old_address_past_its_erasure(self, mongo_replica_set_url: str):
-        """A sent notice's row stands as a tombstone of its key, which no erasure reads, so the key names no recipient's address."""
+        """A notice's key names its recipient by grant row, never by address: the rows the other holders were sent outlive the erasure."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await granted(database)
@@ -1361,13 +1361,10 @@ class TestTheMovedAddressLeavesNothingBehind:
             await database[Collection.OUTBOX].update_many({"kind": "grant"}, final_update("sent", now=NOW))
             await sweep(database, client, germany_now=NOW + timedelta(hours=GRANT_WAIT_HOURS, minutes=1))
             await erase(database, client, EMAIL)
-            return await database[Collection.OUTBOX].count_documents({"kind": "grant", "to": None}), await where_held(
-                database, EMAIL, folded=True
-            )
+            return await where_held(database, EMAIL, folded=True)
 
-        tombstones, held = await on_a_person(mongo_replica_set_url, body)
+        held = await on_a_person(mongo_replica_set_url, body)
 
-        assert tombstones > 0
         assert held == {EMAIL: []}
 
 
@@ -1588,7 +1585,8 @@ class TestWhatTheEffectLeavesTheErasure:
         # The fresh link's own deadline, which the mail states.
         owed_now = [(mail["to"], mail["data"]["team"], mail["data"]["deadline"]) for mail in owed]
         assert owed_now == ([(new_address, "Quellbrunn", "2126-04-15")] if mailed else [])
-        assert (old["state"], old["to"]) == ("dropped", None)
+        # Dropped by the move, and then gone with every settled row the replaced address held.
+        assert old is None
 
     async def test_a_declined_registration_moves_too(self, mongo_replica_set_url: str):
         """Left behind, it holds the pupil's name and data where an erasure of the new address never looks, until its month is out."""
@@ -1602,11 +1600,8 @@ class TestWhatTheEffectLeavesTheErasure:
 
         assert (await on_a_person(mongo_replica_set_url, body))["email"] == NEW_EMAIL
 
-    async def test_a_sent_mail_keeps_its_key_alone_and_an_owed_one_follows_the_person(self, mongo_replica_set_url: str):
-        """A pass deciding by a key whether a mail was owed (the line-up reminder's) would owe a deleted row's mail again.
-
-        The tombstone names neither the replaced mailbox nor what it reported, nor the seat a delivery is read by.
-        """
+    async def test_a_sent_mail_goes_and_an_owed_one_follows_the_person(self, mongo_replica_set_url: str):
+        """Kept, a sent row names the replaced mailbox and what it reported for its month, where no erasure of the new one looks."""
 
         reference = FLOutboxReference(collection=Collection.SAISON_TEAMS, id=ObjectId(), seat="trainer")
         data = FLBanData(kind="ban", ban_reason="Erfunden", barred_until_saison_id="2127")
@@ -1617,23 +1612,16 @@ class TestWhatTheEffectLeavesTheErasure:
             owed = row_of(OwedMail(key="reminder/owed", to=EMAIL, data=data, reference=reference), now=NOW, secret=None, valid_until=None)
             await database[Collection.OUTBOX].insert_many([sent, owed])
             await confirmed_and_moved(database, client)
-            # The replaced mailbox's complaint arriving late, which would follow the delivery the row held.
-            late = await post_event(
-                event_data=FLOutboxEventPayload(id=sent["_id"], state="complaint", reason=None, at=NOW),
-                outbox_collection=database[Collection.OUTBOX],
-            )
-            return late.applied, {key: await database[Collection.OUTBOX].find_one({"key": key}) for key in ("reminder/sent", "reminder/owed")}
+            return {key: await database[Collection.OUTBOX].find_one({"key": key}) for key in ("reminder/sent", "reminder/owed")}
 
-        applied, rows = await on_a_person(mongo_replica_set_url, body)
+        rows = await on_a_person(mongo_replica_set_url, body)
 
-        assert applied is False
-        tombstone, owed = rows["reminder/sent"], rows["reminder/owed"]
-        assert tombstone is not None and owed is not None
-        assert (tombstone["state"], tombstone["to"], tombstone["reference"], tombstone["delivery"]) == ("sent", None, None, None)
-        assert owed["to"] == NEW_EMAIL
+        owed = rows["reminder/owed"]
+        assert rows["reminder/sent"] is None
+        assert owed is not None and owed["to"] == NEW_EMAIL
 
-    async def test_a_sent_passkey_notice_keeps_its_key_alone_and_an_owed_one_stays_where_it_was_owed(self, mongo_replica_set_url: str):
-        """Left addressed, a sent notice names the replaced mailbox for its row's month, where no erasure of the new one looks.
+    async def test_a_sent_passkey_notice_goes_and_an_owed_one_stays_where_it_was_owed(self, mongo_replica_set_url: str):
+        """Kept, a sent notice names the replaced mailbox for its row's month, where no erasure of the new one looks.
 
         An owed one tells of a sign-in at the address it was asked from, so it goes there.
         """
@@ -1650,10 +1638,9 @@ class TestWhatTheEffectLeavesTheErasure:
 
         rows = await on_a_person(mongo_replica_set_url, body)
 
-        tombstone, owed = rows["passkey/sent"], rows["passkey/owed"]
-        assert tombstone is not None and owed is not None
-        assert (tombstone["state"], tombstone["to"], tombstone["delivery"]) == ("sent", None, None)
-        assert (owed["state"], owed["to"]) == ("open", EMAIL)
+        owed = rows["passkey/owed"]
+        assert rows["passkey/sent"] is None
+        assert owed is not None and (owed["state"], owed["to"]) == ("open", EMAIL)
 
 
 class TestTheErasure:

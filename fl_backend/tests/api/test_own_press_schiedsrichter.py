@@ -49,7 +49,6 @@ def referee_document() -> dict[str, Any]:
         default_payment=20,
         einwilligung=None,
         confirmation={**minted["confirmation"], "token_hashes": [hash_token(TOKEN)]},
-        erase_at=minted["erase_at"],
         version=SERVED_VERSION,
     )
 
@@ -112,4 +111,3 @@ class TestTheEditorsSaveLandsOverTheAnswer:
 
         assert row["schule"] == "Carl-Schurz-Schule"
         assert (row["birth_date"], row["einwilligung"]["confirmed_at"], row["einwilligung"]["media"]) == (BIRTH_DATE, TODAY, True)
-        assert row["erase_at"] is None

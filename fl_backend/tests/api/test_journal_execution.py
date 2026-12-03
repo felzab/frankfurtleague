@@ -17,11 +17,10 @@ from bson import ObjectId
 from httpx2 import AsyncClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.schiedsrichter.services import compose_confirmation, erase_at_from
+from app.api.schiedsrichter.services import compose_confirmation
 from app.api.teams.services import compose_kontakt_confirmation
 from app.core.collections import Collection
 from app.shared.einwilligung_evidence import TextVersions, evidence_state_of
-from app.shared.links import confirmation_deadline_from
 from app.shared.tokens import hash_token
 from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
@@ -162,7 +161,6 @@ async def seeded(database: AsyncDatabase) -> None:
                 default_payment=20,
                 einwilligung=None,
                 confirmation={**compose_confirmation(today="2126-10-01"), "token_hashes": [hash_token(REFEREE_LINK)]},
-                erase_at=erase_at_from(deadline=confirmation_deadline_from(today="2126-10-01")),
             ),
         ]
     )

@@ -119,7 +119,6 @@ const FACTS: DataPerKind = {
     kind: "kontakt_confirmation",
     deadline: "2026-10-17",
     seats: ["ansprechperson"],
-    row: "open",
     saison_id: "2627",
     schule: "Lessing-Kolleg",
   },

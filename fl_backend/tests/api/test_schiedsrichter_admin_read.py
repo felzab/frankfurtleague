@@ -13,7 +13,7 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.schiedsrichter.admin_router import get_schiedsrichter, get_schiedsrichter_by_id
-from app.api.schiedsrichter.services import entry_state_of
+from app.api.schiedsrichter.services import state_of
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import confirmed_referee_document, schiedsrichter_document
@@ -37,26 +37,23 @@ def link(deadline: str) -> dict[str, Any]:
     ("einwilligung", "confirmation", "state"),
     [
         pytest.param(ANSWERED, link(YESTERDAY), "confirmed", id="an answer over a lapsed link"),
-        pytest.param(ANSWERED, None, "confirmed", id="an answer whose link was retired"),
         pytest.param(None, link(TODAY), "valid", id="a link on its last day"),
         pytest.param(None, link(YESTERDAY), "expired", id="a link past its last day"),
-        pytest.param(None, None, "unasked", id="no link and no answer"),
     ],
 )
-def test_where_an_entry_stands(einwilligung: Mapping[str, Any] | None, confirmation: Mapping[str, Any] | None, state: str):
-    assert entry_state_of(einwilligung=einwilligung, confirmation=confirmation, today=TODAY) == state
+def test_where_an_entry_stands(einwilligung: Mapping[str, Any] | None, confirmation: Mapping[str, Any], state: str):
+    assert state_of(einwilligung=einwilligung, confirmation=confirmation, today=TODAY) == state
 
 
 ANNA_OID = ObjectId("6890a1b2c3d4e5f608510001")
 BEN_OID = ObjectId("6890a1b2c3d4e5f608510002")
 CARL_OID = ObjectId("6890a1b2c3d4e5f608510003")
-DORA_OID = ObjectId("6890a1b2c3d4e5f608510004")
 
 Body = Callable[[AsyncDatabase], Awaitable[Any]]
 
 
 async def on_a_league(url: str, body: Body) -> Any:
-    """Four referees, one in each state: Anna confirmed, Ben asked, Carl's link lapsed, Dora retired and never asked."""
+    """Three referees, one in each state: Anna confirmed, Ben asked, Carl's link lapsed."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
         await database[Collection.SCHIEDSRICHTER].insert_many(
@@ -69,9 +66,6 @@ async def on_a_league(url: str, body: Body) -> Any:
                 ),
                 schiedsrichter_document(
                     CARL_OID, email="carl@example.org", name="Carl Cramer", default_payment=20, einwilligung=None, confirmation=link(YESTERDAY)
-                ),
-                schiedsrichter_document(
-                    DORA_OID, email="dora@example.org", name="Dora Dorn", default_payment=20, einwilligung=None, inactive_since="2026-10-01"
                 ),
             ]
         )
@@ -92,7 +86,7 @@ def keys_anywhere(served: Any) -> set[str]:
 @pytest.mark.db
 class TestTheAdministrationsReads:
     async def test_the_list_serves_each_referee_where_their_entry_stands(self, mongo_replica_set_url: str):
-        """Its read is projected, so a state judged on a field the projection drops reads every referee as never asked."""
+        """Its read is projected, so a state judged on a field the projection drops misreads every referee."""
 
         async def body(database: AsyncDatabase) -> Any:
             return await get_schiedsrichter(schiedsrichter_collection=database[Collection.SCHIEDSRICHTER], today=TODAY)
@@ -103,7 +97,6 @@ class TestTheAdministrationsReads:
             ("Anna Arndt", "confirmed"),
             ("Ben Berg", "valid"),
             ("Carl Cramer", "expired"),
-            ("Dora Dorn", "unasked"),
         ]
 
     async def test_neither_read_serves_a_birthdate_or_the_consents_evidence(self, mongo_replica_set_url: str):

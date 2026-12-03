@@ -9,7 +9,6 @@ from app.api.schiedsrichter.schemas import (
     FLSchiedsrichterConfirmationViewConfirmed,
     FLSchiedsrichterConfirmationViewExpired,
     FLSchiedsrichterConfirmationViewValid,
-    FLSchiedsrichterEntryState,
     FLSchiedsrichterSpiel,
 )
 from app.api.spielberichte.services import takes_a_bericht
@@ -18,7 +17,6 @@ from app.api.spielbestaetigungen.services import AnsetzungState, exit_ends_the_b
 from app.api.spiele.schemas import SONDEREREIGNIS_KEEPING_ITS_SLOT, is_played, unplayed_filter
 from app.api.spiele.services import build_spiele_pipeline
 from app.core import clock
-from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault, Subject
@@ -77,10 +75,6 @@ def find_referee_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIErro
     )
 
 
-# Every predicate below reads a null `confirmation` block as "nothing was ever mailed": a retired referee whose
-# corrected address was stored unmailed holds none.
-
-
 # The record's confirmation block, under which the hand-out stores the hashes it mints.
 CONFIRMATION_FIELD: Final = "confirmation"
 
@@ -90,22 +84,14 @@ ADDRESS_PATH: Final = "kontakt.email"
 
 EINWILLIGUNG_FIELD: Final = "einwilligung"
 
-# The instant the hourly pass erases an unanswered entry, its bookings and confirmation rows with it, which a
-# TTL index deleting the row could not do. On the record rather than inside the block: a retired referee's corrected
-# address nulls the block, and the entry its person never confirmed still goes on the clock its last link started.
-ERASE_AT_FIELD: Final = "erase_at"
-
 
 def build_erasure_due_filter(*, now: datetime) -> Mapping[str, Any]:
-    """Every entry whose deletion date has passed: a confirmed entry holds none, so it is never due."""
+    """Every entry nobody confirmed whose link's deadline is behind it, the deadline's own day still answering.
 
-    return {ERASE_AT_FIELD: {"$lte": now}}
+    The hourly pass erases it, its bookings and confirmation rows with it, which a TTL index deleting the row could not do.
+    """
 
-
-def erase_at_from(*, deadline: str) -> datetime:
-    """The German midnight closing the deadline's day: the link still answers on that day, so the entry outlives it."""
-
-    return clock.german_instant(days_after(day=deadline, days=1), "00:00")
+    return {f"{CONFIRMATION_FIELD}.deadline": {"$lt": clock.german_day(now)}, f"{EINWILLIGUNG_FIELD}.confirmed_at": None}
 
 
 def compose_confirmation(*, today: str) -> dict[str, Any]:
@@ -124,12 +110,9 @@ def compose_entry(*, today: str) -> dict[str, Any]:
 
 
 def compose_mint_update(*, today: str) -> dict[str, Any]:
-    """The whole block, so every link the referee was sent before stops working at this write, and the clock it restarts."""
+    """The whole block, so every link the referee was sent before stops working at this write, and its deadline restarts."""
 
-    return {
-        CONFIRMATION_FIELD: compose_confirmation(today=today),
-        ERASE_AT_FIELD: erase_at_from(deadline=confirmation_deadline_from(today=today)),
-    }
+    return {CONFIRMATION_FIELD: compose_confirmation(today=today)}
 
 
 def compose_einwilligung(*, scope: str, media: bool, today: str) -> dict[str, Any]:
@@ -160,8 +143,8 @@ def compose_confirmation_update(
     # of this referee's stands on, and a dotted `$set` under a null block aborts the transaction.
     record = compose_initial(block=compose_einwilligung(scope=scope, media=media, today=today), at=at, text_versions=text_versions)
 
-    # The clock goes with the answer: a confirmed entry stays until its person or the league ends it.
-    return {"$set": {"birth_date": birth_date, EINWILLIGUNG_FIELD: record, ERASE_AT_FIELD: None}}
+    # The answer stops the clock: a confirmed entry stays until its person or the league ends it.
+    return {"$set": {"birth_date": birth_date, EINWILLIGUNG_FIELD: record}}
 
 
 def build_token_filter(*, token_hash: str) -> Mapping[str, Any]:
@@ -182,16 +165,7 @@ def state_of(*, einwilligung: Any, confirmation: Mapping[str, Any], today: str) 
     return "expired" if deadline_passed(deadline=confirmation["deadline"], today=today) else "valid"
 
 
-def entry_state_of(*, einwilligung: Any, confirmation: Mapping[str, Any] | None, today: str) -> FLSchiedsrichterEntryState:
-    """Where an entry stands as the administration reads it: `state_of`'s state, or `unasked` where no link was owed."""
-
-    if confirmation is not None:
-        return state_of(einwilligung=einwilligung, confirmation=confirmation, today=today)
-
-    return "confirmed" if is_confirmed(einwilligung=einwilligung) else "unasked"
-
-
-# What the administration's list reads of each referee: its row's fields, and what `entry_state_of` judges.
+# What the administration's list reads of each referee: its row's fields, and what `state_of` judges.
 ADMIN_ROW_FIELDS: Mapping[str, int] = {
     "name": 1,
     "kontakt": 1,
@@ -204,9 +178,7 @@ ADMIN_ROW_FIELDS: Mapping[str, int] = {
 def compose_admin(schiedsrichter_raw: Mapping[str, Any], *, today: str) -> dict[str, Any]:
     """A referee's stored row with where the entry stands, for the list's row and the editor alike."""
 
-    state = entry_state_of(
-        einwilligung=schiedsrichter_raw.get(EINWILLIGUNG_FIELD), confirmation=schiedsrichter_raw.get(CONFIRMATION_FIELD), today=today
-    )
+    state = state_of(einwilligung=schiedsrichter_raw.get(EINWILLIGUNG_FIELD), confirmation=schiedsrichter_raw[CONFIRMATION_FIELD], today=today)
 
     return {**schiedsrichter_raw, "state": state}
 
@@ -309,7 +281,7 @@ def compose_correction_update(
         return {"$set": dict(payload)}, False
 
     if stored.get("inactive_since") is not None:
-        return {"$set": {**payload, CONFIRMATION_FIELD: None}}, False
+        return {"$set": {**payload, TOKEN_HASHES_PATH: []}}, False
 
     # An unconfirmed referee's old link went to a mailbox nobody reads, and leaving it live is a
     # credential in the wrong inbox.
@@ -319,7 +291,7 @@ def compose_correction_update(
 def owes_reactivation_mint(*, stored: Mapping[str, Any]) -> bool:
     """Whether bringing this referee back mints them a link: retired, unconfirmed, and holding an address a link can go to.
 
-    A row with no such address comes back unasked; entering one is the save that mints.
+    A row with no such address comes back with no fresh link; entering one is the save that mints.
     """
 
     return (
