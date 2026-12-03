@@ -313,13 +313,13 @@ class TestTheOwedCarries:
                     for position in (1, 2)
                 ]
             )
-            listed = (await get_address_change_moves(address_changes_collection=database[Collection.ADDRESS_CHANGES])).moves
+            listed = (await get_address_change_moves(**wired(get_address_change_moves, database))).moves
             payload = FLAddressChangeMovesDonePayload(ids=[numbered(1)])
-            await post_address_change_moves_done(done_data=payload, address_changes_collection=database[Collection.ADDRESS_CHANGES])
+            await post_address_change_moves_done(done_data=payload, **wired(post_address_change_moves_done, database))
             first = await moves(database)
-            await post_address_change_moves_done(done_data=payload, address_changes_collection=database[Collection.ADDRESS_CHANGES])
+            await post_address_change_moves_done(done_data=payload, **wired(post_address_change_moves_done, database))
             again = await moves(database)
-            left = (await get_address_change_moves(address_changes_collection=database[Collection.ADDRESS_CHANGES])).moves
+            left = (await get_address_change_moves(**wired(get_address_change_moves, database))).moves
 
             found = [(row.id, row.old, row.new) for row in listed], first, again, [row.id for row in left]
 

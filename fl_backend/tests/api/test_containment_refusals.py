@@ -23,6 +23,7 @@ from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault, Subject
 from tests.database import a_clean_database
 from tests.documents import rules_document, schiedsrichter_document, spiel_document, spielort_document
+from tests.handles import wired
 from tests.whole_database import everything_in
 from tests.worker import worker_database
 
@@ -263,8 +264,7 @@ class TestRetiringAVenueOrAReferee:
                 await refusal_of(
                     delete_spielort(
                         spielort_id=RETIRED_SPIELORT,
-                        spielorte_collection=database[Collection.SPIELORTE],
-                        spiele_collection=database[Collection.SPIELE],
+                        **wired(delete_spielort, database),
                         db=client,
                         today=RETIRED_ON,
                     )
@@ -272,8 +272,7 @@ class TestRetiringAVenueOrAReferee:
                 await refusal_of(
                     delete_schiedsrichter(
                         schiedsrichter_id=RETIRED_SCHIEDSRICHTER,
-                        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                        spiele_collection=database[Collection.SPIELE],
+                        **wired(delete_schiedsrichter, database),
                         db=client,
                         today=RETIRED_ON,
                     )

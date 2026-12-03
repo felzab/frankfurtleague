@@ -93,6 +93,7 @@ from tests.erasure_corpus import (
     referee,
     their_seat,
 )
+from tests.handles import wired
 from tests.isolation import InterleavedCollection, outcome_of
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders, actor_headers
@@ -602,11 +603,7 @@ class TestAnAdmissionInsideTheErasure:
                     registrierung_id=PENDING_OID,
                     admit_data=FLRegistrierungAdmitPayload(spieler_id=None),
                     identifier=SEAT_HOLDER,
-                    registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-                    saison_spieler_collection=database[Collection.SAISON_SPIELER],
-                    saison_teams_collection=database[Collection.SAISON_TEAMS],
-                    saisons_collection=database[Collection.SAISONS],
-                    spieler_collection=database[Collection.SPIELER],
+                    **wired(admit, database),
                     records=record_collections(database),
                     db=client,
                 )

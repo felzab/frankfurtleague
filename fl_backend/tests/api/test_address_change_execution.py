@@ -728,13 +728,7 @@ class TestTheNewAddressesOwnRecords:
         async with on_a_person(mongo_replica_set_url) as (database, client):
             payload = FLAddressChangeAdminPayload.model_validate({"address": EMAIL, "email": NEW_EMAIL})
             await call(post_address_change_admin, database, client, address_change_data=payload)
-            late = await post_handout(
-                outbox_collection=database[Collection.OUTBOX],
-                ban_list_collection=database[Collection.BAN_LIST],
-                db=database,
-                db_client=client,
-                germany_now=AFTER_THE_DEADLINE,
-            )
+            late = await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=AFTER_THE_DEADLINE)
             found = [mail.data.kind for mail in late.mails], late.abandoned
 
         assert found == (["address_change_notice"], 1)
@@ -744,13 +738,7 @@ class TestTheNewAddressesOwnRecords:
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
             await call(post_address_change, database, client, address_change_data=FLEmailPayload(email=NEW_EMAIL))
-            late = await post_handout(
-                outbox_collection=database[Collection.OUTBOX],
-                ban_list_collection=database[Collection.BAN_LIST],
-                db=database,
-                db_client=client,
-                germany_now=AFTER_THE_DEADLINE,
-            )
+            late = await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=AFTER_THE_DEADLINE)
             found = late.mails, late.abandoned
 
         assert found == ([], 1)

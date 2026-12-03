@@ -20,6 +20,7 @@ from tests.config import grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import address_change_document, rules_document, saison_document, spieler_document
 from tests.erasure import erased
+from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -86,7 +87,7 @@ async def id_of(database: AsyncDatabase, address: str) -> ObjectId:
 
 async def lift(database: AsyncDatabase, client: AsyncMongoClient, ban_list_entry_id: ObjectId) -> None:
     with acting_as(ADMIN):
-        await delete_ban_list_entry(ban_list_entry_id=ban_list_entry_id, ban_list_collection=database[Collection.BAN_LIST], db=client)
+        await delete_ban_list_entry(ban_list_entry_id=ban_list_entry_id, **wired(delete_ban_list_entry, database), db=client)
 
 
 async def rows_of(database: AsyncDatabase) -> list[Mapping[str, Any]]:
@@ -147,7 +148,7 @@ class TestTheList:
         async with on_a_clean_list(mongo_replica_set_url) as (database, client):
             await ban(database, client)
             await ban(database, client, email=OTHER, ban_reason="Bleibt stehen")
-            listed = (await get_ban_list_entries(database[Collection.BAN_LIST])).ban_list
+            listed = (await get_ban_list_entries(**wired(get_ban_list_entries, database))).ban_list
             first, second, rows = await id_of(database, BANNED_RETYPED), await id_of(database, OTHER), listed
 
         assert sorted((row.id, row.address, row.ban_reason, row.created_at, row.barred_until_saison_id) for row in rows) == sorted(

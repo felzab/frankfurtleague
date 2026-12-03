@@ -36,6 +36,7 @@ from tests.bans import ban_through_the_route
 from tests.config import ADMIN_KEY
 from tests.database import a_clean_database
 from tests.documents import address_change_document, ban_document, grant_document, rules_document, saison_document
+from tests.handles import wired
 from tests.isolation import COMMITTED, GrantsRunningARivalAfterTheFirstRead, InterleavedCollection, outcome_of, refused_code
 from tests.session_headers import StampedHeaders, session_headers
 from tests.stored import the_row
@@ -120,18 +121,14 @@ async def add(
     *,
     acting_as: str = OWNER,
     signed_in_at: int = SIGNED_IN,
-    grants: Any = None,
-    outbox: Any = None,
     now: datetime = NOW,
+    **replaced: Any,
 ) -> None:
     with acts.acting_as(acting_as):
         async with client.start_session(snapshot=True) as session:
             await post_grant(
                 payload=FLEmailPayload(email=email),
-                grants_collection=grants if grants is not None else database[Collection.GRANTS],
-                ban_list_collection=database[Collection.BAN_LIST],
-                address_changes_collection=database[Collection.ADDRESS_CHANGES],
-                outbox_collection=outbox if outbox is not None else database[Collection.OUTBOX],
+                **wired(post_grant, database, **replaced),
                 db=client,
                 operator=acting_as,
                 signed_in=session_of(acting_as, signed_in_at),
@@ -147,14 +144,12 @@ async def remove(
     *,
     acting_as: str = OWNER,
     signed_in_at: int = SIGNED_IN,
-    grants: Any = None,
-    outbox: Any = None,
+    **replaced: Any,
 ) -> None:
     with acts.acting_as(acting_as):
         await delete_grant(
             grant_id=grant_id,
-            grants_collection=grants if grants is not None else database[Collection.GRANTS],
-            outbox_collection=outbox if outbox is not None else database[Collection.OUTBOX],
+            **wired(delete_grant, database, **replaced),
             db=client,
             operator=acting_as,
             signed_in=session_of(acting_as, signed_in_at),
@@ -169,16 +164,14 @@ async def hand_over(
     *,
     acting_as: str = OWNER,
     signed_in_at: int = SIGNED_IN,
-    grants: Any = None,
     now: datetime = NOW,
+    **replaced: Any,
 ) -> None:
     with acts.acting_as(acting_as):
         async with client.start_session(snapshot=True) as session:
             await post_handover(
                 grant_id=grant_id,
-                grants_collection=grants if grants is not None else database[Collection.GRANTS],
-                ban_list_collection=database[Collection.BAN_LIST],
-                outbox_collection=database[Collection.OUTBOX],
+                **wired(post_handover, database, **replaced),
                 db=client,
                 operator=acting_as,
                 signed_in=session_of(acting_as, signed_in_at),
@@ -193,8 +186,7 @@ async def stop(
     with acts.acting_as(acting_as):
         await delete_handover(
             grant_id=grant_id,
-            grants_collection=database[Collection.GRANTS],
-            outbox_collection=database[Collection.OUTBOX],
+            **wired(delete_handover, database),
             db=client,
             operator=acting_as,
             signed_in=session_of(acting_as, signed_in_at),
@@ -206,13 +198,10 @@ async def pass_at(
     database: AsyncDatabase,
     client: AsyncMongoClient,
     now: datetime = NOW + timedelta(days=OWNER_WAIT_DAYS),
-    *,
-    grants: Any = None,
-    outbox: Any = None,
+    **replaced: Any,
 ) -> int:
     answer = await post_handover_pass(
-        grants_collection=grants if grants is not None else database[Collection.GRANTS],
-        outbox_collection=outbox if outbox is not None else database[Collection.OUTBOX],
+        **wired(post_handover_pass, database, **replaced),
         db=client,
         germany_now=now,
     )
@@ -338,7 +327,7 @@ class TestAnAddition:
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             with pytest.raises(RuntimeError):
-                await add(database, client, outbox=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
+                await add(database, client, outbox_collection=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
 
             found = await database[Collection.GRANTS].count_documents({"address": NORA}), await database[Collection.OUTBOX].count_documents({})
 
@@ -453,7 +442,9 @@ class TestARemoval:
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             with pytest.raises(RuntimeError):
-                await remove(database, client, BERND_ID, outbox=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
+                await remove(
+                    database, client, BERND_ID, outbox_collection=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many")
+                )
 
             found = await database[Collection.GRANTS].count_documents({"_id": BERND_ID}), await database[Collection.OUTBOX].count_documents({})
 
@@ -551,7 +542,9 @@ class TestThePass:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await hand_over(database, client)
             with pytest.raises(RuntimeError):
-                await pass_at(database, client, outbox=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
+                await pass_at(
+                    database, client, outbox_collection=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many")
+                )
 
             held = await tiers(database)
 
@@ -563,7 +556,7 @@ class TestThePass:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await hand_over(database, client)
             racing = GrantsRunningARivalAfterTheFirstRead(database[Collection.GRANTS], lambda: stop(database, client))
-            await pass_at(database, client, grants=racing)
+            await pass_at(database, client, grants_collection=racing)
             racing.assert_landed_inside(serially=1)
 
             outcome, held = racing.rival_outcome, await tiers(database)
@@ -581,7 +574,7 @@ class TestTheAnchorClosesEachRace:
     async def test_two_handovers_do_not_both_wait(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             racing = GrantsRunningARivalAfterTheFirstRead(database[Collection.GRANTS], lambda: hand_over(database, client, BERND_ID))
-            outcome = await outcome_of(hand_over(database, client, grants=racing))
+            outcome = await outcome_of(hand_over(database, client, grants_collection=racing))
             racing.assert_landed_inside(serially=1)
 
             found = racing.rival_outcome, outcome, await database[Collection.GRANTS].count_documents({"owner_from": {"$exists": True}})
@@ -591,7 +584,7 @@ class TestTheAnchorClosesEachRace:
     async def test_a_ban_landing_beside_an_addition_of_its_address_refuses_the_addition(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             racing = GrantsRunningARivalAfterTheFirstRead(database[Collection.GRANTS], lambda: ban(database, client))
-            outcome = await outcome_of(add(database, client, grants=racing))
+            outcome = await outcome_of(add(database, client, grants_collection=racing))
             racing.assert_landed_inside(serially=1)
 
             found = racing.rival_outcome, outcome, await addresses(database)
@@ -616,7 +609,7 @@ class TestTheAnchorClosesEachRace:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await hand_over(database, client)
             racing = GrantsRunningARivalAfterTheFirstRead(database[Collection.GRANTS], lambda: pass_at(database, client))
-            outcome = await outcome_of(remove(database, client, BERND_ID, grants=racing))
+            outcome = await outcome_of(remove(database, client, BERND_ID, grants_collection=racing))
             racing.assert_landed_inside(serially=1)
 
             found = racing.rival_outcome, outcome, BERND in await addresses(database)

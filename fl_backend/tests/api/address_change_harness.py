@@ -308,15 +308,7 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, address_
 
     # Claim after claim until one holds nothing, each holding its rows past the next: a page of older mail comes first.
     mails = []
-    while (
-        claim := await post_handout(
-            outbox_collection=database[Collection.OUTBOX],
-            ban_list_collection=database[Collection.BAN_LIST],
-            db=database,
-            db_client=client,
-            germany_now=now,
-        )
-    ).mails:
+    while (claim := await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=now)).mails:
         mails += claim.mails
     links = {_LINKS[mail.data.kind]: mail.token for mail in mails if mail.data.kind in _LINKS}
     holders: dict[str, FLAdminTier | None] = {
