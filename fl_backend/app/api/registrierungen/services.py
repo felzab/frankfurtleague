@@ -94,7 +94,6 @@ def compose_registrierung(
     *,
     saison_id: str,
     team_id: Any,
-    invitation_id: Any,
     first_name: str,
     last_name: str,
     email: str,
@@ -113,7 +112,6 @@ def compose_registrierung(
     return {
         "saison_id": saison_id,
         "team_id": team_id,
-        "invitation_id": invitation_id,
         "submitted_at": today,
         "status": SUBMITTED,
         "first_name": first_name,

@@ -523,13 +523,12 @@ def registrierung_document(
     nummer: str | None = None,
     stufe: str | None = None,
     confirmed: Mapping[str, Any] | None = None,
-    invitation_id: Any = None,
     **fields: Any,
 ) -> dict[str, Any]:
     """A registration as the submission leaves it and, given `confirmed`, as its pupil's own confirmation then does, through their composers.
 
-    `token` is the raw link its hash is minted from; `confirmed` the confirmation composer's keywords. Through a link nobody
-    stores unless `invitation_id` names one, and keyed by its own id, a replay key no other row holds.
+    `token` is the raw link its hash is minted from; `confirmed` the confirmation composer's keywords. Keyed by its own id,
+    a replay key no other row holds.
     """
 
     document = {
@@ -537,7 +536,6 @@ def registrierung_document(
         **compose_registrierung(
             saison_id=saison_id,
             team_id=team_id,
-            invitation_id=ObjectId() if invitation_id is None else invitation_id,
             first_name=first_name,
             last_name=last_name,
             email=email,

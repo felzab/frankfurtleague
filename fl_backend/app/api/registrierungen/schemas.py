@@ -52,9 +52,6 @@ class _RegistrierungStored(BaseModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     saison_id: str
     team_id: CustomObjectId
-    # The invite the token opened, so a row can be read back to the link that produced it after that
-    # link has been revoked and replaced.
-    invitation_id: CustomObjectId
     submitted_at: CustomDateString
     status: FLRegistrierungStatus
     first_name: CustomNonEmptyString

@@ -277,7 +277,6 @@ async def post_registrierung(
                 **compose_registrierung(
                     saison_id=saison_id,
                     team_id=team_id,
-                    invitation_id=invitation_raw["_id"],
                     first_name=registrierung_data.first_name,
                     last_name=registrierung_data.last_name,
                     email=str(registrierung_data.email),
