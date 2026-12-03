@@ -13,7 +13,7 @@ from pymongo.errors import OperationFailure
 
 from app.api.bewerbungen.admin_router import post_kontakt_seat
 from app.api.bewerbungen.schemas import FLBewerbungKontaktSeatPayload
-from app.api.outbox.crud import states_of
+from app.api.outbox.crud import deliveries_of
 from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungLinkData
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -820,7 +820,7 @@ class TestCorrectingOneContactAddress:
         """Traced to the administrator who made it."""
 
         async def last_mail(database: AsyncDatabase) -> Any:
-            states = await states_of(
+            states = await deliveries_of(
                 outbox_collection=database[Collection.OUTBOX], collection=Collection.BEWERBUNGEN, ids=[CORRECTION_BEWERBUNG]
             )
             return states.get((CORRECTION_BEWERBUNG, "ansprechperson"))

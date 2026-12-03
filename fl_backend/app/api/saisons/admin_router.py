@@ -1039,7 +1039,7 @@ async def _mail_one_team(
                 team_id=team["team_id"],
                 team_name=team["name"],
                 saison_id=saison_id,
-                recipient=plan.recipient,
+                recipients=plan.recipients,
                 occasion="dispatch",
             ),
             now=now,

@@ -27,7 +27,7 @@ from app.api.grants.services import compose_notice
 from app.api.identity.lookup import MoveCollections, RecordCollections
 from app.api.identity.services import is_own_schiedsrichter, is_own_spieler, own_seats
 from app.api.kontakte.services import rows_seating
-from app.api.outbox.crud import state_of
+from app.api.outbox.crud import delivery_of
 from app.api.outbox.schemas import (
     FLAddressChangeDiscardedData,
     FLAddressChangeEffectiveData,
@@ -296,7 +296,7 @@ async def state_of_the_link(
 ) -> FLOutboxStatus | None:
     """What became of the new mailbox's last link mail, never the address on file's notice owed about the same change."""
 
-    return await state_of(
+    return await delivery_of(
         outbox_collection=outbox_collection, reference=_reference(address_change_id), kind="address_change_link", session=session
     )
 

@@ -185,7 +185,7 @@ class TeamNotice:
     team1_name: str
     team2_name: str
     old: FLSpielbestaetigungAppointment
-    recipient: list[Recipient]
+    recipients: list[Recipient]
     # A move's notice alone: the slot moved to, and whether the party is still the fixture's.
     moved_to: Mapping[str, Any] | None = None
     stays: bool | None = None
@@ -307,13 +307,13 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
 
         key = (kind, row_id)
         if key not in grouped:
-            grouped[key] = TeamNotice(spielbestaetigung_id=row_id, old=old, recipient=[], **names)
+            grouped[key] = TeamNotice(spielbestaetigung_id=row_id, old=old, recipients=[], **names)
             {
                 "spiel_moved": pass_.new_ansetzungen,
                 "spiel_cancelled": pass_.spiel_cancelled,
                 "spiel_reinstated": pass_.spiel_reinstated,
             }[kind].append(grouped[key])
-        grouped[key].recipient.append(Recipient(address=mail.to, seats=seats))
+        grouped[key].recipients.append(Recipient(address=mail.to, seats=seats))
 
     return pass_
 

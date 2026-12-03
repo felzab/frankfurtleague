@@ -5,7 +5,7 @@ from fastapi import APIRouter, status
 from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import Grants, find_own_entry_refusal, may_always_give, press_own_einwilligung
+from app.api.account.services import Giving, find_own_entry_refusal, may_always_give, press_own_einwilligung
 from app.api.identity.crud import refuse_without_a_seat
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_spieler
@@ -110,8 +110,7 @@ async def get_kader(
     records: SubjectLookup,
     session: SnapshotSession,
 ) -> FLKaderResponse:
-    """
-    The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.
+    """The squad of one team in one season for a person holding a contact seat on it, ausgetragen rows included.
 
     Each surname is whole, and no address or telephone number of anybody is served.
     """
@@ -142,8 +141,7 @@ async def patch_kader_row(
     records: SubjectLookup,
     db: DBClient,
 ) -> None:
-    """
-    Replace a live squad row's `nummer`, `position`, `stufe` and `rolle`, as any contact seat of its team may.
+    """Replace a live squad row's `nummer`, `position`, `stufe` and `rolle`, as any contact seat of its team may.
 
     The team and the Nachnominierung flag stay the stored row's, and a shared `nummer` is permitted.
     """
@@ -214,8 +212,7 @@ async def delete_kader_row(
     db: DBClient,
     today: GermanDay,
 ) -> None:
-    """
-    Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.
+    """Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.
 
     The person stays in the league, and only an administrator brings the row back.
     """
@@ -267,8 +264,7 @@ async def patch_einwilligung(
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
-    """
-    Set the two choices of the signed-in address's own pupil consent record: the publication scope and the media consent.
+    """Set the two choices of the signed-in address's own pupil consent record: the publication scope and the media consent.
 
     Each moved choice is written with its evidence, and the caller drops its cached squad lists after a success, since
     the scope decides whether a name is served.
@@ -281,7 +277,7 @@ async def patch_einwilligung(
         own_entry=build_self_pupil_filter(identifier),
         projection={"einwilligung": 1, "birth_date": 1},
         owns=is_own_spieler,
-        grants=Grants(may_give=may_always_give, today=today),
+        giving=Giving(may_give=may_always_give, today=today),
         # Past the count: no form saves the consent, so the Spieler editor's next save stands; the press's read in its
         # transaction is what a second press is judged against.
         write=patch_past_the_version_in_db,
@@ -292,8 +288,7 @@ async def patch_einwilligung(
 
 @router.get("/self/saisons", summary="The seasons a signed-in pupil holds a squad row in")
 async def get_self_saisons(identifier: PersonIdentifier, spieler_collection: SpielerReadCollection) -> FLOwnSaisonsResponse:
-    """
-    Every season the signed-in pupil holds a squad row in, the newest first, each with its span.
+    """Every season the signed-in pupil holds a squad row in, the newest first, each with its span.
 
     A deregistered row's season and a planned season are served as any other.
     """
@@ -310,8 +305,7 @@ async def get_self_saisons(identifier: PersonIdentifier, spieler_collection: Spi
 async def get_self_saison(
     saison_id: str, identifier: PersonIdentifier, spieler_collection: SpielerReadCollection
 ) -> FLSpielerSaisonSelfResponse:
-    """
-    The signed-in pupil's squad row of one season, null where they hold none, and their club's fixtures in the draw's order.
+    """The signed-in pupil's squad row of one season, null where they hold none, and their club's fixtures in the draw's order.
 
     Each fixture's `starts` is true where the club's stored line-up starts them, false where it benches them, and null
     where it does not name them or none is stored.

@@ -80,8 +80,7 @@ async def get_spieler_admin(
     saison_teams_collection: SaisonTeamsReadCollection,
     saisons_collection: SaisonsReadCollection,
 ) -> FLSpielerAdminListResponse:
-    """
-    Every squad row of the season, live and ausgetragen alike, each named and with its club.
+    """Every squad row of the season, live and ausgetragen alike, each named and with its club.
 
     `nummer_double` marks a live row whose number another live row of its own squad wears, compared as stored.
     """
@@ -112,8 +111,7 @@ async def get_spieler_saison(
     saison_teams_collection: SaisonTeamsReadCollection,
     saisons_collection: SaisonsReadCollection,
 ) -> FLSpielerSaisonAdminResponse:
-    """
-    What the Spieler editor shows: the person, their squad row of the season, and what its boxes may offer.
+    """What the Spieler editor shows: the person, their squad row of the season, and what its boxes may offer.
 
     `version` is what the one save sends, and `taken_rollen` each role another live row of the squad holds.
     """
@@ -161,8 +159,7 @@ async def patch_spieler_saison(
     saisons_collection: SaisonsCollection,
     db: DBClient,
 ) -> FLVersionResponse:
-    """
-    Save the person's own facts and their squad row of the season together, the team staying the stored row's.
+    """Save the person's own facts and their squad row of the season together, the team staying the stored row's.
 
     A shared `nummer` is permitted.
     """
@@ -251,8 +248,7 @@ async def delete_saison_spieler(
     db: DBClient,
     today: GermanDay,
 ) -> None:
-    """
-    Take a player out of a season's squad, the row staying, marked by `inactive_since`.
+    """Take a player out of a season's squad, the row staying, marked by `inactive_since`.
 
     The row records that this player wore this number in this squad, which stays true after they leave. A finished
     season's squad is its record and is refused.

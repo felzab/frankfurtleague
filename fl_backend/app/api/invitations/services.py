@@ -108,7 +108,7 @@ def confirmed_recipients(*, kontakte: Mapping[str, Any] | None) -> list[Invitati
 class InvitationMailPlan(NamedTuple):
     """What one team's row says, before anything is minted."""
 
-    recipient: list[InvitationRecipient]
+    recipients: list[InvitationRecipient]
     skipped: FLInvitationSkipReason | None
 
 
@@ -147,7 +147,7 @@ def invitation_reference(invitation_id: Any) -> FLOutboxReference:
 
 
 def owed_invitation_mails(
-    *, invitation_id: Any, team_id: Any, team_name: str, saison_id: str, recipient: Sequence[InvitationRecipient], occasion: str
+    *, invitation_id: Any, team_id: Any, team_name: str, saison_id: str, recipients: Sequence[InvitationRecipient], occasion: str
 ) -> list[OwedMail]:
     """One mail per confirmed seat, each keyed by the invite, the occasion and the seat, so a replayed write owes nothing twice.
 
@@ -163,5 +163,5 @@ def owed_invitation_mails(
             link=INVITATION_LINK,
             team=FLOutboxTeam(saison_id=saison_id, team_id=team_id),
         )
-        for person in recipient
+        for person in recipients
     ]

@@ -305,7 +305,7 @@ class TestADiscardedDeclineIsNotAskedAgain:
         assert (told.closed, told.requests, told.einteilungen) == (3, [], [])
         # Alpha's row unanswered, Beta's the discard: each club told of the slot it was asked about.
         assert sorted(
-            (sorted(r.address for r in notice.recipient), notice.old.date, notice.moved_to, notice.stays) for notice in told.new_ansetzungen
+            (sorted(r.address for r in notice.recipients), notice.old.date, notice.moved_to, notice.stays) for notice in told.new_ansetzungen
         ) == [(sorted(address(team_id, seat) for seat in KONTAKT_SEATS), NEXT_WEEK, today, True) for team_id in (ALPHA, BETA)]
         assert [(notice.moved_to, notice.stays) for notice in told.schiedsrichter_new_ansetzungen] == [(today, True)]
         assert discarded["closed"] == {"reason": "ansetzung_changed", "discarded": True, "matched": False}
@@ -397,8 +397,8 @@ class TestADiscardedDeclineIsNotAskedAgain:
         if change == "onto today":
             assert sorted(named) == ["Alpha", "Beta", "Pfiff"]
         notices = [*told.new_ansetzungen, *told.spiel_cancelled]
-        betas = [notice for notice in notices if {recipient.address for recipient in notice.recipient} & {address(BETA, "trainer")}]
-        assert [(notice.old.time, sorted(recipient.address for recipient in notice.recipient)) for notice in betas] == [
+        betas = [notice for notice in notices if {recipient.address for recipient in notice.recipients} & {address(BETA, "trainer")}]
+        assert [(notice.old.time, sorted(recipient.address for recipient in notice.recipients)) for notice in betas] == [
             ("19:00:00", sorted(address(BETA, seat) for seat in KONTAKT_SEATS))
         ]
 
@@ -686,7 +686,7 @@ class TestASideReFieldedNamesThePairingEachPartyWasAskedAbout:
         # Alpha, off the fixture, is told the request it was sent no longer stands, about the pairing it was sent: told it
         # stays, it would read that the match it no longer plays moved.
         assert [
-            ((notice.team1_name, notice.team2_name), notice.moved_to, notice.stays, sorted(r.address for r in notice.recipient))
+            ((notice.team1_name, notice.team2_name), notice.moved_to, notice.stays, sorted(r.address for r in notice.recipients))
             for notice in second.new_ansetzungen
         ] == [(("Alpha", "Beta"), None, False, sorted(address(ALPHA, seat) for seat in KONTAKT_SEATS))]
         assert [(request.team, request.moved_from) for request in second.requests] == [("Beta", left)]
@@ -900,7 +900,7 @@ class TestAnErasedContactIsNotToldTheirSpielMoved:
             passed = await handed_out(database, client, answer, now=NOW)
 
         # The premise: ALPHA's row was closed and its notice went to its other seats.
-        assert address(ALPHA, "ansprechperson") in {recipient.address for notice in passed.new_ansetzungen for recipient in notice.recipient}
+        assert address(ALPHA, "ansprechperson") in {recipient.address for notice in passed.new_ansetzungen for recipient in notice.recipients}
         assert address(ALPHA, "trainer") not in owed_to
 
 
@@ -1077,7 +1077,7 @@ class TestACalledOffSpielTellsEveryPartyItAsked:
             reinstated, stored = await sweep(database, client), await rows(database)
 
         assert (second.closed, second.requests) == (3, [])
-        assert sorted(recipient.address for notice in second.spiel_cancelled for recipient in notice.recipient) == sorted(
+        assert sorted(recipient.address for notice in second.spiel_cancelled for recipient in notice.recipients) == sorted(
             address(team_id, seat) for team_id in (ALPHA, BETA) for seat in KONTAKT_SEATS
         )
         assert [notice.address for notice in second.schiedsrichter_spiel_cancelled] == [REFEREE_EMAIL]
@@ -1109,7 +1109,7 @@ class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
             again = await sweep(database, client)
 
         def mailboxes(teams: list[Any], referees: list[Any]) -> list[str]:
-            clubs = [recipient.address for notice in teams for recipient in notice.recipient]
+            clubs = [recipient.address for notice in teams for recipient in notice.recipients]
             return sorted([*clubs, *(notice.address for notice in referees)])
 
         told = mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled)

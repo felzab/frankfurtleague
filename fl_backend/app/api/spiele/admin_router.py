@@ -58,8 +58,7 @@ async def get_spiele_spielplan(
     spieltage_collection: SpieltageReadCollection,
     spiele_collection: SpieleReadCollection,
 ) -> FLSpieleSpielplanAdminResponse:
-    """
-    Every matchday and knockout round of one season, a planned one included, its matches in the admin shape, in play order.
+    """Every matchday and knockout round of one season, a planned one included, its matches in the admin shape, in play order.
 
     `current_spieltag_id` is the matchday to open on: the first holding a match still to be played, else the last.
     """
@@ -94,8 +93,7 @@ async def get_spiel_admin(
     aufstellungen_collection: AufstellungenReadCollection,
     germany_now: GermanyNow,
 ) -> FLSpieleAdminSingleResponse:
-    """
-    The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
+    """The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
 
     Beside it come the venues and referees to book, the clubs a knockout fixture may field, and the fixture's report,
     confirmation rows and line-up counts.
@@ -136,8 +134,7 @@ async def patch_spiel(
     ] = None,
     dry_run: Annotated[bool, Query(description="Report what this payload would move and destroy, and write nothing")] = False,
 ) -> FLPatchSpielDataResponse:
-    """
-    Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
+    """Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
 
     A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
     and refused where that stamp matches nothing, and a save lifting a call-off tells each mailbox the call-off told, of a
