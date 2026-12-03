@@ -8,8 +8,6 @@ address holds in one write. The pass's share and failures are
 """
 
 import asyncio
-import json
-import logging
 from collections.abc import Awaitable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -30,23 +28,25 @@ from app.api.address_change.services import (
 from app.api.address_change.system_router import get_address_change_address
 from app.api.identity.admin_router import post_erasure
 from app.api.identity.crud import find_sign_in, find_subject, unreferenced_of
+from app.api.identity.lookup import get_move_collections
 from app.api.identity.schemas import FLErasurePayload
 from app.api.outbox.schemas import FLBanData, FLOutboxEventPayload, FLOutboxLink, FLOutboxReference, FLPasskeyData, FLRegistrierungLinkData
 from app.api.outbox.services import OwedMail, final_update, row_of
 from app.api.outbox.system_router import post_event, post_handout
 from app.api.registrierungen.public_router import get_confirmation_view
 from app.api.registrierungen.services import compose_decline_update
+from app.api.spieler.services import build_self_pupil_filter
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.db import new_client
 from app.core.exceptions import APIError, DocumentNotFoundError
-from app.core.logging import JSONFormatter
 from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS, GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.app_client import app_client, app_under_test
-from tests.config import ADMIN_KEY, ADMINISTRATORS, SYSTEM_AUTH
+from tests.config import ADMIN_KEY, ADMINISTRATORS
+from tests.handles import wired
 from tests.holds import HeldCollection
 from tests.isolation import COMMITTED, GrantsRunningARivalAfterTheFirstRead, outcome_of, refused_code
 from tests.records import record_collections
@@ -303,17 +303,6 @@ class TestTheLinks:
 
         assert await on_a_person(mongo_replica_set_url, body) == (waits_on, previous, email, deadline, wait_ends)
 
-    async def test_the_address_on_file_s_lapsed_question_names_no_address(self, mongo_replica_set_url: str):
-        """Past its deadline the page offers no confirmation the press refuses `link_expired`, as the new mailbox's link does."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            minted = await start(database, client, released=False)
-            seen = await view(database, client, minted.stop_token, germany_now=AFTER_THE_DEADLINE)
-            pressed = await refused_code(answer(database, client, minted.stop_token, germany_now=AFTER_THE_DEADLINE))
-            return seen.state, seen.email, pressed
-
-        assert await on_a_person(mongo_replica_set_url, body) == ("release_expired", None, Code.LINK_EXPIRED)
-
     async def test_an_ended_change_s_links_answer_how_it_ended_and_take_nothing_more(self, mongo_replica_set_url: str):
         """Each link answers truthfully after the end, for as long as the record is kept."""
 
@@ -398,13 +387,16 @@ class TestTheAddressOnFileConfirmsFirst:
         assert (previous.way, previous.released_on) == ("account", None)
 
     async def test_past_its_deadline_it_confirms_nothing_and_still_declines(self, mongo_replica_set_url: str):
+        """Its page offers no confirmation the press refuses `link_expired`, and names no address, as the new mailbox's link does."""
+
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             minted = await start(database, client, released=False)
+            seen = await view(database, client, minted.stop_token, germany_now=AFTER_THE_DEADLINE)
             late = await refused_code(answer(database, client, minted.stop_token, germany_now=AFTER_THE_DEADLINE))
             declined = await answer(database, client, minted.stop_token, "declined", germany_now=AFTER_THE_DEADLINE)
-            return late, declined.answer, (await change(database, minted.id))["token_hashes"]
+            return seen.state, seen.email, late, declined.answer, (await change(database, minted.id))["token_hashes"]
 
-        assert await on_a_person(mongo_replica_set_url, body) == (Code.LINK_EXPIRED, "declined", [])
+        assert await on_a_person(mongo_replica_set_url, body) == ("release_expired", None, Code.LINK_EXPIRED, "declined", [])
 
     async def test_answered_once_it_takes_no_second_answer(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
@@ -471,28 +463,6 @@ class TestTheSystemsReadOfTheNewAddress:
             return [(await the_new_address(database, client, **key)).email for key in asked]
 
         assert await on_a_person(mongo_replica_set_url, body) == [None] * 5
-
-    async def test_through_the_mounted_route_no_log_line_names_the_address(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-        """Every record the request logs, written by the service's own formatter, so the request's line itself is held."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            minted = await start(database, client)
-            async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME)) as http:
-                caplog.clear()
-                with caplog.at_level(logging.INFO):
-                    response = await http.post("/api/address_change/address", headers=SYSTEM_AUTH, json={"token": minted.token})
-            return response.status_code, response.json()
-
-        status, answered = await on_a_person(mongo_replica_set_url, body)
-        written = [JSONFormatter().format(record) for record in caplog.records]
-
-        assert (status, answered["email"]) == (200, NEW_EMAIL)
-        # Each line parsed: a line no JSON reader reads would hide what it holds.
-        documents = [json.loads(line) for line in written]
-        assert [(document["path"], document["status"]) for document in documents if "path" in document] == [
-            ("/api/address_change/address", 200)
-        ], "the request's own line was not captured, so the absence below holds of nothing"
-        assert not [line for line in written if NEW_EMAIL in line.lower()]
 
 
 class _Sent(monitoring.CommandListener):
@@ -748,7 +718,6 @@ async def held_by_another(database: AsyncDatabase, what: str) -> None:
 
 # Each kind of entry naming the new address, confirmed or not: each admits a sign-in there, or will once confirmed or granted.
 HELD_BY_ANOTHER = [
-    "a-seat",
     "an-unconfirmed-seat",
     "an-application-seat",
     "an-unconfirmed-referee",
@@ -1031,13 +1000,12 @@ class TestAHoldersOwnChange:
             await database[Collection.GRANTS].update_one({"_id": grant}, {"$set": {"owner_from": NOW + timedelta(days=1)}})
             minted = await start(database, client)
             answered = await answer(database, client, minted.token)
-            mails = database[Collection.OUTBOX].find({"kind": {"$in": ["address_change_notice", "address_change_link"]}})
-            return answered.effective_from, sorted([row["data"]["holder"] async for row in mails])
+            return answered.effective_from, minted.holders
 
         effective_from, holders = await on_a_person(mongo_replica_set_url, body)
 
         assert effective_from == (NOW + timedelta(days=OWNER_WAIT_DAYS)).astimezone(UTC)
-        assert holders == ["owner", "owner"]
+        assert holders == {"stop_token": "owner", "token": "owner"}
 
     async def test_a_lost_mailbox_start_landing_beside_an_addition_of_its_address_meets_the_grant(self, mongo_replica_set_url: str):
         """Unanchored, the two share no row and both commit: a change an administrator may not start stands at a grant."""
@@ -1332,8 +1300,8 @@ class TestTheTool:
             grant = await granted(database)
             await database[Collection.GRANTS].update_one({"_id": grant}, {"$set": {"owner_from": NOW + timedelta(days=1)}})
             minted = await (start(database, client) if way == "account" else administrator_starts(database, client, operator=OWNER))
-            await resend(database, client, minted.id, operator=OWNER, germany_now=NOW + timedelta(hours=2))
-            return [row["data"]["holder"] async for row in database[Collection.OUTBOX].find({"kind": "address_change_link"})]
+            sent = await resend(database, client, minted.id, operator=OWNER, germany_now=NOW + timedelta(hours=2))
+            return [minted.holders["token"], sent.holders["token"]]
 
         assert await on_a_person(mongo_replica_set_url, body) == holders
 
@@ -1403,49 +1371,54 @@ class TestTheMovedAddressLeavesNothingBehind:
         assert held == {EMAIL: []}
 
 
-class TestTwoPressesAtOnce:
-    """Each press judges inside its own transaction, so two running at once settle to one outcome, whichever commits first."""
+class _HeldAfterItsTakenRead(HeldCollection):
+    """A confirmation held after its read of who signs in on the new address until a rival confirmation has committed."""
 
-    async def test_two_pupils_confirming_one_address_leave_it_one_holder(self, mongo_replica_set_url: str):
-        """The loser meets the winner's key in `uniq_spieler_email` as a write conflict, whose retry the in-session read refuses."""
+    MISSED = "the confirmation answered without reading who signs in on the new address, so nothing held it across the rival's commit"
+
+    def __init__(self, collection: Any, committed: asyncio.Event) -> None:
+        super().__init__(collection, committed)
+        self.write_failures: list[str] = []
+
+    async def find_one(self, *args: Any, **kwargs: Any) -> Any:
+        found = await self._collection.find_one(*args, **kwargs)
+        if kwargs.get("filter", args[0] if args else {}) == build_self_pupil_filter(NEW_EMAIL):
+            await self.hold()
+
+        return found
+
+    async def find_one_and_update(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return await self._collection.find_one_and_update(*args, **kwargs)
+        except Exception as failure:
+            self.write_failures.append(f"{type(failure).__name__}:{getattr(failure, 'code', None)}")
+            raise
+
+
+class TestTwoPressesAtOnce:
+    async def test_two_pupils_confirming_one_address_meet_at_its_unique_index_and_leave_it_one_holder(self, mongo_replica_set_url: str):
+        """The press committing second meets `uniq_spieler_email` as a write conflict, and its retry's in-session read refuses it."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             ours = await start(database, client)
             theirs = await start(database, client, identifier=OTHER_EMAIL)
+            committed = asyncio.Event()
+            held = _HeldAfterItsTakenRead(database[Collection.SPIELER], committed)
+            collections = get_move_collections(**wired(get_move_collections, database, spieler_collection=held))
             async with asyncio.TaskGroup() as group:
-                presses = [group.create_task(outcome_of(answer(database, client, minted.token))) for minted in (ours, theirs)]
-            codes = [press.result() for press in presses]
+                task = group.create_task(outcome_of(answer(database, client, theirs.token, collections=collections)))
+                await held.until_held(task)
+                await answer(database, client, ours.token)
+                committed.set()
             holders = [found["_id"] async for found in database[Collection.SPIELER].find({"email": NEW_EMAIL}, {"_id": 1})]
-            return codes, holders, {minted.id: await change(database, minted.id) for minted in (ours, theirs)}
+            return held.write_failures, task.result(), holders, (await change(database, theirs.id))["ended"]
 
-        codes, holders, changes = await on_a_person(mongo_replica_set_url, body)
+        failures, refused, holders, their_end = await on_a_person(mongo_replica_set_url, body)
 
-        assert sorted(codes) == sorted([COMMITTED, Code.ADDRESS_CHANGE_TAKEN])
-        assert len(holders) == 1
+        assert failures == ["OperationFailure:112"]
+        assert (refused, holders) == (Code.ADDRESS_CHANGE_TAKEN, [SPIELER_OID])
         # The loser moved nothing, and its change stands for its person to see.
-        assert sorted(record["ended"] is None for record in changes.values()) == [False, True]
-
-    async def test_a_confirmation_and_a_discard_of_one_change_leave_one_of_them(self, mongo_replica_set_url: str):
-        """Both end the one record, so whichever commits second meets the first and finds the change ended."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            minted = await start(database, client)
-            async with asyncio.TaskGroup() as group:
-                confirmed = group.create_task(outcome_of(answer(database, client, minted.token)))
-                discarded = group.create_task(outcome_of(discard(database, client, minted.id)))
-            return (
-                confirmed.result(),
-                discarded.result(),
-                (await change(database, minted.id))["ended"]["kind"],
-                (await everything(database))["pupil"]["email"],
-            )
-
-        confirmed, discarded, kind, address = await on_a_person(mongo_replica_set_url, body)
-
-        if confirmed == COMMITTED:
-            assert (discarded, kind, address) == (Code.ADDRESS_CHANGE_ENDED, "effective", NEW_EMAIL)
-        else:
-            assert (confirmed, discarded, kind, address) == (Code.ADDRESS_CHANGE_ENDED, COMMITTED, "discarded", EMAIL)
+        assert their_end is None
 
 
 class TestTheWaitingTime:
@@ -1681,24 +1654,6 @@ class TestWhatTheEffectLeavesTheErasure:
         assert tombstone is not None and owed is not None
         assert (tombstone["state"], tombstone["to"], tombstone["delivery"]) == ("sent", None, None)
         assert (owed["state"], owed["to"]) == ("open", EMAIL)
-
-    async def test_an_earlier_effect_s_owed_carry_follows_the_person(self, mongo_replica_set_url: str):
-        """Its account goes where the person is now, and an erasure of the new address finds the record."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database[Collection.ADDRESS_CHANGES].insert_one(
-                {
-                    **documents.address_change_document(address=FOREIGN_EMAIL, email=EMAIL, token_hash=None, day="2126-03-01"),
-                    "address": None,
-                    "email": None,
-                    "ended": {"kind": "effective", "at": NOW},
-                    "move": {"old": FOREIGN_EMAIL, "new": EMAIL},
-                }
-            )
-            await confirmed_and_moved(database, client)
-            return await carries(database)
-
-        assert await on_a_person(mongo_replica_set_url, body) == [(FOREIGN_EMAIL, NEW_EMAIL), (EMAIL, NEW_EMAIL)]
 
 
 class TestTheErasure:

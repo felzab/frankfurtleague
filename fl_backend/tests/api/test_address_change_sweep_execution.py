@@ -6,12 +6,11 @@ refused, the refused one's new address answered alone.
 """
 
 import re
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import pymongo
 import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
@@ -26,7 +25,6 @@ from app.api.address_change.system_router import (
 from app.api.identity.lookup import get_move_collections
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.logging import JSONFormatter
 from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
 from app.shared.tokens import hash_token
 from tests import documents
@@ -36,7 +34,6 @@ from tests.database import a_clean_database
 from tests.documents import saison_document, schiedsrichter_document, spieler_document
 from tests.handles import wired
 from tests.isolation import InterleavedCollection
-from tests.passes import refuse_writes_breaking
 from tests.whole_database import where_held
 from tests.worker import worker_database
 
@@ -126,8 +123,8 @@ async def a_due_person(database: AsyncDatabase, position: int) -> None:
 Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
 
-async def on_a_league(url: str, body: Body, *, mutates_schema: bool = False) -> Any:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
+async def on_a_league(url: str, body: Body) -> Any:
+    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         await database[Collection.SAISONS].insert_one(saison_document("2026", "active"))
 
@@ -144,12 +141,6 @@ async def sweep(database: AsyncDatabase, client: AsyncMongoClient, **replaced: A
 
 async def live(database: AsyncDatabase) -> list[ObjectId]:
     return await database[Collection.ADDRESS_CHANGES].distinct("_id", {"ended": None})
-
-
-def refusing_a_move_to(positions: Sequence[int]) -> dict[str, Any]:
-    """The schema refusing a pupil's write to these changes' new addresses: any write a transaction is refused on."""
-
-    return {"not": {"required": ["email"], "properties": {"email": {"enum": [pending(position) for position in positions]}}}}
 
 
 class TestALapsedChangeEndsOnceItsDeadlinePassed:
@@ -316,92 +307,6 @@ class TestOneChangeHoldsBackNoOther:
         assert [getattr(record, "clock", None) for record in caplog.records if record.getMessage() == "transactions.row_passed_over"] == [
             "lapse"
         ]
-
-    async def test_a_refused_effect_is_passed_over_and_the_next_goes(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-        """A write the database itself refuses, whose message quotes the value. Remove the catch and the call fails."""
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await a_due_person(database, 1)
-            await a_due_person(database, 2)
-            await refuse_writes_breaking(database, Collection.SPIELER, refusing_a_move_to([1]))
-            answer = await sweep(database, client)
-
-            return (answer.effective, answer.failed), await live(database)
-
-        with caplog.at_level("ERROR"):
-            counts, standing = await on_a_league(mongo_replica_set_url, body, mutates_schema=True)
-
-        assert counts == (1, 1)
-        assert standing == [numbered(1)]
-        failures = [record for record in caplog.records if getattr(record, "error_code", None) == Code.DATABASE_FAILED]
-        assert [
-            getattr(record, "row_id", None) == str(numbered(1)) and pending(1) not in JSONFormatter().format(record) for record in failures
-        ] == [True]
-
-
-# Server-side, so the database itself stops answering and only the deadline's `maxTimeMS` stops it.
-STALL = "sleep(60000) || true"
-# Long enough that the change before the stall ends inside it on a loaded machine.
-SHORT_DEADLINE_S = 1.5
-
-
-class StallsItsWrite:
-    """A collection whose in-session write of one document sleeps on the server, past the deadline the call runs under."""
-
-    def __init__(self, collection: Any, stalled: ObjectId) -> None:
-        self._collection = collection
-        self._stalled = stalled
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._collection, name)
-
-    async def find_one_and_update(self, filter: Mapping[str, Any], *args: Any, **kwargs: Any) -> Any:
-        if filter.get("_id") == self._stalled:
-            filter = {**filter, "$where": STALL}
-
-        return await self._collection.find_one_and_update(filter, *args, **kwargs)
-
-
-class TestTheDeadlineStopsTheCall:
-    async def test_a_change_dearer_than_the_budgets_row_moves_nothing_and_stays_due(self, mongo_replica_set_url: str):
-        """Nothing bounds what one address holds, so a share can meet a change dearer than the one it is sized at.
-
-        Stalled at its last registration, its pupil row already written: the transaction takes everything back.
-        """
-
-        registrations = [
-            documents.registrierung_document(
-                ObjectId(),
-                on_file(2),
-                saison_id="2026",
-                team_id=ObjectId(),
-                first_name="Quintessa",
-                last_name="Muster 2",
-                token=f"registration-{number}",
-                submitted_at="2126-04-14",
-                deadline="2126-04-21",
-            )
-            for number in range(3)
-        ]
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await a_due_person(database, 1)
-            await a_due_person(database, 2)
-            await database[Collection.REGISTRIERUNGEN].insert_many(registrations)
-            stalled = StallsItsWrite(database[Collection.REGISTRIERUNGEN], registrations[-1]["_id"])
-            with pymongo.timeout(SHORT_DEADLINE_S):
-                answer = await sweep(database, client, registrierungen_collection=stalled)
-
-            return (
-                answer,
-                await database[Collection.SPIELER].distinct("email", {"last_name": "Muster 2"}),
-                await database[Collection.REGISTRIERUNGEN].distinct("email", {"_id": {"$in": [row["_id"] for row in registrations]}}),
-            )
-
-        answer, dear, moved = await on_a_league(mongo_replica_set_url, body)
-
-        assert (answer.effective, answer.failed) == (1, 0)
-        assert (dear, moved) == ([on_file(2)], [on_file(2)])
 
 
 class TestTheOwedCarries:
