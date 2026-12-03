@@ -317,12 +317,11 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
 
 
 async def a_pass(
-    database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, today: str = TODAY, **collections: Any
+    database: AsyncDatabase, client: AsyncMongoClient, *, today: str = TODAY, **collections: Any
 ) -> FLSpielbestaetigungSweepResponse:
     """One pass as the endpoint runs it at `clock_of(today)`, the collections named handed through a stand-in, and nothing drained."""
 
     return await sweep_spielbestaetigungen(
-        saison_id=saison_id,
         spielbestaetigungen_collection=collections.get("spielbestaetigungen", database[Collection.SPIELBESTAETIGUNGEN]),
         spiele_collection=collections.get("spiele", database[Collection.SPIELE]),
         saison_teams_collection=collections.get("saison_teams", database[Collection.SAISON_TEAMS]),
@@ -340,7 +339,6 @@ async def sweep(
     database: AsyncDatabase,
     client: AsyncMongoClient,
     *,
-    saison_id: str = SAISON_ID,
     today: str = TODAY,
     passed_over: int = 0,
     **collections: Any,
@@ -351,7 +349,7 @@ async def sweep(
     closed or reminded holds only for the reason it names.
     """
 
-    answer = await a_pass(database, client, saison_id=saison_id, today=today, **collections)
+    answer = await a_pass(database, client, today=today, **collections)
     assert answer.failed == passed_over, answer
 
     return await handed_out(database, client, answer, now=clock_of(today))

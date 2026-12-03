@@ -680,17 +680,6 @@ export const BewerbungenGetFormParams = zod.object({
 });
 
 /**
- * Run one season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.
- *
- * A row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock
- * written in one go whose write fails; what each clock erased is recorded in the action log.
- * @summary Run one season's application clocks
- */
-export const BewerbungenSweepSaisonParams = zod.object({
-  saison_id: zod.string(),
-});
-
-/**
  * One application, each seat's state judged today and `duplicate` taken over every open application of the season.
  * @summary One Bewerbung for its review page
  */
@@ -1248,18 +1237,6 @@ export const RegistrierungenPostInvitationViewBody = zod
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
 
 /**
- * Erase one season's due registrations, as of today in Europe/Berlin.
- *
- * A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
- * still undecided once the season is `past`. A clock whose erasure fails is counted once in `failed` and met again next
- * pass; what each clock erased is recorded in the action log.
- * @summary Run one season's registration retention clocks
- */
-export const RegistrierungenSweepRegistrierungenParams = zod.object({
-  saison_id: zod.string(),
-});
-
-/**
  * Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
  *
  * A confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,
@@ -1564,18 +1541,6 @@ export const SaisonsGetSpielplanParams = zod.object({
  * @summary Draw this Saison's Spielplan
  */
 export const SaisonsPostSpielplanParams = zod.object({
-  saison_id: zod.string(),
-});
-
-/**
- * Clear one season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
- *
- * Once a later season has ended, the season's fixture answers and match reports keep the league's record alone. A row
- * that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock written in
- * one go whose write fails; what each clock cleared is recorded in the action log.
- * @summary Run one season's retention clocks over its season rows, fixture answers and match reports
- */
-export const SaisonsSweepSaisonRetentionParams = zod.object({
   saison_id: zod.string(),
 });
 
@@ -1963,17 +1928,6 @@ export const SpielberichtePutSpielberichtBerichtBody = zod
     version: zod.union([zod.int().min(spielberichtePutSpielberichtBerichtBodyVersionOneMin), zod.null()]),
   })
   .describe("The whole `bericht` block, written wholesale by the referee's PUT.");
-
-/**
- * Close, mint and remind one season's fixture confirmations as of today, owing each mail with its row, and answer what it did, counted.
- *
- * Each step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's
- * deadline leaves stay due for the next pass. A season that is not `active` is passed by whole.
- * @summary Run one season's fixture confirmation pass
- */
-export const SpielbestaetigungenSweepSpielbestaetigungenParams = zod.object({
-  saison_id: zod.string(),
-});
 
 /**
  * Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.

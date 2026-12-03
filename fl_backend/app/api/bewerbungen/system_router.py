@@ -26,7 +26,6 @@ from app.core.crud import (
     delete_many_from_db,
     patch_past_the_version_in_db,
     pull_many_from_db,
-    pull_one_from_db,
 )
 from app.core.dependencies import (
     BewerbungenCollection,
@@ -39,7 +38,7 @@ from app.core.dependencies import (
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
-from app.core.transactions import Saved, save_each
+from app.core.transactions import Saved, pass_each, save_each
 from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS, LIST_LIMIT_DEFAULT
 from app.shared.schemas.responses import FLSaisonRetentionResponse
 
@@ -48,12 +47,11 @@ router = APIRouter(prefix="/bewerbungen", dependencies=SYSTEM_TIER)
 
 
 @router.post(
-    "/saisons/{saison_id}/sweep",
-    summary="Run one season's application clocks",
+    "/sweep",
+    summary="Run every season's application clocks",
     openapi_extra=PASS,
 )
 async def sweep_saison(
-    saison_id: str,
     bewerbungen_collection: BewerbungenCollection,
     saisons_collection: SaisonsCollection,
     outbox_collection: OutboxCollection,
@@ -61,169 +59,179 @@ async def sweep_saison(
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> FLSaisonRetentionResponse:
-    """Run one season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.
+    """Run each season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.
 
     A row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock
-    written in one go whose write fails; what each clock erased is recorded in the action log.
+    written in one go whose write fails; what each clock erased is recorded in the action log. Every season is walked,
+    whatever its status, each apart (`pass_each`).
     """
 
-    # The read that answers the 404 carries the status: this season's own end is a clock too, and a
-    # second query for a document already in hand would be a second answer to when it ended.
-    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"])
-    saison_status = saison_raw.get("status")
+    async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[Any]:
+        saison_id = str(saison_raw["_id"])
+        # The walk's own read carries the status: this season's own end is a clock too.
+        saison_status = saison_raw.get("status")
 
-    # Ahead of the guard below, so an id that is no year fails the running season's pass too.
-    ended_after = build_ended_after_filter(saison_id)
-    # Read once, here: no planned season stands below one that has ended, as no season is made while a planned one
-    # stands, so no activation can land between this read and the clock it gates.
-    ended_raw = None if saison_status == "active" else await saisons_collection.find_one(ended_after, {"status": 1})
-    later_saison_status = ended_raw.get("status") if ended_raw is not None else None
+        # Ahead of the guard below, so an id that is no year fails the running season's pass too.
+        ended_after = build_ended_after_filter(saison_id)
+        # Read once, here: no planned season stands below one that has ended, as no season is made while a planned one
+        # stands, so no activation can land between this read and the clock it gates.
+        ended_raw = None if saison_status == "active" else await saisons_collection.find_one(ended_after, {"status": 1})
+        later_saison_status = ended_raw.get("status") if ended_raw is not None else None
 
-    # The one row of a step the season takes whole, which a failure's line names.
-    the_season = [{"_id": saison_id}]
+        # The one row of a step the season takes whole, which a failure's line names.
+        the_season = [{"_id": saison_id}]
 
-    async def erase(ids: list[Any], session: AsyncClientSession) -> int:
-        """Applications gone with their one row, in their own transaction, so no deletion stands without its row."""
+        async def erase(ids: list[Any], session: AsyncClientSession) -> int:
+            """Applications gone with their one row, in their own transaction, so no deletion stands without its row."""
 
-        result = await delete_many_from_db(collection=bewerbungen_collection, db_filter={"_id": {"$in": ids}}, session=session)
-        if result.deleted_count:
-            await record_act(
-                collection=bewerbungen_collection,
-                action="retention.bewerbungen",
-                by=ACT_BY_SYSTEM,
-                saison_id=saison_id,
-                count=result.deleted_count,
-                session=session,
-            )
-
-        return result.deleted_count
-
-    async def due_rows(db_filter: Mapping[str, Any], *, sort_by: list[tuple[str, int]] | None = None) -> list[Mapping[str, Any]]:
-        """One read's worth of a clock's rows, each judged again in its own transaction.
-
-        The deadline ends the pass long before the read's last row, and the rest are the next pass's.
-        """
-
-        return await pull_many_from_db(
-            collection=bewerbungen_collection, db_filter=db_filter, projection=["_id"], sort_by=sort_by, limit=LIST_LIMIT_DEFAULT
-        )
-
-    async def erase_due(clock: Mapping[str, Any], label: str) -> Saved[int]:
-        """Owe each application `clock` takes its notices and erase it, one at a time, the clock judged again in each one's write."""
-
-        async def erase_one(session: AsyncClientSession, row: Mapping[str, Any]) -> int:
-            stored = await bewerbungen_collection.find_one({"_id": row["_id"], **clock}, session=session)
-            if stored is None:
-                return 0
-
-            # In the erasure's own write: nothing of the application is left to read once this commits.
-            await enqueue_mails(
-                outbox_collection=outbox_collection,
-                session=session,
-                mails=owed_deletion_notices(bewerbung_raw=stored, saison_id=saison_id),
-                now=germany_now,
-            )
-
-            return await erase([stored["_id"]], session)
-
-        return await save_each(db=db, rows=await due_rows(clock), save=erase_one, what="Application", clock=label)
-
-    async def remind() -> Saved[int]:
-        """Stamp each seat due its one reminder and owe its person the mail, one application at a time."""
-
-        clock = build_reminder_filter(saison_id=saison_id, today=today)
-
-        async def remind_one(session: AsyncClientSession, row: Mapping[str, Any]) -> int:
-            stored = await bewerbungen_collection.find_one({"_id": row["_id"], **clock}, session=session)
-            if stored is None:
-                return 0
-
-            # The seats' last mails, read in the same transaction: a seat whose mail did not arrive is not chased.
-            states = await states_of(
-                outbox_collection=outbox_collection, collection=Collection.BEWERBUNGEN, ids=[stored["_id"]], session=session
-            )
-            unreachable = unreachable_seats(row=stored, states=states)
-            seats = reminder_seats(bewerbung_raw=stored, today=today, unreachable=unreachable)
-            # One mail a person: an address is one person, whose one link answers every seat they hold.
-            people = people_with_address(kontakte=stored.get("kontakte"), seats=seats)
-
-            mails: list[OwedMail] = []
-            if people:
-                # Built before any stamp, so a row the mail's facts refuse writes nothing.
-                mails = [
-                    owed_link(
-                        kind="bewerbung_reminder",
-                        bewerbung_id=stored["_id"],
-                        kontakte=stored["kontakte"],
-                        seats=held,
-                        saison_id=saison_id,
-                        # The deadline the seat's last mail gave; a reminder does not move it.
-                        deadline=str(stored["confirmations"][held[0]]["deadline"]),
-                        # The day too: a re-send clears the stamp, and the seat's next reminder is a mail of its own.
-                        key=outbox_key(stored["_id"], "reminder", held[0], today),
-                    )
-                    for _, held in people
-                ]
-                # Past the version: the stamp is mail bookkeeping no form saves, so a decision read before the pass
-                # still lands.
-                await patch_past_the_version_in_db(
+            result = await delete_many_from_db(collection=bewerbungen_collection, db_filter={"_id": {"$in": ids}}, session=session)
+            if result.deleted_count:
+                await record_act(
                     collection=bewerbungen_collection,
-                    db_filter={"_id": stored["_id"]},
-                    update=compose_reminder_update(seats=[seat for _, held in people for seat in held], today=today),
+                    action="retention.bewerbungen",
+                    by=ACT_BY_SYSTEM,
+                    saison_id=saison_id,
+                    count=result.deleted_count,
                     session=session,
                 )
-            # In the stamp's own transaction: a stamp never stands without its mail, nor a mail without its stamp.
-            await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
 
-            return len(mails)
+            return result.deleted_count
 
-        # Oldest first, as near the confirmation deadline's order as a key on the record comes, each seat keeping its own
-        # day; `_id` makes the read the same whichever plan the server picks.
-        rows = await due_rows(clock, sort_by=[("submitted_at", ASCENDING), ("_id", ASCENDING)])
+        async def due_rows(db_filter: Mapping[str, Any], *, sort_by: list[tuple[str, int]] | None = None) -> list[Mapping[str, Any]]:
+            """One read's worth of a clock's rows, each judged again in its own transaction.
 
-        return await save_each(db=db, rows=rows, save=remind_one, what="Application", clock="reminder")
+            The deadline ends the pass long before the read's last row, and the rest are the next pass's.
+            """
 
-    # One write rather than one a row: no validator guards what it writes and no unique index the rows it takes, so no row
-    # can fail alone, and a write that fails leaves every row due and is logged under the season.
-    async def erase_all(db_filter: Mapping[str, Any], label: str) -> Saved[int]:
-        """Erase every application `db_filter` takes, in one write."""
-
-        async def erase_them(session: AsyncClientSession, _: Mapping[str, Any]) -> int:
-            rows = await pull_many_from_db(
-                collection=bewerbungen_collection, db_filter=db_filter, projection=["_id"], limit=LIST_LIMIT_DEFAULT, session=session
+            return await pull_many_from_db(
+                collection=bewerbungen_collection, db_filter=db_filter, projection=["_id"], sort_by=sort_by, limit=LIST_LIMIT_DEFAULT
             )
-            ids = [row["_id"] for row in rows]
 
-            return await erase(ids, session) if ids else 0
+        async def erase_due(clock: Mapping[str, Any], label: str) -> Saved[int]:
+            """Owe each application `clock` takes its notices and erase it, one at a time, the clock judged again in each one's write."""
 
-        return await save_each(db=db, rows=the_season, save=erase_them, what="Season", clock=label)
+            async def erase_one(session: AsyncClientSession, row: Mapping[str, Any]) -> int:
+                stored = await bewerbungen_collection.find_one({"_id": row["_id"], **clock}, session=session)
+                if stored is None:
+                    return 0
 
-    steps: list[Callable[[], Awaitable[Saved[Any]]]] = []
-    # The season's own end, undecided having served nothing. Ahead of the confirmation deadline's clock and the reminder,
-    # which read the collection after it: a season that has ended leaves nobody to chase, and a notice about an
-    # application this pass erased is a notice about nothing.
-    if saison_status == "past":
-        steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's end"))
-    # A declined application goes a confirmation deadline's days after the decision, that day included; the rule in the
-    # query, as a read full of fresh decisions would hide a due one.
-    declined = {
-        "saison_id": saison_id,
-        "status": "declined",
-        "decision.made_at": {"$lte": days_after(day=today, days=-CONFIRMATION_DEADLINE_DAYS)},
-    }
-    steps.append(partial(erase_all, declined, "decline"))
-    # An accepted application goes once a later season has ended, as its season row's blocks do.
-    if later_saison_status == "past":
-        steps.append(partial(erase_all, {"saison_id": saison_id, "status": "accepted"}, "acceptance"))
-    # Every erasure before the reminder, which owes a mail only to an application still standing.
-    steps += [partial(erase_due, build_deletion_filter(saison_id=saison_id, today=today), "confirmation deadline"), remind]
+                # In the erasure's own write: nothing of the application is left to read once this commits.
+                await enqueue_mails(
+                    outbox_collection=outbox_collection,
+                    session=session,
+                    mails=owed_deletion_notices(bewerbung_raw=stored, saison_id=saison_id),
+                    now=germany_now,
+                )
 
-    failed = 0
-    for step in steps:
-        saved = await step()
-        failed += saved.failed
-        # The deadline cut it, and every later step would meet the same deadline.
-        if saved.cut:
-            break
+                return await erase([stored["_id"]], session)
 
-    return FLSaisonRetentionResponse(failed=failed)
+            return await save_each(db=db, rows=await due_rows(clock), save=erase_one, what="Application", clock=label)
+
+        async def remind() -> Saved[int]:
+            """Stamp each seat due its one reminder and owe its person the mail, one application at a time."""
+
+            clock = build_reminder_filter(saison_id=saison_id, today=today)
+
+            async def remind_one(session: AsyncClientSession, row: Mapping[str, Any]) -> int:
+                stored = await bewerbungen_collection.find_one({"_id": row["_id"], **clock}, session=session)
+                if stored is None:
+                    return 0
+
+                # The seats' last mails, read in the same transaction: a seat whose mail did not arrive is not chased.
+                states = await states_of(
+                    outbox_collection=outbox_collection, collection=Collection.BEWERBUNGEN, ids=[stored["_id"]], session=session
+                )
+                unreachable = unreachable_seats(row=stored, states=states)
+                seats = reminder_seats(bewerbung_raw=stored, today=today, unreachable=unreachable)
+                # One mail a person: an address is one person, whose one link answers every seat they hold.
+                people = people_with_address(kontakte=stored.get("kontakte"), seats=seats)
+
+                mails: list[OwedMail] = []
+                if people:
+                    # Built before any stamp, so a row the mail's facts refuse writes nothing.
+                    mails = [
+                        owed_link(
+                            kind="bewerbung_reminder",
+                            bewerbung_id=stored["_id"],
+                            kontakte=stored["kontakte"],
+                            seats=held,
+                            saison_id=saison_id,
+                            # The deadline the seat's last mail gave; a reminder does not move it.
+                            deadline=str(stored["confirmations"][held[0]]["deadline"]),
+                            # The day too: a re-send clears the stamp, and the seat's next reminder is a mail of its own.
+                            key=outbox_key(stored["_id"], "reminder", held[0], today),
+                        )
+                        for _, held in people
+                    ]
+                    # Past the version: the stamp is mail bookkeeping no form saves, so a decision read before the pass
+                    # still lands.
+                    await patch_past_the_version_in_db(
+                        collection=bewerbungen_collection,
+                        db_filter={"_id": stored["_id"]},
+                        update=compose_reminder_update(seats=[seat for _, held in people for seat in held], today=today),
+                        session=session,
+                    )
+                # In the stamp's own transaction: a stamp never stands without its mail, nor a mail without its stamp.
+                await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
+
+                return len(mails)
+
+            # Oldest first, as near the confirmation deadline's order as a key on the record comes, each seat keeping its own
+            # day; `_id` makes the read the same whichever plan the server picks.
+            rows = await due_rows(clock, sort_by=[("submitted_at", ASCENDING), ("_id", ASCENDING)])
+
+            return await save_each(db=db, rows=rows, save=remind_one, what="Application", clock="reminder")
+
+        # One write rather than one a row: no validator guards what it writes and no unique index the rows it takes, so no row
+        # can fail alone, and a write that fails leaves every row due and is logged under the season.
+        async def erase_all(db_filter: Mapping[str, Any], label: str) -> Saved[int]:
+            """Erase every application `db_filter` takes, in one write."""
+
+            async def erase_them(session: AsyncClientSession, _: Mapping[str, Any]) -> int:
+                rows = await pull_many_from_db(
+                    collection=bewerbungen_collection, db_filter=db_filter, projection=["_id"], limit=LIST_LIMIT_DEFAULT, session=session
+                )
+                ids = [row["_id"] for row in rows]
+
+                return await erase(ids, session) if ids else 0
+
+            return await save_each(db=db, rows=the_season, save=erase_them, what="Season", clock=label)
+
+        steps: list[Callable[[], Awaitable[Saved[Any]]]] = []
+        # The season's own end, undecided having served nothing. Ahead of the confirmation deadline's clock and the reminder,
+        # which read the collection after it: a season that has ended leaves nobody to chase, and a notice about an
+        # application this pass erased is a notice about nothing.
+        if saison_status == "past":
+            steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's end"))
+        # A declined application goes a confirmation deadline's days after the decision, that day included; the rule in the
+        # query, as a read full of fresh decisions would hide a due one.
+        declined = {
+            "saison_id": saison_id,
+            "status": "declined",
+            "decision.made_at": {"$lte": days_after(day=today, days=-CONFIRMATION_DEADLINE_DAYS)},
+        }
+        steps.append(partial(erase_all, declined, "decline"))
+        # An accepted application goes once a later season has ended, as its season row's blocks do.
+        if later_saison_status == "past":
+            steps.append(partial(erase_all, {"saison_id": saison_id, "status": "accepted"}, "acceptance"))
+        # Every erasure before the reminder, which owes a mail only to an application still standing.
+        steps += [partial(erase_due, build_deletion_filter(saison_id=saison_id, today=today), "confirmation deadline"), remind]
+
+        swept: Saved[Any] = Saved()
+        for step in steps:
+            saved = await step()
+            swept.failed += saved.failed
+            # The deadline cut it, and every later step would meet the same deadline.
+            if saved.cut:
+                swept.cut = True
+                break
+
+        return swept
+
+    # Every status: a `future` season holds every open application.
+    seasons = await pull_many_from_db(
+        collection=saisons_collection, db_filter={}, projection=["status"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
+    )
+    walked = await pass_each(rows=seasons, run=sweep_one, what="Season", clock="application")
+
+    return FLSaisonRetentionResponse(failed=walked.failed)

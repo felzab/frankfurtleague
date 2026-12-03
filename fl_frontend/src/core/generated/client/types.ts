@@ -3976,7 +3976,7 @@ export interface FLSaisonOverviewResponse {
 }
 
 /**
- * One season's retention pass: how many of its writes failed, each met again by the next pass.
+ * A retention pass over the seasons: how many of its writes failed, each met again by the next pass.
  */
 export interface FLSaisonRetentionResponse {
   failed: number;
@@ -5094,13 +5094,6 @@ export interface FLSwapGruppenPayload {
   team2_id: string;
 }
 
-/**
- * The seasons a system pass visits, for its caller to sweep one by one in the order given.
- */
-export interface FLSweepSaisonsResponse {
-  saison_ids: string[];
-}
-
 export interface FLTeamStatistik {
   /** @minimum 0 */
   count_cancelled_spiele: number;
@@ -5623,10 +5616,6 @@ export type GrantsPostHandoverParams = {
 export type IdentityPostWithdrawalParams = {
   /** Report what this entry would end, and write nothing */
   dry_run?: boolean;
-};
-
-export type SaisonsGetSweepSaisonsParams = {
-  status?: FLSaisonStatus | null;
 };
 
 export type SchiedsrichterPostSchiedsrichterParams = {

@@ -14,11 +14,10 @@ from app.api.bewerbungen.services import compose_confirmation_update
 from app.api.bewerbungen.system_router import sweep_saison
 from app.api.outbox.schemas import FLOutboxEventPayload
 from app.api.outbox.system_router import post_event
-from app.api.saisons.system_router import get_sweep_saisons, sweep_saison_retention
+from app.api.saisons.system_router import sweep_saison_retention
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import patch_one_in_db
-from app.core.exceptions import DocumentNotFoundError
 from app.core.logging import FL_LOGGER_NAME
 from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
@@ -106,7 +105,7 @@ def application(
 
 
 def the_corpus() -> list[dict[str, Any]]:
-    """One application per clock, plus one of another season that no call for `SAISON_ID` may touch."""
+    """One application per clock, plus one of another season, which that season's own clocks judge."""
 
     return [
         application(REMIND_OID),
@@ -175,16 +174,13 @@ async def on_a_league(
         return await body(database, client)
 
 
-async def sweep(
-    database: AsyncDatabase, client: AsyncMongoClient, saison_id: str = SAISON_ID, today: str = TODAY, now: datetime = MAIL_NOW
-) -> Any:
-    """One season's two passes in the scheduler's order, the applications' and then its season rows', answering the rows both passed over.
+async def sweep(database: AsyncDatabase, client: AsyncMongoClient, today: str = TODAY, now: datetime = MAIL_NOW) -> Any:
+    """The two passes in the scheduler's order, the applications' and then the season rows', answering the rows both passed over.
 
     Its mails are owed on `MAIL_NOW`, the one thing its clocks date.
     """
 
     applications = await sweep_saison(
-        saison_id=saison_id,
         bewerbungen_collection=database[Collection.BEWERBUNGEN],
         saisons_collection=database[Collection.SAISONS],
         outbox_collection=database[Collection.OUTBOX],
@@ -193,7 +189,6 @@ async def sweep(
         germany_now=now,
     )
     season_rows = await sweep_saison_retention(
-        saison_id=saison_id,
         saison_teams_collection=database[Collection.SAISON_TEAMS],
         saisons_collection=database[Collection.SAISONS],
         spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
@@ -325,9 +320,13 @@ class TestTheReminderClock:
         chased, mails, document, due, other, rows = await on_a_league(mongo_replica_set_url, body)
 
         assert due is None
-        assert other is not None
-        # The decline clock's one write and this application's, each in its own transaction, naming nobody.
-        assert rows == [{"by": "system", "team": None, "record_id": None, "saison_id": SAISON_ID, "count": 1}] * 2
+        # The older season walked first: its own decline clock takes its long-declined application.
+        assert other is None
+        # Each decline clock's one write and this application's, each in its own transaction, naming nobody.
+        assert rows == [
+            {"by": "system", "team": None, "record_id": None, "saison_id": saison_id, "count": 1}
+            for saison_id in (OTHER_SAISON_ID, SAISON_ID, SAISON_ID)
+        ]
         assert chased == {REMIND_OID}
         assert mails == [
             reminder_mail("wraxlington@example.com", ["ansprechperson", "trainer"]),
@@ -460,7 +459,6 @@ class TestTheFourteenDayClock:
             # commits after the clock's read of its applications and before that transaction's snapshot.
             applications = InterleavedCollection(database[Collection.BEWERBUNGEN], confirm_in_between, before="find_one")
             await sweep_saison(
-                saison_id=SAISON_ID,
                 bewerbungen_collection=cast(Any, applications),
                 saisons_collection=database[Collection.SAISONS],
                 outbox_collection=database[Collection.OUTBOX],
@@ -980,28 +978,37 @@ class TestOneRowHoldsBackNoOther:
                 database, Collection.ACTION_LOG, {"properties": {"action": {"not": {"enum": ["retention.bewerbungen"]}}}}
             )
             answer = await sweep(database, client, now=MAIL_NOW)
-            left = [await stored(database, row) is not None for row in (DECLINED_OID, DELETE_OID)]
+            left = [await stored(database, row) is not None for row in (OTHER_SEASON_OID, DECLINED_OID, DELETE_OID)]
 
             return answer, left, await owed(database, "deletion_notice"), await reminded(database)
 
         answer, left, notices, chased = await on_a_league(mongo_replica_set_url, body, mutates_schema=True)
 
-        assert answer == 2
-        assert left == [True, True]
+        # The older season's decline clock, then this season's and its deadline clock's.
+        assert answer == 3
+        assert left == [True, True, True]
         assert notices == []
         assert chased == {REMIND_OID}
 
 
-class TestTheSeasonList:
-    async def test_every_season_is_listed_oldest_first_whatever_its_status(self, mongo_replica_set_url: str):
-        """The rule keeps a `future` season off the base tier, and that is the season the clocks run over."""
+class TestTheSeasonsWalked:
+    async def test_every_season_is_swept_oldest_first_whatever_its_status(self, mongo_replica_set_url: str):
+        """A `future` season holds every open application, so a pass walking the running season alone would erase none of them."""
 
-        async def body(database: AsyncDatabase, _: AsyncMongoClient) -> Any:
-            return await get_sweep_saisons(saisons_collection=database[Collection.SAISONS], status=None)
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            await database[Collection.BEWERBUNGEN].insert_one(
+                application(SECOND_OID, saison_id=NEXT_SAISON_ID, status="declined", decision={"made_at": "2026-02-15", "reason": "kein Platz"})
+            )
+            await sweep(database, client)
 
-        response = await on_a_league(mongo_replica_set_url, body, next_status="future")
+            return [row["saison_id"] for row in await retention_rows(database) if row["saison_id"] != SAISON_ID], [
+                await stored(database, row) is None for row in (OTHER_SEASON_OID, SECOND_OID)
+            ]
 
-        assert response.saison_ids == [OTHER_SAISON_ID, SAISON_ID, NEXT_SAISON_ID]
+        walked, erased = await on_a_league(mongo_replica_set_url, body, next_status="future")
+
+        assert walked == [OTHER_SAISON_ID, NEXT_SAISON_ID]
+        assert erased == [True, True]
 
 
 def numbered(position: int) -> ObjectId:
@@ -1115,17 +1122,6 @@ class TestTheSeasonRowSeatClock:
         assert deletions == [("system", SAISON_ID, 2, None)]
         assert (row["kontakte"]["ansprechperson"], row["kontakte"]["stellvertretung"]) == (None, None)
         assert row["kontakte"]["trainer"]["einwilligung"]["confirmed_at"] == MAILED_ON_THE_MARK
-
-
-class TestASeasonNobodyHas:
-    async def test_the_pass_is_a_404_and_writes_nothing(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            with pytest.raises(DocumentNotFoundError):
-                await sweep(database, client, saison_id="1999")
-
-            return await database[Collection.BEWERBUNGEN].count_documents({}), await retention_rows(database)
-
-        assert await on_a_league(mongo_replica_set_url, body) == (5, [])
 
 
 # A club the season replaced: its season row went to the incoming club, so no block clearing names its rows.

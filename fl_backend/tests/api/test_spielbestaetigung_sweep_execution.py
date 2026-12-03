@@ -9,7 +9,6 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.system_router import get_sweep_saisons
 from app.api.spielbestaetigungen.person_router import post_schiedsrichter_answer, post_team_answer
 from app.api.spielbestaetigungen.schemas import (
     FLSpielbestaetigungAppointment,
@@ -189,7 +188,7 @@ def row_of(stored: list[Mapping[str, Any]], *, team_id: Any = None, schiedsricht
 
 
 class TestTheSweepAsksAboutNothingItCannotHelp:
-    """Both halves driven: `has_taken_place` reads a record and never a date, and the copied listing reads every season."""
+    """Both halves driven: `has_taken_place` reads a record and never a date, and the pass walks the seasons itself."""
 
     async def test_a_pass_asks_about_the_coming_spiel_alone(self, mongo_replica_set_url: str):
         """Today's fixture is the floor's edge; the past season's is dated inside the window, so only the season keeps it out."""
@@ -204,16 +203,12 @@ class TestTheSweepAsksAboutNothingItCannotHelp:
         junctions = [junction(team_id, saison_id=saison_id) for saison_id in (SAISON_ID, PAST_SAISON_ID) for team_id in (ALPHA, BETA)]
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            listing = await get_sweep_saisons(saisons_collection=database[Collection.SAISONS], status="active")
-            # As the timer runs it, and the past season asked directly as a mistyped call would.
-            for saison_id in [*listing.saison_ids, PAST_SAISON_ID]:
-                await sweep(database, client, saison_id=saison_id)
+            await sweep(database, client)
 
-            return listing.saison_ids, sorted({(row["saison_id"], str(row["spiel_id"])) for row in await rows(database)})
+            return sorted({(row["saison_id"], str(row["spiel_id"])) for row in await rows(database)})
 
-        listed, asked = await on_a_league(mongo_replica_set_url, body, spiele=spiele, junctions=junctions)
+        asked = await on_a_league(mongo_replica_set_url, body, spiele=spiele, junctions=junctions)
 
-        assert listed == [SAISON_ID]
         assert asked == [(SAISON_ID, str(SPIEL))]
 
     async def test_the_same_pass_twice_owes_each_mail_once(self, mongo_replica_set_url: str):

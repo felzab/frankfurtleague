@@ -63,14 +63,8 @@ class FLVersionResponse(BaseReadModel):
     version: CustomVersion
 
 
-class FLSweepSaisonsResponse(BaseReadModel):
-    """The seasons a system pass visits, for its caller to sweep one by one in the order given."""
-
-    saison_ids: list[str]
-
-
 class FLSaisonRetentionResponse(BaseReadModel):
-    """One season's retention pass: how many of its writes failed, each met again by the next pass."""
+    """A retention pass over the seasons: how many of its writes failed, each met again by the next pass."""
 
     # One sum over every clock rather than a count per clock: the line logging each row names its clock.
     failed: int

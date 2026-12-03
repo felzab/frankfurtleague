@@ -86,15 +86,9 @@ def _deadline_of(method: str, path: str) -> float:
 
 
 class TestEachPassTakesItsOwnDeadline:
-    # One marked operation per path shape the middleware matches, a fixed path and one naming a season.
-    @pytest.mark.parametrize(
-        ("method", "path"),
-        sorted({min(p for p in MARKED if "{" not in p[1]), min(p for p in MARKED if "{" in p[1])}),
-        ids=lambda part: part,
-    )
+    @pytest.mark.parametrize(("method", "path"), sorted(MARKED), ids=lambda part: part)
     def test_a_pass_runs_under_the_pass_s_deadline(self, method: str, path: str):
-        # A season's id where the operation takes one, as the scheduler sends it: a request names a season, never the template.
-        assert _deadline_of(method, path.format(saison_id="2026")) == PASS_DEADLINE_S
+        assert _deadline_of(method, path) == PASS_DEADLINE_S
 
     @pytest.mark.parametrize(
         ("method", "path"),
@@ -103,7 +97,7 @@ class TestEachPassTakesItsOwnDeadline:
             ("POST", "/api/outbox/handout"),
             # The sign-in's read, which a visitor's page waits on.
             ("POST", "/api/identity/sign_in"),
-            # The season listing the passes read first, a system read and no pass.
+            # A pass's address asked by another method, which the router answers 405 and no pass runs.
             ("GET", "/api/saisons/sweep"),
         ],
     )

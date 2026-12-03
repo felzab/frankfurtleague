@@ -93,7 +93,7 @@ def registrierung(registrierung_id: ObjectId, *, saison_id: str = SAISON_ID, **o
 
 
 def the_corpus() -> list[dict[str, Any]]:
-    """Each clock's boundary from both sides, plus one of another season that no call for `SAISON_ID` may touch."""
+    """Each clock's boundary from both sides, plus one of the past season, which that season's own end takes."""
 
     return [
         registrierung(WAITING_OID),
@@ -147,7 +147,6 @@ async def on_a_league(url: str, body: Body, *, status: str = "active", mutates_s
 
 async def sweep(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
     return await sweep_registrierungen(
-        saison_id=SAISON_ID,
         registrierungen_collection=database[Collection.REGISTRIERUNGEN],
         saisons_collection=database[Collection.SAISONS],
         db=client,
@@ -167,7 +166,10 @@ async def standing(database: AsyncDatabase) -> list[ObjectId]:
 
 class TestTheDeadlineClock:
     async def test_a_running_seasons_pass_takes_exactly_the_rows_past_their_day(self, mongo_replica_set_url: str):
-        """Each clock's filter judges this season alone: the deadline's own day still answers, and a decision's days end on the fourteenth."""
+        """Each clock's filter judges its own season alone: the deadline's own day still answers, and a decision's days end on the fourteenth.
+
+        The past season is walked too, and its end, taking every undecided row, takes none of the running season's.
+        """
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await sweep(database, client)
@@ -178,7 +180,6 @@ class TestTheDeadlineClock:
             WAITING_OID,
             INSIDE_OID,
             CONFIRMED_OID,
-            OTHER_SEASON_OID,
             DECIDED_INSIDE_OID,
             DECIDED_UNDATED_OID,
         ]
@@ -193,11 +194,11 @@ class TestTheSeasonsOwnEnd:
 
         erasures, left = await on_a_league(mongo_replica_set_url, body, status="past")
 
-        # The decline clock's one write, then the season's end's: its four undecided rows, confirmed or not.
-        assert [(saison, count) for _, saison, count, _ in erasures] == [(SAISON_ID, 2), (SAISON_ID, 4)]
-        # The other season's row and the two declined ones the decline clock leaves: the season's end takes no decided
-        # row, and every removal here names this season.
-        assert left == [OTHER_SEASON_OID, DECIDED_INSIDE_OID, DECIDED_UNDATED_OID]
+        # The older season's end first, then this season's decline clock's one write and its end's: its four undecided
+        # rows, confirmed or not.
+        assert [(saison, count) for _, saison, count, _ in erasures] == [(OTHER_SAISON_ID, 1), (SAISON_ID, 2), (SAISON_ID, 4)]
+        # The two declined ones the decline clock leaves: the season's end takes no decided row.
+        assert left == [DECIDED_INSIDE_OID, DECIDED_UNDATED_OID]
 
 
 class TestOneRowHoldsBackNoOther:
@@ -216,8 +217,9 @@ class TestOneRowHoldsBackNoOther:
 
         answer, left = await on_a_league(mongo_replica_set_url, body, mutates_schema=True)
 
-        assert answer.failed == 2
-        assert {DECLINED_OID, EXPIRED_OID} <= set(left)
+        # The past season's end, then the running season's two clocks.
+        assert answer.failed == 3
+        assert {OTHER_SEASON_OID, DECLINED_OID, EXPIRED_OID} <= set(left)
 
 
 async def through_the_app(url: str, path: str, *, auth: Mapping[str, str]) -> tuple[int, list[Mapping[str, Any]]]:
@@ -241,7 +243,7 @@ class TestTheSystemTierOverTheWire:
     """On the replica set: the erasure runs in a transaction, which a standalone mongod refuses outright."""
 
     async def test_the_erasure_answers_on_the_system_tier_and_writes_its_row(self, mongo_replica_set_url: str):
-        status, rows = await through_the_app(mongo_replica_set_url, f"/registrierungen/saisons/{SAISON_ID}/sweep", auth=SYSTEM_AUTH)
+        status, rows = await through_the_app(mongo_replica_set_url, "/registrierungen/sweep", auth=SYSTEM_AUTH)
 
         assert status == 200
         assert [(row["by"], row["saison_id"], row["count"]) for row in rows] == [("system", SAISON_ID, 1)]
