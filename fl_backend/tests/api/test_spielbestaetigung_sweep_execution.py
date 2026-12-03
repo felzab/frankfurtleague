@@ -1,7 +1,7 @@
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
-from typing import Any, Literal, cast
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -24,8 +24,7 @@ from app.api.spielbestaetigungen.services import (
     compose_closing_update,
     compose_spielbestaetigung,
 )
-from app.api.spiele.admin_router import patch_spiel
-from app.api.spiele.schemas import FLPatchSpielDataPayload, FLPatchSpielDataResponse
+from app.api.spiele.schemas import FLPatchSpielDataResponse
 from app.api.spiele.services import ANSETZUNG_CONFIRMED, build_spiele_pipeline
 from app.api.teams.admin_router import replace_saison_team
 from app.api.teams.schemas import FLReplaceSaisonTeamPayload
@@ -38,10 +37,10 @@ from tests import documents
 from tests.database import a_clean_database
 from tests.documents import kontaktperson_document
 from tests.erasure import erased
+from tests.handles import wired
 from tests.isolation import COMMITTED, InterleavedCollection, Rival, RowsThenTheRival, outcome_of
-from tests.payloads import spiel_patch_body
 from tests.records import record_collections
-from tests.spiel_saves import save_collections
+from tests.spiel_saves import call_patch, payload_for
 from tests.spielbestaetigung_corpus import (
     ALPHA,
     BETA,
@@ -126,26 +125,9 @@ async def move(
     the save itself writes through, a stand-in where a case names one; the dry run reads the database's.
     """
 
-    stored = await database[Collection.SPIELE].find_one({"_id": spiel_id})
-    assert stored is not None
-    payload = FLPatchSpielDataPayload.model_validate(spiel_patch_body(stored, **overrides))
-
-    # Named one by one rather than spread from a dictionary, which no type check reads through.
-    async def saved(spiel_data: FLPatchSpielDataPayload, *, dry_run: bool) -> FLPatchSpielDataResponse:
-        async with client.start_session(snapshot=True) as session:
-            return await patch_spiel(
-                spiel_id=spiel_id,
-                spiel_data=spiel_data,
-                db=client,
-                collections=save_collections(database, spiele_collection=database[Collection.SPIELE] if dry_run or spiele is None else spiele),
-                spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-                germany_now=NOW,
-                dry_run=dry_run,
-                session=session,
-            )
-
-    asked = await saved(payload, dry_run=True)
-    await saved(payload.model_copy(update={"voided_ergebnisse": asked.voided_ergebnisse}), dry_run=False)
+    payload = await payload_for(database, spiel_id, **overrides)
+    asked = await call_patch(database, client, spiel_id, payload, dry_run=True, now=NOW)
+    await call_patch(database, client, spiel_id, payload, confirming=asked.voided_ergebnisse, now=NOW, spiele=spiele)
 
     return asked
 
@@ -157,10 +139,7 @@ async def press_answer(database: AsyncDatabase, client: AsyncMongoClient, row_id
         spielbestaetigung_id=row_id,
         answer_data=FLSpielbestaetigungTeamAnswerPayload(answer="agreed", vorschlag=None, reason=None),
         identifier=address(team_id, "trainer"),
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        spiele_collection=database[Collection.SPIELE],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        spieltage_collection=database[Collection.SPIELTAGE],
+        **wired(post_team_answer, database),
         records=record_collections(database),
         db=client,
         germany_now=NOW,
@@ -756,12 +735,7 @@ class TestAReplacedTeamsRowsClose:
                 team_id=ALPHA,
                 saison_id=SAISON_ID,
                 replacement_data=FLReplaceSaisonTeamPayload(incoming_team_id=GAMMA),
-                teams_collection=database[Collection.TEAMS],
-                saison_teams_collection=database[Collection.SAISON_TEAMS],
-                saisons_collection=database[Collection.SAISONS],
-                spiele_collection=database[Collection.SPIELE],
-                saison_spieler_collection=database[Collection.SAISON_SPIELER],
-                aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
+                **wired(replace_saison_team, database),
                 db=client,
                 today=TODAY,
             )
@@ -1009,7 +983,7 @@ class TestARefereeErasedBesideTheMintIsToldNothing:
 
             # The mint's read is the first a fresh league's pass makes of the referees.
             interleaved = ThenTheRivalAfterTheFirstSessionRead(database[Collection.SCHIEDSRICHTER], erase_the_referee)
-            answer = await sweep(database, client, schiedsrichter=cast(Any, interleaved))
+            answer = await sweep(database, client, schiedsrichter_collection=interleaved)
 
             erased_since = await database[Collection.SCHIEDSRICHTER].count_documents({"_id": SCHIEDSRICHTER}) == 0
             return erased_since, answer, await rows(database)
@@ -1041,7 +1015,7 @@ class TestAnErasedContactIsNotToldTheirSpielMoved:
                 await erased(database, client, address(ALPHA, "trainer"), germany_now=NOW)
 
             interleaved = ThenTheRivalAfterTheFirstSessionRead(database[Collection.SAISON_TEAMS], erase_the_trainer)
-            answer = await a_pass(database, client, saison_teams=cast(Any, interleaved))
+            answer = await a_pass(database, client, saison_teams_collection=interleaved)
             owed_to = {row["to"] for row in await database[Collection.OUTBOX].find({"state": "open"}).to_list()}
 
             return owed_to, await handed_out(database, client, answer, now=NOW)
@@ -1185,10 +1159,7 @@ async def as_the_referee(database: AsyncDatabase, client: AsyncMongoClient, answ
         spielbestaetigung_id=own["_id"],
         answer_data=FLSpielbestaetigungSchiedsrichterAnswerPayload(answer=answer, reason=reason),
         identifier=REFEREE_EMAIL,
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        spiele_collection=database[Collection.SPIELE],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
+        **wired(post_schiedsrichter_answer, database),
         records=record_collections(database),
         db=client,
         germany_now=NOW,
@@ -1208,7 +1179,7 @@ class TestAnAddressMovedBesideTheNoticeIsTheOneTold:
 
             # The mint's read is the first a fresh league's pass makes of the referees.
             interleaved = ThenTheRivalAfterTheFirstSessionRead(database[Collection.SCHIEDSRICHTER], move_the_address)
-            return await sweep(database, client, schiedsrichter=cast(Any, interleaved))
+            return await sweep(database, client, schiedsrichter_collection=interleaved)
 
         answer = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)])
 
@@ -1224,7 +1195,7 @@ class TestAnAddressMovedBesideTheNoticeIsTheOneTold:
                 await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"kontakt.email": moved_to}})
 
             interleaved = ThenTheRivalAfterTheFirstSessionRead(database[Collection.SCHIEDSRICHTER], move_the_address)
-            return await sweep(database, client, schiedsrichter=cast(Any, interleaved))
+            return await sweep(database, client, schiedsrichter_collection=interleaved)
 
         answer = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)])
 
@@ -1350,7 +1321,7 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheFixtureLeft:
 
             # The close's read judging its rows is the pass's first, and the read inside the row's own transaction its second.
             interleaved = ThenTheRivalAfterTheNthJoinedRead(database[Collection.SPIELE], move_on, nth=2)
-            return await sweep(database, client, spiele=cast(Any, interleaved)), interleaved.passes
+            return await sweep(database, client, spiele_collection=interleaved), interleaved.passes
 
         passed, reads = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK, schiedsrichter=None)])
 
@@ -1371,7 +1342,7 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheFixtureLeft:
             # A fresh league: the close reads no row and so no fixture, the mint's read of the window is the first, and the
             # read inside the fixture's own transaction the second.
             interleaved = ThenTheRivalAfterTheNthJoinedRead(database[Collection.SPIELE], move_on, nth=2)
-            return await sweep(database, client, spiele=cast(Any, interleaved)), await rows(database), interleaved.passes
+            return await sweep(database, client, spiele_collection=interleaved), await rows(database), interleaved.passes
 
         passed, stored, reads = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK, schiedsrichter=None)])
 
@@ -1395,7 +1366,7 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheFixtureLeft:
             # The close's read judging its rows and the mint's come first, the reminder's third, and the read inside its
             # first row's own transaction the fourth.
             interleaved = ThenTheRivalAfterTheNthJoinedRead(database[Collection.SPIELE], move_on, nth=4)
-            return await sweep(database, client, today=REMINDER, spiele=cast(Any, interleaved)), await rows(database), interleaved.passes
+            return await sweep(database, client, today=REMINDER, spiele_collection=interleaved), await rows(database), interleaved.passes
 
         passed, stored, reads = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, FORTNIGHT, schiedsrichter=None)])
 
@@ -1416,7 +1387,7 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheFixtureLeft:
 
             # The line-up step alone reads the line-ups, after its read of the fixtures.
             interleaved = ThenTheRivalAfterTheFirstSessionRead(database[Collection.AUFSTELLUNGEN], move_on)
-            return await sweep(database, client, today=LINEUP_TODAY, aufstellungen=cast(Any, interleaved))
+            return await sweep(database, client, today=LINEUP_TODAY, aufstellungen_collection=interleaved)
 
         reminded = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, "2126-04-16", schiedsrichter=None)])
 
@@ -1435,7 +1406,7 @@ class TestAPassLandingInsideASaveLeavesItsFormSaving:
 
             # The save's first read of the fixtures: its payload carries the version the form read before the pass.
             interleaved = ThenTheRivalAfterTheFirstSessionRead(database[Collection.SPIELE], a_pass_beside)
-            outcome = await outcome_of(move(database, client, SPIEL, spiele=cast(Any, interleaved), date=LATER))
+            outcome = await outcome_of(move(database, client, SPIEL, spiele=interleaved, date=LATER))
             stored = await database[Collection.SPIELE].find_one({"_id": SPIEL})
 
             return outcome, stored, await handed_out(database, client, answers[0], now=NOW)

@@ -19,6 +19,7 @@ from app.core.collections import Collection
 from app.shared.schemas.responses import FLVersionResponse
 from tests import documents
 from tests.database import a_clean_database
+from tests.handles import wired
 
 SAISON_ID = "2026"
 
@@ -40,39 +41,15 @@ QUALIFIERS = 2
 async def call_draw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, today: str = TODAY) -> None:
     """`POST /saisons/{saison_id}/spielplan`, which draws from the rules the season stores."""
 
-    await post_spielplan(
-        saison_id=saison_id,
-        saisons_collection=database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        spiele_collection=database[Collection.SPIELE],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        db=client,
-        today=today,
-    )
+    await post_spielplan(saison_id=saison_id, **wired(post_spielplan, database), db=client, today=today)
 
 
 async def call_undraw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID) -> None:
-    await delete_spielplan(
-        saison_id=saison_id,
-        saisons_collection=database[Collection.SAISONS],
-        spiele_collection=database[Collection.SPIELE],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
-        db=client,
-    )
+    await delete_spielplan(saison_id=saison_id, **wired(delete_spielplan, database), db=client)
 
 
-async def call_activate(database: AsyncDatabase, client: AsyncMongoClient, saison_id: str, *, saisons_collection: Any = None) -> None:
-    await activate_saison(
-        saison_id=saison_id,
-        saisons_collection=database[Collection.SAISONS] if saisons_collection is None else saisons_collection,
-        spiele_collection=database[Collection.SPIELE],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        ban_list_collection=database[Collection.BAN_LIST],
-        db=client,
-    )
+async def call_activate(database: AsyncDatabase, client: AsyncMongoClient, saison_id: str, **replaced: Any) -> None:
+    await activate_saison(saison_id=saison_id, **wired(activate_saison, database, **replaced), db=client)
 
 
 async def call_season_save(
@@ -84,7 +61,7 @@ async def call_season_save(
     rules: Mapping[str, Any],
     today: str,
     registrierung: Mapping[str, Any] | None = None,
-    saisons_collection: Any = None,
+    **replaced: Any,
 ) -> FLVersionResponse:
     """`PATCH /saisons/{saison_id}` on the version stored now, with no application window: the payload replaces the season whole."""
 
@@ -99,11 +76,7 @@ async def call_season_save(
             registrierung=None if registrierung is None else FLSaisonRegistrierung.model_validate(registrierung),
             version=(await database[Collection.SAISONS].find_one({"_id": saison_id}, {"version": 1}) or {})["version"],
         ),
-        saisons_collection=database[Collection.SAISONS] if saisons_collection is None else saisons_collection,
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        spiele_collection=database[Collection.SPIELE],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        saison_spieler_collection=database[Collection.SAISON_SPIELER],
+        **wired(patch_saison, database, **replaced),
         db=database.client,
         today=today,
     )

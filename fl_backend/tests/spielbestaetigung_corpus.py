@@ -27,6 +27,7 @@ from app.api.spielbestaetigungen.system_router import (
 from app.core.collections import Collection
 from tests import documents
 from tests.documents import kontaktperson_document
+from tests.handles import wired
 from tests.outbox import drained
 
 SAISON_ID = "2026"
@@ -322,22 +323,11 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
     return pass_
 
 
-async def a_pass(
-    database: AsyncDatabase, client: AsyncMongoClient, *, today: str = TODAY, **collections: Any
-) -> FLSpielbestaetigungSweepResponse:
-    """One pass as the endpoint runs it at `clock_of(today)`, the collections named handed through a stand-in, and nothing drained."""
+async def a_pass(database: AsyncDatabase, client: AsyncMongoClient, *, today: str = TODAY, **replaced: Any) -> FLSpielbestaetigungSweepResponse:
+    """One pass as the endpoint runs it at `clock_of(today)`, any collection replaced by name, and nothing drained."""
 
     return await sweep_spielbestaetigungen(
-        spielbestaetigungen_collection=collections.get("spielbestaetigungen", database[Collection.SPIELBESTAETIGUNGEN]),
-        spiele_collection=collections.get("spiele", database[Collection.SPIELE]),
-        saison_teams_collection=collections.get("saison_teams", database[Collection.SAISON_TEAMS]),
-        saisons_collection=database[Collection.SAISONS],
-        schiedsrichter_collection=collections.get("schiedsrichter", database[Collection.SCHIEDSRICHTER]),
-        outbox_collection=database[Collection.OUTBOX],
-        aufstellungen_collection=collections.get("aufstellungen", database[Collection.AUFSTELLUNGEN]),
-        db=client,
-        today=today,
-        germany_now=clock_of(today),
+        **wired(sweep_spielbestaetigungen, database, **replaced), db=client, today=today, germany_now=clock_of(today)
     )
 
 
@@ -347,7 +337,7 @@ async def sweep(
     *,
     today: str = TODAY,
     passed_over: int = 0,
-    **collections: Any,
+    **replaced: Any,
 ) -> Pass:
     """One pass, as `a_pass` runs it, and the drain after it, asserting how many rows the pass passed over.
 
@@ -355,7 +345,7 @@ async def sweep(
     closed or reminded holds only for the reason it names.
     """
 
-    answer = await a_pass(database, client, today=today, **collections)
+    answer = await a_pass(database, client, today=today, **replaced)
     assert answer.failed == passed_over, answer
 
     return await handed_out(database, client, answer, now=clock_of(today))

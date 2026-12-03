@@ -14,6 +14,7 @@ from app.api.teams.schemas import FLKontaktMint, FLKontaktSeatPayload, FLPatchTe
 from app.core.collections import Collection
 from app.core.crud import pull_one_from_db
 from app.core.transactions import transaction_session
+from tests.handles import wired
 
 TEAM_FIELDS = ("name", "shorthand", "description", "full_name", "schulform", "website_url", "address")
 
@@ -42,14 +43,18 @@ async def save_the_team(
         **changes,
     }
 
+    # The handles a case hands in by name, each in place of the one wired off `database`.
+    replaced = {
+        "teams_collection": teams_collection,
+        "saison_teams_collection": saison_teams_collection,
+        "saisons_collection": saisons_collection,
+    }
+
     return await patch_team_saison(
         team_id=team_id,
         saison_id=saison_id,
         team_data=FLPatchTeamSaisonPayload.model_validate(body),
-        teams_collection=database[Collection.TEAMS] if teams_collection is None else teams_collection,
-        saison_teams_collection=database[Collection.SAISON_TEAMS] if saison_teams_collection is None else saison_teams_collection,
-        saisons_collection=database[Collection.SAISONS] if saisons_collection is None else saisons_collection,
-        spiele_collection=database[Collection.SPIELE],
+        **wired(patch_team_saison, database, **{name: handle for name, handle in replaced.items() if handle is not None}),
         db=database.client,
     )
 
@@ -78,7 +83,6 @@ async def write_the_block(
     version: int,
     today: str,
     germany_now: datetime,
-    saison_teams_collection: Any = None,
 ) -> BlockWritten:
     """What `put_kontakt_seat` stores, for a block placed whole, several seats at once as no route sends them.
 
@@ -86,12 +90,11 @@ async def write_the_block(
     """
 
     proposed = {seat: seat_sent(person, today=today) if isinstance(person, Mapping) else person for seat, person in block.items()}
-    rows = database[Collection.SAISON_TEAMS] if saison_teams_collection is None else saison_teams_collection
     nonce = secrets.token_hex(8)
 
     async def write(session: AsyncClientSession) -> BlockWritten:
         stored = await pull_one_from_db(
-            collection=rows,
+            collection=database[Collection.SAISON_TEAMS],
             db_filter={"team_id": team_id, "saison_id": saison_id},
             projection=KONTAKT_WRITE_FIELDS,
             session=session,
@@ -102,8 +105,7 @@ async def write_the_block(
             expected_version=version,
             team_id=team_id,
             saison_id=saison_id,
-            saison_teams_collection=rows,
-            outbox_collection=database[Collection.OUTBOX],
+            **wired(write_the_contact_block, database),
             nonce=nonce,
             today=today,
             germany_now=germany_now,
