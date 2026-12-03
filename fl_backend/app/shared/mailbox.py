@@ -1,8 +1,7 @@
 import hashlib
+import re
 from collections.abc import Iterable
 from typing import Final
-
-from app.core.crud import literal_pattern
 
 # The form's unanswered links of one season a mailbox may hold before a press naming it mails that mailbox nothing. What a
 # stranger can do through a public form is make the league mail an address, and each link owes a reminder and a notice
@@ -41,4 +40,4 @@ def mailbox_pattern(address: str) -> str:
 
     local, _, domain = mailbox_of(address).rpartition("@")
 
-    return f"^{literal_pattern(local)}(\\+[^@]*)?@{literal_pattern(domain)}$"
+    return f"^{re.escape(local)}(\\+[^@]*)?@{re.escape(domain)}$"

@@ -10,7 +10,6 @@ its own transaction. A write helper's `session` has no default, so a write outsi
 and a transactional caller cannot leave its write outside by forgetting the argument.
 """
 
-import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from http import HTTPStatus
@@ -427,16 +426,6 @@ async def aggregate_many_from_db(
     cursor = await collection.aggregate(pipeline, collation=collation, session=session)
 
     return await cursor.to_list(length=limit)
-
-
-def literal_pattern(value: str) -> str:
-    """`value` as a `$regex` fragment matching exactly it.
-
-    `re.escape` leaves a NUL raw, and the server refuses a pattern holding one: a 500 where the lookup
-    owes an empty match.
-    """
-
-    return re.escape(value).replace("\x00", r"\x00")
 
 
 def refuse(refusal: APIError | None) -> None:
