@@ -14,7 +14,6 @@ from app.api.schiedsrichter.schemas import (
     FLPatchSchiedsrichterResponse,
     FLPostSchiedsrichterPayload,
     FLPostSchiedsrichterResponse,
-    FLSchiedsrichter,
     FLSchiedsrichterAdmin,
     FLSchiedsrichterAdminRow,
     FLSchiedsrichterListResponse,
@@ -261,22 +260,22 @@ async def patch_schiedsrichter(
             session=session,
             return_document=ReturnDocument.AFTER,
         )
-        updated_document = FLSchiedsrichter(**updated_document_raw)
+        version = updated_document_raw[VERSION_FIELD]
         await record_act(collection=schiedsrichter_collection, action="schiedsrichter.changed", record_id=schiedsrichter_id, session=session)
         if minted:
             # The corrected address this transaction wrote, never the stored one it replaced: mailing the link to the
             # address the save moved away from is the defect the fresh link exists to end.
             await owe_the_confirmation(
                 outbox_collection=outbox_collection,
-                schiedsrichter_id=updated_document.id,
+                schiedsrichter_id=schiedsrichter_id,
                 email=email,
                 deadline=confirmation_deadline_from(today=today),
-                version=updated_document.version,
+                version=version,
                 now=germany_now,
                 session=session,
             )
 
-        return FLPatchSchiedsrichterResponse(version=updated_document.version), minted
+        return FLPatchSchiedsrichterResponse(version=version), minted
 
     # One transaction: a save storing a corrected address without the link it owes, or owing one the save rolled
     # back, mails the wrong mailbox.

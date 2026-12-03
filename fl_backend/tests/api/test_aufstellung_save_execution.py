@@ -16,6 +16,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.aufstellungen.admin_router import get_aufstellung, put_aufstellung
 from app.api.aufstellungen.person_router import get_aufstellung_self, put_aufstellung_self
 from app.api.aufstellungen.schemas import FLAufstellungEntry, FLAufstellungPayload, FLAufstellungResponse, FLAufstellungSpieler
+from app.api.aufstellungen.screen import AufstellungReads, AufstellungSaveCollections
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
@@ -28,6 +29,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.erasure import erased
+from tests.handles import wired
 from tests.isolation import InterleavedCollection, outcome_of
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders
@@ -115,6 +117,14 @@ def _payload(*named: ObjectId, starters: int = 0, version: int | None = None) ->
     )
 
 
+def save_collections(database: AsyncDatabase, aufstellungen: Any) -> AufstellungSaveCollections:
+    """The line-up save's bundle as a request holds it, its line-ups reached through `aufstellungen` where one is named."""
+
+    if aufstellungen is None:
+        return AufstellungSaveCollections(**wired(AufstellungSaveCollections, database))
+    return AufstellungSaveCollections(**wired(AufstellungSaveCollections, database, aufstellungen_collection=aufstellungen))
+
+
 async def seat_saves(
     database: AsyncDatabase,
     client: AsyncMongoClient,
@@ -133,11 +143,7 @@ async def seat_saves(
         team_id=team_id,
         aufstellung_data=payload,
         identifier=seat,
-        spiele_collection=database[Collection.SPIELE],
-        saisons_collection=database[Collection.SAISONS],
-        saison_spieler_collection=database[Collection.SAISON_SPIELER],
-        spieler_collection=database[Collection.SPIELER],
-        aufstellungen_collection=database[Collection.AUFSTELLUNGEN] if aufstellungen is None else aufstellungen,
+        collections=save_collections(database, aufstellungen),
         saison_teams_collection=database[Collection.SAISON_TEAMS],
         records=record_collections(database),
         db=client,
@@ -161,11 +167,7 @@ async def admin_saves(
             spiel_id=spiel_id,
             team_id=HOME,
             aufstellung_data=payload,
-            spiele_collection=database[Collection.SPIELE],
-            saisons_collection=database[Collection.SAISONS],
-            saison_spieler_collection=database[Collection.SAISON_SPIELER],
-            spieler_collection=database[Collection.SPIELER],
-            aufstellungen_collection=database[Collection.AUFSTELLUNGEN] if aufstellungen is None else aufstellungen,
+            collections=save_collections(database, aufstellungen),
             db=client,
             germany_now=now,
         )
@@ -187,10 +189,7 @@ async def seat_reads(
             spiel_id=spiel_id,
             team_id=team_id,
             identifier=seat,
-            spiele_collection=database[Collection.SPIELE],
-            saison_spieler_collection=database[Collection.SAISON_SPIELER],
-            spieler_collection=database[Collection.SPIELER],
-            aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
+            reads=AufstellungReads(**wired(AufstellungReads, database)),
             records=record_collections(database),
             session=session,
             germany_now=now,
@@ -206,10 +205,7 @@ async def admin_reads(
         return await get_aufstellung(
             spiel_id=spiel_id,
             team_id=team_id,
-            spiele_collection=database[Collection.SPIELE],
-            saison_spieler_collection=database[Collection.SAISON_SPIELER],
-            spieler_collection=database[Collection.SPIELER],
-            aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
+            reads=AufstellungReads(**wired(AufstellungReads, database)),
             session=session,
             germany_now=now,
         )

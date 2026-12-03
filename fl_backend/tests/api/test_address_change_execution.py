@@ -872,7 +872,7 @@ class TestAHoldersOwnChange:
         assert (early.effective, waiting["address"]) == (0, holder)
         assert late.effective == 1
         # One row, kept by its id, and dated by the switch, so no session older than the switch holds it.
-        assert (moved["address"], moved["effective_from"].replace(tzinfo=UTC)) == (NEW_EMAIL, due.astimezone(UTC))
+        assert (moved["address"], moved["effective_from"]) == (NEW_EMAIL, due.astimezone(UTC))
         # A person's own change carries its account, the wait being no lost mailbox, and tells the replaced mailbox.
         assert owed_carries == [(holder, NEW_EMAIL)]
         assert [(notice["kind"], notice["to"]) for notice in notices] == [("effective", holder)]
@@ -1276,7 +1276,7 @@ class TestTheTool:
             assert mail is not None
             return mail["deadline"], (await change(database, minted.id))["valid_until"]
 
-        fresh = (later + timedelta(hours=ADDRESS_CHANGE_VALID_HOURS)).astimezone(UTC).replace(tzinfo=None)
+        fresh = (later + timedelta(hours=ADDRESS_CHANGE_VALID_HOURS)).astimezone(UTC)
 
         assert await on_a_person(mongo_replica_set_url, body) == (fresh, fresh)
 

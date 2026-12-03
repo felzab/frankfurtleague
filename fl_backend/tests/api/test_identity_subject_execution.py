@@ -87,7 +87,7 @@ class TestTheGrant:
         assert (subject.admin_tier, subject.granted_since, sign_in.admin_tier) == (None, None, None)
 
     async def test_the_instant_is_served_with_its_offset(self, seeded_league: str):
-        """The driver reads a stored instant back with no offset, which the frontend would compare as its own local time."""
+        """Served without its offset, a stored instant is compared by the frontend as its own local time."""
 
         async with app_client(seeded_league, app=app_under_test(DATABASE_NAME)) as http:
             response = await http.post(PATH, headers=SYSTEM_AUTH, json={"email": ADMIN_STORED})

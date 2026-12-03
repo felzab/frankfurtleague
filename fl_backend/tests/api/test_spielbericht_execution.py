@@ -33,6 +33,7 @@ from tests.database import a_clean_database
 from tests.isolation import COMMITTED, InterleavedCollection, outcome_of
 from tests.payloads import spiel_patch_body
 from tests.records import record_collections
+from tests.spiel_saves import save_collections
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -382,7 +383,7 @@ class TestAReportAndAFixtureSaveCrossing:
                     patch_spiel(
                         spiel_id=SPIEL,
                         spiel_data=FLPatchSpielDataPayload.model_validate(spiel_patch_body(loaded, note=MOVED_NOTE)),
-                        **{**save_handles(database, client), "spiele_collection": spiele},
+                        **save_handles(database, client, spiele_collection=spiele),
                         session=session,
                     )
                 )
@@ -736,6 +737,7 @@ class TestTheOverviewFindsEveryReportAwaitingTheAdministrator:
                     spielorte_collection=database[Collection.SPIELORTE],
                     schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
                     germany_now=NOW,
+                    today=TODAY,
                 )
                 reports = [row for card in overview.cards for row in card.rows if isinstance(row, FLOverviewSpielberichtRow)]
                 return {row.spiel.id for row in reports}, [(row.spiel.id, row.state) for row in reports]
@@ -765,20 +767,12 @@ class TestTheOverviewFindsEveryReportAwaitingTheAdministrator:
         assert [unreported[1], proposed[1], differing[1], adopted[1]] == [[], [(SPIEL, "proposed")], [(SPIEL, "differing")], []]
 
 
-def save_handles(database: AsyncDatabase, client: AsyncMongoClient) -> dict[str, Any]:
-    """What a fixture save takes besides its body."""
+def save_handles(database: AsyncDatabase, client: AsyncMongoClient, **replaced: Any) -> dict[str, Any]:
+    """What a fixture save takes besides its body, any of the save's collections replaced by name."""
 
     return {
         "db": client,
-        "spiele_collection": database[Collection.SPIELE],
-        "teams_collection": database[Collection.TEAMS],
-        "saisons_collection": database[Collection.SAISONS],
-        "saison_teams_collection": database[Collection.SAISON_TEAMS],
-        "spieltage_collection": database[Collection.SPIELTAGE],
-        "spielorte_collection": database[Collection.SPIELORTE],
-        "schiedsrichter_collection": database[Collection.SCHIEDSRICHTER],
-        "spielberichte_collection": database[Collection.SPIELBERICHTE],
-        "aufstellungen_collection": database[Collection.AUFSTELLUNGEN],
+        "collections": save_collections(database, **replaced),
         "spielbestaetigungen_collection": database[Collection.SPIELBESTAETIGUNGEN],
         # The save judges the fixture played or still to come by it.
         "germany_now": NOW,

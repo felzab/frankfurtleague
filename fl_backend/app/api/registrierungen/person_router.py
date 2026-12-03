@@ -457,11 +457,7 @@ async def decline(
     await transact(db, decline_for_the_team)
 
 
-# A router of its own: a pending registrant reaches their own row, and no team's.
-spieler_router = APIRouter(prefix="/registrierungen", dependencies=PERSON_TIER)
-
-
-@spieler_router.patch(
+@router.patch(
     f"{by_id('registrierung_id')}/einwilligung",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Withdraw a pupil's own publication and media consent on their pending registration",

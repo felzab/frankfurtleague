@@ -7,7 +7,7 @@ are incidental: a case reaches for whichever member of the union the mechanism n
 
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 import pytest
@@ -88,12 +88,6 @@ async def on_a_database(url: str, body: Body, *, stores_a_refused_shape: str | N
     async with a_clean_database(url, DATABASE_NAME, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
         await database[Collection.REGISTRIERUNGEN].insert_one(a_registration())
         return await body(database, client)
-
-
-def utc(moment: datetime) -> datetime:
-    """A stored instant as the UTC it is: the driver reads one back with no offset."""
-
-    return moment.replace(tzinfo=UTC)
 
 
 # The one record's link: its array, minted while the record still names the recipient.
@@ -465,7 +459,7 @@ class TestTheSignInCode:
 
         assert [mail.secret for mail in first.mails] == ["chiffrat"]
         assert (failed.repeated, failed.abandoned) == (0, 1)
-        assert (row["state"], "secret" in row, "data" in row, utc(row["erase_at"])) == ("abandoned", False, False, valid_until)
+        assert (row["state"], "secret" in row, "data" in row, row["erase_at"]) == ("abandoned", False, False, valid_until)
 
 
 class TestThePasskeyNotice:
@@ -503,7 +497,7 @@ class TestTheExpiry:
 
         row = await on_a_database(mongo_replica_set_url, body)
 
-        assert (utc(row["erase_at"]), "data" in row) == (settled_at + RETENTION, False)
+        assert (row["erase_at"], "data" in row) == (settled_at + RETENTION, False)
 
 
 class TestTheDeliveryEvent:

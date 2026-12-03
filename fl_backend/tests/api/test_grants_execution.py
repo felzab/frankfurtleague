@@ -77,7 +77,7 @@ Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 def stored(moment: datetime) -> datetime:
     """An instant as the driver reads it back."""
 
-    return moment.astimezone(UTC).replace(tzinfo=None)
+    return moment.astimezone(UTC)
 
 
 # Nora's addition still waiting beside the three in effect.

@@ -200,7 +200,7 @@ def validate_calendar_date(value: str) -> str:
 
 
 def as_utc(moment: datetime) -> datetime:
-    """An instant marked as the UTC it is: the driver reads a stored one back with no offset, and served so it reads as local time."""
+    """An instant as the UTC it is, a naive one taken as UTC, so a route serves it with its offset rather than as local time."""
 
     return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
 

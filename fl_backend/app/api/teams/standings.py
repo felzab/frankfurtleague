@@ -232,7 +232,7 @@ def build_tabelle(teams: Iterable[FLTeam], spiele: Iterable[FLSpielCommon], rule
     spiele = list(spiele)
 
     # The same day `_tiers` decides each group on, so the table and the bracket agree on who holds a place.
-    by_gruppe, _ = _spiele_by_gruppe(spiele, {team.id: team.gruppe for team in teams})
+    by_gruppe = _spiele_by_gruppe(spiele, {team.id: team.gruppe for team in teams})
     decided_on = {gruppe: _decided_on(group_spiele) for gruppe, group_spiele in by_gruppe.items()}
     still_in = frozenset(team.id for team in teams if in_the_season_when_decided(team.austritt, decided_on.get(team.gruppe)))
 
@@ -253,15 +253,10 @@ def build_tabelle(teams: Iterable[FLTeam], spiele: Iterable[FLSpielCommon], rule
 def _spiele_by_gruppe(
     spiele: Iterable[FLSpielCommon],
     gruppe_of: Mapping[CustomObjectId, FLGruppenNames],
-) -> tuple[dict[FLGruppenNames, list[FLSpielCommon]], set[FLGruppenNames]]:
-    """Each group's own fixtures, and the groups holding a fixture attributable to none.
-
-    A fixture belongs to a group when BOTH sides are teams of it; one that is not can still award
-    points inside it, so no placing there is final while it stands.
-    """
+) -> dict[FLGruppenNames, list[FLSpielCommon]]:
+    """Each group's own fixtures: those whose BOTH sides are teams of it, which the draw makes every group fixture."""
 
     by_gruppe: dict[FLGruppenNames, list[FLSpielCommon]] = {name: [] for name in get_args(FLGruppenNames.__value__)}
-    unattributable: set[FLGruppenNames] = set()
 
     for spiel in spiele:
         left = gruppe_of.get(spiel.team1.team_id) if spiel.team1 is not None else None
@@ -269,16 +264,8 @@ def _spiele_by_gruppe(
 
         if left is not None and left == right:
             by_gruppe[left].append(spiel)
-            continue
 
-        if counted_goals(spiel) is None and spiel.sonderereignis not in SONDEREREIGNIS_WITHOUT_A_RESULT:
-            if spiel.team1 is None and spiel.team2 is None:
-                # No side to attribute, so nothing can say which group it lands in.
-                unattributable.update(get_args(FLGruppenNames.__value__))
-            else:
-                unattributable.update(name for name in (left, right) if name is not None)
-
-    return by_gruppe, unattributable
+    return by_gruppe
 
 
 def _still_to_play(spiele: Iterable[FLSpielCommon]) -> Mapping[CustomObjectId, int]:
@@ -327,7 +314,6 @@ def _decide_one_gruppe(
     spiele: Sequence[FLSpielCommon],
     rules: FLSaisonRules,
     still_to_play: Mapping[CustomObjectId, int],
-    has_unattributable: bool,
 ) -> DecidedStanding:
     """One group's decided placings, by walking every ending of its open fixtures; none while more than `CERTAINTY_SPIEL_LIMIT` are open."""
 
@@ -345,9 +331,9 @@ def _decide_one_gruppe(
     # One day for every hypothesised ending: the walk moves results, never dates, and `_decided_on` reads dates alone.
     decided_on = _decided_on(spiele)
     placeable = frozenset(team.id for team in teams if _may_hold_a_platz(team, still_to_play.get(team.id, 0), decided_on))
-    is_complete = not open_pairs and not has_unattributable
+    is_complete = not open_pairs
 
-    if has_unattributable or len(open_pairs) > CERTAINTY_SPIEL_LIMIT:
+    if len(open_pairs) > CERTAINTY_SPIEL_LIMIT:
         return DecidedStanding(eligible=len(placeable), is_complete=is_complete, by_platz={})
 
     # Every member, never `placeable` alone: filtering before the ranking drops a departed club's
@@ -484,7 +470,7 @@ def build_decided_standings(
     teams = list(teams)
 
     gruppe_of: dict[CustomObjectId, FLGruppenNames] = {team.id: team.gruppe for team in teams}
-    by_gruppe, unattributable = _spiele_by_gruppe(spiele, gruppe_of)
+    by_gruppe = _spiele_by_gruppe(spiele, gruppe_of)
     still_to_play = _still_to_play(spiele)
 
     teams_by_gruppe: dict[FLGruppenNames, list[FLTeam]] = {name: [] for name in get_args(FLGruppenNames.__value__)}
@@ -498,7 +484,6 @@ def build_decided_standings(
             spiele=by_gruppe[name],
             rules=rules,
             still_to_play=still_to_play,
-            has_unattributable=name in unattributable,
         )
         for name in get_args(FLGruppenNames.__value__)
         if gruppen is None or name in gruppen

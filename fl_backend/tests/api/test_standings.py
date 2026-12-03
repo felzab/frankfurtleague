@@ -513,14 +513,6 @@ class TestWhenAPlacingIsFinal:
         assert not decided.is_complete
         assert decided.by_platz == {}
 
-    def test_a_pending_spiel_with_no_sides_blocks_every_group(self, a_team: TeamFactory, spiel: PayloadFactory, played: MatchFactory):
-        """It will award points inside some group and nothing can say which. Reachable only by hand: fixtures are created with their teams."""
-
-        teams = [a_team(1, punkte=9), a_team(2, punkte=6)]
-        unentered = spiel(_id=MATCH_ID.format(9), spiel_nr=9, saison_phase="gruppenphase", team1=None, team2=None, ergebnis=None)
-
-        assert standing(teams, [played(1, 1, 2, 2, 0), unentered]).by_platz == {}
-
     def test_a_group_past_the_spiel_limit_seeds_nothing_yet_and_still_counts_its_teams(self, a_team: TeamFactory, played: MatchFactory):
         """Even a lead no remaining fixture can close waits until no more than `CERTAINTY_SPIEL_LIMIT` fixtures stay open.
 

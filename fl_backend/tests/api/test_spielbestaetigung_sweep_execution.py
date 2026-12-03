@@ -42,6 +42,7 @@ from tests.erasure import erased
 from tests.isolation import COMMITTED, InterleavedCollection, Rival, RowsThenTheRival, outcome_of
 from tests.payloads import spiel_patch_body
 from tests.records import record_collections
+from tests.spiel_saves import save_collections
 from tests.spielbestaetigung_corpus import (
     ALPHA,
     BETA,
@@ -137,15 +138,7 @@ async def move(
                 spiel_id=spiel_id,
                 spiel_data=spiel_data,
                 db=client,
-                spiele_collection=database[Collection.SPIELE] if dry_run or spiele is None else spiele,
-                teams_collection=database[Collection.TEAMS],
-                saisons_collection=database[Collection.SAISONS],
-                saison_teams_collection=database[Collection.SAISON_TEAMS],
-                spieltage_collection=database[Collection.SPIELTAGE],
-                spielorte_collection=database[Collection.SPIELORTE],
-                schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                spielberichte_collection=database[Collection.SPIELBERICHTE],
-                aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
+                collections=save_collections(database, spiele_collection=database[Collection.SPIELE] if dry_run or spiele is None else spiele),
                 spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
                 germany_now=NOW,
                 dry_run=dry_run,
@@ -172,6 +165,7 @@ async def press_answer(database: AsyncDatabase, client: AsyncMongoClient, row_id
         records=record_collections(database),
         db=client,
         germany_now=NOW,
+        today=TODAY,
     )
 
 
@@ -1203,6 +1197,7 @@ async def as_the_referee(database: AsyncDatabase, client: AsyncMongoClient, answ
         records=record_collections(database),
         db=client,
         germany_now=NOW,
+        today=TODAY,
     )
 
 

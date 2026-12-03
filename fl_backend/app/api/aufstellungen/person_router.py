@@ -1,22 +1,16 @@
 from fastapi import APIRouter
 
 from app.api.aufstellungen.schemas import FLAufstellungPayload, FLAufstellungResponse
-from app.api.aufstellungen.screen import AufstellungReads, SeatHolder, SeatSaver, read_aufstellung_screen, save_aufstellung_screen
-from app.api.identity.lookup import SubjectLookup
-from app.core.dependencies import (
-    AufstellungenCollection,
-    AufstellungenReadCollection,
-    DBClient,
-    GermanyNow,
-    SaisonsCollection,
-    SaisonSpielerReadCollection,
-    SaisonTeamsCollection,
-    SnapshotSession,
-    SpieleCollection,
-    SpielerCollection,
-    SpieleReadCollection,
-    SpielerReadCollection,
+from app.api.aufstellungen.screen import (
+    AufstellungReadHandles,
+    AufstellungSaveHandles,
+    SeatHolder,
+    SeatSaver,
+    read_aufstellung_screen,
+    save_aufstellung_screen,
 )
+from app.api.identity.lookup import SubjectLookup
+from app.core.dependencies import DBClient, GermanyNow, SaisonTeamsCollection, SnapshotSession
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.shared.schemas.custom import CustomObjectId
@@ -35,10 +29,7 @@ async def get_aufstellung_self(
     spiel_id: CustomObjectId,
     team_id: CustomObjectId,
     identifier: PersonIdentifier,
-    spiele_collection: SpieleReadCollection,
-    saison_spieler_collection: SaisonSpielerReadCollection,
-    spieler_collection: SpielerReadCollection,
-    aufstellungen_collection: AufstellungenReadCollection,
+    reads: AufstellungReadHandles,
     records: SubjectLookup,
     session: SnapshotSession,
     germany_now: GermanyNow,
@@ -52,12 +43,7 @@ async def get_aufstellung_self(
         seat=SeatHolder(identifier=identifier, records=records),
         spiel_id=spiel_id,
         team_id=team_id,
-        reads=AufstellungReads(
-            spiele=spiele_collection,
-            saison_spieler=saison_spieler_collection,
-            spieler=spieler_collection,
-            aufstellungen=aufstellungen_collection,
-        ),
+        reads=reads,
         now=germany_now,
         session=session,
     )
@@ -72,11 +58,7 @@ async def put_aufstellung_self(
     team_id: CustomObjectId,
     aufstellung_data: FLAufstellungPayload,
     identifier: PersonIdentifier,
-    spiele_collection: SpieleCollection,
-    saisons_collection: SaisonsCollection,
-    saison_spieler_collection: SaisonSpielerReadCollection,
-    spieler_collection: SpielerCollection,
-    aufstellungen_collection: AufstellungenCollection,
+    collections: AufstellungSaveHandles,
     saison_teams_collection: SaisonTeamsCollection,
     records: SubjectLookup,
     db: DBClient,
@@ -93,16 +75,7 @@ async def put_aufstellung_self(
         spiel_id=spiel_id,
         team_id=team_id,
         payload=aufstellung_data,
-        reads=AufstellungReads(
-            spiele=spiele_collection,
-            saison_spieler=saison_spieler_collection,
-            spieler=spieler_collection,
-            aufstellungen=aufstellungen_collection,
-        ),
-        aufstellungen_collection=aufstellungen_collection,
-        saisons_collection=saisons_collection,
-        spieler_collection=spieler_collection,
-        spiele_collection=spiele_collection,
+        collections=collections,
         db=db,
         now=germany_now,
     )

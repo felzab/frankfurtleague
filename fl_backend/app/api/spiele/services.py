@@ -1712,6 +1712,15 @@ def find_wiring_refusal(
 
     stored = stored_in_slice(spiel_id, season)
 
+    # A group fixture's clubs are the draw's, and the editor sends them back as stored. Fielding another club, or none,
+    # would file the fixture under another group or under none, and the table reads a fixture only where both its clubs
+    # share a group.
+    if stored.saison_phase == "gruppenphase" and any(
+        (submitted.team_id if submitted is not None else None) != (kept.team_id if kept is not None else None)
+        for submitted, kept in ((payload.team1, stored.team1), (payload.team2, stored.team2))
+    ):
+        return _wiring_refusal()
+
     by_nr = {spiel.spiel_nr: spiel for spiel in season}
     used = {
         _quelle_key(quelle)

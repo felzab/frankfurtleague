@@ -27,8 +27,8 @@ for that tier**:
 - `admin_router.py`: the administration
 - `system_router.py`: the frontend process's own calls, such as a retention pass
 
-One file is named otherwise: `system/router.py`, the unguarded probes' (under Authorization). A
-person's file serving two Funktionen holds one `APIRouter` per Funktion
+One file is named otherwise: `system/router.py`, the unguarded probes' (under Authorization). Each
+file holds one `APIRouter`, a person's file serving two Funktionen included
 (`spieler/person_router.py`). `app/main.py` mounts them all under `/api`, so a router's own prefix
 opens with its slice's segment and never `/api`, and holds what all its routes share
 (`/identity/self`). Each is mounted under its slice's tag, which with the handler's name makes the

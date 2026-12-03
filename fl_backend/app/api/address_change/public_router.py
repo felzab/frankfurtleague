@@ -121,7 +121,6 @@ async def get_address_change_view(
 
     ended = record.get("ended")
     if isinstance(ended, Mapping):
-        # Marked UTC first: the driver reads the stored instant back with no offset, which a conversion would take as local.
         ended_at = stored_instant(ended["at"])
         assert ended_at is not None
         released_at = stored_instant(record.get("released_at")) if side == "previous" else None

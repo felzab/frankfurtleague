@@ -5,7 +5,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
 from app.api.spiele.crud import (
-    SpielSaveCollections,
+    SpielSaveHandles,
     preview_spiel_save,
     save_spiel_in_session,
 )
@@ -22,28 +22,19 @@ from app.api.spieltage.services import build_admin_spielplan, current_spieltag_i
 from app.core.concurrency import concurrently
 from app.core.crud import aggregate_many_from_db, pull_many_from_db, pull_one_from_db
 from app.core.dependencies import (
-    AufstellungenCollection,
     AufstellungenReadCollection,
     DBClient,
     GermanyNow,
-    SaisonsCollection,
     SaisonsReadCollection,
-    SaisonTeamsCollection,
     SaisonTeamsReadCollection,
-    SchiedsrichterCollection,
     SchiedsrichterReadCollection,
     SnapshotSession,
-    SpielberichteCollection,
     SpielberichteReadCollection,
     SpielbestaetigungenReadCollection,
-    SpieleCollection,
     SpieleReadCollection,
     SpielerReadCollection,
-    SpielorteCollection,
     SpielorteReadCollection,
-    SpieltageCollection,
     SpieltageReadCollection,
-    TeamsCollection,
 )
 from app.core.routing import SAFE_WHEN, by_id
 from app.core.transactions import transact
@@ -133,15 +124,7 @@ async def patch_spiel(
     spiel_id: CustomObjectId,
     spiel_data: FLPatchSpielDataPayload,
     db: DBClient,
-    spiele_collection: SpieleCollection,
-    teams_collection: TeamsCollection,
-    saisons_collection: SaisonsCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    spieltage_collection: SpieltageCollection,
-    spielorte_collection: SpielorteCollection,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    spielberichte_collection: SpielberichteCollection,
-    aufstellungen_collection: AufstellungenCollection,
+    collections: SpielSaveHandles,
     # Read on a `dry_run` alone, for whom the confirmation pass would mail of the save.
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     session: SnapshotSession,
@@ -160,18 +143,6 @@ async def patch_spiel(
     nothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the
     later results the save would delete, which the save's `voided_ergebnisse` must name back.
     """
-
-    collections = SpielSaveCollections(
-        spiele=spiele_collection,
-        teams=teams_collection,
-        saisons=saisons_collection,
-        saison_teams=saison_teams_collection,
-        spieltage=spieltage_collection,
-        spielorte=spielorte_collection,
-        schiedsrichter=schiedsrichter_collection,
-        spielberichte=spielberichte_collection,
-        aufstellungen=aufstellungen_collection,
-    )
 
     if dry_run:
         return await preview_spiel_save(

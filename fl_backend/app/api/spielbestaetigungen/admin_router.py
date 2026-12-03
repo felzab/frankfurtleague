@@ -32,25 +32,17 @@ from app.api.spielbestaetigungen.services import (
     spiel_mail_appointment_of,
     team_mails,
 )
-from app.api.spiele.crud import SpielSaveCollections, save_spiel_in_session
+from app.api.spiele.crud import SpielSaveHandles, save_spiel_in_session
 from app.api.spiele.schemas import FLSpiel
 from app.core.crud import patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse
 from app.core.dependencies import (
-    AufstellungenCollection,
     DBClient,
     GermanDay,
     GermanyNow,
     OutboxCollection,
-    SaisonsCollection,
-    SaisonTeamsCollection,
     SaisonTeamsReadCollection,
-    SchiedsrichterCollection,
-    SpielberichteCollection,
     SpielbestaetigungenCollection,
     SpieleCollection,
-    SpielorteCollection,
-    SpieltageCollection,
-    TeamsCollection,
 )
 from app.core.exceptions import APIError, DocumentNotFoundError
 from app.core.recording import record_act
@@ -210,15 +202,7 @@ async def discard_spielbestaetigung(
 async def adopt_spielbestaetigung(
     spielbestaetigung_id: CustomObjectId,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
-    spiele_collection: SpieleCollection,
-    teams_collection: TeamsCollection,
-    saisons_collection: SaisonsCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    spieltage_collection: SpieltageCollection,
-    spielorte_collection: SpielorteCollection,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    spielberichte_collection: SpielberichteCollection,
-    aufstellungen_collection: AufstellungenCollection,
+    collections: SpielSaveHandles,
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -229,24 +213,12 @@ async def adopt_spielbestaetigung(
     new slot.
     """
 
-    collections = SpielSaveCollections(
-        spiele=spiele_collection,
-        teams=teams_collection,
-        saisons=saisons_collection,
-        saison_teams=saison_teams_collection,
-        spieltage=spieltage_collection,
-        spielorte=spielorte_collection,
-        schiedsrichter=schiedsrichter_collection,
-        spielberichte=spielberichte_collection,
-        aufstellungen=aufstellungen_collection,
-    )
-
     async def adopt_the_proposal(session: AsyncClientSession) -> None:
         row = await pull_one_from_db(collection=spielbestaetigungen_collection, db_filter={"_id": spielbestaetigung_id}, session=session)
         # The whole fixture, which the save carries every field of but the day and the hour, and the clubs' exits.
         state = await pull_ansetzung_state(
-            spiele_collection=spiele_collection,
-            saison_teams_collection=saison_teams_collection,
+            spiele_collection=collections.spiele_collection,
+            saison_teams_collection=collections.saison_teams_collection,
             spielbestaetigung_raw=row,
             junction_projection=JUDGED_JUNCTION_FIELDS,
             session=session,

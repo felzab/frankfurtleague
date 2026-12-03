@@ -12,6 +12,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.spiele.admin_router import patch_spiel
+from app.api.spiele.crud import SpielSaveCollections
 from app.api.spiele.schemas import (
     FLPatchSpielDataPayload,
     FLPatchSpielDataResponse,
@@ -221,6 +222,12 @@ async def the_season(database: AsyncDatabase, spiele: list[dict[str, Any]]) -> N
     await database[Collection.SPIELE].insert_many(spiele)
 
 
+def save_collections(database: AsyncDatabase, **replaced: Any) -> SpielSaveCollections:
+    """The fixture save's bundle as a request holds it, over one database, any handle replaced by name."""
+
+    return SpielSaveCollections(**wired(SpielSaveCollections, database, **replaced))
+
+
 async def call_patch(
     database: AsyncDatabase,
     client: AsyncMongoClient,
@@ -241,7 +248,7 @@ async def call_patch(
         confirming = (await call_patch(database, client, spiel_id, spiel_data, dry_run=True, now=now)).voided_ergebnisse
 
     # The handles a case hands in by name, each in place of the one wired off `database`.
-    replaced = {"spiele_collection": spiele, "aufstellungen_collection": aufstellungen, "spielbestaetigungen_collection": spielbestaetigungen}
+    replaced = {"spiele_collection": spiele, "aufstellungen_collection": aufstellungen}
 
     # The request's snapshot session, which the administrator's guard opens and the dry run reads in.
     async with client.start_session(snapshot=True) as session:
@@ -249,7 +256,8 @@ async def call_patch(
             spiel_id=spiel_id,
             spiel_data=spiel_data if confirming is None else spiel_data.model_copy(update={"voided_ergebnisse": confirming}),
             db=client,
-            **wired(patch_spiel, database, **{name: handle for name, handle in replaced.items() if handle is not None}),
+            collections=save_collections(database, **{name: handle for name, handle in replaced.items() if handle is not None}),
+            spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN] if spielbestaetigungen is None else spielbestaetigungen,
             adopts_bericht=adopts_bericht,
             germany_now=ADOPTED_AT if now is None else now,
             dry_run=dry_run,

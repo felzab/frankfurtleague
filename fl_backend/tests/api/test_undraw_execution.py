@@ -30,6 +30,7 @@ from tests.season_routes import (
     watermark_now,
 )
 from tests.season_routes import on_a_seeded_saison as on_a_named_database
+from tests.spiel_saves import save_collections
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -214,15 +215,7 @@ async def call_patch_spiel(database: AsyncDatabase, client: AsyncMongoClient, *,
             spiel_id=spiel_id,
             spiel_data=payload,
             db=client,
-            spiele_collection=database[Collection.SPIELE],
-            teams_collection=database[Collection.TEAMS],
-            saisons_collection=database[Collection.SAISONS],
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            spieltage_collection=database[Collection.SPIELTAGE],
-            spielorte_collection=database[Collection.SPIELORTE],
-            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-            spielberichte_collection=database[Collection.SPIELBERICHTE],
-            aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
+            collections=save_collections(database),
             spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
             germany_now=NOW,
             session=session,

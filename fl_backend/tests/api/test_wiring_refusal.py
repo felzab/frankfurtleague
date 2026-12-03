@@ -157,6 +157,20 @@ class TestMaintainedSides:
         assert answer(refusal_for(occupied, 29, team1=None)) == WIRING_REFUSAL
 
 
+class TestAGroupSpielKeepsItsClubs:
+    """The draw sets a group fixture's clubs: moved by a save, it would count in another group's table or in none."""
+
+    def test_another_club_on_a_side_is_refused(self, season, spiel_team_field):
+        assert answer(refusal_for(season, 1, team1=spiel_team_field(team_id=ANOTHER_CLUB))) == WIRING_REFUSAL
+
+    def test_an_emptied_side_is_refused(self, season):
+        assert answer(refusal_for(season, 1, team2=None)) == WIRING_REFUSAL
+
+
+# A club neither side of a group fixture fields.
+ANOTHER_CLUB = "6890a1b2c3d4e5f607182939"
+
+
 def stored_as(season_docs: list[dict[str, Any]], nr: int, **wiring: Any) -> list[dict[str, Any]]:
     """`saison_docs` with fixture `nr` ALREADY holding `wiring`, so a save resubmitting it changes nothing."""
 

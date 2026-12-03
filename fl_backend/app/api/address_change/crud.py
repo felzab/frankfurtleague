@@ -724,7 +724,7 @@ async def _move_the_registrierung_in_session(
     """
 
     update: dict[str, Any] = {"$set": {"email": new_address}}
-    if not isinstance(row.get("confirmation"), Mapping) or registrierung_is_confirmed(einwilligung=row.get("einwilligung")):
+    if registrierung_is_confirmed(einwilligung=row.get("einwilligung")):
         await _patch_the_registrierung(registrierungen_collection, row, update, session=session)
         return
 
