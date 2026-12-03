@@ -58,7 +58,7 @@ OTHER_ADDRESS = "other@example.invalid"
 
 @asynccontextmanager
 async def on_a_replica_set(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The client comes with the database, a transaction needing a session only it can open; a standalone `mongod` refuses one."""
+    """The client comes with the database, since a transaction needs a session only it can open."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         yield database, client
