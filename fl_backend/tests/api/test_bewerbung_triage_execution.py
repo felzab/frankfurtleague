@@ -24,7 +24,7 @@ from app.api.outbox.crud import states_of
 from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungLinkData
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.db import new_client
+from app.core.db import CLIENT_OPTIONS
 from app.core.exceptions import APIError
 from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.literals import FLKontaktSeat
@@ -764,7 +764,7 @@ class TestTheAcceptanceJudgesWhatItReadsInsideTheTransaction:
         async def body(database: AsyncDatabase, _client: AsyncMongoClient) -> Any:
             # A client of this test's own, so the spy sees the endpoint's commands rather than the
             # seeding `on_a_league` did through the fixture's.
-            watched = new_client(mongo_replica_set_url, event_listeners=[spy])
+            watched = AsyncMongoClient(host=mongo_replica_set_url, **CLIENT_OPTIONS, event_listeners=[spy])
             try:
                 await accept(watched[DATABASE_NAME], watched, PICKED_BEWERBUNG, version=0)
             finally:

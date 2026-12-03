@@ -32,7 +32,7 @@ from app.api.teams.admin_router import put_austritt
 from app.api.teams.schemas import FLAustrittPayload
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.db import new_client
+from app.core.db import CLIENT_OPTIONS
 from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.transactions import UNKNOWN_COMMIT_RESULT
 from app.shared.einwilligung_evidence import evidence_state_of
@@ -157,7 +157,7 @@ async def failing_client(
 ) -> AsyncGenerator[AsyncMongoClient]:
     """A client of its own the point reaches by `data`'s `appName`, `listener` hearing its commands, closed after the point is off."""
 
-    client = new_client(url, appname=data["appName"], event_listeners=[] if listener is None else [listener])
+    client = AsyncMongoClient(host=url, **CLIENT_OPTIONS, appname=data["appName"], event_listeners=[] if listener is None else [listener])
     try:
         async with fail_point(server, data, mode=mode):
             yield client
