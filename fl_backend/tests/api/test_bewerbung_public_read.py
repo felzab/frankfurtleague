@@ -100,7 +100,6 @@ def _team(name: str, shorthand: str, team_id: ObjectId, *, inactive_since: str |
     )
 
 
-# One corpus for the module, since no case writes it, which `held_corpus` checks.
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     """Every way a window can stand, the clubs, and one season's assigned colours, in `CORPUS_DATABASE`."""

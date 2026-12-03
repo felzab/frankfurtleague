@@ -167,8 +167,6 @@ async def answered(uri: str, path: str, headers: Mapping[str, str]) -> Response:
         return await http.get(path, headers=dict(headers))
 
 
-# Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
-# from being left as a claim.
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     """The fixture and its junction row, in the database `build_test_config` names -- the one the app resolves its collections from."""
