@@ -1,14 +1,13 @@
 import asyncio
 import enum
 import functools
-import json
 import logging
 import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Any, Final, NamedTuple
+from typing import Any, NamedTuple, get_args
 
 import pytest
 from bson import ObjectId
@@ -27,7 +26,7 @@ from app.core.db import CLOSE_TIMEOUT_S, collection_dependency, new_client
 from app.core.logging import fl_logger
 from app.core.middlewares import PASS, PASS_DEADLINE_S, REQUEST_DEADLINE_S, TraceContextMiddleware
 from app.core.transactions import ABORT_GRACE_S, transaction_session
-from app.main import create_app, create_shell
+from app.main import FLFetchTimeoutMs, FLPassFetchTimeoutMs, create_app, create_shell
 from app.shared.tokens import hash_token
 from tests.boot import image_command
 from tests.config import ADMIN_KEY, TEST_BASE_URL, build_test_config, grants_for_the_suite
@@ -39,11 +38,8 @@ from tests.worker import worker_database
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
-# The frontend's bound on each call to this API, which the frontend's suite holds `FETCH_TIMEOUT_MS` to.
-FETCH_TIMEOUT_MS: Final[int] = json.loads((BACKEND_ROOT / "tests" / "shared" / "drain_bounds.json").read_bytes())["fetch_timeout_ms"]
-
-# The frontend's bound on each call to an operation marked `x-pass`, which the frontend's suite holds its own to.
-PASS_FETCH_TIMEOUT_MS: Final[int] = json.loads((BACKEND_ROOT / "tests" / "shared" / "pass_bounds.json").read_bytes())["pass_fetch_timeout_ms"]
+(FETCH_TIMEOUT_MS,) = get_args(FLFetchTimeoutMs.__value__)
+(PASS_FETCH_TIMEOUT_MS,) = get_args(FLPassFetchTimeoutMs.__value__)
 
 ADMIN_HEADERS = StampedHeaders("admin@frankfurtleague.de", ADMIN_KEY)
 

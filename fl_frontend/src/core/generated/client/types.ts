@@ -2209,6 +2209,8 @@ export interface FLFailureBody {
   trace_id: string;
 }
 
+export type FLFetchTimeoutMs = 15000;
+
 /**
  * Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.
  *
@@ -2723,6 +2725,8 @@ export interface FLLandingResponse {
   counts: FLLandingCounts;
   saison: FLLandingBeforeStart | FLLandingRunning | FLLandingDecided | null;
 }
+
+export type FLMailTimeoutMs = 15000;
 
 export type FLMailboxAnchorRetentionHours = 1;
 
@@ -3403,6 +3407,8 @@ export interface FLOwnSaisonsResponse {
 }
 
 export type FLOwnerWaitDays = 7;
+
+export type FLPassFetchTimeoutMs = 65000;
 
 /**
  * A seat holder's edit of a squad row.

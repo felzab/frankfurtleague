@@ -1,8 +1,4 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import { beforeEach, expect, it, vi } from "vitest";
-import { z } from "zod";
 
 import { refusal, serveBackend } from "@/test-support/backend";
 
@@ -29,20 +25,13 @@ const { requestWriteMayStand, runInBackground, runWithRequestScope } = await imp
 const { systemKeyPassTransport, systemKeyTransport } = await import("./transport");
 const { saisonsGetTabelle } = await import("./generated/client/sdk");
 
-/** The pass's bound as the backend's deadline counts it; the backend's own tests hold the deadline's half. */
-const PASS_BOUNDS = z
-  .strictObject({ pass_fetch_timeout_ms: z.number() })
-  .parse(
-    JSON.parse(readFileSync(path.resolve(import.meta.dirname, "..", "..", "..", "fl_backend", "tests", "shared", "pass_bounds.json"), "utf8")),
-  );
-
 beforeEach(() => {
   drains = 0;
   status = 200;
 });
 
 /* A pass sent under the other calls' bound is aborted at 15 s while the backend takes its rows for a minute, its writes
-   landing after the scheduler reported the pass failed; a bound raised here alone lets the backend's deadline pass it. */
+   landing after the scheduler reported the pass failed. */
 it("bounds a pass's call by the pass's bound and every other call by its own", async () => {
   const bounds = vi.spyOn(AbortSignal, "timeout");
 
@@ -50,7 +39,6 @@ it("bounds a pass's call by the pass's bound and every other call by its own", a
   await systemKeyTransport("/api/outbox/handout", { method: "POST" });
 
   expect(bounds.mock.calls.map(([ms]) => ms)).toStrictEqual([PASS_FETCH_TIMEOUT_MS, FETCH_TIMEOUT_MS]);
-  expect(PASS_FETCH_TIMEOUT_MS).toBe(PASS_BOUNDS.pass_fetch_timeout_ms);
 });
 
 /* `new URL` resolves `..` before any check runs, so an id spelling it would aim an authenticated call at another

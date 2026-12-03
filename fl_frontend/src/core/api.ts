@@ -9,7 +9,7 @@ import { boundCall, getRequestActor, getRequestTraceId, inBackground, recordWrit
 import { formatTraceparent, mintTraceId, TRACEPARENT_HEADER } from "./trace";
 
 import type { SentRequest } from "./errors";
-import type { FLRefusedField } from "./generated/client/types";
+import type { FLFetchTimeoutMs, FLPassFetchTimeoutMs, FLRefusedField } from "./generated/client/types";
 
 // No proxied path reaches a backend write, so the actor is always the one the session set.
 const ACTOR_HEADER = "X-FL-Actor";
@@ -22,13 +22,13 @@ const AUTH_FACTOR_HEADER = "X-FL-Auth-Factor";
  * Past the backend's own deadline on a request, its `REQUEST_DEADLINE_S`, which bounds every database call it makes:
  * an answer the backend gives at its deadline still arrives.
  */
-export const FETCH_TIMEOUT_MS = 15000;
+export const FETCH_TIMEOUT_MS = 15000 satisfies FLFetchTimeoutMs;
 
 /**
  * Past the backend's deadline on an hourly pass, its `PASS_DEADLINE_S`, by the same margin: the scheduler's calls to the
  * operations the contract marks `x-pass`, each taking its rows for up to a minute.
  */
-export const PASS_FETCH_TIMEOUT_MS = 65000;
+export const PASS_FETCH_TIMEOUT_MS = 65000 satisfies FLPassFetchTimeoutMs;
 
 /** The path every endpoint is spelled under, as the contract writes it into each of its paths. */
 export const BASE_FETCH_PATH = "/api";

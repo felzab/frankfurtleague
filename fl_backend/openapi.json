@@ -4916,6 +4916,10 @@
         "title": "FLFailureBody",
         "type": "object"
       },
+      "FLFetchTimeoutMs": {
+        "const": 15000,
+        "type": "integer"
+      },
       "FLGenerateSpielplanPayload": {
         "additionalProperties": false,
         "description": "Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.\n\nAn absent body is a first draw: nothing is destroyed by omission.",
@@ -6139,6 +6143,10 @@
         "title": "FLLandingSide",
         "type": "object"
       },
+      "FLMailTimeoutMs": {
+        "const": 15000,
+        "type": "integer"
+      },
       "FLMailboxAnchorRetentionHours": {
         "const": 1,
         "type": "integer"
@@ -7313,6 +7321,10 @@
       },
       "FLOwnerWaitDays": {
         "const": 7,
+        "type": "integer"
+      },
+      "FLPassFetchTimeoutMs": {
+        "const": 65000,
         "type": "integer"
       },
       "FLPasskeyData": {
