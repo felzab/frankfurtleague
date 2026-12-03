@@ -81,14 +81,11 @@ class FLSpielerPublic(_SpielerPerson, BaseReadModel):
     # row rather than withholding it.
     first_name: str | None
 
-    # Defaulted because an unnarrowed read joins loosely: a person whose every squad row is retired
-    # survives the unwind, and `$project` omits a joined key rather than nulling it. Required fields
-    # would 500 the list over an ordinary retirement.
-    nummer: str | None = None
-    position: FLSpielerPosition | None = None
+    nummer: str | None
+    position: FLSpielerPosition | None
     # The captaincy the squad row holds, for the mark beside the name: null wherever the name is withheld, beside which
-    # it would say who the nameless pupil is. Defaulted for the same loose join.
-    rolle: FLSpielerRolle | None = None
+    # it would say who the nameless pupil is.
+    rolle: FLSpielerRolle | None
 
 
 class FLSpielerRecord(_SpielerPerson, Anchored):
