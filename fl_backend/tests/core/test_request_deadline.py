@@ -55,10 +55,7 @@ class TestTheDeadlinesTheApplicationSets:
         ids=["a request", "a pass"],
     )
     def test_it_is_positive_and_ends_before_the_caller_stops_waiting(self, deadline_s: float, fetch_timeout_ms: int):
-        """The aborts' grace inside the margin the deadline leaves, since a request cut at its deadline answers only after its aborts.
-
-        Those run one grace between them, as `app/core/middlewares.py :: RequestDeadline` counts it.
-        """
+        """The aborts' one shared grace inside the margin the deadline leaves, since a request cut at its deadline answers after its aborts."""
 
         # Positive, because pymongo reads a zero deadline as none at all.
         assert 0 < deadline_s < fetch_timeout_ms / 1000
@@ -161,8 +158,6 @@ def _backend_stop_grace() -> int:
     return int(grace[0])
 
 
-# Reads the compose file and the Dockerfile as text, where a test keeps to its own surface: the budgets
-# live in three files of three parts, so wherever this check stood it would read two of them as text.
 class TestAStoppedContainerOutlastsEveryRequest:
     """Four budgets nested, each inside the next, or the outer one cuts what the inner one allows."""
 
@@ -199,10 +194,7 @@ PAST_BY_S = 0.1
 
 
 def _until_past_the_deadline(and_s: float) -> float:
-    """The wait, read off the request's own deadline, after which `and_s` more have passed it.
-
-    Never a wait counted from the callback's start, which falls wherever the route's start does.
-    """
+    """The wait after which `and_s` more have passed the request's own deadline, never counted from the callback's start, which drifts."""
 
     deadline = middlewares.request_deadline_var.get()
     assert deadline is not None, "the callback runs outside a request, so no deadline cuts it"
@@ -239,13 +231,10 @@ async def _transactions_held(url: str, session_ids: list[Mapping[str, Any]]) -> 
 _TRANSACTION: ContextVar[Callable[[], Awaitable[None]]] = ContextVar("transaction")
 
 
+# Built on first use rather than at import, which every xdist worker pays at collection.
 @functools.cache
 def _served() -> FastAPI:
-    """The shell every route is served inside, around a route running the transaction its request hands it.
-
-    No route the application serves stalls inside its transaction on purpose. Built on first use rather than at import,
-    which every xdist worker pays at collection.
-    """
+    """The application's shell around a route running the transaction its request hands it, since no route of ours stalls on purpose."""
 
     served = create_shell()
 
@@ -258,10 +247,7 @@ def _served() -> FastAPI:
 
 
 async def _transacted(url: str, cut: _Cut) -> _Transacted:
-    """One transaction run by a request, so the deadline around it is the one the middleware sets.
-
-    On a client of its own, whose sessions no other cut's transaction can be handed once this one ends.
-    """
+    """One transaction run by a request under the middleware's deadline, on a client of its own whose sessions no other cut is handed."""
 
     async with new_client(url) as client:
         written = client[CUTS_DATABASE_NAME][Collection.ACTION_LOG]
@@ -402,7 +388,7 @@ async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> tupl
         await database[Collection.INVITATIONS].insert_many([_seeded_link(team_id) for team_id in TEAM_NAMES])
 
         served = create_app(build_test_config().model_copy(update={"db_base_name": DATABASE_NAME}))
-        # The tier's shared client: closing it belongs to `tests/database.py :: close_the_shared_clients`.
+        # The tier's shared client, which the session closes at its end.
         served.state.db_client = client
         served.dependency_overrides[collection_dependency(Collection.INVITATIONS)] = lambda: stand_in(database[Collection.INVITATIONS])
 

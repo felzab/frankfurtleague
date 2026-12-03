@@ -55,10 +55,7 @@ def _consent(scope: str, **fields: Any) -> dict[str, Any]:
 
 
 def _spieler(key: str, first_name: str, last_name: str | None) -> dict[str, Any]:
-    """A person as their admission writes them -- consent record included, which is the point of the corpus.
-
-    A confirmed, published record passed rather than defaulted: the initials this corpus serves are the mask's published arm.
-    """
+    """A person as their admission writes them, a published consent passed rather than defaulted, since the initials served are its arm."""
 
     return spieler_document(SPIELER_OIDS[key], first_name, last_name, einwilligung=_consent("kader_public"))
 
@@ -99,7 +96,7 @@ async def team_page(database: AsyncDatabase) -> FLTeamPageResponse:
 
 @pytest.mark.db
 class TestTheBaseTierReadExecuted:
-    """The whole chain against a real mongod: what is STORED, what the pipeline yields, and what the club page serialises."""
+    """The whole chain against a real mongod: what is stored, what the pipeline yields, and what the club page serialises."""
 
     async def _read(self, url: str) -> dict[str, Any]:
         """The page's own answer, dumped as the wire carries it -- the only shape that can show nothing leaked."""
@@ -114,14 +111,12 @@ class TestTheBaseTierReadExecuted:
         assert RETIRED_ROW_FIRST_NAME not in await self._by_first_name(seeded_url)
 
     async def test_no_stored_surname_appears_anywhere_in_the_response(self, seeded_url: str):
-        """Against the SERIALISED body rather than one field: what the page ships is the whole payload, not the part it renders."""
+        """Against the serialised body rather than one field: what the page ships is the whole payload, not the part it renders."""
         body = json.dumps(await self._read(seeded_url), ensure_ascii=False)
 
         assert [surname for surname in STORED_SURNAMES if surname in body] == []
 
 
-# Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
-# from being left as a claim.
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     """Five people and their squad rows, one row retired."""
@@ -204,11 +199,11 @@ class TestThePublicationGate:
 
     @pytest.mark.parametrize("name", WITHHELD_NAMES)
     async def test_no_withheld_name_appears_anywhere_in_the_response(self, masked_url: str, name: str):
-        """Against the SERIALISED body: what the page ships is the whole payload, not the part it renders."""
+        """Against the serialised body: what the page ships is the whole payload, not the part it renders."""
         assert name not in json.dumps(await self._read(masked_url), ensure_ascii=False)
 
     async def test_the_withheld_pupil_s_record_id_appears_nowhere_in_the_response(self, masked_url: str):
-        """Against the SERIALISED body: an id outlives every season and team, so it would tie a withheld row to its others."""
+        """Against the serialised body: an id outlives every season and team, so it would tie a withheld row to its others."""
         assert str(MASKED_KADER["Internal"].oid) not in json.dumps(await self._read(masked_url))
 
 

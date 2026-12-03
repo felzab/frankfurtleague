@@ -27,7 +27,6 @@ PRIOR_SAISON_ID = "2025"
 # Each term unlike the usual 3, 1 and 0, so a derivation scoring any of them by a constant disagrees with the table.
 RULES = FLSaisonRules.model_validate(documents.rules_document(win_points=4, draw_points=2, loss_points=1))
 
-# Fixed rather than generated, so a failure names the same club every run.
 ANNA = ObjectId("6890a1b2c3d4e5f607230001")
 BODO = ObjectId("6890a1b2c3d4e5f607230002")
 CARO = ObjectId("6890a1b2c3d4e5f607230003")
@@ -120,9 +119,8 @@ def spiel_documents() -> list[dict[str, Any]]:
         spiel_document(11, "gruppenphase", ANNA, BODO, 7, 0, ergebnis="7:0", saison_id=PRIOR_SAISON_ID),
         # Its opponent holds no season row, so Caro gains a counting match without moving anyone else.
         spiel_document(12, "gruppenphase", CARO, EXTERN, 2, 0, ergebnis="2:0"),
-        # One club on both sides: the only branch `build_statistik_by_team`'s `sides` SET exists for.
-        # Without it a list there counts Bodo twice and every test still passes, letting the bracket
-        # seed from a table the page never showed.
+        # One club on both sides, the one branch the derivation's set of sides exists for: a list there would count Bodo
+        # twice, and the bracket would seed from a table the page never showed.
         spiel_document(13, "gruppenphase", BODO, BODO, 2, 2, ergebnis="2:2"),
         spiel_document(14, "gruppenphase", EMIL, EXTERN, 1, 1, ergebnis="1:1"),
         # Called off in the knockout, so the absage obeys the phase like every figure beside it.
@@ -180,11 +178,7 @@ class TestEachBranchOfTheCountingRule:
         assert {NAMES[team_id]: row for team_id, row in derived.items()} == {NAMES[team_id]: row for team_id, row in GRUPPENPHASE.items()}
 
     def test_a_shoot_out_leaves_the_goals_it_was_played_over_alone(self, spiel: PayloadFactory, spiel_team_field: PayloadFactory):
-        """A shoot-out decides the bracket and never the table.
-
-        `counted_goals` is asked directly because the standings are handed the group phase alone, so
-        no standing reaches a knockout tie.
-        """
+        """A shoot-out decides the bracket and never the table, asked of `counted_goals` since no standing reaches a knockout tie."""
         level = FLSpiel.model_validate(
             spiel(saison_phase="halbfinale", team1=spiel_team_field(tore=1), ergebnis="1:1", elfmeterschiessen={"team1": 4, "team2": 3})
         )

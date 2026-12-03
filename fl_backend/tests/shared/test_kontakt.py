@@ -61,11 +61,11 @@ class TestTheAddressIsRequired:
 
 
 class TestTheReadShapeJudgesNeitherMember:
-    """The pair's whole point. Each value here is one the payload above refuses and a stored row can hold."""
+    """Each value here is one the payload above refuses and a stored row can hold, which is the pair's whole point."""
 
     @pytest.mark.parametrize("phone", ["069 9000 ", "069-9000-", "(069) 90009123."])
     def test_a_stored_number_the_narrowed_rule_would_refuse_is_served(self, kontakt, phone):
-        """Trailing punctuation, which the rule accepted until a final digit was required of it."""
+        """Trailing punctuation, which a row stored before the rule required a final digit can hold."""
         assert FLKontakt.model_validate(kontakt(phone=phone)).phone == phone
 
     def test_a_stored_address_the_payload_would_refuse_is_served(self, kontakt):

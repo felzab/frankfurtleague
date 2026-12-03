@@ -53,7 +53,6 @@ NOBODY = "niemand@schule.example.org"
 # The administrator saving the Spieler editor.
 EDITOR = "admin@frankfurtleague.de"
 
-# Fixed, so a failure names the same row every run.
 # The pupil's club A above B: a join over `uniq_aufstellung_spiel_id_team_id` meets a fixture's two line-ups B's first,
 # so a read taking the fixture's first line-up rather than its club's reads B's.
 TEAM_A_OID = ObjectId("6890a1b2c3d4e5f607840002")

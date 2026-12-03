@@ -179,7 +179,7 @@ class TestTheOneSave:
         assert (team["name"], row["name"]) == ("Adler", "Adler")
 
     async def test_a_stored_pair_of_colours_locks_neither_team_s_other_fields(self, mongo_replica_set_url: str):
-        """A pair the ruling found standing: refused on every save, the rename would need the other club's colour moved first."""
+        """A pair already stored: refused on every save, the rename would need the other club's colour moved first."""
 
         async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.SAISON_TEAMS].update_many({"team_id": {"$in": [ADLER, BIEBER]}}, {"$set": {"trikot_farbe": "rot"}})

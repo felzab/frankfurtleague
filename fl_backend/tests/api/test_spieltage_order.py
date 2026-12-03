@@ -41,7 +41,7 @@ class TestSpieltageOrder:
         assert self._ids(order_spieltage(shuffled)) == [self.A, self.B, self.C, self.D]
 
     def test_the_dates_do_not_disturb_the_stored_order(self):
-        """THE POINT OF STORING IT: `start` is free to be missing, equal or backwards and the order a person chose stands."""
+        """Why the position is stored: `start` is free to be missing, equal or backwards, and the stored order stands."""
         against_the_calendar = [
             self._spieltag(oid=self.B, phase="gruppenphase", position=2, start="2026-01-04"),
             self._spieltag(oid=self.A, phase="gruppenphase", position=1, start="2026-09-30"),

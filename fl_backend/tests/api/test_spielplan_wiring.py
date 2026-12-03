@@ -40,7 +40,7 @@ def rules(*, groups: int, teams: int, qualifiers: int) -> FLSaisonRules:
 
 
 def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
-    """Every club of a full season, in entry order, the groups INTERLEAVED so no rule reads a partition by list position."""
+    """Every club of a full season, in entry order, the groups interleaved so no rule reads a partition by list position."""
 
     return tuple(
         EnteredTeam(
@@ -65,20 +65,13 @@ def drawn(shape: Shape) -> Spielplan:
 
 @cache
 def season_of(shape: Shape) -> tuple[FLSpiel, ...]:
-    """The drawn fixtures as the write path reads them, each with the `version` its insert stamps.
-
-    Every rule below takes the whole season as its slice.
-    """
+    """The drawn fixtures as the write path reads them, each with the `version` its insert stamps, the whole season every rule's slice."""
 
     return tuple(FLSpielListAdapter.validate_python([{**raw, "version": 0} for raw in drawn(shape).spiele]))
 
 
 def with_the_slot_cleared(season: tuple[FLSpiel, ...], spiel_id: Any) -> tuple[FLSpiel, ...]:
-    """`season` with this fixture stripped of its own sources, so resubmitting them reads as ENTERING them.
-
-    `find_wiring_refusal` judges the side whose source a save moves,
-    which a resubmission never does.
-    """
+    """`season` with this fixture stripped of its own sources, so resubmitting them moves them, which is what the rule judges."""
 
     return tuple(spiel if spiel.id != spiel_id else spiel.model_copy(update={"team1_quelle": None, "team2_quelle": None}) for spiel in season)
 
@@ -88,10 +81,7 @@ class TestTheDrawnWiringIsWiringTheWritePathAccepts:
 
     @pytest.mark.parametrize("shape", SHAPES, ids=SHAPE_IDS)
     def test_no_emitted_spiel_carries_a_wiring_its_own_endpoint_would_refuse(self, shape: Shape):
-        """Wiring the write path refuses is wiring an admin who cleared the slot could never point back at.
-
-        The shape's own group count rides along, so a draw seeding outside it would land here too.
-        """
+        """Wiring the write path refuses is wiring an admin who cleared the slot could never point back at, a group outside the shape's too."""
 
         groups, _, _ = shape
         season = season_of(shape)
@@ -156,12 +146,7 @@ class TestAFreshDrawResolvesToAnEmptyBracket:
 
 
 def played_up_to_the_finale(shape: Shape) -> tuple[tuple[FLSpiel, ...], dict[int, tuple[ObjectId, ObjectId]]]:
-    """The drawn season with every knockout round before the Finale won 1:0 by `team1`, and each such match's `(loser, winner)`.
-
-    Each side is the club its source names, so the walk keeps every stored result. The opening round's
-    clubs are any entered ones, its group references cleared as an administrator's override does: no
-    standing is handed in, and the walk reports a placing with none as wiring.
-    """
+    """The drawn season with every knockout round before the Finale won 1:0 by `team1`, and each such match's `(loser, winner)`."""
 
     groups, teams, _ = shape
     entered = entered_for(groups, teams)
@@ -183,6 +168,8 @@ def played_up_to_the_finale(shape: Shape) -> tuple[tuple[FLSpiel, ...], dict[int
         )
         came_out[(raw["spiel_nr"], "sieger")], came_out[(raw["spiel_nr"], "verlierer")] = one, other
         decided[raw["spiel_nr"]] = (other.team_id, one.team_id)
+        # Each side the club its source names, so the walk keeps every result; group references cleared as an override
+        # clears them, since no standing is handed in and the walk would report a placing with none as wiring.
         played.append(
             {
                 **raw,

@@ -26,7 +26,7 @@ FINALE_OID = ObjectId("6890a1b2c3d4e5f607300003")
 # The later positions of the seeded matchday's own phase, for the tests judging a pair of them.
 SECOND_OID = ObjectId("6890a1b2c3d4e5f607300004")
 THIRD_OID = ObjectId("6890a1b2c3d4e5f607300005")
-# A row of ANOTHER season, whose phases are numbered from 1 exactly as this one's are.
+# A row of another season, whose phases are numbered from 1 exactly as this one's are.
 OTHER_SAISON_OID = ObjectId("6890a1b2c3d4e5f607300006")
 OTHER_SAISON_ID = "2025"
 
@@ -84,11 +84,7 @@ async def on_a_database(url: str) -> AsyncGenerator[AsyncDatabase]:
 
 
 async def re_date(database: AsyncDatabase, spieltag_id: ObjectId, *, start: str, end: str) -> Any:
-    """The whole of `PATCH /spieltage/{spieltag_id}`, the payload carrying the span and the version an editor opened now is served.
-
-    The answer's `version` is the one the editor's next save sends: one short of the stored count, and that save is
-    refused as stale though nothing else wrote.
-    """
+    """The whole of `PATCH /spieltage/{spieltag_id}`, the payload carrying the span and the version an editor opened now is served."""
 
     stored = await database.spieltage.find_one({"_id": spieltag_id}, {"version": 1})
     assert stored is not None
@@ -99,6 +95,7 @@ async def re_date(database: AsyncDatabase, spieltag_id: ObjectId, *, start: str,
         db=database.client,
     )
     saved = await database.spieltage.find_one({"_id": spieltag_id})
+    # The editor's next save sends the answer's version, so one short of the stored count refuses it as stale.
     assert saved is not None and answered.version == saved["version"], "the save answered a version it did not store"
 
     return saved
@@ -150,10 +147,7 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
         assert stored is not None and stored["start"] == SPIELTAG_START
 
     async def test_another_phases_matchday_is_no_neighbour(self, mongo_replica_set_url: str):
-        """Positions restart in every phase, so only a query keyed on the phase keeps a Finale out of the Gruppenphase's order.
-
-        The key gone, a knockout row tying on position can stand in for the real neighbour and let a matchday out of order through.
-        """
+        """Positions restart in every phase, so only a query keyed on the phase keeps a Finale's row from standing in for the neighbour."""
 
         async with on_a_database(mongo_replica_set_url) as database:
             await self._with_a_matchday(database, oid=FINALE_OID, position=2, start=NEIGHBOUR_START, phase="finale")

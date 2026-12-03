@@ -20,7 +20,7 @@ RULES = FLSaisonRules.model_validate(rules_document())
 # was decided; the cases on the date itself spell theirs out.
 EXITED = {"type": "disqualifikation", "reason": "Nicht angetreten zum Spieltag", "date": "2026-03-14"}
 
-# One member serves for the same reason: the walk reads the SET a fixture's `sonderereignis` falls in.
+# One member serves: the walk reads the set a fixture's `sonderereignis` falls in, never the member.
 CALLED_OFF, *_ = SONDEREREIGNIS_WITHOUT_A_RESULT
 
 TeamFactory = Callable[..., FLTeam]
@@ -77,17 +77,13 @@ def order(teams: list[FLTeam], documents: list[dict[str, Any]], rules: FLSaisonR
 
 
 def tabelle(teams: list[FLTeam], documents: list[dict[str, Any]], rules: FLSaisonRules = RULES) -> list[FLTabelleRow]:
-    """Group A's rows as the Tabelle serves them (`build_tabelle`), each with its `platz`."""
+    """Group A's rows as the Tabelle serves them, each with its `platz`."""
 
     return build_tabelle(teams, FLSpielListAdapter.validate_python(documents), rules)["A"]
 
 
 def platz_by_team_id(teams: list[FLTeam], documents: list[dict[str, Any]], rules: FLSaisonRules = RULES) -> dict[str, int]:
-    """The `platz` the Tabelle serves each club of group A, a club holding none left out.
-
-    Every placing the seeding decides must be the number the Tabelle prints, and nothing else can fail when they part
-    company.
-    """
+    """The `platz` the Tabelle serves each club of group A, a club holding none left out."""
 
     return {str(row.id): row.platz for row in tabelle(teams, documents, rules) if row.platz is not None}
 
@@ -156,11 +152,7 @@ class TestTheChain:
         assert order(teams, matches) == ["Team 2", "Team 1", "Team 3"]
 
     def test_a_subgroup_that_has_not_all_met_is_left_as_a_tie(self, a_team: TeamFactory, played: MatchFactory):
-        """Three level on points and on goals, where Team 3 has met neither of the others.
-
-        The mini-table cannot rank them: a team that played nobody in the subgroup would outrank one
-        that lost its meeting, off a comparison that never happened.
-        """
+        """Three level on points and goals, where Team 3 has met neither other, so a mini-table would rank it off no meeting."""
 
         teams = [
             a_team(1, punkte=6, scored=5, conceded=5),
@@ -175,11 +167,7 @@ class TestTheChain:
 
 
 class TestDirekterVergleich:
-    """The other order: the head-to-head table leads, and only where the clubs that can place have met.
-
-    Several here pass with no guard at all, a band nobody has met scoring every team alike: those
-    characterise the branch rather than pin the guard.
-    """
+    """The head-to-head table leads where the clubs that can place have met; several cases characterise the branch rather than pin the guard."""
 
     def test_the_mini_table_outranks_a_better_goal_difference(self, a_team: TeamFactory, played: MatchFactory):
         """What the season chose the rule for: the meeting decides, not a margin run up against somebody else."""
@@ -205,10 +193,7 @@ class TestDirekterVergleich:
     def test_a_pair_the_mini_table_leaves_level_goes_to_the_goal_keys_never_back_to_its_meeting(
         self, a_team: TeamFactory, played: MatchFactory
     ):
-        """The chain runs once: re-reading the head-to-head over the smaller set would reorder a band no new result touched.
-
-        Among the three, Team 3 leads on goals scored and Teams 1 and 2 stand level, though Team 1 won their meeting.
-        """
+        """The chain runs once: re-reading the head-to-head over the smaller set would reorder a band no new result touched."""
 
         teams = [
             a_team(1, punkte=6, scored=4, conceded=4),
@@ -217,13 +202,11 @@ class TestDirekterVergleich:
         ]
         among_them = [played(1, 1, 2, 1, 0), played(2, 3, 1, 2, 1), played(3, 2, 3, 2, 1)]
 
+        # Among the three, Team 3 leads on goals scored and Teams 1 and 2 stand level, though Team 1 won their meeting.
         assert order(teams, among_them, DIREKTER_VERGLEICH) == ["Team 3", "Team 2", "Team 1"]
 
     def test_a_band_missing_a_meeting_ranks_on_the_goal_keys(self, a_team: TeamFactory, played: MatchFactory):
-        """Team 3 has met neither of the others, so no comparison exists to decide anything.
-
-        Its +9 stands, where a mini-table would read that silence as worse than the other two's draw.
-        """
+        """Team 3 has met neither other, so its +9 stands, where a mini-table would read that silence as worse than their draw."""
 
         teams = [
             a_team(1, punkte=6, scored=2, conceded=2),
@@ -234,7 +217,7 @@ class TestDirekterVergleich:
 
         assert order(teams, drawn, DIREKTER_VERGLEICH) == ["Team 3", "Team 1", "Team 2"]
         assert order(teams, drawn, RULES) == ["Team 3", "Team 1", "Team 2"]
-        # A match between two other teams moved nobody: the whole defect was that it moved Team 3 to last.
+        # A match between two other teams moves nobody, where a mini-table over the band would move Team 3 to last.
         assert order(teams, [], DIREKTER_VERGLEICH) == order(teams, drawn, DIREKTER_VERGLEICH)
 
     def test_a_called_off_meeting_is_no_meeting(self, a_team: TeamFactory, played: MatchFactory):
@@ -272,12 +255,7 @@ class TestDirekterVergleich:
     def test_a_team_yet_to_play_its_first_match_holds_the_mini_table_back_and_one_with_nothing_left_does_not(
         self, a_team: TeamFactory, played: MatchFactory, its_spiele: str | None, displayed: list[str]
     ):
-        """Team 5 has played nothing and stands level with three clubs that drew each other, a draw worth nothing here.
-
-        With a match still to play it can still hold a place, so its missing meetings leave the band to the goal keys; with
-        every fixture called off it can hold none, and the three that met are ranked on their meetings. The Tabelle lists
-        Team 5 last either way, so only the three clubs' order tells the two apart.
-        """
+        """Team 5, level with three clubs that drew, leaves the band to the goal keys while it can place, and not once called off."""
 
         rules = DIREKTER_VERGLEICH.model_copy(update={"draw_points": 0})
         # The figures the fixtures below add up to: Team 1 beat the three, which drew each other.
@@ -292,6 +270,7 @@ class TestDirekterVergleich:
         against_team_1 = [played(4, 1, 2, 1, 0), played(5, 1, 3, 4, 0), played(6, 1, 4, 1, 0)]
         team_5s = [in_state(played, 7 + index, 5, other, its_spiele) for index, other in enumerate((1, 2, 3, 4))]
 
+        # The Tabelle lists Team 5 last either way, so only the three clubs' order tells the two apart.
         assert order(teams, [*among_the_three, *against_team_1, *team_5s], rules) == displayed
 
     def test_the_fallback_still_ranks_a_subgroup_that_has_met(self, a_team: TeamFactory, played: MatchFactory):
@@ -311,11 +290,7 @@ class TestDirekterVergleich:
 
 
 class TestADepartedTeamInTheBand:
-    """A club that has left is ranked and displayed, and settles nothing for the clubs that can place.
-
-    `build_tabelle` ranks it and `build_decided_standings` never sees it, so a comparison judged over
-    whoever is present would split the two surfaces.
-    """
+    """A club that has left is ranked and displayed but settles nothing, alike for the table and the seeding, which never sees it."""
 
     @pytest.mark.parametrize("rules", [RULES, DIREKTER_VERGLEICH], ids=["tordifferenz", "direkter_vergleich"])
     def test_the_table_and_the_bracket_order_the_placeable_teams_alike(self, a_team: TeamFactory, played: MatchFactory, rules: FLSaisonRules):
@@ -340,11 +315,7 @@ class TestADepartedTeamInTheBand:
     def test_a_result_against_the_departed_team_separates_the_two_that_remain(
         self, a_team: TeamFactory, played: MatchFactory, rules: FLSaisonRules
     ):
-        """Teams 1 and 2 drew, so ONLY their results against the departed club tell them apart.
-
-        Ranking placeable clubs alone loses them and reports a tie the table does not show. The
-        departed club takes no place, so second belongs to whoever it beat.
-        """
+        """Teams 1 and 2 drew, so only their results against the departed club tell them apart, which ranking placeable clubs alone loses."""
 
         teams = [
             a_team(1, punkte=4, scored=4, conceded=4),
@@ -358,11 +329,7 @@ class TestADepartedTeamInTheBand:
         assert [decided.by_platz[platz].name for platz in (1, 2)] == ["Team 1", "Team 2"]
 
     def test_a_departed_teams_own_unplayed_spiel_still_holds_the_band_open(self, a_team: TeamFactory, played: MatchFactory):
-        """Points are hypothesised and goal margins never, so an unbounded difference stays unbounded whoever holds it.
-
-        The departed club's goal key decides whether its results enter the live clubs' mini-table,
-        so nothing is final while it has a match left.
-        """
+        """No margin is bounded, and the departed club's goal key decides if its results join the mini-table, so its match holds the band."""
 
         teams = [
             a_team(1, punkte=4, scored=4, conceded=4),
@@ -404,11 +371,7 @@ class TestWhoMayHoldAPlatz:
 
 
 class TestTheTableAndTheSeedingNumberTheSameTeams:
-    """The Tabelle numbers the clubs that have played, and every placing the seeding decides is the number it prints.
-
-    The seeding also counts a club with no match that has one still to play, which the Tabelle lists last; no
-    placing below such a club is decided, since it can still finish level with any of them on points.
-    """
+    """Every placing the seeding decides is the number the Tabelle prints, and none below a club yet to play, which can still draw level."""
 
     def test_a_team_that_has_played_no_match_holds_no_place(self, a_team: TeamFactory, played: MatchFactory):
         """Before a group's first match every row reads null, while the seeding still counts each club that has a match to play."""
@@ -482,7 +445,7 @@ class TestWhenAPlacingIsFinal:
 
     @pytest.mark.parametrize("sonderereignis", SONDEREREIGNIS_WITHOUT_A_RESULT)
     def test_a_spiel_that_can_award_nothing_is_never_coming(self, a_team: TeamFactory, played: MatchFactory, sonderereignis: str):
-        """Nothing recorded awards nobody, so it does not hold the group open; a forfeit is `test_bracket.py`'s."""
+        """A fixture that awards nobody anything does not hold the group open."""
 
         teams = [a_team(1, punkte=9), a_team(2, punkte=6)]
         decided = standing(teams, [played(9, 1, 2, sonderereignis=sonderereignis)])
@@ -491,7 +454,7 @@ class TestWhenAPlacingIsFinal:
         assert decided.by_platz[1].name == "Team 1"
 
     def test_an_abandoned_spiel_with_no_result_still_holds_the_group_open(self, a_team: TeamFactory, played: MatchFactory):
-        """The distinction the boolean hid: an abandonment may yet be replayed, so a point it could award is still to come."""
+        """An abandonment may yet be replayed, so a point it could award is still to come."""
 
         teams = [a_team(1, punkte=9), a_team(2, punkte=6)]
         decided = standing(teams, [played(9, 1, 2, sonderereignis="abgebrochen")])
@@ -500,10 +463,7 @@ class TestWhenAPlacingIsFinal:
         assert decided.by_platz == {}
 
     def test_a_group_past_the_spiel_limit_seeds_nothing_yet_and_still_counts_its_teams(self, a_team: TeamFactory, played: MatchFactory):
-        """Even a lead no remaining fixture can close waits until no more than `CERTAINTY_SPIEL_LIMIT` fixtures stay open.
-
-        The bracket still reads how many clubs can place and whether the group is played out, so both stay counted.
-        """
+        """Even a lead no remaining fixture can close waits for the limit, while the clubs that can place stay counted for the bracket."""
 
         seeds = [1, 2, 3, 4, 5]
         teams = [a_team(1, punkte=50), *(a_team(seed) for seed in seeds[1:])]
@@ -526,7 +486,7 @@ class TestWhenAPlacingIsFinal:
             states = {0: (1, 0), **dict.fromkeys(called_off, CALLED_OFF)}
             return [in_state(played, number + 1, home, away, states.get(number)) for number, (home, away) in enumerate(pairs)]
 
-        # Team 1 beat Team 2, and a CALL-OFF closes the second fixture: it takes the open count down
+        # Team 1 beat Team 2, and a call-off closes the second fixture: it takes the open count down
         # without moving a figure, so the two lists rank everybody alike.
         at_the_cap = spiele(pairs.index((3, 4)))
         one_past_it = spiele()
@@ -537,16 +497,10 @@ class TestWhenAPlacingIsFinal:
 
 
 class TestACallOffIsAnEndingToo:
-    """An outstanding fixture may be called off, awarding nothing to EITHER club and leaving neither with it to play.
-
-    No ending that awards something expresses either half.
-    """
+    """An outstanding fixture may be called off, awarding either club nothing and leaving neither with it to play, as no other ending does."""
 
     def test_a_team_with_nothing_counted_and_one_spiel_left_holds_no_placing(self, a_team: TeamFactory, played: MatchFactory):
-        """The minimal witness, and reachable under any points scheme.
-
-        A call-off takes the club out of `_may_hold_a_platz`, and its own placing with it.
-        """
+        """The minimal witness under any points scheme: a call-off takes the club out of those that may place, and its placing with it."""
 
         teams = [a_team(1, punkte=4, played=2, austritt=EXITED), a_team(2, punkte=0, played=0)]
         decided = standing(teams, [played(9, 1, 2)])
@@ -574,29 +528,21 @@ class TestACallOffIsAnEndingToo:
     def test_a_team_yet_to_play_its_first_match_holds_open_the_place_it_could_win(
         self, a_team: TeamFactory, played: MatchFactory, left_on: str | None, seeded: list[str]
     ):
-        """Team 2 has played nothing and meets Team 3, three points ahead, in the group's last fixture.
-
-        A win draws Team 2 level, so second place waits on that fixture; only the call-off, the one ending leaving Team 2
-        nothing counted, takes it out of the set. Leaving on the fixture's own day it holds no place in any ending, and
-        Team 3's second place is decided whatever the fixture brings.
-        """
+        """Team 2, yet to play, meets Team 3, three points ahead, last, so second place waits on that fixture unless Team 2 left by its day."""
 
         teams = [
             a_team(1, punkte=9),
             a_team(2, punkte=0, played=0, austritt=None if left_on is None else austritt_on(left_on)),
             a_team(3, punkte=3, played=2),
         ]
-        # Dated 2026-03-15 by the factory, the day the group is decided on.
+        # Dated 2026-03-15 by the factory, the day the group is decided on; a win draws Team 2 level, and only a call-off,
+        # which leaves it nothing counted, takes it out of the set.
         decided = standing(teams, [played(1, 2, 3)])
 
         assert [decided.by_platz[platz].name for platz in sorted(decided.by_platz)] == seeded
 
     def test_a_call_off_is_told_from_a_draw_awarding_the_same_nothing(self, a_team: TeamFactory, played: MatchFactory):
-        """`FLSaisonRules` bounds `draw_points` below at zero, where the draw and the call-off leave every total identical.
-
-        They rank differently all the same, so a deduplication reading the table alone skips one and
-        seeds a placing the call-off empties.
-        """
+        """At zero `draw_points` a draw and a call-off leave every total alike yet rank apart, so the table alone seeds what one empties."""
 
         nothing_for_a_draw = RULES.model_copy(update={"draw_points": 0})
         departed = [a_team(1, punkte=3, played=1, austritt=EXITED), a_team(3, punkte=0, played=1, austritt=EXITED)]
@@ -688,10 +634,7 @@ def austritt_on(date: str, route: str = "disqualifikation") -> dict[str, Any]:
 
 
 class TestAnExitIsWeighedAgainstTheDayItsGroupWasDecided:
-    """A place decided before a club's exit stands, one decided on or after it is vacated, for either route out.
-
-    Team 1 tops group A on every table here, so whether it holds the first place is the exit rule and nothing else.
-    """
+    """A place decided before a club's exit stands and one decided on or after it is vacated, with Team 1 topping every table here."""
 
     def _group(
         self, a_team: TeamFactory, played: MatchFactory, austritt: dict[str, Any], **last: Any
@@ -739,12 +682,9 @@ class TestAnExitIsWeighedAgainstTheDayItsGroupWasDecided:
     def test_a_place_the_walk_decides_stays_decided_when_its_undated_spiel_is_called_off(
         self, a_team: TeamFactory, played: MatchFactory, last: dict[str, Any]
     ):
-        """While the one undated fixture is open the walk seeds the club below the departed one, so calling it off may not hand the place back.
+        """While the one undated fixture is open the walk seeds the club below the departed one, and a call-off may not hand the place back."""
 
-        Club 1 left the day after every dated fixture, so a day read off the call-off would date the group before the exit
-        and give club 1 back the first place, rewriting a slot the bracket had seeded with club 2.
-        """
-
+        # Club 1 left the day after every dated fixture, so a day read off the call-off would date the group before the exit.
         teams = [a_team(1, punkte=9, austritt=austritt_on("2026-03-16")), a_team(2, punkte=6), a_team(3), a_team(4)]
         dated = [played(nr, home, away, 1, 0) for nr, (home, away) in enumerate(all_pairs([1, 2, 3, 4])[:-1], start=1)]
         spiele = [*dated, played(6, 3, 4, date=None, **last)]
@@ -766,10 +706,7 @@ class TestAnExitIsWeighedAgainstTheDayItsGroupWasDecided:
     def test_a_team_that_left_after_the_group_is_decided_counts_in_its_tiebreak(
         self, a_team: TeamFactory, played: MatchFactory, rules: FLSaisonRules
     ):
-        """Level with two clubs and having met neither, so no meeting ranks the three: they share the place their band starts at.
-
-        Gone before the decision, the same club would be left out and the meeting of the other two would rank them.
-        """
+        """Level with two clubs it never met, the three share their band's first place; gone before the decision, it would be left out."""
 
         level = {"punkte": 6, "scored": 4, "conceded": 4}
         teams = [a_team(1, **level), a_team(2, **level), a_team(3, **level, austritt=austritt_on("2026-03-16"))]

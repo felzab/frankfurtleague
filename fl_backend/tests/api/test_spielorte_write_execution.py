@@ -26,7 +26,6 @@ SPIELORTE = "/api/spielorte"
 # The write router binds an actor and refuses a write carrying none.
 ACTOR = "spielorte.admin@example.com"
 
-# Fixed rather than generated, so a failure names the same row every run.
 RETIRED_OID = ObjectId("6890a1b2c3d4e5f607450002")
 
 RETIRED_NAME = "Sportplatz Süd"
@@ -40,7 +39,7 @@ NEW_NAME = "Halle Nord"
 
 
 async def retire(url: str) -> Response:
-    """The retire as a REAL request, exception handlers included."""
+    """The retire as a real request, exception handlers included."""
 
     async with app_client(url, app=app_under_test(DATABASE_NAME)) as http:
         return await http.delete(f"{SPIELORTE}/{RETIRED_OID}", headers=StampedHeaders(ACTOR, ADMIN_KEY))
@@ -48,10 +47,7 @@ async def retire(url: str) -> Response:
 
 @asynccontextmanager
 async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
-    """One retired venue, on the shipped indexes, inside the clean database, so its checks judge what the writes stored.
-
-    The transactional server, because the retire judges and stamps inside a transaction.
-    """
+    """One retired venue on the shipped indexes in a clean database on the transactional server, as the retire runs in a transaction."""
 
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
@@ -82,7 +78,7 @@ def venue_payload(name: str, **fields: Any) -> dict[str, Any]:
 
 
 async def sent(url: str, method: str, path: str, payload: Mapping[str, Any]) -> Response:
-    """One write as a REAL request, so the refusal's body is the one its page words."""
+    """One write as a real request, so the refusal's body is the one its page words."""
 
     async with app_client(url, app=app_under_test(DATABASE_NAME)) as http:
         return await http.request(method, path, json=dict(payload), headers=StampedHeaders(ACTOR, ADMIN_KEY))

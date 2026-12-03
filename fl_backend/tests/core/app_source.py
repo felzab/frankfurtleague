@@ -1,11 +1,4 @@
-"""
-CORE · the application as it mounts its routes, for the sweeps holding a convention across every operation
-
-Invariants:
-- Nothing edits `app_under_test()`'s app -- an override, a route, an exception handler, a middleware,
-  its `state`, the document `app.openapi()` hands out -- or every module reading it later in the
-  process meets the edit.
-"""
+"""The application's routes as it mounts them, for the sweeps, which edit nothing of the cached app every later reader meets."""
 
 from collections.abc import Callable, Iterator
 from typing import Any, cast
@@ -26,11 +19,7 @@ def dependency_calls(dependant: Dependant) -> Iterator[Callable[..., Any]]:
 
 
 def api_routes(app: FastAPI) -> Iterator[APIRoute]:
-    """Every route the application serves, nested includes opened, as it is served: its path under the prefix it was included with.
-
-    Read and never edited: each wraps the route its module-level router holds, which every `create_app`
-    in a process shares, and whose own path lacks that prefix.
-    """
+    """Every route the application serves, nested includes opened, as served under its prefix, wrapping a route every app shares."""
 
     for context in iter_route_contexts(app.routes):
         # A mounted application's routes are opened by nothing here, so every sweep reading this would

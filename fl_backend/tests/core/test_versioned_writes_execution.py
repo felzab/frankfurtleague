@@ -1,9 +1,4 @@
-"""
-CORE · the version every edited document carries, written and checked by the two patch helpers alone
-
-A save passing the version its form was read at matches only while it stands; every other write raises it, but a
-write to a field no form saves, which goes past it.
-"""
+"""An edited document's version: a save naming it matches only while it stands, and every write raises it but one to fields no form saves."""
 
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
@@ -144,10 +139,7 @@ PRESSES = {
 class TestAWritePastTheVersion:
     @pytest.mark.parametrize("kind", PRESSES)
     async def test_an_editors_save_read_before_a_persons_own_press_succeeds_and_the_press_stands(self, mongo_replica_set_url: str, kind: str):
-        """An administrator has the record open while its person presses: the save is not refused for it, and loses nothing of it.
-
-        The press pressed again matches nothing, its filter naming the state the first one moved.
-        """
+        """An administrator has the record open while its person presses: the save is not refused for it, and loses nothing of it."""
 
         name, record, moved_from, moved_to, edited = PRESSES[kind]
 
@@ -163,6 +155,7 @@ class TestAWritePastTheVersion:
         async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (client, database):
             await database[name].insert_one(dict(record))
             read_at = record[VERSION_FIELD]
+            # Pressed again, the press matches nothing, its filter naming the state the first one moved.
             pressed = [await press(client, database), await press(client, database)]
             saved = await patch_one_in_db(
                 collection=database[name],

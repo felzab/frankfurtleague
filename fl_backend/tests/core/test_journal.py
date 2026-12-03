@@ -6,7 +6,7 @@ import pytest
 from app.core.journal import PART_ENTRIES_MAX, privacy_line
 from app.core.logging import JSONFormatter
 
-# `daemon/logger/copier.go :: defaultBufSize` in moby, past which a line reaches no `grep` whole.
+# Docker's log copier buffer, past which it splits a line so that no `grep` reaches it whole.
 DOCKER_LINE_BYTES = 16 * 1024
 
 OBJECT_ID = "6890a1b2c3d4e5f607b00031"

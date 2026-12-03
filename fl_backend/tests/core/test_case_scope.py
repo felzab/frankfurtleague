@@ -1,11 +1,4 @@
-"""
-TESTS · the bound every async case runs under (`tests/database.py :: bounded`), and a module's corpus
-
-Invariants:
-- Work past its bound is cut, so a rival deadlocked on its own write's transaction fails its case by name rather than
-  waiting until the server ends the transaction, whose retry would then pass the case.
-- A module's corpus is judged after the module's cases: a case that wrote to it fails the module.
-"""
+"""The bound every async case runs under, and a module's corpus judged after the module's cases."""
 
 import asyncio
 
@@ -21,6 +14,8 @@ DATABASE_NAME = worker_database("fl_case_scope_test")
 
 
 async def test_work_running_past_its_bound_is_cut_by_it():
+    """A rival deadlocked on its own write's transaction fails by name, where the server's end of it would let a retry pass."""
+
     # A backstop, so a bound that never fires fails this case here rather than hanging it.
     async with asyncio.timeout(5):
         with pytest.raises(TimeoutError, match=r"this ran past 0.05 s and was cancelled"):

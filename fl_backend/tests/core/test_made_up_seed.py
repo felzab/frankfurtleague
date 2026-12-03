@@ -1,14 +1,4 @@
-"""
-TESTS · the made-up seed's own decisions: the one server it writes to, and every landing state it builds
-
-What the seed itself decides is judged here, beside the backend it imports.
-
-Invariants:
-- The seed writes only to `LOCAL_SERVER`, and refuses any other server, exit 2, before any client exists, quoting nothing
-  of the settings it read.
-- Every state of the landing builds a league whose every document its record model reads, with no database, and that no
-  write of the app's refuses: each rule below is the app's own refusal, so a rule the app tightens tightens this one.
-"""
+"""The made-up seed's own decisions: the one server it writes to, and every landing state it builds."""
 
 import secrets
 import subprocess
@@ -57,7 +47,7 @@ SEED_BOUND_S: Final = 60.0
 
 
 def test_the_local_stack_s_server_is_the_seed_s() -> None:
-    # As `docker-compose.local.yml :: local_mongodb_uri` names it to the backend.
+    # As the local stack's compose file names it to the backend.
     assert is_local_server("mongodb://mongo:27017/?directConnection=true")
 
 
@@ -67,10 +57,7 @@ def test_any_other_server_is_not(uri: str) -> None:
 
 
 def run_seed(directory: Path, secrets_dir: Path, variables: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    """`python -m tests.made_up_seed` run to its exit over `secrets_dir` and `variables` alone.
-
-    A process of its own, as the container runs it, so the seed's own read of the settings is what it judges.
-    """
+    """`python -m tests.made_up_seed` run to its exit in a process of its own, as the container runs it, over `secrets_dir` and `variables`."""
 
     return subprocess.run(
         (sys.executable, "-m", "tests.made_up_seed"),
@@ -85,7 +72,7 @@ def run_seed(directory: Path, secrets_dir: Path, variables: dict[str, str]) -> s
 
 
 def test_the_seed_refuses_any_other_server_before_any_client_exists(tmp_path: Path) -> None:
-    """One process for the wiring: which servers are another's, `test_any_other_server_is_not` judges in this one."""
+    """Exit 2 before any client exists, quoting nothing of the settings it read, the servers themselves judged in this process above."""
 
     files = {name: ELSEWHERE["managed-cluster"] if name == MONGODB_URI_FILE else secrets.token_hex(32) for name in SECRET_FILES}
     done = run_seed(tmp_path, secrets_folder(tmp_path, files), {"DB_BASE_NAME": "fl_made_up"})
@@ -114,7 +101,7 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
         found.extend(f"{code}: {what}" for code in codes)
 
     # The rollover is the one write of a status, and it activates a season as it retires the one running: once a season
-    # is `past`, one is `active` (`app/api/saisons/admin_router.py :: activate_saison`).
+    # is `past`, one is `active`.
     statuses = [season.saison["status"] for season in league.played] + [league.planned["status"]]
     if "past" in statuses and "active" not in statuses:
         found.append(f"a past season beside none active: {statuses}")
@@ -198,6 +185,8 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
 
 @pytest.mark.parametrize("state", LANDING_STATES)
 def test_every_landing_state_is_a_league_the_app_s_writes_reach(state: str) -> None:
+    """Each rule below is the app's own refusal, so a rule the app tightens tightens this one."""
+
     # Today, as the seed reads it: every date the league holds is relative to the day it runs.
     league = LANDING_STATES[state](clock.now())
     # Each document is read through its record model as it is gathered, so one the model refuses raises here.

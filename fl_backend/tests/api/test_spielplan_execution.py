@@ -37,12 +37,7 @@ def on_a_seeded_saison(
 
 
 def bracket_rounds(rules: FLSaisonRules) -> tuple[int, ...]:
-    """How many matches each knockout round holds, halving the qualifier product down to one final.
-
-    Derived here rather than through `knockout_phases_for`, which the draw walks: an oracle reading
-    that function would agree with a draw one round short. The Finale's matchday adds the match for
-    third place wherever semi-finals precede it.
-    """
+    """How many matches each knockout round holds, halving the qualifier product, the Finale's adding third place after semi-finals."""
 
     # `rules_bracket_impossible` refuses a product that is no power of two, so the halving always lands on 1.
     remaining = rules.number_of_gruppen * rules.qualifiers_per_gruppe
@@ -62,11 +57,7 @@ def group_phase_count(rules: FLSaisonRules) -> int:
 
 
 def expected_counts(rules: FLSaisonRules) -> tuple[int, int]:
-    """How many matchdays and fixtures these rules imply, from arithmetic rather than the draw's own helpers.
-
-    A combination for the group phase and a halved product for the bracket, so neither half can
-    agree with the draw by sharing a function with it.
-    """
+    """How many matchdays and fixtures these rules imply, by arithmetic, so neither half can agree with the draw by sharing a helper."""
 
     bracket = bracket_rounds(rules)
     spieltage = group_spieltage(rules.teams_per_gruppe) + len(bracket)
@@ -83,7 +74,7 @@ class TestACleanDrawWritesTheWholeSeason:
             spieltage = await database[Collection.SPIELTAGE].find({}).to_list(length=None)
             spiele = await database[Collection.SPIELE].find({}).to_list(length=None)
 
-        # The seed's own rows, which interleave the groups: a draw pairing by list position writes the right NUMBER of wrong fixtures.
+        # The seed's own rows, which interleave the groups: a draw pairing by list position writes the right number of wrong fixtures.
         gruppe_of = {row["team_id"]: row["gruppe"] for row in entry_rows()}
 
         assert (len(spieltage), len(spiele)) == expected_counts(FLSaisonRules.model_validate(rules_document()))
@@ -108,7 +99,7 @@ class TestACleanDrawWritesTheWholeSeason:
 
 
 class TestEachRefusalIsReachedThroughTheRoute:
-    """That the two refusal calls are WIRED, not merely written: an unwired refusal is a green suite and a dead rule."""
+    """That the two refusal calls are wired, not merely written: an unwired refusal is a green suite and a dead rule."""
 
     @pytest.mark.parametrize(
         ("code", "seed"),
@@ -121,7 +112,7 @@ class TestEachRefusalIsReachedThroughTheRoute:
                 Seed(saison=saison_document(rules=rules_document(groups=2)), entered=entry_rows(groups=4)),
                 id="clubs in a group the season does not offer",
             ),
-            # `find_rules_refusal`, the OTHER call, the groups matching the rules so nothing above answers
+            # `find_rules_refusal`, the other call, the groups matching the rules so nothing above answers
             # first: six qualifiers make no bracket.
             pytest.param(
                 Code.RULES_BRACKET_IMPOSSIBLE,
@@ -151,11 +142,7 @@ NARROWED_VALIDATORS: dict[Collection, dict[str, Any]] = {
 
 
 def refused_write(failure: OperationFailure) -> tuple[Any, Any]:
-    """The code the SERVER answered with, and the field it named.
-
-    `failure.code` alone names the driver's `BulkWriteError` wrapper, and the field is what says
-    which of the three writes fell.
-    """
+    """The code the server answered with, where `failure.code` names the driver's wrapper, and the field naming which write fell."""
 
     refused = ((failure.details or {}).get("writeErrors") or [failure.details or {}])[0]
     rules = ((refused.get("errInfo") or {}).get("details") or {}).get("schemaRulesNotSatisfied") or []

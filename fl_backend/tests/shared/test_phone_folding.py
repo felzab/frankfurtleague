@@ -19,9 +19,8 @@ class TestOneNumberHasOneSpelling:
             pytest.param("0049 (0)171 3920000", "01713920000", id="the bracketed trunk zero, zero-prefixed"),
             pytest.param("+490171 3920000", "01713920000", id="the trunk zero with no brackets at all"),
             pytest.param("069 90009123", "06990009123", id="a landline, untouched"),
-            # The fold must not reach a NATIONAL number whose digits after the trunk zero begin 49; the
-            # trunk zero in front of them is what keeps the two apart. An area code alone, with no
-            # subscriber number, reaches no line, and the fold reads only the prefix.
+            # The fold must not reach a national number whose digits after the trunk zero begin 49, which that zero keeps
+            # apart; an area code alone reaches no line, and the fold reads only the prefix.
             pytest.param("0491", "0491", id="digits after the trunk zero that begin 49"),
         ],
     )

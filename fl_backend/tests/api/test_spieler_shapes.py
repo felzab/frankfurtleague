@@ -8,10 +8,7 @@ from tests.documents import spieler_document
 
 class TestSpieler:
     def test_the_record_refuses_a_person_stored_without_an_address(self):
-        """No write stores such a person, so the read-back is the one place a hand edit blanking one shows.
-
-        Without an address the person is out of every erasure's reach, each finding a person by address.
-        """
+        """No write stores such a person, so the read-back alone shows a hand edit blanking one, out of every erasure's reach."""
 
         with pytest.raises(ValidationError):
             FLSpielerRecord.model_validate(spieler_document(ObjectId(), first_name="Max", last_name="Mustermann", email=None))

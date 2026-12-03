@@ -1,9 +1,4 @@
-"""
-CORE · the read-back's exit contract (0 clean, 1 a document to correct, 2 could not judge, 3 crashed) and its records
-
-Each exit case runs it in a process of its own, over an environment holding nothing of this machine's but the one name
-Windows' sockets need. A record's rule across fields, which only the read-back judges, is held on the model alone.
-"""
+"""The read-back's exit contract (0 clean, 1 a document to correct, 2 could not judge, 3 crashed) and its records."""
 
 import re
 import subprocess
@@ -64,6 +59,7 @@ def an_application(status: str, *, team_id: ObjectId | None, schule: dict[str, A
     return {**stored, "status": status, "team_id": team_id, "schule": schule}
 
 
+# A rule across fields, which only the read-back judges, so it is held on the record model alone.
 class TestASubmittedApplicationNamesOneSchool:
     """Acceptance takes whichever it finds, so a row naming both enters a new club and drops the one the applicant picked."""
 

@@ -15,7 +15,7 @@ from app.shared.einwilligung_evidence import (
     is_given,
 )
 
-# Three instants, in order, as `app/core/clock.py :: utc_stamp` spells one.
+# Three instants, in order, spelled as the clock stamps one.
 GIVEN_AT: Final = "2026-04-01T10:30:00+00:00"
 WITHDRAWN_AT: Final = "2026-05-02T07:00:00+00:00"
 LATER: Final = "2026-07-04T12:00:00+00:00"
@@ -215,10 +215,7 @@ class TestARenewalFromTheSamePersonsLaterAnswers:
         assert ("einwilligung.confirmed_at" in update) is carried, "the stamp moved against the stored confirmation's day"
 
     def test_a_returning_pupil_takes_the_answers_they_gave(self):
-        """The narrowed scope and the declined media land, each naming the grant it ended.
-
-        Left as stored, the name stays published while the record claims the pupil confirmed it on the day they declined.
-        """
+        """The narrowed scope and the declined media land, each naming the grant it ended, or the name would stay published."""
 
         saved = compose_initial(
             block={
@@ -284,12 +281,7 @@ class TestTheStateAPressEchoes:
         assert evidence_state_of(blocks=[granted])["media"] != evidence_state_of(blocks=[withdrawn])["media"]
 
     def test_a_whatsapp_grant_its_withdrawal_and_its_renewal_answer_three_scope_states(self):
-        """A contact seat's `scope`, digested from its own value and its own evidence, as `media` is.
-
-        The withdrawal in the grant's second differs by the value alone, the renewal later by the evidence alone, so a
-        page served before either is refused. The media choice, alike in all three, keeps one state: the press judges
-        each choice by its own.
-        """
+        """A contact seat's `scope`, digested from its own value and its own evidence as `media` is, each choice judged by its own."""
 
         receipt = {"at": WITHDRAWN_AT, "text_version": ACCOUNT_LABEL}
         media = {"at": GIVEN_AT, "text_version": CONFIRMED_LABEL}
@@ -297,6 +289,7 @@ class TestTheStateAPressEchoes:
         withdrawn = {**granted, "scope": "kontakt_data"}
         renewed = {**granted, "evidence": {"scope": {"at": LATER, "text_version": ACCOUNT_LABEL}, "media": media}}
 
+        # The withdrawal in the grant's second differs by the value alone and the renewal by the evidence alone.
         states = [evidence_state_of(blocks=[block]) for block in (granted, withdrawn, renewed)]
 
         assert len({state["scope"] for state in states}) == 3

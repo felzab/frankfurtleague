@@ -8,8 +8,7 @@ from pydantic import TypeAdapter, ValidationError
 from app.api.identity.schemas import ErasureAddress
 from app.shared.folding import league_address, sign_in_identifier
 
-# One table both suites run their own rule and fold over, the frontend half in `fl_frontend/src/core/emailAddress.test.ts`,
-# so the two folds cannot part.
+# One table the backend's and the frontend's suites each run their own rule and fold over, so the two folds cannot part.
 EMAIL_ADDRESSES: Final = Path(__file__).resolve().parent / "email_addresses.json"
 
 
