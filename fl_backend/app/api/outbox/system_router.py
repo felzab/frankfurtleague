@@ -129,7 +129,7 @@ async def post_handout(
             session=session,
         )
         # The mails tried once first, then the rest, each oldest first: a code or a deletion link has one attempt, and a
-        # queue of league mail ahead of it would spend the drain's deadline before its claim.
+        # queue of league mail ahead of it would spend the row's own deadline, its secret's lapse, before its claim.
         tried_once = list(TRIED_ONCE_KINDS)
         due: list[Mapping[str, Any]] = []
         for kind_filter in ({"$in": tried_once}, {"$nin": tried_once}):
