@@ -61,7 +61,7 @@ async def find_taken_colour_refusal(
     """`trikot_farbe_taken` on the colour: another row of the season holds it, a club that left it among them.
 
     A row that left keeps its colour for the rest of the season, its kit being on the fixtures it played; a replacement
-    alone frees it. No colour is free for any number of rows. Reached from two packages, as the capacity rule is.
+    alone frees it.
     """
 
     if trikot_farbe is None:
@@ -127,11 +127,7 @@ async def refuse_a_full_gruppe(
     # TypeError at the call rather than a silent reopening of it.
     session: AsyncClientSession,
 ) -> None:
-    """Refuse `entry_gruppe_not_offered` and `entry_gruppe_full` for one club placed into one group, by an entry or a move.
-
-    Its own module rather than a private helper, because a rule reached from two packages is one a
-    package can enter past.
-    """
+    """Refuse `entry_gruppe_not_offered` and `entry_gruppe_full` for one club placed into one group, by an entry or a move."""
 
     # A count is a read, which a snapshot re-validates nowhere, so two entrants pass one figure
     # unless something puts them in one write set.
@@ -153,11 +149,7 @@ async def pull_a_team_to_enter(
     # Required: the anchor below closes the race, so forgetting the session has to be a TypeError at the call.
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """The club a junction row is about to name, read for `team_retired` and for the identity the row copies.
-
-    In this module because the entry, the acceptance and the replacement all name a club, from two packages, and a rule
-    reached from two packages is one a package can enter past.
-    """
+    """The club a junction row is about to name, read for `team_retired` and for the identity the row copies."""
 
     # Anchored: a retirement judges junction rows and writes only the club, so only a write to the club puts an entry in
     # its write set.
@@ -167,7 +159,7 @@ async def pull_a_team_to_enter(
 
 
 async def found_a_team(*, teams_collection: AsyncCollection, team: Mapping[str, Any], session: AsyncClientSession) -> Any:
-    """Write a new club, its `shorthand` judged by the caller (`find_taken_shorthand_refusal`); its id."""
+    """Write a new club, its `shorthand` judged by the caller; its id."""
 
     return (await insert_live(collection=teams_collection, document=dict(team), session=session)).inserted_id
 
@@ -195,8 +187,7 @@ async def enter_a_team(
     saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
 
     if new_team is None:
-        # The one read of the club, and it earns its place twice over: an id naming nothing 404s here rather than
-        # inserting a row pointing at no club, and the season's own copy of the name and shorthand is seeded from it.
+        # An id naming nothing 404s here rather than inserting a row pointing at no club.
         team_raw = await pull_a_team_to_enter(teams_collection=teams_collection, team_id=team_id, session=session)
 
         # Before the count: the club's standing in the league cannot be repaired by picking another group, so nobody
