@@ -124,10 +124,6 @@ def junction_document(saison_id: str, team_id: ObjectId, name: str) -> dict[str,
     return documents.saison_team_document(saison_id, team_id, name, name[:3].upper())
 
 
-# Composed by the production helper rather than spelled: a hand-written bound that drifted from it
-# would leave these cases passing over a lapsed row.
-
-
 @asynccontextmanager
 async def on_a_league(
     url: str,
