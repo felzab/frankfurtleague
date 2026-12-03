@@ -1,7 +1,10 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
 from bson import ObjectId
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.admin_router import get_bewerbung, get_bewerbungen_admin
 from app.api.bewerbungen.services import saison_state_of, schule_name, with_delivery
@@ -65,7 +68,8 @@ PICKED_TEAM = ObjectId("6890a1b2c3d4e5f600009998")
 PICKED, ALSO_PICKED, NEW_SCHOOL, DECLINED, ANOTHER_SEASON = 9101, 9102, 9103, 9104, 9105
 
 
-async def on_the_view_corpus(mongo_replica_set_url: str, read: Any) -> Any:
+@asynccontextmanager
+async def on_the_view_corpus(mongo_replica_set_url: str) -> AsyncGenerator[AsyncDatabase]:
     """A `future` season with one full group and one with room, a pair naming one club, a new school, a declined row and another season's."""
 
     async with a_clean_database(mongo_replica_set_url, VIEW_DATABASE, constraints=True) as (_, database):
@@ -89,7 +93,7 @@ async def on_the_view_corpus(mongo_replica_set_url: str, read: Any) -> Any:
             ]
         )
 
-        return await read(database)
+        yield database
 
 
 async def view_list(database: Any) -> Any:
@@ -118,13 +122,10 @@ class TestTheReviewPagesRead:
     async def test_it_says_what_the_list_says_of_a_duplicate(self, mongo_replica_set_url: str):
         """A row's one chip can hide the Dublette, so this read is where an administrator deciding on it learns of the collision."""
 
-        async def read(database: Any) -> Any:
-            listed = await view_list(database)
-            return {row.id: row.duplicate for row in listed.bewerbungen}, {
-                row.id: (await view_one(database, row.id)).duplicate for row in listed.bewerbungen
-            }
-
-        listed, reviewed = await on_the_view_corpus(mongo_replica_set_url, read)
+        async with on_the_view_corpus(mongo_replica_set_url) as database:
+            served = await view_list(database)
+            listed = {row.id: row.duplicate for row in served.bewerbungen}
+            reviewed = {row.id: (await view_one(database, row.id)).duplicate for row in served.bewerbungen}
 
         assert (
             reviewed
@@ -135,10 +136,10 @@ class TestTheReviewPagesRead:
     async def test_a_confirmed_seat_serves_neither_its_birthdate_nor_its_evidence(self, mongo_replica_set_url: str):
         """The age check asks the birthdate once and the evidence answers a dispute: no page of the administration shows either."""
 
-        async def read(database: Any) -> Any:
-            return (await view_one(database, ObjectId(BEWERBUNG_ID.format(NEW_SCHOOL)))).model_dump(mode="json")
-
-        trainer = (await on_the_view_corpus(mongo_replica_set_url, read))["bewerbung"]["kontakte"]["trainer"]
+        async with on_the_view_corpus(mongo_replica_set_url) as database:
+            trainer = (await view_one(database, ObjectId(BEWERBUNG_ID.format(NEW_SCHOOL)))).model_dump(mode="json")["bewerbung"]["kontakte"][
+                "trainer"
+            ]
 
         assert trainer == {
             "first_name": KONTAKTPERSON["first_name"],
@@ -160,7 +161,8 @@ class TestTheSeasonsListRead:
     async def test_a_row_holds_the_list_and_nobody_s_details(self, mongo_replica_set_url: str):
         """The list shows counts, so an address here is personal data served to a page that never shows it."""
 
-        answered = await on_the_view_corpus(mongo_replica_set_url, view_list)
+        async with on_the_view_corpus(mongo_replica_set_url) as database:
+            answered = await view_list(database)
 
         assert KONTAKTPERSON["email"] not in answered.model_dump_json()
         assert {row.name for row in answered.bewerbungen} == {"Adlerhorst", f"Schule {NEW_SCHOOL}"}
@@ -172,16 +174,14 @@ class TestTheSeasonsListRead:
         def row_id(index: int) -> ObjectId:
             return ObjectId(BEWERBUNG_ID.format(index))
 
-        async def read(database: Any) -> Any:
+        async with on_the_view_corpus(mongo_replica_set_url) as database:
             for index, update in (
                 (PICKED, {"confirmations.stellvertretung.sent_at": None}),
                 (NEW_SCHOOL, {"confirmations.trainer": None}),
                 (DECLINED, {"confirmations.trainer.sent_at": None}),
             ):
                 await database[Collection.BEWERBUNGEN].update_one({"_id": row_id(index)}, {"$set": update})
-            return await view_list(database)
-
-        served = {row.id: row.unmailed for row in (await on_the_view_corpus(mongo_replica_set_url, read)).bewerbungen}
+            served = {row.id: row.unmailed for row in (await view_list(database)).bewerbungen}
 
         assert served == {row_id(PICKED): True, row_id(ALSO_PICKED): False, row_id(NEW_SCHOOL): False, row_id(DECLINED): False}
 
@@ -190,16 +190,15 @@ class TestTheSeasonsListRead:
 
         flood = range(1, LIST_LIMIT_DEFAULT + 2)
 
-        async def read(database: Any) -> Any:
+        async with on_the_view_corpus(mongo_replica_set_url) as database:
             await database[Collection.BEWERBUNGEN].insert_many(
                 [
                     {**bewerbung_document(index, saison_id=VIEW_SAISON, submitted_at="2026-03-01"), "kontakte": documents.kontakte_document()}
                     for index in flood
                 ]
             )
-            return await view_list(database)
+            answered = await view_list(database)
 
-        answered = await on_the_view_corpus(mongo_replica_set_url, read)
         served = [row.id for row in answered.bewerbungen]
 
         assert ObjectId(BEWERBUNG_ID.format(flood[0])) not in served
@@ -208,7 +207,8 @@ class TestTheSeasonsListRead:
     async def test_the_offer_marks_the_group_an_acceptance_would_be_refused_on(self, mongo_replica_set_url: str):
         """The dialog's greyed entry and `entry_gruppe_full` read one bound, so a page offers nothing the write refuses."""
 
-        offer = (await on_the_view_corpus(mongo_replica_set_url, view_list)).saison
+        async with on_the_view_corpus(mongo_replica_set_url) as database:
+            offer = (await view_list(database)).saison
 
         assert (offer.status, [(row.gruppe, row.free) for row in offer.gruppen]) == ("future", [("A", 0), ("B", 2)])
         # The boxes the dialog disables, which `trikot_farbe_taken` would refuse: a row holding no colour takes none.
