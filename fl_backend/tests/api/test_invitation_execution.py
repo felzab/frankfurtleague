@@ -1,11 +1,10 @@
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from bson import ObjectId
-from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
@@ -25,6 +24,7 @@ from app.core.exceptions import DocumentNotFoundError
 from app.shared.tokens import hash_token
 from tests.database import a_clean_database
 from tests.documents import kontaktperson_document, rules_document, saison_document, saison_team_document, team_document
+from tests.handles import wired
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW
 from tests.whole_database import where_held
@@ -158,9 +158,7 @@ async def mint(database: AsyncDatabase, team_id: ObjectId) -> Minted:
     answer = await post_invitation(
         team_id=team_id,
         saison_id=SAISON_ID,
-        invitations_collection=database[Collection.INVITATIONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
+        **wired(post_invitation, database),
         db=database.client,
         today=TODAY,
     )
@@ -174,8 +172,7 @@ async def revoke(database: AsyncDatabase, team_id: ObjectId) -> None:
     await delete_invitation(
         team_id=team_id,
         saison_id=SAISON_ID,
-        invitations_collection=database[Collection.INVITATIONS],
-        teams_collection=database[Collection.TEAMS],
+        **wired(delete_invitation, database),
         today=TODAY,
         db=database.client,
     )
@@ -188,27 +185,19 @@ async def read_state(database: AsyncDatabase, team_id: ObjectId) -> Any:
         return await get_team_saison_admin(
             team_id=team_id,
             saison_id=SAISON_ID,
-            teams_collection=database[Collection.TEAMS],
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            saisons_collection=database[Collection.SAISONS],
-            spiele_collection=database[Collection.SPIELE],
-            invitations_collection=database[Collection.INVITATIONS],
-            outbox_collection=database[Collection.OUTBOX],
-            spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
+            **wired(get_team_saison_admin, database),
             session=session,
             today=TODAY,
             germany_now=clock.german_instant(TODAY, "12:00:00"),
         )
 
 
-async def press(database: AsyncDatabase) -> Any:
+async def press(database: AsyncDatabase, **replaced: Any) -> Any:
+    """The season-wide press, any collection replaced by its parameter's name."""
+
     return await post_invitations_mail(
         saison_id=SAISON_ID,
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        invitations_collection=database[Collection.INVITATIONS],
-        saisons_collection=database[Collection.SAISONS],
-        outbox_collection=database[Collection.OUTBOX],
+        **wired(post_invitations_mail, database, **replaced),
         db=database.client,
         today=TODAY,
         germany_now=MAIL_NOW,
@@ -252,12 +241,6 @@ class _InsertFailsForOneTeam:
             raise OperationFailure("the write could not be applied")
 
         return await self._collection.insert_one(document, **rest)
-
-
-def as_collection(stub: _InsertFailsForOneTeam) -> AsyncCollection:
-    """The stub, typed as the driver handle it stands in for where one is declared."""
-
-    return cast(AsyncCollection, stub)
 
 
 class TestWhatAMintStores:
@@ -377,10 +360,7 @@ async def mail(database: AsyncDatabase, team_id: ObjectId, invitation_id: Any) -
         team_id=team_id,
         saison_id=SAISON_ID,
         mail_data=FLInvitationMailPayload(invitation_id=invitation_id),
-        invitations_collection=database[Collection.INVITATIONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        outbox_collection=database[Collection.OUTBOX],
+        **wired(post_invitation_mail, database),
         db=database.client,
         today=TODAY,
         germany_now=MAIL_NOW,
@@ -539,17 +519,7 @@ class TestTheSeasonWidePress:
         async with on_a_league(mongo_replica_set_url) as database:
             # The seeded link never mailed, so the press revokes it and reaches the insert that fails.
             await database[Collection.INVITATIONS].update_one({"_id": SEEDED_INVITATION}, {"$set": {"sent_at": None}})
-            collection = as_collection(_InsertFailsForOneTeam(database[Collection.INVITATIONS], ALREADY_MAILED))
-            done = await post_invitations_mail(
-                saison_id=SAISON_ID,
-                saison_teams_collection=database[Collection.SAISON_TEAMS],
-                invitations_collection=collection,
-                saisons_collection=database[Collection.SAISONS],
-                outbox_collection=database[Collection.OUTBOX],
-                db=database.client,
-                today=TODAY,
-                germany_now=MAIL_NOW,
-            )
+            done = await press(database, invitations_collection=_InsertFailsForOneTeam(database[Collection.INVITATIONS], ALREADY_MAILED))
             seeded = await database[Collection.INVITATIONS].find_one({"_id": SEEDED_INVITATION})
 
             assert seeded is not None

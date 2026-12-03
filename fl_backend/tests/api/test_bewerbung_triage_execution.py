@@ -11,16 +11,8 @@ from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
-from app.api.bewerbungen.admin_router import (
-    accept_bewerbung,
-    decline_bewerbung,
-    post_kontakt_seat,
-)
-from app.api.bewerbungen.schemas import (
-    FLAcceptBewerbungPayload,
-    FLBewerbungKontaktSeatPayload,
-    FLDeclineBewerbungPayload,
-)
+from app.api.bewerbungen.admin_router import post_kontakt_seat
+from app.api.bewerbungen.schemas import FLBewerbungKontaktSeatPayload
 from app.api.outbox.crud import states_of
 from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungLinkData
 from app.core.codes import Code
@@ -32,7 +24,7 @@ from app.shared.schemas.literals import FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.app_client import app_client, app_under_test
-from tests.bewerbung_routes import answered, resent, viewed
+from tests.bewerbung_routes import accepted, answered, declined, resent, viewed
 from tests.config import ADMIN_KEY, grants_for_the_suite
 from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.delivery import a_mail_that_bounced
@@ -46,6 +38,7 @@ from tests.documents import (
     team_document,
 )
 from tests.erasure import erased
+from tests.handles import wired
 from tests.isolation import InterleavedCollection, refused_code
 from tests.outbox import MAIL_NOW, drained
 from tests.session_headers import StampedHeaders
@@ -199,20 +192,9 @@ async def accept(
 
     version = (await stored_bewerbung(database, bewerbung_id))["version"] if version is None else version
 
-    return await accept_bewerbung(
-        bewerbung_id=bewerbung_id,
-        acceptance_data=FLAcceptBewerbungPayload.model_validate(
-            {"gruppe": gruppe, "trikot_farbe": trikot_farbe, "shorthand": shorthand, "version": version}
-        ),
-        bewerbungen_collection=database[Collection.BEWERBUNGEN],
-        teams_collection=database[Collection.TEAMS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        outbox_collection=database[Collection.OUTBOX],
-        db=client,
-        today=TODAY,
-        germany_now=MAIL_NOW,
-    )
+    body = {"gruppe": gruppe, "trikot_farbe": trikot_farbe, "shorthand": shorthand, "version": version}
+
+    return await accepted(database, client, bewerbung_id, body, today=TODAY, germany_now=MAIL_NOW)
 
 
 DECISION_REASON = "Die Gruppen sind für diese Saison bereits besetzt."
@@ -221,16 +203,7 @@ DECISION_REASON = "Die Gruppen sind für diese Saison bereits besetzt."
 async def decline(database: AsyncDatabase, bewerbung_id: ObjectId, *, reason: str = DECISION_REASON) -> Any:
     version = (await stored_bewerbung(database, bewerbung_id))["version"]
 
-    return await decline_bewerbung(
-        bewerbung_id=bewerbung_id,
-        decline_data=FLDeclineBewerbungPayload(reason=reason, version=version),
-        bewerbungen_collection=database[Collection.BEWERBUNGEN],
-        teams_collection=database[Collection.TEAMS],
-        outbox_collection=database[Collection.OUTBOX],
-        today=TODAY,
-        db=database.client,
-        germany_now=MAIL_NOW,
-    )
+    return await declined(database, bewerbung_id, {"reason": reason, "version": version}, today=TODAY, germany_now=MAIL_NOW)
 
 
 async def stored_bewerbung(database: AsyncDatabase, bewerbung_id: ObjectId) -> Mapping[str, Any]:
@@ -664,15 +637,13 @@ class TestTwoDeclinesAtOnce:
 
             racing = InterleavedCollection(database[Collection.BEWERBUNGEN], the_first_decline, before="find_one_and_update")
             code = await refused_code(
-                decline_bewerbung(
-                    bewerbung_id=PICKED_BEWERBUNG,
-                    decline_data=FLDeclineBewerbungPayload(reason=OTHER_DECISION_REASON, version=0),
-                    bewerbungen_collection=cast(AsyncCollection, racing),
-                    teams_collection=database[Collection.TEAMS],
-                    outbox_collection=database[Collection.OUTBOX],
-                    germany_now=MAIL_NOW,
+                declined(
+                    database,
+                    PICKED_BEWERBUNG,
+                    {"reason": OTHER_DECISION_REASON, "version": 0},
                     today=TODAY,
-                    db=database.client,
+                    germany_now=MAIL_NOW,
+                    bewerbungen_collection=racing,
                 )
             )
             # With the first committed before it, the second is refused at its read and never reaches the write.
@@ -785,19 +756,14 @@ class TestADeclineLandingInsideAnAcceptance:
 
             racing = InterleavedCollection(database[Collection.BEWERBUNGEN], the_decline, before="find_one_and_update")
             code = await refused_code(
-                accept_bewerbung(
-                    bewerbung_id=PICKED_BEWERBUNG,
-                    acceptance_data=FLAcceptBewerbungPayload.model_validate(
-                        {"gruppe": "A", "trikot_farbe": "blau", "shorthand": None, "version": 0}
-                    ),
-                    bewerbungen_collection=cast(AsyncCollection, racing),
-                    teams_collection=database[Collection.TEAMS],
-                    saison_teams_collection=database[Collection.SAISON_TEAMS],
-                    saisons_collection=database[Collection.SAISONS],
-                    outbox_collection=database[Collection.OUTBOX],
-                    germany_now=MAIL_NOW,
-                    db=client,
+                accepted(
+                    database,
+                    client,
+                    PICKED_BEWERBUNG,
+                    {"gruppe": "A", "trikot_farbe": "blau", "shorthand": None, "version": 0},
                     today=TODAY,
+                    germany_now=MAIL_NOW,
+                    bewerbungen_collection=racing,
                 )
             )
             # With the decline committed before it, the acceptance is refused at its read and never reaches the patch.
@@ -836,10 +802,7 @@ async def write_seat(
             bewerbung_id=bewerbung_id,
             seat=seat,
             seat_data=FLBewerbungKontaktSeatPayload.model_validate({**person, "version": read}),
-            bewerbungen_collection=database[Collection.BEWERBUNGEN],
-            teams_collection=database[Collection.TEAMS],
-            saisons_collection=database[Collection.SAISONS],
-            outbox_collection=database[Collection.OUTBOX],
+            **wired(post_kontakt_seat, database),
             germany_now=MAIL_NOW,
             db=client,
             today=TODAY,

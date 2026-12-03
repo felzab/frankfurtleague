@@ -2,15 +2,13 @@ import logging
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient, ReturnDocument
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.bewerbungen.admin_router import decline_bewerbung
-from app.api.bewerbungen.schemas import FLDeclineBewerbungPayload
 from app.api.bewerbungen.services import compose_confirmation_update
 from app.api.bewerbungen.system_router import sweep_saison
 from app.api.outbox.schemas import FLOutboxEventPayload
@@ -25,7 +23,7 @@ from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.acts import deletions_of
-from tests.bewerbung_routes import answered, resent, viewed
+from tests.bewerbung_routes import answered, declined, resent, viewed
 from tests.database import a_clean_database, refuse_writes_breaking
 from tests.delivery import a_mail_that_bounced
 from tests.documents import (
@@ -36,6 +34,7 @@ from tests.documents import (
     saison_team_document,
     team_document,
 )
+from tests.handles import wired
 from tests.isolation import InterleavedCollection, refused_code
 from tests.outbox import MAIL_NOW, drained
 from tests.stored import the_row
@@ -179,22 +178,8 @@ async def sweep(database: AsyncDatabase, client: AsyncMongoClient, today: str = 
     Its mails are owed on `MAIL_NOW`, the one thing its clocks date.
     """
 
-    applications = await sweep_saison(
-        bewerbungen_collection=database[Collection.BEWERBUNGEN],
-        saisons_collection=database[Collection.SAISONS],
-        outbox_collection=database[Collection.OUTBOX],
-        db=client,
-        today=today,
-        germany_now=now,
-    )
-    season_rows = await sweep_saison_retention(
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-        db=client,
-        today=today,
-    )
+    applications = await sweep_saison(**wired(sweep_saison, database), db=client, today=today, germany_now=now)
+    season_rows = await sweep_saison_retention(**wired(sweep_saison_retention, database), db=client, today=today)
 
     return applications.failed + season_rows.failed
 
@@ -443,12 +428,7 @@ class TestTheFourteenDayClock:
             # commits after the clock's read of its applications and before that transaction's snapshot.
             applications = InterleavedCollection(database[Collection.BEWERBUNGEN], confirm_in_between, before="find_one")
             await sweep_saison(
-                bewerbungen_collection=cast(Any, applications),
-                saisons_collection=database[Collection.SAISONS],
-                outbox_collection=database[Collection.OUTBOX],
-                db=client,
-                today=TODAY,
-                germany_now=MAIL_NOW,
+                **wired(sweep_saison, database, bewerbungen_collection=applications), db=client, today=TODAY, germany_now=MAIL_NOW
             )
             document, notices = await stored(database, DELETE_OID), await owed(database, "deletion_notice")
 
@@ -520,10 +500,7 @@ class TestASeatNoMailReaches:
             await drained(database, client, now=declined_at)
             notice = await database[Collection.OUTBOX].find_one({"kind": "bewerbung_objection"})
             assert notice is not None
-            await post_event(
-                event_data=FLOutboxEventPayload(id=notice["_id"], state="delivered"),
-                outbox_collection=database[Collection.OUTBOX],
-            )
+            await post_event(event_data=FLOutboxEventPayload(id=notice["_id"], state="delivered"), **wired(post_event, database))
             await sweep(database, client, today="2026-04-02", now=MAIL_NOW + timedelta(days=1))
             mails = await owed(database, "bewerbung_reminder")
 
@@ -560,16 +537,7 @@ async def served_version(database: AsyncDatabase) -> int:
 async def declined_on(database: AsyncDatabase, version: int) -> Mapping[str, Any]:
     """The administrator's decline, sent on the count their page was served at, and the application it left."""
 
-    await decline_bewerbung(
-        bewerbung_id=REMIND_OID,
-        decline_data=FLDeclineBewerbungPayload(reason="kein Platz", version=version),
-        bewerbungen_collection=database[Collection.BEWERBUNGEN],
-        teams_collection=database[Collection.TEAMS],
-        outbox_collection=database[Collection.OUTBOX],
-        db=database.client,
-        today=TODAY,
-        germany_now=MAIL_NOW,
-    )
+    await declined(database, REMIND_OID, {"reason": "kein Platz", "version": version}, today=TODAY, germany_now=MAIL_NOW)
     document = await stored(database, REMIND_OID)
     assert document is not None
 

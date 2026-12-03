@@ -14,6 +14,7 @@ from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from tests import documents
 from tests.database import a_clean_database
 from tests.documents import confirmed_kenntnisnahme
+from tests.handles import wired
 from tests.worker import worker_database
 
 SAISON_ID = "2026"
@@ -96,25 +97,12 @@ async def on_the_view_corpus(mongo_replica_set_url: str) -> AsyncGenerator[Async
         yield database
 
 
-async def view_list(database: Any) -> Any:
-    return await get_bewerbungen_admin(
-        bewerbungen_collection=database[Collection.BEWERBUNGEN],
-        teams_collection=database[Collection.TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        saison_id=VIEW_SAISON,
-    )
+async def view_list(database: AsyncDatabase) -> Any:
+    return await get_bewerbungen_admin(**wired(get_bewerbungen_admin, database), saison_id=VIEW_SAISON)
 
 
-async def view_one(database: Any, bewerbung_id: ObjectId) -> Any:
-    return await get_bewerbung(
-        bewerbung_id=bewerbung_id,
-        bewerbungen_collection=database[Collection.BEWERBUNGEN],
-        teams_collection=database[Collection.TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        outbox_collection=database[Collection.OUTBOX],
-        today="2026-02-02",
-    )
+async def view_one(database: AsyncDatabase, bewerbung_id: ObjectId) -> Any:
+    return await get_bewerbung(bewerbung_id=bewerbung_id, **wired(get_bewerbung, database), today="2026-02-02")
 
 
 @pytest.mark.db

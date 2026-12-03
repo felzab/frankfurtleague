@@ -24,6 +24,7 @@ from tests.bewerbung_routes import answered, resent, viewed
 from tests.config import ADMIN_AUTH, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import kontaktperson_document, saison_document, team_document
+from tests.handles import wired
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW, drained
 from tests.stored import the_row
@@ -464,10 +465,7 @@ class TestWhatAnObjectionOwesTheAnsprechperson:
                         phone="+49 171 3920001",
                         version=(await stored(database))["version"],
                     ),
-                    bewerbungen_collection=database[Collection.BEWERBUNGEN],
-                    teams_collection=database[Collection.TEAMS],
-                    saisons_collection=database[Collection.SAISONS],
-                    outbox_collection=database[Collection.OUTBOX],
+                    **wired(post_kontakt_seat, database),
                     db=client,
                     today=TODAY,
                     germany_now=MAIL_NOW,

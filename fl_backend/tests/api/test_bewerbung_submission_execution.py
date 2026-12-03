@@ -22,6 +22,7 @@ from app.shared.tokens import hash_token
 from tests.bewerbung_routes import viewed
 from tests.database import a_clean_database
 from tests.documents import ADDRESS, minted_confirmations, rules_document, saison_document, saison_team_document, team_document
+from tests.handles import wired
 from tests.holds import HoldsAfterItsLookup
 from tests.outbox import MAIL_NOW, drained
 from tests.stored import the_row
@@ -133,15 +134,11 @@ async def submit(database: AsyncDatabase, *, key: UUID | None = None, bewerbunge
     """The press's key, a fresh one unless the case names one, so every other case here is a first press."""
 
     pressed = key or uuid4()
+    replaced = {} if bewerbungen is None else {"bewerbungen_collection": bewerbungen}
     await post_bewerbung(
         bewerbung_data=FLPostBewerbungPayload.model_validate(payload(**overrides)),
         idempotency_key=pressed,
-        bewerbungen_collection=bewerbungen if bewerbungen is not None else database[Collection.BEWERBUNGEN],
-        saisons_collection=database[Collection.SAISONS],
-        teams_collection=database[Collection.TEAMS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        outbox_collection=database[Collection.OUTBOX],
-        mailbox_anchors_collection=database[Collection.MAILBOX_ANCHORS],
+        **wired(post_bewerbung, database, **replaced),
         db=database.client,
         today=TODAY,
         germany_now=MAIL_NOW,
