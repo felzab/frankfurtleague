@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -142,10 +143,8 @@ async def an_archived_spiel(database: AsyncDatabase) -> None:
     )
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-async def on_a_league(url: str, body: Body) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The REAL indexes."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
@@ -153,7 +152,7 @@ async def on_a_league(url: str, body: Body) -> Any:
         await database[Collection.SCHIEDSRICHTER].insert_many([referee_document(oid) for oid in REFEREE_NAMES])
         await database[Collection.SPIELE].insert_many(spiel_documents())
 
-        return await body(database, client)
+        yield database, client
 
 
 async def erase_the_referee(database: AsyncDatabase, client: AsyncMongoClient) -> None:
@@ -182,16 +181,14 @@ async def stored_referees(database: AsyncDatabase) -> dict[Any, Mapping[str, Any
 async def test_one_erasure_takes_the_referee_and_their_name_off_every_match_they_officiated(mongo_replica_set_url: str):
     """The case the endpoint exists for, each facet beside the control that keeps it from passing on a wider write."""
 
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+    async with on_a_league(mongo_replica_set_url) as (database, client):
         await an_archived_spiel(database)
         await database[Collection.SPIELE].update_one({"_id": AGREED_FEE_SPIEL_OID}, {"$set": {"schiedsrichter.payment": 45}})
         # Another referee's match still owing its result, which their erasure must leave booked.
         await database[Collection.SPIELE].update_one({"_id": OTHER_SPIEL_OID}, {"$set": {"ergebnis": None}})
         await erase_the_referee(database, client)
 
-        return await stored_referees(database), await stored_spiele(database)
-
-    referees, spiele = await on_a_league(mongo_replica_set_url, body)
+        referees, spiele = await stored_referees(database), await stored_spiele(database)
 
     # Kills nulling the row in place, a transaction that never commits, and a nameless row standing in for the erased,
     # which would be booked, listed and counted as somebody.
@@ -236,7 +233,7 @@ async def test_a_match_to_come_does_not_stop_the_erasure_and_loses_the_booking_b
     asks and no referee can take.
     """
 
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+    async with on_a_league(mongo_replica_set_url) as (database, client):
         await database[Collection.SPIELE].insert_many(
             [
                 booked_spiel_document(SCHIEDSRICHTER_OID, spiel_id, spiel_nr, date=date, ergebnis=None, sonderereignis=sonderereignis)
@@ -245,9 +242,7 @@ async def test_a_match_to_come_does_not_stop_the_erasure_and_loses_the_booking_b
         )
         await erase_the_referee(database, client)
 
-        return await stored_spiele(database), await stored_referees(database)
-
-    spiele, referees = await on_a_league(mongo_replica_set_url, body)
+        spiele, referees = await stored_spiele(database), await stored_referees(database)
 
     assert SCHIEDSRICHTER_OID not in referees
     assert {spiel_id: spiele[spiel_id]["schiedsrichter"] for spiel_id in OWING_A_RESULT} == {

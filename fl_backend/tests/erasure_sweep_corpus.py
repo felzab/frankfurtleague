@@ -26,6 +26,7 @@ from tests.documents import (
     team_document,
 )
 from tests.erasure import erasure_collections
+from tests.handles import wired
 
 NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
@@ -105,7 +106,7 @@ async def the_league(database: AsyncDatabase, *, saisons: Mapping[str, str] = LE
 
 async def run(database: AsyncDatabase, client: AsyncMongoClient, **replaced: Any) -> Any:
     return await sweep_erasure(
-        saisons_collection=replaced.pop("saisons_collection", database[Collection.SAISONS]),
+        **wired(sweep_erasure, database),
         collections=erasure_collections(database, **replaced),
         db=client,
         germany_now=NOW,

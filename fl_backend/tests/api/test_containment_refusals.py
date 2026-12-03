@@ -3,8 +3,6 @@ from typing import Any, Literal
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient
-from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_span_refusal
@@ -25,6 +23,7 @@ from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault, Subject
 from tests.database import a_clean_database
 from tests.documents import rules_document, schiedsrichter_document, spiel_document, spielort_document
+from tests.handles import wired
 from tests.whole_database import everything_in
 from tests.worker import worker_database
 
@@ -250,7 +249,7 @@ class TestRetiringAVenueOrAReferee:
         fixture that hold neither back.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with a_clean_database(mongo_replica_set_url, RETIRE_DATABASE) as (client, database):
             await database[Collection.SPIELORTE].insert_one(spielort_document(RETIRED_SPIELORT, "Sportpark Nord"))
             await database[Collection.SCHIEDSRICHTER].insert_one(
                 schiedsrichter_document(
@@ -265,8 +264,7 @@ class TestRetiringAVenueOrAReferee:
                 await refusal_of(
                     delete_spielort(
                         spielort_id=RETIRED_SPIELORT,
-                        spielorte_collection=database[Collection.SPIELORTE],
-                        spiele_collection=database[Collection.SPIELE],
+                        **wired(delete_spielort, database),
                         db=client,
                         today=RETIRED_ON,
                     )
@@ -274,21 +272,14 @@ class TestRetiringAVenueOrAReferee:
                 await refusal_of(
                     delete_schiedsrichter(
                         schiedsrichter_id=RETIRED_SCHIEDSRICHTER,
-                        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                        spiele_collection=database[Collection.SPIELE],
+                        **wired(delete_schiedsrichter, database),
                         db=client,
                         today=RETIRED_ON,
                     )
                 ),
             ]
 
-            return refusals, before, await everything_in(database)
-
-        async def seeded() -> Any:
-            async with a_clean_database(mongo_replica_set_url, RETIRE_DATABASE) as (client, database):
-                return await body(database, client)
-
-        refusals, before, after = await seeded()
+            after = await everything_in(database)
 
         assert refusals == [
             (Code.SPIELORT_STILL_BOOKED, {"spiel_nrs": [3, 8], "count": 2}),

@@ -5,7 +5,8 @@ Against a replica set, the step run in a transaction of its own as the erasure r
 the composers each route writes with, so a field a route stores in another shape is one these cases miss.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -58,8 +59,6 @@ ELSEWHERE = ObjectId("6890a1b2c3d4e5f607a20005")
 ERIKA_ELSEWHERE = ERIKA.replace("@frankfurtleague.de", "@anderswo.example.org")
 ELSEWHERE_GRANTED_ID = ObjectId("6890a1b2c3d4e5f607a10008")
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
 
 def grant_row(grant_id: ObjectId, address: str, admin_tier: str) -> dict[str, Any]:
     return {
@@ -99,13 +98,14 @@ async def a_league_she_administered(database: AsyncDatabase) -> None:
     )
 
 
-async def on_a_league(url: str, body: Body) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, so a write production would refuse as a duplicate fails here too."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await a_league_she_administered(database)
 
-        return await body(database, client)
+        yield database, client
 
 
 async def erase(database: AsyncDatabase, client: AsyncMongoClient, *, identifier: str = ERIKA) -> None:
@@ -152,31 +152,31 @@ async def queued_for(database: AsyncDatabase, grant_id: ObjectId) -> list[Mappin
 
 class TestHerGrantsGo:
     async def test_her_grant_goes_and_nobody_elses(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> set[ObjectId]:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await erase(database, client)
 
-            return await ids_in(database, Collection.GRANTS)
+            found = await ids_in(database, Collection.GRANTS)
 
-        assert await on_a_league(mongo_replica_set_url, body) == {DORA_ID, BERND_ID, CLARA_ID, NAHE_ID}
+        assert found == {DORA_ID, BERND_ID, CLARA_ID, NAHE_ID}
 
 
 class TestTheNotices:
     """No notice still queued names her, and every administrator is told her grant ended."""
 
     async def test_her_grants_end_is_queued_with_no_address(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> list[Mapping[str, Any]]:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await erase(database, client)
 
-            return await queued_for(database, ERIKA_ID)
+            found = await queued_for(database, ERIKA_ID)
 
-        assert await on_a_league(mongo_replica_set_url, body) == [{"change": "revoked", "stage": "completed", "address": None}]
+        assert found == [{"change": "revoked", "stage": "completed", "address": None}]
 
     async def test_every_notice_about_her_goes_and_no_other_moves(self, mongo_replica_set_url: str):
         """A notice owed any holder naming her, or her mask, is deleted whole; only a full address stands on a line."""
 
         granted, completed, settled = ObjectId(), ObjectId(), ObjectId()
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[set[ObjectId], list[str]]:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             moved = notice(completed, BERND_ID, "address", BERND)
             await database[Collection.OUTBOX].insert_many(
                 [
@@ -189,9 +189,7 @@ class TestTheNotices:
 
             lines = await erase_the_mails(database, client)
 
-            return await ids_in(database, Collection.OUTBOX), lines
-
-        left, lines = await on_a_league(mongo_replica_set_url, body)
+            left = await ids_in(database, Collection.OUTBOX)
 
         assert left.isdisjoint({NAMING_HER_GRANT, granted, completed})
         assert left >= {NOT_HERS, ELSEWHERE, settled}
@@ -200,13 +198,13 @@ class TestTheNotices:
     async def test_a_handover_waiting_on_her_row_is_withdrawn_naming_nobody(self, mongo_replica_set_url: str):
         """The holders hold a date for it, and the grant it waited on is gone."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> list[Mapping[str, Any]]:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.GRANTS].update_one({"_id": ERIKA_ID}, {"$set": {"owner_from": NOW}})
             await erase(database, client)
 
-            return await queued_for(database, ERIKA_ID)
+            found = await queued_for(database, ERIKA_ID)
 
-        assert await on_a_league(mongo_replica_set_url, body) == [
+        assert found == [
             {"change": "revoked", "stage": "completed", "address": None},
             {"change": "handover", "stage": "withdrawn", "address": None},
         ]

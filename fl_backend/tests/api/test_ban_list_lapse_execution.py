@@ -5,7 +5,8 @@ The boundary is pinned on BOTH sides: a sweep that always deletes passes one of 
 never does the other.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -46,8 +47,6 @@ TEAM_ID = ObjectId("6890a1b2c3d4e5f607250001")
 # A drawn fixture names a matchday whether or not one is seeded; nothing checks that the row exists.
 SPIELTAG_ID = ObjectId("6890a1b2c3d4e5f6072500a1")
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
 
 def saison_document(saison_id: str, status: str) -> dict[str, Any]:
     """The span and the rules are what the season's record model requires; `status` is what this suite varies."""
@@ -74,7 +73,8 @@ async def a_drawn_target(database: AsyncDatabase, saison_id: str) -> None:
     )
 
 
-async def on_a_league(url: str, seasons: list[dict[str, Any]], body: Body) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str, seasons: list[dict[str, Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped unique index, so a duplicate production would refuse fails here too."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
@@ -83,7 +83,7 @@ async def on_a_league(url: str, seasons: list[dict[str, Any]], body: Body) -> An
         if seasons:
             await database[Collection.SAISONS].insert_many(seasons)
 
-        return await body(database, client)
+        yield database, client
 
 
 async def ban(database: AsyncDatabase, client: AsyncMongoClient, *, email: str = BANNED) -> Any:
@@ -101,19 +101,19 @@ class TestALeagueWithNoSeasonRunning:
     async def test_the_ban_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, seasons: list[dict[str, Any]]):
         """Driven through the endpoint, so the refusal is shown to stand before the insert rather than beside it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> int:
+        async with on_a_league(mongo_replica_set_url, seasons) as (database, client):
             assert await refused_code(ban(database, client)) == Code.BAN_LIST_NO_SAISON
 
-            return await database[Collection.BAN_LIST].count_documents({})
+            found = await database[Collection.BAN_LIST].count_documents({})
 
-        assert await on_a_league(mongo_replica_set_url, seasons, body) == 0
+        assert found == 0
 
 
 class TestTheSweepAtAnActivation:
     async def test_a_lapsed_ban_goes_and_a_covered_one_stands(self, mongo_replica_set_url: str):
         """Both rows through one activation: a sweep taking the collection passes a case asserting only that the lapsed row went."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> list[str]:
+        async with on_a_league(mongo_replica_set_url, [saison_document(ENTERED_UNDER, "active")]) as (database, client):
             await ban(database, client)
             await a_drawn_target(database, FIRST_CLEAR)
             # Counted from the running season like the row above, then moved to the season the
@@ -126,9 +126,9 @@ class TestTheSweepAtAnActivation:
 
             await call_activate(database, client, FIRST_CLEAR)
 
-            return [str(row["barred_until_saison_id"]) async for row in database[Collection.BAN_LIST].find()]
+            found = [str(row["barred_until_saison_id"]) async for row in database[Collection.BAN_LIST].find()]
 
-        assert await on_a_league(mongo_replica_set_url, [saison_document(ENTERED_UNDER, "active")], body) == [FIRST_CLEAR]
+        assert found == [FIRST_CLEAR]
 
     @pytest.mark.parametrize(
         ("target", "recorded"),
@@ -140,7 +140,7 @@ class TestTheSweepAtAnActivation:
     async def test_a_lapse_writes_one_nameless_row_counting_what_it_took(self, mongo_replica_set_url: str, target: str, recorded: list[Any]):
         """No deletion stands without its row, and the row names no one."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> list[Any]:
+        async with on_a_league(mongo_replica_set_url, [saison_document(ENTERED_UNDER, "active")]) as (database, client):
             await ban(database, client)
             await ban(database, client, email=OTHER)
             await a_drawn_target(database, target)
@@ -148,6 +148,6 @@ class TestTheSweepAtAnActivation:
 
             rows = database[Collection.ACTION_LOG].find({"action": "retention.bans"})
 
-            return [(row["by"], row["saison_id"], row["count"], row["record_id"]) async for row in rows]
+            found = [(row["by"], row["saison_id"], row["count"], row["record_id"]) async for row in rows]
 
-        assert await on_a_league(mongo_replica_set_url, [saison_document(ENTERED_UNDER, "active")], body) == recorded
+        assert found == recorded

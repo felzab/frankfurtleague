@@ -14,6 +14,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import SYSTEM_AUTH
 from tests.database import a_clean_database, held_corpus, shared_client
 from tests.documents import kontaktperson_document, saison_team_document, school_year_saison_document
+from tests.handles import wired
 from tests.records import call_sign_in, record_collections
 from tests.subject_corpus import (
     ADMIN_STORED,
@@ -77,7 +78,7 @@ async def call_subject(database: AsyncDatabase, email: str) -> FLSubjectResponse
     return await get_subject(
         subject_data=FLEmailPayload(email=email),
         records=record_collections(database),
-        grants_collection=database[Collection.GRANTS],
+        **wired(get_subject, database),
         germany_now=NOW,
     )
 
