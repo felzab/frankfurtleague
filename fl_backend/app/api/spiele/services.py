@@ -79,9 +79,6 @@ def _joined_side(side: FLSpielSide) -> Mapping[str, Any]:
                 "name": "$$row.name",
                 "shorthand": "$$row.shorthand",
                 "austritt": {"$ifNull": ["$$row.austritt", None]},
-                # A field path on a null or absent record resolves to missing, which `$ifNull` reads
-                # as "no way out recorded" -- the same answer the null record itself gives.
-                "austritt_type": {"$ifNull": ["$$row.austritt.type", None]},
             },
         }
     }

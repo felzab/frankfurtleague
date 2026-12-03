@@ -236,7 +236,7 @@ class TestTheDrain:
         assert (inside.mails, first.attempt, second.attempt) == ([], 1, 2)
         assert first.token is not None and second.token is not None
         assert record is not None and set(record["confirmation"]["token_hashes"]) == {hash_token(first.token), hash_token(second.token)}
-        assert ((late.sent, late.ignored), (settled.sent, settled.ignored)) == ((0, 1), (1, 0))
+        assert (late.outcome, settled.outcome) == ("ignored", "sent")
         assert row["state"] == "sent"
         assert logged == 0
 
@@ -388,11 +388,11 @@ class TestTheDrain:
             again = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER)
             await reported(database, again.lease, row_id, "sent", now=MAIL_NOW + REPETITION_AFTER)
 
-            return failed.repeated, waiting.mails, [mail.id for mail in again.mails], row_id, refused, await stored(database, row_id)
+            return failed.outcome, waiting.mails, [mail.id for mail in again.mails], row_id, refused, await stored(database, row_id)
 
-        repeated, waiting, again, row_id, refused, row = await on_a_database(mongo_replica_set_url, body)
+        outcome, waiting, again, row_id, refused, row = await on_a_database(mongo_replica_set_url, body)
 
-        assert (repeated, waiting, again) == (1, [], [row_id])
+        assert (outcome, waiting, again) == ("repeated", [], [row_id])
         assert (refused, row["state"], row["delivery_reason"]) == ("rate_limit_exceeded", "sent", None)
 
     async def test_a_mail_whose_link_supersedes_drops_the_older_one_still_waiting_to_go_again(self, mongo_replica_set_url: str):
@@ -458,7 +458,7 @@ class TestTheSignInCode:
         first, failed, row = await on_a_database(mongo_replica_set_url, body)
 
         assert [mail.secret for mail in first.mails] == ["chiffrat"]
-        assert (failed.repeated, failed.abandoned) == (0, 1)
+        assert failed.outcome == "abandoned"
         assert (row["state"], "secret" in row, "data" in row, row["erase_at"]) == ("abandoned", False, False, valid_until)
 
 
@@ -481,7 +481,7 @@ class TestThePasskeyNotice:
 
         failed, state = await on_a_database(mongo_replica_set_url, body)
 
-        assert (failed.repeated, failed.abandoned, state) == (1, 0, "open")
+        assert (failed.outcome, state) == ("repeated", "open")
 
 
 class TestTheExpiry:

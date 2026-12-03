@@ -25,7 +25,6 @@ MONEY_KEYS = frozenset({MIETPREIS_KEY, PAYMENT_KEY})
 # What the backend keeps off a served fixture side: the free text naming a school and the day it took
 # effect. Spelled as a DOCUMENT spells them, for `MONEY_KEYS`' reason.
 AUSTRITT_DETAIL_KEYS = frozenset({"reason", "date"})
-AUSTRITT_TYPE_KEY = "austritt_type"
 
 # Searched per SIDE rather than over the whole body: a fixture's own `date` shares its name with a
 # withdrawal's, so a body-wide search for that key could never fail.
@@ -72,7 +71,7 @@ def stored_document() -> dict[str, Any]:
 
 
 def joined_document() -> dict[str, Any]:
-    """The same fixture as `build_spiele_pipeline` hands it to a read model: each side merged with BOTH spellings of its withdrawal.
+    """The same fixture as `build_spiele_pipeline` hands it to a read model: each side merged with its club's withdrawal record.
 
     Derived from `stored_document` rather than spelled a second time, so the money on this raw dict
     is the money a write stored.
@@ -82,8 +81,8 @@ def joined_document() -> dict[str, Any]:
 
     return {
         **document,
-        "team1": {**document["team1"], "name": "Alpha", "shorthand": "ALX", "austritt": None, AUSTRITT_TYPE_KEY: None},
-        "team2": {**document["team2"], "name": "Beta", "shorthand": "BEX", "austritt": dict(AUSTRITT), AUSTRITT_TYPE_KEY: AUSTRITT["type"]},
+        "team1": {**document["team1"], "name": "Alpha", "shorthand": "ALX", "austritt": None},
+        "team2": {**document["team2"], "name": "Beta", "shorthand": "BEX", "austritt": dict(AUSTRITT)},
         "spielort": {**document["spielort"], "name": SPIELORT_NAME, "maps_query": "Sportplatz Ost, Frankfurt"},
         "ansetzung_confirmed": None,
         "for_third_place": False,
@@ -179,7 +178,7 @@ class TestTheEmbeddedShapes:
 
 
 class TestTheJoinedSideShapes:
-    """Which spelling of a withdrawal the served side declares, read off `model_fields` rather than off an instance."""
+    """What the served side declares, read off `model_fields` rather than off an instance."""
 
     def test_the_served_side_declares_exactly_these_fields(self):
         """The served side's whole membership, since the internal shape inherits it.
@@ -188,7 +187,7 @@ class TestTheJoinedSideShapes:
         it is being compared against.
         """
 
-        assert set(FLSpielTeamFieldJoined.model_fields) == {"team_id", "name", "shorthand", "tore", "austritt_type"}
+        assert set(FLSpielTeamFieldJoined.model_fields) == {"team_id", "name", "shorthand", "tore"}
 
 
 # The block a published and a withheld referee name are served as. A withheld name reads `name` null, which the

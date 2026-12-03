@@ -2358,10 +2358,9 @@ export interface FLSpielortFieldPublic {
 }
 
 /**
- * One side as a read serves it: its club's name and shorthand in the season, and the way it left, null while it has not.
+ * One side as a read serves it: its club's name and shorthand in the season.
  */
 export interface FLSpielTeamFieldJoined {
-  austritt_type: FLAustrittType | null;
   /** @minLength 1 */
   name: string;
   /** @pattern ^[A-Z]{3}$ */
@@ -2924,6 +2923,16 @@ export const FLOutboxResultKind = {
   held: "held",
 } as const;
 
+export type FLOutboxResultOutcome = (typeof FLOutboxResultOutcome)[keyof typeof FLOutboxResultOutcome];
+
+export const FLOutboxResultOutcome = {
+  sent: "sent",
+  held: "held",
+  abandoned: "abandoned",
+  repeated: "repeated",
+  ignored: "ignored",
+} as const;
+
 /**
  * The outcome of one handed-out mail's send, reported as the send returns.
  */
@@ -2936,17 +2945,11 @@ export interface FLOutboxResultPayload {
   result: FLOutboxResultKind;
 }
 
+/**
+ * What one report settled.
+ */
 export interface FLOutboxResultResponse {
-  /** @minimum 0 */
-  abandoned: number;
-  /** @minimum 0 */
-  held: number;
-  /** @minimum 0 */
-  ignored: number;
-  /** @minimum 0 */
-  repeated: number;
-  /** @minimum 0 */
-  sent: number;
+  outcome: FLOutboxResultOutcome;
 }
 
 export type FLOutboxRetentionDays = 30;
@@ -3651,7 +3654,7 @@ export interface FLPostBewerbungPayload {
   stufengroesse: number;
   team_id: string | null;
   trikot: FLBewerbungTrikotPayload;
-  wunschgegner?: string | null;
+  wunschgegner: string | null;
 }
 
 /**
@@ -5238,6 +5241,15 @@ export interface FLTeamSeat {
   seats: FLKontaktSeat[];
 }
 
+export type FLTeamPanelSpielbestaetigungState = (typeof FLTeamPanelSpielbestaetigungState)[keyof typeof FLTeamPanelSpielbestaetigungState];
+
+export const FLTeamPanelSpielbestaetigungState = {
+  valid: "valid",
+  vorschlag: "vorschlag",
+  expired: "expired",
+  declined: "declined",
+} as const;
+
 /**
  * One date the league asked the team to confirm, while it still holds work for the team or waits on the league.
  *
@@ -5254,7 +5266,7 @@ export interface FLTeamPanelSpielbestaetigung {
   spiel_id: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spielbestaetigung_id: string;
-  state: FLSpielbestaetigungTeamState;
+  state: FLTeamPanelSpielbestaetigungState;
   vorschlag: FLSpielbestaetigungAppointment | null;
 }
 

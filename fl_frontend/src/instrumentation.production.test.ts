@@ -5,7 +5,7 @@ import { memoryAdapterDouble, memoryStore, overriding, registerAuthDoubles } fro
 import { networkFailure, refusal, serveBackend, serveHost } from "@/test-support/backend";
 import { captureLog } from "@/test-support/stdoutCapture";
 
-import type { FLOutboxHandout } from "@/core/generated/client/types";
+import type { FLOutboxHandout, FLOutboxResultResponse } from "@/core/generated/client/types";
 
 /* Every pass here runs the seven real jobs and the real drain, the backend and the hosts they reach answered on the
    network: what a job did is what the backend saw it ask. */
@@ -57,7 +57,7 @@ const IDLE: Readonly<Record<Call, Answer>> = {
   "POST /identity/erasure/sweep": () => erasure(0),
   "POST /grants/handover": () => ({ handed_over: 0 }),
   "POST /outbox/handout": () => handouts.shift() ?? NOTHING_HANDED_OUT,
-  "POST /outbox/result": () => ({ sent: 1, repeated: 0, abandoned: 0, held: 0, ignored: 0 }),
+  "POST /outbox/result": () => ({ outcome: "sent" }) satisfies FLOutboxResultResponse,
 };
 
 /** Each request's answer, by its method and path; a case replaces the ones it means, and a request none names fails it. */

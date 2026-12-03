@@ -73,6 +73,7 @@ def submission(**overrides: Any) -> dict[str, Any]:
         "trikot": {"existing_set": "12 rote Trikots", "wunschfarbe": "blau"},
         "kader": {"expected_size": 14, "good_spieler": 4},
         "stufengroesse": 90,
+        "wunschgegner": None,
         **overrides,
     }
 

@@ -124,14 +124,10 @@ describe("a date's answer", () => {
 
 // The backend refuses every answer to these, so a button on them would end on a refusal the person cannot repair.
 describe("a date the team cannot answer", () => {
-  it("carries no act past its deadline, declined or agreed", async () => {
-    const rows = await spielbestaetigungen(
-      spielbestaetigung({ state: "expired" }),
-      spielbestaetigung({ state: "declined" }),
-      spielbestaetigung({ state: "agreed" }),
-    );
+  it("carries no act past its deadline or once declined", async () => {
+    const rows = await spielbestaetigungen(spielbestaetigung({ state: "expired" }), spielbestaetigung({ state: "declined" }));
 
-    expect(rows.map(({ acts }) => acts)).toStrictEqual([undefined, undefined, undefined]);
+    expect(rows.map(({ acts }) => acts)).toStrictEqual([undefined, undefined]);
   });
 });
 

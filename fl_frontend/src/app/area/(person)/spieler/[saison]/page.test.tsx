@@ -46,9 +46,9 @@ const SPIEL: FLSpielerSaisonSelfSpiel = {
   spieltag_id: "64b000000000000000000002",
   spieltag_position: 1,
   starts: true,
-  team1: { team_id: "64b000000000000000000003", name: "Ahorn", shorthand: "AHO", tore: null, austritt_type: null },
+  team1: { team_id: "64b000000000000000000003", name: "Ahorn", shorthand: "AHO", tore: null },
   team1_quelle: null,
-  team2: { team_id: "64b000000000000000000004", name: "Kastanie", shorthand: "KAS", tore: null, austritt_type: null },
+  team2: { team_id: "64b000000000000000000004", name: "Kastanie", shorthand: "KAS", tore: null },
   team2_quelle: null,
   time: "18:00",
 };

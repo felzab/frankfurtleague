@@ -25,8 +25,8 @@ import type {
   FLMailTimeoutMs,
   FLOutboxHandout,
   FLOutboxResultKind,
+  FLOutboxResultOutcome,
   FLOutboxResultPayload,
-  FLOutboxResultResponse,
 } from "./generated/client/types";
 
 const MAIL_ENDPOINT = "https://api.resend.com/emails";
@@ -139,8 +139,8 @@ async function writeToSink(message: OutboundMail, traceId: string): Promise<void
   }
 }
 
-/** What drains settled: the backend's counts, summed over every report they made. */
-type DrainCount = Record<keyof FLOutboxResultResponse, number>;
+/** What drains settled: how many of their reports the backend answered with each outcome. */
+type DrainCount = Record<FLOutboxResultOutcome, number>;
 
 const no = (): DrainCount => ({ sent: 0, repeated: 0, abandoned: 0, held: 0, ignored: 0 });
 
@@ -201,8 +201,8 @@ async function drain(): Promise<void> {
       const report = { lease, ...(await sendHandedOut(mail)) };
       // The provider's name for a refusal is its own token, kept only where the endpoint takes it: the outcome stands
       // without one.
-      const response = await outboxPostResult(OutboxPostResultBody.safeParse(report).data ?? { ...report, delivery_reason: null });
-      for (const field of Object.keys(response) as (keyof DrainCount)[]) sinceLastPass[field] += response[field];
+      const { outcome } = await outboxPostResult(OutboxPostResultBody.safeParse(report).data ?? { ...report, delivery_reason: null });
+      sinceLastPass[outcome] += 1;
     }
   }
 }

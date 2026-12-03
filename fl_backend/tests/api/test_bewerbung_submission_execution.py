@@ -95,6 +95,7 @@ def payload(**overrides: Any) -> dict[str, Any]:
         "trikot": {"existing_set": "16 rote Trikots, Größe M", "wunschfarbe": "rot"},
         "kader": {"expected_size": 14, "good_spieler": 3},
         "stufengroesse": 90,
+        "wunschgegner": None,
         **overrides,
     }
 

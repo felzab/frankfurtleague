@@ -21,7 +21,6 @@ const team = (id: string, name: string) => ({
   name,
   shorthand: name.slice(0, 3).toUpperCase(),
   tore: null,
-  austritt_type: null,
 });
 
 const idOf = (nr: number) => String(nr).repeat(24);

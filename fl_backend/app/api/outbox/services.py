@@ -22,6 +22,7 @@ from app.api.outbox.schemas import (
     FLOutboxReference,
     FLOutboxResultKind,
     FLOutboxRowState,
+    FLOutboxSettledState,
     FLOutboxTeam,
 )
 from app.core.collections import Collection
@@ -72,7 +73,7 @@ SHORT_LIVED_KINDS: Final[frozenset[FLOutboxKind]] = frozenset({"deletion_notice"
 UNBARRED: Final[frozenset[FLOutboxKind]] = frozenset({"ban"})
 
 # The final state each reported outcome settles a row in; a send to be tried again ends there only where it may not be.
-FINAL_STATE: Final[Mapping[FLOutboxResultKind, FLOutboxRowState]] = {
+FINAL_STATE: Final[Mapping[FLOutboxResultKind, FLOutboxSettledState]] = {
     "sent": "sent",
     "held": "held",
     "abandon": "abandoned",

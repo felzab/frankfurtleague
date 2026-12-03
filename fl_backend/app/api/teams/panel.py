@@ -4,6 +4,8 @@ Apart from `schemas.py`, which the fixture's models import: these read models ar
 confirmation's, so they stand above both.
 """
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.api.aufstellungen.schemas import FLAufstellungMarks
@@ -15,6 +17,8 @@ from app.api.teams.schemas import FLTeamGruppeOffer, FLTeamMembership, FLTeamRec
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
 from app.shared.schemas.literals import FLSpielerPosition, FLSpielerStufe, FLSpielSide, FLTrikotFarbe
 from app.shared.schemas.responses import BaseReadModel
+
+type FLTeamPanelSpielbestaetigungState = Literal["valid", "vorschlag", "expired", "declined"]
 
 
 class FLTeamPanelSpielbestaetigung(BaseModel):
@@ -30,7 +34,7 @@ class FLTeamPanelSpielbestaetigung(BaseModel):
     ansetzung: FLSpielbestaetigungViewAnsetzung
     # Which side of the fixture the team plays.
     side: FLSpielSide
-    state: FLSpielbestaetigungTeamState
+    state: FLTeamPanelSpielbestaetigungState
     deadline: CustomDateString
     # The day the team's answer lapsed, its `deadline`; null on any other row, a row an exit ended before its deadline
     # included, which never lapsed.

@@ -17,7 +17,6 @@ const team = (id: string, name: string) => ({
   name,
   shorthand: name.slice(0, 3).toUpperCase(),
   tore: null,
-  austritt_type: null,
 });
 const GOETHE = team("a", "Goethe");
 const HELMHOLTZ = team("b", "Helmholtz");
