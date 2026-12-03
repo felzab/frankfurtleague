@@ -12606,7 +12606,7 @@
         "type": "object"
       },
       "FLSpielbestaetigungEditorRow": {
-        "description": "A confirmation row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.\n\nNever `vorschlag`: an open row reads `valid` while its party may still answer.",
+        "description": "A Spielbestätigung row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.\n\nNever `vorschlag`: an open row reads `valid` while its party may still answer.",
         "properties": {
           "ansetzung": {
             "$ref": "#/components/schemas/FLSpielbestaetigungAppointment"
@@ -12707,7 +12707,7 @@
         "type": "object"
       },
       "FLSpielbestaetigungEditorVorschlag": {
-        "description": "A club's decline proposing another date and hour, neither adopted nor discarded, and whom each act on it mails.\n\n`adoption_recipients` are those the confirmation pass tells of the move and `discard_recipients` the club the discard\ntells the date stands, each by the name its own record holds.",
+        "description": "A club's decline proposing another date and hour, neither adopted nor discarded, and whom each act on it mails.\n\n`adoption_recipients` are those the Spielbestätigung pass tells of the move and `discard_recipients` the club the discard\ntells the date stands, each by the name its own record holds.",
         "properties": {
           "adoption_recipients": {
             "items": {

@@ -4637,7 +4637,7 @@ export const FLSpielbestaetigungState = {
 /**
  * A club's decline proposing another date and hour, neither adopted nor discarded, and whom each act on it mails.
  *
- * `adoption_recipients` are those the confirmation pass tells of the move and `discard_recipients` the club the discard
+ * `adoption_recipients` are those the Spielbestätigung pass tells of the move and `discard_recipients` the club the discard
  * tells the date stands, each by the name its own record holds.
  */
 export interface FLSpielbestaetigungEditorVorschlag {
@@ -4647,7 +4647,7 @@ export interface FLSpielbestaetigungEditorVorschlag {
 }
 
 /**
- * A confirmation row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.
+ * A Spielbestätigung row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.
  *
  * Never `vorschlag`: an open row reads `valid` while its party may still answer.
  */
