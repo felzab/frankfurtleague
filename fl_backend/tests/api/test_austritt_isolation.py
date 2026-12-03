@@ -24,6 +24,7 @@ from tests import documents
 from tests.database import a_clean_database
 from tests.isolation import InterleavedCollection, outcome_of
 from tests.payloads import spiel_patch_body
+from tests.spiel_saves import save_collections
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -129,15 +130,7 @@ class TestAnExitLandingMidSaveIsJudgedAgain:
                         spiel_data=FLPatchSpielDataPayload.model_validate(spiel_patch_body(stored, **overrides)),
                         db=client,
                         # The stand-in delegates every call, which the endpoint's collection type cannot say.
-                        spiele_collection=cast(Any, spiele),
-                        teams_collection=database[Collection.TEAMS],
-                        saisons_collection=database[Collection.SAISONS],
-                        saison_teams_collection=database[Collection.SAISON_TEAMS],
-                        spieltage_collection=database[Collection.SPIELTAGE],
-                        spielorte_collection=database[Collection.SPIELORTE],
-                        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                        spielberichte_collection=database[Collection.SPIELBERICHTE],
-                        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
+                        collections=save_collections(database, spiele_collection=cast(Any, spiele)),
                         spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
                         germany_now=NOW,
                         session=session,

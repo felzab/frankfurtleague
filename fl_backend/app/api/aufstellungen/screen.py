@@ -7,9 +7,10 @@ administrator is asked neither.
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
 from bson import ObjectId
+from fastapi import Depends
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
@@ -48,6 +49,16 @@ from app.core.crud import (
     pull_whole_from_db,
     refuse,
 )
+from app.core.dependencies import (
+    AufstellungenCollection,
+    AufstellungenReadCollection,
+    SaisonsCollection,
+    SaisonSpielerReadCollection,
+    SpieleCollection,
+    SpielerCollection,
+    SpieleReadCollection,
+    SpielerReadCollection,
+)
 from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_KONTAKT
@@ -75,10 +86,28 @@ class SeatSaver(SeatHolder):
 class AufstellungReads:
     """Every collection the screen reads, handed on whole so no caller can omit one."""
 
-    spiele: ReadCollection
-    saison_spieler: ReadCollection
-    spieler: ReadCollection
-    aufstellungen: ReadCollection
+    spiele_collection: SpieleReadCollection
+    saison_spieler_collection: SaisonSpielerReadCollection
+    spieler_collection: SpielerReadCollection
+    aufstellungen_collection: AufstellungenReadCollection
+
+
+AufstellungReadHandles = Annotated[AufstellungReads, Depends()]
+
+
+@dataclass(frozen=True, kw_only=True)
+class AufstellungSaveCollections:
+    """Every collection a line-up's save reads or writes, handed on whole so no caller can omit one."""
+
+    # The fixture the save judges, which it anchors.
+    spiele_collection: SpieleCollection
+    saison_spieler_collection: SaisonSpielerReadCollection
+    spieler_collection: SpielerCollection
+    aufstellungen_collection: AufstellungenCollection
+    saisons_collection: SaisonsCollection
+
+
+AufstellungSaveHandles = Annotated[AufstellungSaveCollections, Depends()]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -109,7 +138,13 @@ async def _pull_spiel(*, spiele_collection: ReadCollection, spiel_id: ObjectId, 
 
 
 async def _read_state(
-    *, seat: SeatHolder | None, spiel_id: ObjectId, team_id: ObjectId, reads: AufstellungReads, session: AsyncClientSession
+    *,
+    seat: SeatHolder | None,
+    spiel_id: ObjectId,
+    team_id: ObjectId,
+    spiele_collection: ReadCollection,
+    saison_spieler_collection: ReadCollection,
+    session: AsyncClientSession,
 ) -> _State:
     """The fixture, the seat and the squad, judged in the order the screen's refusals take.
 
@@ -117,7 +152,7 @@ async def _read_state(
     club in the fixture's season, then `document_not_found` for a fixture fielding this club on neither side.
     """
 
-    spiel = await _pull_spiel(spiele_collection=reads.spiele, spiel_id=spiel_id, session=session)
+    spiel = await _pull_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session)
     if spiel is None:
         raise DocumentNotFoundError()
 
@@ -130,7 +165,7 @@ async def _read_state(
         raise DocumentNotFoundError()
 
     kader = await aggregate_many_from_db(
-        collection=reads.saison_spieler,
+        collection=saison_spieler_collection,
         pipeline=build_aufstellung_kader_pipeline(saison_id=spiel["saison_id"], team_id=team_id),
         collation=GERMAN_COLLATION,
         session=session,
@@ -224,9 +259,16 @@ async def read_aufstellung_screen(
 ) -> FLAufstellungResponse:
     """One club's line-up screen for one fixture, as a seat of the club reads it, or an administrator where `seat` is None."""
 
-    state = await _read_state(seat=seat, spiel_id=spiel_id, team_id=team_id, reads=reads, session=session)
-    saved = await reads.aufstellungen.find_one({"spiel_id": spiel_id, "team_id": team_id}, session=session)
-    people = await _pull_people(spieler_collection=reads.spieler, state=state, saved=saved, session=session)
+    state = await _read_state(
+        seat=seat,
+        spiel_id=spiel_id,
+        team_id=team_id,
+        spiele_collection=reads.spiele_collection,
+        saison_spieler_collection=reads.saison_spieler_collection,
+        session=session,
+    )
+    saved = await reads.aufstellungen_collection.find_one({"spiel_id": spiel_id, "team_id": team_id}, session=session)
+    people = await _pull_people(spieler_collection=reads.spieler_collection, state=state, saved=saved, session=session)
 
     return _compose(state=state, team_id=team_id, saved=saved, people=people, now=now)
 
@@ -237,12 +279,7 @@ async def save_aufstellung_screen(
     spiel_id: ObjectId,
     team_id: ObjectId,
     payload: FLAufstellungPayload,
-    reads: AufstellungReads,
-    aufstellungen_collection: AsyncCollection,
-    saisons_collection: AsyncCollection,
-    spieler_collection: AsyncCollection,
-    # The fixture the save judges, which it anchors.
-    spiele_collection: AsyncCollection,
+    collections: AufstellungSaveCollections,
     db: AsyncMongoClient,
     now: datetime,
 ) -> FLVersionResponse:
@@ -254,20 +291,27 @@ async def save_aufstellung_screen(
     entries = payload.spieler
 
     async def write(session: AsyncClientSession) -> FLVersionResponse:
-        state = await _read_state(seat=seat, spiel_id=spiel_id, team_id=team_id, reads=reads, session=session)
+        state = await _read_state(
+            seat=seat,
+            spiel_id=spiel_id,
+            team_id=team_id,
+            spiele_collection=collections.spiele_collection,
+            saison_spieler_collection=collections.saison_spieler_collection,
+            session=session,
+        )
         spiel = state.spiel
         _judge_the_fixture(state, locks=seat is not None, now=now)
-        saved = await aufstellungen_collection.find_one({"spiel_id": spiel_id, "team_id": team_id}, session=session)
+        saved = await collections.aufstellungen_collection.find_one({"spiel_id": spiel_id, "team_id": team_id}, session=session)
         refuse(find_stale_first_save_refusal(saved, version=payload.version))
         new = newly_named(entries, saved)
         nameless = count_nameless(saved)
         judge_the_names(entries=entries, new=new, nameless=nameless, kader=state.kader)
 
         # So an erasure of a pupil this save names conflicts with it rather than leaving the line-up naming a pupil no record holds.
-        await anchor_the_pupils_named(spieler_collection=spieler_collection, spieler_ids=new, session=session)
+        await anchor_the_pupils_named(spieler_collection=collections.spieler_collection, spieler_ids=new, session=session)
         written = await write_aufstellung(
-            aufstellungen_collection=aufstellungen_collection,
-            saisons_collection=saisons_collection,
+            aufstellungen_collection=collections.aufstellungen_collection,
+            saisons_collection=collections.saisons_collection,
             saison_id=spiel["saison_id"],
             spiel_id=spiel_id,
             team_id=team_id,
@@ -282,7 +326,7 @@ async def save_aufstellung_screen(
         # What else the save judged, after the line-up's own write, as the season's anchor is: a fixture re-dated or
         # re-fielded under this save then conflicts with it, and the retry judges what that write left. The other club's
         # save and the fixture's save anchor or write the fixture too, so they retry one another.
-        await anchor_in_db(collection=spiele_collection, db_filter={"_id": spiel_id}, session=session)
+        await anchor_in_db(collection=collections.spiele_collection, db_filter={"_id": spiel_id}, session=session)
         if seat is not None:
             # The season row the seat was judged off: a seat ended under this save then conflicts with it, as the
             # team's answer to a fixture does, so no line-up is saved from a seat its holder has left.

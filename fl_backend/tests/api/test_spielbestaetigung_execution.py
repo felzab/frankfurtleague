@@ -47,6 +47,7 @@ from tests.isolation import InterleavedCollection, outcome_of
 from tests.outbox import MAIL_NOW
 from tests.payloads import spiel_patch_body
 from tests.records import record_collections
+from tests.spiel_saves import save_collections
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -489,15 +490,7 @@ async def adopt(database: AsyncDatabase, client: AsyncMongoClient, row_id: Objec
     return await adopt_spielbestaetigung(
         spielbestaetigung_id=row_id,
         spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        spiele_collection=either(database, Collection.SPIELE, spiele),
-        teams_collection=database[Collection.TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        spielorte_collection=database[Collection.SPIELORTE],
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
+        collections=save_collections(database, spiele_collection=either(database, Collection.SPIELE, spiele)),
         db=client,
         today=today,
         germany_now=MAIL_NOW,
@@ -904,15 +897,7 @@ async def save(
             spiel_id=SPIEL,
             spiel_data=FLPatchSpielDataPayload.model_validate(spiel_patch_body(loaded, **overrides)),
             db=client,
-            spiele_collection=either(database, Collection.SPIELE, spiele),
-            teams_collection=database[Collection.TEAMS],
-            saisons_collection=database[Collection.SAISONS],
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            spieltage_collection=database[Collection.SPIELTAGE],
-            spielorte_collection=database[Collection.SPIELORTE],
-            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-            spielberichte_collection=database[Collection.SPIELBERICHTE],
-            aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
+            collections=save_collections(database, spiele_collection=either(database, Collection.SPIELE, spiele)),
             spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
             germany_now=NOW,
             dry_run=dry_run,

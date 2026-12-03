@@ -1,21 +1,9 @@
 from fastapi import APIRouter
 
 from app.api.aufstellungen.schemas import FLAufstellungPayload, FLAufstellungResponse
-from app.api.aufstellungen.screen import AufstellungReads, read_aufstellung_screen, save_aufstellung_screen
+from app.api.aufstellungen.screen import AufstellungReadHandles, AufstellungSaveHandles, read_aufstellung_screen, save_aufstellung_screen
 from app.api.grants.guard import ADMIN_TIER
-from app.core.dependencies import (
-    AufstellungenCollection,
-    AufstellungenReadCollection,
-    DBClient,
-    GermanyNow,
-    SaisonsCollection,
-    SaisonSpielerReadCollection,
-    SnapshotSession,
-    SpieleCollection,
-    SpielerCollection,
-    SpieleReadCollection,
-    SpielerReadCollection,
-)
+from app.core.dependencies import DBClient, GermanyNow, SnapshotSession
 from app.core.routing import by_id
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.responses import FLVersionResponse
@@ -34,28 +22,13 @@ AUFSTELLUNG_PATH = f"/spiele{by_id('spiel_id')}/teams{by_id('team_id')}/admin"
 async def get_aufstellung(
     spiel_id: CustomObjectId,
     team_id: CustomObjectId,
-    spiele_collection: SpieleReadCollection,
-    saison_spieler_collection: SaisonSpielerReadCollection,
-    spieler_collection: SpielerReadCollection,
-    aufstellungen_collection: AufstellungenReadCollection,
+    reads: AufstellungReadHandles,
     session: SnapshotSession,
     germany_now: GermanyNow,
 ) -> FLAufstellungResponse:
     """The line-up screen of one club for one fixture, as the club's own seat holders read it."""
 
-    return await read_aufstellung_screen(
-        seat=None,
-        spiel_id=spiel_id,
-        team_id=team_id,
-        reads=AufstellungReads(
-            spiele=spiele_collection,
-            saison_spieler=saison_spieler_collection,
-            spieler=spieler_collection,
-            aufstellungen=aufstellungen_collection,
-        ),
-        now=germany_now,
-        session=session,
-    )
+    return await read_aufstellung_screen(seat=None, spiel_id=spiel_id, team_id=team_id, reads=reads, now=germany_now, session=session)
 
 
 @router.put(
@@ -66,11 +39,7 @@ async def put_aufstellung(
     spiel_id: CustomObjectId,
     team_id: CustomObjectId,
     aufstellung_data: FLAufstellungPayload,
-    spiele_collection: SpieleCollection,
-    saisons_collection: SaisonsCollection,
-    saison_spieler_collection: SaisonSpielerReadCollection,
-    spieler_collection: SpielerCollection,
-    aufstellungen_collection: AufstellungenCollection,
+    collections: AufstellungSaveHandles,
     db: DBClient,
     germany_now: GermanyNow,
 ) -> FLVersionResponse:
@@ -84,16 +53,7 @@ async def put_aufstellung(
         spiel_id=spiel_id,
         team_id=team_id,
         payload=aufstellung_data,
-        reads=AufstellungReads(
-            spiele=spiele_collection,
-            saison_spieler=saison_spieler_collection,
-            spieler=spieler_collection,
-            aufstellungen=aufstellungen_collection,
-        ),
-        aufstellungen_collection=aufstellungen_collection,
-        saisons_collection=saisons_collection,
-        spieler_collection=spieler_collection,
-        spiele_collection=spiele_collection,
+        collections=collections,
         db=db,
         now=germany_now,
     )

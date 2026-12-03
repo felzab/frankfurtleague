@@ -2,8 +2,9 @@ from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import datetime
 from http import HTTPStatus
-from typing import Any, Final, NamedTuple
+from typing import Annotated, Any, Final, NamedTuple
 
+from fastapi import Depends
 from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
@@ -85,6 +86,17 @@ from app.core.crud import (
     pull_whole_from_db,
     refuse,
     refuse_faults,
+)
+from app.core.dependencies import (
+    AufstellungenCollection,
+    SaisonsCollection,
+    SaisonTeamsCollection,
+    SchiedsrichterCollection,
+    SpielberichteCollection,
+    SpieleCollection,
+    SpielorteCollection,
+    SpieltageCollection,
+    TeamsCollection,
 )
 from app.core.exceptions import APIError
 from app.core.readonly import ReadCollection
@@ -597,19 +609,22 @@ async def release_spieltag_sides(
     return [report_rewrite(release) for release in releases], booked_again
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class SpielSaveCollections:
     """Every collection a fixture's save reads or writes, handed on whole so no caller can omit one."""
 
-    spiele: AsyncCollection
-    teams: AsyncCollection
-    saisons: AsyncCollection
-    saison_teams: AsyncCollection
-    spieltage: AsyncCollection
-    spielorte: AsyncCollection
-    schiedsrichter: AsyncCollection
-    spielberichte: AsyncCollection
-    aufstellungen: AsyncCollection
+    spiele_collection: SpieleCollection
+    teams_collection: TeamsCollection
+    saisons_collection: SaisonsCollection
+    saison_teams_collection: SaisonTeamsCollection
+    spieltage_collection: SpieltageCollection
+    spielorte_collection: SpielorteCollection
+    schiedsrichter_collection: SchiedsrichterCollection
+    spielberichte_collection: SpielberichteCollection
+    aufstellungen_collection: AufstellungenCollection
+
+
+SpielSaveHandles = Annotated[SpielSaveCollections, Depends()]
 
 
 @dataclass(frozen=True)
@@ -640,7 +655,7 @@ async def _judge_spiel_save(
 
     # `saison_id` alone: everything the judgement and the normalisation read comes from the season slice below.
     stored_raw = await pull_one_from_db(
-        collection=collections.spiele, db_filter={"_id": spiel_id}, projection={"saison_id": 1}, session=session
+        collection=collections.spiele_collection, db_filter={"_id": spiel_id}, projection={"saison_id": 1}, session=session
     )
     saison_id = str(stored_raw["saison_id"])
 
@@ -648,13 +663,13 @@ async def _judge_spiel_save(
     # it closes, so a rollover landing under this save conflicts with its write and the retry reads `past`. Ahead of
     # the normalisation because a forfeit is awarded from the rules rather than typed.
     saison_raw = await pull_one_from_db(
-        collection=collections.saisons, db_filter={"_id": saison_id}, projection=["rules", "status", "start_date"], session=session
+        collection=collections.saisons_collection, db_filter={"_id": saison_id}, projection=["rules", "status", "start_date"], session=session
     )
     rules = FLSaisonRules.model_validate(saison_raw["rules"])
 
     # Whole: a dropped fixture leaves `find_wiring_refusal` reporting a live `spiel_nr` as no such match, and
     # `judge_spieltag_occupancy` blind to a release it owes.
-    season_raw = await pull_whole_from_db(collection=collections.spiele, db_filter={"saison_id": saison_id}, session=session)
+    season_raw = await pull_whole_from_db(collection=collections.spiele_collection, db_filter={"saison_id": saison_id}, session=session)
 
     season = FLSpielListAdapter.validate_python(season_raw)
     stored = stored_in_slice(spiel_id, season)
@@ -676,7 +691,7 @@ async def _judge_spiel_save(
     # Through the session, as every read here is: a fixture's save and a proposal's adoption judge inside their own
     # transaction. Neither writes a club's season row, so a club's exit conflicts with them by anchoring the season's
     # fixtures, which this save writes; the dry run reads outside a transaction.
-    membership = await pull_saison_membership(saison_teams_collection=collections.saison_teams, saison_id=saison_id, session=session)
+    membership = await pull_saison_membership(saison_teams_collection=collections.saison_teams_collection, saison_id=saison_id, session=session)
     refuse(find_team_not_in_saison_refusal(spiel_id, payload, season, membership))
 
     # Before the occupancy judgement: a side that cannot be emptied is a fact about this fixture, where a clash is a
@@ -687,18 +702,18 @@ async def _judge_spiel_save(
     refuse(verdict.refusal)
 
     # The session is what makes a matchday widened by a concurrent write visible.
-    span = await pull_spieltag_span(spieltage_collection=collections.spieltage, spieltag_id=stored.spieltag_id, session=session)
+    span = await pull_spieltag_span(spieltage_collection=collections.spieltage_collection, spieltag_id=stored.spieltag_id, session=session)
 
     # Read whatever the payload names, unchanged reference included: the booking rule judges the row each reference
     # names, and judges the reference alone where it is new or reopened.
     resolved = ResolvedReferences(
         spielort=await pull_booked_venue(
-            spielorte_collection=collections.spielorte,
+            spielorte_collection=collections.spielorte_collection,
             spielort_id=payload.spielort.spielort_id if payload.spielort is not None else None,
             session=session,
         ),
         schiedsrichter=await pull_booked_referee(
-            schiedsrichter_collection=collections.schiedsrichter,
+            schiedsrichter_collection=collections.schiedsrichter_collection,
             schiedsrichter_id=payload.schiedsrichter.schiedsrichter_id if payload.schiedsrichter is not None else None,
             session=session,
         ),
@@ -707,7 +722,7 @@ async def _judge_spiel_save(
 
     # Read last, before the one rule it feeds: it spans every season's fixtures.
     booked = await pull_booked_slots(
-        spiele_collection=collections.spiele, spiel_id=spiel_id, claims=find_claims_made(stored, payload), session=session
+        spiele_collection=collections.spiele_collection, spiel_id=spiel_id, claims=find_claims_made(stored, payload), session=session
     )
     refuse_faults(
         find_state_refusal(payload),
@@ -773,7 +788,7 @@ async def preview_spiel_save(
     told_teams = [party["team_id"] for party in told if party["kind"] == "team"]
     seats = (
         await pull_whole_from_db(
-            collection=collections.saison_teams,
+            collection=collections.saison_teams_collection,
             db_filter={"saison_id": judged.saison_id, "team_id": {"$in": told_teams}},
             projection=["team_id", "kontakte"],
             session=session,
@@ -785,11 +800,11 @@ async def preview_spiel_save(
     names = await pull_party_names(
         parties=told,
         team_names={team_id: member.name for team_id, member in judged.membership.items()},
-        schiedsrichter_collection=collections.schiedsrichter,
+        schiedsrichter_collection=collections.schiedsrichter_collection,
         session=session,
     )
     advanced_to, released_sides = await preview_bracket_after_patch(
-        teams_collection=collections.teams,
+        teams_collection=collections.teams_collection,
         saison_id=judged.saison_id,
         rules=judged.rules,
         season=judged.season,
@@ -820,7 +835,7 @@ async def _hold_the_read_version(
     the retry reads the version that save left.
     """
 
-    await anchor_in_db(collection=collections.spiele, db_filter={"_id": spiel_id}, session=session)
+    await anchor_in_db(collection=collections.spiele_collection, db_filter={"_id": spiel_id}, session=session)
     refuse(find_stale_save_refusal({VERSION_FIELD: stored.version}, version=payload.version))
 
 
@@ -847,7 +862,7 @@ async def _save_moving_nothing(
 
     if adopts_bericht is not None:
         stamped = await stamp_the_adoption(
-            spielberichte_collection=collections.spielberichte,
+            spielberichte_collection=collections.spielberichte_collection,
             spiel_id=spiel_id,
             version=adopts_bericht,
             sides=sides,
@@ -864,7 +879,7 @@ async def _bracket_moves(judged: _JudgedSave, *, collections: SpielSaveCollectio
     """Whether resolving the season's bracket as it stands would rewrite any fixture: the advancement's own resolution."""
 
     resolution = await _resolve_one_saison(
-        teams_collection=collections.teams, saison_id=judged.saison_id, rules=judged.rules, spiele=judged.season, session=session
+        teams_collection=collections.teams_collection, saison_id=judged.saison_id, rules=judged.rules, spiele=judged.season, session=session
     )
 
     return bool(resolution.advancements)
@@ -918,7 +933,7 @@ async def save_spiel_in_session(
         await _hold_the_read_version(spiel_id=spiel_id, stored=stored, payload=payload, collections=collections, session=session)
     else:
         await patch_one_in_db(
-            collection=collections.spiele,
+            collection=collections.spiele_collection,
             db_filter={"_id": spiel_id},
             update={"$set": document},
             expected_version=payload.version,
@@ -930,12 +945,12 @@ async def save_spiel_in_session(
         if is_played(date=stored.date, time=stored.time, now=now) and not is_played(
             date=judged.patched.date, time=judged.patched.time, now=now
         ):
-            await drop_nameless_entries(aufstellungen_collection=collections.aufstellungen, spiel_id=spiel_id, session=session)
+            await drop_nameless_entries(aufstellungen_collection=collections.aufstellungen_collection, spiel_id=spiel_id, session=session)
 
         # Split on the stored result, so the Protokoll tells a result from a re-dating without holding either value.
         ergebnis_moved = judged.patched.ergebnis != stored.ergebnis
         await record_act(
-            collection=collections.spiele,
+            collection=collections.spiele_collection,
             action=act or ("spiel.ergebnis_changed" if ergebnis_moved else "spiel.changed"),
             record_id=spiel_id,
             saison_id=judged.saison_id,
@@ -946,12 +961,12 @@ async def save_spiel_in_session(
     # Before the resolution: a slot this release opens can be refilled by that same resolution, and the reverse order
     # would leave the season one pass behind.
     released_sides, booked_again_by_the_release = await release_spieltag_sides(
-        spiele_collection=collections.spiele, season=judged.season, releases=judged.releases, session=session
+        spiele_collection=collections.spiele_collection, season=judged.season, releases=judged.releases, session=session
     )
 
     advanced_to, booked_again_by_the_resolution = await advance_bracket_winners(
-        spiele_collection=collections.spiele,
-        teams_collection=collections.teams,
+        spiele_collection=collections.spiele_collection,
+        teams_collection=collections.teams_collection,
         saison_id=judged.saison_id,
         rules=judged.rules,
         session=session,
@@ -968,12 +983,12 @@ async def save_spiel_in_session(
     for schiedsrichter_id in (judged.anchored_referee, *booked_again_by_the_release, *booked_again_by_the_resolution):
         if schiedsrichter_id is not None:
             await anchor_a_booked_referee(
-                schiedsrichter_collection=collections.schiedsrichter, schiedsrichter_id=schiedsrichter_id, session=session
+                schiedsrichter_collection=collections.schiedsrichter_collection, schiedsrichter_id=schiedsrichter_id, session=session
             )
 
     # After the resolution, which can re-field this fixture's sides and raise its version again.
     saved = await pull_one_from_db(
-        collection=collections.spiele,
+        collection=collections.spiele_collection,
         db_filter={"_id": spiel_id},
         projection={"team1.team_id": 1, "team2.team_id": 1, VERSION_FIELD: 1},
         session=session,
@@ -982,7 +997,7 @@ async def save_spiel_in_session(
     # Here and with the session, never after the commit or off it: a save refused or rolled back stamps nothing.
     if adopts_bericht is not None:
         await stamp_the_adoption(
-            spielberichte_collection=collections.spielberichte,
+            spielberichte_collection=collections.spielberichte_collection,
             spiel_id=spiel_id,
             version=adopts_bericht,
             sides=sides_of(saved),
