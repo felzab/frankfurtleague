@@ -210,6 +210,16 @@ class TestWhatASubmissionStores:
         stem = f"{Collection.BEWERBUNGEN}/{stored['_id']}"
         assert mails == [
             {
+                "key": f"{stem}/confirmation/ansprechperson",
+                "to": KONTAKTE["ansprechperson"]["email"],
+                "data": {
+                    "kind": "bewerbung_confirmation",
+                    "saison_id": SAISON_ID,
+                    "seats": ["ansprechperson"],
+                    "deadline": deadline,
+                },
+            },
+            {
                 "key": f"{stem}/confirmation/stellvertretung",
                 "to": KONTAKTE["stellvertretung"]["email"],
                 "data": {
@@ -226,17 +236,6 @@ class TestWhatASubmissionStores:
                     "kind": "bewerbung_confirmation",
                     "saison_id": SAISON_ID,
                     "seats": ["trainer"],
-                    "deadline": deadline,
-                },
-            },
-            {
-                "key": f"{stem}/received",
-                "to": KONTAKTE["ansprechperson"]["email"],
-                "data": {
-                    "kind": "bewerbung_received",
-                    "saison_id": SAISON_ID,
-                    "seats": ["ansprechperson"],
-                    "pending": ["trainer", "stellvertretung"],
                     "deadline": deadline,
                 },
             },

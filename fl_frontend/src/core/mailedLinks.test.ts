@@ -84,13 +84,6 @@ const FACTS: DataPerKind = {
   registrierung_confirmation: { kind: "registrierung_confirmation", saison_id: "2627", team: "Goethe-Gymnasium", deadline: "2026-10-17" },
   registrierung_absage: { kind: "registrierung_absage", saison_id: "2627", team: "Goethe-Gymnasium", reason: null },
   invitation: { kind: "invitation", saison_id: "2627", team: "Goethe-Gymnasium" },
-  bewerbung_received: {
-    kind: "bewerbung_received",
-    deadline: "2026-10-17",
-    pending: ["stellvertretung"],
-    seats: ["trainer"],
-    saison_id: "2627",
-  },
   bewerbung_confirmation: {
     kind: "bewerbung_confirmation",
     deadline: "2026-10-17",

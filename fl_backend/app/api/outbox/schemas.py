@@ -283,17 +283,6 @@ class FLBewerbungLinkData(BaseReadModel):
     deadline: CustomDateString
 
 
-class FLBewerbungReceivedData(BaseReadModel):
-    """The Ansprechperson's receipt, which carries their own link: their seats and every other seat still to answer."""
-
-    kind: Literal["bewerbung_received"]
-    saison_id: str
-    seats: list[FLKontaktSeat] = Field(min_length=1)
-    # By seat alone, so a mistyped address hands a stranger nobody's name.
-    pending: list[FLKontaktSeat]
-    deadline: CustomDateString
-
-
 class FLBewerbungZusageData(BaseReadModel):
     """An acceptance, to one person of the application, naming the seats they were entered for."""
 
@@ -363,7 +352,6 @@ FLOutboxData = Annotated[
     | FLRegistrierungAbsageData
     | FLInvitationData
     | FLBewerbungLinkData
-    | FLBewerbungReceivedData
     | FLBewerbungZusageData
     | FLBewerbungAbsageData
     | FLDeletionNoticeData
@@ -400,7 +388,6 @@ type FLOutboxKind = Literal[
     "invitation",
     "bewerbung_confirmation",
     "bewerbung_reminder",
-    "bewerbung_received",
     "bewerbung_zusage",
     "bewerbung_absage",
     "deletion_notice",

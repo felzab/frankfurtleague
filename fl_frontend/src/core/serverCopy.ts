@@ -1,7 +1,7 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, lineOf, runsText, seatsText, spieleNamed, textOf, waitWords } from "./copy";
+import { boundBy, catalogue, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
 import { ACCOUNT_COPY } from "./copy/account";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
@@ -15,7 +15,6 @@ import type {
   FLCardColour,
   FLGrantChange,
   FLGrantNoticeStage,
-  FLKontaktSeat,
   FLOverviewCardName,
   FLRefusedField,
   FLSpielberichtOpenState,
@@ -402,18 +401,6 @@ export const SERVER_COPY = catalogue({
       deadline: (day: string) => applicationDeadline(day),
       registeredAs: "Eingetragen als",
       status: "Stand der Bewerbung",
-
-      /**
-       * The Ansprechperson's link mail. It says an application came in, never that the reader sent it, and names no
-       * school and no person: behind a mistyped address a stranger learns nobody's name.
-       */
-      received: {
-        subject: (saison: string) => `Bewerbung für die ${COPY.shared.saisonName(saison)} eingegangen`,
-        lead: (saison: string) => `Für die ${COPY.shared.saisonNameBound(saison)} ist eine Bewerbung eingegangen.`,
-        named: (seats: readonly FLKontaktSeat[]) => `Darin bist du als ${seatsText(seats)} genannt.`,
-        others: "Die anderen Kontaktpersonen bestätigen selbst. Sag ihnen Bescheid.",
-        pending: "Noch offen",
-      },
       /**
        * A seat's link mail, and the fresh link „Sitz bearbeiten“ mails: each seat holds its own days, so it says one day
        * alone. It opens on its page's opening, `kontaktConfirmation.opening.named`, as every confirmation mail does.

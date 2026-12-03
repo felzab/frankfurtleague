@@ -4,7 +4,7 @@ from typing import Any
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.outbox.schemas import FLBewerbungReceivedData, FLOutboxReference
+from app.api.outbox.schemas import FLBewerbungLinkData, FLOutboxReference
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.core.collections import Collection
 from app.shared.schemas.literals import FLKontaktSeat
@@ -15,7 +15,7 @@ def _bouncing_mail(*, bewerbung_id: Any, seat: FLKontaktSeat, to: str) -> OwedMa
     return OwedMail(
         key=f"{Collection.BEWERBUNGEN}/{bewerbung_id}/seeded-bounce/{seat}",
         to=to,
-        data=FLBewerbungReceivedData(kind="bewerbung_received", saison_id="2026", seats=["ansprechperson"], pending=[], deadline="2026-04-15"),
+        data=FLBewerbungLinkData(kind="bewerbung_confirmation", saison_id="2026", seats=[seat], deadline="2026-04-15"),
         reference=FLOutboxReference(collection=Collection.BEWERBUNGEN, id=bewerbung_id, seat=seat),
     )
 

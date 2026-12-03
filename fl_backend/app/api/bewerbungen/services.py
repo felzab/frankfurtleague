@@ -17,7 +17,6 @@ from app.api.bewerbungen.schemas import (
 from app.api.kontakte.services import rows_seating
 from app.api.outbox.schemas import (
     FLBewerbungLinkData,
-    FLBewerbungReceivedData,
     FLDeletionNoticeData,
     FLOutboxLink,
     FLOutboxReference,
@@ -1197,43 +1196,22 @@ def owed_link(
 def owed_at_submission(
     *, bewerbung_id: Any, kontakte: Mapping[str, Any], saison_id: str, deadline: str, unmailed: Container[str]
 ) -> list[OwedMail]:
-    """Every person's first mail: the Ansprechperson the receipt naming who is still to answer, each other person their link.
+    """Every person's first mail, their link for every seat they hold.
 
     None to an `unmailed` seat. Keyed by the application and the person's first seat, so a retried transaction owes nothing twice.
     """
 
-    mails: list[OwedMail] = []
-    for email, seats in people_with_address(kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat not in unmailed]):
-        if "ansprechperson" not in seats:
-            mails.append(
-                owed_link(
-                    bewerbung_id=bewerbung_id,
-                    kontakte=kontakte,
-                    seats=seats,
-                    saison_id=saison_id,
-                    deadline=deadline,
-                    key=outbox_key(bewerbung_id, "confirmation", seats[0]),
-                )
-            )
-            continue
-        others: list[FLKontaktSeat] = [seat for seat in KONTAKT_SEATS if seat not in seats]
-        mails.append(
-            OwedMail(
-                key=outbox_key(bewerbung_id, "received"),
-                to=email,
-                data=FLBewerbungReceivedData(
-                    kind="bewerbung_received",
-                    saison_id=saison_id,
-                    seats=seats,
-                    pending=others,
-                    deadline=deadline,
-                ),
-                reference=bewerbung_reference(bewerbung_id, seats),
-                link=bewerbung_link(seats, replaced=True),
-            )
+    return [
+        owed_link(
+            bewerbung_id=bewerbung_id,
+            kontakte=kontakte,
+            seats=seats,
+            saison_id=saison_id,
+            deadline=deadline,
+            key=outbox_key(bewerbung_id, "confirmation", seats[0]),
         )
-
-    return mails
+        for _, seats in people_with_address(kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat not in unmailed])
+    ]
 
 
 def owed_deletion_notices(*, bewerbung_raw: Mapping[str, Any], saison_id: str) -> list[OwedMail]:
