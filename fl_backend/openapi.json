@@ -17396,7 +17396,7 @@
     },
     "/api/bewerbungen/sweep": {
       "post": {
-        "description": "Run each season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.\n\nA row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock\nwritten in one go whose write fails; what each clock erased is recorded in the action log. Every season is walked,\nwhatever its status, each apart (`pass_each`).",
+        "description": "Run each season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.\n\nA row or a season that cannot be written is passed over, counted in `failed` and met again by the next pass, and\nwhat each clock erased is recorded in the action log.",
         "operationId": "bewerbungen_sweep_saison",
         "responses": {
           "200": {
@@ -17609,7 +17609,7 @@
     },
     "/api/bewerbungen/{bewerbung_id}/kontakte/{seat}": {
       "post": {
-        "description": "Write a person into one seat, whatever its state, and mail them a fresh link; an acceptance waits on their answer.\n\nWhere one person holds two seats both are written, the last holder's link opens nothing afterwards, and the seat's\ndeadline starts again from today. A finished season's application takes no write, as it takes no fresh link. A\n`dry_run` is refused as the write would be, and answers 204 and writes nothing where it would land.",
+        "description": "Write a person into one seat, or both seats one person holds, and mail them a fresh link, the seat's deadline restarted.\n\nA finished season's application takes no write, and a `dry_run` is refused as the write would be and answers 204 where it would land.",
         "operationId": "bewerbungen_post_kontakt_seat",
         "parameters": [
           {

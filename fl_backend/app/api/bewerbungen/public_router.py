@@ -112,9 +112,8 @@ from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPa
 from app.shared.schemas.einwilligung import by_choice
 from app.shared.tokens import hash_token
 
-# Base-tier at the prefix the admin and person routers share: a member of the public applies here, and nothing served
-# below carries a person's details. The confirmation link's two endpoints are base-tier too: its token is the whole
-# credential, as a sign-in code is.
+# Base-tier: a member of the public applies here, nothing served carries a person's details, and a confirmation link's
+# token is the whole credential, as a sign-in code is.
 router = APIRouter(prefix="/bewerbungen", dependencies=BASE_TIER)
 
 
@@ -205,8 +204,7 @@ async def post_bewerbung(
         """The replay or the judged insert, in one transaction: either write is the request's only one."""
 
         # Before every judgement: a replay answers what the first request did, whatever has closed since and whatever its
-        # body says, as a form whose details changed since its last press sends a new key.
-        # The id alone, and nothing about a person: the application its first press stored, whose mails that press owed.
+        # body says, as a form whose details changed since its last press sends a new key. The id alone, nothing of a person.
         stored = await bewerbungen_collection.find_one(build_key_filter(key=key), ["_id"], session=session)
         if stored is not None:
             return
@@ -218,12 +216,10 @@ async def post_bewerbung(
         )
         refuse(find_window_refusal(saison_status=saison_raw["status"], bewerbung=saison_raw.get("bewerbung"), today=today))
 
-        # A picked club alone, judged ahead of the boxes: a club that may not apply makes every seat's fault meaningless, so
-        # its gate answers first rather than after the applicant has mended the seats. A new school has nothing stored to
-        # judge, and a body naming both or neither is the subject's fault below. `find_one`, not `pull_one_from_db`: a club
-        # the picker never offered is refused with `bewerbung_picked_team_unusable` rather than answering the 404 a miss would raise.
         schule = bewerbung_data.schule
+        # A picked club is judged ahead of the boxes, since a club that may not apply makes every seat's fault meaningless.
         if schule is None and bewerbung_data.team_id is not None:
+            # `find_one`, so a club the picker never offered is refused rather than answering a 404.
             team_raw = await teams_collection.find_one({"_id": bewerbung_data.team_id}, {"inactive_since": 1}, session=session)
             refuse(find_picked_team_refusal(team_raw=team_raw))
 
@@ -266,21 +262,18 @@ async def post_bewerbung(
             session=session,
         )
 
-        # Every refusal is behind us, so the write follows with nothing left to judge.
+        # Every key written, a null included: the record model requires each, so an omitted one is a document the
+        # read-back refuses.
         document = {
             "saison_id": bewerbung_data.saison_id,
             "submitted_at": today,
             "status": "submitted",
-            # Written explicitly, both of them: the record model requires each key, so an omitted
-            # one is a document the read-back refuses rather than a stored null.
             "team_id": bewerbung_data.team_id,
             "schule": None if schule is None else schule.model_dump(mode="json"),
             "kontakte": stored_kontakte,
             "trikot": bewerbung_data.trikot.model_dump(mode="json"),
             "kader": bewerbung_data.kader.model_dump(mode="json"),
-            # Written explicitly, as `team_id` is: the record model requires the key.
             "stufengroesse": bewerbung_data.stufengroesse,
-            # Written even where the applicant named nobody: the record model requires the key.
             "wunschgegner": bewerbung_data.wunschgegner,
             # Null until the triage decides, which is what `status == "submitted"` claims.
             "decision": None,
@@ -524,10 +517,7 @@ async def post_confirmation(
 
     @journal.attempted
     async def answer_for_the_person(session: AsyncClientSession) -> None:
-        """One transaction for both branches: a decline is two writes.
-
-        A consent judged outside the session could answer a seat a decline had just emptied.
-        """
+        """One transaction for both branches: a decline is two writes, and a consent judged outside it could answer an emptied seat."""
 
         bewerbung_raw = await bewerbungen_collection.find_one(
             build_token_filter(token_hash=token_hash), projection=EINWILLIGUNG_ANSWER_FIELDS, session=session

@@ -800,9 +800,8 @@ export const getBewerbungenSweepSaisonUrl = () => {
 /**
  * Run each season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.
  *
- * A row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock
- * written in one go whose write fails; what each clock erased is recorded in the action log. Every season is walked,
- * whatever its status, each apart (`pass_each`).
+ * A row or a season that cannot be written is passed over, counted in `failed` and met again by the next pass, and
+ * what each clock erased is recorded in the action log.
  * @summary Run every season's application clocks
  */
 export const bewerbungenSweepSaison = async (options?: Parameters<typeof systemKeyPassTransport>[1]): Promise<FLSaisonRetentionResponse> => {
@@ -907,11 +906,9 @@ export const getBewerbungenPostKontaktSeatUrl = (bewerbungId: string, seat: stri
 };
 
 /**
- * Write a person into one seat, whatever its state, and mail them a fresh link; an acceptance waits on their answer.
+ * Write a person into one seat, or both seats one person holds, and mail them a fresh link, the seat's deadline restarted.
  *
- * Where one person holds two seats both are written, the last holder's link opens nothing afterwards, and the seat's
- * deadline starts again from today. A finished season's application takes no write, as it takes no fresh link. A
- * `dry_run` is refused as the write would be, and answers 204 and writes nothing where it would land.
+ * A finished season's application takes no write, and a `dry_run` is refused as the write would be and answers 204 where it would land.
  * @summary Write the person one contact seat holds and mail them a fresh link
  */
 export const bewerbungenPostKontaktSeat = async (

@@ -61,9 +61,8 @@ async def sweep_saison(
 ) -> FLSaisonRetentionResponse:
     """Run each season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.
 
-    A row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock
-    written in one go whose write fails; what each clock erased is recorded in the action log. Every season is walked,
-    whatever its status, each apart (`pass_each`).
+    A row or a season that cannot be written is passed over, counted in `failed` and met again by the next pass, and
+    what each clock erased is recorded in the action log.
     """
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[Any]:
@@ -96,10 +95,7 @@ async def sweep_saison(
             return result.deleted_count
 
         async def due_rows(db_filter: Mapping[str, Any], *, sort_by: list[tuple[str, int]] | None = None) -> list[Mapping[str, Any]]:
-            """One read's worth of a clock's rows, each judged again in its own transaction.
-
-            The deadline ends the pass long before the read's last row, and the rest are the next pass's.
-            """
+            """One read's worth of a clock's rows, each judged again in its own transaction; what the deadline leaves is the next pass's."""
 
             return await pull_many_from_db(
                 collection=bewerbungen_collection, db_filter=db_filter, projection=["_id"], sort_by=sort_by, limit=LIST_LIMIT_DEFAULT

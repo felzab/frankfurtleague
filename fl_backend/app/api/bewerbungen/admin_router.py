@@ -99,9 +99,8 @@ from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLKontaktSeat
 
-# Admin-guarded, not base: an application carries three people's names, addresses, telephone numbers and dates of
-# birth, and says which schools asked and were turned down. The public router shares this prefix at base tier and
-# serves no person's details.
+# Admin-guarded: an application carries three people's names, addresses, telephone numbers and dates of birth, and says
+# which schools asked and were turned down.
 router = APIRouter(
     prefix="/bewerbungen",
     dependencies=ADMIN_TIER,
@@ -143,7 +142,7 @@ async def _entry_of(bewerbung_raw: Mapping[str, Any], *, saison_teams_collection
 
 
 async def _doubled_teams(*, saison_id: str, bewerbungen_collection: ReadCollection) -> set[Any]:
-    """The clubs the season's `Dublette`n collide on, which `is_duplicate` asks of a stored application."""
+    """The clubs the season's `Dublette`n collide on."""
 
     cells = await aggregate_many_from_db(collection=bewerbungen_collection, pipeline=build_duplicates_pipeline(saison_id=saison_id))
 
@@ -230,13 +229,13 @@ async def get_bewerbung(
 
 
 def _decision(*, today: str, reason: str | None) -> dict[str, Any]:
-    """The decision block both endpoints write, so the two cannot spell one field differently."""
+    """The stored decision block."""
 
     return {"made_at": today, "reason": reason}
 
 
-# One application a call, the bulk accept calling it once per card, so a refusal lands on its card and nothing already
-# done is undone: one request over a season's applications would outrun `REQUEST_DEADLINE_S`.
+# One application a call, so a refusal lands on its own card: one request over a season's applications would outrun the
+# request deadline.
 @router.post(
     f"{by_id('bewerbung_id')}/accept",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -290,8 +289,7 @@ async def accept_bewerbung(
             saison_id=saison_id,
             gruppe=acceptance_data.gruppe,
             trikot_farbe=acceptance_data.trikot_farbe,
-            # The three people arrive with the row rather than in a later write: they are what the application was, and
-            # the team editor reads them from there.
+            # The three people arrive with the row rather than in a later write: they are what the application was.
             kontakte=bewerbung_raw["kontakte"],
             session=session,
         )
@@ -521,11 +519,9 @@ async def post_kontakt_seat(
     germany_now: GermanyNow,
     dry_run: DryRun = False,
 ) -> FLBewerbungKontaktSeatResponse | Response:
-    """Write a person into one seat, whatever its state, and mail them a fresh link; an acceptance waits on their answer.
+    """Write a person into one seat, or both seats one person holds, and mail them a fresh link, the seat's deadline restarted.
 
-    Where one person holds two seats both are written, the last holder's link opens nothing afterwards, and the seat's
-    deadline starts again from today. A finished season's application takes no write, as it takes no fresh link. A
-    `dry_run` is refused as the write would be, and answers 204 and writes nothing where it would land.
+    A finished season's application takes no write, and a `dry_run` is refused as the write would be and answers 204 where it would land.
     """
 
     # Outside the callback, so a retried transaction owes the press's one mail and a second press its own.
@@ -544,8 +540,8 @@ async def post_kontakt_seat(
         kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
         refuse(find_triage_refusal(status=str(bewerbung_raw["status"])))
 
-        # As the re-send judges it: the season's end deletes the application, so the person written here would be mailed
-        # a link to nothing. Unanchored, as the re-send's read is: the rollover reads nothing this write writes.
+        # The season's end deletes the application, so the person written here would be mailed a link to nothing;
+        # unanchored, since the rollover reads nothing this write writes.
         saison_raw = await pull_one_from_db(
             collection=saisons_collection, db_filter={"_id": bewerbung_raw["saison_id"]}, projection=["status"], session=session
         )
