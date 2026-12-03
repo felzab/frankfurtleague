@@ -112,6 +112,12 @@ class OwedMail:
     team: FLOutboxTeam | None = None
 
 
+def reference_filter(reference: FLOutboxReference) -> dict[str, Any]:
+    """The mails about one record and seat: equality on the three keys of the `outbox_reference` index."""
+
+    return {"reference.collection": str(reference.collection), "reference.id": reference.id, "reference.seat": reference.seat}
+
+
 async def enqueue_mails(
     *,
     outbox_collection: AsyncCollection,
@@ -159,12 +165,7 @@ async def enqueue_mails(
         session=session,
     )
 
-    # Equality on the three keys of the `outbox_reference` index for each record and seat.
-    replaced = [
-        {"reference.collection": str(mail.reference.collection), "reference.id": mail.reference.id, "reference.seat": mail.reference.seat}
-        for mail in new
-        if mail.reference is not None and mail.link is not None and mail.link.replaced
-    ]
+    replaced = [reference_filter(mail.reference) for mail in new if mail.reference is not None and mail.link is not None and mail.link.replaced]
     if replaced:
         await patch_many_in_db(
             collection=outbox_collection,

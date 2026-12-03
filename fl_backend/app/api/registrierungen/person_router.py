@@ -12,8 +12,8 @@ from app.api.account.services import press_own_einwilligung
 from app.api.identity.crud import refuse_without_a_seat
 from app.api.identity.lookup import RecordCollections, SubjectLookup
 from app.api.identity.services import is_own_registrierung
-from app.api.outbox.schemas import FLOutboxReference, FLRegistrierungAbsageData
-from app.api.outbox.services import OwedMail, enqueue_mails, final_update
+from app.api.outbox.schemas import FLRegistrierungAbsageData
+from app.api.outbox.services import OwedMail, enqueue_mails, final_update, reference_filter
 from app.api.registrierungen.crud import (
     kader_rows_of,
     nummern_rows,
@@ -41,6 +41,7 @@ from app.api.registrierungen.services import (
     find_unconfirmed_refusal,
     nummern_in_kader,
     person_deviates,
+    registrierung_reference,
 )
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spieler.crud import pull_kader_room, refuse_a_full_kader
@@ -418,17 +419,10 @@ async def decline(
             session=session,
         )
 
-        # A confirmation mail still owed is dropped, its link one the confirmation refuses on a declined row. Equality on
-        # the three keys of the `outbox_reference` index.
+        # A confirmation mail still owed is dropped, its link one the confirmation refuses on a declined row.
         await patch_many_in_db(
             collection=outbox_collection,
-            db_filter={
-                "reference.collection": str(Collection.REGISTRIERUNGEN),
-                "reference.id": registrierung_id,
-                "reference.seat": None,
-                "kind": "registrierung_confirmation",
-                "state": "open",
-            },
+            db_filter={**reference_filter(registrierung_reference(registrierung_id)), "kind": "registrierung_confirmation", "state": "open"},
             update=final_update("dropped", now=germany_now),
             session=session,
         )
@@ -448,7 +442,7 @@ async def decline(
                             saison_id=saison_id,
                             reason=decline_data.reason,
                         ),
-                        reference=FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=registrierung_id, seat=None),
+                        reference=registrierung_reference(registrierung_id),
                     )
                 ],
                 now=germany_now,

@@ -146,6 +146,12 @@ def compose_confirmation(*, today: str, deadline: str, mailed: bool) -> dict[str
     return {"token_hashes": [], "sent_at": today if mailed else None, "deadline": deadline}
 
 
+def registrierung_reference(registrierung_id: Any) -> FLOutboxReference:
+    """The registration a mail is about. No seat: a registration has one person, its pupil."""
+
+    return FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=registrierung_id, seat=None)
+
+
 def confirmation_mail(*, registrierung_id: Any, key: str, address: str, team: str, saison_id: str, deadline: str) -> OwedMail:
     """The pupil's confirmation mail, its link minted at the hand-out while the row still holds `address`.
 
@@ -157,7 +163,7 @@ def confirmation_mail(*, registrierung_id: Any, key: str, address: str, team: st
         key=key,
         to=address,
         data=FLRegistrierungLinkData(kind="registrierung_confirmation", team=team, saison_id=saison_id, deadline=deadline),
-        reference=FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=registrierung_id, seat=None),
+        reference=registrierung_reference(registrierung_id),
         link=REGISTRIERUNG_LINK,
     )
 
