@@ -1208,8 +1208,6 @@ export interface FLAustrittNoticeData {
 
 /**
  * The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.
- *
- * On the write side alone, so a read model takes a stored blank or a longer reason as it stands.
  */
 export interface FLAustrittPayload {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -1350,9 +1348,7 @@ export interface FLKontaktKenntnisnahmeAdmin {
 /**
  * One seat's person as the team editor reads them.
  *
- * No birthdate: it is asked once for the age check, and no page of the administration shows it. Declared apart from
- * the stored seat rather than derived from it, since what a page reads and what the league keeps change for different
- * reasons.
+ * No birthdate: it is asked once for the age check, and no page of the administration shows it.
  */
 export interface FLKontaktpersonAdmin {
   einwilligung: FLKontaktKenntnisnahmeAdmin;
@@ -5234,8 +5230,7 @@ export interface FLTeamPanelSpielbestaetigung {
 /**
  * A team's Übersicht in one read: the team's head, the work open for it, and its three seats.
  *
- * The three lists are open work alone and carry no totals: the dates awaiting the team's answer or the league's
- * decision, the coming fixtures the team has entered no line-up for, and the registrations awaiting its decision.
+ * The three lists are open work alone and carry no totals.
  */
 export interface FLTeamOverviewResponse {
   aufstellungen: FLTeamPanelAufstellung[];

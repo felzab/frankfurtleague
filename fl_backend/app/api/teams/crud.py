@@ -58,11 +58,7 @@ async def find_taken_colour_refusal(
     # the session has to be a TypeError at the call.
     session: AsyncClientSession,
 ) -> FieldFault | None:
-    """`trikot_farbe_taken` on the colour: another row of the season holds it, a club that left it among them.
-
-    A row that left keeps its colour for the rest of the season, its kit being on the fixtures it played; a replacement
-    alone frees it.
-    """
+    """`trikot_farbe_taken` on the colour: another row of the season holds it, one that left included, until a replacement frees it."""
 
     if trikot_farbe is None:
         return None
@@ -82,10 +78,7 @@ async def find_taken_colour_refusal(
 async def find_taken_shorthand_refusal(
     *, teams_collection: AsyncCollection, shorthand: str, own_id: Any, session: AsyncClientSession
 ) -> FieldFault | None:
-    """`duplicate_key` on the shorthand another club holds, a retired one included; `own_id` the club the write saves.
-
-    Read ahead of `uniq_shorthand`, which answers only a race, so the code is refused on the box a person typed it in.
-    """
+    """`duplicate_key` on the shorthand another club holds, a retired one included, ahead of the index, which answers only a race."""
 
     if not await is_held_elsewhere(collection=teams_collection, key="shorthand", value=shorthand, own_id=own_id, session=session):
         return None
@@ -103,10 +96,7 @@ async def find_taken_name_refusal(
     own_team_id: Any,
     session: AsyncClientSession,
 ) -> FieldFault | None:
-    """`team_name_taken` on the box naming the club: another club of the season plays under the name, one that left included.
-
-    Two clubs of one season under one name leave every page naming them ambiguous, told apart by their Kürzel alone.
-    """
+    """`team_name_taken` on the box naming the club: another club of the season plays under the name, one that left included."""
 
     others = {} if own_team_id is None else {"team_id": {"$ne": own_team_id}}
     held = await saison_teams_collection.find_one({"saison_id": saison_id, "name": name, **others}, projection={"_id": 1}, session=session)
@@ -179,10 +169,7 @@ async def enter_a_team(
     kontakte: Mapping[str, Any] | None,
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """Judge this club's entry into the season and write its row, founding the club first where it is new; the row written.
-
-    In the caller's transaction, so a refused entry leaves no new club behind it.
-    """
+    """Judge this club's entry and write its row, founding a new club first in the caller's transaction; the row written."""
 
     saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
 
@@ -280,14 +267,7 @@ async def write_the_team(
     team: Mapping[str, Any],
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """Write a club and rewrite the name and shorthand its unfinished seasons' rows carry; the stored club.
-
-    The caller judged its version, on reads this transaction's writes conflict with, and its shorthand
-    (`find_taken_shorthand_refusal`); the name is judged here, against each season the rename reaches.
-
-    Every fixture reads its sides' names from their season rows, so a rename reaches the fixtures of each season it
-    rewrites; a `past` season keeps the name it was played under.
-    """
+    """Write a club and rename its unfinished seasons' rows, judging the name there, the caller judging version and shorthand."""
 
     stored = await patch_one_in_db(
         collection=teams_collection,
@@ -341,11 +321,7 @@ async def write_the_team(
 async def pull_tabelle(
     *, teams_collection: ReadCollection, spiele_collection: ReadCollection, saison_id: str, rules: FLSaisonRules
 ) -> FLTabelle:
-    """One season's standing over the group phase, every row placed; the clubs and the group fixtures read at once.
-
-    Each club's figures are counted off the fixtures read here, the ones the tiebreak chain weighs, as the bracket counts
-    them: one derivation for both surfaces.
-    """
+    """One season's standing over the group phase, its figures counted off the group fixtures read here, as the bracket counts them."""
 
     teams_raw, spiele_raw = await concurrently(
         aggregate_many_from_db(collection=teams_collection, pipeline=build_team_pipeline(saison_id=saison_id), collation=GERMAN_COLLATION),
