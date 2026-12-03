@@ -2808,6 +2808,16 @@ export interface FLSpielNoticeData {
 }
 
 /**
+ * A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.
+ *
+ * It promises no later mail: whether the slot is asked about again is the mint's to judge (`request_is_due`).
+ */
+export interface FLSpielReinstatedData {
+  appointment: FLSpielMailAppointment;
+  kind: "spiel_reinstated";
+}
+
+/**
  * A referee's word that they were taken off a fixture after being told of it: the slot they were told of.
  */
 export interface FLSpielEinteilungLiftedData {
@@ -2867,6 +2877,7 @@ export interface FLOutboxHandout {
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
+    | FLSpielReinstatedData
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData

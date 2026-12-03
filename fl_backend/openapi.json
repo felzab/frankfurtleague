@@ -6229,6 +6229,7 @@
                 "spiel_einteilung": "#/components/schemas/FLSpielEinteilungData",
                 "spiel_einteilung_lifted": "#/components/schemas/FLSpielEinteilungLiftedData",
                 "spiel_moved": "#/components/schemas/FLSpielMovedData",
+                "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
                 "spiel_reminder": "#/components/schemas/FLSpielRequestData",
                 "spiel_request": "#/components/schemas/FLSpielRequestData",
                 "spiel_vorschlag_discarded": "#/components/schemas/FLSpielVorschlagDiscardedData"
@@ -6277,6 +6278,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLSpielNoticeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLSpielReinstatedData"
               },
               {
                 "$ref": "#/components/schemas/FLSpielEinteilungLiftedData"
@@ -11352,6 +11356,25 @@
           "name"
         ],
         "title": "FLSpielRecipientTeam",
+        "type": "object"
+      },
+      "FLSpielReinstatedData": {
+        "description": "A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.\n\nIt promises no later mail: whether the slot is asked about again is the mint's to judge (`request_is_due`).",
+        "properties": {
+          "appointment": {
+            "$ref": "#/components/schemas/FLSpielMailAppointment"
+          },
+          "kind": {
+            "const": "spiel_reinstated",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "appointment"
+        ],
+        "title": "FLSpielReinstatedData",
         "type": "object"
       },
       "FLSpielRequestData": {
@@ -20689,7 +20712,7 @@
         ]
       },
       "patch": {
-        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises\nno `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches\nnothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the\nlater results the save would delete, which the save's `voided_ergebnisse` must name back.",
+        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises\nno `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches\nnothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the\nlater results the save would delete, which the save's `voided_ergebnisse` must name back. A save lifting a call-off\nowes each mailbox the call-off told the notice that the match takes place after all.",
         "operationId": "spiele_patch_spiel",
         "parameters": [
           {

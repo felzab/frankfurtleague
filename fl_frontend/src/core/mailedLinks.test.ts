@@ -69,6 +69,7 @@ const FACTS: DataPerKind = {
   spiel_einteilung: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, moved_from: null },
   spiel_moved: { kind: "spiel_moved", appointment: APPOINTMENT, moved_to: null, stays: false },
   spiel_cancelled: { kind: "spiel_cancelled", appointment: APPOINTMENT, sonderereignis: "ausgefallen" },
+  spiel_reinstated: { kind: "spiel_reinstated", appointment: APPOINTMENT },
   spiel_einteilung_lifted: { kind: "spiel_einteilung_lifted", appointment: APPOINTMENT },
   spiel_vorschlag_discarded: { kind: "spiel_vorschlag_discarded", appointment: APPOINTMENT },
   aufstellung_reminder: {

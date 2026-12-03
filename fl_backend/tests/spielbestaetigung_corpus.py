@@ -232,6 +232,8 @@ class Pass:
     schiedsrichter_switched: list[RefereeNotice] = dataclasses.field(default_factory=list)
     spiel_cancelled: list[TeamNotice] = dataclasses.field(default_factory=list)
     schiedsrichter_spiel_cancelled: list[RefereeNotice] = dataclasses.field(default_factory=list)
+    spiel_reinstated: list[TeamNotice] = dataclasses.field(default_factory=list)
+    schiedsrichter_spiel_reinstated: list[RefereeNotice] = dataclasses.field(default_factory=list)
     aufstellungen: list[LineupReminder] = dataclasses.field(default_factory=list)
 
     @property
@@ -304,6 +306,7 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
             {
                 "spiel_moved": pass_.schiedsrichter_new_ansetzungen,
                 "spiel_cancelled": pass_.schiedsrichter_spiel_cancelled,
+                "spiel_reinstated": pass_.schiedsrichter_spiel_reinstated,
                 "spiel_einteilung_lifted": pass_.schiedsrichter_switched,
             }[kind].append(notice)
             continue
@@ -311,7 +314,11 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
         key = (kind, row_id)
         if key not in grouped:
             grouped[key] = TeamNotice(spielbestaetigung_id=row_id, old=old, recipient=[], **names)
-            {"spiel_moved": pass_.new_ansetzungen, "spiel_cancelled": pass_.spiel_cancelled}[kind].append(grouped[key])
+            {
+                "spiel_moved": pass_.new_ansetzungen,
+                "spiel_cancelled": pass_.spiel_cancelled,
+                "spiel_reinstated": pass_.spiel_reinstated,
+            }[kind].append(grouped[key])
         grouped[key].recipient.append(Recipient(address=mail.to, seats=seats))
 
     return pass_

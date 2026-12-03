@@ -219,6 +219,22 @@ describe("the notice of a match that will not be played", () => {
   );
 });
 
+/* The one mail telling a party told of a call-off that the match is played after all. Worded as the call-off's own
+   notice, a party stays away from a match that takes place; promising a request, it is false on the match's own day,
+   when nobody is asked. */
+describe("the notice of a lifted call-off", () => {
+  it("says the match takes place at its slot, and promises nothing", () => {
+    const appointment = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
+
+    const mail = mailFor("spiel_reinstated", { kind: "spiel_reinstated", appointment }, { token: null, secret: null, origin: ORIGIN, to: TO });
+
+    expect(mail?.subjectLine).toBe(WORDS.reinstatedSubject(dayOf(appointment.date)));
+    expect(mail?.paragraphs).toStrictEqual([[WORDS.reinstated(paarung(appointment), moment(appointment).strong)]]);
+    expect(mail?.afterBlock).toBeUndefined();
+    expect(mail?.button).toBeUndefined();
+  });
+});
+
 /* The opponent reads the open fixtures outside any season's page, so a row without its year names no day: a match row's
    short date reads the same in every season. */
 describe("the notice of a club's exit", () => {

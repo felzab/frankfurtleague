@@ -183,6 +183,16 @@ class FLSpielNoticeData(BaseReadModel):
     sonderereignis: FLSpielNoticeEvent
 
 
+class FLSpielReinstatedData(BaseReadModel):
+    """A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.
+
+    It promises no later mail: whether the slot is asked about again is the mint's to judge (`request_is_due`).
+    """
+
+    kind: Literal["spiel_reinstated"]
+    appointment: FLSpielMailAppointment
+
+
 class FLSpielEinteilungLiftedData(BaseReadModel):
     """A referee's word that they were taken off a fixture after being told of it: the slot they were told of."""
 
@@ -344,6 +354,7 @@ FLOutboxData = Annotated[
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
+    | FLSpielReinstatedData
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData
@@ -379,6 +390,7 @@ type FLOutboxKind = Literal[
     "spiel_einteilung",
     "spiel_moved",
     "spiel_cancelled",
+    "spiel_reinstated",
     "spiel_einteilung_lifted",
     "spiel_vorschlag_discarded",
     "aufstellung_reminder",

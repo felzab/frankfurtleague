@@ -32,6 +32,7 @@ import {
   buildSpielEinteilungEmail,
   buildSpielEinteilungLiftedEmail,
   buildSpielNoticeEmail,
+  buildSpielReinstatedEmail,
   buildSpielRequestEmail,
   buildSpielVorschlagDiscardedEmail,
 } from "./spielEmail";
@@ -107,6 +108,7 @@ const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   spiel_einteilung: buildSpielEinteilungEmail,
   spiel_moved: buildSpielNoticeEmail,
   spiel_cancelled: buildSpielNoticeEmail,
+  spiel_reinstated: buildSpielReinstatedEmail,
   spiel_einteilung_lifted: buildSpielEinteilungLiftedEmail,
   spiel_vorschlag_discarded: buildSpielVorschlagDiscardedEmail,
   aufstellung_reminder: buildAufstellungReminderEmail,
