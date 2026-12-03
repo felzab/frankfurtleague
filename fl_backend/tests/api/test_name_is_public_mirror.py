@@ -4,8 +4,6 @@ Hand-written rather than derived from the rule: a table taken from it would comp
 itself. The referees' join projects the same expression, so the pupils' squad read stands for both.
 """
 
-from __future__ import annotations
-
 from collections.abc import AsyncIterator, Mapping
 from typing import Any, Final, NamedTuple
 
