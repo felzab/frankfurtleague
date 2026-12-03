@@ -1,9 +1,4 @@
-"""
-API · the administration's reads of the referees: where each entry stands, and nothing of the person past what a page shows
-
-The chip and the confirmation line of the list and the editor read the served state alone, so a wrong state sends an
-administrator after the wrong referee, and nothing on a page would show it.
-"""
+"""The administration's reads of the referees: where each entry stands, and nothing of the person past what a page shows."""
 
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager

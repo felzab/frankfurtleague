@@ -18,11 +18,7 @@ INSIDE = "2026-04-01"
 
 
 class TestTheApplicationWindow:
-    """A closed application window taking a submission puts a school in the triage queue the league said it would not take.
-
-    One predicate answers the landing's window, `/bewerbungen/saisons/{saison_id}/form` and the submission: today between
-    its two dates, both included, on a season not yet ended, the window not paused.
-    """
+    """A closed application window taking a submission puts a school in the triage queue the league said it would not take."""
 
     WINDOW: dict[str, Any] = {"open": True, "start": START, "end": END}
 
@@ -54,11 +50,7 @@ class TestTheApplicationWindow:
 
 
 class TestTheRegistrationWindow:
-    """A link running where the league closed it, or shut where a late pupil still has to come through it.
-
-    One predicate answers every `running` a link is shown with and the submission's refusal: the season the site is
-    on and its link not paused. The window's `end` closes nothing, it makes a nominee.
-    """
+    """A link open where the league closed it, or shut to a late pupil, whose window's `end` makes a nominee rather than closing."""
 
     WINDOW: dict[str, Any] = {"open": True, "end": END}
 
@@ -155,15 +147,13 @@ class TestTheSeasonsSpans:
         ],
     )
     def test_refuses_each_span_at_its_end_with_its_kind_and_bound(self, saison, overrides, refused):
-        """Each rule sits at the end it judges: one raised at the model's own path reaches the wire naming no box, and no form shows it.
-
-        The wire's `path` is this `loc`, `app/core/exception_handlers.py :: _refused_field` dropping only FastAPI's `body`.
-        """
+        """Each rule sits at the end it judges: one raised at the model's own path reaches the wire naming no box, and no form shows it."""
         assert saison()["start_date"] == "2026-01-01"
 
         with pytest.raises(ValidationError) as failure:
             FLPatchSaisonPayload.model_validate(self.payload(saison, **overrides))
 
+        # The wire's `path` is this `loc`, less FastAPI's `body`.
         assert [(error["type"], error["loc"], error.get("ctx")) for error in failure.value.errors()] == [refused]
 
 

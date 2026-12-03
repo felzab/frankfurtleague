@@ -34,7 +34,6 @@ DATABASE_NAME = worker_database("fl_replacement_test")
 SAISON_ID = "2026"
 PRIOR_SAISON_ID = "2025"
 
-# Fixed rather than generated, so a failure names the same club every run.
 WITHDRAWN = ObjectId("6890a1b2c3d4e5f607260001")
 INCOMING = ObjectId("6890a1b2c3d4e5f607260002")
 RIVAL = ObjectId("6890a1b2c3d4e5f607260003")
@@ -42,7 +41,7 @@ ENTERED = ObjectId("6890a1b2c3d4e5f607260004")
 RETIRED = ObjectId("6890a1b2c3d4e5f607260005")
 ABSENT = ObjectId("6890a1b2c3d4e5f607260009")
 
-# The club's CURRENT identity, which is what a replacement seeds the row and the fixtures from.
+# The club's current identity, which is what a replacement seeds the row and the fixtures from.
 TEAM_NAMES = {
     WITHDRAWN: ("Withdrawn", "WDX"),
     INCOMING: ("Incoming", "INX"),
@@ -51,7 +50,7 @@ TEAM_NAMES = {
     RETIRED: ("Retired", "REX"),
 }
 
-# The season's own copy, deliberately NOT the club's current one: a reseed taken off the junction
+# The season's own copy, deliberately not the club's current one: a reseed taken off the junction
 # row rather than off `teams` would leave these spellings in place and pass every other assertion.
 PLAYED_AS = {
     WITHDRAWN: ("Withdrawn-Alt", "WXX"),
@@ -74,7 +73,7 @@ KADER_ROW_ID = "6890a1b2c3d4e5f60726a{:03d}"
 KADER_PERSON_ID = "6890a1b2c3d4e5f60726b{:03d}"
 
 
-# What the OUTGOING school filled in. Seeded on every row so the clearing below has something to
+# What the outgoing school filled in. Seeded on every row so the clearing below has something to
 # clear: a test over a row that carried no contacts would pass against an endpoint that clears none.
 OUTGOING_KONTAKTPERSON = {
     "first_name": "Anke",
@@ -117,10 +116,7 @@ def kader_row(
     saison_id: str = SAISON_ID,
     person: int | None = None,
 ) -> dict[str, Any]:
-    """One `saison_spieler` row, keyed back by its `nummer`. A live one carries an explicit `None`, which is what the retirement matches on.
-
-    `person` names the `spieler_id`, so one player can hold a row in two seasons.
-    """
+    """One `saison_spieler` row keyed back by its `nummer`, a live one carrying the explicit `None` the retirement matches on."""
 
     return saison_spieler_document(
         ObjectId(KADER_PERSON_ID.format(index if person is None else person)),
@@ -238,8 +234,6 @@ async def on_a_seeded_season(
 
 
 async def call_replace(database: AsyncDatabase, incoming_team_id: ObjectId = INCOMING, **replaced: Any) -> None:
-    """`WITHDRAWN` replaced by `incoming_team_id`, any collection a stand-in by name."""
-
     await replace_the_team(database, team_id=WITHDRAWN, saison_id=SAISON_ID, incoming_team_id=incoming_team_id, today=REPLACED_ON, **replaced)
 
 
@@ -311,10 +305,7 @@ def handed_over(spiel: dict[str, Any], *slots: str) -> dict[str, Any]:
 
 
 class TestAReplacementHandsTheWholePlaceOver:
-    """The row, its fixtures, the squad and the line-ups as one after-image.
-
-    A replacement touching some of them is half done, and each half passes the other's assertions.
-    """
+    """The row, its fixtures, the squad and the line-ups as one after-image, since each half of a half-done one passes."""
 
     async def test_everything_the_outgoing_team_held_moves_or_retires_and_nothing_else_changes(self, mongo_replica_set_url: str):
         async with on_a_seeded_season(mongo_replica_set_url) as database:
@@ -376,7 +367,7 @@ class TestAReplacementHandsTheWholePlaceOver:
 
 class TestAnAbortTakesTheRetirementBack:
     async def test_the_kader_stays_live_when_a_later_write_fails(self, mongo_replica_set_url: str):
-        """Kills dropping `session=`, which retires a squad for a replacement that never landed. The line-ups' removal fails after it."""
+        """Kills dropping `session=`, which retires a squad for a replacement whose line-ups' removal then fails."""
 
         async with on_a_seeded_season(mongo_replica_set_url) as database:
             with pytest.raises(OperationFailure):
