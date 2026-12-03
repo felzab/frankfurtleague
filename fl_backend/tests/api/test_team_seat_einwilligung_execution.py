@@ -28,7 +28,7 @@ from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
 
-DATABASE_NAME = worker_database("fl_team_seat_consent_test")
+DATABASE_NAME = worker_database("fl_team_seat_einwilligung_test")
 
 SAISON_ID = "2026"
 TODAY = "2026-04-01"

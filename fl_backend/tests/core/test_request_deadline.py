@@ -48,7 +48,7 @@ DATABASE_NAME = worker_database("fl_request_deadline_test")
 CUTS_DATABASE_NAME = worker_database("fl_request_deadline_cuts_test")
 
 
-class TestTheDeadlinesTheBewerbungSets:
+class TestTheDeadlinesTheApplicationSets:
     @pytest.mark.parametrize(
         ("deadline_s", "fetch_timeout_ms"),
         [(REQUEST_DEADLINE_S, FETCH_TIMEOUT_MS), (PASS_DEADLINE_S, PASS_FETCH_TIMEOUT_MS)],

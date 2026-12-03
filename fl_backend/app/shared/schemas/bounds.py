@@ -153,7 +153,7 @@ MEDIA_MIN_AGE_YEARS: Final[FLMediaMinAgeYears] = 18
 
 # Published as schemas of their own: the privacy notice and the consent pages state each figure, and the frontend
 # checks its constants against these aliases.
-EINWILLIGUNG_BOUNDS: Final = (
+AGE_AND_CONFIRMATION_BOUNDS: Final = (
     FLConfirmationDeadlineDays,
     FLBewerbungKontaktMinAgeYears,
     FLSignatoryMinAgeYears,

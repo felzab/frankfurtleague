@@ -58,7 +58,7 @@ from app.core.recording import FLActorRole, FLErasedActorMarker
 from app.core.security import FLAuthFactor
 from app.shared.schemas.bounds import (
     ADDRESS_CHANGE_BOUNDS,
-    EINWILLIGUNG_BOUNDS,
+    AGE_AND_CONFIRMATION_BOUNDS,
     GRANT_BOUNDS,
     RETENTION_BOUNDS,
     SESSION_BOUNDS,
@@ -144,7 +144,7 @@ type FLMailTimeoutMs = Literal[15000]
 MIRRORED_CONSTANTS: Final = (
     *ADDRESS_CHANGE_BOUNDS,
     *GRANT_BOUNDS,
-    *EINWILLIGUNG_BOUNDS,
+    *AGE_AND_CONFIRMATION_BOUNDS,
     *RETENTION_BOUNDS,
     *SESSION_BOUNDS,
     FLActionLogPageSize,

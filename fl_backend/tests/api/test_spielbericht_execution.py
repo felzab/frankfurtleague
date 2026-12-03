@@ -348,11 +348,11 @@ class TestASpielberichtAndASpielSaveCrossing:
         async with on_the_league(mongo_replica_set_url) as (database, client):
             loaded = await the_row(database, Collection.SPIELE, {"_id": SPIEL}, "the seed holds no fixture")
 
-            async def the_schiedsrichter_spielberichte() -> None:
+            async def the_schiedsrichter_submits() -> None:
                 await put(database, client, bericht())
 
             # After the fixture save's reads and ahead of its write of the fixture.
-            spiele = InterleavedCollection(database[Collection.SPIELE], the_schiedsrichter_spielberichte, before="find_one_and_update")
+            spiele = InterleavedCollection(database[Collection.SPIELE], the_schiedsrichter_submits, before="find_one_and_update")
             payload = FLPatchSpielDataPayload.model_validate(spiel_patch_body(loaded, note=MOVED_NOTE))
             outcome = await outcome_of(call_patch(database, client, SPIEL, payload, confirming=[], now=NOW, spiele=spiele))
             saved = await the_row(database, Collection.SPIELE, {"_id": SPIEL}, "the seed holds no fixture")
