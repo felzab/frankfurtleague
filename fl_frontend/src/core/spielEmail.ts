@@ -192,8 +192,8 @@ export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData
 
   const { appointment, moved_to: movedTo, stays } = data;
 
-  // Taken off the fixture by the move: the void notice, naming the slot left alone. Only a club meets it: a referee no
-  // longer the fixture's is told by the lifted Einteilung.
+  // Taken off the fixture by the move, only a club gets the void notice naming the slot left alone, since a referee
+  // taken off is told by the lifted Einteilung.
   if (movedTo === null && !stays) {
     return noticeEmail(WORDS.voidSubject(dayOf(appointment.date)), origin, [WORDS.void(paarung(appointment), moment(appointment))]);
   }

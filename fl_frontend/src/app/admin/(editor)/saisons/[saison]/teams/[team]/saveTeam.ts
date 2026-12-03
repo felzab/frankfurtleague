@@ -40,11 +40,8 @@ const SaveTeam = z.object({
 });
 
 /**
- * Saves the team editor's one record, the club and its row of the season, in one transaction, answering the sum the
- * next save sends. The write replaces both whole, so every field left alone is sent as stored, read again here. A club
- * or a row moved since the editor read them is refused as stale, a Kürzel another club holds, a name another club plays
- * under in an unfinished season of the club's and a colour another row holds on their boxes, and a group filled or drawn
- * since the page's read is the stale page it is.
+ * Saves the club and its row of the season in one transaction answering the sum the next save sends, every field left
+ * alone sent as stored and read again here, since the write replaces both whole.
  */
 export const saveTeam = action({
   lane: "admin",

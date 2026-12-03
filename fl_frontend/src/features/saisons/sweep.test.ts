@@ -29,8 +29,8 @@ beforeEach(() => {
 });
 
 describe("one pass of the seasons' job", () => {
-  /* What the heartbeat names: the rows a pass left owed, which only a sum over every call tells apart from a healthy
-     pass. A call whose answer went uncounted would count none of its rows. */
+  /* The heartbeat names the rows a pass left owed, so a call whose answer went uncounted would hide its rows behind a
+     healthy pass. */
   it("leaves every row the calls passed over, each call counted", async () => {
     calls({ passedOver: { "POST /bewerbungen/sweep": 7, "POST /registrierungen/sweep": 8, "POST /saisons/sweep": 4 } });
 
