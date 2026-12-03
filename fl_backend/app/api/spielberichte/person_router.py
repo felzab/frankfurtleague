@@ -7,7 +7,6 @@ from app.api.identity.lookup import SubjectLookup
 from app.api.saisons.services import find_saison_past_refusal
 from app.api.spielberichte.crud import (
     anchor_the_pupils_named,
-    anchor_the_season_reported_in,
     pull_bericht_context,
     pull_named,
     write_bericht,
@@ -176,9 +175,10 @@ async def put_spielbericht_bericht(
                 spiel_nr=context.spiel["spiel_nr"],
                 session=session,
             )
-            # On every write, after the report's own, so a rival first write meets it there rather than on the season. The
-            # activation ending the season, which writes its row, then meets the season's status judged here.
-            await anchor_the_season_reported_in(saisons_collection=saisons_collection, saison_id=context.spiel["saison_id"], session=session)
+            # On every write, after the report's own, so a rival first write meets it there rather than on the season. A
+            # draw's removal and the activation ending the season each write the season's row, so they conflict with the
+            # report, and the activation then meets the season's status judged here.
+            await anchor_in_db(collection=saisons_collection, db_filter={"_id": context.spiel["saison_id"]}, session=session)
             # What else the write judged, so a referee record retired or erased, a fixture re-dated, called off or given
             # another referee, or a pupil newly named taken out of the squad, under it conflicts with it, and the retry
             # judges what that write left.

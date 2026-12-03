@@ -137,12 +137,6 @@ async def anchor_the_pupils_named(*, spieler_collection: AsyncCollection, spiele
     await anchor_in_db(collection=spieler_collection, db_filter={"_id": {"$in": ids}}, session=session)
 
 
-async def anchor_the_season_reported_in(*, saisons_collection: AsyncCollection, saison_id: str, session: AsyncClientSession) -> None:
-    """The season every report write, a draw's removal and the activation ending the season all write, so they conflict."""
-
-    await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
-
-
 async def write_bericht(
     *,
     spielberichte_collection: AsyncCollection,
