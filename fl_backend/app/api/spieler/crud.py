@@ -99,11 +99,7 @@ async def refuse_a_closed_kader(
     # Required: the anchor below closes the race.
     session: AsyncClientSession,
 ) -> None:
-    """Refuse `saison_past` when the season has finished: its squad rows are its record, as its other records are.
-
-    For a write moving a squad row, its number, position, level or role, or taking it out or back; a person's own facts
-    belong to no season and stay open.
-    """
+    """Refuse `saison_past` to a write moving a finished season's squad row, never to a person's own facts, which belong to no season."""
 
     # Anchored, so the status belongs to this write set: a rollover landing under the write conflicts and the retry
     # reads `past`.
@@ -181,15 +177,13 @@ async def erase_person_in_session(
     saison_spieler_collection: AsyncCollection,
     spielberichte_collection: AsyncCollection,
     aufstellungen_collection: AsyncCollection,
+    # A pupil the caller has judged erasable, which nothing here asks again.
     spieler_id: CustomObjectId,
     now: datetime,
     # Required, so a caller forgetting it is a TypeError rather than writes committing one by one.
     session: AsyncClientSession,
 ) -> PersonErased:
-    """Empty their report entries and their played matches' line-up entries, drop their other ones, remove them and their squad rows.
-
-    Whether they may be erased is the caller's to judge.
-    """
+    """Empty their report entries and their played matches' line-up entries, drop their other ones, remove them and their squad rows."""
 
     # Before any write, so an id no person holds is a 404 rather than an erasure of nothing.
     await pull_one_from_db(collection=spieler_collection, db_filter={"_id": spieler_id}, projection={"_id": 1}, session=session)
