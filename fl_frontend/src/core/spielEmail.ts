@@ -225,8 +225,7 @@ export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData
 
 /**
  * The word that a fixture whose call-off a party was told of takes place after all, around the slot it holds now, as
- * the call-off's own notice names its slot. No later mail is promised or denied: a request follows only where the
- * fixture's day is still ahead.
+ * the call-off's own notice names its slot.
  */
 export function buildSpielReinstatedEmail({ appointment }: FLSpielReinstatedData, { origin }: MailOrigin): Mail {
   return onNoun(
