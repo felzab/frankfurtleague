@@ -11,7 +11,7 @@ from app.core.crud import aggregate_many_from_db
 from app.core.readonly import ReadCollection
 
 
-async def state_of(
+async def delivery_of(
     *,
     outbox_collection: ReadCollection,
     reference: FLOutboxReference,
@@ -33,10 +33,10 @@ async def state_of(
     return None if newest is None else FLOutboxStatus.model_validate(newest)
 
 
-async def states_of(
+async def deliveries_of(
     *, outbox_collection: ReadCollection, collection: Collection, ids: Sequence[Any], session: AsyncClientSession | None = None
 ) -> dict[tuple[Any, str | None], FLOutboxStatus]:
-    """`state_of` for every seat of many records of one collection in one read, keyed by record id and seat.
+    """`delivery_of` for every seat of many records of one collection in one read, keyed by record id and seat.
 
     Sorted on the whole of `outbox_reference`, so the index hands the group its first row per record and seat.
     """

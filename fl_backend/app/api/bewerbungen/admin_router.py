@@ -54,7 +54,7 @@ from app.api.bewerbungen.services import (
     with_delivery,
 )
 from app.api.grants.guard import ADMIN_TIER
-from app.api.outbox.crud import states_of
+from app.api.outbox.crud import deliveries_of
 from app.api.outbox.schemas import FLBewerbungAbsageData, FLBewerbungZusageData, FLOutboxTeam
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
@@ -205,7 +205,7 @@ async def get_bewerbung(
     """One application, each seat's state judged today and `duplicate` taken over every open application of the season."""
 
     bewerbung_raw = await pull_one_from_db(collection=bewerbungen_collection, db_filter={"_id": bewerbung_id}, projection=WITHOUT_TOKEN_HASHES)
-    states = await states_of(outbox_collection=outbox_collection, collection=Collection.BEWERBUNGEN, ids=[bewerbung_raw["_id"]])
+    states = await deliveries_of(outbox_collection=outbox_collection, collection=Collection.BEWERBUNGEN, ids=[bewerbung_raw["_id"]])
     served = with_delivery(bewerbung_raw, states, today=today)
 
     team_id = bewerbung_raw.get("team_id")

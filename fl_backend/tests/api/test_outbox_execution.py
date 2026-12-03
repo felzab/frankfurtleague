@@ -11,7 +11,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.outbox.crud import state_of
+from app.api.outbox.crud import delivery_of
 from app.api.outbox.schemas import (
     FLBanData,
     FLOutboxData,
@@ -467,7 +467,7 @@ class TestTheDeliveryEvent:
             first = await event("undeliverable")
             await reported(database, answer.lease, row_id, "sent")
             applied = [first, await event("delayed"), await event("delivered"), await event("delivered", ObjectId())]
-            newest = await state_of(outbox_collection=database[Collection.OUTBOX], reference=REFERENCE)
+            newest = await delivery_of(outbox_collection=database[Collection.OUTBOX], reference=REFERENCE)
 
             row = await stored(database, row_id)
 

@@ -29,7 +29,7 @@ from app.api.invitations.services import (
     owed_invitation_mails,
     plan_invitation_mail,
 )
-from app.api.outbox.crud import states_of
+from app.api.outbox.crud import deliveries_of
 from app.api.outbox.services import enqueue_mails
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.schemas import FLSaisonRules
@@ -174,7 +174,7 @@ async def _membership_of(row_raw: Mapping[str, Any] | None, *, outbox_collection
     if row_raw is None:
         return None
 
-    states = await states_of(outbox_collection=outbox_collection, collection=Collection.SAISON_TEAMS, ids=[row_raw["_id"]])
+    states = await deliveries_of(outbox_collection=outbox_collection, collection=Collection.SAISON_TEAMS, ids=[row_raw["_id"]])
 
     return FLTeamMembership.model_validate(with_link_state(row_raw, today=today, states=states))
 

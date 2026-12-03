@@ -18,7 +18,7 @@ from app.api.bewerbungen.services import (
     reminder_seats,
     unreachable_seats,
 )
-from app.api.outbox.crud import states_of
+from app.api.outbox.crud import deliveries_of
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.core.clock import days_after
 from app.core.collections import Collection
@@ -132,7 +132,7 @@ async def sweep_saison(
                     return 0
 
                 # The seats' last mails, read in the same transaction: a seat whose mail did not arrive is not chased.
-                states = await states_of(
+                states = await deliveries_of(
                     outbox_collection=outbox_collection, collection=Collection.BEWERBUNGEN, ids=[stored["_id"]], session=session
                 )
                 unreachable = unreachable_seats(row=stored, states=states)
