@@ -5,8 +5,12 @@ import { SITE_LOCALE } from "./src/core/brand";
 import type { NextConfig } from "next";
 
 // Every locale an `I18nProvider` sets belongs here: React Aria's strings for any other are emptied
-// from the server bundle and the client's alike.
-const localeOptimization = optimizeLocales.turbopack({ locales: [SITE_LOCALE] });
+// from the server bundle and the client's alike. `en-US` stays beside it as React Aria's fallback: a
+// date field's range check reads the browser's language rather than the provider's, and a language
+// whose strings are emptied falls back to `en-US`, so with that emptied too, a date outside its
+// bounds crashes the page for every visitor whose browser is not set to German
+// (adobe/react-spectrum#6427).
+const localeOptimization = optimizeLocales.turbopack({ locales: [SITE_LOCALE, "en-US"] });
 
 const nextConfig: NextConfig = {
   // `compress` stays on: Cloudflare passes every answer but HTML through in Next's gzip, which measured smaller than
