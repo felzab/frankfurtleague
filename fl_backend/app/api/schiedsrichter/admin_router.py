@@ -164,7 +164,7 @@ async def post_schiedsrichter(
         await judge(session)
         return dry_run_passed()
 
-    async def judge_and_create(session: AsyncClientSession) -> Any:
+    async def judge_and_create(session: AsyncClientSession) -> None:
         await judge(session)
 
         created = await insert_live(
@@ -186,13 +186,11 @@ async def post_schiedsrichter(
             session=session,
         )
 
-        return created
-
     # One transaction over the judgement, the insert and the mail: a row written outside it would stand with a link
     # owed that an administrator was then told had been refused.
-    post_operation = await transact(db, judge_and_create)
+    await transact(db, judge_and_create)
 
-    return FLPostSchiedsrichterResponse(created_id=post_operation.inserted_id, confirmation=FLSchiedsrichterMint(email=email))
+    return FLPostSchiedsrichterResponse(confirmation=FLSchiedsrichterMint(email=email))
 
 
 @router.patch(

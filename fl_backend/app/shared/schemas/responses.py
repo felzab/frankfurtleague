@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.codes import Code
 from app.core.exceptions import Bound
-from app.shared.schemas.custom import CustomObjectId, CustomVersion
+from app.shared.schemas.custom import CustomVersion
 
 
 class BaseReadModel(BaseModel):
@@ -53,14 +53,8 @@ class FLFailureBody(BaseModel):
 
     error_code: Code
     trace_id: str
-    # Each body field the refusal judged, so a form marks it; empty where it judged none.
+    # Each field the refusal judged, so a form marks it; empty where it judged none.
     fields: list[FLRefusedField]
-
-
-class FLCreatedResponse(BaseReadModel):
-    """The id a create minted, which the caller reads the new record by."""
-
-    created_id: CustomObjectId
 
 
 class FLVersionResponse(BaseReadModel):

@@ -64,7 +64,6 @@ and a query one 422.
 caller reads still has to be kept true. A write that answers something answers what its caller reads
 next:
 
-- A create answers `FLCreatedResponse`, the minted id the caller opens the new record by.
 - An editor's save answers `FLVersionResponse`, the version its next save sends.
 - A dry run or a pass answers the report its caller shows or counts, and a dry run whose caller
   reads only whether the write would be refused answers 204.
@@ -74,8 +73,8 @@ next:
   (`fl_backend/app/api/identity/admin_router.py :: post_withdrawal`).
 - A write behind the passkey touch whose typed input the backend judges is sent dry before the
   touch, so its refusal stands on a field while the input does, and its dry run answers 204 beside
-  the write's own answer (`fl_backend/app/core/routing.py :: DRY_RUN_PASSED`): a create has no id to
-  answer before it writes, and the caller sends the write on a pass. A touched write with no typed
+  the write's own answer (`fl_backend/app/core/routing.py :: DRY_RUN_PASSED`): nothing is written
+  yet for it to answer, and the caller sends the write on a pass. A touched write with no typed
   input, such as a removal or a re-send, takes no dry run, since its refusal has no field to stand
   on and no input to keep.
 
@@ -135,11 +134,11 @@ computes the league table, which
 ## Errors
 
 **Every failure answers one body, `{error_code, trace_id, fields}`, whatever its status**, in the
-shape of RFC 9457's problem details with this API's own members alone. `fields` names each body
-field the refusal judged, each with its own `kind` and a domain rule's bounds as its `ctx`, and is
-empty where it judged none. A bound can be another field of the same payload, such as a span's
-start, but the body never carries the refused value or a stack trace. A code names one failure
-rather than a status class, and `fl_backend/app/core/codes.py :: Code` is every code's one spelling.
+shape of RFC 9457's problem details with this API's own members alone. `fields` names each field the
+refusal judged, each with its own `kind` and a domain rule's bounds as its `ctx`, and is empty where
+it judged none. A bound can be another field of the same payload, such as a span's start, but the
+body never carries the refused value or a stack trace. A code names one failure rather than a status
+class, and `fl_backend/app/core/codes.py :: Code` is every code's one spelling.
 `fl_backend/openapi.json` lists them once, as the failure body's `error_code` on the one shared
 response every operation's `default` refers to, whatever the status. The status follows RFC 9110:
 409 where the target's current state refuses the request, 422 where the payload contradicts itself,

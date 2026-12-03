@@ -13,6 +13,7 @@ from tests.config import ADMIN_KEY, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import ADDRESS, spielort_document
 from tests.session_headers import StampedHeaders
+from tests.stored import the_row
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -87,10 +88,11 @@ async def sent(url: str, method: str, path: str, payload: Mapping[str, Any]) -> 
         return await http.request(method, path, json=dict(payload), headers=StampedHeaders(ACTOR, ADMIN_KEY))
 
 
-async def stored_with_its_acts(database: AsyncDatabase, spielort_id: ObjectId) -> tuple[Mapping[str, Any], list[tuple[str, str, str | None]]]:
-    stored = await database[Collection.SPIELORTE].find_one({"_id": spielort_id})
-    rows = await database[Collection.ACTION_LOG].find({"record_id": spielort_id}, sort=[("_id", 1)]).to_list(length=None)
-    assert stored is not None
+async def stored_with_its_acts(
+    database: AsyncDatabase, which: ObjectId | Mapping[str, Any]
+) -> tuple[Mapping[str, Any], list[tuple[str, str, str | None]]]:
+    stored = await the_row(database, Collection.SPIELORTE, which)
+    rows = await database[Collection.ACTION_LOG].find({"record_id": stored["_id"]}, sort=[("_id", 1)]).to_list(length=None)
 
     return stored, [(row["action"], row["by"], row["label"]) for row in rows]
 
@@ -109,12 +111,13 @@ class TestAVenuesWrites:
             refused = await sent(mongo_replica_set_url, "POST", SPIELORTE, venue_payload(RETIRED_NAME))
             created = await sent(mongo_replica_set_url, "POST", SPIELORTE, venue_payload(f"  {NEW_NAME} "))
 
-            return refused, created, *await stored_with_its_acts(database, ObjectId(created.json()["created_id"]))
+            # By the name as stored, trimmed, which no two venues share.
+            return refused, created, *await stored_with_its_acts(database, {"name": NEW_NAME})
 
         refused, created, stored, acts = await on_a_league(mongo_replica_set_url, body)
 
         assert refusal_of(refused) == (409, Code.DUPLICATE_KEY)
-        assert created.status_code == 201
+        assert created.status_code == 204
         assert (stored["name"], stored["maps_query"], stored["default_mietpreis"], stored["inactive_since"]) == (
             NEW_NAME,
             f"{NEW_NAME}, {ADDRESS_LINE}, Deutschland",

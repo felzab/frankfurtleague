@@ -20,6 +20,7 @@ from tests.database import a_clean_database
 from tests.documents import address_change_document, rules_document, saison_document, spieler_document
 from tests.erasure import erased
 from tests.isolation import refused_code
+from tests.stored import the_row
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -74,8 +75,14 @@ async def ban(
     ban_reason: str = BAN_REASON,
     by: str = ADMIN,
     notify: bool = False,
-) -> Any:
-    return await ban_through_the_route(database, client, email=email, ban_reason=ban_reason, by=by, today=TODAY, notify=notify)
+) -> None:
+    await ban_through_the_route(database, client, email=email, ban_reason=ban_reason, by=by, today=TODAY, notify=notify)
+
+
+async def id_of(database: AsyncDatabase, address: str) -> ObjectId:
+    """The id of the ban stored for `address` as folded, which the list holds once."""
+
+    return (await the_row(database, Collection.BAN_LIST, {"address": address}))["_id"]
 
 
 async def lift(database: AsyncDatabase, client: AsyncMongoClient, ban_list_entry_id: ObjectId) -> None:
@@ -139,9 +146,10 @@ class TestTheList:
         """A ban the page cannot name is one nobody can lift."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            first = await ban(database, client)
-            second = await ban(database, client, email=OTHER, ban_reason="Bleibt stehen")
-            return first.created_id, second.created_id, (await get_ban_list_entries(database[Collection.BAN_LIST])).ban_list
+            await ban(database, client)
+            await ban(database, client, email=OTHER, ban_reason="Bleibt stehen")
+            listed = (await get_ban_list_entries(database[Collection.BAN_LIST])).ban_list
+            return await id_of(database, BANNED_RETYPED), await id_of(database, OTHER), listed
 
         first, second, rows = await on_a_clean_list(mongo_replica_set_url, body)
 
@@ -183,10 +191,10 @@ class TestLiftingABan:
         """A removal reaching past its own id would empty the list, which nothing else here would catch."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> list[str]:
-            created = await ban(database, client)
+            await ban(database, client)
             await ban(database, client, email=OTHER, ban_reason="Bleibt stehen")
 
-            await lift(database, client, ObjectId(created.created_id))
+            await lift(database, client, await id_of(database, BANNED_RETYPED))
 
             return [str(row["ban_reason"]) for row in await rows_of(database)]
 
@@ -211,16 +219,17 @@ class TestTheLogOfABan:
         """The log keeps a row twelve months and holds an address only on a grant act: a banned person's is no administrator's."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            created = await ban(database, client)
-            await lift(database, client, ObjectId(created.created_id))
+            await ban(database, client)
+            banned = await id_of(database, BANNED_RETYPED)
+            await lift(database, client, banned)
 
-            return ObjectId(created.created_id), await database[Collection.ACTION_LOG].find().sort("_id", 1).to_list(None)
+            return banned, await database[Collection.ACTION_LOG].find().sort("_id", 1).to_list(None)
 
-        created_id, rows = await on_a_clean_list(mongo_replica_set_url, body)
+        banned, rows = await on_a_clean_list(mongo_replica_set_url, body)
 
         assert [(row["action"], row["by"], row["record_id"], row["label"]) for row in rows] == [
-            ("ban.added", ADMIN, created_id, None),
-            ("ban.removed", ADMIN, created_id, None),
+            ("ban.added", ADMIN, banned, None),
+            ("ban.removed", ADMIN, banned, None),
         ]
         assert BANNED_RETYPED not in str(rows)
 

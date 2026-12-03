@@ -1025,7 +1025,7 @@ class TestAHoldersOwnChange:
 
             return added, outcome, await database[Collection.ADDRESS_CHANGES].count_documents(build_address_filter(EMAIL))
 
-        assert await on_a_person(mongo_replica_set_url, body) == ([201], Code.ADMIN_ADDRESS, 0)
+        assert await on_a_person(mongo_replica_set_url, body) == ([204], Code.ADMIN_ADDRESS, 0)
 
     @pytest.mark.parametrize(
         ("what", "moves"),

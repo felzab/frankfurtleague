@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from fastapi import APIRouter, FastAPI
 from fastapi.openapi.utils import get_openapi
@@ -136,9 +136,15 @@ def with_failure_responses(document: Mapping[str, Any]) -> dict[str, Any]:
     return {**document, "components": {**components, "schemas": schemas, "responses": {FAILURE_RESPONSE: failure}}}
 
 
-# Every alias a frontend constant is checked against: a value a page, a mail or a control states, and the domain
-# rules' kinds and the field codes, which the catalogue's phrases are keyed by. No model names `Rule` or `FieldCode`: a
-# refused field's `kind` is one of Pydantic's own error types as often.
+# The frontend's bounds on each call to this API, each call to an hourly pass and each send to the mail provider, which
+# the backend's two deadlines end inside and the outbox's lease is counted from.
+type FLFetchTimeoutMs = Literal[15000]
+type FLPassFetchTimeoutMs = Literal[65000]
+type FLMailTimeoutMs = Literal[15000]
+
+# Every alias a frontend constant is checked against: a value a page, a mail or a control states, the frontend's call
+# bounds, and the domain rules' kinds and the field codes, which the catalogue's phrases are keyed by. No model names
+# `Rule` or `FieldCode`: a refused field's `kind` is one of Pydantic's own error types as often.
 MIRRORED_CONSTANTS: Final = (
     *ADDRESS_CHANGE_BOUNDS,
     *GRANT_BOUNDS,
@@ -152,8 +158,11 @@ MIRRORED_CONSTANTS: Final = (
     FLBanDurationSaisons,
     FLDeliveryDeadlineDays,
     FLErasedActorMarker,
+    FLFetchTimeoutMs,
     FLKontaktEmailMaxLength,
+    FLMailTimeoutMs,
     FLOutboxRetentionDays,
+    FLPassFetchTimeoutMs,
     FLTeamShorthandLength,
     FieldCode,
     Rule,

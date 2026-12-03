@@ -250,7 +250,8 @@ class TestTheCreateIsTheInvitation:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             response = await create(database, client)
-            row = await stored(database, response.answer.created_id)
+            # By the name, which no two referees share.
+            row = await the_row(database, Collection.SCHIEDSRICHTER, {"name": NAME})
 
             return response, row
 

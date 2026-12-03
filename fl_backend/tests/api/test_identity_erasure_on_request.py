@@ -198,7 +198,7 @@ class TestAGrantHoldersAddress:
 
         response, held, left, row = await on_a_league_of_its_own(mongo_replica_set_url, body)
 
-        assert (response.status_code, response.json().get("error_code"), granted) == (403, Code.ADMIN_ADDRESS, [201])
+        assert (response.status_code, response.json().get("error_code"), granted) == (403, Code.ADMIN_ADDRESS, [204])
         assert row is not None and row["admin_tier"] == "administration"
         # The rows the grant wrote aside, every value stands where it stood.
         assert aside_the_grants_own_rows(left) == aside_the_grants_own_rows(held)

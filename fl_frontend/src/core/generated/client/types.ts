@@ -1953,14 +1953,6 @@ export const FLConfirmationState = {
 } as const;
 
 /**
- * The id a create minted, which the caller reads the new record by.
- */
-export interface FLCreatedResponse {
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  created_id: string;
-}
-
-/**
  * Why the application was declined.
  */
 export interface FLDeclineBewerbungPayload {
@@ -2208,6 +2200,8 @@ export interface FLFailureBody {
   fields: FLRefusedField[];
   trace_id: string;
 }
+
+export type FLFetchTimeoutMs = 15000;
 
 /**
  * Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.
@@ -2723,6 +2717,8 @@ export interface FLLandingResponse {
   counts: FLLandingCounts;
   saison: FLLandingBeforeStart | FLLandingRunning | FLLandingDecided | null;
 }
+
+export type FLMailTimeoutMs = 15000;
 
 export type FLMailboxAnchorRetentionHours = 1;
 
@@ -3404,6 +3400,8 @@ export interface FLOwnSaisonsResponse {
 
 export type FLOwnerWaitDays = 7;
 
+export type FLPassFetchTimeoutMs = 65000;
+
 /**
  * A seat holder's edit of a squad row.
  */
@@ -3782,10 +3780,6 @@ export interface FLPostSaisonPayload {
   start_date: string;
 }
 
-export interface FLPostSaisonResponse {
-  created_id: string;
-}
-
 export interface FLPostSchiedsrichterPayload {
   /** @minimum 0 */
   default_payment: number;
@@ -3800,12 +3794,10 @@ export interface FLPostSchiedsrichterPayload {
 }
 
 /**
- * The created referee and the link the create owed them, which every create owes.
+ * The link the create owed the referee, which every create owes.
  */
 export interface FLPostSchiedsrichterResponse {
   confirmation: FLSchiedsrichterMint;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  created_id: string;
 }
 
 export interface FLPostSpielortPayload {

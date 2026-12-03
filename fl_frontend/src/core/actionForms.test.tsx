@@ -92,7 +92,7 @@ describe("each form's posted names meet its lane's keys", () => {
       default_payment: "25",
     };
     everyBoxTyped(names, typed);
-    takes(["POST", "/schiedsrichter", { created_id: ID, confirmation: { email: "erika@example.org" } }]);
+    takes(["POST", "/schiedsrichter", { confirmation: { email: "erika@example.org" } }]);
 
     // The dialog is behind the passkey touch, which posts the page's holder beside its boxes (`Dialog`'s `touch`). The
     // note names the mailbox the link went to, in wording from a catalogue this core test may not import.
@@ -129,7 +129,7 @@ describe("each form's posted names meet its lane's keys", () => {
       default_mietpreis: "40",
     };
     everyBoxTyped(names, typed);
-    takes(["POST", "/spielorte", { created_id: ID }]);
+    takes(["POST", "/spielorte", new Response(null, { status: 204 })]);
 
     expect(await createSpielort(formOf(names, typed))).toStrictEqual({ ok: true, value: undefined });
     expect(requestsSent()).toStrictEqual([
@@ -150,7 +150,7 @@ describe("each form's posted names meet its lane's keys", () => {
     const names = namesIn(<CreateFields next={{ start: null, end: null }} />);
     const typed = { start_date: "2027-03-06", end_date: "2027-07-03" };
     everyBoxTyped(names, typed);
-    takes(["POST", "/saisons", { created_id: "2027" }]);
+    takes(["POST", "/saisons", new Response(null, { status: 204 })]);
 
     expect(await createSaison(formOf(names, typed))).toStrictEqual({ ok: true, value: undefined });
     expect(requestsSent()).toStrictEqual([["POST /saisons", { start_date: "2027-03-06", end_date: "2027-07-03" }]]);

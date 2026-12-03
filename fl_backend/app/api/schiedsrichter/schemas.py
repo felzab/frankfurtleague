@@ -21,7 +21,7 @@ from app.shared.schemas.custom import (
 from app.shared.schemas.einwilligung import FLSchiedsrichterTextVersions, cite_their_kind
 from app.shared.schemas.kontakt import CustomKontaktName, CustomStoredAddress, FLKontakt, FLKontaktPayload
 from app.shared.schemas.literals import FLConfirmationState, FLEinwilligungScope
-from app.shared.schemas.responses import BasePayload, BaseReadModel, FLCreatedResponse
+from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
 class _SchiedsrichterWritable(BaseModel):
@@ -184,8 +184,8 @@ class FLSchiedsrichterReactivateResponse(BaseReadModel):
     confirmation: FLSchiedsrichterMint | None
 
 
-class FLPostSchiedsrichterResponse(FLCreatedResponse):
-    """The created referee and the link the create owed them, which every create owes."""
+class FLPostSchiedsrichterResponse(BaseReadModel):
+    """The link the create owed the referee, which every create owes."""
 
     confirmation: FLSchiedsrichterMint
 

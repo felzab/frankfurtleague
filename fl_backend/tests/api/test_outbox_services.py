@@ -1,8 +1,6 @@
-import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any, Final
+from typing import Any, get_args
 
 import pytest
 from bson import ObjectId
@@ -31,6 +29,7 @@ from app.api.outbox.services import (
 from app.api.spielbestaetigungen.services import austritt_notices_of, team_mails
 from app.core import clock
 from app.core.collections import Collection
+from app.main import FLFetchTimeoutMs, FLMailTimeoutMs
 from app.readback import RECORD_MODELS
 
 APPOINTMENT = FLSpielMailAppointment(team1="Adler", team2="Bieber", date="2026-05-02", time="10:00:00")
@@ -155,18 +154,16 @@ def test_the_read_back_refuses_an_open_row_lacking_a_key_the_hand_out_reads(miss
         RECORD_MODELS[Collection.OUTBOX].model_validate(stored, extra="forbid")
 
 
-# The frontend drain's two bounds: one on each call to this API, one on each send to the provider.
-DRAIN_BOUNDS: Final = json.loads((Path(__file__).resolve().parents[1] / "shared" / "drain_bounds.json").read_bytes().decode("utf-8"))
-
-
 def test_the_lease_outlasts_a_page_of_sends_and_reports_at_their_bounds():
     """A claim's rows go to the next drain once its lease lapses, so a page outliving it is sent twice.
 
     The second mail carries a fresh link, which kills the first one's.
     """
 
-    call = timedelta(milliseconds=DRAIN_BOUNDS["fetch_timeout_ms"])
-    send = timedelta(milliseconds=DRAIN_BOUNDS["mail_timeout_ms"])
+    (call_ms,) = get_args(FLFetchTimeoutMs.__value__)
+    (send_ms,) = get_args(FLMailTimeoutMs.__value__)
+    call = timedelta(milliseconds=call_ms)
+    send = timedelta(milliseconds=send_ms)
 
     # The claim's own answer, then each send and the report after it.
     assert call + PAGE * (send + call) < LEASE_DURATION

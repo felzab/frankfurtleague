@@ -9,8 +9,6 @@ import { posted } from "@/test-support/posted";
 
 import { SUBMITTED } from "./ends";
 
-import type { FLCreatedResponse } from "@/core/generated/client/types";
-
 /** The token the form posts, which Cloudflare judges. */
 const TOKEN = "token";
 
@@ -31,7 +29,7 @@ const judging =
 serveHost(CLOUDFLARE, judging({ success: true, "error-codes": [] }));
 // The application's one write; anything else is unanswered and fails the case.
 const backend = serveBackend(({ method, path }) =>
-  method === "POST" && path === "/bewerbungen" ? ({ created_id: "6890a1b2c3d4e5f607190001" } satisfies FLCreatedResponse) : undefined,
+  method === "POST" && path === "/bewerbungen" ? new Response(null, { status: 204 }) : undefined,
 );
 // A visitor with no session: the public lane reads no sign-in, only the request.
 doubleNextRequest();

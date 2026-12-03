@@ -8,8 +8,6 @@ import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
-import type { FLCreatedResponse } from "@/core/generated/client/types";
-
 /** What Cloudflare's published test site key mints (https://developers.cloudflare.com/turnstile/troubleshooting/testing/). */
 const BOT_CHECK_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 
@@ -24,7 +22,7 @@ const siteverify = serveHost("https://challenges.cloudflare.com", ({ method, url
 );
 // The registration's one write, answered as the backend stores it.
 const backend = serveBackend(({ method, path }) =>
-  method === "POST" && path === "/registrierungen" ? ({ created_id: "6890a1b2c3d4e5f607190001" } satisfies FLCreatedResponse) : undefined,
+  method === "POST" && path === "/registrierungen" ? new Response(null, { status: 204 }) : undefined,
 );
 doubleNextRequest();
 

@@ -190,10 +190,10 @@ async def register(
     key: UUID | None = None,
     registrierungen: Any = None,
     **overrides: Any,
-) -> Any:
+) -> None:
     """A fresh key per call unless the case names one, so every other case here is a first press."""
 
-    return await post_registrierung(
+    await post_registrierung(
         registrierung_data=FLPostRegistrierungPayload.model_validate(payload(**overrides)),
         idempotency_key=key or uuid4(),
         registrierungen_collection=registrierungen if registrierungen is not None else database[Collection.REGISTRIERUNGEN],
@@ -256,13 +256,13 @@ class TestWhatASubmissionStores:
         """No token on the wire and no hash yet: the row's link lives where the owed mail names it, minted when it is sent."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            response = await register(database, client)
+            await register(database, client)
             stored = await database[Collection.REGISTRIERUNGEN].find_one({})
 
             assert stored is not None
-            return response, stored, await owed_of(database)
+            return stored, await owed_of(database)
 
-        response, stored, owed = await on_a_league(mongo_replica_set_url, body)
+        stored, owed = await on_a_league(mongo_replica_set_url, body)
 
         assert stored["confirmation"]["token_hashes"] == []
         assert stored["confirmation"]["sent_at"] == TODAY
@@ -270,7 +270,7 @@ class TestWhatASubmissionStores:
             (
                 "registrierung_confirmation",
                 PUPIL_EMAIL,
-                response.created_id,
+                stored["_id"],
                 {"paths": ["confirmation.token_hashes"], "addresses": ["email"], "replaced": False},
             )
         ]
@@ -306,30 +306,27 @@ class TestTheSubmissionKey:
 
     async def test_a_second_press_stores_no_second_row_owes_no_second_mail_and_answers_as_the_first(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            first = await register(database, client, key=KEY)
-            second = await register(database, client, key=KEY)
+            await register(database, client, key=KEY)
+            await register(database, client, key=KEY)
 
-            return first, second, await rows_of(database), await owed_of(database)
+            return await rows_of(database), await owed_of(database)
 
-        first, second, rows, owed = await on_a_league(mongo_replica_set_url, body)
+        rows, owed = await on_a_league(mongo_replica_set_url, body)
 
         assert len(rows) == 1
-        assert second.created_id == first.created_id
         assert [row["kind"] for row in owed] == ["registrierung_confirmation"]
 
     async def test_a_replay_answers_after_the_invite_was_revoked(self, mongo_replica_set_url: str):
         """Looked up before every judgement: the first press opened a live invite, and its answer outlives the revocation."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            first = await register(database, client, key=KEY)
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[int, int]:
+            await over_the_wire(mongo_replica_set_url, key=str(KEY))
             await database[Collection.INVITATIONS].update_one({"_id": INVITATION_OID}, {"$set": {"revoked_at": TODAY}})
-            second = await register(database, client, key=KEY)
+            second = await over_the_wire(mongo_replica_set_url, key=str(KEY))
 
-            return first.created_id, second.created_id
+            return second.status_code, len(await rows_of(database))
 
-        first, second = await on_a_league(mongo_replica_set_url, body)
-
-        assert first == second
+        assert await on_a_league(mongo_replica_set_url, body) == (204, 1)
 
     async def test_a_press_whose_lookup_ran_before_the_first_commit_is_answered_by_the_retry(self, mongo_replica_set_url: str):
         """Why no duplicate-key arm exists: the lookup opens the snapshot, and a later commit meets the mailbox's anchor as a write conflict."""
@@ -340,14 +337,14 @@ class TestTheSubmissionKey:
             async with asyncio.TaskGroup() as group:
                 second = group.create_task(register(database, client, key=KEY, registrierungen=held))
                 await held.until_held(second)
-                first = await register(database, client, key=KEY)
+                await register(database, client, key=KEY)
                 committed.set()
 
-            return first.created_id, second.result().created_id, held.lookups, held.insert_failures, len(await rows_of(database))
+            return held.lookups, held.insert_failures, len(await rows_of(database))
 
-        first, second, lookups, failures, stored = await on_a_league(mongo_replica_set_url, body)
+        lookups, failures, stored = await on_a_league(mongo_replica_set_url, body)
 
-        assert (second, stored) == (first, 1)
+        assert stored == 1
         # `with_transaction` retries the anchor's `WriteConflict`, ahead of any insert: the second run's lookup finds the row.
         assert (lookups, failures) == (2, [])
 
@@ -369,7 +366,7 @@ class TestTheKeyOverTheWire:
 
             return response.status_code, [row.get("idempotency_key") for row in await rows_of(database)]
 
-        assert await on_a_league(mongo_replica_set_url, body) == (201, [str(KEY)])
+        assert await on_a_league(mongo_replica_set_url, body) == (204, [str(KEY)])
 
 
 class TestAMailboxPastTheBound:

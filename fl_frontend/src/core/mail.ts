@@ -21,7 +21,13 @@ import { boundCall, getRequestTraceId } from "./requestScope";
 import { mintTraceId } from "./trace";
 
 import type { MailSender } from "./emailShell";
-import type { FLOutboxHandout, FLOutboxResultPayload, FLOutboxResultPayloadResult, FLOutboxResultResponse } from "./generated/client/types";
+import type {
+  FLMailTimeoutMs,
+  FLOutboxHandout,
+  FLOutboxResultPayload,
+  FLOutboxResultPayloadResult,
+  FLOutboxResultResponse,
+} from "./generated/client/types";
 
 const MAIL_ENDPOINT = "https://api.resend.com/emails";
 
@@ -43,7 +49,7 @@ const REPLY_TO = KONTAKT_EMAIL;
 
 // Bounds the whole call: a per-attempt budget would multiply by the
 // attempts below, and the backend's lease on a page of sends, its `LEASE_DURATION`, is counted from both.
-export const MAIL_TIMEOUT_MS = 15000;
+const MAIL_TIMEOUT_MS = 15000 satisfies FLMailTimeoutMs;
 
 /** Three, because the provider's own transient set is a rate limit or a blip and neither clears on the instant. */
 const MAIL_ATTEMPTS = 3;

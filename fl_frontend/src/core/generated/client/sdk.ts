@@ -53,7 +53,6 @@ import type {
   FLBewerbungKontaktSeatResponse,
   FLBewerbungSingleResponse,
   FLBewerbungSweepResponse,
-  FLCreatedResponse,
   FLDeclineBewerbungPayload,
   FLEinwilligungWithdrawalPayload,
   FLEinwilligungWithdrawalReport,
@@ -98,7 +97,6 @@ import type {
   FLPostGrantPayload,
   FLPostRegistrierungPayload,
   FLPostSaisonPayload,
-  FLPostSaisonResponse,
   FLPostSchiedsrichterPayload,
   FLPostSchiedsrichterResponse,
   FLPostSpielortPayload,
@@ -660,15 +658,15 @@ export const getBanListPostBanListEntryUrl = (params?: BanListPostBanListEntryPa
  * Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
  *
  * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A
- * `dry_run` is refused as the ban would be, and answers 204 and writes nothing where it would land.
+ * `dry_run` is refused as the ban would be, and writes nothing.
  * @summary Ban an email address
  */
 export const banListPostBanListEntry = async (
   fLPostBanListEntryPayload: FLPostBanListEntryPayload,
   params?: BanListPostBanListEntryParams,
   options?: Parameters<typeof adminKeyDryRunTransport>[1],
-): Promise<FLCreatedResponse | void> => {
-  return adminKeyDryRunTransport<FLCreatedResponse | void>(getBanListPostBanListEntryUrl(params), {
+): Promise<void> => {
+  return adminKeyDryRunTransport<void>(getBanListPostBanListEntryUrl(params), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -720,14 +718,14 @@ export const getBewerbungenPostBewerbungUrl = () => {
 /**
  * Store one school's application to play one season, and mail each contact person their confirmation link, one per person.
  *
- * A second press with an `Idempotency-Key` already stored answers the application that key holds and stores nothing.
+ * A second press with an `Idempotency-Key` already stored answers as the first did and stores nothing.
  * @summary Submit a Bewerbung
  */
 export const bewerbungenPostBewerbung = async (
   fLPostBewerbungPayload: FLPostBewerbungPayload,
   options?: Parameters<typeof baseKeyTransport>[1],
-): Promise<FLCreatedResponse> => {
-  return baseKeyTransport<FLCreatedResponse>(getBewerbungenPostBewerbungUrl(), {
+): Promise<void> => {
+  return baseKeyTransport<void>(getBewerbungenPostBewerbungUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -997,15 +995,15 @@ export const getGrantsPostGrantUrl = (params?: GrantsPostGrantParams) => {
  * Add an address as `administration`, holding once its wait has passed; only the owner adds one, and no request grants `owner`.
  *
  * Every holder in effect and the address named are told, with the date it holds from. A `dry_run` is refused as the
- * addition would be, and answers 204 and writes nothing where it would land.
+ * addition would be, and writes nothing.
  * @summary Add an administrator
  */
 export const grantsPostGrant = async (
   fLPostGrantPayload: FLPostGrantPayload,
   params?: GrantsPostGrantParams,
   options?: Parameters<typeof adminKeyDryRunTransport>[1],
-): Promise<FLCreatedResponse | void> => {
-  return adminKeyDryRunTransport<FLCreatedResponse | void>(getGrantsPostGrantUrl(params), {
+): Promise<void> => {
+  return adminKeyDryRunTransport<void>(getGrantsPostGrantUrl(params), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -1375,15 +1373,15 @@ export const getRegistrierungenPostRegistrierungUrl = () => {
 /**
  * Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.
  *
- * A press repeating a stored `Idempotency-Key` answers the registration the first one stored, whatever its body says,
- * and owes no second mail.
+ * A press repeating a stored `Idempotency-Key` answers as the first one did, whatever its body says, and owes no second
+ * mail.
  * @summary Register through a team's link
  */
 export const registrierungenPostRegistrierung = async (
   fLPostRegistrierungPayload: FLPostRegistrierungPayload,
   options?: Parameters<typeof baseKeyTransport>[1],
-): Promise<FLCreatedResponse> => {
-  return baseKeyTransport<FLCreatedResponse>(getRegistrierungenPostRegistrierungUrl(), {
+): Promise<void> => {
+  return baseKeyTransport<void>(getRegistrierungenPostRegistrierungUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -1596,7 +1594,7 @@ export const getSaisonsPostSaisonUrl = () => {
 };
 
 /**
- * Create the next season, always `future`, from its two days, answering the id it minted.
+ * Create the next season, always `future`, from its two days.
  *
  * Its id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league
  * holds at most one planned season.
@@ -1605,8 +1603,8 @@ export const getSaisonsPostSaisonUrl = () => {
 export const saisonsPostSaison = async (
   fLPostSaisonPayload: FLPostSaisonPayload,
   options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<FLPostSaisonResponse> => {
-  return adminKeyTransport<FLPostSaisonResponse>(getSaisonsPostSaisonUrl(), {
+): Promise<void> => {
+  return adminKeyTransport<void>(getSaisonsPostSaisonUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -2795,8 +2793,8 @@ export const getSpielortePostSpielortUrl = () => {
 export const spielortePostSpielort = async (
   fLPostSpielortPayload: FLPostSpielortPayload,
   options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<FLCreatedResponse> => {
-  return adminKeyTransport<FLCreatedResponse>(getSpielortePostSpielortUrl(), {
+): Promise<void> => {
+  return adminKeyTransport<void>(getSpielortePostSpielortUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
