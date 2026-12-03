@@ -440,16 +440,8 @@ class FLPostBewerbungPayload(BasePayload):
     kontakte: FLBewerbungKontaktePayload
     trikot: FLBewerbungTrikotPayload
     kader: FLBewerbungKaderPayload
-    # Required where `wunschgegner` is defaulted: a wish has a null answer and a cohort's size has
-    # none, so an omitted key is a 422. `ge=1` -- a school with no Abi-Jahrgang fields no team.
+    # `ge=1` -- a school with no Abi-Jahrgang fields no team.
     stufengroesse: int = Field(ge=1, le=BEWERBUNG_STUFENGROESSE_MAX)
-    # Defaulted where this payload's other nullable keys are required: the deploy recreates both packages at one pinned
-    # build, so the only form older than this field is a page already open in a visitor's browser across a recreate.
-
-    # What the default costs: `extra="forbid"` makes a misspelled key a 422 while an omitted one is a
-    # silent null, so a frontend regression that stops sending this ships green -- where every
-    # sibling's omission is a 422.
-
     # No floor, `parse_empty_string_to_none` leaving nothing between null and a real name:
     # `min_length` counts characters, so spaces alone would be stored as a wish the school made.
     wunschgegner: Annotated[
@@ -460,7 +452,7 @@ class FLPostBewerbungPayload(BasePayload):
         ]
         | None,
         BeforeValidator(parse_empty_string_to_none),
-    ] = None
+    ]
 
 
 class FLBewerbungSchuleOption(BaseModel):
