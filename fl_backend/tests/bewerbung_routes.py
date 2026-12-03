@@ -1,5 +1,5 @@
 """
-TESTS · the routes a seat's link reaches, each called by its own function outside a request, every collection wired from one database
+TESTS · the application routes several suites drive, each called by its own function outside a request, every collection wired from one database
 
 A collection a case hands in instead replaces the wired one by its parameter's name.
 """
@@ -12,9 +12,9 @@ from pydantic import TypeAdapter
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.bewerbungen.admin_router import resend_kontakt_confirmation
+from app.api.bewerbungen.admin_router import accept_bewerbung, decline_bewerbung, resend_kontakt_confirmation
 from app.api.bewerbungen.public_router import get_confirmation_view, post_confirmation
-from app.api.bewerbungen.schemas import FLBewerbungEinwilligungAnswerPayload
+from app.api.bewerbungen.schemas import FLAcceptBewerbungPayload, FLBewerbungEinwilligungAnswerPayload, FLDeclineBewerbungPayload
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.literals import FLKontaktSeat
 from tests.handles import wired
@@ -47,6 +47,43 @@ async def resent(database: AsyncDatabase, bewerbung_id: Any, seat: FLKontaktSeat
         bewerbung_id=bewerbung_id,
         seat=seat,
         **wired(resend_kontakt_confirmation, database, **replaced),
+        db=database.client,
+        today=today,
+        germany_now=germany_now,
+    )
+
+
+async def accepted(
+    database: AsyncDatabase,
+    client: AsyncMongoClient,
+    bewerbung_id: Any,
+    body: Mapping[str, Any],
+    *,
+    today: str,
+    germany_now: datetime,
+    **replaced: Any,
+) -> Any:
+    """An administrator's acceptance, `body` naming the group, the colour, a new school's code and the version read."""
+
+    return await accept_bewerbung(
+        bewerbung_id=bewerbung_id,
+        acceptance_data=FLAcceptBewerbungPayload.model_validate(dict(body)),
+        **wired(accept_bewerbung, database, **replaced),
+        db=client,
+        today=today,
+        germany_now=germany_now,
+    )
+
+
+async def declined(
+    database: AsyncDatabase, bewerbung_id: Any, body: Mapping[str, Any], *, today: str, germany_now: datetime, **replaced: Any
+) -> Any:
+    """An administrator's decline, `body` naming the reason mailed and the version read."""
+
+    return await decline_bewerbung(
+        bewerbung_id=bewerbung_id,
+        decline_data=FLDeclineBewerbungPayload.model_validate(dict(body)),
+        **wired(decline_bewerbung, database, **replaced),
         db=database.client,
         today=today,
         germany_now=germany_now,
