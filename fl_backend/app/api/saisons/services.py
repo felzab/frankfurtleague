@@ -259,8 +259,7 @@ def find_shape_refusal(
     if _qualifiers_refusal(proposed) is not None or _draw_refusal(proposed) is not None or _loss_refusal(proposed) is not None:
         return None
 
-    qualifiers = proposed.number_of_gruppen * proposed.qualifiers_per_gruppe
-    if not knockout_phases_for(qualifiers):
+    if not knockout_phases_for(qualifier_count(proposed)):
         return APIError(HTTPStatus.UNPROCESSABLE_CONTENT, Code.RULES_BRACKET_IMPOSSIBLE)
 
     return None
