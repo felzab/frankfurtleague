@@ -61,9 +61,9 @@ from .address_change_harness import (
     OTHER_OID,
     OWNER,
     PENDING_OID,
-    REFEREE_OID,
     ROW_OID,
     SAISON_ID,
+    SCHIEDSRICHTER_OID,
     SECOND_ADMIN,
     SECOND_TEAM_OID,
     SPIELER_OID,
@@ -723,7 +723,7 @@ class TestTheNewAddressesOwnRecords:
             minted = await start(database, client)
             seen = (await view(database, client, minted.token)).state
             refused = await refused_code(answer(database, client, minted.token))
-            found = seen, refused, (await the_row(database, Collection.SCHIEDSRICHTER, REFEREE_OID))["kontakt"]["email"]
+            found = seen, refused, (await the_row(database, Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID))["kontakt"]["email"]
 
         assert found == ("not_confirmable", Code.ADDRESS_CHANGE_TAKEN, EMAIL)
 

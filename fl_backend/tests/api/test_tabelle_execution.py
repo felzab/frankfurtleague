@@ -211,7 +211,7 @@ async def seeded(mongo_replica_set_url: str) -> AsyncIterator[AsyncDatabase]:
         yield database
 
 
-async def standings(database: AsyncDatabase) -> dict[str, Mapping[str, Any]]:
+async def tabelle_rows(database: AsyncDatabase) -> dict[str, Mapping[str, Any]]:
     pipeline = build_team_pipeline(saison_id=SAISON_ID)
 
     return {row["name"]: row for row in await (await database[Collection.TEAMS].aggregate(pipeline)).to_list(length=None)}
@@ -228,10 +228,10 @@ class TestTheTabelleRead:
         # Frida played only a knockout fixture, called off, so every figure of hers is zero.
         assert rows == {NAMES[team_id]: GRUPPENPHASE.get(team_id, FLTeamStatistik()) for team_id in NAMES if team_id != EXTERN}
 
-    async def test_the_season_row_supplies_the_name_the_gruppe_and_the_whole_austritt(self, seeded: AsyncDatabase):
+    async def test_the_saison_row_supplies_the_name_the_gruppe_and_the_whole_austritt(self, seeded: AsyncDatabase):
         """The club's own name is one it took later; the record travels whole, as a flag would pass a presence check."""
 
-        rows = await standings(seeded)
+        rows = await tabelle_rows(seeded)
 
         assert "Anna-Schule" not in rows
         assert (rows["Dirk"]["gruppe"], rows["Dirk"]["austritt"]) == ("B", AUSTRITT)

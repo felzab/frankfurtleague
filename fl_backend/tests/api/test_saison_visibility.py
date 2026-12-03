@@ -38,7 +38,7 @@ async def frame_read(url: str) -> Any:
 
 @pytest.mark.db
 class TestTheFrame:
-    async def test_it_lists_the_readable_seasons_newest_first_beside_the_active_one(self, seeded_league: str):
+    async def test_it_lists_the_readable_saisons_newest_first_beside_the_active_one(self, seeded_league: str):
         response = await frame_read(seeded_league)
 
         assert ([saison.id for saison in response.saisons], response.active_saison_id) == ([RUNNING, ARCHIVED], RUNNING)

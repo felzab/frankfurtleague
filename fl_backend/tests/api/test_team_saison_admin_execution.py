@@ -168,7 +168,7 @@ class TestTheOneSave:
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults)) == (Code.TRIKOT_FARBE_TAKEN, (("trikot_farbe",),))
         assert row["trikot_farbe"] is None
 
-    async def test_a_rename_onto_another_club_of_the_season_is_refused_on_its_box(self, mongo_replica_set_url: str):
+    async def test_a_rename_onto_another_club_of_the_saison_is_refused_on_its_box(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
             with pytest.raises(APIError) as refused:
                 await save(database, name="Bieber")
@@ -216,7 +216,7 @@ class TestTheOneSave:
         assert second > first
         assert colour == "blau"
 
-    async def test_a_finished_season_takes_the_team_and_keeps_its_row(self, mongo_replica_set_url: str):
+    async def test_a_finished_saison_takes_the_team_and_keeps_its_row(self, mongo_replica_set_url: str):
         """A past season's row is the name it was played under, so the rename stops at the club."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="past") as database:
@@ -229,7 +229,7 @@ class TestTheOneSave:
         assert version == team["version"]
 
     @pytest.mark.parametrize("changed", [{"gruppe": "B"}, {"trikot_farbe": "rot"}], ids=["the group", "the colour"])
-    async def test_a_finished_season_refuses_its_row_moving_and_saves_nothing(self, mongo_replica_set_url: str, changed: dict[str, Any]):
+    async def test_a_finished_saison_refuses_its_row_moving_and_saves_nothing(self, mongo_replica_set_url: str, changed: dict[str, Any]):
         """Its table and podium are read off these rows, whatever else the save carries."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="past") as database:
@@ -239,7 +239,7 @@ class TestTheOneSave:
 
 
 class TestTheRetirement:
-    async def test_a_team_in_a_running_season_stays_in_the_league(self, mongo_replica_set_url: str):
+    async def test_a_team_in_a_running_saison_stays_in_the_league(self, mongo_replica_set_url: str):
         """Only a stale page reaches this, the button being locked: retired, the club drops out of the reads and placings shift."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="active") as database:
@@ -286,7 +286,7 @@ class TestTheEntry:
 
         assert (refused.value.error_code, tuple(fault.path for fault in refused.value.faults)) == (Code.DUPLICATE_KEY, (("shorthand",),))
 
-    async def test_a_team_the_season_holds_is_refused_by_its_code(self, mongo_replica_set_url: str):
+    async def test_a_team_the_saison_holds_is_refused_by_its_code(self, mongo_replica_set_url: str):
         """A dialog left open over an acceptance: named by its code, so the screen words it where the unique index would not."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -297,7 +297,7 @@ class TestTheEntry:
 
         assert (code, rows) == (Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED, 1)
 
-    async def test_a_team_named_as_another_of_the_season_is_refused_on_the_picker(self, mongo_replica_set_url: str):
+    async def test_a_team_named_as_another_of_the_saison_is_refused_on_the_picker(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.TEAMS].update_one({"_id": CRONBERG}, {"$set": {"name": "Bieber"}})
             with pytest.raises(APIError) as refused:
@@ -319,7 +319,7 @@ class TestTheEntry:
 
 
 class TestTheList:
-    async def test_only_the_retired_filter_reads_past_the_seasons_rows(self, mongo_replica_set_url: str):
+    async def test_only_the_retired_filter_reads_past_the_saisons_rows(self, mongo_replica_set_url: str):
         """A retired club holds no row of the season, so nothing else leads to the page that brings it back."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -347,7 +347,7 @@ class TestTheList:
         assert offer.closed is False
 
     @pytest.mark.parametrize("saison_status", ["active", "past"])
-    async def test_only_a_planned_season_offers_the_entry(self, mongo_replica_set_url: str, saison_status: str):
+    async def test_only_a_planned_saison_offers_the_entry(self, mongo_replica_set_url: str, saison_status: str):
         async with on_a_league(mongo_replica_set_url, saison_status=saison_status) as database:
             closed = (await listing(database)).entry.closed
 
@@ -355,7 +355,7 @@ class TestTheList:
 
 
 class TestTheEditorRead:
-    async def test_a_team_outside_the_season_answers_with_no_row(self, mongo_replica_set_url: str):
+    async def test_a_team_outside_the_saison_answers_with_no_row(self, mongo_replica_set_url: str):
         """A retired club's page is its way back, so the read answers rather than 404s."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -414,11 +414,11 @@ class TestTheEditorRead:
         assert kontakte["trainer"]["einwilligung"] == {"scope": "kontakt_data", "confirmed_at": "2026-04-01", "media": False}
 
 
-REFEREE = ObjectId("6890a1b2c3d4e5f6072800c1")
+SCHIEDSRICHTER = ObjectId("6890a1b2c3d4e5f6072800c1")
 
 
 def against(spiel_nr: int, opponent: ObjectId, date: str) -> dict[str, Any]:
-    """A fixture of Adler's, `REFEREE` booked onto it."""
+    """A fixture of Adler's, `SCHIEDSRICHTER` booked onto it."""
 
     sides = [{"team_id": ADLER, "tore": None}, {"team_id": opponent, "tore": None}]
     team1, team2 = sides if spiel_nr % 2 else sides[::-1]
@@ -432,7 +432,7 @@ def against(spiel_nr: int, opponent: ObjectId, date: str) -> dict[str, Any]:
         team2=team2,
         date=date,
         time="18:00:00",
-        schiedsrichter={"schiedsrichter_id": REFEREE, "payment": 20},
+        schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20},
     )
 
 
@@ -440,16 +440,16 @@ AGAINST_BIEBER = against(1, BIEBER, "2026-04-20")
 AGAINST_EULE = against(2, EULE, "2026-04-27")
 
 
-async def seat_bieber_and_ask_the_referee(database: AsyncDatabase) -> None:
+async def seat_bieber_and_ask_the_schiedsrichter(database: AsyncDatabase) -> None:
     """Bieber's seat confirmed, Eule's not; the referee asked about the first fixture and booked unasked onto the second."""
 
     seated = kontakte_document(trainer=kontaktperson_document("Theo", confirmed_at="2026-04-01"))
     await database[Collection.SAISON_TEAMS].update_one({"team_id": BIEBER}, {"$set": {"kontakte": seated}})
     await database[Collection.SCHIEDSRICHTER].insert_one(
-        schiedsrichter_document(REFEREE, email="otto@example.com", name="Otto Gruber", default_payment=20, einwilligung=None)
+        schiedsrichter_document(SCHIEDSRICHTER, email="otto@example.com", name="Otto Gruber", default_payment=20, einwilligung=None)
     )
     await database[Collection.SPIELBESTAETIGUNGEN].insert_one(
-        spielbestaetigung_document(AGAINST_BIEBER, party={"kind": "schiedsrichter", "schiedsrichter_id": REFEREE}, asked_at="2026-04-10")
+        spielbestaetigung_document(AGAINST_BIEBER, party={"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}, asked_at="2026-04-10")
     )
 
 
@@ -458,7 +458,7 @@ class TestTheExitDialogsRecipients:
         """Named by fixed words, the dialog would promise mails to an opponent no seat reaches and a referee never asked."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="active", spiele=[AGAINST_BIEBER, AGAINST_EULE]) as database:
-            await seat_bieber_and_ask_the_referee(database)
+            await seat_bieber_and_ask_the_schiedsrichter(database)
 
             served = (await editor(database)).austritt_recipients
 

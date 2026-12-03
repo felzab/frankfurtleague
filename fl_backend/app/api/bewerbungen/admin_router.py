@@ -110,11 +110,11 @@ router = APIRouter(
 async def _entry_offer(*, saison_id: str, saisons_collection: SaisonsReadCollection) -> FLBewerbungEntryOffer:
     """What an acceptance into this season would meet, by the bounds an entry's refusal judges."""
 
-    seasons = await aggregate_many_from_db(collection=saisons_collection, pipeline=build_entry_offer_pipeline(saison_id=saison_id))
-    if not seasons:
+    saisons = await aggregate_many_from_db(collection=saisons_collection, pipeline=build_entry_offer_pipeline(saison_id=saison_id))
+    if not saisons:
         raise DocumentNotFoundError()
 
-    saison_raw = seasons[0]
+    saison_raw = saisons[0]
     rules = FLSaisonRules.model_validate(saison_raw["rules"])
     occupied = Counter(row["gruppe"] for row in saison_raw["rows"])
 

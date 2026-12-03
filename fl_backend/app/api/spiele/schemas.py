@@ -222,7 +222,7 @@ class FLSpielortField(FLSpielortFieldPublic):
     mietpreis: int = Field(ge=0)
 
 
-def public_referee_name(name: str | None) -> str | None:
+def public_schiedsrichter_name(name: str | None) -> str | None:
     """A referee's name as a public read serves it, the surname an initial, split at the first space so no particle is published."""
 
     # A booking naming nobody stays nameless: an initial composed for a name nobody holds would read as a name.
@@ -278,7 +278,7 @@ class FLSpielSchiedsrichterFieldPublic(_SpielSchiedsrichterNamed, BaseReadModel)
     def _publish_the_name_by_consent(self) -> FLSpielSchiedsrichterFieldPublic:
         # On the model and not in the pipeline: one aggregation feeds both tiers, so a stage
         # reducing there would reduce the admin editor's read with it.
-        self.name = public_referee_name(self.name) if self.name_is_public else None
+        self.name = public_schiedsrichter_name(self.name) if self.name_is_public else None
         return self
 
 

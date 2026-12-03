@@ -399,7 +399,7 @@ def compose_bericht_update(payload: FLSpielberichtBerichtPayload, *, sides: Mapp
     }
 
 
-def build_season_report_texts_filter(saison_id: str) -> Mapping[str, Any]:
+def build_saison_report_texts_filter(saison_id: str) -> Mapping[str, Any]:
     """This season's reports still holding remarks, the one text the strip takes, so a season stripped already is written nothing."""
 
     return {"saison_id": saison_id, "bericht.remarks": {"$type": "string"}}

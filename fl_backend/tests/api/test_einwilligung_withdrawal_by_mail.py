@@ -22,7 +22,7 @@ from tests.documents import (
     SPIELER_TEXT_VERSIONS,
     bewerbung_document,
     confirmed_instant,
-    confirmed_referee_document,
+    confirmed_schiedsrichter_document,
     kontakte_document,
     kontaktperson_document,
     registrierung_confirmed,
@@ -48,7 +48,7 @@ TEAM_OID = ObjectId("6890a1b2c3d4e5f607860001")
 ROW_OID = ObjectId("6890a1b2c3d4e5f607860002")
 APPLICATION_OID = ObjectId("6890a1b2c3d4e5f607860003")
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607860004")
-REFEREE_OID = ObjectId("6890a1b2c3d4e5f607860005")
+SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607860005")
 REGISTRATION_OID = ObjectId("6890a1b2c3d4e5f607860006")
 
 # The person whose mail asked, holding a record of every kind and two seats of each seat's record, and somebody else
@@ -94,7 +94,7 @@ async def seeded(database: AsyncDatabase) -> None:
     await database[Collection.SPIELER].insert_one(spieler_document(PUPIL_OID, "Anna", "Muster", email=PERSON, einwilligung=PUPIL_EINWILLIGUNG))
     # Retired, which a withdrawal reaches too; publishing the name and no media, as their own confirmation left it.
     await database[Collection.SCHIEDSRICHTER].insert_one(
-        confirmed_referee_document(REFEREE_OID, PERSON, "Rita Ref", confirmed_at="2026-02-01", inactive_since="2026-07-01")
+        confirmed_schiedsrichter_document(SCHIEDSRICHTER_OID, PERSON, "Rita Ref", confirmed_at="2026-02-01", inactive_since="2026-07-01")
     )
     await database[Collection.REGISTRIERUNGEN].insert_one(
         registrierung_document(
@@ -117,7 +117,7 @@ async def seeded(database: AsyncDatabase) -> None:
 # Each record at the address: its collection, its id, the blocks the person holds there, by path, and the seats they sit in.
 RECORDS: Final[dict[str, tuple[Collection, ObjectId, tuple[str, ...], list[str]]]] = {
     "spieler": (Collection.SPIELER, PUPIL_OID, ("einwilligung",), []),
-    "schiedsrichter": (Collection.SCHIEDSRICHTER, REFEREE_OID, ("einwilligung",), []),
+    "schiedsrichter": (Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID, ("einwilligung",), []),
     "kontakt_seats": (
         Collection.SAISON_TEAMS,
         ROW_OID,
@@ -155,7 +155,7 @@ EVERY_CHOICE_MOVES: Final = {
 # The Protokoll's row of each kind, as `acts_of` reads it, and its label.
 ACTS: Final = {
     "spieler": (("spieler.einwilligung_withdrawn", ADMIN_AUTH.email, None, PUPIL_OID), None),
-    "schiedsrichter": (("schiedsrichter.einwilligung_withdrawn", ADMIN_AUTH.email, None, REFEREE_OID), None),
+    "schiedsrichter": (("schiedsrichter.einwilligung_withdrawn", ADMIN_AUTH.email, None, SCHIEDSRICHTER_OID), None),
     "kontakt_seats": (("team.seat_einwilligung_withdrawn", ADMIN_AUTH.email, None, TEAM_OID), ROW_NAME),
     "bewerbung_seats": (("bewerbung.seat_einwilligung_withdrawn", ADMIN_AUTH.email, None, APPLICATION_OID), TEAM_NAME),
     "registrierungen": (("registrierung.einwilligung_withdrawn", ADMIN_AUTH.email, None, REGISTRATION_OID), None),

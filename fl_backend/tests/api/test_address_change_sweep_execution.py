@@ -91,7 +91,7 @@ def a_pupil(position: int) -> dict[str, Any]:
     return spieler_document(ObjectId(), "Quintessa", f"Muster {position}", email=on_file(position))
 
 
-def a_referee(position: int) -> dict[str, Any]:
+def a_schiedsrichter(position: int) -> dict[str, Any]:
     """A referee who confirmed their own record at `on_file(position)`."""
 
     return schiedsrichter_document(
@@ -111,7 +111,7 @@ async def a_due_person(database: AsyncDatabase, position: int) -> None:
     """A pupil and the referee beside them at one address, and their change due."""
 
     await database[Collection.SPIELER].insert_one(a_pupil(position))
-    await database[Collection.SCHIEDSRICHTER].insert_one(a_referee(position))
+    await database[Collection.SCHIEDSRICHTER].insert_one(a_schiedsrichter(position))
     await stored(database, confirmed_on(a_change(position, minted=MINTED_TO_LAPSE_YESTERDAY), CONFIRMED_TO_BE_DUE))
 
 

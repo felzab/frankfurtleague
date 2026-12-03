@@ -128,7 +128,7 @@ async def patch_spieltag(
     dated in.
     """
 
-    async def redate_the_matchday(session: AsyncClientSession) -> FLVersionResponse:
+    async def redate_the_spieltag(session: AsyncClientSession) -> FLVersionResponse:
         stored_raw = await pull_one_from_db(collection=spieltage_collection, db_filter={"_id": spieltag_id}, session=session)
 
         # The season bounds the span. Its `status` read here stays current through the write: the order's judgement
@@ -189,4 +189,4 @@ async def patch_spieltag(
 
     # One transaction over the span and the season write inside `_find_out_of_order_start`,
     # which is what makes two matchdays of one phase contend.
-    return await transact(db, redate_the_matchday)
+    return await transact(db, redate_the_spieltag)

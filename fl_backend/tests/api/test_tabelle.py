@@ -7,7 +7,7 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_A_RESULT, FLBracketFaultGruppe, FLSpielListAdapter
 from app.api.spiele.services import BracketResolution, resolve_bracket
 from app.api.teams.schemas import FLTabelleRow, FLTeam
-from app.api.teams.standings import CERTAINTY_SPIEL_LIMIT, build_decided_standings, build_tabelle
+from app.api.teams.tabelle import CERTAINTY_SPIEL_LIMIT, build_decided_tabellen, build_tabelle
 from tests.documents import rules_document
 from tests.payloads import PayloadFactory
 
@@ -88,10 +88,10 @@ def platz_by_team_id(teams: list[FLTeam], documents: list[dict[str, Any]], rules
     return {str(row.id): row.platz for row in tabelle(teams, documents, rules) if row.platz is not None}
 
 
-def standing(teams: list[FLTeam], documents: list[dict[str, Any]], rules: FLSaisonRules = RULES):
+def decided_tabelle(teams: list[FLTeam], documents: list[dict[str, Any]], rules: FLSaisonRules = RULES):
     """Group A's decided placings."""
 
-    return build_decided_standings(teams, FLSpielListAdapter.validate_python(documents), rules)["A"]
+    return build_decided_tabellen(teams, FLSpielListAdapter.validate_python(documents), rules)["A"]
 
 
 def all_pairs(seeds: Sequence[int]) -> list[tuple[int, int]]:
@@ -163,7 +163,7 @@ class TestTheChain:
 
         # The order a tie arrives in, and no placing: the group is played out and still answers nothing.
         assert order(teams, one_meeting) == ["Team 1", "Team 2", "Team 3"]
-        assert standing(teams, one_meeting).by_platz == {}
+        assert decided_tabelle(teams, one_meeting).by_platz == {}
 
 
 class TestDirekterVergleich:
@@ -240,7 +240,7 @@ class TestDirekterVergleich:
             a_team(2, punkte=6, scored=1, conceded=2),
             a_team(3, punkte=6, scored=10, conceded=1),
         ]
-        decided = standing(teams, [played(1, 1, 2, 0, 0)], DIREKTER_VERGLEICH)
+        decided = decided_tabelle(teams, [played(1, 1, 2, 0, 0)], DIREKTER_VERGLEICH)
 
         assert decided.is_complete
         assert [decided.by_platz[platz].name for platz in (1, 2, 3)] == ["Team 3", "Team 1", "Team 2"]
@@ -284,7 +284,7 @@ class TestDirekterVergleich:
         one_meeting = [played(1, 1, 2, 0, 1)]
 
         assert order(teams, one_meeting, DIREKTER_VERGLEICH) == ["Team 3", "Team 2", "Team 1"]
-        decided = standing(teams, one_meeting, DIREKTER_VERGLEICH)
+        decided = decided_tabelle(teams, one_meeting, DIREKTER_VERGLEICH)
 
         assert [decided.by_platz[platz].name for platz in (1, 2, 3)] == ["Team 3", "Team 2", "Team 1"]
 
@@ -304,7 +304,7 @@ class TestADepartedTeamInTheBand:
         met = [played(1, 1, 2, 2, 0)]
 
         displayed = [name for name in order(teams, met, rules) if name != "Team 3"]
-        decided = standing(teams, met, rules)
+        decided = decided_tabelle(teams, met, rules)
 
         # Team 3 is ranked on its own vacuous mini-table row, which is what "still displayed" means.
         assert order(teams, met, rules) == ["Team 1", "Team 3", "Team 2"]
@@ -323,7 +323,7 @@ class TestADepartedTeamInTheBand:
             a_team(3, punkte=4, scored=4, conceded=4, austritt=EXITED),
         ]
         met = [played(1, 1, 2, 1, 1), played(2, 1, 3, 3, 0), played(3, 2, 3, 0, 3)]
-        decided = standing(teams, met, rules)
+        decided = decided_tabelle(teams, met, rules)
 
         assert order(teams, met, rules) == ["Team 1", "Team 3", "Team 2"]
         assert [decided.by_platz[platz].name for platz in (1, 2)] == ["Team 1", "Team 2"]
@@ -339,11 +339,11 @@ class TestADepartedTeamInTheBand:
         ]
         between_the_live_teams = played(1, 1, 2, 2, 0)
 
-        assert standing(teams, [between_the_live_teams, played(9, 3, 4)]).by_platz == {}
+        assert decided_tabelle(teams, [between_the_live_teams, played(9, 3, 4)]).by_platz == {}
 
         # The control: the same group with that one fixture played decides both placings, so the case
         # above cannot be passing because a departed club is in the band at all.
-        settled = standing(teams, [between_the_live_teams, played(9, 3, 4, 1, 0)])
+        settled = decided_tabelle(teams, [between_the_live_teams, played(9, 3, 4, 1, 0)])
 
         assert [settled.by_platz[platz].name for platz in (1, 2)] == ["Team 1", "Team 2"]
 
@@ -355,7 +355,7 @@ class TestWhoMayHoldAPlatz:
         """The table and the bracket must agree, or the public page and the bracket name different qualifiers."""
 
         teams = [a_team(1, punkte=9, austritt=EXITED), a_team(2, punkte=6), a_team(3, punkte=3)]
-        decided = standing(teams, [])
+        decided = decided_tabelle(teams, [])
 
         assert decided.eligible == 2
         assert [team.name for team in decided.by_platz.values()] == ["Team 2", "Team 3"]
@@ -364,7 +364,7 @@ class TestWhoMayHoldAPlatz:
         """A zeroed `statistik` ranks above every negative difference, so zeroes would take a placing nothing earned."""
 
         teams = [a_team(1, punkte=0, played=0), a_team(2, punkte=3, scored=1, conceded=4)]
-        decided = standing(teams, [])
+        decided = decided_tabelle(teams, [])
 
         assert decided.eligible == 1
         assert decided.by_platz[1].name == "Team 2"
@@ -380,7 +380,7 @@ class TestTheTableAndTheSeedingNumberTheSameTeams:
         spiele = [played(1, 1, 2), played(2, 1, 3), played(3, 2, 3)]
 
         assert [row.platz for row in tabelle(teams, spiele)] == [None, None, None]
-        assert standing(teams, spiele).eligible == 3
+        assert decided_tabelle(teams, spiele).eligible == 3
 
     def test_every_placing_the_seeding_decides_is_the_number_the_table_prints(self, a_team: TeamFactory, played: MatchFactory):
         """Mid-group: the club yet to play ranks second on its zeroes, sorts last and prints no number, and the club below it prints 2."""
@@ -388,7 +388,7 @@ class TestTheTableAndTheSeedingNumberTheSameTeams:
         teams = [a_team(1, punkte=9), a_team(2, punkte=0, played=0), a_team(3, punkte=0, scored=0, conceded=9)]
         spiele = [played(1, 2, 3)]
 
-        decided = standing(teams, spiele)
+        decided = decided_tabelle(teams, spiele)
         numbered = platz_by_team_id(teams, spiele)
         seeded = {str(team.id): platz for platz, team in decided.by_platz.items()}
 
@@ -404,7 +404,7 @@ class TestTheTableAndTheSeedingNumberTheSameTeams:
         """A departed club sits second on points, so a row index and a placing part company here."""
 
         teams = [a_team(1, punkte=9), a_team(2, punkte=6, austritt=EXITED), a_team(3, punkte=3)]
-        decided = standing(teams, [])
+        decided = decided_tabelle(teams, [])
 
         assert platz_by_team_id(teams, []) == {str(team.id): platz for platz, team in decided.by_platz.items()}
 
@@ -416,7 +416,10 @@ class TestTheTableAndTheSeedingNumberTheSameTeams:
         drawn = [played(1, 2, 3, 1, 1)]
 
         assert platz_by_team_id(teams, drawn) == {TEAM_ID.format(1): 1, TEAM_ID.format(2): 2, TEAM_ID.format(3): 2, TEAM_ID.format(4): 4}
-        assert {str(team.id): platz for platz, team in standing(teams, drawn).by_platz.items()} == {TEAM_ID.format(1): 1, TEAM_ID.format(4): 4}
+        assert {str(team.id): platz for platz, team in decided_tabelle(teams, drawn).by_platz.items()} == {
+            TEAM_ID.format(1): 1,
+            TEAM_ID.format(4): 4,
+        }
 
 
 class TestWhenAPlacingIsFinal:
@@ -426,7 +429,7 @@ class TestWhenAPlacingIsFinal:
         """The table shows an order, and seeding from it here leaves the public bracket confidently wrong."""
 
         teams = [a_team(1, punkte=9), a_team(2, punkte=3), a_team(3, punkte=3)]
-        decided = standing(teams, [played(9, 2, 3)])
+        decided = decided_tabelle(teams, [played(9, 2, 3)])
 
         assert not decided.is_complete
         assert 2 not in decided.by_platz and 3 not in decided.by_platz
@@ -434,21 +437,21 @@ class TestWhenAPlacingIsFinal:
     def test_a_lead_a_remaining_match_could_erase_is_not_decided(self, a_team: TeamFactory, played: MatchFactory):
         teams = [a_team(1, punkte=6), a_team(2, punkte=3), a_team(3, punkte=3)]
 
-        assert standing(teams, [played(9, 2, 3)]).by_platz == {}
+        assert decided_tabelle(teams, [played(9, 2, 3)]).by_platz == {}
 
     def test_a_lead_only_a_goal_margin_could_erase_is_not_decided(self, a_team: TeamFactory, played: MatchFactory):
         """Nothing bounds how much Team 2 could win by, so today's goal difference cannot seed a bracket."""
 
         teams = [a_team(1, punkte=6, scored=20, conceded=0), a_team(2, punkte=3, scored=0, conceded=1), a_team(3, punkte=0)]
 
-        assert standing(teams, [played(9, 2, 3)]).by_platz == {}
+        assert decided_tabelle(teams, [played(9, 2, 3)]).by_platz == {}
 
     @pytest.mark.parametrize("sonderereignis", SONDEREREIGNIS_WITHOUT_A_RESULT)
     def test_a_spiel_that_can_award_nothing_is_never_coming(self, a_team: TeamFactory, played: MatchFactory, sonderereignis: str):
         """A fixture that awards nobody anything does not hold the group open."""
 
         teams = [a_team(1, punkte=9), a_team(2, punkte=6)]
-        decided = standing(teams, [played(9, 1, 2, sonderereignis=sonderereignis)])
+        decided = decided_tabelle(teams, [played(9, 1, 2, sonderereignis=sonderereignis)])
 
         assert decided.is_complete
         assert decided.by_platz[1].name == "Team 1"
@@ -457,7 +460,7 @@ class TestWhenAPlacingIsFinal:
         """An abandonment may yet be replayed, so a point it could award is still to come."""
 
         teams = [a_team(1, punkte=9), a_team(2, punkte=6)]
-        decided = standing(teams, [played(9, 1, 2, sonderereignis="abgebrochen")])
+        decided = decided_tabelle(teams, [played(9, 1, 2, sonderereignis="abgebrochen")])
 
         assert not decided.is_complete
         assert decided.by_platz == {}
@@ -467,7 +470,7 @@ class TestWhenAPlacingIsFinal:
 
         seeds = [1, 2, 3, 4, 5]
         teams = [a_team(1, punkte=50), *(a_team(seed) for seed in seeds[1:])]
-        decided = standing(teams, [played(number + 1, home, away) for number, (home, away) in enumerate(all_pairs(seeds))])
+        decided = decided_tabelle(teams, [played(number + 1, home, away) for number, (home, away) in enumerate(all_pairs(seeds))])
 
         assert len(all_pairs(seeds)) > CERTAINTY_SPIEL_LIMIT
         assert (decided.eligible, decided.is_complete, decided.by_platz) == (5, False, {})
@@ -492,8 +495,8 @@ class TestWhenAPlacingIsFinal:
         one_past_it = spiele()
 
         assert sum(1 for spiel in at_the_cap if spiel["ergebnis"] is None and spiel["sonderereignis"] is None) == CERTAINTY_SPIEL_LIMIT
-        assert standing(teams, at_the_cap).by_platz[1].name == "Team 1"
-        assert standing(teams, one_past_it).by_platz == {}
+        assert decided_tabelle(teams, at_the_cap).by_platz[1].name == "Team 1"
+        assert decided_tabelle(teams, one_past_it).by_platz == {}
 
 
 class TestACallOffIsAnEndingToo:
@@ -503,7 +506,7 @@ class TestACallOffIsAnEndingToo:
         """The minimal witness under any points scheme: a call-off takes the club out of those that may place, and its placing with it."""
 
         teams = [a_team(1, punkte=4, played=2, austritt=EXITED), a_team(2, punkte=0, played=0)]
-        decided = standing(teams, [played(9, 1, 2)])
+        decided = decided_tabelle(teams, [played(9, 1, 2)])
 
         assert decided.eligible == 1
         assert decided.by_platz == {}
@@ -512,7 +515,7 @@ class TestACallOffIsAnEndingToo:
         """One figure apart from the case above, so neither can pass for the wrong reason: a counted match cannot be called off."""
 
         teams = [a_team(1, punkte=4, played=2, austritt=EXITED), a_team(2, punkte=0, played=1)]
-        decided = standing(teams, [played(9, 1, 2)])
+        decided = decided_tabelle(teams, [played(9, 1, 2)])
 
         assert decided.eligible == 1
         assert decided.by_platz[1].name == "Team 2"
@@ -537,7 +540,7 @@ class TestACallOffIsAnEndingToo:
         ]
         # Dated 2026-03-15 by the factory, the day the group is decided on; a win draws Team 2 level, and only a call-off,
         # which leaves it nothing counted, takes it out of the set.
-        decided = standing(teams, [played(1, 2, 3)])
+        decided = decided_tabelle(teams, [played(1, 2, 3)])
 
         assert [decided.by_platz[platz].name for platz in sorted(decided.by_platz)] == seeded
 
@@ -548,8 +551,10 @@ class TestACallOffIsAnEndingToo:
         departed = [a_team(1, punkte=3, played=1, austritt=EXITED), a_team(3, punkte=0, played=1, austritt=EXITED)]
         spiele = [played(1, 1, 3, 1, 0), played(2, 1, 2)]
 
-        assert standing([departed[0], a_team(2, punkte=0, played=0), departed[1]], spiele, nothing_for_a_draw).by_platz == {}
-        assert standing([departed[0], a_team(2, punkte=0, played=1), departed[1]], spiele, nothing_for_a_draw).by_platz[1].name == "Team 2"
+        assert decided_tabelle([departed[0], a_team(2, punkte=0, played=0), departed[1]], spiele, nothing_for_a_draw).by_platz == {}
+        assert (
+            decided_tabelle([departed[0], a_team(2, punkte=0, played=1), departed[1]], spiele, nothing_for_a_draw).by_platz[1].name == "Team 2"
+        )
 
 
 def gruppe_faults(resolution: BracketResolution) -> list[tuple[int, str, int, str]]:
@@ -572,7 +577,7 @@ class TestSeedingTheSlot:
         return resolve_bracket(FLSpielListAdapter.validate_python([knockout_spiel]), {"A": decided})
 
     def test_a_decided_placing_fills_the_slot(self, a_team: TeamFactory, spiel: PayloadFactory):
-        decided = standing([a_team(1, punkte=9), a_team(2, punkte=6)], [])
+        decided = decided_tabelle([a_team(1, punkte=9), a_team(2, punkte=6)], [])
         resolution = self.seeded(decided, {"type": "gruppe", "gruppe": "A", "platz": 1}, spiel)
 
         assert resolution.advancements[0].team1 is not None
@@ -585,7 +590,7 @@ class TestSeedingTheSlot:
         """A slot seeded from an earlier table gives that team back the moment a result stops supporting it."""
 
         teams = [a_team(1, punkte=3), a_team(2, punkte=3)]
-        decided = standing(teams, [played(9, 1, 2)])
+        decided = decided_tabelle(teams, [played(9, 1, 2)])
         stored = {"team_id": TEAM_ID.format(1), "tore": None}
 
         resolution = self.seeded(decided, {"type": "gruppe", "gruppe": "A", "platz": 1}, spiel, stored=stored)
@@ -596,7 +601,7 @@ class TestSeedingTheSlot:
     def test_a_platz_the_group_will_never_produce_is_reported_and_the_slot_left_alone(self, a_team: TeamFactory, spiel: PayloadFactory):
         """A typo, not an outcome: erasing a team over a number nobody can resolve destroys more than it reports."""
 
-        decided = standing([a_team(1, punkte=9), a_team(2, punkte=6)], [])
+        decided = decided_tabelle([a_team(1, punkte=9), a_team(2, punkte=6)], [])
         stored = {"team_id": TEAM_ID.format(1), "tore": None}
 
         resolution = self.seeded(decided, {"type": "gruppe", "gruppe": "A", "platz": 5}, spiel, stored=stored)
@@ -610,7 +615,7 @@ class TestSeedingTheSlot:
         """Reported and emptied, unlike the typo above: naming either team would be a guess."""
 
         teams = [a_team(1, punkte=6, scored=5, conceded=5), a_team(2, punkte=6, scored=5, conceded=5)]
-        decided = standing(teams, [played(1, 1, 2, 1, 1)])
+        decided = decided_tabelle(teams, [played(1, 1, 2, 1, 1)])
         stored = {"team_id": TEAM_ID.format(1), "tore": None}
 
         resolution = self.seeded(decided, {"type": "gruppe", "gruppe": "A", "platz": 1}, spiel, stored=stored)
@@ -621,7 +626,7 @@ class TestSeedingTheSlot:
     def test_a_second_pass_over_a_seeded_bracket_writes_nothing(self, a_team: TeamFactory, spiel: PayloadFactory):
         """Idempotence across the group-seeded half too."""
 
-        decided = standing([a_team(1, punkte=9), a_team(2, punkte=6)], [])
+        decided = decided_tabelle([a_team(1, punkte=9), a_team(2, punkte=6)], [])
         stored = {"team_id": TEAM_ID.format(1), "tore": None}
 
         resolution = self.seeded(decided, {"type": "gruppe", "gruppe": "A", "platz": 1}, spiel, stored=stored)
@@ -650,7 +655,7 @@ class TestAnExitIsWeighedAgainstTheDayItsGroupWasDecided:
         teams, spiele = self._group(a_team, played, austritt_on("2026-03-16", route))
 
         assert platz_by_team_id(teams, spiele) == {TEAM_ID.format(1): 1, TEAM_ID.format(2): 2, TEAM_ID.format(3): 3}
-        assert standing(teams, spiele).by_platz[1].id == teams[0].id
+        assert decided_tabelle(teams, spiele).by_platz[1].id == teams[0].id
 
     @pytest.mark.parametrize("route", ["disqualifikation", "rueckzug"])
     def test_an_exit_on_the_last_spiele_day_vacates_it(self, a_team: TeamFactory, played: MatchFactory, route: str):
@@ -659,7 +664,7 @@ class TestAnExitIsWeighedAgainstTheDayItsGroupWasDecided:
         teams, spiele = self._group(a_team, played, austritt_on("2026-03-15", route))
 
         assert platz_by_team_id(teams, spiele) == {TEAM_ID.format(2): 1, TEAM_ID.format(3): 2}
-        assert standing(teams, spiele).by_platz[1].id == teams[1].id
+        assert decided_tabelle(teams, spiele).by_platz[1].id == teams[1].id
 
     def test_an_undated_spiel_that_can_still_award_points_vacates_it(self, a_team: TeamFactory, played: MatchFactory):
         """Nothing says the group was decided before the exit, so the place is not the departed club's."""
@@ -676,7 +681,7 @@ class TestAnExitIsWeighedAgainstTheDayItsGroupWasDecided:
         spiele.append(played(4, *sides, date=None, sonderereignis=CALLED_OFF))
 
         assert TEAM_ID.format(1) not in platz_by_team_id(teams, spiele)
-        assert standing(teams, spiele).by_platz[1].id == teams[1].id
+        assert decided_tabelle(teams, spiele).by_platz[1].id == teams[1].id
 
     @pytest.mark.parametrize("last", [{}, {"sonderereignis": CALLED_OFF}], ids=["still to play", "called off"])
     def test_a_place_the_walk_decides_stays_decided_when_its_undated_spiel_is_called_off(
@@ -689,7 +694,7 @@ class TestAnExitIsWeighedAgainstTheDayItsGroupWasDecided:
         dated = [played(nr, home, away, 1, 0) for nr, (home, away) in enumerate(all_pairs([1, 2, 3, 4])[:-1], start=1)]
         spiele = [*dated, played(6, 3, 4, date=None, **last)]
 
-        assert standing(teams, spiele).by_platz[1].id == teams[1].id
+        assert decided_tabelle(teams, spiele).by_platz[1].id == teams[1].id
 
     @pytest.mark.parametrize(("date", "seeded"), [("2026-03-21", True), ("2026-03-20", False)], ids=["after", "on the day"])
     def test_the_walk_weighs_the_day_of_a_spiel_still_to_play(self, a_team: TeamFactory, played: MatchFactory, date: str, seeded: bool):
@@ -698,7 +703,7 @@ class TestAnExitIsWeighedAgainstTheDayItsGroupWasDecided:
         teams = [a_team(1, punkte=9, austritt=austritt_on(date)), a_team(2, punkte=3), a_team(3, punkte=0)]
         spiele = [played(1, 1, 2, 1, 0), played(2, 1, 3, 1, 0), played(3, 2, 3, date="2026-03-20")]
 
-        holder = standing(teams, spiele).by_platz.get(1)
+        holder = decided_tabelle(teams, spiele).by_platz.get(1)
 
         assert (holder is not None and holder.id == teams[0].id) is seeded
 

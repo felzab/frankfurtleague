@@ -13,7 +13,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from tests.database import DOCUMENT_VALIDATION_FAILED, refuse_writes_breaking
 from tests.isolation import refused_code
-from tests.season_routes import (
+from tests.saison_routes import (
     Seed,
     call_draw,
     counts_now,
@@ -22,7 +22,7 @@ from tests.season_routes import (
     saison_document,
     watermark_now,
 )
-from tests.season_routes import on_a_seeded_saison as on_a_named_database
+from tests.saison_routes import on_a_seeded_saison as on_a_named_database
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -65,7 +65,7 @@ def expected_counts(rules: FLSaisonRules) -> tuple[int, int]:
     return spieltage, group_phase_count(rules) + sum(bracket)
 
 
-class TestACleanDrawWritesTheWholeSeason:
+class TestACleanDrawWritesTheWholeSaison:
     async def test_it_stores_the_counts_each_groups_round_robin_and_each_side(self, mongo_replica_set_url: str):
         """Read off the database, which is what the draw wrote rather than what it meant to; the other shapes are the pure draw's to judge."""
 
@@ -121,7 +121,7 @@ class TestEachRefusalIsReachedThroughTheRoute:
             ),
         ],
     )
-    async def test_a_season_that_cannot_be_drawn_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, code: str, seed: Seed):
+    async def test_a_saison_that_cannot_be_drawn_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, code: str, seed: Seed):
         async with on_a_seeded_saison(mongo_replica_set_url, seed=seed) as (database, client):
             refused = await refused_code(call_draw(database, client))
             counts = await counts_now(database)
@@ -161,7 +161,7 @@ class TestAFailedDrawLeavesNothingBehind:
             pytest.param(Collection.SAISONS, "spielplan", id="the watermark, once both collections are written"),
         ],
     )
-    async def test_neither_collection_keeps_a_document_nor_the_season_a_watermark(
+    async def test_neither_collection_keeps_a_document_nor_the_saison_a_watermark(
         self, mongo_replica_set_url: str, narrowed: Collection, refused_field: str
     ):
         async with on_a_seeded_saison(mongo_replica_set_url, mutates_schema=True) as (database, client):

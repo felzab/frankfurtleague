@@ -25,11 +25,11 @@ from tests.erasure_corpus import (
     IDENTIFIER,
     LAST_NAME,
     NOW,
-    OTHER_REFEREE_CHANGE_OID,
+    OTHER_SCHIEDSRICHTER_CHANGE_OID,
     PAYMENT,
     PUPIL_OID,
-    REFEREE_OID,
     SAISON_ID,
+    SCHIEDSRICHTER_OID,
     SPIELTAG_OID,
     THEIR_GRANT_OID,
     THEIR_VALUES,
@@ -207,7 +207,7 @@ class TestTheCounts:
                     spieltag_id=SPIELTAG_OID,
                     date="2126-04-01",
                     time="18:00:00",
-                    schiedsrichter={"schiedsrichter_id": REFEREE_OID, "payment": PAYMENT},
+                    schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER_OID, "payment": PAYMENT},
                 )
             )
             before = await everything_in(database)
@@ -254,7 +254,7 @@ class TestAGrantHoldersPendingChange:
             by_operator = await posted(mongo_replica_set_url, PATH, erasure_of())
             untouched = before == await everything_in(database)
             by_owner = by_operator if by_operator.status_code == 204 else await posted(mongo_replica_set_url, PATH, erasure_of(), by=OWNER)
-            ended = await database[Collection.ADDRESS_CHANGES].find_one({"_id": OTHER_REFEREE_CHANGE_OID})
+            ended = await database[Collection.ADDRESS_CHANGES].find_one({"_id": OTHER_SCHIEDSRICHTER_CHANGE_OID})
             owners_status = by_owner.status_code
 
         assert (by_operator.status_code, by_operator.json()["error_code"], untouched) == (403, Code.FOREIGN_ADDRESS_CHANGE, True)

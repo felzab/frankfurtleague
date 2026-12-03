@@ -289,7 +289,7 @@ class TestReissuingALink:
 
 
 class TestWhatAMintRefuses:
-    async def test_a_team_the_season_does_not_hold_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
+    async def test_a_team_the_saison_does_not_hold_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
             code, stored = (
                 await refused_code(mint(database, NOT_ENTERED)),
@@ -307,7 +307,7 @@ class TestWhatAMintRefuses:
 
         assert (code, live) == (Code.VERSION_STALE, 0)
 
-    async def test_a_season_that_has_ended_is_refused(self, mongo_replica_set_url: str):
+    async def test_a_saison_that_has_ended_is_refused(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, saison_status="past") as database:
             # The team the refused mint named: the seeded league holds an invitation of its own,
             # and a count over the collection would pass for holding that row rather than none.
@@ -383,7 +383,7 @@ class TestTheTeamsMailPress:
 
         assert (code, owed) == (Code.VERSION_STALE, [])
 
-    async def test_a_season_that_has_ended_is_refused_owing_nothing(self, mongo_replica_set_url: str):
+    async def test_a_saison_that_has_ended_is_refused_owing_nothing(self, mongo_replica_set_url: str):
         """A page read before the next season's activation, whose press would mail a link that opens nothing for good."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="past") as database:
@@ -436,7 +436,7 @@ class TestTheDayALinkWasSent:
         assert sent_at == TODAY
 
 
-class TestTheSeasonWidePress:
+class TestTheSaisonWidePress:
     """One press over a season whose four teams sit in the four states it can meet."""
 
     async def test_a_mailed_link_whose_outbox_row_is_gone_is_not_mailed_again(self, mongo_replica_set_url: str):
@@ -495,7 +495,7 @@ class TestTheSeasonWidePress:
         assert live == 1
         assert len(owed) == 2
 
-    async def test_a_season_that_has_ended_refuses_the_press(self, mongo_replica_set_url: str):
+    async def test_a_saison_that_has_ended_refuses_the_press(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, saison_status="past") as database:
             code, live = await refused_code(press(database)), await database[Collection.INVITATIONS].count_documents({"revoked_at": None})
 

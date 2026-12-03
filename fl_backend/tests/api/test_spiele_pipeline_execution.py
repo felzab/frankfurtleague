@@ -55,7 +55,7 @@ MOVES: Mapping[str, Mapping[str, Any]] = {
     "the sides swapped": {"team1": AWAY_SIDE, "team2": HOME_SIDE},
 }
 
-REFEREE = {"kind": "schiedsrichter", "schiedsrichter_id": ObjectId("6890a1b2c3d4e5f607250031")}
+SCHIEDSRICHTER_PARTY = {"kind": "schiedsrichter", "schiedsrichter_id": ObjectId("6890a1b2c3d4e5f607250031")}
 
 
 def a_spiel() -> dict[str, Any]:
@@ -80,7 +80,7 @@ def a_row(spiel: Mapping[str, Any], team_id: ObjectId, **fields: Any) -> dict[st
     return spielbestaetigung_document(spiel, party={"kind": "team", "team_id": team_id}, **fields)
 
 
-def venue_document(name: str = "Sportplatz Ost") -> dict[str, Any]:
+def seeded_spielort(name: str = "Sportplatz Ost") -> dict[str, Any]:
     return spielort_document(VERDICT_SPIELORT_ID, name)
 
 
@@ -92,7 +92,7 @@ async def on_a_spiel(url: str, spiel: dict[str, Any], rows: list[dict[str, Any]]
         await database[Collection.SAISON_TEAMS].insert_many(
             [saison_team_document(SAISON, VERDICT_HOME, "Alpha", "ALX"), saison_team_document(SAISON, VERDICT_AWAY, "Beta", "BEX")]
         )
-        await database[Collection.SPIELORTE].insert_one(venue_document())
+        await database[Collection.SPIELORTE].insert_one(seeded_spielort())
         await database[Collection.SPIELE].insert_one(spiel)
         if rows:
             await database[Collection.SPIELBESTAETIGUNGEN].insert_many(rows)
@@ -112,7 +112,7 @@ async def verdict(database: AsyncDatabase) -> bool | None:
 
 
 class TestTheJoinedDisqualification:
-    async def test_the_season_is_the_spiele_own_and_not_a_resolved_one(self, mongo_replica_set_url: str) -> None:
+    async def test_the_saison_is_the_spiele_own_and_not_a_resolved_one(self, mongo_replica_set_url: str) -> None:
         """Keyed on `team_id` alone, every match read would badge a match played before the decision and name its club as called now."""
 
         async with on_a_spiel(mongo_replica_set_url, {**a_spiel(), "saison_id": PRIOR_SAISON}, []) as database:
@@ -143,8 +143,8 @@ class TestWhatTheMergeMustNotBreak:
         assert (team2["team_id"], team2["name"], team2["tore"]) == (VERDICT_AWAY, "Beta", None)
 
 
-class TestASpielNamesItsVenueAsItIsCalledNow:
-    async def test_a_venue_renamed_after_a_past_spiel_shows_its_new_name_there(self, mongo_replica_set_url: str):
+class TestASpielNamesItsSpielortAsItIsCalledNow:
+    async def test_a_spielort_renamed_after_a_past_spiel_shows_its_new_name_there(self, mongo_replica_set_url: str):
         """A copy stored on the fixture would go on naming the ground as it was called before the rename."""
 
         spiel = {**a_spiel(), "date": "2025-09-20", "spielort": {"spielort_id": VERDICT_SPIELORT_ID, "mietpreis": 80}}
@@ -215,10 +215,10 @@ class TestTheVerdictReadsTheAnsetzungAsItStandsNow:
         assert confirmed is False
 
 
-REFEREE_ID = REFEREE["schiedsrichter_id"]
+SCHIEDSRICHTER_ID = SCHIEDSRICHTER_PARTY["schiedsrichter_id"]
 # A referee booked before, whose row the next pass has not yet closed.
-REPLACED_REFEREE = {"kind": "schiedsrichter", "schiedsrichter_id": ObjectId("6890a1b2c3d4e5f607250032")}
-REFEREE_NAME = "Ada Kern"
+REPLACED_SCHIEDSRICHTER = {"kind": "schiedsrichter", "schiedsrichter_id": ObjectId("6890a1b2c3d4e5f607250032")}
+SCHIEDSRICHTER_NAME = "Ada Kern"
 
 # Two rows of the booked referee in the order the pass minted them, which their ids carry.
 EARLIER_ROW = ObjectId("6890a1b2c3d4e5f607250041")
@@ -233,12 +233,12 @@ def published() -> dict[str, Any]:
     return own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2026-04-01")
 
 
-def a_refereed_spiel(schiedsrichter_id: ObjectId = REFEREE_ID) -> dict[str, Any]:
+def a_refereed_spiel(schiedsrichter_id: ObjectId = SCHIEDSRICHTER_ID) -> dict[str, Any]:
     # The booking as stored: the name served beside it is the referee row's, joined at read.
     return {**a_spiel(), "schiedsrichter": {"schiedsrichter_id": schiedsrichter_id, "payment": 20}}
 
 
-def a_referee_row(spiel: Mapping[str, Any], party: Mapping[str, Any] = REFEREE, **fields: Any) -> dict[str, Any]:
+def a_schiedsrichter_row(spiel: Mapping[str, Any], party: Mapping[str, Any] = SCHIEDSRICHTER_PARTY, **fields: Any) -> dict[str, Any]:
     return spielbestaetigung_document(spiel, party=party, **fields)
 
 
@@ -251,7 +251,11 @@ async def on_a_refereed_spiel(
     async with on_a_spiel(url, spiel or a_refereed_spiel(), rows) as database:
         await database[Collection.SCHIEDSRICHTER].insert_one(
             schiedsrichter_document(
-                REFEREE_ID, email="ada@example.com", name=REFEREE_NAME, default_payment=20, einwilligung=einwilligung or published()
+                SCHIEDSRICHTER_ID,
+                email="ada@example.com",
+                name=SCHIEDSRICHTER_NAME,
+                default_payment=20,
+                einwilligung=einwilligung or published(),
             )
         )
         yield database
@@ -267,7 +271,7 @@ def withheld(document: Mapping[str, Any]) -> bool:
     return document["schiedsrichter"][EINSATZ_CONFIRMED] is False and FLSpielJoined.model_validate(document).schiedsrichter is None
 
 
-class TestTheRefereeIsServedOnceAgreed:
+class TestTheSchiedsrichterIsServedOnceAgreed:
     """Two-valued, so a booking the pass has not reached, or asked and not agreed, names nobody."""
 
     async def test_a_spiel_too_far_out_to_have_been_asked_withholds_them(self, mongo_replica_set_url: str):
@@ -280,23 +284,23 @@ class TestTheRefereeIsServedOnceAgreed:
 
         assert withheld(document)
 
-    async def test_a_referee_asked_and_silent_is_withheld_whole_from_the_base_tier_alone(self, mongo_replica_set_url: str):
+    async def test_a_schiedsrichter_asked_and_silent_is_withheld_whole_from_the_base_tier_alone(self, mongo_replica_set_url: str):
         """The admin editor shows the assignment from the moment it is made, the validator being the base model's own."""
 
         spiel = a_refereed_spiel()
-        async with on_a_refereed_spiel(mongo_replica_set_url, [a_referee_row(spiel)], spiel=spiel) as database:
+        async with on_a_refereed_spiel(mongo_replica_set_url, [a_schiedsrichter_row(spiel)], spiel=spiel) as database:
             document = await joined(database)
 
         assert document["schiedsrichter"][EINSATZ_CONFIRMED] is False
         assert FLSpielJoined.model_validate(document).schiedsrichter is None
         admin = FLSpielJoinedAdmin.model_validate(document).schiedsrichter
-        assert admin is not None and admin.name == REFEREE_NAME
+        assert admin is not None and admin.name == SCHIEDSRICHTER_NAME
 
     async def test_an_agreement_to_an_ansetzung_the_spiel_left_withholds_them(self, mongo_replica_set_url: str):
         """No pass between: the agreement stays open about the old slot, which counts as asked and not agreed, as a club's does."""
 
         spiel = a_refereed_spiel()
-        rows = [a_referee_row(spiel, answer=agreed())]
+        rows = [a_schiedsrichter_row(spiel, answer=agreed())]
 
         async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
             before = await einsatz(database)
@@ -305,11 +309,11 @@ class TestTheRefereeIsServedOnceAgreed:
 
         assert (before, after) == (True, False)
 
-    async def test_a_replaced_referees_open_row_is_not_the_booked_ones(self, mongo_replica_set_url: str):
+    async def test_a_replaced_schiedsrichters_open_row_is_not_the_booked_ones(self, mongo_replica_set_url: str):
         """Their agreement, read as the booked referee's, would publish one who was never asked."""
 
         spiel = a_refereed_spiel()
-        rows = [a_referee_row(spiel, party=REPLACED_REFEREE, answer={**agreed(), "by": {"kind": "schiedsrichter"}})]
+        rows = [a_schiedsrichter_row(spiel, party=REPLACED_SCHIEDSRICHTER, answer={**agreed(), "by": {"kind": "schiedsrichter"}})]
 
         async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
             confirmed = await einsatz(database)
@@ -321,8 +325,8 @@ class TestTheRefereeIsServedOnceAgreed:
 
         spiel = a_refereed_spiel()
         rows = [
-            a_referee_row(spiel, _id=EARLIER_ROW, answer={**agreed(), "by": {"kind": "schiedsrichter"}}, closed=CLOSED_BY_A_MOVE),
-            a_referee_row(spiel, _id=LATER_ROW, answer=DECLINED, closed=CLOSED_BY_THE_DECLINE),
+            a_schiedsrichter_row(spiel, _id=EARLIER_ROW, answer={**agreed(), "by": {"kind": "schiedsrichter"}}, closed=CLOSED_BY_A_MOVE),
+            a_schiedsrichter_row(spiel, _id=LATER_ROW, answer=DECLINED, closed=CLOSED_BY_THE_DECLINE),
         ]
 
         async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
@@ -335,8 +339,8 @@ class TestTheRefereeIsServedOnceAgreed:
 
         spiel = a_refereed_spiel()
         rows = [
-            a_referee_row(spiel, _id=EARLIER_ROW, answer=DECLINED, closed=CLOSED_BY_THE_DECLINE),
-            a_referee_row(spiel, _id=LATER_ROW, answer={**agreed(), "by": {"kind": "schiedsrichter"}}, closed=CLOSED_BY_A_MOVE),
+            a_schiedsrichter_row(spiel, _id=EARLIER_ROW, answer=DECLINED, closed=CLOSED_BY_THE_DECLINE),
+            a_schiedsrichter_row(spiel, _id=LATER_ROW, answer={**agreed(), "by": {"kind": "schiedsrichter"}}, closed=CLOSED_BY_A_MOVE),
         ]
         # The move the closing names, so the agreement is about a slot the fixture left.
         moved = {**spiel, "time": "19:30:00"}
@@ -351,8 +355,8 @@ class TestTheRefereeIsServedOnceAgreed:
 
         spiel = a_refereed_spiel()
         rows = [
-            a_referee_row(spiel, _id=LATER_ROW, answer={**agreed(), "by": {"kind": "schiedsrichter"}}, closed=CLOSED_BY_THE_DAY),
-            a_referee_row(spiel, _id=EARLIER_ROW, answer=DECLINED, closed=CLOSED_BY_THE_DECLINE),
+            a_schiedsrichter_row(spiel, _id=LATER_ROW, answer={**agreed(), "by": {"kind": "schiedsrichter"}}, closed=CLOSED_BY_THE_DAY),
+            a_schiedsrichter_row(spiel, _id=EARLIER_ROW, answer=DECLINED, closed=CLOSED_BY_THE_DECLINE),
         ]
 
         async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
@@ -365,8 +369,8 @@ class TestTheRefereeIsServedOnceAgreed:
 
         spiel = a_refereed_spiel()
         rows = [
-            a_referee_row(spiel, _id=EARLIER_ROW, answer={**agreed(), "by": {"kind": "schiedsrichter"}}, closed=CLOSED_BY_A_MOVE),
-            a_referee_row(spiel, _id=LATER_ROW),
+            a_schiedsrichter_row(spiel, _id=EARLIER_ROW, answer={**agreed(), "by": {"kind": "schiedsrichter"}}, closed=CLOSED_BY_A_MOVE),
+            a_schiedsrichter_row(spiel, _id=LATER_ROW),
         ]
 
         async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
@@ -375,12 +379,12 @@ class TestTheRefereeIsServedOnceAgreed:
         assert confirmed is False
 
 
-class TestTheRefereesNameFollowsTheirConsent:
+class TestTheSchiedsrichtersNameFollowsTheirConsent:
     """Served, the name is reduced where the referee published it and null otherwise."""
 
-    async def test_an_agreed_referee_publishing_their_name_is_served_by_it_reduced(self, mongo_replica_set_url: str):
+    async def test_an_agreed_schiedsrichter_publishing_their_name_is_served_by_it_reduced(self, mongo_replica_set_url: str):
         spiel = a_refereed_spiel()
-        rows = [a_referee_row(spiel, answer=agreed())]
+        rows = [a_schiedsrichter_row(spiel, answer=agreed())]
 
         async with on_a_refereed_spiel(mongo_replica_set_url, rows, spiel=spiel) as database:
             document = await joined(database)
@@ -389,9 +393,11 @@ class TestTheRefereesNameFollowsTheirConsent:
 
         assert served is not None and (served.name, served.name_is_public) == ("Ada K.", True)
 
-    async def test_an_agreed_referee_publishing_internally_is_served_nameless_and_named_on_the_admin_tier(self, mongo_replica_set_url: str):
+    async def test_an_agreed_schiedsrichter_publishing_internally_is_served_nameless_and_named_on_the_admin_tier(
+        self, mongo_replica_set_url: str
+    ):
         spiel = a_refereed_spiel()
-        rows = [a_referee_row(spiel, answer=agreed())]
+        rows = [a_schiedsrichter_row(spiel, answer=agreed())]
         internal = {**published(), "scope": "internal"}
 
         async with on_a_refereed_spiel(mongo_replica_set_url, rows, einwilligung=internal, spiel=spiel) as database:
@@ -400,4 +406,4 @@ class TestTheRefereesNameFollowsTheirConsent:
         served = FLSpielJoined.model_validate(document).schiedsrichter
         assert served is not None and (served.name, served.name_is_public) == (None, False)
         admin = FLSpielJoinedAdmin.model_validate(document).schiedsrichter
-        assert admin is not None and (admin.schiedsrichter_id, admin.name) == (REFEREE_ID, REFEREE_NAME)
+        assert admin is not None and (admin.schiedsrichter_id, admin.name) == (SCHIEDSRICHTER_ID, SCHIEDSRICHTER_NAME)

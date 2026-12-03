@@ -131,7 +131,7 @@ class _SaisonSpanPayload(_SaisonSpan, BasePayload):
     # start off `info.data`, where a start that failed is absent and its own refusal answers.
     @field_validator("end_date")
     @classmethod
-    def the_season_ends_after_it_starts(cls, end_date: str, info: ValidationInfo) -> str:
+    def the_saison_ends_after_it_starts(cls, end_date: str, info: ValidationInfo) -> str:
         """Judged on every edit, a `past` season's included, since its end date stays editable so a mistyped one can be repaired."""
 
         if "start_date" in info.data:

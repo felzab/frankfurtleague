@@ -95,7 +95,7 @@ async def test_an_address_sharing_only_a_local_part_with_unconfirmed_records_awa
 
 
 @pytest.mark.db
-async def test_a_seat_carries_its_own_season_s_status_and_a_past_one_is_left_out(seeded_league: str):
+async def test_a_seat_carries_its_own_saison_s_status_and_a_past_one_is_left_out(seeded_league: str):
     """A status off whichever seat sorted first fails here, and a `past` seat is left out, since the frontend draws every seat."""
 
     assert [seat.saison_status for seat in (await answered(seeded_league)).seats] == ["active", "active", "future"]

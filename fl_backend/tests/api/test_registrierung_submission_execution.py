@@ -208,7 +208,7 @@ async def rows_of(database: AsyncDatabase) -> list[Mapping[str, Any]]:
 class TestWhatASubmissionStores:
     """The document `FLRegistrierungRecord` reads back, which is the only shape a later read can rely on."""
 
-    async def test_the_row_names_the_team_and_the_season_it_was_opened_with(self, mongo_replica_set_url: str):
+    async def test_the_row_names_the_team_and_the_saison_it_was_opened_with(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await register(database, client)
             stored = await database[Collection.REGISTRIERUNGEN].find_one({})
@@ -422,7 +422,7 @@ class TestAMailboxPastTheBound:
         "moved",
         [pytest.param({"status": "declined"}, id="a registration decided"), pytest.param({"saison_id": "2025"}, id="another season's")],
     )
-    async def test_only_the_seasons_open_registrations_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
+    async def test_only_the_saisons_open_registrations_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
         """A team's decline leaves the pupil free to register again, and a person keeps their address from one season to the next."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -446,7 +446,7 @@ class TestWhatASubmissionIsRefused:
 
         assert (code, stored) == (Code.LINK_INVALID, 0)
 
-    async def test_a_season_that_has_ended_is_refused_while_its_dates_still_run(self, mongo_replica_set_url: str):
+    async def test_a_saison_that_has_ended_is_refused_while_its_dates_still_run(self, mongo_replica_set_url: str):
         """The window's end is still ahead and its link is not paused: only the season's status closes it, as minting the link already does."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="past") as (database, client):
@@ -455,7 +455,7 @@ class TestWhatASubmissionIsRefused:
 
         assert (code, stored) == (Code.REGISTRIERUNG_CLOSED, 0)
 
-    async def test_a_team_the_season_does_not_hold_is_refused(self, mongo_replica_set_url: str):
+    async def test_a_team_the_saison_does_not_hold_is_refused(self, mongo_replica_set_url: str):
         """The second club's own live link, for a club with no junction row: the invite opens and the write refuses."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -464,7 +464,7 @@ class TestWhatASubmissionIsRefused:
 
         assert (code, stored) == (Code.REGISTRIERUNG_CLOSED, 0)
 
-    async def test_a_stufe_the_season_does_not_offer_is_refused_and_stores_nothing(self, mongo_replica_set_url: str):
+    async def test_a_stufe_the_saison_does_not_offer_is_refused_and_stores_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             code = await refused_code(register(database, client, stufe="E1"))
             stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
@@ -542,7 +542,7 @@ class TestWhatTheInvitesOwnReadAnswers:
 
         assert code == Code.LINK_INVALID
 
-    async def test_a_team_the_season_does_not_hold_is_a_state_the_page_can_word(self, mongo_replica_set_url: str):
+    async def test_a_team_the_saison_does_not_hold_is_a_state_the_page_can_word(self, mongo_replica_set_url: str):
         """Read as not entered, or the page renders a whole form whose every submission meets `registrierung_closed`."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
@@ -551,7 +551,7 @@ class TestWhatTheInvitesOwnReadAnswers:
 
         assert (entered.team_entered, not_entered.team_entered) == (True, False)
 
-    async def test_a_season_not_yet_activated_is_read_as_a_shut_window(self, mongo_replica_set_url: str):
+    async def test_a_saison_not_yet_activated_is_read_as_a_shut_window(self, mongo_replica_set_url: str):
         """The invite is its read's authorisation, so the withheld-season guard is waived and a link minted early opens no form."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="future") as (database, _):

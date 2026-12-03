@@ -272,7 +272,7 @@ class TestTheOverview:
 
 
 class TestTheTeamsSpiele:
-    async def test_each_fixture_carries_its_date_s_state_and_its_line_up_s_marks(self, mongo_replica_set_url: str):
+    async def test_each_spiel_carries_its_date_s_state_and_its_aufstellung_s_marks(self, mongo_replica_set_url: str):
         status, served = await read(mongo_replica_set_url, "spiele")
 
         assert status == 200

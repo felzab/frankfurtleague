@@ -62,7 +62,7 @@ VIEW_DATABASE = worker_database("fl_bewerbungen_view_test")
 
 VIEW_SAISON = "2027"
 PICKED_TEAM = ObjectId("6890a1b2c3d4e5f600009998")
-PICKED, ALSO_PICKED, NEW_SCHOOL, DECLINED, ANOTHER_SEASON = 9101, 9102, 9103, 9104, 9105
+PICKED, ALSO_PICKED, NEW_SCHOOL, DECLINED, ANOTHER_SAISON = 9101, 9102, 9103, 9104, 9105
 
 
 @asynccontextmanager
@@ -86,7 +86,7 @@ async def on_the_view_corpus(mongo_replica_set_url: str) -> AsyncGenerator[Async
                 bewerbung_document(NEW_SCHOOL, saison_id=VIEW_SAISON),
                 bewerbung_document(DECLINED, "declined", VIEW_SAISON, team_id=PICKED_TEAM),
                 # Its seat confirmed as every row here is, so the list's second read must keep it out by its season.
-                bewerbung_document(ANOTHER_SEASON),
+                bewerbung_document(ANOTHER_SAISON),
             ]
         )
 
@@ -139,7 +139,7 @@ class TestTheReviewPagesRead:
 
 
 @pytest.mark.db
-class TestTheSeasonsListRead:
+class TestTheSaisonsListRead:
     """The list page's one read: what its rows and its dialogs need, off one request, and no person's details."""
 
     async def test_a_row_holds_the_list_and_nobody_s_details(self, mongo_replica_set_url: str):
@@ -230,7 +230,7 @@ class TestEachSeatServesWhereItStands:
     def test_a_decision_spends_an_unanswered_link_whatever_its_day(self):
         assert self.read(status="declined")["ansprechperson"]["state"] == "expired"
 
-    def test_a_season_row_s_confirmed_seat_reads_confirmed_and_offers_its_link_no_press(self):
+    def test_a_saison_row_s_confirmed_seat_reads_confirmed_and_offers_its_link_no_press(self):
         """Read off anything but the row's block, its link asks a person who answered to confirm again."""
 
         row = {

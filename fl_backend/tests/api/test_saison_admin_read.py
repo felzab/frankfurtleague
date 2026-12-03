@@ -14,7 +14,7 @@ from tests.database import a_clean_database
 from tests.documents import saison_document, saison_team_document, spiel_document, spielbericht_document
 from tests.handles import wired
 from tests.isolation import COMMITTED, outcome_of
-from tests.season_routes import call_activate, call_draw, call_undraw
+from tests.saison_routes import call_activate, call_draw, call_undraw
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -59,16 +59,16 @@ async def a_team_short(database: AsyncDatabase) -> None:
     await database[Collection.SAISON_TEAMS].delete_one({"saison_id": SAISON_ID, "team_id": next(iter(TEAMS))})
 
 
-async def the_season_past(database: AsyncDatabase) -> None:
+async def the_saison_past(database: AsyncDatabase) -> None:
     await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "past"}})
 
 
-async def matchdays_dated(database: AsyncDatabase) -> None:
+async def spieltage_dated(database: AsyncDatabase) -> None:
     await database[Collection.SPIELTAGE].update_many({"saison_id": SAISON_ID}, {"$set": {"start": A_DAY, "end": A_DAY}})
 
 
-async def dated_beside_an_unfinished_season(database: AsyncDatabase) -> None:
-    await matchdays_dated(database)
+async def dated_beside_an_unfinished_saison(database: AsyncDatabase) -> None:
+    await spieltage_dated(database)
     await database[Collection.SAISONS].insert_one(saison_document(OUTGOING_SAISON_ID, "active"))
     await database[Collection.SPIELE].insert_one(
         spiel_document(spiel_id=ObjectId(), saison_id=OUTGOING_SAISON_ID, spiel_nr=1, spieltag_id=ObjectId())
@@ -86,7 +86,7 @@ async def pressed(act: Act, database: AsyncDatabase, client: AsyncMongoClient) -
     return await outcome_of(call_draw(database, client, saison_id=SAISON_ID, today=TODAY))
 
 
-class TestTheEditorSaysAFixtureHasTakenPlace:
+class TestTheEditorSaysASpielHasTakenPlace:
     @pytest.mark.parametrize(
         ("sides", "taken_place"),
         [
@@ -95,9 +95,7 @@ class TestTheEditorSaysAFixtureHasTakenPlace:
             pytest.param((1, None), True, id="one side's goals"),
         ],
     )
-    async def test_the_flag_reads_the_seasons_fixtures(
-        self, mongo_replica_set_url: str, sides: tuple[int | None, int | None], taken_place: bool
-    ):
+    async def test_the_flag_reads_the_saisons_spiele(self, mongo_replica_set_url: str, sides: tuple[int | None, int | None], taken_place: bool):
         """Read wrong, the start date's box stands open to a save `saison_start_taken_place` refuses, or locked for nothing."""
 
         async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
@@ -134,11 +132,11 @@ class TestTheEditorsActsAreRefusedAsTheirWritesRefuse:
             pytest.param("undraw", True, a_report_submitted, Code.SPIELPLAN_BERICHTE_SUBMITTED, id="an undraw over a report"),
             pytest.param("activate", False, as_drawn, Code.ACTIVATE_TARGET_UNDRAWN, id="activating an undrawn season"),
             pytest.param("activate", True, as_drawn, Code.ACTIVATE_SPIELTAGE_UNDATED, id="activating a season with undated matchdays"),
-            pytest.param("activate", True, matchdays_dated, None, id="activating a dated season in a fresh league"),
+            pytest.param("activate", True, spieltage_dated, None, id="activating a dated season in a fresh league"),
             pytest.param(
-                "activate", True, dated_beside_an_unfinished_season, Code.ACTIVATE_SAISON_UNFINISHED, id="activating over an unfinished one"
+                "activate", True, dated_beside_an_unfinished_saison, Code.ACTIVATE_SAISON_UNFINISHED, id="activating over an unfinished one"
             ),
-            pytest.param("activate", True, the_season_past, Code.SAISON_PAST, id="activating a finished season"),
+            pytest.param("activate", True, the_saison_past, Code.SAISON_PAST, id="activating a finished season"),
         ],
     )
     async def test_each_act_is_served_the_refusal_its_write_answers(

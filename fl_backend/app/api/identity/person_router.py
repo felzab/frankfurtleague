@@ -6,7 +6,7 @@ from app.api.grants.crud import read_grants
 from app.api.identity.crud import erase_everything, resolve_subject
 from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import FLAccountErasureViewResponse
-from app.api.identity.services import build_season_team_pipeline, compose_account_erasure_view, find_owner_erasure_refusal
+from app.api.identity.services import build_saison_team_pipeline, compose_account_erasure_view, find_owner_erasure_refusal
 from app.core.crud import aggregate_many_from_db, refuse
 from app.core.dependencies import (
     AddressChangeReadCollection,
@@ -95,7 +95,7 @@ async def get_account_erasure_view(
     # A registration holds its team's id alone, and the season row is what names the club that season.
     registrierung_junctions = (
         await aggregate_many_from_db(
-            collection=records.saison_teams_collection, pipeline=build_season_team_pipeline(subject.registrierungen), session=session
+            collection=records.saison_teams_collection, pipeline=build_saison_team_pipeline(subject.registrierungen), session=session
         )
         if subject.registrierungen
         else []
@@ -104,7 +104,7 @@ async def get_account_erasure_view(
         identifier,
         saison_team_rows=subject.saison_teams,
         bewerbung_rows=subject.bewerbungen,
-        referee_rows=subject.schiedsrichter,
+        schiedsrichter_rows=subject.schiedsrichter,
         pupil_row=subject.spieler,
         registrierung_rows=subject.registrierungen,
         # The person's own preview counts only what reached their mailbox, which an administrator's request has not yet.

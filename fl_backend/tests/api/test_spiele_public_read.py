@@ -169,7 +169,7 @@ class TestTheJoinedSideShapes:
 
 # A withheld name reads `name` null, which the frontend words as „anonym“, and a published name keeps its surname's
 # initial alone; the consent itself is not served, since the name it decides is the answer.
-REFEREE_STATES = [
+SCHIEDSRICHTER_STATES = [
     pytest.param({"name_is_public": True}, {"name": PUBLIC_SCHIEDSRICHTER_NAME}, id="published"),
     pytest.param({"name_is_public": False}, {"name": None}, id="withheld"),
 ]
@@ -181,16 +181,16 @@ SCHEDULE_READS = [
 ]
 
 
-class TestTheScheduleServesTheRefereeByConsent:
+class TestTheScheduleServesTheSchiedsrichterByConsent:
     """Built into each schedule route's own response model, since the schedule lists its fixtures through a model of its own."""
 
     @pytest.mark.parametrize(("path", "beside"), SCHEDULE_READS)
-    @pytest.mark.parametrize(("referee", "served"), REFEREE_STATES)
+    @pytest.mark.parametrize(("schiedsrichter", "served"), SCHIEDSRICHTER_STATES)
     def test_a_public_reader_gets_no_name_whole_and_none_withheld(
-        self, path: str, beside: dict[str, Any], referee: dict[str, Any], served: dict[str, Any]
+        self, path: str, beside: dict[str, Any], schiedsrichter: dict[str, Any], served: dict[str, Any]
     ):
         document = joined_document()
-        fixture = {**document, "schiedsrichter": {**document["schiedsrichter"], **referee}}
+        fixture = {**document, "schiedsrichter": {**document["schiedsrichter"], **schiedsrichter}}
         spieltag = spieltag_document(SPIELTAG_ID, SAISON_ID, 1)
         (route,) = [route for route in api_routes(app_under_test()) if route.path == path and route.methods == {"GET"}]
 
@@ -204,7 +204,7 @@ class TestTheScheduleServesTheRefereeByConsent:
 class TestTheSpielShapes:
     """What each fixture model declares, and what survives validation of one raw document through it."""
 
-    def test_a_booked_referee_yet_to_agree_is_withheld_whole(self):
+    def test_a_booked_schiedsrichter_yet_to_agree_is_withheld_whole(self):
         document = joined_document()
         yet_to_agree = {
             **document,
@@ -229,7 +229,7 @@ class TestTheSpielShapes:
 
 # (stored, what the base tier serves): the surname is everything after the first space, so a
 # particle and a double surname reduce whole rather than leaking their front half.
-REFEREE_NAME_CASES = [
+SCHIEDSRICHTER_NAME_CASES = [
     pytest.param(SCHIEDSRICHTER_NAME, PUBLIC_SCHIEDSRICHTER_NAME, id="one surname"),
     pytest.param("Ada van der Berg", "Ada v.", id="a particle"),
     pytest.param("Anna Müller Schmidt", "Anna M.", id="a double surname"),
@@ -239,7 +239,7 @@ REFEREE_NAME_CASES = [
 class TestTheSurnameReduction:
     """A rule taking the last word would serve `Ada van der B.` and `Anna Müller S.`, publishing a particle or half a surname."""
 
-    @pytest.mark.parametrize(("stored", "served"), REFEREE_NAME_CASES)
+    @pytest.mark.parametrize(("stored", "served"), SCHIEDSRICHTER_NAME_CASES)
     def test_the_base_tier_shape_applies_it(self, stored: str, served: str):
         """Through the model, which is how the rule reaches a caller: a reducer nothing calls would pass a case on the rule alone."""
 
@@ -288,7 +288,7 @@ def _reads_under(document: Mapping[str, Any], scheme: str) -> dict[str, tuple[se
     }
 
 
-def test_no_base_tier_read_publishes_the_admin_spiel_shape_either_figure_or_the_referees_record():
+def test_no_base_tier_read_publishes_the_admin_spiel_shape_either_figure_or_the_schiedsrichters_record():
     """Read off the published document, so every base-tier read serving a fixture is held, a new one with no case of its own among them."""
 
     document = app_under_test().openapi()

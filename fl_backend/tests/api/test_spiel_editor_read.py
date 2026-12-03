@@ -27,7 +27,7 @@ DATABASE_NAME = worker_database("fl_spiel_editor_read_test")
 SAISON_ID = "2026"
 HOME, AWAY = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (1, 2))
 
-REFEREE = ObjectId("6890a1b2c3d4e5f607460041")
+SCHIEDSRICHTER = ObjectId("6890a1b2c3d4e5f607460041")
 
 # The day a row's request was mailed, where a case's party was asked.
 ASKED = "2026-04-20"
@@ -96,19 +96,19 @@ async def test_each_row_is_judged_by_its_stored_deadline_its_clubs_exit_and_its_
     spiel = _spiel()
     agreed = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": HOME}, answer=AGREED, asked_at=ASKED)
     left = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": AWAY}, deadline="2026-04-29", asked_at=ASKED)
-    referees = documents.spielbestaetigung_document(
+    schiedsrichter = documents.spielbestaetigung_document(
         {**spiel, "date": "2026-04-25"},
-        party={"kind": "schiedsrichter", "schiedsrichter_id": REFEREE},
+        party={"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER},
         deadline="2026-04-18",
         closed={"reason": "spiel_past"},
     )
 
-    answer = await _read(mongo_replica_set_url, spiel, rows=[agreed, left, referees])
+    answer = await _read(mongo_replica_set_url, spiel, rows=[agreed, left, schiedsrichter])
 
     assert {_party_id(row): (row.state, row.lapsed_on, row.due_by, row.enterable) for row in answer.spielbestaetigungen} == {
         HOME: ("agreed", None, "2026-04-25", False),
         AWAY: ("expired", None, "2026-04-29", False),
-        REFEREE: ("expired", "2026-04-25", "2026-04-25", False),
+        SCHIEDSRICHTER: ("expired", "2026-04-25", "2026-04-25", False),
     }
 
 
@@ -134,7 +134,7 @@ async def test_an_agreement_closed_at_its_kick_off_reads_agreed(mongo_replica_se
     assert [row.state for row in (await _read(mongo_replica_set_url, played, rows=[agreed])).spielbestaetigungen] == ["agreed"]
 
 
-async def test_a_line_up_holding_no_entry_reads_as_none_stored(mongo_replica_set_url: str):
+async def test_an_aufstellung_holding_no_entry_reads_as_none_stored(mongo_replica_set_url: str):
     """The home club's line-up names a pupil and the away club's, stored, holds no entry: only the first stands."""
 
     spiel = _spiel()
@@ -149,7 +149,7 @@ REPLACED = ObjectId("6890a1b2c3d4e5f607460005")
 LINA, OLE, MIA, TOM = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (11, 12, 13, 14))
 
 
-async def test_each_side_counts_this_fixtures_line_up_of_the_club_it_fields_now(mongo_replica_set_url: str):
+async def test_each_side_counts_this_spiels_aufstellung_of_the_club_it_fields_now(mongo_replica_set_url: str):
     """Both sides stored, the home club's line-up of another fixture last; an open away slot; only the replaced club's line-up stored."""
 
     def fixture(spiel_nr: int, team2: ObjectId | None) -> dict[str, Any]:
@@ -199,7 +199,7 @@ async def test_each_side_counts_this_fixtures_line_up_of_the_club_it_fields_now(
 ZETA, OESTERBERG = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (3, 4))
 
 
-async def test_a_knockout_spiel_offers_every_team_of_the_season_in_german_order_judged_by_its_exit(mongo_replica_set_url: str):
+async def test_a_knockout_spiel_offers_every_team_of_the_saison_in_german_order_judged_by_its_exit(mongo_replica_set_url: str):
     """„Österberg“ sorts before „Zeta“, and a club gone before the match is fieldable only where it already stands on a side."""
 
     junctions = [
@@ -223,7 +223,7 @@ async def test_a_knockout_spiel_offers_every_team_of_the_season_in_german_order_
 async def test_a_standing_proposal_serves_its_row_and_whom_each_act_mails_as_the_uebersicht_does(mongo_replica_set_url: str):
     """An id or a recipient served otherwise than the Übersicht serves it sends an act to another row or names a mail never sent."""
 
-    spiel = _spiel(schiedsrichter={"schiedsrichter_id": REFEREE, "payment": 20})
+    spiel = _spiel(schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20})
     vorschlag = {"date": "2026-05-09", "time": "16:00:00"}
     declined = {"kind": "declined", "at": "2026-04-21", "by": {"kind": "kontakt", "seat": "trainer"}, "vorschlag": vorschlag, "reason": None}
     proposing = documents.spielbestaetigung_document(
@@ -235,7 +235,7 @@ async def test_a_standing_proposal_serves_its_row_and_whom_each_act_mails_as_the
             spiel, party={"kind": "team", "team_id": HOME}, deadline="2026-04-29", asked_at=ASKED, answer=AGREED
         ),
         documents.spielbestaetigung_document(
-            spiel, party={"kind": "schiedsrichter", "schiedsrichter_id": REFEREE}, deadline="2026-04-29", asked_at=ASKED
+            spiel, party={"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}, deadline="2026-04-29", asked_at=ASKED
         ),
     ]
     seat = documents.kontakte_document(trainer=documents.kontaktperson_document("Greta", confirmed_at="2026-03-01"))
@@ -252,17 +252,17 @@ async def test_a_standing_proposal_serves_its_row_and_whom_each_act_mails_as_the
         )
         await database[Collection.SCHIEDSRICHTER].insert_one(
             documents.schiedsrichter_document(
-                REFEREE, email="anna.koerner@example.com", name="Anna Körner", default_payment=20, einwilligung=None
+                SCHIEDSRICHTER, email="anna.koerner@example.com", name="Anna Körner", default_payment=20, einwilligung=None
             )
         )
         await database[Collection.SPIELBESTAETIGUNGEN].insert_many(rows)
 
         editor = await _editor_read(database, spiel["_id"], now=now)
-        (season,) = await aggregate_many_from_db(
+        (saison,) = await aggregate_many_from_db(
             collection=database[Collection.SAISONS], pipeline=build_overview_pipeline(saison_id=SAISON_ID, today=clock.german_day(now))
         )
-        spiele = FLSpielJoinedInternalListAdapter.validate_python(season[SPIELE_AS])
-        overview = overview_of(read=season, spiele=spiele, faults=[], now=now)
+        spiele = FLSpielJoinedInternalListAdapter.validate_python(saison[SPIELE_AS])
+        overview = overview_of(read=saison, spiele=spiele, faults=[], now=now)
 
     (uebersicht,) = [row for card in overview.cards for row in card.rows if isinstance(row, FLOverviewVorschlagRow)]
     served = {_party_id(row): row for row in editor.spielbestaetigungen}
@@ -283,5 +283,5 @@ async def test_a_standing_proposal_serves_its_row_and_whom_each_act_mails_as_the
     assert {party: (row.vorschlag_open is not None, row.enterable) for party, row in served.items()} == {
         AWAY: (True, False),
         HOME: (False, False),
-        REFEREE: (False, True),
+        SCHIEDSRICHTER: (False, True),
     }

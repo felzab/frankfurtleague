@@ -15,7 +15,7 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal, has_started
 from app.api.spielberichte.crud import stamp_the_adoption
 from app.api.spielberichte.services import sides_of
-from app.api.spielbestaetigungen.crud import JUDGED_SPIEL_FIELDS, anchor_the_referees_told, pull_named_spiele, pull_party_names
+from app.api.spielbestaetigungen.crud import JUDGED_SPIEL_FIELDS, anchor_the_schiedsrichter_told, pull_named_spiele, pull_party_names
 from app.api.spielbestaetigungen.services import (
     CLOSE_FIELDS,
     LiftNotice,
@@ -45,9 +45,9 @@ from app.api.spiele.schemas import (
     is_played,
 )
 from app.api.spiele.services import (
-    BookedReferee,
+    BookedSchiedsrichter,
     BookedSlot,
-    BookedVenue,
+    BookedSpielort,
     BracketResolution,
     ResolvedReferences,
     SaisonMembership,
@@ -65,9 +65,9 @@ from app.api.spiele.services import (
     find_double_entries,
     find_eligibility_refusal,
     find_ergebnis_before_start_refusal,
-    find_referee_to_anchor,
     find_result_removal_refusal,
     find_retired_bookings,
+    find_schiedsrichter_to_anchor,
     find_slot_claims,
     find_spiel_date_refusal,
     find_state_refusal,
@@ -84,7 +84,7 @@ from app.api.spiele.services import (
 )
 from app.api.teams.schemas import FLTeamListAdapter
 from app.api.teams.services import ZERO_STATISTIK, build_statistik_by_team, build_team_pipeline, offered_gruppen
-from app.api.teams.standings import DecidedStanding, build_decided_standings
+from app.api.teams.tabelle import DecidedTabelle, build_decided_tabellen
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -136,7 +136,7 @@ async def _resolve_one_saison(
     # wiring the save refuses, where a standing built for one would have it report a table too short.
     gruppen_to_decide = referenced_gruppen & set(offered_gruppen(rules.number_of_gruppen))
 
-    standings: Mapping[FLGruppenNames, DecidedStanding] = {}
+    tabellen: Mapping[FLGruppenNames, DecidedTabelle] = {}
     if gruppen_to_decide:
         # The Tabelle's own pipeline, so the bracket ranks the clubs the site's table ranks, `include_inactive` default so
         # a club that table withholds holds no placing; no `GERMAN_COLLATION`, whose order reaches nobody here.
@@ -151,14 +151,14 @@ async def _resolve_one_saison(
         # From the fixtures argued, never re-read: the preview hands in a season this collection does not hold yet.
         by_team = build_statistik_by_team(gruppenphase, rules)
 
-        standings = build_decided_standings(
+        tabellen = build_decided_tabellen(
             teams=FLTeamListAdapter.validate_python([{**team, "statistik": by_team.get(team["_id"], ZERO_STATISTIK)} for team in teams_raw]),
             spiele=gruppenphase,
             rules=rules,
             gruppen=gruppen_to_decide,
         )
 
-    return resolve_bracket(spiele, standings)
+    return resolve_bracket(spiele, tabellen)
 
 
 async def bracket_faults_of(
@@ -189,10 +189,10 @@ async def bracket_faults_of(
     faults.extend(
         find_retired_bookings(
             spiele,
-            retired_venues=await _retirement_days(
+            retired_spielorte=await _retirement_days(
                 spielorte_collection, {spiel.spielort.spielort_id for spiel in spiele if spiel.spielort is not None}
             ),
-            retired_referees=await _retirement_days(
+            retired_schiedsrichter=await _retirement_days(
                 schiedsrichter_collection, {spiel.schiedsrichter.schiedsrichter_id for spiel in spiele if spiel.schiedsrichter is not None}
             ),
         )
@@ -306,11 +306,11 @@ async def pull_spieltag_span(
     return SpieltagSpan(start=row["start"], end=row["end"])
 
 
-async def pull_booked_venue(
+async def pull_booked_spielort(
     spielorte_collection: ReadCollection,
     spielort_id: CustomObjectId | None,
     session: AsyncClientSession | None = None,
-) -> BookedVenue | None:
+) -> BookedSpielort | None:
     """The venue this payload's reference names, or `None`, never a 404, for no reference and for one naming no row."""
 
     if spielort_id is None:
@@ -320,14 +320,14 @@ async def pull_booked_venue(
     if row is None:
         return None
 
-    return BookedVenue(inactive_since=row["inactive_since"])
+    return BookedSpielort(inactive_since=row["inactive_since"])
 
 
-async def pull_booked_referee(
+async def pull_booked_schiedsrichter(
     schiedsrichter_collection: ReadCollection,
     schiedsrichter_id: CustomObjectId | None,
     session: AsyncClientSession | None = None,
-) -> BookedReferee | None:
+) -> BookedSchiedsrichter | None:
     """The referee this payload's reference names, or `None` for no reference and for one naming no row."""
 
     if schiedsrichter_id is None:
@@ -339,10 +339,10 @@ async def pull_booked_referee(
     if row is None:
         return None
 
-    return BookedReferee(inactive_since=row["inactive_since"], confirmed=is_confirmed(row.get("einwilligung")))
+    return BookedSchiedsrichter(inactive_since=row["inactive_since"], confirmed=is_confirmed(row.get("einwilligung")))
 
 
-async def anchor_a_booked_referee(
+async def anchor_a_booked_schiedsrichter(
     *,
     schiedsrichter_collection: AsyncCollection,
     schiedsrichter_id: CustomObjectId,
@@ -358,14 +358,14 @@ async def anchor_a_booked_referee(
     )
 
 
-def referees_booked_again[Rewrite: (SlotAdvancement, SpieltagRelease)](
+def schiedsrichter_booked_again[Rewrite: (SlotAdvancement, SpieltagRelease)](
     *,
-    season: Sequence[FLSpiel],
+    saison: Sequence[FLSpiel],
     rewrites: Sequence[Rewrite],
 ) -> list[CustomObjectId]:
     """Every referee a rewrite books afresh by reopening their fixture, a rewrite keeping the booking it finds."""
 
-    by_id = {spiel.id: spiel for spiel in season}
+    by_id = {spiel.id: spiel for spiel in saison}
     booked_again: list[CustomObjectId] = []
 
     for rewrite in rewrites:
@@ -388,7 +388,7 @@ async def preview_bracket_after_patch(
     teams_collection: ReadCollection,
     saison_id: str,
     rules: FLSaisonRules,
-    season: Sequence[FLSpiel],
+    saison: Sequence[FLSpiel],
     patched: FLSpiel,
     releases: Sequence[SpieltagRelease],
 ) -> tuple[list[FLSpielVoidedErgebnis], list[FLSpielVoidedErgebnis]]:
@@ -396,10 +396,10 @@ async def preview_bracket_after_patch(
 
     substituted = {patched.id: patched}
     for release in releases:
-        current = substituted.get(release.spiel_id) or next(spiel for spiel in season if spiel.id == release.spiel_id)
+        current = substituted.get(release.spiel_id) or next(spiel for spiel in saison if spiel.id == release.spiel_id)
         substituted[release.spiel_id] = apply_release_to_spiel(current, release)
 
-    would_hold = [substituted.get(spiel.id, spiel) for spiel in season]
+    would_hold = [substituted.get(spiel.id, spiel) for spiel in saison]
     resolution = await _resolve_one_saison(
         teams_collection=teams_collection,
         saison_id=saison_id,
@@ -454,7 +454,7 @@ async def advance_bracket_winners(
     # leave the season part-advanced, which no later save reproduces and nothing reports as unfinished.
     refuse(find_advancement_occupancy_refusal(spiele, resolution.advancements))
 
-    booked_again = referees_booked_again(season=spiele, rewrites=resolution.advancements)
+    booked_again = schiedsrichter_booked_again(saison=spiele, rewrites=resolution.advancements)
 
     for advancement in resolution.advancements:
         # The result goes with the occupant: what was scored here
@@ -521,13 +521,13 @@ def apply_release_to_spiel(spiel: FLSpiel, release: SpieltagRelease) -> FLSpiel:
 async def release_spieltag_sides(
     spiele_collection: AsyncCollection,
     # The slice the releases were judged on, which holds every fixture they empty as it stood.
-    season: Sequence[FLSpiel],
+    saison: Sequence[FLSpiel],
     releases: Sequence[SpieltagRelease],
     session: AsyncClientSession,
 ) -> tuple[list[FLSpielVoidedErgebnis], list[CustomObjectId]]:
     """Empty each side another fixture gives up so a team can play this Spieltag, inside the caller's transaction."""
 
-    booked_again = referees_booked_again(season=season, rewrites=releases)
+    booked_again = schiedsrichter_booked_again(saison=saison, rewrites=releases)
 
     # Grouped, since a payload can field both clubs of one held fixture, and a second `$set` would create `team1.tore`
     # under the null the first wrote, `PathNotViable`; the report stays per side.
@@ -585,10 +585,10 @@ SpielSaveHandles = Annotated[SpielSaveCollections, Depends()]
 class _JudgedSave:
     saison_id: str
     rules: FLSaisonRules
-    season: list[FLSpiel]
+    saison: list[FLSpiel]
     releases: list[SpieltagRelease]
     patched: FLSpiel
-    anchored_referee: CustomObjectId | None
+    anchored_schiedsrichter: CustomObjectId | None
     membership: dict[CustomObjectId, SaisonMembership]
 
 
@@ -618,10 +618,10 @@ async def _judge_spiel_save(
 
     # Whole: a dropped fixture leaves `find_wiring_refusal` reporting a live `spiel_nr` as no such match, and
     # `judge_spieltag_occupancy` blind to a release it owes.
-    season_raw = await pull_whole_from_db(collection=collections.spiele_collection, db_filter={"saison_id": saison_id}, session=session)
+    spiele_raw = await pull_whole_from_db(collection=collections.spiele_collection, db_filter={"saison_id": saison_id}, session=session)
 
-    season = FLSpielListAdapter.validate_python(season_raw)
-    stored = stored_in_slice(spiel_id, season)
+    saison = FLSpielListAdapter.validate_python(spiele_raw)
+    stored = stored_in_slice(spiel_id, saison)
 
     # First: a finished season's record is closed, its bracket and its table included, so nothing about this payload is
     # worth judging further.
@@ -635,18 +635,18 @@ async def _judge_spiel_save(
     patched = apply_payload_to_spiel(stored, payload, rules, now=now)
     refuse(find_ergebnis_before_start_refusal(stored, patched, started=started))
 
-    refuse(find_wiring_refusal(spiel_id, payload, season, number_of_gruppen=rules.number_of_gruppen))
+    refuse(find_wiring_refusal(spiel_id, payload, saison, number_of_gruppen=rules.number_of_gruppen))
 
     # Through the session, as every read here is, a club's exit conflicting with this save by anchoring the season's
     # fixtures, since neither a save nor an adoption writes a club's season row.
     membership = await pull_saison_membership(saison_teams_collection=collections.saison_teams_collection, saison_id=saison_id, session=session)
-    refuse(find_team_not_in_saison_refusal(spiel_id, payload, season, membership))
+    refuse(find_team_not_in_saison_refusal(spiel_id, payload, saison, membership))
 
     # Before the occupancy judgement: a side that cannot be emptied is a fact about this fixture, where a clash is a
     # fact about its neighbours.
-    refuse(find_result_removal_refusal(spiel_id, payload, season))
+    refuse(find_result_removal_refusal(spiel_id, payload, saison))
 
-    verdict = judge_spieltag_occupancy(spiel_id, payload, season)
+    verdict = judge_spieltag_occupancy(spiel_id, payload, saison)
     refuse(verdict.refusal)
 
     # The session is what makes a matchday widened by a concurrent write visible.
@@ -655,18 +655,18 @@ async def _judge_spiel_save(
     # Read whatever the payload names, unchanged reference included: the booking rule judges the row each reference
     # names, and judges the reference alone where it is new or reopened.
     resolved = ResolvedReferences(
-        spielort=await pull_booked_venue(
+        spielort=await pull_booked_spielort(
             spielorte_collection=collections.spielorte_collection,
             spielort_id=payload.spielort.spielort_id if payload.spielort is not None else None,
             session=session,
         ),
-        schiedsrichter=await pull_booked_referee(
+        schiedsrichter=await pull_booked_schiedsrichter(
             schiedsrichter_collection=collections.schiedsrichter_collection,
             schiedsrichter_id=payload.schiedsrichter.schiedsrichter_id if payload.schiedsrichter is not None else None,
             session=session,
         ),
     )
-    bookings = find_booking_refusal(spiel_id, payload, season, resolved, rules)
+    bookings = find_booking_refusal(spiel_id, payload, saison, resolved, rules)
 
     # Read last, before the one rule it feeds: it spans every season's fixtures.
     booked = await pull_booked_slots(
@@ -674,7 +674,7 @@ async def _judge_spiel_save(
     )
     refuse_faults(
         find_state_refusal(payload),
-        find_eligibility_refusal(spiel_id, payload, season, membership),
+        find_eligibility_refusal(spiel_id, payload, saison, membership),
         None if span is None else find_spiel_date_refusal(date=payload.date, spieltag_start=span.start, spieltag_end=span.end),
         bookings,
         # Behind the bookings, box by box: a venue or a referee whose booking is refused needs another row, whoever
@@ -689,12 +689,12 @@ async def _judge_spiel_save(
     return _JudgedSave(
         saison_id=saison_id,
         rules=rules,
-        season=season,
+        saison=saison,
         releases=verdict.releases,
         patched=patched,
         # Returned rather than left to the caller to derive, so every transaction judging here anchors what the two
         # rules above judged.
-        anchored_referee=find_referee_to_anchor(stored, payload, rules),
+        anchored_schiedsrichter=find_schiedsrichter_to_anchor(stored, payload, rules),
         membership=membership,
     )
 
@@ -721,7 +721,7 @@ async def preview_spiel_save(
         session=session,
     )
     austritte = {team_id: member.departed_from for team_id, member in judged.membership.items() if member.departed_from is not None}
-    stored = stored_in_slice(spiel_id, judged.season).model_dump(context={"keep_oid": True})
+    stored = stored_in_slice(spiel_id, judged.saison).model_dump(context={"keep_oid": True})
     changed = judged.patched.model_dump(context={"keep_oid": True})
     told = parties_told_of_the_change(
         rows=rows, stored=stored, changed=changed, stored_austritte=austritte, changed_austritte=austritte, now=now
@@ -759,7 +759,7 @@ async def preview_spiel_save(
         teams_collection=collections.teams_collection,
         saison_id=judged.saison_id,
         rules=judged.rules,
-        season=judged.season,
+        saison=judged.saison,
         patched=judged.patched,
         releases=judged.releases,
     )
@@ -801,22 +801,25 @@ async def pull_lift_notices(
         session=session,
     )
     parties = {row["_id"]: row["party"] for row in rows}
-    referee_ids = sorted(
+    schiedsrichter_ids = sorted(
         {party["schiedsrichter_id"] for party in (parties[mail["reference"]["id"]] for mail in told) if party["kind"] == "schiedsrichter"},
         key=str,
     )
-    referees = (
+    schiedsrichter = (
         await pull_whole_from_db(
             collection=collections.schiedsrichter_collection,
-            db_filter={"_id": {"$in": referee_ids}},
+            db_filter={"_id": {"$in": schiedsrichter_ids}},
             projection=["kontakt.email"],
             session=session,
         )
-        if referee_ids
+        if schiedsrichter_ids
         else []
     )
     notices = lift_notices_of(
-        told=told, parties=parties, referee_addresses={referee["_id"]: referee["kontakt"]["email"] for referee in referees}, spiel=spiel
+        told=told,
+        parties=parties,
+        schiedsrichter_addresses={record["_id"]: record["kontakt"]["email"] for record in schiedsrichter},
+        spiel=spiel,
     )
     if not notices:
         return []
@@ -854,12 +857,12 @@ async def tell_a_lifted_call_off(
     notices = await pull_lift_notices(
         spiel_id=spiel_id, spiel=saved, collections=collections, spielbestaetigungen_collection=spielbestaetigungen_collection, session=session
     )
-    referee_ids = sorted({notice.party["schiedsrichter_id"] for notice in notices if notice.party["kind"] == "schiedsrichter"}, key=str)
-    if referee_ids:
+    schiedsrichter_ids = sorted({notice.party["schiedsrichter_id"] for notice in notices if notice.party["kind"] == "schiedsrichter"}, key=str)
+    if schiedsrichter_ids:
         # The referees whose addresses were read, so an erasure or an address moved beside this save conflicts with it
         # rather than leaving the address it left told.
-        await anchor_the_referees_told(
-            schiedsrichter_collection=collections.schiedsrichter_collection, schiedsrichter_ids=referee_ids, session=session
+        await anchor_the_schiedsrichter_told(
+            schiedsrichter_collection=collections.schiedsrichter_collection, schiedsrichter_ids=schiedsrichter_ids, session=session
         )
 
     data = reinstated_notice_of(saved)
@@ -920,7 +923,7 @@ async def _bracket_moves(judged: _JudgedSave, *, collections: SpielSaveCollectio
     """Whether resolving the season's bracket as it stands would rewrite any fixture: the advancement's own resolution."""
 
     resolution = await _resolve_one_saison(
-        teams_collection=collections.teams_collection, saison_id=judged.saison_id, rules=judged.rules, spiele=judged.season, session=session
+        teams_collection=collections.teams_collection, saison_id=judged.saison_id, rules=judged.rules, spiele=judged.saison, session=session
     )
 
     return bool(resolution.advancements)
@@ -941,7 +944,7 @@ async def save_spiel_in_session(
     """Save one fixture wholesale inside the caller's transaction and resolve its season's bracket, stamping `adopts_bericht`."""
 
     judged = await _judge_spiel_save(spiel_id=spiel_id, payload=payload, collections=collections, now=now, session=session)
-    stored = stored_in_slice(spiel_id, judged.season)
+    stored = stored_in_slice(spiel_id, judged.saison)
 
     # From the normalised fixture, with keys off the payload's field set: keys off the fixture would put `saison_id`,
     # `saison_phase`, `spiel_nr` and `spieltag_id` in the `$set`.
@@ -998,7 +1001,7 @@ async def save_spiel_in_session(
     # Before the resolution: a slot this release opens can be refilled by that same resolution, and the reverse order
     # would leave the season one pass behind.
     released_sides, booked_again_by_the_release = await release_spieltag_sides(
-        spiele_collection=collections.spiele_collection, season=judged.season, releases=judged.releases, session=session
+        spiele_collection=collections.spiele_collection, saison=judged.saison, releases=judged.releases, session=session
     )
 
     advanced_to, booked_again_by_the_resolution = await advance_bracket_winners(
@@ -1016,9 +1019,9 @@ async def save_spiel_in_session(
 
     # A write to the referee's row, since their erasure, retirement or a rival booking writes none of this save's fixtures;
     # a venue takes none, a fault landing beside the save being one the Übersicht names.
-    for schiedsrichter_id in (judged.anchored_referee, *booked_again_by_the_release, *booked_again_by_the_resolution):
+    for schiedsrichter_id in (judged.anchored_schiedsrichter, *booked_again_by_the_release, *booked_again_by_the_resolution):
         if schiedsrichter_id is not None:
-            await anchor_a_booked_referee(
+            await anchor_a_booked_schiedsrichter(
                 schiedsrichter_collection=collections.schiedsrichter_collection, schiedsrichter_id=schiedsrichter_id, session=session
             )
 

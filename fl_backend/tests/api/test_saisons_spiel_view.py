@@ -173,7 +173,7 @@ async def the_page(url: str, spiel_id: ObjectId | None = None) -> Any:
     return await get_spiel(saison_id=SAISON, spiel_id=spiel_id or adopted_match()["_id"], **wired(get_spiel, shared_client(url)[DATABASE_NAME]))
 
 
-def test_a_line_ups_nameless_rows_read_alike_after_its_named_ones():
+def test_an_aufstellungs_nameless_rows_read_alike_after_its_named_ones():
     """The stored order is the shirt numbers', so a nameless row left in its place would say whose it is, as would a field beside it."""
 
     stored = [{"spieler_id": None, "starts": True}, {"spieler_id": INTERNAL, "starts": False}, {"spieler_id": NAMED, "starts": True}]
@@ -222,7 +222,7 @@ async def test_a_report_naming_only_pupils_joins_each_by_their_id(seeded_url: st
 
 
 @pytest.mark.db
-async def test_each_side_serves_the_line_up_of_its_team_through_the_mask(seeded_url: str):
+async def test_each_side_serves_the_aufstellung_of_its_team_through_the_mask(seeded_url: str):
     """In the order the club entered it, the captaincy beside a published name alone; the replaced club's line-up never."""
 
     aufstellungen = (await the_page(seeded_url)).aufstellungen

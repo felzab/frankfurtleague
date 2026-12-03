@@ -166,7 +166,7 @@ class TestAReportFollowsTheKickOff:
     def test_a_spiel_played_is_taken(self, date: str, time: str | None, now: datetime):
         assert find_not_played_refusal(date=date, time=time, now=now) is None
 
-    def test_each_caller_hands_the_rule_the_fixtures_kick_off(self):
+    def test_each_caller_hands_the_rule_the_spiels_kick_off(self):
         """The write's judgement and the reads' flag alike: given the day alone, either would take a report all morning."""
 
         report = FLSpielberichtBerichtPayload.model_validate(payload([]))
@@ -191,7 +191,7 @@ class TestACalledOffSpielTakesNoReport:
         assert kader_is_open(context(sonderereignis="ausgefallen"), now=NOW) is False
 
 
-class TestAFixtureATeamLeftTakesNoReportFromItsReferee:
+class TestASpielATeamLeftTakesNoReportFromItsSchiedsrichter:
     """The pass told the referee they no longer referee it: still taken, their report would stand on a match the club left."""
 
     @pytest.mark.parametrize(
@@ -205,7 +205,7 @@ class TestAFixtureATeamLeftTakesNoReportFromItsReferee:
             pytest.param(TODAY, {"ergebnis": "2:1"}, False, id="a match played before an exit dated back over it"),
         ],
     )
-    def test_the_booked_referee(self, austritt: str, record: dict[str, Any], refused: bool):
+    def test_the_booked_schiedsrichter(self, austritt: str, record: dict[str, Any], refused: bool):
         left = spiel(team1={"team_id": TEAM1, "tore": None, "austritt": {"date": austritt}}, **record)
 
         assert (

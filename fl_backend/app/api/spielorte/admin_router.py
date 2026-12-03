@@ -11,7 +11,7 @@ from app.api.spielorte.schemas import (
     FLSpielorteListResponse,
     FLSpielorteSingleResponse,
 )
-from app.api.spielorte.services import compose_maps_query, find_venue_name_refusal, find_venue_retire_refusal
+from app.api.spielorte.services import compose_maps_query, find_spielort_name_refusal, find_spielort_retire_refusal
 from app.core.crud import (
     GERMAN_COLLATION,
     VERSION_FIELD,
@@ -73,9 +73,9 @@ async def post_spielort(
     A name another venue holds, a retired one included, is refused.
     """
 
-    async def enter_the_venue(session: AsyncClientSession) -> None:
+    async def enter_the_spielort(session: AsyncClientSession) -> None:
         taken = await is_held_elsewhere(collection=spielorte_collection, key="name", value=spielort_data.name, own_id=None, session=session)
-        refuse_faults(find_venue_name_refusal(taken=taken))
+        refuse_faults(find_spielort_name_refusal(taken=taken))
         created = await insert_live(
             collection=spielorte_collection,
             document={
@@ -88,7 +88,7 @@ async def post_spielort(
             collection=spielorte_collection, action="spielort.created", record_id=created.inserted_id, label=spielort_data.name, session=session
         )
 
-    await transact(db, enter_the_venue)
+    await transact(db, enter_the_spielort)
 
 
 @router.patch(
@@ -108,11 +108,11 @@ async def patch_spielort(
 
     maps_query = compose_maps_query(spielort_data.name, spielort_data.address)
 
-    async def save_the_venue(session: AsyncClientSession) -> FLVersionResponse:
+    async def save_the_spielort(session: AsyncClientSession) -> FLVersionResponse:
         taken = await is_held_elsewhere(
             collection=spielorte_collection, key="name", value=spielort_data.name, own_id=spielort_id, session=session
         )
-        refuse_faults(find_venue_name_refusal(taken=taken))
+        refuse_faults(find_spielort_name_refusal(taken=taken))
         updated_document_raw = await patch_one_in_db(
             collection=spielorte_collection,
             db_filter={"_id": spielort_id},
@@ -127,7 +127,7 @@ async def patch_spielort(
 
         return FLVersionResponse(version=updated_document_raw[VERSION_FIELD])
 
-    return await transact(db, save_the_venue)
+    return await transact(db, save_the_spielort)
 
 
 @router.delete(
@@ -147,14 +147,14 @@ async def delete_spielort(
     Refused while an unplayed fixture is booked at it.
     """
 
-    async def retire_the_venue(session: AsyncClientSession) -> None:
+    async def retire_the_spielort(session: AsyncClientSession) -> None:
         booked = await pull_whole_from_db(
             collection=spiele_collection,
             db_filter={"spielort.spielort_id": spielort_id, **unplayed_filter()},
             projection={"spiel_nr": 1},
             session=session,
         )
-        refuse(find_venue_retire_refusal(upcoming_spiel_nrs=sorted(int(row["spiel_nr"]) for row in booked)))
+        refuse(find_spielort_retire_refusal(upcoming_spiel_nrs=sorted(int(row["spiel_nr"]) for row in booked)))
 
         retired = await set_inactive_since(collection=spielorte_collection, db_filter={"_id": spielort_id}, when=today, session=session)
         if retired is not None:
@@ -164,7 +164,7 @@ async def delete_spielort(
 
     # Soft, since a played match names the venue by id. A booking committing after the read above takes no anchor on the
     # venue and lands: the fixture it leaves on a retired venue is a fault the season's Übersicht names.
-    await transact(db, retire_the_venue)
+    await transact(db, retire_the_spielort)
 
 
 @router.post(
@@ -179,7 +179,7 @@ async def reactivate_spielort(
 ) -> None:
     """Return a retired venue to every default read."""
 
-    async def bring_the_venue_back(session: AsyncClientSession) -> None:
+    async def bring_the_spielort_back(session: AsyncClientSession) -> None:
         revived = await set_inactive_since(collection=spielorte_collection, db_filter={"_id": spielort_id}, when=None, session=session)
         if revived is not None:
             await record_act(
@@ -190,4 +190,4 @@ async def reactivate_spielort(
                 session=session,
             )
 
-    await transact(db, bring_the_venue_back)
+    await transact(db, bring_the_spielort_back)

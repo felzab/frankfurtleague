@@ -16,7 +16,7 @@ from tests.database import held_corpus, shared_client
 from tests.documents import (
     ban_document,
     bewerbung_document,
-    confirmed_referee_document,
+    confirmed_schiedsrichter_document,
     kontakte_document,
     kontaktperson_document,
     new_schule_document,
@@ -141,14 +141,19 @@ def test_every_role_list_is_drawn_from_the_own_records():
             "saison": [{"status": "active", "start_date": "2026-01-01", "end_date": "2026-12-31"}],
         }
     ]
-    referee_rows: list[Mapping[str, Any]] = [
-        confirmed_referee_document(ObjectId(), identifier, "O. Zwiebelmayer", confirmed_at=STAMP, einwilligung=None)
+    schiedsrichter_rows: list[Mapping[str, Any]] = [
+        confirmed_schiedsrichter_document(ObjectId(), identifier, "O. Zwiebelmayer", confirmed_at=STAMP, einwilligung=None)
     ]
     pupil_rows: list[Mapping[str, Any]] = [spieler_document(ObjectId(), "Ortrud", "Zwiebelmayer", email=identifier)]
 
-    subject = roles_from(identifier, seat_rows=seat_rows, referee_rows=referee_rows, pupil_rows=pupil_rows)
+    subject = roles_from(identifier, seat_rows=seat_rows, schiedsrichter_rows=schiedsrichter_rows, pupil_rows=pupil_rows)
     entries = own_entries(
-        identifier, seat_rows=seat_rows, referee_rows=referee_rows, pupil_rows=pupil_rows, bewerbung_rows=[], registrierung_rows=[]
+        identifier,
+        seat_rows=seat_rows,
+        schiedsrichter_rows=schiedsrichter_rows,
+        pupil_rows=pupil_rows,
+        bewerbung_rows=[],
+        registrierung_rows=[],
     )
 
     assert [seat.seat for seat in subject.seats] == ["trainer"]

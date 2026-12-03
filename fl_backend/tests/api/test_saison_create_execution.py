@@ -36,7 +36,7 @@ async def _listed(database: AsyncDatabase) -> Any:
     return await get_saisons_admin(**wired(get_saisons_admin, database), today=TODAY)
 
 
-async def _seasons(database: AsyncDatabase) -> list[tuple[str, str]]:
+async def _saisons(database: AsyncDatabase) -> list[tuple[str, str]]:
     return [(row["_id"], row["status"]) async for row in database[Collection.SAISONS].find({}, {"status": 1}).sort("_id", 1)]
 
 
@@ -49,7 +49,7 @@ async def _on(url: str, stored: list[tuple[str, str]]) -> AsyncGenerator[AsyncDa
         yield database
 
 
-class TestTheCreateMakesTheNextSeason:
+class TestTheCreateMakesTheNextSaison:
     @pytest.mark.parametrize(
         ("stored", "minted"),
         [
@@ -63,10 +63,10 @@ class TestTheCreateMakesTheNextSeason:
         async with _on(mongo_replica_set_url, stored) as database:
             listed = await _listed(database)
             await _create(database)
-            seasons = await _seasons(database)
+            saisons = await _saisons(database)
 
         assert (listed.next_saison_id, listed.refusals.create) == (minted, None)
-        assert seasons == sorted([*stored, (minted, "future")])
+        assert saisons == sorted([*stored, (minted, "future")])
 
     @pytest.mark.parametrize(
         ("stored", "carried"),
@@ -75,7 +75,7 @@ class TestTheCreateMakesTheNextSeason:
             pytest.param([("2026", "past"), ("2027", "active")], {**documents.rules_document(), "win_points": 4}, id="the-newest's-rules"),
         ],
     )
-    async def test_the_new_season_carries_on_the_newest_seasons_rules(
+    async def test_the_new_saison_carries_on_the_newest_saisons_rules(
         self, mongo_replica_set_url: str, stored: list[tuple[str, str]], carried: dict[str, Any]
     ):
         """An older season's rules handed on, or a first season's starting rules lost, would stand on the new season unremarked."""
@@ -91,23 +91,23 @@ class TestTheCreateMakesTheNextSeason:
         assert new is not None
         assert (new["rules"], new["bewerbung"], new["registrierung"]) == (carried, None, None)
 
-    async def test_a_planned_season_standing_refuses_the_create_and_the_list_says_so(self, mongo_replica_set_url: str):
+    async def test_a_planned_saison_standing_refuses_the_create_and_the_list_says_so(self, mongo_replica_set_url: str):
         """A second planned season would be one created out of turn; the list naming no refusal offers a press the write refuses."""
 
         async with _on(mongo_replica_set_url, [("2026", "active"), ("2027", "future")]) as database:
             listed = await _listed(database)
             with pytest.raises(APIError) as refused:
                 await _create(database)
-            seasons = await _seasons(database)
+            saisons = await _saisons(database)
 
         refusal = refused.value
         assert listed.refusals.create == Code.CREATE_SAISON_FUTURE_STANDS
         assert (refusal.status_code, refusal.error_code, refusal.faults) == (409, Code.CREATE_SAISON_FUTURE_STANDS, ())
-        assert seasons == [("2026", "active"), ("2027", "future")]
+        assert saisons == [("2026", "active"), ("2027", "future")]
 
 
 class TestTheListOrder:
-    async def test_every_season_is_listed_newest_first_by_id(self, mongo_replica_set_url: str):
+    async def test_every_saison_is_listed_newest_first_by_id(self, mongo_replica_set_url: str):
         """Its readers take the newest season off the list's head: served in another order, the next season takes an older one's days."""
 
         # Stored out of order, so a list served in the order it was written fails here too.

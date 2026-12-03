@@ -9,8 +9,8 @@ from app.api.saisons.schemas import FLOwnSaisonsResponse
 from app.api.schiedsrichter.schemas import FLSchiedsrichterSpieleResponse
 from app.api.schiedsrichter.services import (
     EINWILLIGUNG_FIELD,
-    build_self_referee_filter,
     build_self_saisons_pipeline,
+    build_self_schiedsrichter_filter,
     build_self_spiele_pipeline,
     compose_self_spiel,
 )
@@ -62,7 +62,7 @@ async def patch_einwilligung(
         einwilligung_data=einwilligung_data,
         kind=Collection.SCHIEDSRICHTER,
         collection=schiedsrichter_collection,
-        own_entry=build_self_referee_filter(identifier, schiedsrichter_id=schiedsrichter_id),
+        own_entry=build_self_schiedsrichter_filter(identifier, schiedsrichter_id=schiedsrichter_id),
         projection={"kontakt.email": 1, "birth_date": 1, EINWILLIGUNG_FIELD: 1},
         # The fold decides: the filter's pattern is the wider rule.
         owns=lambda row: is_own_schiedsrichter(row, identifier),

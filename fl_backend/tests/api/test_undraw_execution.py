@@ -14,20 +14,20 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from tests.database import DOCUMENT_VALIDATION_FAILED, refuse_writes_breaking
 from tests.isolation import refused_code
-from tests.season_routes import (
+from tests.saison_routes import (
     BESIDE_A_NEIGHBOUR,
     NEIGHBOUR_SAISON_ID,
     SAISON_ID,
     TODAY,
     Seed,
-    a_record_of_each_kind_on_both_seasons,
+    a_record_of_each_kind_on_both_saisons,
     call_draw,
     call_undraw,
     counts_now,
-    the_season_now,
+    the_saison_now,
     watermark_now,
 )
-from tests.season_routes import on_a_seeded_saison as on_a_named_database
+from tests.saison_routes import on_a_seeded_saison as on_a_named_database
 from tests.spiel_saves import call_patch
 from tests.worker import worker_database
 
@@ -77,10 +77,10 @@ def server_code(failure: OperationFailure) -> Any:
     return refused.get("code", failure.code)
 
 
-class TestAnUndrawRemovesTheSeasonsDrawAndNothingElse:
+class TestAnUndrawRemovesTheSaisonsDrawAndNothingElse:
     """The fixtures, the matchdays, the watermark and every record naming a fixture, against a season standing beside it."""
 
-    async def test_the_season_keeps_nothing_of_its_draw_and_the_neighbour_everything(self, mongo_replica_set_url: str):
+    async def test_the_saison_keeps_nothing_of_its_draw_and_the_neighbour_everything(self, mongo_replica_set_url: str):
         """Drop any removal, or empty its `db_filter`, and this fails; with one season seeded, the filters' half never does."""
 
         async with on_a_seeded_saison(mongo_replica_set_url, seed=BESIDE_A_NEIGHBOUR) as (database, client):
@@ -89,12 +89,12 @@ class TestAnUndrawRemovesTheSeasonsDrawAndNothingElse:
             # the fixture set its league table is scored from on every read.
             await database[Collection.SAISONS].update_one({"_id": NEIGHBOUR_SAISON_ID}, {"$set": {"status": "past"}})
             await call_draw(database, client)
-            await a_record_of_each_kind_on_both_seasons(database)
+            await a_record_of_each_kind_on_both_saisons(database)
 
             await call_undraw(database, client)
 
-            subject = await the_season_now(database)
-            neighbour = await the_season_now(database, saison_id=NEIGHBOUR_SAISON_ID)
+            subject = await the_saison_now(database)
+            neighbour = await the_saison_now(database, saison_id=NEIGHBOUR_SAISON_ID)
 
         assert neighbour_drawn.spiele > 0, "the neighbour was drawn nothing, so its survival proves nothing"
         assert subject == {
@@ -121,7 +121,7 @@ class TestAnUndrawRemovesTheSeasonsDrawAndNothingElse:
 class TestAnAbortedUndrawLeavesAllThreeStanding:
     """The two removals and the watermark clear are one transaction, so a clear that falls takes both removals back."""
 
-    async def test_the_season_keeps_its_spiele_its_matchdays_and_its_watermark(self, mongo_replica_set_url: str):
+    async def test_the_saison_keeps_its_spiele_its_spieltage_and_its_watermark(self, mongo_replica_set_url: str):
         """Move the watermark clear outside the callback and this fails: the season is left holding no schedule while claiming one."""
 
         async with on_a_seeded_saison(mongo_replica_set_url, mutates_schema=True) as (database, client):

@@ -7,14 +7,14 @@ from bson import ObjectId
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_span_refusal
 from app.api.schiedsrichter.admin_router import delete_schiedsrichter
-from app.api.schiedsrichter.services import find_referee_retire_refusal
+from app.api.schiedsrichter.services import find_schiedsrichter_retire_refusal
 from app.api.spiele.services import (
     BookedSlot,
     find_clash_refusal,
     find_spiel_date_refusal,
 )
 from app.api.spielorte.admin_router import delete_spielort
-from app.api.spielorte.services import find_venue_retire_refusal
+from app.api.spielorte.services import find_spielort_retire_refusal
 from app.api.spieltage.services import (
     find_spieltag_span_refusal,
 )
@@ -33,7 +33,7 @@ SPAN = {"saison_start": "2026-03-01", "saison_end": "2026-09-30"}
 SAISON_RULES = FLSaisonRules.model_validate(rules_document())
 
 
-class TestASpielSitsInsideItsMatchday:
+class TestASpielSitsInsideItsSpieltag:
     @pytest.mark.parametrize(
         ("date", "bounds"), [("2026-03-06", {"earliest": "2026-03-07"}), ("2026-03-20", {"latest": "2026-03-08"})], ids=["before", "after"]
     )
@@ -50,20 +50,20 @@ def span_faults(refusal: tuple[FieldFault, ...]):
     return [(fault.code, fault.path, fault.bounds) for fault in refusal]
 
 
-class TestAMatchdaySitsInsideItsSeason:
+class TestASpieltagSitsInsideItsSaison:
     """Without the date's box and the season's bound the editor cannot say which day the matchday must keep to."""
 
-    def test_a_start_before_the_season_is_refused_on_the_start(self):
+    def test_a_start_before_the_saison_is_refused_on_the_start(self):
         refusal = find_spieltag_span_refusal(start="2026-02-28", end="2026-03-08", spiel_dates=[], **SPAN)
 
         assert span_faults(refusal) == [(Code.SPIELTAG_OUTSIDE_SAISON, ("start",), {"earliest": "2026-03-01"})]
 
-    def test_an_end_after_the_season_is_refused_on_the_end(self):
+    def test_an_end_after_the_saison_is_refused_on_the_end(self):
         refusal = find_spieltag_span_refusal(start="2026-09-29", end="2026-10-01", spiel_dates=[], **SPAN)
 
         assert span_faults(refusal) == [(Code.SPIELTAG_OUTSIDE_SAISON, ("end",), {"latest": "2026-09-30"})]
 
-    def test_a_start_outside_the_season_names_the_season_rather_than_its_fixtures(self):
+    def test_a_start_outside_the_saison_names_the_saison_rather_than_its_spiele(self):
         """The season's bound is the one any repair keeps to, so a date past both is held to the season."""
 
         refusal = find_spieltag_span_refusal(start="2026-02-28", end="2026-03-08", spiel_dates=["2026-02-27"], **SPAN)
@@ -81,10 +81,10 @@ class TestAMatchdaySitsInsideItsSeason:
         ]
 
 
-class TestASeasonKeepsCoveringItsMatchdays:
+class TestASaisonKeepsCoveringItsSpieltage:
     """`spieltag_outside_saison` from the container's side: shrinking the season is the other way to break it."""
 
-    def test_shrinking_below_a_matchday_is_refused(self):
+    def test_shrinking_below_a_spieltag_is_refused(self):
         refusal = find_saison_span_refusal(
             start_date="2026-03-01",
             end_date="2026-09-01",
@@ -94,7 +94,7 @@ class TestASeasonKeepsCoveringItsMatchdays:
 
         assert [fault.code for fault in refusal] == [Code.SAISON_SPAN_BELOW_SPIELTAGE]
 
-    def test_a_matchday_starting_before_the_season_is_refused(self):
+    def test_a_spieltag_starting_before_the_saison_is_refused(self):
         """Both edges count: a matchday reaching out at the front is as stranded as one at the back."""
 
         refusal = find_saison_span_refusal(
@@ -107,7 +107,7 @@ class TestASeasonKeepsCoveringItsMatchdays:
         assert [fault.code for fault in refusal] == [Code.SAISON_SPAN_BELOW_SPIELTAGE]
 
 
-class TestASeasonIsLongEnoughForItsSchedule:
+class TestASaisonIsLongEnoughForItsSchedule:
     """`schedule_for` says how many matchdays the competition takes and no two share a day, so the shortest legal season is that many days."""
 
     def test_one_day_short_is_refused_on_the_end_naming_the_earliest_that_fits(self):
@@ -131,7 +131,7 @@ class TestASeasonIsLongEnoughForItsSchedule:
         assert [fault.code for fault in refusal] == [Code.SAISON_SPAN_BELOW_SPIELPLAN]
 
 
-class TestAMatchdayKeepsCoveringItsSpiele:
+class TestASpieltagKeepsCoveringItsSpiele:
     @pytest.mark.parametrize(
         ("start", "end", "fault"),
         [
@@ -140,7 +140,7 @@ class TestAMatchdayKeepsCoveringItsSpiele:
         ],
         ids=["end", "start"],
     )
-    def test_shrinking_below_a_spiel_is_refused_naming_the_fixtures_day(self, start, end, fault):
+    def test_shrinking_below_a_spiel_is_refused_naming_the_spiels_day(self, start, end, fault):
         """The mirror of `spiel_outside_spieltag`: the same containment, broken from the container's side."""
 
         refusal = find_spieltag_span_refusal(start=start, end=end, spiel_dates=["2026-03-20"], **SPAN)
@@ -151,7 +151,7 @@ class TestAMatchdayKeepsCoveringItsSpiele:
 OTHER_SAISON = "2025"
 
 
-class TestOneVenueAndOneRefereeAtATime:
+class TestOneSpielortAndOneSchiedsrichterAtATime:
     # Annotated rather than inferred: a plain `str` default widens the parameter and `BookedSlot` refuses it.
     def slot(
         self,
@@ -174,7 +174,7 @@ class TestOneVenueAndOneRefereeAtATime:
 
         assert find_clash_refusal(date="2026-03-07", time=time, booked=[self.slot("18:00:00")]) == ()
 
-    def test_the_venue_and_the_referee_each_clash_on_their_own_box(self):
+    def test_the_spielort_and_the_schiedsrichter_each_clash_on_their_own_box(self):
         """Each resource judged apart: an answer naming the earlier clash alone leaves the other box for a later press."""
 
         # One booking earlier and one later, so a clash judged in one direction alone loses a box.
@@ -222,12 +222,12 @@ async def refusal_of(call: Awaitable[None]) -> tuple[str, Mapping[str, Any]]:
     return refused.value.error_code, {} if subject is None else subject.bounds
 
 
-class TestRetiringAVenueOrAReferee:
+class TestRetiringASpielortOrASchiedsrichter:
     def test_an_upcoming_spiel_refuses_it_naming_the_spiele(self):
         """Retiring removes it from every picker, so the refusal names on the path's id the fixtures the dialog says to move."""
 
-        spielort = find_venue_retire_refusal(upcoming_spiel_nrs=[3, 8])
-        schiedsrichter = find_referee_retire_refusal(upcoming_spiel_nrs=[3, 8])
+        spielort = find_spielort_retire_refusal(upcoming_spiel_nrs=[3, 8])
+        schiedsrichter = find_schiedsrichter_retire_refusal(upcoming_spiel_nrs=[3, 8])
 
         assert spielort is not None and spielort.error_code == Code.SPIELORT_STILL_BOOKED
         assert schiedsrichter is not None and schiedsrichter.error_code == Code.SCHIEDSRICHTER_STILL_ASSIGNED

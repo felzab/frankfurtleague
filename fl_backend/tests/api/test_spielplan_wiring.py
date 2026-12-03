@@ -10,7 +10,7 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.spielplan import EnteredTeam, Spielplan, draw_spielplan
 from app.api.spiele.schemas import FLPatchSpielDataPayload, FLSpiel, FLSpielListAdapter
 from app.api.spiele.services import find_wiring_refusal, judge_spieltag_occupancy, resolve_bracket
-from app.api.teams.standings import DecidedStanding
+from app.api.teams.tabelle import DecidedTabelle
 from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 from tests.documents import rules_document
 from tests.payloads import spiel_patch_body
@@ -64,16 +64,16 @@ def drawn(shape: Shape) -> Spielplan:
 
 
 @cache
-def season_of(shape: Shape) -> tuple[FLSpiel, ...]:
+def saison_of(shape: Shape) -> tuple[FLSpiel, ...]:
     """The drawn fixtures as the write path reads them, each with the `version` its insert stamps, the whole season every rule's slice."""
 
     return tuple(FLSpielListAdapter.validate_python([{**raw, "version": 0} for raw in drawn(shape).spiele]))
 
 
-def with_the_slot_cleared(season: tuple[FLSpiel, ...], spiel_id: Any) -> tuple[FLSpiel, ...]:
-    """`season` with this fixture stripped of its own sources, so resubmitting them moves them, which is what the rule judges."""
+def with_the_slot_cleared(saison: tuple[FLSpiel, ...], spiel_id: Any) -> tuple[FLSpiel, ...]:
+    """`saison` with this fixture stripped of its own sources, so resubmitting them moves them, which is what the rule judges."""
 
-    return tuple(spiel if spiel.id != spiel_id else spiel.model_copy(update={"team1_quelle": None, "team2_quelle": None}) for spiel in season)
+    return tuple(spiel if spiel.id != spiel_id else spiel.model_copy(update={"team1_quelle": None, "team2_quelle": None}) for spiel in saison)
 
 
 class TestTheDrawnWiringIsWiringTheWritePathAccepts:
@@ -84,7 +84,7 @@ class TestTheDrawnWiringIsWiringTheWritePathAccepts:
         """Wiring the write path refuses is wiring an admin who cleared the slot could never point back at, a group outside the shape's too."""
 
         groups, _, _ = shape
-        season = season_of(shape)
+        saison = saison_of(shape)
 
         refused = [
             (raw["spiel_nr"], refusal.error_code)
@@ -93,7 +93,7 @@ class TestTheDrawnWiringIsWiringTheWritePathAccepts:
                 refusal := find_wiring_refusal(
                     raw["_id"],
                     FLPatchSpielDataPayload.model_validate(spiel_patch_body(raw)),
-                    with_the_slot_cleared(season, raw["_id"]),
+                    with_the_slot_cleared(saison, raw["_id"]),
                     number_of_gruppen=groups,
                 )
             )
@@ -103,17 +103,17 @@ class TestTheDrawnWiringIsWiringTheWritePathAccepts:
         assert refused == []
 
 
-class TestTheDrawnSeasonFieldsNobodyTwiceOnAMatchday:
+class TestTheDrawnSaisonFieldsNobodyTwiceOnASpieltag:
     """Asked of the shipped judge, not of the pairing the draw happens to have produced."""
 
     @pytest.mark.parametrize("shape", SHAPES, ids=SHAPE_IDS)
     def test_resubmitting_a_spiel_neither_refuses_nor_releases_a_team_from_another(self, shape: Shape):
         """A release is the same fault as the refusal seen from the other slot: the judge found this club already standing on the matchday."""
 
-        season = season_of(shape)
+        saison = saison_of(shape)
 
         verdicts = [
-            (raw["spiel_nr"], judge_spieltag_occupancy(raw["_id"], FLPatchSpielDataPayload.model_validate(spiel_patch_body(raw)), season))
+            (raw["spiel_nr"], judge_spieltag_occupancy(raw["_id"], FLPatchSpielDataPayload.model_validate(spiel_patch_body(raw)), saison))
             for raw in drawn(shape).spiele
         ]
 
@@ -135,11 +135,11 @@ class TestAFreshDrawResolvesToAnEmptyBracket:
 
         # `eligible` is the group's size, which is what tells a `platz` the group can never produce
         # from one it has simply not decided yet -- the first is a fault, the second an empty slot.
-        standings: Mapping[FLGruppenNames, DecidedStanding] = {
-            gruppe: DecidedStanding(eligible=teams, is_complete=False, by_platz={}) for gruppe in gruppen
+        tabellen: Mapping[FLGruppenNames, DecidedTabelle] = {
+            gruppe: DecidedTabelle(eligible=teams, is_complete=False, by_platz={}) for gruppe in gruppen
         }
 
-        resolution = resolve_bracket(season_of(shape), standings)
+        resolution = resolve_bracket(saison_of(shape), tabellen)
 
         assert resolution.advancements == []
         assert resolution.bracket_faults == []
@@ -190,11 +190,11 @@ class TestTheBracketWalkFillsTheMatchForThirdPlace:
     def test_the_semi_finals_losers_meet_and_their_winners_reach_the_final(self, shape: Shape):
         """Every shape: each bracket the rules admit has semi-finals, so each plays for third place."""
 
-        season, decided = played_up_to_the_finale(shape)
-        semi_finals = sorted(spiel.spiel_nr for spiel in season if spiel.saison_phase == "halbfinale")
-        third_place, final = sorted(spiel.spiel_nr for spiel in season if spiel.saison_phase == "finale")
+        saison, decided = played_up_to_the_finale(shape)
+        semi_finals = sorted(spiel.spiel_nr for spiel in saison if spiel.saison_phase == "halbfinale")
+        third_place, final = sorted(spiel.spiel_nr for spiel in saison if spiel.saison_phase == "finale")
 
-        resolution = resolve_bracket(season, {})
+        resolution = resolve_bracket(saison, {})
 
         assert resolution.bracket_faults == []
         assert [

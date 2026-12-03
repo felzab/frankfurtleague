@@ -105,10 +105,10 @@ def only_these_names(allowed: Iterable[str]) -> dict[str, Any]:
 
 
 @pytest.mark.db
-class TestATeamRenameReachesTheJunctionRowsOfItsOpenSeasons:
+class TestATeamRenameReachesTheJunctionRowsOfItsOpenSaisons:
     """The season's own copy of the identity: without this pass every table and fixture would read the club's old name."""
 
-    async def test_the_open_seasons_row_takes_the_new_name_and_nothing_else_moves(self, mongo_replica_set_url: str):
+    async def test_the_open_saisons_row_takes_the_new_name_and_nothing_else_moves(self, mongo_replica_set_url: str):
         async with on_a_database(mongo_replica_set_url) as (database, client):
             await rename_the_team(database, client)
 
@@ -130,7 +130,7 @@ class TestATeamRenameReachesTheJunctionRowsOfItsOpenSeasons:
 
 @pytest.mark.db
 class TestAMidFlightFailureTakesTheWholeRenameBack:
-    async def test_the_team_keeps_no_rename_its_season_rows_could_not_take(self, mongo_replica_set_url: str):
+    async def test_the_team_keeps_no_rename_its_saison_rows_could_not_take(self, mongo_replica_set_url: str):
         """The club write and the rows' are one transaction: the club document has landed when the rows' write is refused."""
 
         async with on_a_database(mongo_replica_set_url, mutates_schema=True) as (database, client):

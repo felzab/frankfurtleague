@@ -26,7 +26,7 @@ DATABASE_NAME = worker_database("fl_schiedsrichter_erasure_test")
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607800001")
 OTHER_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607800002")
 
-REFEREE_NAMES = {SCHIEDSRICHTER_OID: "Anna Körner", OTHER_SCHIEDSRICHTER_OID: "Bernd Kraus"}
+SCHIEDSRICHTER_NAMES = {SCHIEDSRICHTER_OID: "Anna Körner", OTHER_SCHIEDSRICHTER_OID: "Bernd Kraus"}
 
 SCHULE = "Carl-Schurz-Schule"
 DEFAULT_PAYMENT = 20
@@ -46,7 +46,7 @@ TODAY = "2026-04-01"
 MINTED_ON = "2026-03-02"
 BIRTH_DATE = "1984-05-09"
 
-TOKEN_HASHES = {oid: hash_token(f"raw-token-for-{oid}") for oid in REFEREE_NAMES}
+TOKEN_HASHES = {oid: hash_token(f"raw-token-for-{oid}") for oid in SCHIEDSRICHTER_NAMES}
 
 
 # Two fixtures for the erased referee, so an erasure stopping at the first row fails, and one for the
@@ -76,13 +76,13 @@ PAST_SPIELTAG_OID = ObjectId("6890a1b2c3d4e5f6078000a2")
 ARCHIVED_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607800014")
 
 
-def referee_document(schiedsrichter_id: ObjectId) -> dict[str, Any]:
+def seeded_schiedsrichter(schiedsrichter_id: ObjectId) -> dict[str, Any]:
     """Every field `FLSchiedsrichterRecord` requires, and the referee serving: no retire-first precondition attaches to this endpoint."""
 
     return schiedsrichter_document(
         schiedsrichter_id,
         email=KONTAKT[schiedsrichter_id]["email"],
-        name=REFEREE_NAMES[schiedsrichter_id],
+        name=SCHIEDSRICHTER_NAMES[schiedsrichter_id],
         default_payment=DEFAULT_PAYMENT,
         einwilligung=own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=MINTED_ON, media=True),
         schule=SCHULE,
@@ -116,7 +116,7 @@ def spiel_documents() -> list[dict[str, Any]]:
     return [
         booked_spiel_document(schiedsrichter_id, spiel_id, spiel_nr)
         for spiel_nr, (schiedsrichter_id, spiel_id) in enumerate(
-            ((referee, spiel_id) for referee, spiel_ids in SPIEL_OIDS.items() for spiel_id in spiel_ids), start=1
+            ((schiedsrichter, spiel_id) for schiedsrichter, spiel_ids in SPIEL_OIDS.items() for spiel_id in spiel_ids), start=1
         )
     ]
 
@@ -145,13 +145,13 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
-        await database[Collection.SCHIEDSRICHTER].insert_many([referee_document(oid) for oid in REFEREE_NAMES])
+        await database[Collection.SCHIEDSRICHTER].insert_many([seeded_schiedsrichter(oid) for oid in SCHIEDSRICHTER_NAMES])
         await database[Collection.SPIELE].insert_many(spiel_documents())
 
         yield database, client
 
 
-async def erase_the_referee(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def erase_the_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     """The erasure of the referee's address: the erasure is keyed on a mailbox, never on an id."""
 
     await erased(database, client, KONTAKT[SCHIEDSRICHTER_OID]["email"], germany_now=NOW)
@@ -167,14 +167,14 @@ async def stored_spiele(database: AsyncDatabase) -> dict[Any, Mapping[str, Any]]
     return {row["_id"]: row for row in await database[Collection.SPIELE].find().to_list(length=None)}
 
 
-async def stored_referees(database: AsyncDatabase) -> dict[Any, Mapping[str, Any]]:
+async def stored_schiedsrichter(database: AsyncDatabase) -> dict[Any, Mapping[str, Any]]:
     """Keyed by `_id`, so a failing assertion names the referee rather than a list position."""
 
     return {row["_id"]: row for row in await database[Collection.SCHIEDSRICHTER].find().to_list(length=None)}
 
 
 @pytest.mark.db
-async def test_one_erasure_takes_the_referee_and_their_name_off_every_match_they_officiated(mongo_replica_set_url: str):
+async def test_one_erasure_takes_the_schiedsrichter_and_their_name_off_every_match_they_officiated(mongo_replica_set_url: str):
     """The case the endpoint exists for, each facet beside the control that keeps it from passing on a wider write."""
 
     async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -182,17 +182,17 @@ async def test_one_erasure_takes_the_referee_and_their_name_off_every_match_they
         await database[Collection.SPIELE].update_one({"_id": AGREED_FEE_SPIEL_OID}, {"$set": {"schiedsrichter.payment": 45}})
         # Another referee's match still owing its result, which their erasure must leave booked.
         await database[Collection.SPIELE].update_one({"_id": OTHER_SPIEL_OID}, {"$set": {"ergebnis": None}})
-        await erase_the_referee(database, client)
+        await erase_the_schiedsrichter(database, client)
 
-        referees, spiele = await stored_referees(database), await stored_spiele(database)
+        schiedsrichter, spiele = await stored_schiedsrichter(database), await stored_spiele(database)
 
     # Kills nulling the row in place, a transaction that never commits, and a nameless row standing in for the erased,
     # which would be booked, listed and counted as somebody.
-    assert set(referees) == {OTHER_SCHIEDSRICHTER_OID}
+    assert set(schiedsrichter) == {OTHER_SCHIEDSRICHTER_OID}
     # The control, without which emptying the whole collection would pass; their contact details too, since a write
     # ignoring its filter can leave the name and still empty the rest.
-    assert referees[OTHER_SCHIEDSRICHTER_OID]["name"] == REFEREE_NAMES[OTHER_SCHIEDSRICHTER_OID]
-    assert referees[OTHER_SCHIEDSRICHTER_OID]["kontakt"] == KONTAKT[OTHER_SCHIEDSRICHTER_OID]
+    assert schiedsrichter[OTHER_SCHIEDSRICHTER_OID]["name"] == SCHIEDSRICHTER_NAMES[OTHER_SCHIEDSRICHTER_OID]
+    assert schiedsrichter[OTHER_SCHIEDSRICHTER_OID]["kontakt"] == KONTAKT[OTHER_SCHIEDSRICHTER_OID]
     # Kills an erasure reaching the row alone, since a fixture stores its own reference, and one stopping at the first of
     # their fixtures. Each keeps the fee it agreed: an erasure `$set`ting the whole block, or copying one fee everywhere,
     # would rewrite what this match cost.
@@ -232,11 +232,11 @@ async def test_a_match_to_come_does_not_stop_the_erasure_and_loses_the_booking_b
                 for spiel_nr, (spiel_id, (date, sonderereignis, _)) in enumerate(OWING_A_RESULT.items(), start=len(spiel_documents()) + 1)
             ]
         )
-        await erase_the_referee(database, client)
+        await erase_the_schiedsrichter(database, client)
 
-        spiele, referees = await stored_spiele(database), await stored_referees(database)
+        spiele, schiedsrichter = await stored_spiele(database), await stored_schiedsrichter(database)
 
-    assert SCHIEDSRICHTER_OID not in referees
+    assert SCHIEDSRICHTER_OID not in schiedsrichter
     # A match to come keeping a booking that names nobody would be one no confirmation asks and no referee can take.
     assert {spiel_id: spiele[spiel_id]["schiedsrichter"] for spiel_id in OWING_A_RESULT} == {
         spiel_id: booking for spiel_id, (_, _, booking) in OWING_A_RESULT.items()

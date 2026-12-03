@@ -13,7 +13,7 @@ from app.api.identity.schemas import FLAccountErasureView, FLErasureViewResponse
 from app.api.kontakte.services import rows_seating
 from app.api.registrierungen.services import SUBMITTED, build_erasure_registrierung_filter, build_own_registrierung_filter
 from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP
-from app.api.schiedsrichter.services import build_assignment_filter, build_self_referee_filter
+from app.api.schiedsrichter.services import build_assignment_filter, build_self_schiedsrichter_filter
 from app.api.spieler.services import build_self_pupil_filter
 from app.core.codes import Code, FieldCode
 from app.core.collections import Collection as DbCollection
@@ -58,7 +58,7 @@ def build_seat_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
     ]
 
 
-def build_referee_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
+def build_schiedsrichter_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
     """Retired rows too, as a retired referee's account signs in to take back a consent.
 
     The stored address rides along so `folds_to` can judge it, and the stamp so the confirmation can; nothing else of
@@ -66,7 +66,7 @@ def build_referee_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
     """
 
     return [
-        {"$match": build_self_referee_filter(*identifiers)},
+        {"$match": build_self_schiedsrichter_filter(*identifiers)},
         {"$project": {"kontakt.email": 1, "einwilligung.confirmed_at": 1, "inactive_since": 1}},
         {"$sort": {"_id": 1}},
     ]
@@ -100,9 +100,9 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     ]
 
 
-def build_erasure_referee_pipeline(identifier: str) -> list[Mapping[str, Any]]:
+def build_erasure_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     return [
-        {"$match": build_self_referee_filter(identifier)},
+        {"$match": build_self_schiedsrichter_filter(identifier)},
         {"$project": {"name": 1, "kontakt.email": 1, "inactive_since": 1}},
         {"$sort": {"_id": 1}},
     ]
@@ -126,7 +126,7 @@ def build_erasure_grant_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     return [{"$match": {"address": identifier}}, {"$project": {"admin_tier": 1}}]
 
 
-def build_season_team_pipeline(rows: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+def build_saison_team_pipeline(rows: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     """The season rows naming each of these registrations' or squad rows' team that season.
 
     Never asked of no row: the server refuses an empty `$or`.
@@ -140,7 +140,7 @@ def build_season_team_pipeline(rows: Iterable[Mapping[str, Any]]) -> list[Mappin
     ]
 
 
-def referee_address(row: Mapping[str, Any]) -> Any:
+def schiedsrichter_address(row: Mapping[str, Any]) -> Any:
     return (row.get("kontakt") or {}).get("email")
 
 
@@ -158,7 +158,7 @@ def _pupil_entry(row: Mapping[str, Any]) -> dict[str, Any]:
     return {"first_name": row.get("first_name"), "last_name": row.get("last_name")}
 
 
-def _referee_entry(row: Mapping[str, Any]) -> dict[str, Any]:
+def _schiedsrichter_entry(row: Mapping[str, Any]) -> dict[str, Any]:
     return {"name": row.get("name")}
 
 
@@ -186,7 +186,7 @@ def compose_account_erasure_view(
     *,
     saison_team_rows: Sequence[Mapping[str, Any]],
     bewerbung_rows: Sequence[Mapping[str, Any]],
-    referee_rows: Sequence[Mapping[str, Any]],
+    schiedsrichter_rows: Sequence[Mapping[str, Any]],
     pupil_row: Mapping[str, Any] | None,
     registrierung_rows: Sequence[Mapping[str, Any]],
     address_change_rows: Sequence[Mapping[str, Any]],
@@ -200,7 +200,7 @@ def compose_account_erasure_view(
     return FLAccountErasureView.model_validate(
         {
             "spieler": None if pupil_row is None else _pupil_entry(pupil_row),
-            "schiedsrichter": [_referee_entry(row) for row in referee_rows],
+            "schiedsrichter": [_schiedsrichter_entry(row) for row in schiedsrichter_rows],
             "seats": [{**_seat_entry(row, seat), "team_name": row.get("name")} for row, seat in seats_naming(saison_team_rows, identifier)],
             "bewerbungen": [_seat_entry(row, seat) for row, seat in seats_naming(bewerbung_rows, identifier)],
             "registrierungen": [_registrierung_entry(row, team_names) for row in registrierung_rows],
@@ -214,7 +214,7 @@ def compose_erasure_view(
     *,
     saison_team_rows: Sequence[Mapping[str, Any]],
     bewerbung_rows: Sequence[Mapping[str, Any]],
-    referee_rows: Sequence[Mapping[str, Any]],
+    schiedsrichter_rows: Sequence[Mapping[str, Any]],
     pupil_row: Mapping[str, Any] | None,
     registrierung_rows: Sequence[Mapping[str, Any]],
     address_change_rows: Sequence[Mapping[str, Any]],
@@ -225,7 +225,7 @@ def compose_erasure_view(
 
     return FLErasureViewResponse(
         spieler=int(pupil_row is not None),
-        schiedsrichter=len(referee_rows),
+        schiedsrichter=len(schiedsrichter_rows),
         kontakt_seats=len(seats_naming(saison_team_rows, identifier)),
         bewerbung_seats=len(seats_naming(bewerbung_rows, identifier)),
         registrierungen=len(registrierung_rows),
@@ -301,7 +301,7 @@ def is_own_spieler(row: Mapping[str, Any]) -> bool:
 
 
 def is_own_schiedsrichter(row: Mapping[str, Any], identifier: str) -> bool:
-    return folds_to(referee_address(row), identifier) and is_confirmed(row.get("einwilligung"))
+    return folds_to(schiedsrichter_address(row), identifier) and is_confirmed(row.get("einwilligung"))
 
 
 def is_own_registrierung(row: Mapping[str, Any], identifier: str) -> bool:
@@ -320,7 +320,7 @@ def own_entries(
     identifier: str,
     *,
     seat_rows: Iterable[Mapping[str, Any]],
-    referee_rows: Iterable[Mapping[str, Any]],
+    schiedsrichter_rows: Iterable[Mapping[str, Any]],
     pupil_rows: Iterable[Mapping[str, Any]],
     bewerbung_rows: Iterable[Mapping[str, Any]],
     registrierung_rows: Iterable[Mapping[str, Any]],
@@ -333,7 +333,7 @@ def own_entries(
     return frozenset(
         {
             *(("spieler", row["_id"]) for row in pupil_rows if is_own_spieler(row)),
-            *(("schiedsrichter", row["_id"]) for row in referee_rows if is_own_schiedsrichter(row, identifier)),
+            *(("schiedsrichter", row["_id"]) for row in schiedsrichter_rows if is_own_schiedsrichter(row, identifier)),
             *(("seats", (row["team_id"], row["saison_id"])) for row in seat_rows if own_seats(row, identifier)),
             *(("bewerbungen", row["_id"]) for row in bewerbung_rows if own_seats(row, identifier)),
             *(("registrierungen", row["_id"]) for row in registrierung_rows if is_own_registrierung(row, identifier)),
@@ -474,7 +474,7 @@ def referenced_addresses(
     *,
     seat_rows: Iterable[Mapping[str, Any]],
     bewerbung_rows: Iterable[Mapping[str, Any]],
-    referee_rows: Iterable[Mapping[str, Any]],
+    schiedsrichter_rows: Iterable[Mapping[str, Any]],
     pupil_rows: Iterable[Mapping[str, Any]],
     registrierung_rows: Iterable[Mapping[str, Any]],
     grant_rows: Iterable[Mapping[str, Any]],
@@ -487,7 +487,7 @@ def referenced_addresses(
         *(seat_address(row, seat) for row in bewerbung_rows for seat in KONTAKT_SEATS),
         # The row's own address and never a pending change's: that admits no sign-in until confirmed, and
         # the address it replaces stays here till then.
-        *map(referee_address, referee_rows),
+        *map(schiedsrichter_address, schiedsrichter_rows),
         *map(pupil_address, pupil_rows),
         # The one kind narrowed to its pupil's confirmation, as the gate narrows it, each row judged on its
         # own fold: the set holds every address a record names, so a row read for another mailbox adds its own.

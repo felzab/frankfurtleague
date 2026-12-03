@@ -232,7 +232,7 @@ class TestTheCeilingOnTheSchoolWebsite:
         assert failure.value.errors()[0]["type"] == "string_too_long"
 
 
-class TestTheStrongPlayersFitInsideTheKader:
+class TestTheStrongSpielerFitInsideTheKader:
     """A subset cannot outnumber the whole, so an impossible pair of the school's estimates is a typo the form catches."""
 
     def test_a_count_one_over_the_kader_is_refused(self):
@@ -300,7 +300,7 @@ class TestOneAnchorDocumentAMailbox:
         assert len(mailbox_anchor_ids(addresses=["victim@example.com", "victim+t@example.com", "other@example.com"])) == 2
 
 
-class TestTheColoursASeasonHasAlreadyAssigned:
+class TestTheColoursASaisonHasAlreadyAssigned:
     """What the public form closes in its Wunschfarbe picker, taken from the assignments and never from another applicant's wish."""
 
     def test_the_palette_orders_the_answer_rather_than_the_junction(self):

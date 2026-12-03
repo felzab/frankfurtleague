@@ -5,7 +5,7 @@ from app.core.codes import Code
 TODAY = "2026-04-01"
 
 
-class TestTheSeasonStartsOnItsStartDate:
+class TestTheSaisonStartsOnItsStartDate:
     """The one start every start lock, the Nachnominierung and the landing read."""
 
     def test_the_start_date_itself_is_started(self):

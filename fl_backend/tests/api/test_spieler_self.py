@@ -220,7 +220,7 @@ BENCHED, UNNAMED, NONE_STORED = (
 NOT_THE_TEAMS = _team_spiel(5, TEAM_B_OID, None)
 
 
-async def _seed_the_season(database: AsyncDatabase) -> None:
+async def _seed_the_saison(database: AsyncDatabase) -> None:
     """The matchdays and the fixtures the one-season read serves, with the line-ups it reads `starts` off."""
 
     await database[Collection.SPIELTAGE].insert_many(
@@ -239,7 +239,7 @@ async def _seed_the_season(database: AsyncDatabase) -> None:
 
 
 @pytest.mark.db
-class TestTheOwnSeasons:
+class TestTheOwnSaisons:
     @pytest.mark.parametrize("path", [SAISONS_PATH, _saison_path(ACTIVE_SAISON)], ids=["saisons", "saison"])
     async def test_an_address_holding_no_record_is_refused(self, mongo_replica_set_url: str, path: str):
         async with served(mongo_replica_set_url) as (http, _):
@@ -249,10 +249,10 @@ class TestTheOwnSeasons:
 
 
 @pytest.mark.db
-class TestTheOwnSeason:
-    async def test_the_row_and_the_teams_fixtures_each_with_where_its_line_up_puts_the_pupil(self, mongo_replica_set_url: str):
+class TestTheOwnSaison:
+    async def test_the_row_and_the_teams_spiele_each_with_where_its_aufstellung_puts_the_pupil(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
-            await _seed_the_season(database)
+            await _seed_the_saison(database)
             response = await http.get(_saison_path(ACTIVE_SAISON), headers=_person(IDENTIFIER))
 
         assert response.status_code == 200, response.text

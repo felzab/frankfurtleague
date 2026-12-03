@@ -132,7 +132,7 @@ class TestTheCompositionDecidesFromItsArguments:
 
 
 class TestTheRowALinkIsMintedOn:
-    def test_a_team_that_left_a_season_that_has_ended_reads_as_the_seasons_end(self):
+    def test_a_team_that_left_a_saison_that_has_ended_reads_as_the_saisons_end(self):
         """The season's end is what the mail and the page name: no team is still in a season that is over."""
 
         assert kontakt_row_of(saison_status="past", austritt=AUSTRITT) == "saison_past"

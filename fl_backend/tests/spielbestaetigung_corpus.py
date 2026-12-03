@@ -52,8 +52,8 @@ SCHIEDSRICHTER = ObjectId("6890a1b2c3d4e5f6077500c1")
 OTHER_SCHIEDSRICHTER = ObjectId("6890a1b2c3d4e5f6077500c2")
 SPIEL = ObjectId("6890a1b2c3d4e5f6077500d1")
 
-REFEREE_EMAIL = "pfeife@example.com"
-OTHER_REFEREE_EMAIL = "flagge@example.com"
+SCHIEDSRICHTER_EMAIL = "pfeife@example.com"
+OTHER_SCHIEDSRICHTER_EMAIL = "flagge@example.com"
 
 # One person per seat, each at an address of their own.
 SEATS = {
@@ -118,7 +118,7 @@ def junction(team_id: ObjectId, *, saison_id: str = SAISON_ID, **fields: Any) ->
     return documents.saison_team_document(saison_id, team_id, name, shorthand, **{"kontakte": kontakte(team_id), **fields})
 
 
-def referee(schiedsrichter_id: ObjectId, email: str, name: str) -> dict[str, Any]:
+def schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str) -> dict[str, Any]:
     return documents.schiedsrichter_document(schiedsrichter_id, email=email, name=name, default_payment=20, einwilligung=None)
 
 
@@ -141,7 +141,10 @@ async def the_league(database: AsyncDatabase, *, spiele: list[dict[str, Any]], j
     )
     await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Sportpark"))
     await database[Collection.SCHIEDSRICHTER].insert_many(
-        [referee(SCHIEDSRICHTER, REFEREE_EMAIL, "Pfiff"), referee(OTHER_SCHIEDSRICHTER, OTHER_REFEREE_EMAIL, "Flagge")]
+        [
+            schiedsrichter(SCHIEDSRICHTER, SCHIEDSRICHTER_EMAIL, "Pfiff"),
+            schiedsrichter(OTHER_SCHIEDSRICHTER, OTHER_SCHIEDSRICHTER_EMAIL, "Flagge"),
+        ]
     )
     if spiele:
         await database[Collection.SPIELE].insert_many(spiele)
@@ -194,7 +197,7 @@ class TeamNotice:
 
 
 @dataclasses.dataclass(frozen=True)
-class RefereeNotice:
+class SchiedsrichterNotice:
     spielbestaetigung_id: Any
     team1_name: str
     team2_name: str
@@ -206,7 +209,7 @@ class RefereeNotice:
 
 
 @dataclasses.dataclass(frozen=True)
-class LineupReminder:
+class AufstellungReminder:
     spiel_id: str
     team: str
     address: str
@@ -222,13 +225,13 @@ class Pass:
     reminders: list[Request] = dataclasses.field(default_factory=list)
     einteilungen: list[Einteilung] = dataclasses.field(default_factory=list)
     new_ansetzungen: list[TeamNotice] = dataclasses.field(default_factory=list)
-    schiedsrichter_new_ansetzungen: list[RefereeNotice] = dataclasses.field(default_factory=list)
-    schiedsrichter_switched: list[RefereeNotice] = dataclasses.field(default_factory=list)
+    schiedsrichter_new_ansetzungen: list[SchiedsrichterNotice] = dataclasses.field(default_factory=list)
+    schiedsrichter_switched: list[SchiedsrichterNotice] = dataclasses.field(default_factory=list)
     spiel_cancelled: list[TeamNotice] = dataclasses.field(default_factory=list)
-    schiedsrichter_spiel_cancelled: list[RefereeNotice] = dataclasses.field(default_factory=list)
+    schiedsrichter_spiel_cancelled: list[SchiedsrichterNotice] = dataclasses.field(default_factory=list)
     spiel_reinstated: list[TeamNotice] = dataclasses.field(default_factory=list)
-    schiedsrichter_spiel_reinstated: list[RefereeNotice] = dataclasses.field(default_factory=list)
-    aufstellungen: list[LineupReminder] = dataclasses.field(default_factory=list)
+    schiedsrichter_spiel_reinstated: list[SchiedsrichterNotice] = dataclasses.field(default_factory=list)
+    aufstellungen: list[AufstellungReminder] = dataclasses.field(default_factory=list)
 
     @property
     def closed(self) -> int:
@@ -279,7 +282,7 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
         if kind == "aufstellung_reminder":
             pass_.aufstellungen.append(
                 # The fixture off the row's key (`aufstellung_reminder_key`), the mail's data naming none.
-                LineupReminder(spiel_id=stored[mail.id]["key"].split("/")[1], team=data["team"], address=mail.to, due_at=data["due_at"])
+                AufstellungReminder(spiel_id=stored[mail.id]["key"].split("/")[1], team=data["team"], address=mail.to, due_at=data["due_at"])
             )
             continue
         if kind == "spiel_einteilung":
@@ -294,9 +297,9 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
         if kind == "spiel_cancelled":
             names |= {"sonderereignis": data["sonderereignis"]}
         # A referee's mail names no seat: the row it is about is the referee's own.
-        to_a_referee = stored[mail.id]["reference"]["seat"] is None
-        if to_a_referee:
-            notice = RefereeNotice(spielbestaetigung_id=row_id, old=old, address=mail.to, **names)
+        to_a_schiedsrichter = stored[mail.id]["reference"]["seat"] is None
+        if to_a_schiedsrichter:
+            notice = SchiedsrichterNotice(spielbestaetigung_id=row_id, old=old, address=mail.to, **names)
             {
                 "spiel_moved": pass_.schiedsrichter_new_ansetzungen,
                 "spiel_cancelled": pass_.schiedsrichter_spiel_cancelled,

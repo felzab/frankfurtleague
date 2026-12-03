@@ -9,7 +9,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.core.collections import Collection
 from app.shared.schemas.literals import KONTAKT_SEATS
 from tests.documents import (
-    confirmed_referee_document,
+    confirmed_schiedsrichter_document,
     kontaktperson_document,
     saison_team_document,
     school_year_saison_document,
@@ -35,7 +35,7 @@ TEAM_C_OID = ObjectId("6890a1b2c3d4e5f607820003")
 SEAT_ROW_A_OID = ObjectId("6890a1b2c3d4e5f607820011")
 SEAT_ROW_B_OID = ObjectId("6890a1b2c3d4e5f607820012")
 UNCONFIRMED_ROW_OID = ObjectId("6890a1b2c3d4e5f607820013")
-UNCONFIRMED_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607820035")
+UNCONFIRMED_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607820035")
 
 STAMP = "2026-01-20"
 
@@ -82,7 +82,7 @@ async def the_subjects_corpus(database: AsyncDatabase) -> None:
         ]
     )
     await database[Collection.SCHIEDSRICHTER].insert_one(
-        confirmed_referee_document(UNCONFIRMED_REFEREE_OID, UNCONFIRMED, "F. Wartezeit", einwilligung=None, confirmed_at=STAMP)
+        confirmed_schiedsrichter_document(UNCONFIRMED_SCHIEDSRICHTER_OID, UNCONFIRMED, "F. Wartezeit", einwilligung=None, confirmed_at=STAMP)
     )
     # As a hand-written grant or the grant route stores one: the folded identifier and its tier.
     await database[Collection.GRANTS].insert_one(

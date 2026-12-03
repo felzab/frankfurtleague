@@ -7,7 +7,7 @@ from pymongo.asynchronous.collection import AsyncCollection
 from app.api.outbox.schemas import FLOutboxLink, FLOutboxReference, FLSchiedsrichterConfirmationData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.schiedsrichter.services import ADDRESS_PATH, TOKEN_HASHES_PATH, build_assignment_filter
-from app.api.spielbestaetigungen.services import build_referee_rows_filter
+from app.api.spielbestaetigungen.services import build_schiedsrichter_rows_filter
 from app.api.spiele.schemas import is_played
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, pull_one_from_db
@@ -48,7 +48,7 @@ async def owe_the_confirmation(
     )
 
 
-async def erase_referee_in_session(
+async def erase_schiedsrichter_in_session(
     *,
     schiedsrichter_collection: AsyncCollection,
     spiele_collection: AsyncCollection,
@@ -75,7 +75,7 @@ async def erase_referee_in_session(
 
     # Removed rather than emptied: a row asks its party, and nobody can answer.
     await delete_many_from_db(
-        collection=spielbestaetigungen_collection, db_filter=build_referee_rows_filter([schiedsrichter_id]), session=session
+        collection=spielbestaetigungen_collection, db_filter=build_schiedsrichter_rows_filter([schiedsrichter_id]), session=session
     )
 
     booked = await aggregate_many_from_db(

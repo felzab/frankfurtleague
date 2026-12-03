@@ -12,7 +12,7 @@ from app.core.exceptions import APIError
 from tests import documents
 from tests.database import a_clean_database
 from tests.isolation import refused_code
-from tests.season_routes import call_season_save
+from tests.saison_routes import call_saison_save
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -50,7 +50,7 @@ def saison_document() -> dict[str, Any]:
     return documents.saison_document(SAISON_ID, "active", start_date=SAISON_START, end_date=SAISON_END, rules=rules_document())
 
 
-def matchday() -> dict[str, Any]:
+def spieltag() -> dict[str, Any]:
     """Inside the season's span, so the matchday the fixtures hang on cannot be what a refusal is about."""
 
     return documents.spieltag_document(SPIELTAG_OID, SAISON_ID, 1, start="2026-03-15", end="2026-03-15")
@@ -91,20 +91,20 @@ async def on_a_database(url: str, *, spiele: list[dict[str, Any]] | None = None)
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document())
         await database[Collection.SAISON_SPIELER].insert_many(kader_rows())
-        await database[Collection.SPIELTAGE].insert_one(matchday())
+        await database[Collection.SPIELTAGE].insert_one(spieltag())
         if spiele:
             await database[Collection.SPIELE].insert_many(spiele)
 
         yield database
 
 
-async def date_the_matchday(database: AsyncDatabase, day: str) -> None:
+async def date_the_spieltag(database: AsyncDatabase, day: str) -> None:
     """What precedes a moved start: `saison_span_below_spieltage` keeps every dated matchday inside the season."""
 
     await database[Collection.SPIELTAGE].update_one({"_id": SPIELTAG_OID}, {"$set": {"start": day, "end": day}})
 
 
-async def stored_season(database: AsyncDatabase) -> Mapping[str, Any]:
+async def stored_saison(database: AsyncDatabase) -> Mapping[str, Any]:
     """The season as a later request reads it."""
 
     return await the_row(database, Collection.SAISONS, {"_id": SAISON_ID})
@@ -113,12 +113,12 @@ async def stored_season(database: AsyncDatabase) -> Mapping[str, Any]:
 async def patch_the_rules(database: AsyncDatabase, *, today: str = THE_DAY_BEFORE, start_date: str = SAISON_START, **overrides: Any) -> Any:
     """The whole rules object every time, `rules` being required on the patch, so a case names only the value it changes."""
 
-    return await call_season_save(
+    return await call_saison_save(
         database, saison_id=SAISON_ID, start_date=start_date, end_date=SAISON_END, rules=rules_document(**overrides), today=today
     )
 
 
-class TestTheKaderCapIsJudgedAgainstTheSeasonsOwnLiveRows:
+class TestTheKaderCapIsJudgedAgainstTheSaisonsOwnLiveRows:
     """`rules_kader_below_use` over the aggregation that produces its figure, which every other case hands in already counted."""
 
     async def test_a_cap_below_the_live_kader_is_refused(self, mongo_replica_set_url: str):
@@ -152,7 +152,7 @@ class TestTheStartIsWhatFreezesTheScoring:
 
         async with on_a_database(mongo_replica_set_url, spiele=drawn_spiele()) as database:
             code = await refused_code(patch_the_rules(database, today=FIRST_SPIEL_DAY, start_date=A_WEEK_LATER, win_points=2))
-            stored = await stored_season(database)
+            stored = await stored_saison(database)
 
         assert code == Code.RULES_SAISON_STARTED
         assert (stored["start_date"], stored["rules"]["win_points"]) == (SAISON_START, 3), "a refused save wrote something"
@@ -175,10 +175,10 @@ class TestTheStartMovesNoLaterPastAStoredExit:
             )
             with pytest.raises(APIError) as refusal:
                 await patch_the_rules(database, today=SAISON_START, start_date=A_WEEK_LATER)
-            refused_left = (await stored_season(database))["start_date"]
+            refused_left = (await stored_saison(database))["start_date"]
             await patch_the_rules(database, today=SAISON_START, start_date=an_earlier_start)
 
-            saved = (await stored_season(database))["start_date"]
+            saved = (await stored_saison(database))["start_date"]
 
         # The dated matchday falls before the later start too, judged apart: the exit's fault is first on the box.
         assert [(fault.code, fault.path) for fault in refusal.value.faults] == [
@@ -203,15 +203,15 @@ class TestTheStartIsFixedOnceASpielHasTakenPlace:
             pytest.param({"team2": {"team_id": TEAM_OID, "tore": 1}}, id="the away side's goals"),
         ],
     )
-    async def test_a_moved_start_on_a_played_season_is_refused(self, mongo_replica_set_url: str, taken_place: dict[str, Any]):
+    async def test_a_moved_start_on_a_played_saison_is_refused(self, mongo_replica_set_url: str, taken_place: dict[str, Any]):
         """One fixture that has taken place fixes the start, and the refusal writes nothing."""
 
         played = [*drawn_spiele()[1:], spiel_document(spiel_nr=1, date=FIRST_SPIEL_DAY, **taken_place)]
 
         async with on_a_database(mongo_replica_set_url, spiele=played) as database:
-            await date_the_matchday(database, A_WEEK_LATER)
+            await date_the_spieltag(database, A_WEEK_LATER)
             code = await refused_code(patch_the_rules(database, today=THE_DAY_BEFORE, start_date=A_WEEK_LATER))
-            stored = await stored_season(database)
+            stored = await stored_saison(database)
 
         assert code == Code.SAISON_START_TAKEN_PLACE
         assert stored["start_date"] == SAISON_START, "a refused save moved the start"
@@ -223,7 +223,7 @@ class TestTheRegistrationWindowEndsBeforeTheStart:
 
         async with on_a_database(mongo_replica_set_url) as database:
             with pytest.raises(APIError) as refusal:
-                await call_season_save(
+                await call_saison_save(
                     database,
                     saison_id=SAISON_ID,
                     start_date=SAISON_START,
@@ -233,7 +233,7 @@ class TestTheRegistrationWindowEndsBeforeTheStart:
                     registrierung={"open": True, "end": SAISON_START},
                 )
 
-            stored = await stored_season(database)
+            stored = await stored_saison(database)
 
         assert [(fault.code, fault.path, fault.bounds) for fault in refusal.value.faults] == [
             (Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START, ("registrierung", "end"), {"latest": THE_DAY_BEFORE})

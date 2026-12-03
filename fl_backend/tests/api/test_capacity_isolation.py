@@ -76,7 +76,7 @@ def kader_document(index: int, team_index: int, *, inactive_since: str | None = 
     )
 
 
-def matchday(position: int, start: str) -> dict[str, Any]:
+def spieltag(position: int, start: str) -> dict[str, Any]:
     return documents.spieltag_document(oid(4000 + position), SAISON, position, start=start, end=start)
 
 
@@ -136,8 +136,8 @@ class TestASecondEntryLandingMidEntryIsJudgedAgain:
             async def the_rival_takes_the_place() -> None:
                 await enter_the_group(database, 21, database[Collection.SAISONS])
 
-            seasons = before_the_anchor(database, the_rival_takes_the_place)
-            outcome = await outcome_of(enter_the_group(database, 20, seasons))
+            saisons = before_the_anchor(database, the_rival_takes_the_place)
+            outcome = await outcome_of(enter_the_group(database, 20, saisons))
 
             occupied = await database[Collection.SAISON_TEAMS].count_documents({"saison_id": SAISON, "gruppe": "A"})
 
@@ -176,8 +176,8 @@ class TestASecondReturnLandingMidReturnIsJudgedAgain:
             async def the_rival_takes_the_place() -> None:
                 await self._bring_back(database, client, 91, database[Collection.SAISONS])
 
-            seasons = before_the_anchor(database, the_rival_takes_the_place)
-            outcome = await outcome_of(self._bring_back(database, client, 92, seasons))
+            saisons = before_the_anchor(database, the_rival_takes_the_place)
+            outcome = await outcome_of(self._bring_back(database, client, 92, saisons))
 
             kader_size = await database[Collection.SAISON_SPIELER].count_documents(
                 {"saison_id": SAISON, "team_id": oid(1), "inactive_since": None}
@@ -194,15 +194,15 @@ class TestASecondDatingLandingMidDatingIsJudgedAgain:
             mongo_replica_set_url,
             {
                 Collection.SAISONS: [saison_document()],
-                Collection.SPIELTAGE: [matchday(1, STANDING_FIRST), matchday(2, STANDING_SECOND)],
+                Collection.SPIELTAGE: [spieltag(1, STANDING_FIRST), spieltag(2, STANDING_SECOND)],
             },
         ) as (database, client):
 
             async def the_rival_advances_the_second() -> None:
                 await redate(database, client, 2, ADVANCED_SECOND, database[Collection.SAISONS])
 
-            seasons = before_the_anchor(database, the_rival_advances_the_second)
-            outcome = await outcome_of(redate(database, client, 1, POSTPONED_FIRST, seasons))
+            saisons = before_the_anchor(database, the_rival_advances_the_second)
+            outcome = await outcome_of(redate(database, client, 1, POSTPONED_FIRST, saisons))
 
             rows = await database[Collection.SPIELTAGE].find({"saison_id": SAISON}).sort([("position", 1)]).to_list(length=None)
 

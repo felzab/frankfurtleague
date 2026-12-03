@@ -535,7 +535,7 @@ class TestARowsPeopleLeavingTakeTheirLinks:
         assert code == Code.LINK_INVALID
 
 
-class TestARowNoLongerInTheSeason:
+class TestARowNoLongerInTheSaison:
     """Neither a `past` season nor a withdrawn team offers a seat to confirm, so a link there takes a Widerspruch alone."""
 
     @pytest.mark.parametrize(

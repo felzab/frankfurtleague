@@ -480,7 +480,7 @@ class TestASpielSaveRefusedAtItsCommit:
 
         bracket, reports = spiel_saves.a_bracket_with_reports(quarter_final_at=spiel_saves.SEEDED_VERSION)
 
-        async with on_a_league(mongo_replica_set_url, lambda database: spiel_saves.the_season(database, bracket)) as (database, client):
+        async with on_a_league(mongo_replica_set_url, lambda database: spiel_saves.the_saison(database, bracket)) as (database, client):
             before = await spiel_saves.with_reports(database, reports)
             spiel_data = await spiel_saves.payload_for(
                 database,

@@ -210,7 +210,7 @@ class TestTheDayANoticeNames:
         assert deletion_day(kontakte=kontakte(), confirmations=block) == YESTERDAY
 
 
-class TestALapsedSeasonRowSeat:
+class TestALapsedSaisonRowSeat:
     @pytest.mark.parametrize(
         ("deadline", "lapsed"),
         [

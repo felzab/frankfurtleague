@@ -95,23 +95,23 @@ def written_after_the_population_read(database: AsyncDatabase, rival: Rival) -> 
 
 # --- The population: whom the read names, before any transaction re-judges them.
 
-TWO_SEASONS_BACK = numbered(1)
+TWO_SAISONS_BACK = numbered(1)
 DECLINED_ALONE = numbered(2)
-LIVE_IN_THE_SEASON_JUST_ENDED = numbered(3)
-RETIRED_IN_THE_SEASON_JUST_ENDED = numbered(4)
-IN_THE_RUNNING_SEASON = numbered(5)
-IN_THE_PLANNED_SEASON = numbered(6)
+LIVE_IN_THE_SAISON_JUST_ENDED = numbered(3)
+RETIRED_IN_THE_SAISON_JUST_ENDED = numbered(4)
+IN_THE_RUNNING_SAISON = numbered(5)
+IN_THE_PLANNED_SAISON = numbered(6)
 WITH_A_PENDING_REGISTRATION = numbered(7)
 
 PENDING = "thessaly.okonkwo@beispielschule.example.org"
 
 LABELS = {
-    TWO_SEASONS_BACK: "a squad row two seasons back alone",
+    TWO_SAISONS_BACK: "a squad row two seasons back alone",
     DECLINED_ALONE: "a declined registration alone",
-    LIVE_IN_THE_SEASON_JUST_ENDED: "a live row in the season just ended",
-    RETIRED_IN_THE_SEASON_JUST_ENDED: "a retired row in the season just ended",
-    IN_THE_RUNNING_SEASON: "a row in the running season",
-    IN_THE_PLANNED_SEASON: "a row in the planned season",
+    LIVE_IN_THE_SAISON_JUST_ENDED: "a live row in the season just ended",
+    RETIRED_IN_THE_SAISON_JUST_ENDED: "a retired row in the season just ended",
+    IN_THE_RUNNING_SAISON: "a row in the running season",
+    IN_THE_PLANNED_SAISON: "a row in the planned season",
     WITH_A_PENDING_REGISTRATION: "a pending registration",
 }
 
@@ -123,12 +123,12 @@ async def a_league_of_every_kind(database: AsyncDatabase) -> None:
     await database[Collection.SPIELER].update_one({"_id": WITH_A_PENDING_REGISTRATION}, {"$set": {"email": PENDING}})
     await database[Collection.SAISON_SPIELER].insert_many(
         [
-            kader_row(TWO_SEASONS_BACK, "2024"),
-            kader_row(LIVE_IN_THE_SEASON_JUST_ENDED, JUST_ENDED),
+            kader_row(TWO_SAISONS_BACK, "2024"),
+            kader_row(LIVE_IN_THE_SAISON_JUST_ENDED, JUST_ENDED),
             # Retired as removing a player leaves the row; only the erasure deletes one.
-            kader_row(RETIRED_IN_THE_SEASON_JUST_ENDED, JUST_ENDED, inactive_since="2025-03-01"),
-            kader_row(IN_THE_RUNNING_SEASON, "2026"),
-            kader_row(IN_THE_PLANNED_SEASON, "2027"),
+            kader_row(RETIRED_IN_THE_SAISON_JUST_ENDED, JUST_ENDED, inactive_since="2025-03-01"),
+            kader_row(IN_THE_RUNNING_SAISON, "2026"),
+            kader_row(IN_THE_PLANNED_SAISON, "2027"),
         ]
     )
     await database[Collection.REGISTRIERUNGEN].insert_many(
@@ -148,7 +148,7 @@ class TestThePopulation:
 
             found = [LABELS.get(spieler_id, str(spieler_id)) for spieler_id in await population(database)]
 
-        assert found == [LABELS[TWO_SEASONS_BACK], LABELS[DECLINED_ALONE]]
+        assert found == [LABELS[TWO_SAISONS_BACK], LABELS[DECLINED_ALONE]]
 
 
 # --- The run.
@@ -158,7 +158,7 @@ REACHED = numbered(11)
 REACHED_ROWS = (numbered(12), numbered(13))
 REACHED_REGISTRATION = numbered(14)
 SEAT_ROW = numbered(15)
-REFEREE = numbered(16)
+SCHIEDSRICHTER = numbered(16)
 GRANT = numbered(17)
 
 
@@ -185,7 +185,7 @@ async def one_address_in_four_roles(database: AsyncDatabase) -> None:
         }
     )
     await database[Collection.SCHIEDSRICHTER].insert_one(
-        schiedsrichter_document(REFEREE, email=ADDRESS, name="Quirinus Schiedssloot", default_payment=20, einwilligung=None)
+        schiedsrichter_document(SCHIEDSRICHTER, email=ADDRESS, name="Quirinus Schiedssloot", default_payment=20, einwilligung=None)
     )
     await database[Collection.GRANTS].insert_one(
         {

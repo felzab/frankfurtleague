@@ -211,7 +211,7 @@ class TestTheirEntriesNameNobody:
             entry["spieler_id"] for row in stored.values() for entry in [*row["bericht"]["scorers"], *row["bericht"]["cards"]]
         }
 
-    async def test_no_line_up_names_them_and_every_other_entry_and_line_up_stands(self, mongo_replica_set_url: str):
+    async def test_no_aufstellung_names_them_and_every_other_entry_and_aufstellung_stands(self, mongo_replica_set_url: str):
         """A kicked-off match's line-up records whom the club fielded, so its entry stays and names nobody: emptying every entry fails."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):

@@ -208,7 +208,7 @@ class TestTheOneSave:
         assert before.get("version") == after.get("version")
         assert person_before.get("version") == person_after.get("version")
 
-    async def test_a_stufe_the_season_does_not_offer_is_refused(self, mongo_replica_set_url: str):
+    async def test_a_stufe_the_saison_does_not_offer_is_refused(self, mongo_replica_set_url: str):
         """The box offers the season's levels, so only a season narrowed under the open page reaches this."""
 
         async with on_a_database(mongo_replica_set_url) as database:
@@ -219,7 +219,7 @@ class TestTheOneSave:
 
         assert code == Code.KADER_STUFE_NOT_ALLOWED
 
-    async def test_a_person_with_no_row_of_the_season_is_not_found(self, mongo_replica_set_url: str):
+    async def test_a_person_with_no_row_of_the_saison_is_not_found(self, mongo_replica_set_url: str):
         """The page stands under a season, so its save reaches no person out of that squad."""
 
         async with on_a_database(mongo_replica_set_url) as database:
@@ -288,10 +288,10 @@ class TestTheOneRolePerKaderOnEveryWritePath:
         assert excinfo.value.error_code == Code.KADER_ROLLE_TAKEN
 
 
-class TestReactivatingIntoASeasonTheTeamHasLeft:
+class TestReactivatingIntoASaisonTheTeamHasLeft:
     """`kader_team_not_in_saison` on the third write path, a replacement's: it retires a club's squad and hands that club's row away."""
 
-    async def test_reviving_a_row_whose_team_left_the_season_is_refused(self, mongo_replica_set_url: str):
+    async def test_reviving_a_row_whose_team_left_the_saison_is_refused(self, mongo_replica_set_url: str):
         """Kills the reactivate asking the cap alone: the row goes live naming a club the season holds no junction row for."""
 
         async with on_a_database(mongo_replica_set_url) as database:
@@ -310,10 +310,10 @@ class TestReactivatingIntoASeasonTheTeamHasLeft:
         assert stored["inactive_since"] == "2026-03-01"
 
 
-class TestAFinishedSeasonsKaderRow:
+class TestAFinishedSaisonsKaderRow:
     """`saison_past` on every write moving a finished season's squad row, while the person's own facts stay open."""
 
-    async def seated_in_a_finished_season(self, database: AsyncDatabase, *, inactive_since: str | None = None) -> ObjectId:
+    async def seated_in_a_finished_saison(self, database: AsyncDatabase, *, inactive_since: str | None = None) -> ObjectId:
         spieler_id = spieler_id_for(90)
         await database.spieler.insert_one(person_row(spieler_number=90))
         await database.saison_spieler.insert_one(kader_row(spieler_id=spieler_id, team_id=HOME_TEAM_OID, inactive_since=inactive_since))
@@ -324,7 +324,7 @@ class TestAFinishedSeasonsKaderRow:
         """Written in one transaction with the person's half, so the name moved beside the number stays as stored too."""
 
         async with on_a_database(mongo_replica_set_url) as database:
-            spieler_id = await self.seated_in_a_finished_season(database)
+            spieler_id = await self.seated_in_a_finished_saison(database)
             code = await refused_code(save(database, spieler_id, first_name="Maximilian", nummer="9"))
             person = await the_row(database, Collection.SPIELER, spieler_id)
             row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": spieler_id})
@@ -335,7 +335,7 @@ class TestAFinishedSeasonsKaderRow:
         """A person's name and birthday belong to no season, so a page opened under a finished one still corrects them."""
 
         async with on_a_database(mongo_replica_set_url) as database:
-            spieler_id = await self.seated_in_a_finished_season(database)
+            spieler_id = await self.seated_in_a_finished_saison(database)
             await save(database, spieler_id, first_name="Maximilian", birth_date="2008-05-18")
             person = await the_row(database, Collection.SPIELER, spieler_id)
 
@@ -343,7 +343,7 @@ class TestAFinishedSeasonsKaderRow:
 
     async def test_taking_the_row_out_is_refused(self, mongo_replica_set_url: str):
         async with on_a_database(mongo_replica_set_url) as database:
-            spieler_id = await self.seated_in_a_finished_season(database)
+            spieler_id = await self.seated_in_a_finished_saison(database)
             removal = delete_saison_spieler(
                 spieler_id=spieler_id,
                 saison_id=SAISON_ID,
@@ -358,7 +358,7 @@ class TestAFinishedSeasonsKaderRow:
 
     async def test_bringing_the_row_back_is_refused(self, mongo_replica_set_url: str):
         async with on_a_database(mongo_replica_set_url) as database:
-            spieler_id = await self.seated_in_a_finished_season(database, inactive_since="2026-03-01")
+            spieler_id = await self.seated_in_a_finished_saison(database, inactive_since="2026-03-01")
             code = await refused_code(revive(database, spieler_id))
             row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": spieler_id})
 

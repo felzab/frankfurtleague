@@ -18,7 +18,7 @@ from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
 from app.api.registrierungen.crud import pull_open_registrierungen
-from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, matchday_of
+from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, spieltag_of
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState
 from app.api.spielbestaetigungen.services import (
@@ -445,7 +445,7 @@ async def get_team_spiele(
 
         return {
             **spiel,
-            **matchday_of(spiel),
+            **spieltag_of(spiel),
             "spielbestaetigung": None if spielbestaetigung is None else spielbestaetigung.state,
             "aufstellung": _marks_of(spiel, germany_now),
         }

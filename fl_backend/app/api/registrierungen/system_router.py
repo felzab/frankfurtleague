@@ -98,9 +98,9 @@ async def sweep_registrierungen(
         return swept
 
     # Every status: a registration is taken for a season still to come.
-    seasons = await pull_many_from_db(
+    saisons = await pull_many_from_db(
         collection=saisons_collection, db_filter={}, projection=["status"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
     )
-    walked = await pass_each(rows=seasons, run=sweep_one, what="Season", clock="registration")
+    walked = await pass_each(rows=saisons, run=sweep_one, what="Season", clock="registration")
 
     return FLSaisonRetentionResponse(failed=walked.failed)

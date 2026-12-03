@@ -16,7 +16,7 @@ from tests.bans import ban_through_the_route
 from tests.config import grants_for_the_suite
 from tests.database import a_clean_database
 from tests.isolation import refused_code
-from tests.season_routes import call_activate
+from tests.saison_routes import call_activate
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -65,14 +65,14 @@ async def a_drawn_target(database: AsyncDatabase, saison_id: str) -> None:
 
 
 @asynccontextmanager
-async def on_a_league(url: str, seasons: list[dict[str, Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+async def on_a_league(url: str, saisons: list[dict[str, Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped unique index, so a duplicate production would refuse fails here too."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         # The ban re-judges its actor's grant inside its transaction.
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
-        if seasons:
-            await database[Collection.SAISONS].insert_many(seasons)
+        if saisons:
+            await database[Collection.SAISONS].insert_many(saisons)
 
         yield database, client
 
@@ -81,18 +81,18 @@ async def ban(database: AsyncDatabase, client: AsyncMongoClient, *, email: str =
     return await ban_through_the_route(database, client, email=email, ban_reason=BAN_REASON, by=ADMIN, today=TODAY)
 
 
-class TestALeagueWithNoSeasonRunning:
+class TestALeagueWithNoSaisonRunning:
     @pytest.mark.parametrize(
-        "seasons",
+        "saisons",
         [
             pytest.param([saison_document("2027", "future")], id="before its first activation"),
             pytest.param([saison_document(ENTERED_UNDER, "past")], id="holding only an ended season"),
         ],
     )
-    async def test_the_ban_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, seasons: list[dict[str, Any]]):
+    async def test_the_ban_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, saisons: list[dict[str, Any]]):
         """Driven through the endpoint, so the refusal is shown to stand before the insert rather than beside it."""
 
-        async with on_a_league(mongo_replica_set_url, seasons) as (database, client):
+        async with on_a_league(mongo_replica_set_url, saisons) as (database, client):
             assert await refused_code(ban(database, client)) == Code.BAN_LIST_NO_SAISON
 
             found = await database[Collection.BAN_LIST].count_documents({})

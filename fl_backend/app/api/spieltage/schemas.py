@@ -50,7 +50,7 @@ class FLPatchSpieltagPayload(BasePayload):
     # declared first, is validated first, so where it failed it is absent and its own refusal is answered.
     @field_validator("end")
     @classmethod
-    def the_matchday_ends_after_it_begins(cls, end: str, info: ValidationInfo) -> str:
+    def the_spieltag_ends_after_it_begins(cls, end: str, info: ValidationInfo) -> str:
         """A span running backwards is a typo in one of the two dates, and nothing downstream can tell which one."""
 
         if "start" in info.data:

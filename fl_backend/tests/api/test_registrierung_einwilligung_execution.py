@@ -56,7 +56,7 @@ FOLDED_EMAIL = "quillhilde@example.com"
 AT_THE_FLOOR = "2010-04-01"
 A_DAY_SHORT = "2010-04-02"
 # The labels the confirmation page names.
-THIS_SEASONS_LABELS = dict(documents.SPIELER_TEXT_VERSIONS)
+THIS_SAISONS_LABELS = dict(documents.SPIELER_TEXT_VERSIONS)
 
 
 def team_document(team_id: ObjectId, name: str, full_name: str) -> dict[str, Any]:
@@ -123,7 +123,7 @@ async def answer(database: AsyncDatabase, client: AsyncMongoClient, token: str, 
         "scope": "kader_public",
         # Off, because the default date is sixteen: a media consent is refused below eighteen.
         "media": False,
-        "text_versions": THIS_SEASONS_LABELS,
+        "text_versions": THIS_SAISONS_LABELS,
         **overrides,
     }
 
@@ -169,8 +169,8 @@ class TestWhatAConfirmationWrites:
             "confirmed_at": TODAY,
             "media": False,
             "evidence": {
-                "scope": {"at": AT, "text_version": THIS_SEASONS_LABELS["scope"]},
-                "media": {"at": AT, "text_version": THIS_SEASONS_LABELS["media"]},
+                "scope": {"at": AT, "text_version": THIS_SAISONS_LABELS["scope"]},
+                "media": {"at": AT, "text_version": THIS_SAISONS_LABELS["media"]},
             },
         }
         # Not nulled on use: single use is the stamp's doing, so the reopened link can show its state.

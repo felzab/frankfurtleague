@@ -171,7 +171,7 @@ async def drop_nameless_entries(
     )
 
 
-async def remove_the_seasons_aufstellungen(
+async def remove_the_saisons_aufstellungen(
     *,
     aufstellungen_collection: AsyncCollection,
     saison_id: str,

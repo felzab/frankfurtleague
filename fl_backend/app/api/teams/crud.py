@@ -21,7 +21,7 @@ from app.api.teams.services import (
     find_gruppe_move_refusal,
     find_team_entry_refusal,
 )
-from app.api.teams.standings import build_tabelle
+from app.api.teams.tabelle import build_tabelle
 from app.core.codes import Code
 from app.core.concurrency import concurrently
 from app.core.crud import (

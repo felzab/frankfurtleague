@@ -9,7 +9,7 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.aufstellungen.crud import remove_the_seasons_aufstellungen
+from app.api.aufstellungen.crud import remove_the_saisons_aufstellungen
 from app.api.bewerbungen.services import PressedSeat, assigned_trikot_farben, find_seat_contact_refusal
 from app.api.grants.guard import ADMIN_TIER
 from app.api.invitations.schemas import (
@@ -869,7 +869,7 @@ async def replace_saison_team(
             session=session,
         )
         # The outgoing club's line-ups go with its place: each names pupils of a squad the fixture no longer fields.
-        await remove_the_seasons_aufstellungen(
+        await remove_the_saisons_aufstellungen(
             aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, team_id=team_id, session=session
         )
         await record_act(

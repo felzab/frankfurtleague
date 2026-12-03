@@ -84,7 +84,7 @@ def what_the_erasure_took(before: Snapshot, after: Snapshot) -> dict[str, int]:
     def by_id(name: Collection, snapshot: Snapshot) -> dict[Any, Mapping[str, Any]]:
         return {row["_id"]: row for row in snapshot.get(name, [])}
 
-    def referee_of(spiel: Mapping[str, Any] | None) -> Any:
+    def schiedsrichter_of(spiel: Mapping[str, Any] | None) -> Any:
         return ((spiel or {}).get("schiedsrichter") or {}).get("schiedsrichter_id")
 
     spiele_after = by_id(Collection.SPIELE, after)
@@ -100,7 +100,7 @@ def what_the_erasure_took(before: Snapshot, after: Snapshot) -> dict[str, int]:
         "spiele": sum(
             1
             for spiel_id, spiel in by_id(Collection.SPIELE, before).items()
-            if referee_of(spiel) is not None and (spiele_after.get(spiel_id) or {}).get("schiedsrichter") is None
+            if schiedsrichter_of(spiel) is not None and (spiele_after.get(spiel_id) or {}).get("schiedsrichter") is None
         ),
         "address_change": sum(
             1

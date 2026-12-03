@@ -43,7 +43,7 @@ EXPIRED_OID = ObjectId("6890a1b2c3d4e5f607970002")
 INSIDE_OID = ObjectId("6890a1b2c3d4e5f607970003")
 CONFIRMED_OID = ObjectId("6890a1b2c3d4e5f607970004")
 DECLINED_OID = ObjectId("6890a1b2c3d4e5f607970005")
-OTHER_SEASON_OID = ObjectId("6890a1b2c3d4e5f607970006")
+OTHER_SAISON_OID = ObjectId("6890a1b2c3d4e5f607970006")
 DECIDED_INSIDE_OID = ObjectId("6890a1b2c3d4e5f607970008")
 DECIDED_ON_THE_DAY_OID = ObjectId("6890a1b2c3d4e5f607970009")
 DECIDED_UNDATED_OID = ObjectId("6890a1b2c3d4e5f60797000a")
@@ -118,11 +118,11 @@ def the_corpus() -> list[dict[str, Any]]:
         ),
         registrierung(DECIDED_ON_THE_DAY_OID, status="declined", decision={"made_at": "2026-03-18", "reason": None}),
         registrierung(DECIDED_UNDATED_OID, status="declined", decision=None),
-        registrierung(OTHER_SEASON_OID, saison_id=OTHER_SAISON_ID, confirmation=confirmation(OTHER_SEASON_OID, deadline=YESTERDAY)),
+        registrierung(OTHER_SAISON_OID, saison_id=OTHER_SAISON_ID, confirmation=confirmation(OTHER_SAISON_OID, deadline=YESTERDAY)),
     ]
 
 
-def season(saison_id: str, status: str) -> dict[str, Any]:
+def saison(saison_id: str, status: str) -> dict[str, Any]:
     return saison_document(saison_id, status, rules=rules_document(number_of_gruppen=2, teams_per_gruppe=2))
 
 
@@ -133,7 +133,7 @@ async def on_a_league(
     """The shipped indexes, the seasons, the club and the corpus."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
-        await database[Collection.SAISONS].insert_many([season(SAISON_ID, status), season(OTHER_SAISON_ID, "past")])
+        await database[Collection.SAISONS].insert_many([saison(SAISON_ID, status), saison(OTHER_SAISON_ID, "past")])
         await database[Collection.TEAMS].insert_one(team_document(TEAM_OID, TEAM_NAME, "ADX", website_url=None, schulform="gymnasium_g9"))
         await database[Collection.SAISON_TEAMS].insert_one(saison_team_document(SAISON_ID, TEAM_OID, TEAM_NAME, "ADX"))
         await database[Collection.REGISTRIERUNGEN].insert_many(the_corpus())
@@ -156,7 +156,7 @@ async def standing(database: AsyncDatabase) -> list[ObjectId]:
 
 
 class TestTheDeadlineClock:
-    async def test_a_running_seasons_pass_takes_exactly_the_rows_past_their_day(self, mongo_replica_set_url: str):
+    async def test_a_running_saisons_pass_takes_exactly_the_rows_past_their_day(self, mongo_replica_set_url: str):
         """Each clock's filter judges its own season: the deadline's own day still answers, and a decision's days end on the fourteenth."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -174,7 +174,7 @@ class TestTheDeadlineClock:
         ]
 
 
-class TestTheSeasonsOwnEnd:
+class TestTheSaisonsOwnEnd:
     async def test_it_takes_every_undecided_row_whatever_the_pupil_answered(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, status="past") as (database, client):
             await sweep(database, client)
@@ -205,7 +205,7 @@ class TestOneRowHoldsBackNoOther:
 
         # The past season's end, then the running season's two clocks.
         assert answer.failed == 3
-        assert {OTHER_SEASON_OID, DECLINED_OID, EXPIRED_OID} <= set(left)
+        assert {OTHER_SAISON_OID, DECLINED_OID, EXPIRED_OID} <= set(left)
 
 
 async def through_the_app(url: str, path: str, *, auth: Mapping[str, str]) -> tuple[int, list[Mapping[str, Any]]]:
@@ -214,7 +214,7 @@ async def through_the_app(url: str, path: str, *, auth: Mapping[str, str]) -> tu
     database_name = build_test_config().db_base_name
 
     async with a_clean_database(url, database_name) as (_, database):
-        await database[Collection.SAISONS].insert_many([season(SAISON_ID, "active"), season(OTHER_SAISON_ID, "past")])
+        await database[Collection.SAISONS].insert_many([saison(SAISON_ID, "active"), saison(OTHER_SAISON_ID, "past")])
         await database[Collection.REGISTRIERUNGEN].insert_one(
             registrierung(EXPIRED_OID, confirmation=confirmation(EXPIRED_OID, deadline=YESTERDAY))
         )

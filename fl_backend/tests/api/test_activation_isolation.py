@@ -33,9 +33,9 @@ from tests.documents import (
     team_document,
 )
 from tests.handles import wired
-from tests.isolation import InterleavedCollection, SeasonsRunningARivalAfterTheSessionRead, outcome_of
+from tests.isolation import InterleavedCollection, SaisonsRunningARivalAfterTheSessionRead, outcome_of
 from tests.payloads import spiel_patch_body
-from tests.season_routes import call_activate, call_draw, call_season_save
+from tests.saison_routes import call_activate, call_draw, call_saison_save
 from tests.spiel_saves import call_patch
 from tests.stored import the_row
 from tests.team_writes import save_the_team
@@ -159,7 +159,7 @@ async def call_patch_start(database: AsyncDatabase, *, saisons_collection: Any, 
 
     seeded = seeded_saison(TARGET, "future")
 
-    return await call_season_save(
+    return await call_saison_save(
         database,
         saison_id=TARGET,
         start_date=start_date,
@@ -226,10 +226,10 @@ class TestAResultLandingMidPatchIsJudgedAgain:
             async def score_between() -> None:
                 await call_enter_a_result(database)
 
-            seasons = InterleavedCollection(database[Collection.SAISONS], score_between, before="find_one_and_update")
+            saisons = InterleavedCollection(database[Collection.SAISONS], score_between, before="find_one_and_update")
 
             with pytest.raises(APIError) as refusal:
-                await call_patch_start(database, saisons_collection=seasons, start_date=MOVED_START)
+                await call_patch_start(database, saisons_collection=saisons, start_date=MOVED_START)
 
             start = await start_now(database)
             entered = await results_entered(database)
@@ -261,11 +261,11 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
 
             spiel = await database[Collection.SPIELE].find_one({"saison_id": OUTGOING, "saison_phase": "gruppenphase"})
             assert spiel is not None, "the draw left the incumbent no group fixture to save"
-            seasons = InterleavedCollection(database[Collection.SAISONS], roll_over_between, after="find_one")
+            saisons = InterleavedCollection(database[Collection.SAISONS], roll_over_between, after="find_one")
 
             # The no-op save: it writes the fixture all the same, which is what the anchor meets.
             no_op = FLPatchSpielDataPayload.model_validate(spiel_patch_body(spiel))
-            outcome = await outcome_of(call_patch(database, client, spiel["_id"], no_op, confirming=[], now=NOW, saisons=seasons))
+            outcome = await outcome_of(call_patch(database, client, spiel["_id"], no_op, confirming=[], now=NOW, saisons=saisons))
 
             statuses = await statuses_now(database)
 
@@ -288,7 +288,7 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
             row = await database[Collection.SAISON_TEAMS].find_one({"saison_id": OUTGOING})
             assert row is not None, "the seed entered no club in the incumbent"
             await database[Collection.TEAMS].insert_one(team_document(row["team_id"], row["name"], row["shorthand"]))
-            seasons = InterleavedCollection(database[Collection.SAISONS], roll_over_between, after="find_one")
+            saisons = InterleavedCollection(database[Collection.SAISONS], roll_over_between, after="find_one")
 
             outcome = await outcome_of(
                 save_the_team(
@@ -298,7 +298,7 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
                     # A colour alone: a group change would meet the drawn fixtures before `saison_past` is the reason.
                     trikot_farbe="schwarz",
                     # The stand-in delegates every call, which the endpoint's collection type cannot say.
-                    saisons_collection=cast(Any, seasons),
+                    saisons_collection=cast(Any, saisons),
                 )
             )
 
@@ -329,7 +329,7 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
             await database[Collection.SAISON_SPIELER].insert_one(row)
             # The squad check's read of the status, anchored in the same command, is the save's first call on the season:
             # the rollover lands inside the transaction's snapshot and before that call, so only its anchor meets it.
-            seasons = SeasonsRunningARivalAfterTheSessionRead(database[Collection.SAISONS], roll_over_between)
+            saisons = SaisonsRunningARivalAfterTheSessionRead(database[Collection.SAISONS], roll_over_between)
 
             outcome = await outcome_of(
                 patch_spieler_saison(
@@ -345,7 +345,7 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
                         rolle=None,
                         version=composite_version(person, row),
                     ),
-                    **wired(patch_spieler_saison, database, saisons_collection=seasons),
+                    **wired(patch_spieler_saison, database, saisons_collection=saisons),
                     db=client,
                 )
             )
@@ -362,7 +362,7 @@ RENAMED = "Umbenannt"
 class TestARolloverLandingMidRenameIsJudgedAgain:
     """A rename rewrites the club rows of every season it reads as open, and the rollover writes no club row."""
 
-    async def test_the_season_closed_under_it_keeps_the_name_it_was_played_under(self, mongo_replica_set_url: str):
+    async def test_the_saison_closed_under_it_keeps_the_name_it_was_played_under(self, mongo_replica_set_url: str):
         """Drop the open seasons' anchor from `write_the_team` and this fails: the incumbent's row is renamed after it closed."""
 
         async with on_a_league(

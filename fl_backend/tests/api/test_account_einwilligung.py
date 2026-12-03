@@ -48,7 +48,7 @@ NOW = datetime(2026, 10, 3, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 
 # The folded form a signed-in person is bound under, which every record stores.
 IDENTIFIER = "ortrud.zwiebelmayer@schule.example.org"
-REFEREE_STORED = IDENTIFIER
+SCHIEDSRICHTER_STORED = IDENTIFIER
 YOUNG = "jonas.jungspund@schule.example.org"
 RETIRED = "rudolf.ruhestand@schule.example.org"
 UNCONFIRMED = "ottilie.wartezeit@schule.example.org"
@@ -66,7 +66,7 @@ ROW_NAME_B = "Lessing"
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607850021")
 NOBODY = "niemand@schule.example.org"
 
-REFEREE_OID = ObjectId("6890a1b2c3d4e5f607850011")
+SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607850011")
 YOUNG_OID = ObjectId("6890a1b2c3d4e5f607850012")
 RETIRED_OID = ObjectId("6890a1b2c3d4e5f607850013")
 UNCONFIRMED_OID = ObjectId("6890a1b2c3d4e5f607850014")
@@ -80,10 +80,10 @@ SPIEL = spiel_document(
     saison_id="2026",
     spiel_nr=1,
     spieltag_id=ObjectId("6890a1b2c3d4e5f607850042"),
-    schiedsrichter={"schiedsrichter_id": REFEREE_OID, "payment": 20},
+    schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER_OID, "payment": 20},
 )
 ADULT_BIRTHDATE = "2000-05-09"
-REFEREE_SCHULE = "Goethe-Gymnasium"
+SCHIEDSRICHTER_SCHULE = "Goethe-Gymnasium"
 SEVENTEEN_BIRTHDATE = "2008-10-04"
 
 
@@ -98,11 +98,11 @@ def _einwilligung(*, text_versions: TextVersions = SCHIEDSRICHTER_TEXT_VERSIONS,
     return own_einwilligung_document(text_versions=text_versions, confirmed_at="2026-09-02", at=CONFIRMED_AT, **fields)
 
 
-def _referee(referee_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
+def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
     # A name per referee, which a unique index holds; and the `version` the create writes, which the editor's save is
     # checked against.
     return schiedsrichter_document(
-        referee_id,
+        schiedsrichter_id,
         email=email,
         name=name,
         default_payment=20,
@@ -139,7 +139,7 @@ def _person(email: str) -> StampedHeaders:
     return StampedHeaders(email, ADMIN_KEY, lane="person")
 
 
-def _referee_path(schiedsrichter_id: ObjectId | str) -> str:
+def _schiedsrichter_path(schiedsrichter_id: ObjectId | str) -> str:
     return f"/api/schiedsrichter/{schiedsrichter_id}/einwilligung"
 
 
@@ -149,12 +149,12 @@ async def _editor_save(http: AsyncClient, database: AsyncDatabase, *, version: i
     await database[Collection.GRANTS].insert_many(grants_for_the_suite())
 
     return await http.patch(
-        f"/api/schiedsrichter/{REFEREE_OID}",
+        f"/api/schiedsrichter/{SCHIEDSRICHTER_OID}",
         json={
             "name": "Ortrud Zwiebelmayer",
             "schule": None,
             "default_payment": default_payment,
-            "kontakt": {"phone": "+49 69 90009202", "email": REFEREE_STORED},
+            "kontakt": {"phone": "+49 69 90009202", "email": SCHIEDSRICHTER_STORED},
             "version": version,
         },
         headers=StampedHeaders(EDITOR, ADMIN_KEY),
@@ -205,8 +205,8 @@ async def _seed(database: AsyncDatabase) -> None:
                 ROW_NAME_A_PAST,
                 "HEX",
                 kontakte=kontakte_document(
-                    trainer=_seat(REFEREE_STORED, media=True),
-                    ansprechperson=_seat(REFEREE_STORED, media=True),
+                    trainer=_seat(SCHIEDSRICHTER_STORED, media=True),
+                    ansprechperson=_seat(SCHIEDSRICHTER_STORED, media=True),
                     trainer_is_also="ansprechperson",
                 ),
             ),
@@ -215,7 +215,7 @@ async def _seed(database: AsyncDatabase) -> None:
                 TEAM_B_OID,
                 ROW_NAME_B,
                 "LEX",
-                kontakte=kontakte_document(trainer=_seat(BYSTANDER, media=True), stellvertretung=_seat(REFEREE_STORED, media=True)),
+                kontakte=kontakte_document(trainer=_seat(BYSTANDER, media=True), stellvertretung=_seat(SCHIEDSRICHTER_STORED, media=True)),
             ),
             # Awaiting its person's confirmation: nothing on it to change yet.
             saison_team_document(
@@ -223,7 +223,7 @@ async def _seed(database: AsyncDatabase) -> None:
                 TEAM_A_OID,
                 ROW_NAME_A_ACTIVE,
                 "HEX",
-                kontakte=kontakte_document(trainer=_seat(REFEREE_STORED, confirmed_at=None)),
+                kontakte=kontakte_document(trainer=_seat(SCHIEDSRICHTER_STORED, confirmed_at=None)),
             ),
         ]
     )
@@ -241,14 +241,14 @@ async def _seed(database: AsyncDatabase) -> None:
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
             # A school of their own, which the account entry serves as stored.
-            _referee(REFEREE_OID, REFEREE_STORED, "Ortrud Zwiebelmayer", schule=REFEREE_SCHULE),
-            _referee(YOUNG_OID, YOUNG, "Jonas Jungspund", birth_date=SEVENTEEN_BIRTHDATE),
-            _referee(RETIRED_OID, RETIRED, "Rudolf Ruhestand", inactive_since="2026-07-01", einwilligung=_einwilligung(media=True)),
-            _referee(UNCONFIRMED_OID, UNCONFIRMED, "Ottilie Wartezeit", birth_date=None, einwilligung=None),
-            _referee(BYSTANDER_OID, BYSTANDER, "Baldur Krautzberger"),
+            _schiedsrichter(SCHIEDSRICHTER_OID, SCHIEDSRICHTER_STORED, "Ortrud Zwiebelmayer", schule=SCHIEDSRICHTER_SCHULE),
+            _schiedsrichter(YOUNG_OID, YOUNG, "Jonas Jungspund", birth_date=SEVENTEEN_BIRTHDATE),
+            _schiedsrichter(RETIRED_OID, RETIRED, "Rudolf Ruhestand", inactive_since="2026-07-01", einwilligung=_einwilligung(media=True)),
+            _schiedsrichter(UNCONFIRMED_OID, UNCONFIRMED, "Ottilie Wartezeit", birth_date=None, einwilligung=None),
+            _schiedsrichter(BYSTANDER_OID, BYSTANDER, "Baldur Krautzberger"),
             # Confirmed, at the asked address's local part: every read narrowed by that local part reaches it, and the fold
             # after the read alone keeps it from the asker's page, list and press.
-            _referee(ELSEWHERE_OID, ELSEWHERE, "Ortrud Anderswo"),
+            _schiedsrichter(ELSEWHERE_OID, ELSEWHERE, "Ortrud Anderswo"),
         ]
     )
 
@@ -270,18 +270,18 @@ class TestTheTwoChoices:
     async def test_moving_the_scope_moves_this_row_alone_writes_no_spiel_and_leaves_the_media_answer(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             before = await _records(database)
-            response = await http.patch(_referee_path(REFEREE_OID), json=_payload(scope="internal"), headers=_person(IDENTIFIER))
+            response = await http.patch(_schiedsrichter_path(SCHIEDSRICHTER_OID), json=_payload(scope="internal"), headers=_person(IDENTIFIER))
             after, spiele = await _records(database), await database[Collection.SPIELE].find({}).to_list()
 
         assert response.status_code == 204, response.text
-        assert _block(after[REFEREE_OID]["einwilligung"]) == {**_block(before[REFEREE_OID]["einwilligung"]), "scope": "internal"}
+        assert _block(after[SCHIEDSRICHTER_OID]["einwilligung"]) == {**_block(before[SCHIEDSRICHTER_OID]["einwilligung"]), "scope": "internal"}
         # The moved choice alone, under the account control's label, naming the grant its confirmation gave.
-        assert after[REFEREE_OID]["einwilligung"][EVIDENCE] == {
+        assert after[SCHIEDSRICHTER_OID]["einwilligung"][EVIDENCE] == {
             "scope": {"at": AT, "text_version": SCHIEDSRICHTER_TEXT_VERSIONS["scope"], "given_before": CONFIRMED_RECEIPT["scope"]},
             "media": CONFIRMED_RECEIPT["media"],
         }
-        assert {key: value for key, value in after.items() if key != REFEREE_OID} == {
-            key: value for key, value in before.items() if key != REFEREE_OID
+        assert {key: value for key, value in after.items() if key != SCHIEDSRICHTER_OID} == {
+            key: value for key, value in before.items() if key != SCHIEDSRICHTER_OID
         }
         # No copy of the verdict on the fixture naming the referee, held byte for byte.
         assert spiele == [SPIEL]
@@ -291,7 +291,7 @@ class TestTheTwoChoices:
 
         async with served(mongo_replica_set_url) as (http, database):
             before = await _records(database), await database[Collection.ACTION_LOG].count_documents({})
-            response = await http.patch(_referee_path(REFEREE_OID), json=_payload(), headers=_person(IDENTIFIER))
+            response = await http.patch(_schiedsrichter_path(SCHIEDSRICHTER_OID), json=_payload(), headers=_person(IDENTIFIER))
             after = (await _records(database), await database[Collection.ACTION_LOG].count_documents({}))
 
         assert response.status_code == 204, response.text
@@ -299,12 +299,12 @@ class TestTheTwoChoices:
 
     async def test_moving_the_media_answer_leaves_the_scope(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
-            response = await http.patch(_referee_path(REFEREE_OID), json=_payload(media=True), headers=_person(IDENTIFIER))
+            response = await http.patch(_schiedsrichter_path(SCHIEDSRICHTER_OID), json=_payload(media=True), headers=_person(IDENTIFIER))
             after = await _records(database)
 
         assert response.status_code == 204, response.text
-        assert _block(after[REFEREE_OID]["einwilligung"]) == _block(_einwilligung(media=True))
-        assert after[REFEREE_OID]["einwilligung"][EVIDENCE] == {
+        assert _block(after[SCHIEDSRICHTER_OID]["einwilligung"]) == _block(_einwilligung(media=True))
+        assert after[SCHIEDSRICHTER_OID]["einwilligung"][EVIDENCE] == {
             "scope": CONFIRMED_RECEIPT["scope"],
             "media": {"at": AT, "text_version": SCHIEDSRICHTER_TEXT_VERSIONS["media"]},
         }
@@ -313,11 +313,11 @@ class TestTheTwoChoices:
         """The consent is no field the editor saves, so a press leaves the version the editor was served."""
 
         async with served(mongo_replica_set_url) as (http, database):
-            opened = await database[Collection.SCHIEDSRICHTER].find_one({"_id": REFEREE_OID}, {"version": 1})
+            opened = await database[Collection.SCHIEDSRICHTER].find_one({"_id": SCHIEDSRICHTER_OID}, {"version": 1})
             assert opened is not None
-            pressed = await http.patch(_referee_path(REFEREE_OID), json=_payload(scope="internal"), headers=_person(IDENTIFIER))
+            pressed = await http.patch(_schiedsrichter_path(SCHIEDSRICHTER_OID), json=_payload(scope="internal"), headers=_person(IDENTIFIER))
             saved = await _editor_save(http, database, version=opened["version"], default_payment=25)
-            stored = await the_row(database, Collection.SCHIEDSRICHTER, REFEREE_OID)
+            stored = await the_row(database, Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID)
 
         assert (pressed.status_code, saved.status_code) == (204, 200), (pressed.text, saved.text)
         assert (saved.json()["version"], stored["default_payment"], stored["einwilligung"]["scope"]) == (1, 25, "internal")
@@ -335,7 +335,7 @@ class TestARecordNotHeld:
     ):
         async with served(mongo_replica_set_url) as (http, database):
             before = await _records(database)
-            response = await http.patch(_referee_path(schiedsrichter_id), json=_payload(scope="internal"), headers=_person(email))
+            response = await http.patch(_schiedsrichter_path(schiedsrichter_id), json=_payload(scope="internal"), headers=_person(email))
             after = await _records(database)
 
         assert (response.status_code, response.json()["error_code"]) == (403, Code.ROLE_NOT_HELD)
@@ -377,7 +377,7 @@ class TestGivableIsTheGrantThePressTakes:
             for entry in body["schiedsrichter"]:
                 granted = await _withdrawn_then_granted(
                     http,
-                    _referee_path(entry["schiedsrichter_id"]),
+                    _schiedsrichter_path(entry["schiedsrichter_id"]),
                     lambda media, state, entry=entry: _payload(
                         scope=entry["einwilligung"]["scope"], media=media, state=entry["evidence_state"] if state is None else state
                     ),
@@ -416,7 +416,7 @@ class TestTheMediaAge:
     async def test_a_media_consent_below_the_floor_is_refused_and_unwritten(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             before = await _records(database)
-            response = await http.patch(_referee_path(YOUNG_OID), json=_payload(media=True), headers=_person(YOUNG))
+            response = await http.patch(_schiedsrichter_path(YOUNG_OID), json=_payload(media=True), headers=_person(YOUNG))
             after = await _records(database)
 
         assert (response.status_code, response.json()["error_code"]) == (422, Code.MEDIA_AGE)
@@ -427,7 +427,7 @@ class TestTheMediaAge:
 
 @pytest.mark.db
 class TestTheAccountPagesRead:
-    async def test_every_confirmed_record_the_address_holds_is_answered_past_seasons_included(self, mongo_replica_set_url: str):
+    async def test_every_confirmed_record_the_address_holds_is_answered_past_saisons_included(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, _database):
             response = await http.get(ACCOUNT_PATH, headers=_person(IDENTIFIER))
 
@@ -437,7 +437,7 @@ class TestTheAccountPagesRead:
         assert [
             (record["schiedsrichter_id"], record["name"], record["schule"], record["birth_date"], record["media_offered"])
             for record in body["schiedsrichter"]
-        ] == [(str(REFEREE_OID), "Ortrud Zwiebelmayer", REFEREE_SCHULE, ADULT_BIRTHDATE, True)]
+        ] == [(str(SCHIEDSRICHTER_OID), "Ortrud Zwiebelmayer", SCHIEDSRICHTER_SCHULE, ADULT_BIRTHDATE, True)]
         assert [(seat["team_name"], seat["saison_id"], sorted(seat["seats"]), seat["media"], seat["givable"]) for seat in body["seats"]] == [
             (ROW_NAME_B, ACTIVE_SAISON, ["stellvertretung"], True, True),
             (ROW_NAME_A_PAST, PAST_SAISON, ["ansprechperson", "trainer"], True, False),
@@ -477,7 +477,7 @@ SEAT_WITHDRAWAL = {
 def _seated_state(held: int, **set_fields: Any) -> dict[str, str | None]:
     """The state a page serves for `held` of the asker's seats on one row as `_seat` seeds them, `set_fields` laid over each."""
 
-    return evidence_state_of(blocks=[{**_seat(REFEREE_STORED, media=True)["einwilligung"], **set_fields}] * held)
+    return evidence_state_of(blocks=[{**_seat(SCHIEDSRICHTER_STORED, media=True)["einwilligung"], **set_fields}] * held)
 
 
 # Per row the asker holds a confirmed seat on, how many: the state a press echoes digests each of them.
@@ -608,7 +608,7 @@ async def _whatsapp_on_every_held_seat(database: AsyncDatabase) -> None:
 class TestTheSeatsWhatsAppChoice:
     """The seat control moves the WhatsApp scope beside the media consent, each with its own evidence."""
 
-    async def test_a_past_seasons_withdrawal_lands_on_every_held_seat_naming_the_grant_it_ended(self, mongo_replica_set_url: str):
+    async def test_a_past_saisons_withdrawal_lands_on_every_held_seat_naming_the_grant_it_ended(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             await _whatsapp_on_every_held_seat(database)
             body = _seat_body(media=True, state=_seated_state(2, scope="kontakt_data_whatsapp"))
@@ -624,7 +624,7 @@ class TestTheSeatsWhatsAppChoice:
                 {"scope": SEAT_WITHDRAWAL["scope"], "media": SEAT_RECEIPT["media"]},
             )
 
-    async def test_a_past_seasons_re_grant_is_refused_and_unwritten(self, mongo_replica_set_url: str):
+    async def test_a_past_saisons_re_grant_is_refused_and_unwritten(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             await _whatsapp_on_every_held_seat(database)
             withdrawn = await http.patch(
@@ -703,14 +703,14 @@ async def _applications(database: AsyncDatabase) -> None:
                 PENDING_OID,
                 status="submitted",
                 kontakte=kontakte_document(
-                    trainer=_seat(REFEREE_STORED, media=True),
-                    ansprechperson=_seat(REFEREE_STORED, media=True),
+                    trainer=_seat(SCHIEDSRICHTER_STORED, media=True),
+                    ansprechperson=_seat(SCHIEDSRICHTER_STORED, media=True),
                     stellvertretung=_seat(BYSTANDER, media=True),
                     trainer_is_also="ansprechperson",
                 ),
             ),
-            _bewerbung(DECIDED_OID, status="accepted", kontakte=kontakte_document(trainer=_seat(REFEREE_STORED, media=True))),
-            _bewerbung(UNANSWERED_OID, status="submitted", kontakte=kontakte_document(trainer=_seat(REFEREE_STORED, confirmed_at=None))),
+            _bewerbung(DECIDED_OID, status="accepted", kontakte=kontakte_document(trainer=_seat(SCHIEDSRICHTER_STORED, media=True))),
+            _bewerbung(UNANSWERED_OID, status="submitted", kontakte=kontakte_document(trainer=_seat(SCHIEDSRICHTER_STORED, confirmed_at=None))),
         ]
     )
 
@@ -888,11 +888,11 @@ def _registrierung(oid: ObjectId, email: str, *, answered: bool = True, **choice
 async def _registrierungen(database: AsyncDatabase, **choices: Any) -> None:
     """The person's own registration; one of theirs in each state that leaves nothing to change; a stranger's."""
 
-    declined = _registrierung(REGISTRIERUNG_DECLINED, REFEREE_STORED)
+    declined = _registrierung(REGISTRIERUNG_DECLINED, SCHIEDSRICHTER_STORED)
     declined.update(compose_decline_update(reason=None, today="2026-09-22")["$set"])
     await database[Collection.REGISTRIERUNGEN].insert_many(
         [
-            _registrierung(REGISTRIERUNG_OWN, REFEREE_STORED, **choices),
+            _registrierung(REGISTRIERUNG_OWN, SCHIEDSRICHTER_STORED, **choices),
             _registrierung(REGISTRIERUNG_UNCONFIRMED, IDENTIFIER, answered=False),
             declined,
             _registrierung(REGISTRIERUNG_BYSTANDER, BYSTANDER),
@@ -995,7 +995,7 @@ async def _seats_disagreeing(database: AsyncDatabase) -> None:
         {
             "$set": {
                 "kontakte.stellvertretung.einwilligung.scope": "kontakt_data_whatsapp",
-                "kontakte.ansprechperson": _seat(REFEREE_STORED, media=True),
+                "kontakte.ansprechperson": _seat(SCHIEDSRICHTER_STORED, media=True),
             }
         },
     )
@@ -1020,7 +1020,7 @@ async def _as_the_page_was_served(http: AsyncClient, team_id: ObjectId, saison_i
 class TestSeatsAnsweredApart:
     """A press moves the choices its person changed on the page, never the other choice the page showed as the row's."""
 
-    async def test_a_past_seasons_media_withdrawal_is_taken_and_leaves_each_seats_whatsapp_answer(self, mongo_replica_set_url: str):
+    async def test_a_past_saisons_media_withdrawal_is_taken_and_leaves_each_seats_whatsapp_answer(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             await _seats_disagreeing(database)
             body = await _as_the_page_was_served(http, TEAM_A_OID, PAST_SAISON, media=False)
@@ -1039,7 +1039,7 @@ class TestSeatsAnsweredApart:
             for seat in ("trainer", "ansprechperson")
         )
 
-    async def test_a_running_seasons_media_withdrawal_grants_no_whatsapp(self, mongo_replica_set_url: str):
+    async def test_a_running_saisons_media_withdrawal_grants_no_whatsapp(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             await _seats_disagreeing(database)
             body = await _as_the_page_was_served(http, TEAM_B_OID, ACTIVE_SAISON, media=False)

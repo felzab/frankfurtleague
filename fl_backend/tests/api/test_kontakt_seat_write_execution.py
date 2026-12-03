@@ -194,8 +194,8 @@ class TestTheSeatsStateDecidesTheWrite:
         assert [mail.to for mail in mails] == ["lea@example.com"]
 
 
-class TestTheSeasonsOwnRowIsWritten:
-    async def test_a_write_reads_and_writes_the_block_of_the_season_it_names(self, mongo_replica_set_url: str):
+class TestTheSaisonsOwnRowIsWritten:
+    async def test_a_write_reads_and_writes_the_block_of_the_saison_it_names(self, mongo_replica_set_url: str):
         """The club's row of a season before, stored first, holds other people: read in its place, they would be seated here."""
 
         async with on_a_row(mongo_replica_set_url, kontakte=block()) as database:

@@ -14,7 +14,7 @@ from app.api.spielbestaetigungen.services import (
     austritt_recipients_of,
     build_austritt_spiele_filter,
     build_held_filter,
-    build_season_reasons_filter,
+    build_saison_reasons_filter,
 )
 from app.api.spiele.schemas import FLSpielRecipient
 from app.api.spiele.services import build_named_spiele_pipeline, recipients_named
@@ -117,7 +117,7 @@ OWN_ROW_FIELDS: Mapping[str, int] = {
 }
 
 
-async def strip_the_seasons_confirmations(
+async def strip_the_saisons_confirmations(
     *,
     spielbestaetigungen_collection: AsyncCollection,
     saison_id: str,
@@ -128,7 +128,7 @@ async def strip_the_seasons_confirmations(
 
     reasons = await patch_many_in_db(
         collection=spielbestaetigungen_collection,
-        db_filter=build_season_reasons_filter(saison_id),
+        db_filter=build_saison_reasons_filter(saison_id),
         update={"$set": {"answer.reason": None}},
         session=session,
     )
@@ -147,7 +147,7 @@ async def strip_the_seasons_confirmations(
     return stripped
 
 
-async def anchor_the_referees_told(
+async def anchor_the_schiedsrichter_told(
     *,
     schiedsrichter_collection: AsyncCollection,
     schiedsrichter_ids: Sequence[Any],
@@ -228,23 +228,23 @@ async def pull_party_names(
 ) -> dict[tuple[str, Any], str | None]:
     """The name each of `parties` holds on its own record: a club its season row's, read by the caller, a referee their own."""
 
-    referee_ids = list({party["schiedsrichter_id"] for party in parties if party["kind"] == "schiedsrichter"})
-    referees = (
+    schiedsrichter_ids = list({party["schiedsrichter_id"] for party in parties if party["kind"] == "schiedsrichter"})
+    schiedsrichter = (
         await pull_many_from_db(
             collection=schiedsrichter_collection,
-            db_filter={"_id": {"$in": referee_ids}},
+            db_filter={"_id": {"$in": schiedsrichter_ids}},
             projection={"name": 1},
-            # `_id` is unique, so `len(referee_ids)` rows is the whole answer.
-            limit=len(referee_ids),
+            # `_id` is unique, so `len(schiedsrichter_ids)` rows is the whole answer.
+            limit=len(schiedsrichter_ids),
             session=session,
         )
-        if referee_ids
+        if schiedsrichter_ids
         else []
     )
 
     return {
         **{("team", team_id): name for team_id, name in team_names.items()},
-        **{("schiedsrichter", row["_id"]): row["name"] for row in referees},
+        **{("schiedsrichter", row["_id"]): row["name"] for row in schiedsrichter},
     }
 
 

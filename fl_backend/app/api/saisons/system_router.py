@@ -7,8 +7,8 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.bewerbungen.services import build_ended_after_filter, build_lapsed_seats_filter, compose_lapsed_seats_update, lapsed_seats
 from app.api.kontakte.crud import remove_the_seats_reasons
-from app.api.spielberichte.crud import strip_the_seasons_reports
-from app.api.spielbestaetigungen.crud import strip_the_seasons_confirmations
+from app.api.spielberichte.crud import strip_the_saisons_reports
+from app.api.spielbestaetigungen.crud import strip_the_saisons_confirmations
 from app.api.spielbestaetigungen.services import HeldSeats
 from app.core.crud import patch_many_in_db, patch_one_in_db, pull_many_from_db
 from app.core.dependencies import (
@@ -59,7 +59,7 @@ async def sweep_saison_retention(
         later_saison_status = ended_raw.get("status") if ended_raw is not None else None
 
         # The one row of a step the season takes whole, which a failure's line names.
-        the_season = [{"_id": saison_id}]
+        the_saison = [{"_id": saison_id}]
 
         # One write rather than one a row: no validator guards what it writes and no unique index the rows it takes, so no
         # row can fail alone, and a write that fails leaves every row due and is logged under the season.
@@ -87,7 +87,7 @@ async def sweep_saison_retention(
 
                 return result.modified_count
 
-            return await save_each(db=db, rows=the_season, save=clear_them, what="Season", clock="contact block")
+            return await save_each(db=db, rows=the_saison, save=clear_them, what="Season", clock="contact block")
 
         async def clear_the_lapsed_seats() -> Saved[int]:
             """A season row's seat past its own day unconfirmed, one row at a time."""
@@ -140,20 +140,20 @@ async def sweep_saison_retention(
             """A transaction apart from the blocks', so a failing strip holds back no block."""
 
             async def strip(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
-                await strip_the_seasons_confirmations(
+                await strip_the_saisons_confirmations(
                     spielbestaetigungen_collection=spielbestaetigungen_collection, saison_id=saison_id, session=session
                 )
 
             # Every pass strips what is still left, whether or not a block clears on it.
-            return await save_each(db=db, rows=the_season, save=strip, what="Season", clock="confirmation strip")
+            return await save_each(db=db, rows=the_saison, save=strip, what="Season", clock="confirmation strip")
 
         async def strip_the_reports() -> Saved[None]:
             """A transaction apart from the confirmations' strip, so neither failure holds the other."""
 
             async def strip(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
-                await strip_the_seasons_reports(spielberichte_collection=spielberichte_collection, saison_id=saison_id, session=session)
+                await strip_the_saisons_reports(spielberichte_collection=spielberichte_collection, saison_id=saison_id, session=session)
 
-            return await save_each(db=db, rows=the_season, save=strip, what="Season", clock="report strip")
+            return await save_each(db=db, rows=the_saison, save=strip, what="Season", clock="report strip")
 
         steps: list[Callable[[], Awaitable[Saved[Any]]]] = (
             [clear_the_blocks, strip_the_confirmations, strip_the_reports]
@@ -174,9 +174,9 @@ async def sweep_saison_retention(
         return swept
 
     # Every status: a `future` season's rows have clocks too.
-    seasons = await pull_many_from_db(
+    saisons = await pull_many_from_db(
         collection=saisons_collection, db_filter={}, projection=["status"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
     )
-    walked = await pass_each(rows=seasons, run=sweep_one, what="Season", clock="retention")
+    walked = await pass_each(rows=saisons, run=sweep_one, what="Season", clock="retention")
 
     return FLSaisonRetentionResponse(failed=walked.failed)

@@ -22,7 +22,7 @@ async def test_work_running_past_its_bound_is_cut_by_it():
             await bounded(asyncio.Event().wait(), bound_s=0.05)
 
 
-async def _one_season(database: AsyncDatabase) -> None:
+async def _one_saison(database: AsyncDatabase) -> None:
     await database[Collection.SAISONS].insert_one(dict(saison_document("2126", "active")))
 
 
@@ -30,7 +30,7 @@ async def _one_season(database: AsyncDatabase) -> None:
 async def test_a_module_corpus_fails_where_a_case_wrote_to_it(mongo_replica_set_url: str):
     """Driven across two tasks, as pytest-asyncio runs a module fixture's setup and its teardown."""
 
-    corpus = held_corpus(mongo_replica_set_url, DATABASE_NAME, _one_season)
+    corpus = held_corpus(mongo_replica_set_url, DATABASE_NAME, _one_saison)
     await asyncio.create_task(corpus.__aenter__())
     await shared_client(mongo_replica_set_url)[DATABASE_NAME][Collection.SAISONS].insert_one(dict(saison_document("2127", "future")))
 

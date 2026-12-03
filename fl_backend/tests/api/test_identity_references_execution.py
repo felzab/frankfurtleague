@@ -15,7 +15,7 @@ from tests.documents import (
     AUSTRITT,
     ban_document,
     bewerbung_document,
-    confirmed_referee_document,
+    confirmed_schiedsrichter_document,
     kontakte_document,
     kontaktperson_document,
     new_schule_document,
@@ -124,8 +124,10 @@ async def _seed(database: AsyncDatabase) -> None:
     await database[Collection.SPIELER].insert_one(spieler_document(ObjectId(), "Anna", "Anders", email=SPIELER))
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
-            confirmed_referee_document(ObjectId(), SCHIEDSRICHTER_RETIRED, "B. Ruhestand", confirmed_at=STAMP, inactive_since="2026-03-01"),
-            confirmed_referee_document(ObjectId(), BARRED_SCHIEDSRICHTER, "G. Pfeife", confirmed_at=STAMP),
+            confirmed_schiedsrichter_document(
+                ObjectId(), SCHIEDSRICHTER_RETIRED, "B. Ruhestand", confirmed_at=STAMP, inactive_since="2026-03-01"
+            ),
+            confirmed_schiedsrichter_document(ObjectId(), BARRED_SCHIEDSRICHTER, "G. Pfeife", confirmed_at=STAMP),
         ]
     )
     await database[Collection.REGISTRIERUNGEN].insert_many(

@@ -5,7 +5,7 @@ import pytest
 
 from app.api.spiele.schemas import FLSpielListAdapter
 from app.api.spiele.services import resolve_bracket
-from app.api.teams.standings import DecidedStanding
+from app.api.teams.tabelle import DecidedTabelle
 from app.shared.schemas.literals import FLGruppenNames, FLSonderereignis
 from tests.payloads import PayloadFactory, SpielFactory, gruppenplatz, sieger
 
@@ -15,13 +15,13 @@ BRACKET_TEAM_ID = "6890a1b2c3d4e5f60719{:04d}"
 SideFactory = Callable[..., dict[str, Any]]
 
 
-Standings = Mapping[FLGruppenNames, DecidedStanding]
+Tabellen = Mapping[FLGruppenNames, DecidedTabelle]
 
 
-def resolved(documents: list[dict[str, Any]], standings: Standings | None = None) -> dict[int, tuple[str | None, str | None]]:
+def resolved(documents: list[dict[str, Any]], tabellen: Tabellen | None = None) -> dict[int, tuple[str | None, str | None]]:
     """Match-fed unless a case hands in a standing, each advanced side named by its club, since a resolution moves a team id alone."""
 
-    resolution = resolve_bracket(FLSpielListAdapter.validate_python(documents), standings or {})
+    resolution = resolve_bracket(FLSpielListAdapter.validate_python(documents), tabellen or {})
     names = {
         **{
             str(side["team_id"]): side["name"]
@@ -29,7 +29,7 @@ def resolved(documents: list[dict[str, Any]], standings: Standings | None = None
             for side in (document["team1"], document["team2"])
             if side and "name" in side
         },
-        **{str(team.id): team.name for standing in (standings or {}).values() for team in standing.by_platz.values()},
+        **{str(team.id): team.name for tabelle in (tabellen or {}).values() for team in tabelle.by_platz.values()},
     }
 
     return {
@@ -41,8 +41,8 @@ def resolved(documents: list[dict[str, Any]], standings: Standings | None = None
     }
 
 
-def faults(documents: list[dict[str, Any]], standings: Standings | None = None) -> list[tuple[int, str]]:
-    resolution = resolve_bracket(FLSpielListAdapter.validate_python(documents), standings or {})
+def faults(documents: list[dict[str, Any]], tabellen: Tabellen | None = None) -> list[tuple[int, str]]:
+    resolution = resolve_bracket(FLSpielListAdapter.validate_python(documents), tabellen or {})
 
     return [(fault.spiel_nr, fault.reason) for fault in resolution.bracket_faults]
 
@@ -264,7 +264,7 @@ class TestResolveBracket:
 
         assert resolved(spiele) == {31: ("Team 1", None)}
 
-    def test_a_dangling_source_moves_nothing_downstream_in_a_season_at_rest(self, spiel_at: SpielFactory, side: SideFactory):
+    def test_a_dangling_source_moves_nothing_downstream_in_a_saison_at_rest(self, spiel_at: SpielFactory, side: SideFactory):
         """A slot the walk does not follow keeps what it holds, and what comes after it is fed from that."""
 
         spiele = [
@@ -391,7 +391,7 @@ class TestReportingAFault:
         """Followed into both, it would field one club twice, and on one Spieltag refuse every result save of the season."""
 
         # Undecided, so following the placing would empty both slots the stored clubs hold.
-        standings: Standings = {"A": DecidedStanding(eligible=2, is_complete=False, by_platz={})}
+        tabellen: Tabellen = {"A": DecidedTabelle(eligible=2, is_complete=False, by_platz={})}
         if source == "spiel":
             spiele = [
                 spiel_at(25, team1=side(1, 3), team2=side(2, 1), ergebnis="3:1"),
@@ -406,8 +406,8 @@ class TestReportingAFault:
             ]
             expected = [(25, "wiring"), (26, "wiring")]
 
-        assert faults(spiele, standings) == expected
-        assert resolved(spiele, standings) == {}
+        assert faults(spiele, tabellen) == expected
+        assert resolved(spiele, tabellen) == {}
 
     def test_a_reference_on_a_group_spiel_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
         """Following it would rewrite the sides of a match the schedule drew and void its result."""
@@ -450,12 +450,12 @@ class TestReportingAFault:
             spiel_at(25, team1=side(1), team2=side(2)),
             spiel_at(31, team1=side(3), quelle1=gruppenplatz("A", 1)),
         ]
-        standings: Standings = {"A": DecidedStanding(eligible=2, is_complete=False, by_platz={})}
+        tabellen: Tabellen = {"A": DecidedTabelle(eligible=2, is_complete=False, by_platz={})}
 
-        assert faults(spiele, standings) == [(31, "wiring")]
-        assert resolved(spiele, standings) == {}
+        assert faults(spiele, tabellen) == [(31, "wiring")]
+        assert resolved(spiele, tabellen) == {}
 
-    def test_a_group_handed_no_standing_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
+    def test_a_group_handed_no_tabelle_is_reported(self, spiel_at: SpielFactory, side: SideFactory):
         """A group the season does not run is a wiring fault, never a table too short, since its repair is the reference."""
 
         spiele = [spiel_at(25, team1=side(1), quelle1=gruppenplatz("C", 1))]

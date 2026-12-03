@@ -29,7 +29,7 @@ from app.api.saisons.services import (
     base_tier_status_term,
     decided_podium,
     has_started,
-    matchday_of,
+    spieltag_of,
 )
 from app.api.saisons.visibility import PublicSaison, resolve_public_saison
 from app.api.spielberichte.services import build_public_bericht_pipeline, compose_public_bericht
@@ -479,7 +479,7 @@ async def get_team(
         {
             "team": FLTeamPageTeam.model_validate(team_raw[0]),
             "standing": standing,
-            "spiele": [{**spiel_raw, **matchday_of(spiel_raw)} for spiel_raw in spiele_raw],
+            "spiele": [{**spiel_raw, **spieltag_of(spiel_raw)} for spiel_raw in spiele_raw],
             "kader": FLSpielerListAdapter.validate_python(kader_raw),
         }
     )
@@ -528,12 +528,12 @@ async def get_spiel(
         }
         standings = FLSpielSideStandings(**{side: placed.get(team_id_of(spiel_raw, side)) for side in SIDES})
 
-    matchday = matchday_of(spiel_raw)
+    spieltag = spieltag_of(spiel_raw)
 
     return FLSpielPageResponse(
         spiel=FLSpielJoined.model_validate(spiel_raw),
-        spieltag_position=matchday["spieltag_position"],
-        count_spieltage_in_phase=matchday["count_spieltage_in_phase"],
+        spieltag_position=spieltag["spieltag_position"],
+        count_spieltage_in_phase=spieltag["count_spieltage_in_phase"],
         standings=standings,
         aufstellungen=compose_public_aufstellungen(spiel_raw),
         bericht=compose_public_bericht(berichte_raw[0], spiel_raw) if berichte_raw else None,

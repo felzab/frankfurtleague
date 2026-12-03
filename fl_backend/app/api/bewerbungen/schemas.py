@@ -361,7 +361,7 @@ class FLBewerbungKaderPayload(FLBewerbungKader, BasePayload):
     good_spieler: int = Field(ge=0, le=BEWERBUNG_KADER_SIZE_MAX)
 
     @model_validator(mode="after")
-    def the_strong_players_are_a_subset_of_the_kader(self) -> Self:
+    def the_strong_spieler_are_a_subset_of_the_kader(self) -> Self:
         """A subset cannot outnumber the whole, though a school may rate its whole squad; a 422, judged against no database."""
 
         if self.good_spieler > self.expected_size:

@@ -31,7 +31,7 @@ from app.api.aufstellungen.services import (
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import RecordCollections
 from app.api.identity.services import find_role_refusal
-from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP, SPIELTAG_POSITION_LOOKUP, find_saison_past_refusal, matchday_of
+from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP, SPIELTAG_POSITION_LOOKUP, find_saison_past_refusal, spieltag_of
 from app.api.spielberichte.crud import anchor_the_pupils_named
 from app.api.spiele.schemas import team_id_of
 from app.api.spiele.services import build_spiele_pipeline
@@ -162,7 +162,7 @@ async def _read_state(
     return _State(spiel=spiel, side=fielding[0], saison_status=spiel[SAISON_AS][0]["status"], kader=kader)
 
 
-def _judge_the_fixture(state: _State, *, locks: bool, now: datetime) -> None:
+def _judge_the_spiel(state: _State, *, locks: bool, now: datetime) -> None:
     """The fixture's season and then its clock, since a finished season's record takes no write from anybody."""
 
     refuse(find_saison_past_refusal(saison_status=state.saison_status))
@@ -220,7 +220,7 @@ def _compose(
     spiel = state.spiel
 
     return FLAufstellungResponse(
-        spiel=FLAufstellungSpiel.model_validate({**spiel, "spiel_id": spiel["_id"], **matchday_of(spiel)}),
+        spiel=FLAufstellungSpiel.model_validate({**spiel, "spiel_id": spiel["_id"], **spieltag_of(spiel)}),
         saison_status=state.saison_status,
         team_id=team_id,
         kader=[FLAufstellungSpieler.model_validate(row) for row in live],
@@ -284,7 +284,7 @@ async def save_aufstellung_screen(
             session=session,
         )
         spiel = state.spiel
-        _judge_the_fixture(state, locks=seat is not None, now=now)
+        _judge_the_spiel(state, locks=seat is not None, now=now)
         saved = await collections.aufstellungen_collection.find_one({"spiel_id": spiel_id, "team_id": team_id}, session=session)
         refuse(find_stale_first_save_refusal(saved, version=payload.version))
         new = newly_named(entries, saved)
