@@ -241,9 +241,8 @@ async def save_aufstellung_screen(
     aufstellungen_collection: AsyncCollection,
     saisons_collection: AsyncCollection,
     spieler_collection: AsyncCollection,
-    # The fixture and the squad rows the save judges, which it anchors.
+    # The fixture the save judges, which it anchors.
     spiele_collection: AsyncCollection,
-    saison_spieler_collection: AsyncCollection,
     db: AsyncMongoClient,
     now: datetime,
 ) -> FLVersionResponse:
@@ -280,17 +279,10 @@ async def save_aufstellung_screen(
             spiel_nr=spiel["spiel_nr"],
             session=session,
         )
-        # What else the save judged, each after the line-up's own write, as the season's anchor is: a fixture re-dated or
-        # re-fielded, or a pupil newly named taken out of the squad, under this save then conflicts with it, and the retry
-        # judges what that write left. The other club's save and the fixture's save anchor or write the fixture too, so they
-        # retry one another.
+        # What else the save judged, after the line-up's own write, as the season's anchor is: a fixture re-dated or
+        # re-fielded under this save then conflicts with it, and the retry judges what that write left. The other club's
+        # save and the fixture's save anchor or write the fixture too, so they retry one another.
         await anchor_in_db(collection=spiele_collection, db_filter={"_id": spiel_id}, session=session)
-        if new:
-            await anchor_in_db(
-                collection=saison_spieler_collection,
-                db_filter={"saison_id": spiel["saison_id"], "spieler_id": {"$in": sorted(new)}},
-                session=session,
-            )
         if seat is not None:
             # The season row the seat was judged off: a seat ended under this save then conflicts with it, as the
             # team's answer to a fixture does, so no line-up is saved from a seat its holder has left.
