@@ -41,7 +41,6 @@ from app.core.recording import ACT_BY_SCHIEDSRICHTER, record_act
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
-from app.shared.saison import season_has_ended
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.responses import FLVersionResponse
 
@@ -91,7 +90,7 @@ async def get_spielbericht_bericht(
     )
 
     # After the season, the referee's page is a view of the report: no squad to pick from, no write.
-    completed = season_has_ended(saison_status=context.saison_status)
+    completed = context.saison_status == "past"
     kader_open = kader_is_open(context, now=germany_now)
     document = await spielberichte_collection.find_one({"spiel_id": spiel_id}, session=session)
     named = await pull_named(

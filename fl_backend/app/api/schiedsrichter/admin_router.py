@@ -30,7 +30,6 @@ from app.api.schiedsrichter.services import (
     compose_correction_update,
     compose_entry,
     compose_mint_update,
-    confirmation_deadline_from,
     find_already_answered_refusal,
     find_confirmed_address_refusal,
     find_missing_address_refusal,
@@ -67,6 +66,7 @@ from app.core.dependencies import (
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
+from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.custom import CustomObjectId
 
 # Admin-guarded, not base: a referee is a pupil, so their contact details and school are admin-tier, as is the fee,

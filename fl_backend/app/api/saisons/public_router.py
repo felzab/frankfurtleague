@@ -32,7 +32,7 @@ from app.api.saisons.services import (
     matchday_of,
 )
 from app.api.saisons.visibility import PublicSaison, resolve_public_saison
-from app.api.spielberichte.services import SIDES, build_public_bericht_pipeline, compose_public_bericht
+from app.api.spielberichte.services import build_public_bericht_pipeline, compose_public_bericht
 from app.api.spiele.schemas import FLSpielJoined, FLSpielJoinedListAdapter, FLSpielTeamFieldJoinedInternal, team_id_of, unplayed_filter
 from app.api.spiele.services import build_named_spiele_pipeline, build_spiele_pipeline
 from app.api.spieler.schemas import FLSpielerListAdapter
@@ -67,6 +67,7 @@ from app.core.routing import by_id
 from app.core.security import BASE_TIER
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
+from app.shared.schemas.literals import SIDES
 
 router = APIRouter(
     prefix="/saisons",

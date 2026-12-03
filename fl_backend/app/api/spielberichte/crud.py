@@ -12,7 +12,6 @@ from app.api.spielberichte.schemas import (
     FLSpielberichtSpieler,
 )
 from app.api.spielberichte.services import (
-    SIDES,
     SPIEL_FIELDS,
     BerichtContext,
     bericht_unchanged,
@@ -42,7 +41,7 @@ from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import FLSpielSide
+from app.shared.schemas.literals import SIDES, FLSpielSide
 
 
 async def pull_bericht_context(

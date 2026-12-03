@@ -27,9 +27,9 @@ from app.api.registrierungen.services import (
     confirmation_mail,
     find_already_confirmed_refusal,
     find_closed_refusal,
-    find_expired_token_refusal,
     find_stufe_refusal,
     find_team_departed_refusal,
+    link_is_over,
     saison_takes_registrierungen,
     state_of,
 )
@@ -37,7 +37,7 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import entry_is_a_nominee
 from app.api.spieler.crud import pull_kader_room
 from app.api.spieler.services import find_full_kader_refusal
-from app.core.clock import days_after, utc_stamp
+from app.core.clock import utc_stamp
 from app.core.collections import Collection
 from app.core.crud import patch_one_in_db, post_one_to_db, pull_by_token, pull_one_from_db, refuse, refuse_faults
 from app.core.dependencies import (
@@ -64,10 +64,9 @@ from app.core.security import BASE_TIER
 from app.core.transactions import transact
 from app.shared.einwilligung import find_self_media_refusal
 from app.shared.idempotency import build_key_filter
-from app.shared.links import find_age_refusal
+from app.shared.links import confirmation_deadline_from, find_age_refusal, find_expired_token_refusal
 from app.shared.schemas.bounds import (
     BIRTH_DATE_MAX_AGE_YEARS,
-    CONFIRMATION_DEADLINE_DAYS,
     REGISTRIERUNG_MIN_AGE_YEARS,
 )
 from app.shared.schemas.confirmation import FLTokenPayload
@@ -269,7 +268,7 @@ async def post_registrierung(
             session=session,
         )
 
-        deadline = days_after(day=today, days=CONFIRMATION_DEADLINE_DAYS)
+        deadline = confirmation_deadline_from(today=today)
 
         created = await post_one_to_db(
             collection=registrierungen_collection,
@@ -400,7 +399,11 @@ async def post_confirmation(
         # or their club's departure is told their answer stands, never that the link expired.
         refuse(find_already_confirmed_refusal(einwilligung=raw.get("einwilligung")))
         departed = await _team_departed(saison_teams_collection=saison_teams_collection, registrierung_raw=raw, session=session)
-        refuse(find_expired_token_refusal(confirmation=raw["confirmation"], status=raw.get("status"), departed=departed, today=today))
+        refuse(
+            find_expired_token_refusal(
+                over=link_is_over(confirmation=raw["confirmation"], status=raw.get("status"), departed=departed, today=today)
+            )
+        )
         # The pupil's own floor and never a contact seat's, so raising one cannot silently raise the other.
         age = find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=REGISTRIERUNG_MIN_AGE_YEARS)
         # The media switch is judged on the birthdate, which means nothing once refused.

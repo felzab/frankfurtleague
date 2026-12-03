@@ -41,7 +41,6 @@ from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, save_each
-from app.shared.saison import season_has_ended
 from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS, LIST_LIMIT_DEFAULT
 
 # System tier: the sweep holds no session, so `bind_actor` would refuse it.
@@ -203,7 +202,7 @@ async def sweep_saison(
     # The season's own end, undecided having served nothing. Ahead of the confirmation deadline's clock and the reminder,
     # which read the collection after it: a season that has ended leaves nobody to chase, and a notice about an
     # application this pass erased is a notice about nothing.
-    if season_has_ended(saison_status=saison_status):
+    if saison_status == "past":
         steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's end"))
     # A declined application goes a confirmation deadline's days after the decision, that day included; the rule in the
     # query, as a read full of fresh decisions would hide a due one.
@@ -214,7 +213,7 @@ async def sweep_saison(
     }
     steps.append(partial(erase_all, declined, "decline"))
     # An accepted application goes once a later season has ended, as its season row's blocks do.
-    if season_has_ended(saison_status=later_saison_status):
+    if later_saison_status == "past":
         steps.append(partial(erase_all, {"saison_id": saison_id, "status": "accepted"}, "acceptance"))
     # Every erasure before the reminder, which owes a mail only to an application still standing.
     steps += [partial(erase_due, build_deletion_filter(saison_id=saison_id, today=today), "confirmation deadline"), remind]

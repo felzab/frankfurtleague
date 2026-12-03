@@ -53,7 +53,7 @@ from app.shared.schemas.bounds import (
     SPIEL_REMINDER_DAYS,
     SPIEL_REQUEST_LEAD_TIME_DAYS,
 )
-from app.shared.schemas.literals import FLKontaktSeat, FLSpielSide
+from app.shared.schemas.literals import SIDES, FLKontaktSeat, FLSpielSide
 
 # Each stored `ansetzung` key and its fixture path: the one list the snapshot, the pass's comparison, the unique index
 # and the public verdict's `$lookup` read, a key one lacks giving two answers to which Ansetzung a row is about. The
@@ -137,7 +137,7 @@ def decision_of(*, spiel: Mapping[str, Any], austritte: Iterable[str], tag: Any)
 
 
 def _joined_austritte(spiel: Mapping[str, Any]) -> list[str]:
-    return [str(day) for side in ("team1", "team2") if (day := ((spiel.get(side) or {}).get("austritt") or {}).get("date")) is not None]
+    return [str(day) for side in SIDES if (day := ((spiel.get(side) or {}).get("austritt") or {}).get("date")) is not None]
 
 
 def joined_decision_of(spiel: Mapping[str, Any]) -> FLSpielbestaetigungClosedReason | None:
@@ -836,7 +836,7 @@ def request_is_due(*, spiel: Mapping[str, Any], austritte: Mapping[Any, str], no
 
 
 def parties_of(spiel: Mapping[str, Any]) -> list[dict[str, Any]]:
-    parties: list[dict[str, Any]] = [{"kind": "team", "team_id": team_id_of(spiel, side)} for side in ("team1", "team2")]
+    parties: list[dict[str, Any]] = [{"kind": "team", "team_id": team_id_of(spiel, side)} for side in SIDES]
     schiedsrichter_id = _referee_id(spiel)
     if schiedsrichter_id is not None:
         parties.append({"kind": "schiedsrichter", "schiedsrichter_id": schiedsrichter_id})

@@ -35,7 +35,6 @@ from app.api.bewerbungen.services import (
     compose_kontakt_seat_update,
     compose_new_team,
     compose_resend_update,
-    confirmation_deadline_from,
     find_acceptance_code_refusal,
     find_already_answered_refusal,
     find_seat_contact_refusal,
@@ -95,6 +94,7 @@ from app.core.readonly import ReadCollection
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
+from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLKontaktSeat

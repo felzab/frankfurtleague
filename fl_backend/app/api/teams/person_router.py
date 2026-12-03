@@ -18,7 +18,6 @@ from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
 from app.api.registrierungen.crud import pull_open_registrierungen
-from app.api.registrierungen.services import registrierung_is_confirmed
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, matchday_of
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState
@@ -64,11 +63,11 @@ from app.core.readonly import ReadCollection
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
-from app.shared.einwilligung import seat_is_confirmed
+from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.einwilligung_evidence import FLEinwilligungChoice
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, by_choice
-from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat, FLSpielSide
+from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLKontaktSeat, FLSpielSide
 
 router = APIRouter(
     prefix="/teams",
@@ -300,7 +299,7 @@ async def _pull_team_spiele(
     spiele = await aggregate_many_from_db(
         collection=spiele_collection, pipeline=_team_spiele_pipeline(saison_id=saison_id, team_id=team_id), session=session
     )
-    team_ids = {(spiel.get(side) or {}).get("team_id") for spiel in spiele for side in ("team1", "team2")} - {None}
+    team_ids = {(spiel.get(side) or {}).get("team_id") for spiel in spiele for side in SIDES} - {None}
     # Bounded by the season's clubs, far below the read's cap.
     junctions = await pull_whole_from_db(
         collection=saison_teams_collection,
@@ -406,7 +405,7 @@ async def get_team_overview(
                     "last_name": registrierung["last_name"],
                     "position": registrierung.get("position"),
                     "stufe": registrierung.get("stufe"),
-                    "admissible": registrierung_is_confirmed(einwilligung=registrierung.get("einwilligung")),
+                    "admissible": is_confirmed(registrierung.get("einwilligung")),
                 }
             )
             for registrierung in pending

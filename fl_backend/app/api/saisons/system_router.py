@@ -24,7 +24,6 @@ from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, save_each
-from app.shared.saison import season_has_ended
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.literals import FLSaisonStatus
 from app.shared.schemas.responses import FLSaisonRetentionResponse, FLSweepSaisonsResponse
@@ -188,7 +187,7 @@ async def sweep_saison_retention(
 
     steps: list[Callable[[], Awaitable[Saved[Any]]]] = (
         [clear_the_blocks, strip_the_confirmations, strip_the_reports]
-        if season_has_ended(saison_status=later_saison_status)
+        if later_saison_status == "past"
         # Never beside the blocks, which take the seats with them.
         else [clear_the_lapsed_seats]
     )

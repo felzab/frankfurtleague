@@ -24,7 +24,6 @@ from app.api.invitations.services import (
     build_live_team_filter,
     compose_invitation,
     compose_revocation_update,
-    find_invitation_saison_past_refusal,
     owed_invitation_mails,
     plan_invitation_mail,
 )
@@ -66,6 +65,7 @@ from app.api.saisons.services import (
     find_rules_freeze_refusal,
     find_rules_refusal,
     find_saison_create_refusal,
+    find_saison_past_refusal,
     find_saison_span_refusal,
     find_saison_start_austritt_refusal,
     find_saison_start_refusal,
@@ -129,6 +129,7 @@ from app.core.logging import fl_logger
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.transactions import transact
+from app.shared.schemas.literals import SIDES
 from app.shared.schemas.responses import FLVersionResponse
 
 router = APIRouter(
@@ -157,7 +158,7 @@ async def _rewrite_gruppenphase_sides(
     # One `update_many` writes one path with one value, so the passes split by `(slot, occupant)`.
     by_pass: dict[tuple[str, Any], list[Any]] = {}
     for spiel in spiele:
-        for slot in ("team1", "team2"):
+        for slot in SIDES:
             occupant = (spiel.get(slot) or {}).get("team_id")
             if occupant in other_of:
                 by_pass.setdefault((slot, occupant), []).append(spiel["_id"])
@@ -1170,7 +1171,7 @@ async def post_invitations_mail(
     """
 
     saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"])
-    refuse(find_invitation_saison_past_refusal(saison_status=str(saison_raw["status"])))
+    refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
     entered = await _entered_teams(saison_teams_collection=saison_teams_collection, saison_id=saison_id)
 

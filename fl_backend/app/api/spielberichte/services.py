@@ -20,10 +20,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import VERSION_FIELD, refuse
 from app.core.exceptions import APIError
-from app.shared.saison import season_has_ended
-from app.shared.schemas.literals import FLSpielSide
-
-SIDES: Final[tuple[FLSpielSide, ...]] = ("team1", "team2")
+from app.shared.schemas.literals import SIDES, FLSpielSide
 
 # What the report's judges and its form read off the fixture, each side with its name joined; no money, no notice.
 SPIEL_FIELDS: Final[Mapping[str, int]] = {
@@ -236,7 +233,7 @@ def takes_a_bericht(spiel_raw: Mapping[str, Any], *, now: datetime) -> bool:
 def kader_is_open(context: BerichtContext, *, now: datetime) -> bool:
     """Whether the referee's form serves both squads to pick from: while the fixture takes a report and its season runs."""
 
-    return takes_a_bericht(context.spiel, now=now) and not season_has_ended(saison_status=context.saison_status)
+    return takes_a_bericht(context.spiel, now=now) and context.saison_status != "past"
 
 
 def find_not_in_kader_refusal(*, context: BerichtContext, new: Mapping[FLSpielSide, set[ObjectId]]) -> APIError | None:

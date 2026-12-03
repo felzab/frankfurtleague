@@ -1,11 +1,9 @@
 from collections.abc import Mapping, Sequence
-from http import HTTPStatus
 from typing import Any, Final, NamedTuple
 
 from app.api.invitations.schemas import FLInvitationSkipReason
 from app.api.outbox.schemas import FLInvitationData, FLOutboxLink, FLOutboxReference, FLOutboxTeam
 from app.api.outbox.services import OwedMail
-from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, link_invalid
 from app.shared.einwilligung import seat_is_confirmed
@@ -14,19 +12,6 @@ from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
 # An exclusion rather than an inclusion list: what it subtracts is the whole credential, where a list of everything
 # else is one a later field joins by being forgotten.
 WITHOUT_TOKEN_HASH: Mapping[str, int] = {"token_hashes": 0}
-
-
-def find_invitation_saison_past_refusal(*, saison_status: Any) -> APIError | None:
-    """`saison_past`: the season has ended.
-
-    A `future` season mints: an administrator prepares the links before the window opens, and the
-    window is judged at every use rather than at the mint.
-    """
-
-    if saison_status != "past":
-        return None
-
-    return APIError(HTTPStatus.CONFLICT, Code.SAISON_PAST)
 
 
 def find_unknown_invitation_refusal(*, invitation_raw: Mapping[str, Any] | None) -> APIError | None:

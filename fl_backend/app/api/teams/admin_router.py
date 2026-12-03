@@ -26,7 +26,6 @@ from app.api.invitations.services import (
     compose_revocation_update,
     compose_sent_update,
     confirmed_recipients,
-    find_invitation_saison_past_refusal,
     owed_invitation_mails,
     plan_invitation_mail,
 )
@@ -133,6 +132,7 @@ from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
 from app.shared.schemas.custom import CustomObjectId
+from app.shared.schemas.literals import SIDES
 from app.shared.schemas.responses import FLVersionResponse
 from app.shared.tokens import mint_token
 
@@ -159,7 +159,7 @@ async def _rewrite_the_outgoing_teams_sides(
     # One `update_many` writes one path with one value, so the passes split by slot.
     by_slot: dict[str, list[Any]] = {}
     for spiel in spiele:
-        for slot in ("team1", "team2"):
+        for slot in SIDES:
             if (spiel.get(slot) or {}).get("team_id") == outgoing_team_id:
                 by_slot.setdefault(slot, []).append(spiel["_id"])
 
@@ -990,7 +990,7 @@ async def post_invitation(
 
         # Before the junction: a season that has ended cannot be repaired by entering the team into
         # it, so nobody should be handed the junction's answer to act on first.
-        refuse(find_invitation_saison_past_refusal(saison_status=str(saison_raw["status"])))
+        refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
         row = await saison_teams_collection.find_one({"saison_id": saison_id, "team_id": team_id}, {"austritt": 1, "name": 1}, session=session)
         if row is None:
@@ -1088,7 +1088,7 @@ async def post_invitation_mail(
     async def owe_the_link(session: AsyncClientSession) -> FLInvitationMailResponse:
         saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
         # First, as the mint judges it: nothing done to the team's link or row repairs a season that has ended.
-        refuse(find_invitation_saison_past_refusal(saison_status=str(saison_raw["status"])))
+        refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
         # The live row the caller read, never another: the filter is the judgement, and a miss is the 404.
         await pull_one_from_db(

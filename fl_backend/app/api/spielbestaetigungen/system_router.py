@@ -94,7 +94,7 @@ from app.core.readonly import ReadCollection
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, save_each
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
-from app.shared.schemas.literals import KONTAKT_SEATS
+from app.shared.schemas.literals import KONTAKT_SEATS, SIDES
 
 # System tier: the timer holds no session.
 router = APIRouter(
@@ -157,7 +157,7 @@ async def _junctions(
     """
 
     team_ids = [
-        *(team_id_of(spiel, side) for spiel in spiele for side in ("team1", "team2")),
+        *(team_id_of(spiel, side) for spiel in spiele for side in SIDES),
         *(row["ansetzung"][key] for row in rows for key in ("team1_id", "team2_id")),
     ]
     wanted = list({team_id for team_id in team_ids if team_id is not None})
@@ -729,7 +729,7 @@ async def sweep_spielbestaetigungen(
 
         # The fixture's clubs holding no line-up for it that stands (`aufstellung_stands`), the fixture still theirs to play
         # on its day.
-        team_ids = [spiel[side]["team_id"] for side in ("team1", "team2")]
+        team_ids = [spiel[side]["team_id"] for side in SIDES]
         if (
             decision_of(spiel=spiel, austritte=[austritte[team_id] for team_id in team_ids if team_id in austritte], tag=spiel["date"])
             is not None

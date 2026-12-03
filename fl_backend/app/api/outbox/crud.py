@@ -4,22 +4,28 @@ from typing import Any
 from pymongo import ASCENDING, DESCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.outbox.schemas import FLOutboxReference, FLOutboxStatus
+from app.api.outbox.schemas import FLOutboxKind, FLOutboxReference, FLOutboxStatus
+from app.api.outbox.services import reference_filter
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db
 from app.core.readonly import ReadCollection
 
 
 async def state_of(
-    *, outbox_collection: ReadCollection, reference: FLOutboxReference, session: AsyncClientSession | None = None
+    *,
+    outbox_collection: ReadCollection,
+    reference: FLOutboxReference,
+    kind: FLOutboxKind | None = None,
+    session: AsyncClientSession | None = None,
 ) -> FLOutboxStatus | None:
     """What became of the last mail about one record and seat, as an editor serves it; `None` where none was ever owed.
 
-    Equality on all three keys and the sort on the rest, the shape the `outbox_reference` index serves.
+    `kind` narrows it to one kind of mail. Equality on all three keys and the sort on the rest, the shape the
+    `outbox_reference` index serves.
     """
 
     newest = await outbox_collection.find_one(
-        {"reference.collection": str(reference.collection), "reference.id": reference.id, "reference.seat": reference.seat},
+        reference_filter(reference) if kind is None else {**reference_filter(reference), "kind": kind},
         {"state": 1, "delivery": 1},
         sort=[("recorded_at", DESCENDING), ("_id", DESCENDING)],
         session=session,

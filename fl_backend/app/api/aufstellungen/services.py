@@ -8,7 +8,6 @@ from typing import Any, Final
 from bson import ObjectId
 
 from app.api.aufstellungen.schemas import FLAufstellungenPublic, FLAufstellungEntry, FLAufstellungMarks, FLAufstellungPhase
-from app.api.spielberichte.services import SIDES
 from app.api.spiele.schemas import team_id_of
 from app.api.spieler.services import PUBLIC_PERSON
 from app.core import clock
@@ -17,7 +16,7 @@ from app.core.collections import Collection
 from app.core.crud import refuse, refuse_faults
 from app.core.exceptions import APIError, FieldFault
 from app.shared.schemas.bounds import AUFSTELLUNG_DUE_DAYS, AUFSTELLUNG_LOCK_HOURS, AUFSTELLUNG_REMINDER_DAYS, AUFSTELLUNG_STARTERS_MAX
-from app.shared.schemas.literals import FLSpielSide
+from app.shared.schemas.literals import SIDES, FLSpielSide
 
 _LOCK_BEFORE: Final = timedelta(hours=AUFSTELLUNG_LOCK_HOURS)
 

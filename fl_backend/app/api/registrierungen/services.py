@@ -13,7 +13,7 @@ from app.api.saisons.services import entry_is_a_nominee
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, link_expired, link_invalid
+from app.core.exceptions import APIError, link_invalid
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial, compose_renewed
 from app.shared.folding import person_name_key, sign_in_identifier
@@ -146,6 +146,12 @@ def compose_confirmation(*, today: str, deadline: str, mailed: bool) -> dict[str
     return {"token_hashes": [], "sent_at": today if mailed else None, "deadline": deadline}
 
 
+def registrierung_reference(registrierung_id: Any) -> FLOutboxReference:
+    """The registration a mail is about. No seat: a registration has one person, its pupil."""
+
+    return FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=registrierung_id, seat=None)
+
+
 def confirmation_mail(*, registrierung_id: Any, key: str, address: str, team: str, saison_id: str, deadline: str) -> OwedMail:
     """The pupil's confirmation mail, its link minted at the hand-out while the row still holds `address`.
 
@@ -157,7 +163,7 @@ def confirmation_mail(*, registrierung_id: Any, key: str, address: str, team: st
         key=key,
         to=address,
         data=FLRegistrierungLinkData(kind="registrierung_confirmation", team=team, saison_id=saison_id, deadline=deadline),
-        reference=FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=registrierung_id, seat=None),
+        reference=registrierung_reference(registrierung_id),
         link=REGISTRIERUNG_LINK,
     )
 
@@ -172,16 +178,6 @@ def build_open_link_filter(*, saison_id: str, address: str) -> Mapping[str, Any]
         "einwilligung.confirmed_at": None,
         "confirmation.sent_at": {"$ne": None},
     }
-
-
-def registrierung_is_confirmed(*, einwilligung: Any) -> bool:
-    """Whether the pupil answered their own link, which is what makes a row admissible.
-
-    Off the consent record's own stamp, never the `confirmation` block beside it: that one says a
-    message went out rather than that anybody answered.
-    """
-
-    return is_confirmed(einwilligung)
 
 
 # No token hash leaves a team's read of its registration. An exclusion: an inclusion list would restate every field
@@ -241,7 +237,7 @@ def state_of(*, registrierung_raw: Mapping[str, Any], departed: bool, today: str
     A pupil who answered on the last valid day is shown that they did.
     """
 
-    if registrierung_is_confirmed(einwilligung=registrierung_raw.get("einwilligung")):
+    if is_confirmed(registrierung_raw.get("einwilligung")):
         return "confirmed"
 
     over = link_is_over(confirmation=registrierung_raw["confirmation"], status=registrierung_raw.get("status"), departed=departed, today=today)
@@ -249,16 +245,10 @@ def state_of(*, registrierung_raw: Mapping[str, Any], departed: bool, today: str
     return "expired" if over else "valid"
 
 
-def find_expired_token_refusal(*, confirmation: Mapping[str, Any], status: Any, departed: bool, today: str) -> APIError | None:
-    """Why this link is over, or `None`. Judged after the stamp: a registration decided while the link stood open takes no answer either."""
-
-    return link_expired() if link_is_over(confirmation=confirmation, status=status, departed=departed, today=today) else None
-
-
 def find_already_confirmed_refusal(*, einwilligung: Any) -> APIError | None:
     """Why this registration takes no second answer, or `None`. The single use: the stamp is what spends a link, never a nulled hash."""
 
-    if not registrierung_is_confirmed(einwilligung=einwilligung):
+    if not is_confirmed(einwilligung):
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.CONFIRMATION_EXISTS)
@@ -385,7 +375,7 @@ def find_unconfirmed_refusal(*, einwilligung: Any) -> APIError | None:
     Asked at the write as well as marked on the read: the list and the press are two requests.
     """
 
-    if registrierung_is_confirmed(einwilligung=einwilligung):
+    if is_confirmed(einwilligung):
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.REGISTRIERUNG_UNCONFIRMED)

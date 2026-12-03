@@ -21,13 +21,12 @@ from app.core import clock
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, FieldFault, Subject, link_expired
+from app.core.exceptions import APIError, FieldFault, Subject
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
-from app.shared.links import deadline_passed
-from app.shared.saison import season_has_ended
-from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, CONFIRMATION_DEADLINE_DAYS, SCHIEDSRICHTER_MIN_AGE_YEARS
+from app.shared.links import confirmation_deadline_from, deadline_passed
+from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.literals import FLConfirmationState
 
 
@@ -101,12 +100,6 @@ def build_erasure_due_filter(*, now: datetime) -> Mapping[str, Any]:
     """Every entry whose deletion date has passed: a confirmed entry holds none, so it is never due."""
 
     return {ERASE_AT_FIELD: {"$lte": now}}
-
-
-def confirmation_deadline_from(*, today: str) -> str:
-    """The day the link stops working, counted from the mint -- a re-send restarts it."""
-
-    return days_after(day=today, days=CONFIRMATION_DEADLINE_DAYS)
 
 
 def erase_at_from(*, deadline: str) -> datetime:
@@ -236,12 +229,6 @@ def confirmation_view(
     return FLSchiedsrichterConfirmationViewValid(
         state=state, minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS, maximum_age=BIRTH_DATE_MAX_AGE_YEARS, deadline=confirmation["deadline"]
     )
-
-
-def find_expired_token_refusal(*, deadline: str, today: str) -> APIError | None:
-    """Why this link is over, or `None`."""
-
-    return link_expired() if deadline_passed(deadline=deadline, today=today) else None
 
 
 def find_already_answered_refusal(*, einwilligung: Any) -> APIError | None:
@@ -474,7 +461,7 @@ def compose_self_spiel(spiel: Mapping[str, Any], *, now: datetime) -> FLSchiedsr
     # A club out by the fixture's day ends the booking, as the pass's notice told the referee.
     officiates = not exit_ends_the_booking(spiel)
     # As the report's own read judges its form open.
-    reportable = officiates and takes_a_bericht(spiel, now=now) and not season_has_ended(saison_status=saison["status"])
+    reportable = officiates and takes_a_bericht(spiel, now=now) and saison["status"] != "past"
     submitted_at = None if bericht is None else bericht.get("submitted_at")
 
     # The joined fixture whole, as the club's list validates it, the model serving what the public reads serve of it.

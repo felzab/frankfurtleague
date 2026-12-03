@@ -12,7 +12,7 @@ from http import HTTPStatus
 from typing import Any, Final, Literal
 
 from bson import ObjectId
-from pymongo import DESCENDING, ReturnDocument
+from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -32,6 +32,7 @@ from app.api.grants.services import compose_notice
 from app.api.identity.lookup import MoveCollections, RecordCollections
 from app.api.identity.services import is_own_schiedsrichter, is_own_spieler, own_seats
 from app.api.kontakte.services import rows_seating
+from app.api.outbox.crud import state_of
 from app.api.outbox.schemas import (
     FLAddressChangeDiscardedData,
     FLAddressChangeEffectiveData,
@@ -41,27 +42,28 @@ from app.api.outbox.schemas import (
     FLOutboxReference,
     FLOutboxStatus,
 )
-from app.api.outbox.services import SIGN_IN_KINDS, TOMBSTONE_UPDATE, OwedMail, enqueue_mails, final_update
+from app.api.outbox.services import SIGN_IN_KINDS, TOMBSTONE_UPDATE, OwedMail, enqueue_mails, final_update, reference_filter
 from app.api.registrierungen.crud import judge_the_mailbox_in_session
 from app.api.registrierungen.services import (
     build_erasure_registrierung_filter,
     compose_confirmation,
     confirmation_mail,
     link_is_over,
-    registrierung_is_confirmed,
+    registrierung_reference,
 )
 from app.api.schiedsrichter.services import build_self_referee_filter
 from app.api.spieler.crud import another_pupil_holds
 from app.api.spieler.services import build_self_pupil_filter
-from app.core.clock import days_after, german_day
+from app.core.clock import german_day
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, patch_one_in_db, post_one_to_db
 from app.core.exceptions import APIError, link_expired
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
+from app.shared.einwilligung import is_confirmed
 from app.shared.folding import sign_in_identifier
-from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS
+from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWay, FLAdminTier
 
 _SPIELER_FIELDS: Final[Mapping[str, int]] = {"email": 1, "einwilligung": 1}
@@ -207,7 +209,7 @@ async def a_confirmed_person_stands_at(
         or held.schiedsrichter
         or held.seats
         or held.bewerbung_seats
-        or any(registrierung_is_confirmed(einwilligung=row.get("einwilligung")) for row in held.registrierungen)
+        or any(is_confirmed(row.get("einwilligung")) for row in held.registrierungen)
     ):
         return True
 
@@ -304,19 +306,9 @@ async def state_of_the_link(
 ) -> FLOutboxStatus | None:
     """What became of the new mailbox's last link mail, never the address on file's notice owed about the same change."""
 
-    newest = await outbox_collection.find_one(
-        {**_reference_filter(address_change_id), "kind": "address_change_link"},
-        {"state": 1, "delivery": 1},
-        sort=[("recorded_at", DESCENDING), ("_id", DESCENDING)],
-        session=session,
+    return await state_of(
+        outbox_collection=outbox_collection, reference=_reference(address_change_id), kind="address_change_link", session=session
     )
-
-    return None if newest is None else FLOutboxStatus.model_validate(newest)
-
-
-def _reference_filter(address_change_id: ObjectId) -> dict[str, Any]:
-    # Equality on the three keys of the `outbox_reference` index and its sort after them.
-    return {"reference.collection": str(Collection.ADDRESS_CHANGES), "reference.id": address_change_id, "reference.seat": None}
 
 
 async def owe_the_link_in_session(
@@ -724,7 +716,7 @@ async def _move_the_registrierung_in_session(
     """
 
     update: dict[str, Any] = {"$set": {"email": new_address}}
-    if registrierung_is_confirmed(einwilligung=row.get("einwilligung")):
+    if is_confirmed(row.get("einwilligung")):
         await _patch_the_registrierung(registrierungen_collection, row, update, session=session)
         return
 
@@ -748,7 +740,7 @@ async def _move_the_registrierung_in_session(
         at=now,
         session=session,
     )
-    deadline = days_after(day=today, days=CONFIRMATION_DEADLINE_DAYS)
+    deadline = confirmation_deadline_from(today=today)
     if mailed:
         update["$set"] |= {"confirmation": compose_confirmation(today=today, deadline=deadline, mailed=True)}
     else:
@@ -758,7 +750,7 @@ async def _move_the_registrierung_in_session(
     # Before the carry below, which re-addresses what is still owed: the mail owed the old address would state its own days.
     await patch_many_in_db(
         collection=outbox_collection,
-        db_filter={**_registrierung_reference_filter(row["_id"]), "kind": "registrierung_confirmation", "state": "open"},
+        db_filter={**reference_filter(registrierung_reference(row["_id"])), "kind": "registrierung_confirmation", "state": "open"},
         update=final_update("dropped", now=now),
         session=session,
     )
@@ -779,11 +771,6 @@ async def _move_the_registrierung_in_session(
             ],
             now=now,
         )
-
-
-def _registrierung_reference_filter(registrierung_id: Any) -> dict[str, Any]:
-    # Equality on the three keys of the `outbox_reference` index.
-    return {"reference.collection": str(Collection.REGISTRIERUNGEN), "reference.id": registrierung_id, "reference.seat": None}
 
 
 async def _patch_the_registrierung(

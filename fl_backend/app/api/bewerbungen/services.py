@@ -29,18 +29,16 @@ from app.api.teams.schemas import FLPostTeamPayload
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_expired, link_invalid
+from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_invalid
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_choices
 from app.shared.folding import normalise_phone, sign_in_identifier
-from app.shared.links import deadline_passed
+from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_of, mailbox_pattern
-from app.shared.saison import season_has_ended
 from app.shared.schemas.bounds import (
     BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
     BIRTH_DATE_MAX_AGE_YEARS,
-    CONFIRMATION_DEADLINE_DAYS,
     SIGNATORY_MIN_AGE_YEARS,
 )
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktKenntnisnahmeScope, FLKontaktSeat, FLTrikotFarbe
@@ -130,7 +128,7 @@ def saison_takes_bewerbungen(*, saison_status: Any, bewerbung: Any, today: str) 
     an application into one that has ended.
     """
 
-    if bewerbung is None or not bewerbung["open"] or season_has_ended(saison_status=saison_status):
+    if bewerbung is None or not bewerbung["open"] or saison_status == "past":
         return False
 
     return str(bewerbung["start"]) <= today <= str(bewerbung["end"])
@@ -139,7 +137,7 @@ def saison_takes_bewerbungen(*, saison_status: Any, bewerbung: Any, today: str) 
 def form_window_state(*, saison_status: Any, bewerbung: Mapping[str, Any], today: str) -> FLBewerbungWindowState:
     """Where this stored window stands today, as the form's page says it: a pause opens on no day, so its `start` is never its promise."""
 
-    if season_has_ended(saison_status=saison_status):
+    if saison_status == "past":
         return "ended"
 
     if saison_takes_bewerbungen(saison_status=saison_status, bewerbung=bewerbung, today=today):
@@ -255,12 +253,6 @@ def compose_kontakte(*, kontakte: Mapping[str, Any], today: str) -> dict[str, An
     composed["trainer_is_also"] = kontakte["trainer_is_also"]
 
     return composed
-
-
-def confirmation_deadline_from(*, today: str) -> str:
-    """The day a seat's link stops working, counted from its mail -- a re-send of that seat restarts it."""
-
-    return days_after(day=today, days=CONFIRMATION_DEADLINE_DAYS)
 
 
 def compose_confirmation(*, today: str) -> dict[str, Any]:
@@ -426,16 +418,6 @@ def link_is_over(*, deadline: Any, status: Any, today: str) -> bool:
     """Whether the link is over: its seat's deadline has passed, or the application was decided while the seat stood open."""
 
     return _is_decided(status) or deadline_passed(deadline=deadline, today=today)
-
-
-def find_expired_token_refusal(*, over: bool) -> APIError | None:
-    """Why this link is over, or `None`: a seat on a decided application is never answered again.
-
-    `over` is the record's own reading: `link_is_over` on an application, `deadline_passed` on a season row, which has no
-    decision to end its link. No write moves a live link's deadline, a re-send minting another token.
-    """
-
-    return link_expired() if over else None
 
 
 def _confirmed_on(kontakte: Mapping[str, Any] | None, seat: str) -> Any:

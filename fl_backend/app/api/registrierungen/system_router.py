@@ -17,7 +17,6 @@ from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import save_each
-from app.shared.saison import season_has_ended
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 
 # System tier: this pass holds no session, so `bind_actor` would refuse it.
@@ -87,7 +86,7 @@ async def sweep_registrierungen(
     steps = [("decline", clock_of(build_decline_filter(saison_id=saison_id, today=today)))]
     # The season's end takes every row the deadline clock reads, whatever the pupil answered: no admission is taken for a
     # season that is over.
-    if season_has_ended(saison_status=saison_status):
+    if saison_status == "past":
         steps.append(("season's end", clock_of(build_undecided_filter(saison_id=saison_id))))
     else:
         steps.append(("deadline", clock_of(build_unconfirmed_filter(saison_id=saison_id, today=today))))

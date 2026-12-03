@@ -27,6 +27,7 @@ from app.core.crud import (
 )
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
+from app.shared.schemas.literals import SIDES
 
 # --- The fixture a row is judged against.
 
@@ -223,7 +224,7 @@ async def owe_the_austritt_notices_in_session(
         projection=AUSTRITT_SPIEL_FIELDS,
         session=session,
     )
-    sides = {(spiel.get(side) or {}).get("team_id") for spiel in spiele for side in ("team1", "team2")}
+    sides = {(spiel.get(side) or {}).get("team_id") for spiel in spiele for side in SIDES}
     junctions = await pull_whole_from_db(
         collection=saison_teams_collection,
         db_filter={"saison_id": saison_id, "team_id": {"$in": list({team_id, *sides} - {None})}},

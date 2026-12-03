@@ -13,7 +13,6 @@ from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, Bound, FieldFault, faults_of
-from app.shared.saison import season_has_ended
 from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase
 
 
@@ -188,7 +187,7 @@ def find_saison_past_refusal(*, saison_status: str) -> APIError | None:
     season it closes, and the club move anchors the season document the rollover writes.
     """
 
-    if not season_has_ended(saison_status=saison_status):
+    if saison_status != "past":
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.SAISON_PAST)
