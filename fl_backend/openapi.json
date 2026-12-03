@@ -3791,7 +3791,7 @@
         "type": "object"
       },
       "FLBewerbungObjectionData": {
-        "description": "A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied: it stands as the deletion notice too.",
+        "description": "A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied.",
         "properties": {
           "deadline": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
@@ -12874,7 +12874,7 @@
         "type": "string"
       },
       "FLSpielbestaetigungSweepResponse": {
-        "description": "One season's pass, counted: what it closed, the rows it asked or reminded, and the mails it owed the Postausgang.",
+        "description": "A pass over the running seasons, counted: what it closed, the rows it asked or reminded, and the mails it owed the Postausgang.",
         "properties": {
           "asked": {
             "title": "Asked",
@@ -17239,7 +17239,7 @@
     },
     "/api/bewerbungen/confirmation": {
       "post": {
-        "description": "Record one person's consent or Widerspruch for the seat their link opens, and for a second seat they hold.\n\nA Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson who\nstill stands, in a notice that is the deletion notice too.",
+        "description": "Record one person's consent or Widerspruch for the seat their link opens, and for a second seat they hold.\n\nA Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson which\nseats it emptied.",
         "operationId": "bewerbungen_post_confirmation",
         "requestBody": {
           "content": {

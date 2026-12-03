@@ -1778,7 +1778,7 @@ export interface FLBewerbungListRow {
 }
 
 /**
- * A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied: it stands as the deletion notice too.
+ * A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied.
  */
 export interface FLBewerbungObjectionData {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -4689,7 +4689,7 @@ export interface FLSpielbestaetigungSchiedsrichterAnswerPayload {
 }
 
 /**
- * One season's pass, counted: what it closed, the rows it asked or reminded, and the mails it owed the Postausgang.
+ * A pass over the running seasons, counted: what it closed, the rows it asked or reminded, and the mails it owed the Postausgang.
  */
 export interface FLSpielbestaetigungSweepResponse {
   asked: number;

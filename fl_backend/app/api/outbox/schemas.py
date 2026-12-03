@@ -304,7 +304,7 @@ class FLBewerbungAbsageData(BaseReadModel):
 
 
 class FLBewerbungObjectionData(BaseReadModel):
-    """A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied: it stands as the deletion notice too."""
+    """A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied."""
 
     kind: Literal["bewerbung_objection"]
     saison_id: str

@@ -425,8 +425,8 @@ async def post_confirmation(
 ) -> None:
     """Record one person's consent or Widerspruch for the seat their link opens, and for a second seat they hold.
 
-    A Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson who
-    still stands, in a notice that is the deletion notice too.
+    A Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson which
+    seats it emptied.
     """
 
     token_hash = hash_token(answer_data.token)
