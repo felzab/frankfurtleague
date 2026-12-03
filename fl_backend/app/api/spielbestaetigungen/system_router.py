@@ -358,13 +358,10 @@ async def sweep_spielbestaetigungen(
                     # Its new slot not asked today: told at once, as it stands, a slot to come being asked by the mint.
                     stays = still_a_party(row=stored, spiel=spiel)
                     data = moved_notice_of(
-                        party_kind=party["kind"],
-                        appointment=appointment,
-                        moved_to=spiel_mail_ansetzung_from_spiel(spiel) if stays else None,
-                        stays=stays,
+                        appointment=appointment, moved_to=spiel_mail_ansetzung_from_spiel(spiel) if stays else None, stays=stays
                     )
                 elif reason == "cancelled":
-                    data = cancelled_notice_of(party_kind=party["kind"], appointment=appointment, sonderereignis=spiel["sonderereignis"])
+                    data = cancelled_notice_of(appointment=appointment, sonderereignis=spiel["sonderereignis"])
                 else:
                     data = notice_data_of(reason=reason, party_kind=party["kind"], appointment=appointment)
 

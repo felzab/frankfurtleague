@@ -11140,14 +11140,6 @@
               }
             ]
           },
-          "recipient": {
-            "enum": [
-              "team",
-              "schiedsrichter"
-            ],
-            "title": "Recipient",
-            "type": "string"
-          },
           "stays": {
             "title": "Stays",
             "type": "boolean"
@@ -11155,7 +11147,6 @@
         },
         "required": [
           "kind",
-          "recipient",
           "appointment",
           "moved_to",
           "stays"
@@ -11174,21 +11165,12 @@
             "title": "Kind",
             "type": "string"
           },
-          "recipient": {
-            "enum": [
-              "team",
-              "schiedsrichter"
-            ],
-            "title": "Recipient",
-            "type": "string"
-          },
           "sonderereignis": {
             "$ref": "#/components/schemas/FLSpielNoticeEvent"
           }
         },
         "required": [
           "kind",
-          "recipient",
           "appointment",
           "sonderereignis"
         ],

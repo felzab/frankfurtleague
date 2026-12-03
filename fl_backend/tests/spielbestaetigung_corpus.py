@@ -297,7 +297,8 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
             names |= {"moved_to": data["moved_to"], "stays": data["stays"]}
         if kind == "spiel_cancelled":
             names |= {"sonderereignis": data["sonderereignis"]}
-        to_a_referee = kind == "spiel_einteilung_lifted" or data.get("recipient") == "schiedsrichter"
+        # A referee's mail names no seat: the row it is about is the referee's own.
+        to_a_referee = stored[mail.id]["reference"]["seat"] is None
         if to_a_referee:
             notice = RefereeNotice(spielbestaetigung_id=row_id, old=old, address=mail.to, **names)
             {

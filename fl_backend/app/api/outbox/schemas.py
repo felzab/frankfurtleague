@@ -160,7 +160,6 @@ class FLSpielMovedData(BaseReadModel):
     """
 
     kind: Literal["spiel_moved"]
-    recipient: Literal["team", "schiedsrichter"]
     # The slot the party was asked about, which no longer stands.
     appointment: FLSpielMailAppointment
     # The slot the fixture holds now, its ground among the rest, null where it holds no day, hour or second side yet, or
@@ -180,8 +179,6 @@ class FLSpielNoticeData(BaseReadModel):
     """A party's word that a fixture it was asked about will not be played: the slot it was asked about, and the event."""
 
     kind: Literal["spiel_cancelled"]
-    # A club was asked by a link, a referee was booked; each is told what of theirs no longer stands.
-    recipient: Literal["team", "schiedsrichter"]
     appointment: FLSpielMailAppointment
     sonderereignis: FLSpielNoticeEvent
 

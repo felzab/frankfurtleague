@@ -189,11 +189,11 @@ function cancelledEmail({ appointment, sonderereignis }: FLSpielNoticeData, orig
 export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData, { origin }: MailOrigin): Mail {
   if (data.kind === "spiel_cancelled") return cancelledEmail(data, origin);
 
-  const { recipient, appointment, moved_to: movedTo, stays } = data;
+  const { appointment, moved_to: movedTo, stays } = data;
 
-  // Taken off the fixture by the move: the void notice, naming the slot left alone.
+  // Taken off the fixture by the move: the void notice, naming the slot left alone. Only a club meets it: a referee no
+  // longer the fixture's is told by the lifted Einteilung.
   if (movedTo === null && !stays) {
-    if (recipient === "schiedsrichter") return unbookedEmail(appointment, origin);
     return noticeEmail(WORDS.voidSubject(dayOf(appointment.date)), origin, [WORDS.void(paarung(appointment), moment(appointment))]);
   }
 

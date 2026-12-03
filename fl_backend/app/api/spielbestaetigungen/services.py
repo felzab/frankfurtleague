@@ -2,7 +2,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from http import HTTPStatus
-from typing import Any, Final, Literal, NamedTuple
+from typing import Any, Final, NamedTuple
 
 from app.api.invitations.services import confirmed_recipients
 from app.api.outbox.schemas import (
@@ -1034,37 +1034,20 @@ def notice_data_of(*, reason: FLSpielbestaetigungClosedReason, party_kind: str, 
     raise ValueError(f"a closing for {reason} owes no notice")
 
 
-def _recipient_of(party_kind: str) -> Literal["team", "schiedsrichter"]:
-    return "schiedsrichter" if party_kind == "schiedsrichter" else "team"
+def cancelled_notice_of(*, appointment: FLSpielMailAppointment, sonderereignis: FLSpielNoticeEvent) -> FLSpielNoticeData:
+    """The notice a closing for `cancelled` owes a party: the slot it was asked about, and what befell it."""
+
+    return FLSpielNoticeData(kind="spiel_cancelled", appointment=appointment, sonderereignis=sonderereignis)
 
 
-def cancelled_notice_of(*, party_kind: str, appointment: FLSpielMailAppointment, sonderereignis: FLSpielNoticeEvent) -> FLSpielNoticeData:
-    """The notice a closing for `cancelled` owes a party of `party_kind`: the slot it was asked about, and what befell it."""
-
-    return FLSpielNoticeData(
-        kind="spiel_cancelled",
-        recipient=_recipient_of(party_kind),
-        appointment=appointment,
-        sonderereignis=sonderereignis,
-    )
-
-
-def moved_notice_of(
-    *, party_kind: str, appointment: FLSpielMailAppointment, moved_to: FLSpielMailAnsetzung | None, stays: bool
-) -> FLSpielMovedData:
-    """The „Spiel verlegt“ notice a party of `party_kind` is owed where no request about the fixture's new slot goes now.
+def moved_notice_of(*, appointment: FLSpielMailAppointment, moved_to: FLSpielMailAnsetzung | None, stays: bool) -> FLSpielMovedData:
+    """The „Spiel verlegt“ notice a party is owed where no request about the fixture's new slot goes now.
 
     It promises no later mail: a party still the fixture's is asked about a new slot at once where one can be asked
     (`request_is_due`), and one told here is asked again only once a slot can be.
     """
 
-    return FLSpielMovedData(
-        kind="spiel_moved",
-        recipient=_recipient_of(party_kind),
-        appointment=appointment,
-        moved_to=moved_to,
-        stays=stays,
-    )
+    return FLSpielMovedData(kind="spiel_moved", appointment=appointment, moved_to=moved_to, stays=stays)
 
 
 def spiel_mail_ansetzung_from_spiel(spiel: Mapping[str, Any]) -> FLSpielMailAnsetzung | None:

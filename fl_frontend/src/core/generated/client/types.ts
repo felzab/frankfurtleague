@@ -2777,13 +2777,6 @@ export interface FLSpielEinteilungData {
   moved_from: FLSpielMailAppointment | null;
 }
 
-export type FLSpielMovedDataRecipient = (typeof FLSpielMovedDataRecipient)[keyof typeof FLSpielMovedDataRecipient];
-
-export const FLSpielMovedDataRecipient = {
-  team: "team",
-  schiedsrichter: "schiedsrichter",
-} as const;
-
 /**
  * A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.
  *
@@ -2793,16 +2786,8 @@ export interface FLSpielMovedData {
   appointment: FLSpielMailAppointment;
   kind: "spiel_moved";
   moved_to: FLSpielMailAnsetzung | null;
-  recipient: FLSpielMovedDataRecipient;
   stays: boolean;
 }
-
-export type FLSpielNoticeDataRecipient = (typeof FLSpielNoticeDataRecipient)[keyof typeof FLSpielNoticeDataRecipient];
-
-export const FLSpielNoticeDataRecipient = {
-  team: "team",
-  schiedsrichter: "schiedsrichter",
-} as const;
 
 export type FLSpielNoticeEvent = (typeof FLSpielNoticeEvent)[keyof typeof FLSpielNoticeEvent];
 
@@ -2819,7 +2804,6 @@ export const FLSpielNoticeEvent = {
 export interface FLSpielNoticeData {
   appointment: FLSpielMailAppointment;
   kind: "spiel_cancelled";
-  recipient: FLSpielNoticeDataRecipient;
   sonderereignis: FLSpielNoticeEvent;
 }
 
