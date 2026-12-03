@@ -51,7 +51,7 @@ from app.api.system.router import router as system_router
 from app.api.teams.admin_router import router as teams_admin_router
 from app.api.teams.person_router import router as teams_person_router
 from app.core.codes import FieldCode, Rule
-from app.core.config import BackendConfig
+from app.core.config import BackendConfig, EnvironmentValidationError, get_config  # noqa: TID251
 from app.core.db import lifespan
 from app.core.exception_handlers import register_exception_handlers
 from app.core.logging import fl_logger
@@ -245,9 +245,6 @@ def create_app(config: BackendConfig | None = None) -> FastAPI:
     what every request reads, the environment's and the secret files' where none is passed. The caller
     sets up logging first, so a refusal of those settings is logged in the service's format.
     """
-    # Here rather than at module scope, so `app.main` holds no `get_config` for a caller to import;
-    # the ruff ban names that path too, since ruff matches the path an import spells.
-    from app.core.config import EnvironmentValidationError, get_config  # noqa: TID251
 
     try:
         config = config or get_config()
