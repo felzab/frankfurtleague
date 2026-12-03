@@ -7406,7 +7406,7 @@
         "type": "object"
       },
       "FLPatchSpielDataResponse": {
-        "description": "The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.\n\n`advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for\nthis Spieltag. `voided_ergebnisse` is the set a save names in its body to delete those results, and `recipients`, on a\n`dry_run` alone, every party the change would mail, through the confirmation pass or the save's notice of a lifted\ncall-off.",
+        "description": "The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.\n\n`advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for\nthis Spieltag; `voided_ergebnisse` is the set a save names back to delete those results, and `recipients`, on a\n`dry_run` alone, every party the change would mail.",
         "properties": {
           "advanced_to": {
             "items": {
@@ -10174,7 +10174,7 @@
         "type": "string"
       },
       "FLSpielEditorAufstellungMarks": {
-        "description": "Each side's line-up marks, off the clock alone, as the club's own pages are served them.\n\nNull for an open side and for a fixture with no day or hour. A fixture carrying an event owes no line-up either,\nwhich a page reads off its `sonderereignis`, as the club's own pages do.",
+        "description": "Each side's line-up marks, off the clock alone.\n\nNull for an open side and for a fixture with no day or hour; a fixture carrying an event owes no line-up either,\nwhich a page reads off its `sonderereignis`.",
         "properties": {
           "team1": {
             "anyOf": [
@@ -10236,7 +10236,7 @@
         "type": "object"
       },
       "FLSpielEditorBericht": {
-        "description": "The fixture's report as the editor's Spielbericht section shows it: its goals and the result they propose.\n\n`version` is the report document's, the one an adoption names (`adopts_bericht`), and `named` each pupil a goal\nnames, by the names their record holds.",
+        "description": "The fixture's report as the editor's Spielbericht section shows it: its goals and the result they propose.\n\n`version` is the report document's, which a save adopting the report sends back.",
         "properties": {
           "ergebnis_vorschlag": {
             "$ref": "#/components/schemas/FLSpielberichtVorschlag"
@@ -10398,7 +10398,7 @@
         "type": "object"
       },
       "FLSpielEditorTeam": {
-        "description": "A club a knockout fixture's Begegnung offers for either side, by the name and shorthand its season row holds.\n\n`on_spieltag` says the club stands on another fixture of this matchday, and `fieldable` whether a save fielding it\nhere as the fixture stands would pass.",
+        "description": "A club a knockout fixture's Begegnung offers for either side, by the name and shorthand its season row holds.",
         "properties": {
           "fieldable": {
             "title": "Fieldable",
@@ -12606,7 +12606,7 @@
         "type": "object"
       },
       "FLSpielbestaetigungEditorRow": {
-        "description": "A confirmation row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.\n\nNever `vorschlag`, which only a club's own page tells: an open row reads `valid` while its party may still answer.",
+        "description": "A confirmation row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.\n\nNever `vorschlag`: an open row reads `valid` while its party may still answer.",
         "properties": {
           "ansetzung": {
             "$ref": "#/components/schemas/FLSpielbestaetigungAppointment"
@@ -12707,7 +12707,7 @@
         "type": "object"
       },
       "FLSpielbestaetigungEditorVorschlag": {
-        "description": "A club's decline proposing another date and hour, neither adopted nor discarded, and whom each act on it mails.\n\nEach recipient by the name its own record holds, as the Übersicht names them: `adoption_recipients` those the\nconfirmation pass tells of the move, `discard_recipients` the club the discard tells the date stands.",
+        "description": "A club's decline proposing another date and hour, neither adopted nor discarded, and whom each act on it mails.\n\n`adoption_recipients` are those the confirmation pass tells of the move and `discard_recipients` the club the discard\ntells the date stands, each by the name its own record holds.",
         "properties": {
           "adoption_recipients": {
             "items": {
@@ -20627,7 +20627,7 @@
         ]
       },
       "patch": {
-        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises\nno `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches\nnothing. A save lifting a call-off owes each mailbox the call-off told, of a party still the fixture's, the notice\nthat the match takes place after all. A `dry_run` writes nothing and answers the same report, with the parties the\nsave would mail, through the confirmation pass or that notice, and the later results the save would delete, which\nthe save's `voided_ergebnisse` must name back.",
+        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone\nand refused where that stamp matches nothing, and a save lifting a call-off tells each mailbox the call-off told, of a\nparty still the fixture's, that the match takes place after all. A `dry_run` writes nothing and answers the same\nreport, with the parties the save would mail and the later results it would delete, which the save's\n`voided_ergebnisse` must name back.",
         "operationId": "spiele_patch_spiel",
         "parameters": [
           {

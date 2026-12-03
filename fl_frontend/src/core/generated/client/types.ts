@@ -3502,9 +3502,8 @@ export interface FLPatchSpielDataPayload {
  * The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.
  *
  * `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
- * this Spieltag. `voided_ergebnisse` is the set a save names in its body to delete those results, and `recipients`, on a
- * `dry_run` alone, every party the change would mail, through the confirmation pass or the save's notice of a lifted
- * call-off.
+ * this Spieltag; `voided_ergebnisse` is the set a save names back to delete those results, and `recipients`, on a
+ * `dry_run` alone, every party the change would mail.
  */
 export interface FLPatchSpielDataResponse {
   /** @items.exclusiveMinimum 0 */
@@ -4224,10 +4223,10 @@ export interface FLSignInResponse {
 export type FLSignatoryMinAgeYears = 18;
 
 /**
- * Each side's line-up marks, off the clock alone, as the club's own pages are served them.
+ * Each side's line-up marks, off the clock alone.
  *
- * Null for an open side and for a fixture with no day or hour. A fixture carrying an event owes no line-up either,
- * which a page reads off its `sonderereignis`, as the club's own pages do.
+ * Null for an open side and for a fixture with no day or hour; a fixture carrying an event owes no line-up either,
+ * which a page reads off its `sonderereignis`.
  */
 export interface FLSpielEditorAufstellungMarks {
   team1: FLAufstellungMarks | null;
@@ -4304,8 +4303,7 @@ export const FLSpielberichtState = {
 /**
  * The fixture's report as the editor's Spielbericht section shows it: its goals and the result they propose.
  *
- * `version` is the report document's, the one an adoption names (`adopts_bericht`), and `named` each pupil a goal
- * names, by the names their record holds.
+ * `version` is the report document's, which a save adopting the report sends back.
  */
 export interface FLSpielEditorBericht {
   ergebnis_vorschlag: FLSpielberichtVorschlag;
@@ -4344,9 +4342,6 @@ export interface FLSpielEditorSpielort {
 
 /**
  * A club a knockout fixture's Begegnung offers for either side, by the name and shorthand its season row holds.
- *
- * `on_spieltag` says the club stands on another fixture of this matchday, and `fieldable` whether a save fielding it
- * here as the fixture stands would pass.
  */
 export interface FLSpielEditorTeam {
   fieldable: boolean;
@@ -4646,8 +4641,8 @@ export const FLSpielbestaetigungState = {
 /**
  * A club's decline proposing another date and hour, neither adopted nor discarded, and whom each act on it mails.
  *
- * Each recipient by the name its own record holds, as the Übersicht names them: `adoption_recipients` those the
- * confirmation pass tells of the move, `discard_recipients` the club the discard tells the date stands.
+ * `adoption_recipients` are those the confirmation pass tells of the move and `discard_recipients` the club the discard
+ * tells the date stands, each by the name its own record holds.
  */
 export interface FLSpielbestaetigungEditorVorschlag {
   adoption_recipients: (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[];
@@ -4658,7 +4653,7 @@ export interface FLSpielbestaetigungEditorVorschlag {
 /**
  * A confirmation row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.
  *
- * Never `vorschlag`, which only a club's own page tells: an open row reads `valid` while its party may still answer.
+ * Never `vorschlag`: an open row reads `valid` while its party may still answer.
  */
 export interface FLSpielbestaetigungEditorRow {
   ansetzung: FLSpielbestaetigungAppointment;

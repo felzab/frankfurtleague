@@ -82,11 +82,7 @@ class FLSpielEditorSchiedsrichter(BaseReadModel):
 
 
 class FLSpielEditorTeam(BaseReadModel):
-    """A club a knockout fixture's Begegnung offers for either side, by the name and shorthand its season row holds.
-
-    `on_spieltag` says the club stands on another fixture of this matchday, and `fieldable` whether a save fielding it
-    here as the fixture stands would pass.
-    """
+    """A club a knockout fixture's Begegnung offers for either side, by the name and shorthand its season row holds."""
 
     id: CustomObjectId
     name: CustomNonEmptyString
@@ -109,8 +105,7 @@ class FLSpielEditorSpieler(BaseReadModel):
 class FLSpielEditorBericht(BaseReadModel):
     """The fixture's report as the editor's Spielbericht section shows it: its goals and the result they propose.
 
-    `version` is the report document's, the one an adoption names (`adopts_bericht`), and `named` each pupil a goal
-    names, by the names their record holds.
+    `version` is the report document's, which a save adopting the report sends back.
     """
 
     state: FLSpielberichtState
@@ -128,10 +123,10 @@ class FLSpielEditorAufstellungen(BaseReadModel):
 
 
 class FLSpielEditorAufstellungMarks(BaseReadModel):
-    """Each side's line-up marks, off the clock alone, as the club's own pages are served them.
+    """Each side's line-up marks, off the clock alone.
 
-    Null for an open side and for a fixture with no day or hour. A fixture carrying an event owes no line-up either,
-    which a page reads off its `sonderereignis`, as the club's own pages do.
+    Null for an open side and for a fixture with no day or hour; a fixture carrying an event owes no line-up either,
+    which a page reads off its `sonderereignis`.
     """
 
     team1: FLAufstellungMarks | None
@@ -141,8 +136,8 @@ class FLSpielEditorAufstellungMarks(BaseReadModel):
 class FLSpielbestaetigungEditorVorschlag(BaseReadModel):
     """A club's decline proposing another date and hour, neither adopted nor discarded, and whom each act on it mails.
 
-    Each recipient by the name its own record holds, as the Übersicht names them: `adoption_recipients` those the
-    confirmation pass tells of the move, `discard_recipients` the club the discard tells the date stands.
+    `adoption_recipients` are those the confirmation pass tells of the move and `discard_recipients` the club the discard
+    tells the date stands, each by the name its own record holds.
     """
 
     vorschlag: FLSpielbestaetigungAppointment
@@ -153,7 +148,7 @@ class FLSpielbestaetigungEditorVorschlag(BaseReadModel):
 class FLSpielbestaetigungEditorRow(BaseReadModel):
     """A confirmation row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.
 
-    Never `vorschlag`, which only a club's own page tells: an open row reads `valid` while its party may still answer.
+    Never `vorschlag`: an open row reads `valid` while its party may still answer.
     """
 
     # The row the league's acts on it write by.
