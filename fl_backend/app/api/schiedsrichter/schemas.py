@@ -38,9 +38,7 @@ SCHIEDSRICHTER_SCHULE_MAX_LENGTH: Final = TEAM_FULL_NAME_MAX_LENGTH
 
 # No `id` on any payload: the path names the referee, the body describes the change (RFC 5789).
 class _SchiedsrichterPayload(_SchiedsrichterWritable, BasePayload):
-    # Tightened on the write side alone: a read model refusing a stored name would answer 500 for
-    # the whole list over one row. The type every person's name
-    # takes, one ceiling for them all.
+    # Tightened on the write side alone: a read model refusing a stored name would answer 500 for the whole list over one row.
     name: CustomKontaktName
     # Tightened here for the same reason, the telephone rule having been narrowed after rows existed.
     kontakt: FLKontaktPayload
