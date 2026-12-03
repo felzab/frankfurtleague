@@ -35,8 +35,6 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_registrierung_submission_test")
 
 SAISON_ID = "2026"
-# A century ahead of the real clock, every seeded day with it: the TTL monitor deletes a row whose delete date has passed,
-# under a case reading it back.
 TODAY = "2126-04-01"
 # A pupil's answer to their link, as the confirmation writes it.
 ANSWERED = compose_confirmation_update(

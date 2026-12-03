@@ -31,8 +31,6 @@ from tests.outbox import drained
 
 SAISON_ID = "2026"
 PAST_SAISON_ID = "2025"
-# A century ahead of the real clock, every seeded day with it: the TTL monitor deletes a row whose delete date has passed,
-# under a case reading it back.
 TODAY = "2126-04-01"
 NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
