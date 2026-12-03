@@ -39,7 +39,6 @@ from app.api.bewerbungen.services import (
     deletion_day,
     find_already_answered_refusal,
     find_already_entered_refusal,
-    find_expired_token_refusal,
     find_picked_team_refusal,
     find_repeated_contact_refusal,
     find_saison_past_einwilligung_refusal,
@@ -108,7 +107,7 @@ from app.core.security import BASE_TIER
 from app.core.transactions import transact
 from app.shared.einwilligung import find_self_media_refusal
 from app.shared.idempotency import build_key_filter
-from app.shared.links import deadline_passed, find_age_refusal
+from app.shared.links import deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice

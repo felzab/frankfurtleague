@@ -29,7 +29,7 @@ from app.api.teams.schemas import FLPostTeamPayload
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_expired, link_invalid
+from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_invalid
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_choices
@@ -425,16 +425,6 @@ def link_is_over(*, deadline: Any, status: Any, today: str) -> bool:
     """Whether the link is over: its seat's deadline has passed, or the application was decided while the seat stood open."""
 
     return _is_decided(status) or deadline_passed(deadline=deadline, today=today)
-
-
-def find_expired_token_refusal(*, over: bool) -> APIError | None:
-    """Why this link is over, or `None`: a seat on a decided application is never answered again.
-
-    `over` is the record's own reading: `link_is_over` on an application, `deadline_passed` on a season row, which has no
-    decision to end its link. No write moves a live link's deadline, a re-send minting another token.
-    """
-
-    return link_expired() if over else None
 
 
 def _confirmed_on(kontakte: Mapping[str, Any] | None, seat: str) -> Any:

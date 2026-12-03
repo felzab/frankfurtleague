@@ -21,7 +21,7 @@ from app.core import clock
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, FieldFault, Subject, link_expired
+from app.core.exceptions import APIError, FieldFault, Subject
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
@@ -235,12 +235,6 @@ def confirmation_view(
     return FLSchiedsrichterConfirmationViewValid(
         state=state, minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS, maximum_age=BIRTH_DATE_MAX_AGE_YEARS, deadline=confirmation["deadline"]
     )
-
-
-def find_expired_token_refusal(*, deadline: str, today: str) -> APIError | None:
-    """Why this link is over, or `None`."""
-
-    return link_expired() if deadline_passed(deadline=deadline, today=today) else None
 
 
 def find_already_answered_refusal(*, einwilligung: Any) -> APIError | None:

@@ -14,7 +14,6 @@ from app.api.schiedsrichter.services import (
     compose_confirmation_update,
     confirmation_view,
     find_already_answered_refusal,
-    find_expired_token_refusal,
 )
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
@@ -34,7 +33,7 @@ from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
 from app.shared.einwilligung import find_self_media_refusal
-from app.shared.links import find_age_refusal
+from app.shared.links import deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.schemas.bounds import SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice
@@ -111,7 +110,7 @@ async def post_confirmation(
         # valid day and presses again is told their answer stands, never that the link expired and
         # to ask for another.
         refuse(find_already_answered_refusal(einwilligung=raw.get(EINWILLIGUNG_FIELD)))
-        refuse(find_expired_token_refusal(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today))
+        refuse(find_expired_token_refusal(over=deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today)))
         age = find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS)
         # The media switch is judged on the birthdate, which means nothing once refused.
         refuse_faults(
@@ -172,7 +171,7 @@ async def post_decline(
         )
 
         refuse(find_already_answered_refusal(einwilligung=raw.get(EINWILLIGUNG_FIELD)))
-        refuse(find_expired_token_refusal(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today))
+        refuse(find_expired_token_refusal(over=deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today)))
 
         await erase_referee_in_session(
             schiedsrichter_collection=schiedsrichter_collection,

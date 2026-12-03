@@ -4,7 +4,7 @@ from http import HTTPStatus
 from typing import Any
 
 from app.core.codes import Code
-from app.core.exceptions import FieldFault
+from app.core.exceptions import APIError, FieldFault, link_expired
 from app.shared.age import whole_years_between
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS
 
@@ -17,6 +17,12 @@ def deadline_passed(*, deadline: Any, today: str) -> bool:
     """
 
     return isinstance(deadline, str) and deadline < today
+
+
+def find_expired_token_refusal(*, over: bool) -> APIError | None:
+    """`link_expired` where the record's own reading says the link is over: `deadline_passed`, or its slice's `link_is_over`."""
+
+    return link_expired() if over else None
 
 
 def find_age_refusal(*, birth_date: str, today: str, minimum_age: int) -> FieldFault | None:
