@@ -11,7 +11,7 @@ OPEN_LINKS_PER_MAILBOX: Final = 3
 
 
 def mailbox_of(address: str) -> str:
-    """The mailbox a stored address reaches, its plus-tag off. A provider's own aliases, such as Gmail's dots, stay out of reach."""
+    """The mailbox a stored address reaches, its plus-tag off, while a provider's own aliases, such as Gmail's dots, stay out of reach."""
 
     local, _, domain = address.rpartition("@")
 
@@ -19,11 +19,9 @@ def mailbox_of(address: str) -> str:
 
 
 def mailbox_anchor_ids(*, addresses: Iterable[str]) -> list[str]:
-    """Each of these addresses' mailbox as its document's `_id`, one hashed document, sorted so two presses meet in one order.
+    """Each of these addresses' mailbox as its document's `_id`, one hashed document, sorted so two presses meet in one order."""
 
-    Unkeyed: the id is a write-conflict key that lapses in an hour, for a press whose row holds the address plain.
-    """
-
+    # Unkeyed: the id is a write-conflict key that lapses in an hour, for a press whose row holds the address plain.
     return sorted({hashlib.sha256(mailbox_of(address).encode("utf-8")).hexdigest() for address in addresses})
 
 

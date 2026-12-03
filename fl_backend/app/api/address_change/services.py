@@ -1,7 +1,4 @@
-"""One address's pending change, keyed by the address: its shape, steps, filters and refusals, decided without a read or a write.
-
-Every instant is stored as a BSON date, and a filter on one carries `$type: "date"`, so a null never compares.
-"""
+"""One address's pending change, keyed by the address: its shape, steps, filters and refusals, decided without a read or a write."""
 
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
@@ -41,11 +38,7 @@ def valid_until_from(now: datetime) -> datetime:
 
 
 def wait_tier(grant: Mapping[str, Any] | None) -> FLAdminTier | None:
-    """The tier whose wait a change of this grant's address serves, a waiting row's included.
-
-    A row a handover names serves the owner's: its own tier's shorter wait would end days early on a mailbox the handover
-    made the owner's, and the owner's wait exists because nobody can take that role back.
-    """
+    """The tier whose wait a change of this grant's address serves, a waiting row's included, and the owner's for a row a handover names."""
 
     if grant is None:
         return None
@@ -54,11 +47,7 @@ def wait_tier(grant: Mapping[str, Any] | None) -> FLAdminTier | None:
 
 
 def wait_after_confirmation(*, way: FLAddressChangeWay, admin_tier: FLAdminTier | None) -> timedelta | None:
-    """How long a change waits from the new mailbox's confirmation, `None` where it takes effect at that press.
-
-    The lost-mailbox way and the owner's grant longest, nobody having proved the old mailbox or being able to take the role back; any
-    other grant a day, so every holder can read of it.
-    """
+    """How long a change waits from the new mailbox's confirmation, `None` where it takes effect at that press."""
 
     if way == "waiting_period":
         return timedelta(days=ADDRESS_CHANGE_WAITING_PERIOD_DAYS)
@@ -102,10 +91,7 @@ def compose_link_update(*, now: datetime, released: bool) -> dict[str, Any]:
 
 
 def compose_confirmation_update(*, wait: timedelta, now: datetime) -> dict[str, Any]:
-    """The new mailbox confirmed a change that waits: its deadline goes, and the wait runs from here.
-
-    The token's hash stays, so the link answers what became of the change while its record is kept.
-    """
+    """The new mailbox's confirmation of a change that waits: its deadline goes, its token's hash stays, and the wait runs from here."""
 
     confirmed_at = now.astimezone(UTC)
 
@@ -113,19 +99,13 @@ def compose_confirmation_update(*, wait: timedelta, now: datetime) -> dict[str, 
 
 
 def build_owed_carry_filter(addresses: list[str]) -> dict[str, Any]:
-    """The ended changes still owing to carry a sign-in account off one of these folded addresses.
-
-    No index serves it: a carry is owed from an effect until the frontend reports it done, seconds as a rule.
-    """
+    """The ended changes still owing a sign-in account's carry off one of these folded addresses, unindexed as a carry is owed for seconds."""
 
     return {"move.old": {"$in": addresses}}
 
 
 def compose_end_update(*, kind: FLAddressChangeEndKind, now: datetime) -> dict[str, Any]:
-    """An ended change's tombstone: its addresses go; its hashes stay.
-
-    The hashes let each link answer how the change ended until the TTL removes the record.
-    """
+    """An ended change's tombstone: its addresses go, and its hashes stay so each link answers how it ended until the TTL removes it."""
 
     return {
         "$set": {
@@ -137,10 +117,7 @@ def compose_end_update(*, kind: FLAddressChangeEndKind, now: datetime) -> dict[s
 
 
 def build_address_filter(address: str) -> dict[str, Any]:
-    """The live change of one folded address, which `uniq_address_change_address` answers by equality.
-
-    The key's type stated beside its value: the planner reads an equality as no subset of the index's `$type` term.
-    """
+    """The live change of one folded address, the key's type stated so the planner reads it as `uniq_address_change_address`'s subset."""
 
     return {"address": {"$eq": address, "$type": "string"}, **LIVE_TERMS}
 
@@ -191,6 +168,7 @@ def build_open_link_terms(token_hash: str) -> dict[str, Any]:
     return {"token_hashes": token_hash, "confirmed_at": None}
 
 
+# Every instant is stored as a BSON date, and a filter on one carries `$type: "date"`, so a null never compares.
 def build_lapsed_terms(now: datetime) -> dict[str, Any]:
     """A live change whose link's question lapsed at or before `now`; a confirmed change holds no deadline."""
 
@@ -226,11 +204,7 @@ _PREVIOUS: Final[Mapping[FLAddressChangeWaitsOn, FLAddressChangePreviousState]] 
 
 
 def previous_state(record: Mapping[str, Any], *, now: datetime) -> FLAddressChangePreviousState:
-    """What the address on file's link shows: the step the change waits on, and never whether it could be confirmed.
-
-    `release_expired` where it waits on this link's own answer past its deadline, as the new mailbox's link ranks its lapse; every
-    other step's stop is refused nothing, so it shows the step whatever lapsed.
-    """
+    """What the address on file's link shows: the step the change waits on and its own lapse alone, never whether it could be confirmed."""
 
     waits = waits_on(record)
     if waits == "previous_address" and is_expired(record, now=now):
@@ -240,10 +214,7 @@ def previous_state(record: Mapping[str, Any], *, now: datetime) -> FLAddressChan
 
 
 def previous_side_email(record: Mapping[str, Any], *, state: FLAddressChangePreviousState) -> str | None:
-    """The new address the address on file's link names, whole on the person's own change, which that address confirms.
-
-    Masked on an administrator's start: it may be a pretext, and whoever holds the old mailbox learns the new one.
-    """
+    """The new address the address on file's link names, whole on the person's own change and masked on an administrator's, maybe a pretext."""
 
     if state == "release_expired":
         return None
@@ -252,10 +223,7 @@ def previous_side_email(record: Mapping[str, Any], *, state: FLAddressChangePrev
 
 
 def new_state(record: Mapping[str, Any], *, now: datetime, not_confirmable: bool) -> FLAddressChangeNewState:
-    """What the new mailbox's link shows, in the order the confirmation judges, so a refused press names what a reload shows.
-
-    The unconfirmable causes read alike here, as the press answers them with one code.
-    """
+    """What the new mailbox's link shows, in the order the confirmation judges, so a refused press names what a reload shows."""
 
     if record.get("confirmed_at") is not None:
         return "confirmed"
@@ -267,10 +235,7 @@ def new_state(record: Mapping[str, Any], *, now: datetime, not_confirmable: bool
 
 
 def masked_address(email: str) -> str:
-    """The pending address a league-started change shows its address on file.
-
-    Three bullets whatever the length; the last label alone, needing no public-suffix list.
-    """
+    """The pending address a league-started change shows its address on file."""
 
     # Folded, never judged by the address rule, whose tables move without us: a stored value it came to
     # refuse would answer the account page a 500.
@@ -297,11 +262,7 @@ def find_ended_refusal(*, is_open: bool) -> APIError | None:
 
 
 def find_taken_refusal(*, taken: bool) -> FieldFault | None:
-    """`address_change_taken` on the new address: it is someone's, and moving the person onto it would join two people's.
-
-    One code for another pupil, an entry and, at the press alone, a grant, so a link's holder learns no more; never judged
-    at the person's own start, which would tell its holder which addresses hold records.
-    """
+    """`address_change_taken`, one code whoever holds the new address, never asked at a person's own start, lest it show the address is held."""
 
     if not taken:
         return None
@@ -315,11 +276,7 @@ ADDRESS_CHANGE_RESTART_SECONDS: Final = 30
 
 
 def find_restart_refusal(*, live_valid_until: Any, now: datetime) -> APIError | None:
-    """`address_change_started_recently`, a 429: the live change owed a mail too lately.
-
-    Read off the live change's `valid_until`, which every mail it owes sets `ADDRESS_CHANGE_VALID_HOURS` ahead, so the
-    start is held to one mail per interval whichever press owed the last, and nothing beside the record is stored.
-    """
+    """`address_change_started_recently`, a 429: the live change owed a mail too lately, as its `valid_until` reads back."""
 
     valid_until = stored_instant(live_valid_until)
     if valid_until is None:

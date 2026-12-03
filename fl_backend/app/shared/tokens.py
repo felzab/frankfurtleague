@@ -9,7 +9,7 @@ def hash_token(raw: str) -> str:
 
 
 def mint_token() -> tuple[str, str]:
-    """A raw token and its hash. The raw one goes to the response and the inbox, and nowhere else."""
+    """A raw token and its hash, the raw one going to the response and the inbox and nowhere else."""
 
     raw = secrets.token_urlsafe(32)
 

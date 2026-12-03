@@ -1,8 +1,4 @@
-"""Art. 7(1) DSGVO puts the proof of a consent on the league.
-
-Each choice keeps when it was set and under which wording, and a withdrawal the grant it ended, the choice and its
-evidence moving in one update.
-"""
+"""The proof Art. 7(1) DSGVO puts on the league: when each choice was set, under which wording, and a withdrawal's ended grant."""
 
 import hashlib
 import json
@@ -93,11 +89,7 @@ def _at_of(block: Mapping[str, Any], choice: FLEinwilligungChoice) -> datetime |
 
 
 def evidence_state_of(*, blocks: Sequence[Any]) -> dict[str, str | None]:
-    """Per choice, a digest of each block's value and evidence; null where none carries evidence.
-
-    Never the evidence's instant, stamped to the second: a page served between two acts in one second
-    would re-grant what the second withdrew.
-    """
+    """Per choice, a digest of each block's value and evidence, null where none has any, never the instant two acts in one second share."""
 
     state: dict[str, str | None] = {}
     # Every choice, never a subset: a press moves both, so a state over one would let the other move unseen.
@@ -126,10 +118,7 @@ def receipt_of(block: Mapping[str, Any], choice: FLEinwilligungChoice) -> tuple[
 
 
 def compose_renewed(*, path: str, saved: Mapping[str, Any], renewed: Mapping[str, Any]) -> dict[str, Any]:
-    """The dotted `$set` renewing the block at `path` from `renewed`, the same person's later answers.
-
-    A choice moves only where it was set there later, and only with evidence to carry.
-    """
+    """The dotted `$set` renewing the block at `path` from `renewed`, its person's later answers, moving a choice set later with evidence."""
 
     # The confirmation's day only from a confirmation no older than the stored one:
     # an older registration admitted after a newer one would date the record backwards.
@@ -153,11 +142,7 @@ def compose_renewed(*, path: str, saved: Mapping[str, Any], renewed: Mapping[str
 def compose_mail_withdrawal(
     *, blocks: Mapping[str, Mapping[str, Any]], withheld: Mapping[FLEinwilligungChoice, Any], at: str
 ) -> dict[str, Any]:
-    """The dotted `$set` withdrawing every choice of `withheld` a block grants, `blocks` keyed by their path; empty where none grants.
-
-    The one administrative write stamping evidence, marked `via` mail in place of a wording; a choice already withheld
-    keeps its own, so a second mail moves nothing.
-    """
+    """The dotted `$set` withdrawing every choice of `withheld` a block grants, `blocks` keyed by their path; empty where none grants."""
 
     if any(is_given(choice, value) for choice, value in withheld.items()):
         raise ValueError("a withdrawal by mail grants nothing")

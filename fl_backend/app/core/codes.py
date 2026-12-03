@@ -1,12 +1,10 @@
-"""Every refusal code a failure body carries, each the one spelling of its reason.
-
-A 4xx answer promises that the request wrote nothing, since the frontend clears the site's cache by that promise.
-"""
+"""Every refusal code a failure body carries, each the one spelling of its reason."""
 
 from enum import StrEnum, auto
 from typing import Literal
 
 
+# A 4xx answer promises that the request wrote nothing, since the frontend clears the site's cache by that promise.
 class Code(StrEnum):
     DOCUMENT_NOT_FOUND = auto()
     DUPLICATE_KEY = auto()

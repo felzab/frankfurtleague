@@ -31,7 +31,7 @@ class FLAddressChangeMove(BaseModel):
 
 
 class FLAddressChange(BaseModel):
-    """One change. Its hashes are whole credentials, read by their links' lookups alone and on no read model."""
+    """One change, whose hashes are whole credentials read by their links' lookups alone and on no read model."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     # Null once ended, as `email` is: a tombstone holds no address.

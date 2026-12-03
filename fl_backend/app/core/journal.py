@@ -52,10 +52,7 @@ def _lost_its_answer(failure: BaseException | None) -> bool:
 
 
 class Journal:
-    """Entered around a transaction block, writing what its last attempt noted once the commit lands or loses its answer.
-
-    Outside the block, whose abort a failure meets first; never in the callback.
-    """
+    """Entered outside a transaction block, never in its callback, writing the last attempt's notes once its commit lands or goes unanswered."""
 
     def __init__(self) -> None:
         self._noted: list[tuple[PrivacyAct, Sequence[str], Sequence[str], Sequence[str], Sequence[str]]] = []

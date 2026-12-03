@@ -48,10 +48,7 @@ class FLEinwilligungEvidence(FLEinwilligungReceipt, BaseReadModel):
 
 
 class FLEinwilligungMailWithdrawal(BaseReadModel):
-    """The evidence of a withdrawal an administrator entered from the person's mail, and the grant it ended.
-
-    No label: the person withdrew in their own words, reading none of the league's.
-    """
+    """The evidence of a withdrawal an administrator entered from the person's mail, and the grant it ended, with no label of the league's."""
 
     at: str
     via: Literal["mail"]

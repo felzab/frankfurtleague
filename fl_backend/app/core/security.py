@@ -107,10 +107,7 @@ def refused_session() -> APIError:
 
 
 def verify_admin_actor(actor: Annotated[SessionActor, Depends(get_session_actor)]) -> SessionActor:
-    """The administrator an admin-tier request is attributed to: a passkey session inside the administrator's window.
-
-    Asked here as in the frontend's guard, since person and admin routes take the same key.
-    """
+    """The administrator an admin-tier request is attributed to: a passkey session inside the administrator's window."""
 
     if actor.factor != PASSKEY_FACTOR or session_age_s(actor) > ADMIN_WINDOW_HOURS * 3600:
         raise refused_session()

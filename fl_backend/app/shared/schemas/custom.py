@@ -176,7 +176,7 @@ URL_STRIPPED_CHARACTERS = str.maketrans("", "", "".join(chr(code) for code in ra
 
 
 def validate_calendar_date(value: str) -> str:
-    """DATE_REGEX accepts 2026-02-31 and 2026-04-31. This rejects days that do not exist."""
+    """Refuse a day the calendar lacks, such as 2026-02-31 or 2026-04-31, which `DATE_REGEX` accepts."""
     try:
         date.fromisoformat(value)
     except ValueError as invalid_date_error:
