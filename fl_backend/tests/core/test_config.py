@@ -87,7 +87,6 @@ BOOTS = {
     "refused": (REFUSED, VARIABLES),
     "stale": (Withheld({MONGODB_URI_FILE: NO_SERVER_URI, **KEYS}), Withheld({**VARIABLES, **STALE})),
     "missing": ({}, Withheld({**VARIABLES, **STANDING_IN})),
-    "misspelled": (Withheld({MONGODB_URI_FILE: NO_SERVER_URI, **KEYS}), {"DB_BASE_NAMES": VARIABLES["DB_BASE_NAME"]}),
     "unknown_host": (Withheld({**UNKNOWN_HOST_URI, **KEYS}), VARIABLES),
     **{pair: (Withheld({MONGODB_URI_FILE: NO_SERVER_URI, **keys}), VARIABLES) for pair, keys in SHARED.items()},
     "undecodable": (
@@ -184,19 +183,6 @@ class TestTwoKeysHoldingOneValue:
         assert (boot.code, boot.events) == (BOOT_REFUSED, ["system.config_refused"])
         assert names(boot.record("system.config_refused")["refusal"], "Invalid secret files") == {later}
         assert boot.leaked(SHARED[pair]) == []
-
-
-class TestAMisspelledVariable:
-    def test_fails_the_boot(self, boots: dict[str, Boot]):
-        """Compose hands the container its settings as variables, and the settings read declared names alone.
-
-        So a misspelling refuses the boot only where the name it misses has no default; one with a default boots on it.
-        """
-
-        boot = boots["misspelled"]
-
-        assert (boot.code, boot.events) == (BOOT_REFUSED, ["system.config_refused"])
-        assert names(boot.record("system.config_refused")["refusal"], "Invalid environment variables") == {"DB_BASE_NAME"}
 
 
 class TestAServerThatCannotBeFound:

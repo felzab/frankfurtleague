@@ -36,8 +36,7 @@ operation's id in `openapi.json`.
 
 ## Addresses
 
-**Every address is built by one rule**, which `fl_backend/tests/core/test_address_rule.py` holds
-over the mounted routes, so a reader of a log line or a route table meets one shape:
+**Every address is built by one rule**, so a reader of a log line or a route table meets one shape:
 
 1. `/api`, which carries no version: the one caller is the frontend built from the same commit.
 2. The slice, which is the router's tag: `/teams`.

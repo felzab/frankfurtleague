@@ -8,17 +8,12 @@ from typing import Final
 
 import pytest
 import uvicorn.config
-from starlette.applications import Starlette
-from starlette.responses import Response
-from starlette.routing import Route
-from starlette.testclient import TestClient
 
 from app.core.logging import JSONFormatter, TraceContextFilter, fl_logger, setup_logging, trace_id_var
-from app.core.middlewares import TraceContextMiddleware, record_error_code, resolve_trace_id
+from app.core.middlewares import resolve_trace_id
 
 TRACE = "a" * 32
 PARENT = "b" * 16
-WELL_FORMED = f"00-{TRACE}-{PARENT}-01"
 
 
 # One table both formatters run, `fl_frontend/src/core/logging.test.ts` holding the other half.
@@ -73,23 +68,6 @@ class TestResolveTraceId:
         # Nothing the header carried, an all-zero id included: a fresh mint shares no 32 characters with it.
         assert resolved not in (hostile or "")
         assert re.fullmatch(r"[a-f0-9]{32}", resolved)
-
-
-async def refused(request):
-    record_error_code("probe")
-    return Response(status_code=409)
-
-
-def test_the_access_line_carries_the_code_the_request_was_refused_with(caplog):
-    """The refusal's one line: no handler writes another, so a code missing here is a refusal no log records."""
-    app = TraceContextMiddleware(Starlette(routes=[Route("/refused", refused)]))
-
-    with caplog.at_level(logging.INFO, logger=fl_logger.name):
-        TestClient(app).get("/refused", headers={"traceparent": WELL_FORMED})
-
-    assert [
-        (record.getMessage(), record.status, record.error_code, record.trace_id) for record in caplog.records if record.name == fl_logger.name
-    ] == [("http.answered", 409, "probe", TRACE)]
 
 
 @pytest.fixture

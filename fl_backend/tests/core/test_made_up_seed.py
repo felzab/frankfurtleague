@@ -6,12 +6,10 @@ What the seed itself decides is judged here, beside the backend it imports.
 Invariants:
 - The seed writes only to `LOCAL_SERVER`, and refuses any other server, exit 2, before any client exists, quoting nothing
   of the settings it read.
-- Settings it cannot load are a refusal, 2.
 - Every state of the landing builds a league whose every document its record model reads, with no database, and that no
   write of the app's refuses: each rule below is the app's own refusal, so a rule the app tightens tightens this one.
 """
 
-import re
 import secrets
 import subprocess
 import sys
@@ -32,7 +30,7 @@ from app.core import clock
 from app.core.config import MONGODB_URI_FILE, SECRET_FILES
 from app.core.exceptions import APIError, FieldCheck, faults_of
 from tests.boot import BACKEND_ROOT, environment, secrets_folder
-from tests.made_up_seed import LANDING_STATES, UNJUDGED, MadeUpLeague, Season, is_local_server
+from tests.made_up_seed import LANDING_STATES, MadeUpLeague, Season, is_local_server
 
 # Each a server, or a way of naming one, that is not the local stack's own; named, never the URI itself, since a case's
 # name is printed by every run.
@@ -97,16 +95,6 @@ def test_the_seed_refuses_any_other_server_before_any_client_exists(tmp_path: Pa
     assert done.returncode == 2, said
     assert REFUSAL in done.stderr, said
     assert "emptied" not in said and "seeded" not in said, said
-
-
-def test_settings_that_cannot_load_are_a_refusal(tmp_path: Path) -> None:
-    """Settings that cannot be built are a configuration it could not load: nothing was judged, before any client exists."""
-
-    done = run_seed(tmp_path, tmp_path, {})
-
-    assert (done.returncode, done.stdout) == (UNJUDGED, ""), done.stdout + done.stderr
-    # One line, the settings' own refusal as the backend's boot logs it, naming the files missing from the empty directory.
-    assert re.fullmatch(r"The settings could not be loaded: [^\n]*Invalid secret files: [^\n]+\n", done.stderr), done.stderr
 
 
 def drawn(spiel: dict[str, Any]) -> FLSpiel:

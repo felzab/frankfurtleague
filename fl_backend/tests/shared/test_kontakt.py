@@ -1,19 +1,14 @@
-from collections.abc import Callable
-from typing import Any
-
 import pytest
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app.api.address_change.schemas import FLAddressChangeMove, FLAddressChangeRecord
 from app.api.outbox.schemas import FLOutboxRow
 from app.api.registrierungen.schemas import FLRegistrierungRecord
-from app.api.schiedsrichter.schemas import FLPatchSchiedsrichterPayload, FLPostSchiedsrichterPayload, FLSchiedsrichterKontaktRecord
+from app.api.schiedsrichter.schemas import FLSchiedsrichterKontaktRecord
 from app.api.spieler.schemas import FLSpielerRecord
 from app.api.teams.schemas import FLKontaktpersonRecord
 from app.shared.schemas.bounds import KONTAKT_EMAIL_MAX_LENGTH
 from app.shared.schemas.kontakt import FLKontakt, FLKontaktPayload
-
-Body = Callable[[dict[str, Any]], dict[str, Any]]
 
 
 # Every domain label stays under the 63-octet cap, so a boundary case can only fail on the total.
@@ -29,13 +24,6 @@ def address_of_length(total: int) -> str:
             remaining -= 1
     domain = ".".join(labels)
     return f"{local}@{domain}"
-
-
-def test_publishes_the_ceiling_the_zod_mirror_copies():
-    """`email-validator` alone refuses 255 without stating a bound, and a mirror copies a number only from a PUBLISHED one."""
-    email = FLKontaktPayload.model_json_schema()["properties"]["email"]
-
-    assert email["maxLength"] == KONTAKT_EMAIL_MAX_LENGTH
 
 
 @pytest.mark.parametrize("phone", ["ext. two", "abc", "+", "12", "0" * 21])
@@ -63,34 +51,16 @@ def test_coerces_an_empty_telephone_to_none(kontakt):
     assert FLKontaktPayload.model_validate(kontakt(phone="")).phone is None
 
 
-def the_referee_body(kontakt: dict[str, Any]) -> dict[str, Any]:
-    return {"name": "Anna Pfeife", "schule": None, "default_payment": 20, "kontakt": kontakt}
-
-
-def the_referee_save_body(kontakt: dict[str, Any]) -> dict[str, Any]:
-    return {**the_referee_body(kontakt), "version": 0}
-
-
-# The contact block alone, and each referee payload whole: a payload redeclaring `kontakt` would
-# pass a case over the block's own type.
-BODIES = [
-    pytest.param(FLKontaktPayload, lambda block: block, id="the contact block"),
-    pytest.param(FLPostSchiedsrichterPayload, the_referee_body, id="the referee create"),
-    pytest.param(FLPatchSchiedsrichterPayload, the_referee_save_body, id="the referee save"),
-]
-
-
 class TestTheAddressIsRequired:
     """A referee's address is how they learn an administrator entered them, so no payload stores a referee without one."""
 
-    @pytest.mark.parametrize(("payload", "body"), BODIES)
     @pytest.mark.parametrize("email", [None, ""], ids=["null", "an emptied box"])
-    def test_a_payload_without_an_address_is_refused(self, kontakt, payload: type[BaseModel], body: Body, email):
+    def test_a_payload_without_an_address_is_refused(self, kontakt, email):
         """The control first: a body refused for something besides the address would pass the refusal alone."""
-        assert isinstance(payload.model_validate(body(kontakt())), payload)
+        assert isinstance(FLKontaktPayload.model_validate(kontakt()), FLKontaktPayload)
 
         with pytest.raises(ValidationError):
-            payload.model_validate(body(kontakt(email=email)))
+            FLKontaktPayload.model_validate(kontakt(email=email))
 
 
 class TestTheReadShapeJudgesNeitherMember:

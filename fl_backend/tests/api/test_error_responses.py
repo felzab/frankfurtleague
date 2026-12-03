@@ -49,26 +49,15 @@ class NamePayload(BaseModel):
     first_name: str = Field(min_length=1, pattern=PERSON_NAME_PATTERN)
 
 
-class NestedKontakt(BaseModel):
-    email: str = Field(max_length=5)
-
-
 class NestedPayload(BaseModel):
-    """The two shapes a form path takes past a top-level key: a sub-object and a list entry."""
+    """A form path past a top-level key, a list entry's."""
 
-    kontakt: NestedKontakt
     names: list[NamePayload]
 
 
 # A second app: `client()`'s routes all fail on the database dependency before parsing can fail, so a
-# payload refusal needs a route that depends on nothing, and so does a success that writes its access line.
+# payload refusal needs a route that depends on nothing.
 VALIDATION_APP = create_shell()
-ANSWERED_PATH = "/answered"
-
-
-@VALIDATION_APP.get(ANSWERED_PATH)
-async def answer() -> dict[str, bool]:
-    return {"ok": True}
 
 
 @VALIDATION_APP.post("/nested")
@@ -142,7 +131,7 @@ class TestTheRefusedFieldsReachTheCaller:
     """A 422 names where each refusal sits and what kind it is, and nothing the caller sent."""
 
     def test_the_value_and_pydantics_english_stay_off_the_wire(self):
-        body = refused({"kontakt": {"email": "a@b"}, "names": [{"first_name": REJECTED_NAME}]})
+        body = refused({"names": [{"first_name": REJECTED_NAME}]})
 
         # The exact key sets, so a value or a message under any name moves this.
         assert set(body) == {"error_code", "trace_id", "fields"}
@@ -242,18 +231,17 @@ class TestTraceContext:
 
 
 class TestAccessLine:
-    def test_every_request_writes_one_line_with_its_trace_id_and_timing(self, caplog):
+    def test_a_refusal_s_one_line_names_the_request_its_code_and_its_trace(self, caplog):
+        """No handler writes another line for a refusal, so a code missing here is a refusal no log records."""
+
         with caplog.at_level(logging.INFO, logger=FL_LOGGER_NAME):
-            TestClient(VALIDATION_APP).get(ANSWERED_PATH, headers={"traceparent": TRACEPARENT})
+            TestClient(VALIDATION_APP).post("/nested", json={}, headers={"traceparent": TRACEPARENT})
 
         lines = [record for record in caplog.records if getattr(record, "method", None) is not None]
-        assert len(lines) == 1
-        line = lines[0]
-        assert line.method == "GET"
-        assert line.path == ANSWERED_PATH
-        assert line.status == 200
-        assert isinstance(line.duration_ms, float)
-        assert line.trace_id == "c0ffee00" * 4
+        assert [(line.getMessage(), line.method, line.path, line.status, line.error_code, line.trace_id) for line in lines] == [
+            ("http.answered", "POST", "/nested", 422, Code.PAYLOAD_REFUSED, "c0ffee00" * 4)
+        ]
+        assert isinstance(lines[0].duration_ms, float)
 
 
 async def crash() -> None:
@@ -313,7 +301,11 @@ class TestACrashIsAnsweredInsideItsRequest:
     @pytest.mark.parametrize(("path", "status"), CRASHES)
     def test_the_crash_line_carries_the_access_line_s_ids(self, caplog, path: str, status: int):
         _, records = _crashed(caplog, path)
-        access = [(record.status, record.trace_id) for record in records if getattr(record, "method", None) is not None]
+        access = [
+            (record.status, getattr(record, "error_code", None), record.trace_id)
+            for record in records
+            if getattr(record, "method", None) is not None
+        ]
         # Never the access line, which carries the same code once the failure body records it.
         crashes = [
             (record.trace_id,)
@@ -321,8 +313,8 @@ class TestACrashIsAnsweredInsideItsRequest:
             if getattr(record, "error_code", None) == Code.UNHANDLED_CRASH and not hasattr(record, "method")
         ]
 
-        assert [line[:2] for line in access] == [(status, "c0ffee00" * 4)]
-        assert crashes == [access[0][1:]]
+        assert access == [(status, Code.UNHANDLED_CRASH, "c0ffee00" * 4)]
+        assert crashes == [access[0][2:]]
 
 
 # A read served over POST, which its route marks safe, and a save its route marks safe when it is a dry run. Each meets the

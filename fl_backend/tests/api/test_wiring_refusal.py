@@ -208,5 +208,3 @@ class TestEveryRefusalCarriesItsCode:
 
         assert refusal is not None
         assert refusal.error_code == Code.WIRING_GRUPPE_NOT_RUN
-        assert refusal.error_code != Code.WIRING_UNSUPPORTED
-        assert refusal.error_code != Code.WIRING_SEED_PAST_THE_OPENING_ROUND

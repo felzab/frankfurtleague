@@ -169,8 +169,6 @@ class TestAWritePastTheVersion:
                 return_document=ReturnDocument.AFTER,
             )
 
-            pressed, saved = pressed, saved
-
         def at(path: str) -> Any:
             value: Any = saved
             for key in path.split("."):
