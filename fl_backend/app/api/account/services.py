@@ -164,7 +164,7 @@ MayGive = Callable[[], Awaitable[bool]]
 
 
 async def may_always_give(_session: AsyncClientSession) -> bool:
-    """`Giving.may_give` of a record no state of which refuses a grant: a pupil's, whose every confirmed record stands live."""
+    """`GivingCriteria.may_give` of a record no state of which refuses a grant: a pupil's, whose every confirmed record stands live."""
 
     return True
 
@@ -226,7 +226,7 @@ async def press_withdrawal(
 
 
 @dataclass(frozen=True, kw_only=True)
-class Giving:
+class GivingCriteria:
     """What a kind taking grants judges one by: whether its found record may take one, and the day the media age is reckoned on."""
 
     # Asked in the press's own transaction, so a read behind it sees what the press's read saw.
@@ -250,7 +250,7 @@ async def press_own_einwilligung(
     own_entry: Mapping[str, Any],
     projection: Mapping[str, Any],
     owns: Callable[[Mapping[str, Any]], bool],
-    giving: Giving | None,
+    giving: GivingCriteria | None,
     write: OwnWrite,
     db: AsyncMongoClient,
     now: datetime,
