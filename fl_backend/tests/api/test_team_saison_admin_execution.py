@@ -1,12 +1,13 @@
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.teams.admin_router import delete_team, get_team_saison_admin, get_teams_admin, post_team_entry
-from app.api.teams.schemas import FLPostTeamEntryPayload, FLTeamListState, FLTeamsAdminFilterParams
+from app.api.teams.admin_router import delete_team, get_team_saison_admin, get_teams_admin
+from app.api.teams.schemas import FLTeamListState, FLTeamsAdminFilterParams
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -27,7 +28,7 @@ from tests.documents import (
 from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
-from tests.team_writes import save_the_team
+from tests.team_writes import enter_the_team, save_the_team
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -51,17 +52,15 @@ RULES = rules_document(number_of_gruppen=2, teams_per_gruppe=2, allowed_stufen=[
 
 EXIT = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-04-01"}
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
 
-
+@asynccontextmanager
 async def on_a_league(
     url: str,
-    body: Body,
     *,
     saison_status: str = "future",
     rows: Sequence[dict[str, Any]] = (),
     spiele: Sequence[dict[str, Any]] = (),
-) -> Any:
+) -> AsyncGenerator[AsyncDatabase]:
     """A season holding `ADLER` in A and `BIEBER` and `EULE` in B, one club outside it and one retired."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
@@ -86,7 +85,7 @@ async def on_a_league(
         if spiele:
             await database[Collection.SPIELE].insert_many(list(spiele))
 
-        return await body(database)
+        yield database
 
 
 def team_fields(**changed: Any) -> dict[str, Any]:
@@ -129,13 +128,8 @@ async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = No
     )
 
 
-async def enter(database: AsyncDatabase, team: dict[str, Any], *, gruppe: str = "A", trikot_farbe: str | None = "rot") -> Any:
-    return await post_team_entry(
-        saison_id=SAISON_ID,
-        entry_data=FLPostTeamEntryPayload.model_validate({"team": team, "gruppe": gruppe, "trikot_farbe": trikot_farbe}),
-        **wired(post_team_entry, database),
-        db=database.client,
-    )
+async def enter(database: AsyncDatabase, team: dict[str, Any], *, gruppe: str = "A", trikot_farbe: str | None = "rot") -> None:
+    await enter_the_team(database, saison_id=SAISON_ID, team=team, gruppe=gruppe, trikot_farbe=trikot_farbe)
 
 
 async def team_now(database: AsyncDatabase) -> Mapping[str, Any]:
@@ -152,36 +146,34 @@ class TestTheOneSave:
     async def test_a_refused_row_part_saves_none_of_the_team(self, mongo_replica_set_url: str):
         """Judged ahead of every write: a group move the row refuses leaves the rename unsaved, so the save is whole or nothing."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return await refused_code(save(database, gruppe="B", name="Adler neu")), await team_now(database), await row_now(database)
-
-        code, team, row = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as database:
+            code, team, row = (
+                await refused_code(save(database, gruppe="B", name="Adler neu")),
+                await team_now(database),
+                await row_now(database),
+            )
 
         assert code == Code.ENTRY_GRUPPE_FULL
         assert (team["name"], team["version"]) == ("Adler", 0)
         assert (row["name"], row["version"]) == ("Adler", 0)
 
     async def test_a_colour_moved_onto_another_row_s_is_refused(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.SAISON_TEAMS].update_one({"team_id": BIEBER}, {"$set": {"trikot_farbe": "rot"}})
             with pytest.raises(APIError) as refused:
                 await save(database, trikot_farbe="rot")
 
-            return refused.value, await row_now(database)
-
-        refusal, row = await on_a_league(mongo_replica_set_url, body)
+            refusal, row = refused.value, await row_now(database)
 
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults)) == (Code.TRIKOT_FARBE_TAKEN, (("trikot_farbe",),))
         assert row["trikot_farbe"] is None
 
     async def test_a_rename_onto_another_club_of_the_season_is_refused_on_its_box(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             with pytest.raises(APIError) as refused:
                 await save(database, name="Bieber")
 
-            return refused.value, await team_now(database), await row_now(database)
-
-        refusal, team, row = await on_a_league(mongo_replica_set_url, body)
+            refusal, team, row = refused.value, await team_now(database), await row_now(database)
 
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults)) == (Code.TEAM_NAME_TAKEN, (("name",),))
         assert (team["name"], row["name"]) == ("Adler", "Adler")
@@ -189,38 +181,36 @@ class TestTheOneSave:
     async def test_a_stored_pair_of_colours_locks_neither_team_s_other_fields(self, mongo_replica_set_url: str):
         """A pair the ruling found standing: refused on every save, the rename would need the other club's colour moved first."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.SAISON_TEAMS].update_many({"team_id": {"$in": [ADLER, BIEBER]}}, {"$set": {"trikot_farbe": "rot"}})
             await save(database, trikot_farbe="rot", name="Adler neu")
 
-            return await team_now(database)
+            team = await team_now(database)
 
-        assert (await on_a_league(mongo_replica_set_url, body))["name"] == "Adler neu"
+        assert team["name"] == "Adler neu"
 
     @pytest.mark.parametrize("moved", [Collection.TEAMS, Collection.SAISON_TEAMS])
     async def test_a_write_to_either_document_stales_the_save(self, mongo_replica_set_url: str, moved: Collection):
         """One count over two documents: judged on the club alone, a seat confirmed under the editor would go unseen."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             served = (await editor(database)).version
             await database[moved].update_one(
                 {"team_id": ADLER} if moved == Collection.SAISON_TEAMS else {"_id": ADLER}, {"$inc": {"version": 1}}
             )
-            return await refused_code(save(database, version=served, name="Adler neu")), (await team_now(database))["name"]
+            code, name = await refused_code(save(database, version=served, name="Adler neu")), (await team_now(database))["name"]
 
-        assert await on_a_league(mongo_replica_set_url, body) == (Code.VERSION_STALE, "Adler")
+        assert (code, name) == (Code.VERSION_STALE, "Adler")
 
     async def test_the_answer_is_the_version_the_next_read_serves(self, mongo_replica_set_url: str):
         """A rename's fan-out raises the row a second time, so an answer counting one write stales the editor's own next save."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             answer = await save(database, name="Adler neu", trikot_farbe="rot")
             served = (await editor(database)).version
-            second = await save(database, version=answer.version, name="Adler neu", trikot_farbe="blau")
+            again = await save(database, version=answer.version, name="Adler neu", trikot_farbe="blau")
 
-            return answer.version, served, second.version, (await row_now(database))["trikot_farbe"]
-
-        first, served, second, colour = await on_a_league(mongo_replica_set_url, body)
+            first, second, colour = answer.version, again.version, (await row_now(database))["trikot_farbe"]
 
         assert first == served
         assert second > first
@@ -229,12 +219,10 @@ class TestTheOneSave:
     async def test_a_finished_season_takes_the_team_and_keeps_its_row(self, mongo_replica_set_url: str):
         """A past season's row is the name it was played under, so the rename stops at the club."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url, saison_status="past") as database:
             answer = await save(database, name="Adler neu")
 
-            return answer.version, await team_now(database), await row_now(database)
-
-        version, team, row = await on_a_league(mongo_replica_set_url, body, saison_status="past")
+            version, team, row = answer.version, await team_now(database), await row_now(database)
 
         assert team["name"] == "Adler neu"
         assert (row["name"], row["version"]) == ("Adler", 0)
@@ -244,47 +232,45 @@ class TestTheOneSave:
     async def test_a_finished_season_refuses_its_row_moving_and_saves_nothing(self, mongo_replica_set_url: str, changed: dict[str, Any]):
         """Its table and podium are read off these rows, whatever else the save carries."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return await refused_code(save(database, name="Adler neu", **changed)), (await team_now(database))["name"]
+        async with on_a_league(mongo_replica_set_url, saison_status="past") as database:
+            code, name = await refused_code(save(database, name="Adler neu", **changed)), (await team_now(database))["name"]
 
-        assert await on_a_league(mongo_replica_set_url, body, saison_status="past") == (Code.SAISON_PAST, "Adler")
+        assert (code, name) == (Code.SAISON_PAST, "Adler")
 
 
 class TestTheRetirement:
     async def test_a_team_in_a_running_season_stays_in_the_league(self, mongo_replica_set_url: str):
         """Only a stale page reaches this, the button being locked: retired, the club drops out of the reads and placings shift."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return (
+        async with on_a_league(mongo_replica_set_url, saison_status="active") as database:
+            code, retired_on = (
                 await refused_code(delete_team(team_id=ADLER, **wired(delete_team, database), db=database.client, today=TODAY)),
                 (await team_now(database))["inactive_since"],
             )
 
-        assert await on_a_league(mongo_replica_set_url, body, saison_status="active") == (Code.RETIRE_BLOCKED, None)
+        assert (code, retired_on) == (Code.RETIRE_BLOCKED, None)
 
 
 class TestTheEntry:
     async def test_a_refused_entry_founds_no_team(self, mongo_replica_set_url: str):
         """The club is written first, so outside one transaction a full group leaves it in the league for nobody's asking."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return (
+        async with on_a_league(mongo_replica_set_url) as database:
+            code, founded = (
                 await refused_code(enter(database, {"kind": "new", "team": team_fields(name="Eschborn", shorthand="ESC")}, gruppe="B")),
                 await database[Collection.TEAMS].count_documents({"name": "Eschborn"}),
             )
 
-        assert await on_a_league(mongo_replica_set_url, body) == (Code.ENTRY_GRUPPE_FULL, 0)
+        assert (code, founded) == (Code.ENTRY_GRUPPE_FULL, 0)
 
     async def test_a_new_team_is_founded_and_entered_with_its_colour(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             await enter(database, {"kind": "new", "team": team_fields(name="Eschborn", shorthand="ESC")})
             founded = await database[Collection.TEAMS].find_one({"shorthand": "ESC"}, {"_id": 1})
             assert founded is not None, "the entry founded no club"
             acts = database[Collection.ACTION_LOG].find({"action": "team.entered"})
 
-            return await database[Collection.SAISON_TEAMS].find_one({"team_id": founded["_id"]}), [act["label"] async for act in acts]
-
-        row, acts = await on_a_league(mongo_replica_set_url, body)
+            row, acts = await database[Collection.SAISON_TEAMS].find_one({"team_id": founded["_id"]}), [act["label"] async for act in acts]
 
         assert row is not None
         assert (row["name"], row["shorthand"], row["gruppe"], row["trikot_farbe"], row["version"]) == ("Eschborn", "ESC", "A", "rot", 0)
@@ -294,48 +280,40 @@ class TestTheEntry:
     async def test_a_taken_shorthand_is_refused_on_its_box(self, mongo_replica_set_url: str):
         """A retired club's among them, which the unique index would answer with no field."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             with pytest.raises(APIError) as refused:
                 await enter(database, {"kind": "new", "team": team_fields(name="Eschborn", shorthand="DOR")})
 
-            return refused.value.error_code, tuple(fault.path for fault in refused.value.faults)
-
-        assert await on_a_league(mongo_replica_set_url, body) == (Code.DUPLICATE_KEY, (("shorthand",),))
+        assert (refused.value.error_code, tuple(fault.path for fault in refused.value.faults)) == (Code.DUPLICATE_KEY, (("shorthand",),))
 
     async def test_a_team_the_season_holds_is_refused_by_its_code(self, mongo_replica_set_url: str):
         """A dialog left open over an acceptance: named by its code, so the screen words it where the unique index would not."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return (
+        async with on_a_league(mongo_replica_set_url) as database:
+            code, rows = (
                 await refused_code(enter(database, {"kind": "known", "team_id": str(ADLER)})),
                 await database[Collection.SAISON_TEAMS].count_documents({"team_id": ADLER, "saison_id": SAISON_ID}),
             )
 
-        code, rows = await on_a_league(mongo_replica_set_url, body)
-
         assert (code, rows) == (Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED, 1)
 
     async def test_a_team_named_as_another_of_the_season_is_refused_on_the_picker(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.TEAMS].update_one({"_id": CRONBERG}, {"$set": {"name": "Bieber"}})
             with pytest.raises(APIError) as refused:
                 await enter(database, {"kind": "known", "team_id": str(CRONBERG)})
 
-            return refused.value, await database[Collection.SAISON_TEAMS].count_documents({"team_id": CRONBERG})
-
-        refusal, rows = await on_a_league(mongo_replica_set_url, body)
+            refusal, rows = refused.value, await database[Collection.SAISON_TEAMS].count_documents({"team_id": CRONBERG})
 
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults), rows) == (Code.TEAM_NAME_TAKEN, (("team",),), 0)
 
     async def test_a_colour_another_row_holds_is_refused_on_its_box_and_writes_no_row(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.SAISON_TEAMS].update_one({"team_id": BIEBER}, {"$set": {"trikot_farbe": "rot"}})
             with pytest.raises(APIError) as refused:
                 await enter(database, {"kind": "known", "team_id": str(CRONBERG)}, trikot_farbe="rot")
 
-            return refused.value, await database[Collection.SAISON_TEAMS].count_documents({"team_id": CRONBERG})
-
-        refusal, rows = await on_a_league(mongo_replica_set_url, body)
+            refusal, rows = refused.value, await database[Collection.SAISON_TEAMS].count_documents({"team_id": CRONBERG})
 
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults), rows) == (Code.TRIKOT_FARBE_TAKEN, (("trikot_farbe",),), 0)
 
@@ -344,29 +322,25 @@ class TestTheList:
     async def test_only_the_retired_filter_reads_past_the_seasons_rows(self, mongo_replica_set_url: str):
         """A retired club holds no row of the season, so nothing else leads to the page that brings it back."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return [[row.name for row in (await listing(database, state=state)).teams] for state in (None, "retired")]
-
-        everyone, retired = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as database:
+            everyone, retired = [[row.name for row in (await listing(database, state=state)).teams] for state in (None, "retired")]
 
         assert everyone == ["Adler", "Bieber", "Eule"]
         assert retired == ["Dornbusch"]
 
     async def test_a_departed_team_stands_under_its_own_state(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.SAISON_TEAMS].update_one({"team_id": BIEBER}, {"$set": {"austritt": EXIT}})
 
-            return [[row.name for row in (await listing(database, state=state)).teams] for state in ("active", "departed")]
+            listed = [[row.name for row in (await listing(database, state=state)).teams] for state in ("active", "departed")]
 
-        assert await on_a_league(mongo_replica_set_url, body) == [["Adler", "Eule"], ["Bieber"]]
+        assert listed == [["Adler", "Eule"], ["Bieber"]]
 
     async def test_the_entry_offers_the_teams_it_would_take(self, mongo_replica_set_url: str):
         """Neither a club already entered, which the unique index refuses, nor a retired one, which `team_retired` does."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return (await listing(database)).entry
-
-        offer = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as database:
+            offer = (await listing(database)).entry
 
         assert [team.name for team in offer.teams] == ["Cronberg"]
         assert [(group.gruppe, group.full) for group in offer.gruppen] == [("A", False), ("B", True)]
@@ -374,20 +348,18 @@ class TestTheList:
 
     @pytest.mark.parametrize("saison_status", ["active", "past"])
     async def test_only_a_planned_season_offers_the_entry(self, mongo_replica_set_url: str, saison_status: str):
-        async def body(database: AsyncDatabase) -> Any:
-            return (await listing(database)).entry.closed
+        async with on_a_league(mongo_replica_set_url, saison_status=saison_status) as database:
+            closed = (await listing(database)).entry.closed
 
-        assert await on_a_league(mongo_replica_set_url, body, saison_status=saison_status) is True
+        assert closed is True
 
 
 class TestTheEditorRead:
     async def test_a_team_outside_the_season_answers_with_no_row(self, mongo_replica_set_url: str):
         """A retired club's page is its way back, so the read answers rather than 404s."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return await editor(database, DORNBUSCH)
-
-        view = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as database:
+            view = await editor(database, DORNBUSCH)
 
         assert view.membership is None
         assert view.link is None
@@ -396,14 +368,12 @@ class TestTheEditorRead:
     async def test_a_team_s_own_colour_stays_open_to_it_where_the_entry_counts_it_taken(self, mongo_replica_set_url: str):
         """An editor closing its own colour would read as refusing the save that keeps it; a row with no colour holds none."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             rows = database[Collection.SAISON_TEAMS]
             await rows.update_one({"team_id": ADLER}, {"$set": {"trikot_farbe": "rot"}})
             await rows.update_one({"team_id": BIEBER}, {"$set": {"trikot_farbe": "bordeaux"}})
 
-            return (await listing(database)).entry.taken, (await editor(database)).taken_trikot_farben
-
-        offered, edited = await on_a_league(mongo_replica_set_url, body)
+            offered, edited = (await listing(database)).entry.taken, (await editor(database)).taken_trikot_farben
 
         assert sorted(offered) == ["bordeaux", "rot"]
         assert edited == ["bordeaux"]
@@ -415,10 +385,8 @@ class TestTheEditorRead:
             spiel_id=ObjectId(), saison_id=SAISON_ID, spiel_nr=1, spieltag_id=SPIELTAG_OID, team1={"team_id": ADLER, "tore": None}
         )
 
-        async def body(database: AsyncDatabase) -> Any:
-            return await editor(database)
-
-        view = await on_a_league(mongo_replica_set_url, body, spiele=[spiel])
+        async with on_a_league(mongo_replica_set_url, spiele=[spiel]) as database:
+            view = await editor(database)
 
         assert view.gruppe_locked is True
         assert view.retire_blocked_by == SAISON_ID
@@ -427,10 +395,8 @@ class TestTheEditorRead:
     async def test_the_link_box_says_what_the_press_would_do(self, mongo_replica_set_url: str):
         """The press's own plan: a box saying otherwise offers a send that mails nobody."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return (await editor(database)).link
-
-        link = await on_a_league(mongo_replica_set_url, body)
+        async with on_a_league(mongo_replica_set_url) as database:
+            link = (await editor(database)).link
 
         assert link.invitation is None
         assert link.skipped == "no_kontakt_block"
@@ -439,12 +405,10 @@ class TestTheEditorRead:
     async def test_a_seat_serves_neither_its_birthdate_nor_its_consents_evidence(self, mongo_replica_set_url: str):
         """Both are stored for the age check and the proof, and no page of the administration shows either."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             seated = kontakte_document(trainer=kontaktperson_document("Theo", confirmed_at="2026-04-01"))
             await database[Collection.SAISON_TEAMS].update_one({"team_id": ADLER}, {"$set": {"kontakte": seated}})
-            return (await editor(database)).model_dump(mode="json", by_alias=True)["membership"]["kontakte"]
-
-        kontakte = await on_a_league(mongo_replica_set_url, body)
+            kontakte = (await editor(database)).model_dump(mode="json", by_alias=True)["membership"]["kontakte"]
 
         assert set(kontakte["trainer"]) == {"first_name", "last_name", "email", "phone", "einwilligung"}
         assert kontakte["trainer"]["einwilligung"] == {"scope": "kontakt_data", "confirmed_at": "2026-04-01", "media": False}
@@ -493,12 +457,10 @@ class TestTheExitDialogsRecipients:
     async def test_the_read_names_whom_an_exit_would_mail_by_the_day_it_reaches_them_from(self, mongo_replica_set_url: str):
         """Named by fixed words, the dialog would promise mails to an opponent no seat reaches and a referee never asked."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url, saison_status="active", spiele=[AGAINST_BIEBER, AGAINST_EULE]) as database:
             await seat_bieber_and_ask_the_referee(database)
 
-            return (await editor(database)).austritt_recipients
-
-        served = await on_a_league(mongo_replica_set_url, body, saison_status="active", spiele=[AGAINST_BIEBER, AGAINST_EULE])
+            served = (await editor(database)).austritt_recipients
 
         assert [(entry.date, sorted(recipient.name for recipient in entry.recipients)) for entry in served] == [
             ("2026-04-20", ["Bieber", "Otto Gruber"])

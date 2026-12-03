@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -11,8 +11,10 @@ from app.api.spiele.crud import advance_bracket_winners
 from app.api.teams.services import build_team_pipeline
 from app.core.collections import Collection
 from tests import documents
-from tests.database import a_clean_database, held_corpus, shared_client
+from tests.database import a_clean_database, held_corpus
 from tests.documents import confirmed_kenntnisnahme
+from tests.handles import wired
+from tests.stored import the_row
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_teams_public_read_test")
@@ -38,8 +40,6 @@ RETIRED_ON = "2026-08-01"
 KONTAKT_EMAIL = "a.koerner@helmholtz.example.net"
 KONTAKT_PHONE = "+49 171 3920000"
 KONTAKT_BIRTH_DATE = "1984-05-09"
-
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
 
 
 def saison_document(saison_id: str = SAISON, status: str = "active") -> dict[str, Any]:
@@ -86,26 +86,22 @@ def junction_row(key: str, shorthand: str, saison_id: str = SAISON) -> dict[str,
 # Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
 # from being left as a claim.
 @pytest.fixture(scope="module")
-async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
+async def corpus(mongo_replica_set_url: str) -> AsyncIterator[AsyncDatabase]:
     """A running season and a live club, its junction row carrying three people's contact records."""
 
-    async def seed(database: AsyncDatabase) -> None:
+    async def seed(database: AsyncDatabase) -> AsyncDatabase:
         await database[Collection.SAISONS].insert_one(saison_document())
         await database[Collection.TEAMS].insert_one(team_document("Helmholtz", "HGX", inactive_since=None))
         await database[Collection.SAISON_TEAMS].insert_one(junction_row("Helmholtz", "HGX"))
 
-    async with held_corpus(mongo_replica_set_url, DATABASE_NAME, seed):
-        yield mongo_replica_set_url
+        return database
 
-
-async def on_a_league(url: str, body: Body) -> Any:
-    return await body(shared_client(url)[DATABASE_NAME])
+    async with held_corpus(mongo_replica_set_url, DATABASE_NAME, seed) as database:
+        yield database
 
 
 async def read_saison_teams(database: AsyncDatabase, saison_id: str = SAISON) -> Any:
-    return await get_saison_teams(
-        saison_id=saison_id, saisons_collection=database[Collection.SAISONS], teams_collection=database[Collection.TEAMS]
-    )
+    return await get_saison_teams(saison_id=saison_id, **wired(get_saison_teams, database))
 
 
 GRUPPENPHASE_SPIELTAG = ObjectId("6890a1b2c3d4e5f607420101")
@@ -191,8 +187,7 @@ class TestTheBracketPlacesTheTeamsTheTableRanks:
 
                 async def resolve(transaction: Any) -> Any:
                     return await advance_bracket_winners(
-                        spiele_collection=database[Collection.SPIELE],
-                        teams_collection=database[Collection.TEAMS],
+                        **wired(advance_bracket_winners, database),
                         saison_id=saison_id,
                         rules=rules,
                         session=transaction,
@@ -213,16 +208,12 @@ class TestTheBracketPlacesTheTeamsTheTableRanks:
 class TestTheBaseTierReadsWithholdTheJunctionsContactRecords:
     """Three people's email, phone number and date of birth sit on the junction row, and the season's team list joins it."""
 
-    async def test_the_aggregation_carries_none_of_it_back(self, seeded_url: str):
+    async def test_the_aggregation_carries_none_of_it_back(self, corpus: AsyncDatabase):
         """The RAW documents, before any model sees them: what the driver returned is what a leak would have to travel in."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            pipeline = build_team_pipeline(saison_id=SAISON)
-            stored = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM_OIDS["Helmholtz"]})
-
-            return stored, await (await database[Collection.TEAMS].aggregate(pipeline)).to_list(length=None)
-
-        stored, rows = await on_a_league(seeded_url, body)
+        pipeline = build_team_pipeline(saison_id=SAISON)
+        stored = await the_row(corpus, Collection.SAISON_TEAMS, {"team_id": TEAM_OIDS["Helmholtz"]})
+        rows = await (await corpus[Collection.TEAMS].aggregate(pipeline)).to_list(length=None)
 
         # Every case of this class would pass as well over a season whose rows carried no contacts at all.
         assert stored["kontakte"]["trainer"]["email"] == KONTAKT_EMAIL
@@ -232,8 +223,8 @@ class TestTheBaseTierReadsWithholdTheJunctionsContactRecords:
             assert "kontakte" not in row
             assert KONTAKT_PHONE not in repr(row)
 
-    async def test_the_season_s_team_list_serves_none_of_it(self, seeded_url: str):
-        response = await on_a_league(seeded_url, read_saison_teams)
+    async def test_the_season_s_team_list_serves_none_of_it(self, corpus: AsyncDatabase):
+        response = await read_saison_teams(corpus)
 
         assert response.teams
         assert KONTAKT_EMAIL not in response.model_dump_json()

@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -25,6 +26,7 @@ from tests.austritt_corpus import (
     told,
 )
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.worker import worker_database
 
@@ -34,14 +36,12 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_austritt_notice_test")
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-async def on_a_league(url: str, body: Body, *, spiele: list[dict[str, Any]]) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str, *, spiele: list[dict[str, Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await the_league(database, spiele=spiele)
 
-        return await body(database, client)
+        yield database, client
 
 
 async def save_the_exit(database: AsyncDatabase, client: AsyncMongoClient) -> None:
@@ -49,9 +49,7 @@ async def save_the_exit(database: AsyncDatabase, client: AsyncMongoClient) -> No
 
     async def owe(session: AsyncClientSession) -> None:
         await owe_the_austritt_notices_in_session(
-            spiele_collection=database[Collection.SPIELE],
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            outbox_collection=database[Collection.OUTBOX],
+            **wired(owe_the_austritt_notices_in_session, database),
             saison_id=SAISON_ID,
             team_id=DEPARTED,
             exit_day=EXIT_DAY,
@@ -85,12 +83,10 @@ class TestAnOpponentHearsOfAnExitAtTheExitsOwnWrite:
             spiel(9, DEPARTED, GONE_TOO, LATER),
         ]
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url, spiele=spiele) as (database, client):
             await save_the_exit(database, client)
 
-            return await database[Collection.OUTBOX].find().to_list(), await told(database, client)
-
-        rows, notices = await on_a_league(mongo_replica_set_url, body, spiele=spiele)
+            rows, notices = await database[Collection.OUTBOX].find().to_list(), await told(database, client)
 
         assert sorted(notices) == addresses(OPPONENT)
         for notice in notices.values():
