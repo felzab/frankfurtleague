@@ -481,11 +481,6 @@ def compose_person_update(*, registrierung_raw: Mapping[str, Any], saved: Any, a
     """
 
     fields = _person_fields(registrierung_raw=registrierung_raw, address=address)
-    # No write stores a person without a record, so a matched person holding none is a hand edit: renewing fails on the
-    # dotted paths below, and leaving it keeps a person nobody asked.
-    if not isinstance(saved, Mapping):
-        raise ValueError("a matched person holding no consent record is no person to admit")
-
     renewed = compose_renewed(
         path="einwilligung",
         saved=saved,
