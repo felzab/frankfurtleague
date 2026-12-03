@@ -47,7 +47,7 @@ KARL_ID = ObjectId("6890a1b2c3d4e5f607e50043")
 
 # Otto's fixtures of the season, each named for where his list puts it.
 TO_ANSWER = ObjectId("6890a1b2c3d4e5f607e50011")
-REPORT_OWED = ObjectId("6890a1b2c3d4e5f607e50012")
+SPIELBERICHT_OWED = ObjectId("6890a1b2c3d4e5f607e50012")
 REPORTED = ObjectId("6890a1b2c3d4e5f607e50013")
 TO_COME = ObjectId("6890a1b2c3d4e5f607e50014")
 CALLED_OFF = ObjectId("6890a1b2c3d4e5f607e50015")
@@ -90,7 +90,7 @@ def spiel(spiel_id: ObjectId, spiel_nr: int, date: str, *, schiedsrichter_id: Ob
 
 SPIELE = [
     spiel(TO_ANSWER, 1, "2027-05-20", spielort={"spielort_id": SPIELORT, "mietpreis": 40}),
-    spiel(REPORT_OWED, 2, "2027-05-03"),
+    spiel(SPIELBERICHT_OWED, 2, "2027-05-03"),
     spiel(REPORTED, 3, "2027-05-01"),
     spiel(TO_COME, 4, "2027-05-24"),
     spiel(CALLED_OFF, 5, "2027-05-22", sonderereignis="annulliert"),
@@ -121,10 +121,10 @@ async def seed(database: AsyncDatabase, *, saison_status: str) -> None:
     )
     await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost"))
     await database[Collection.SPIELTAGE].insert_one(documents.spieltag_document(SPIELTAG, SAISON_ID, 1))
-    consent = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2027-04-01")
+    einwilligung = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2027-04-01")
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
-            documents.schiedsrichter_document(schiedsrichter_id, email=email, name=name, default_payment=20, einwilligung=consent)
+            documents.schiedsrichter_document(schiedsrichter_id, email=email, name=name, default_payment=20, einwilligung=einwilligung)
             for schiedsrichter_id, email, name in ((OTTO_ID, OTTO, "Otto Gruber"), (UTE_ID, UTE, "Ute Lang"), (KARL_ID, KARL, "Karl Ebert"))
         ]
     )
@@ -138,7 +138,7 @@ async def seed(database: AsyncDatabase, *, saison_status: str) -> None:
             row(TO_ANSWER, _id=ObjectId("6890a1b2c3d4e5f607e50050"), ansetzung=moved, closed={"reason": "ansetzung_changed"}),
             row(TO_ANSWER, _id=ObjectId("6890a1b2c3d4e5f607e50051")),
             row(TO_ANSWER, _id=ObjectId("6890a1b2c3d4e5f607e50052"), schiedsrichter_id=UTE_ID),
-            row(REPORT_OWED, answer=AGREED),
+            row(SPIELBERICHT_OWED, answer=AGREED),
             row(TO_COME, answer={**AGREED, "by": {"kind": "admin"}, "reason": "Am Telefon zugesagt"}),
             row(CALLED_OFF, answer=AGREED),
         ]
@@ -173,7 +173,7 @@ async def own_saisons(database: AsyncDatabase, client: AsyncMongoClient, identif
 
 
 class TestTheSaisonsSpiele:
-    async def test_every_spiel_booked_to_them_in_the_order_the_draw_numbered_them(self, mongo_replica_set_url: str):
+    async def test_every_spiel_booked_to_them_in_the_order_the_spielplan_numbered_them(self, mongo_replica_set_url: str):
         """As a club's own list serves its matches; Ute's fixture and last season's are not on the list."""
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
@@ -184,7 +184,7 @@ class TestTheSaisonsSpiele:
             for entry in answer.spiele
         ] == [
             (TO_ANSWER, "valid", False, False, False, None),
-            (REPORT_OWED, "agreed", False, True, True, None),
+            (SPIELBERICHT_OWED, "agreed", False, True, True, None),
             (REPORTED, None, True, True, False, None),
             (TO_COME, "agreed", False, False, False, None),
             (CALLED_OFF, "cancelled", False, False, False, "annulliert"),
@@ -196,7 +196,7 @@ class TestTheSaisonsSpiele:
         assert (to_answer.team1 and to_answer.team1.name, to_answer.team2 and to_answer.team2.name) == ("Adler", "Biber")
         assert to_answer.spielort is not None and to_answer.spielort.name == "Halle Ost"
 
-    async def test_once_the_saison_has_ended_no_report_is_written_or_owed(self, mongo_replica_set_url: str):
+    async def test_once_the_saison_has_ended_no_spielbericht_is_written_or_owed(self, mongo_replica_set_url: str):
         async with on_the_league(mongo_replica_set_url, saison_status="past") as (database, client):
             answer = await own_spiele(database, client)
 

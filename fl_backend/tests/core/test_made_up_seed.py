@@ -170,8 +170,8 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
                 judge(find_austritt_refusal(start_date=saison["start_date"], started=started), f"{label}, {row['name']}'s exit")
 
     spiele = {spiel["_id"]: spiel for seeded in league.played for spiel in seeded.spiele}
-    for report in league.spielberichte:
-        spiel = spiele[report["spiel_id"]]
+    for spielbericht in league.spielberichte:
+        spiel = spiele[spielbericht["spiel_id"]]
         what = f"the report on match {spiel['spiel_nr']} of season {spiel['saison_id']}"
         judge(find_not_played_refusal(date=spiel["date"], time=spiel["time"], now=league.now), what)
         judge(find_cancelled_refusal(sonderereignis=spiel["sonderereignis"]), what)

@@ -63,12 +63,12 @@ ROW_OID = ObjectId("6890a1b2c3d4e5f607870002")
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607870011")
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607870021")
 OBJECTING_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607870023")
-APPLICATION_OID = ObjectId("6890a1b2c3d4e5f607870031")
-DECLINED_APPLICATION_OID = ObjectId("6890a1b2c3d4e5f607870032")
-REGISTRATION_OID = ObjectId("6890a1b2c3d4e5f607870041")
+BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607870031")
+DECLINED_BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607870032")
+REGISTRIERUNG_OID = ObjectId("6890a1b2c3d4e5f607870041")
 
 ROW_LINK = "the-season-rows-link"
-APPLICATION_LINK = "the-applications-link"
+BEWERBUNG_LINK = "the-applications-link"
 SCHIEDSRICHTER_LINK = "the-referees-link"
 
 
@@ -113,7 +113,7 @@ async def seeded(database: AsyncDatabase) -> None:
     await database[Collection.BEWERBUNGEN].insert_many(
         [
             bewerbung_document(
-                APPLICATION_OID,
+                BEWERBUNG_OID,
                 SAISON_ID,
                 "submitted",
                 kontakte=kontakte_document(trainer=seat(PERSON)),
@@ -122,14 +122,14 @@ async def seeded(database: AsyncDatabase) -> None:
                 team_id=TEAM_OID,
             ),
             bewerbung_document(
-                DECLINED_APPLICATION_OID,
+                DECLINED_BEWERBUNG_OID,
                 SAISON_ID,
                 "submitted",
                 kontakte=kontakte_document(trainer=seat(DECLINER, confirmed=False), ansprechperson=seat(PERSON)),
                 submitted_at="2126-10-01",
                 confirmation_deadline="2126-10-15",
                 team_id=TEAM_OID,
-                link_prefix=APPLICATION_LINK,
+                link_prefix=BEWERBUNG_LINK,
                 sent_at="2126-10-01",
             ),
         ]
@@ -160,13 +160,13 @@ async def seeded(database: AsyncDatabase) -> None:
     )
     await database[Collection.REGISTRIERUNGEN].insert_one(
         registrierung_document(
-            REGISTRATION_OID,
+            REGISTRIERUNG_OID,
             REGISTRANT,
             saison_id=SAISON_ID,
             team_id=TEAM_OID,
             first_name="Jonas",
             last_name="Jungspund",
-            token=str(REGISTRATION_OID),
+            token=str(REGISTRIERUNG_OID),
             submitted_at="2126-09-20",
             deadline="2126-09-27",
             position="Mittelfeld",
@@ -195,14 +195,14 @@ def declined(token: str) -> dict[str, str]:
     return {"token": token, "answer": "declined"}
 
 
-async def registration_withdrawal(http: AsyncClient, database: AsyncDatabase) -> Any:
+async def registrierung_withdrawal(http: AsyncClient, database: AsyncDatabase) -> Any:
     """Its confirmation stamped evidence, so the page serves that evidence's state."""
 
-    stored = await database[Collection.REGISTRIERUNGEN].find_one({"_id": REGISTRATION_OID})
+    stored = await database[Collection.REGISTRIERUNGEN].find_one({"_id": REGISTRIERUNG_OID})
     assert stored is not None
 
     return await http.patch(
-        f"{V}/registrierungen/{REGISTRATION_OID}/einwilligung",
+        f"{V}/registrierungen/{REGISTRIERUNG_OID}/einwilligung",
         json=withdrawal(SPIELER_TEXT_VERSIONS, stored["einwilligung"], scope="internal", media=True),
         headers=as_person(REGISTRANT),
     )
@@ -247,21 +247,21 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
     ),
     "a pending application seat's withdrawal": (
         lambda http, _database: http.patch(
-            f"{V}/bewerbungen/{APPLICATION_OID}/einwilligung",
+            f"{V}/bewerbungen/{BEWERBUNG_OID}/einwilligung",
             json=withdrawal(SEAT_TEXT_VERSIONS, seat(PERSON)["einwilligung"], scope="kontakt_data_whatsapp", media=False),
             headers=as_person(PERSON),
         ),
         "withdrawal",
         Collection.BEWERBUNGEN,
-        APPLICATION_OID,
+        BEWERBUNG_OID,
         ["trainer"],
     ),
-    "a pending registration's withdrawal": (registration_withdrawal, "withdrawal", Collection.REGISTRIERUNGEN, REGISTRATION_OID, []),
+    "a pending registration's withdrawal": (registrierung_withdrawal, "withdrawal", Collection.REGISTRIERUNGEN, REGISTRIERUNG_OID, []),
     "an objection on an application": (
-        lambda http, _database: http.post(f"{V}/bewerbungen/confirmation", json=declined(f"{APPLICATION_LINK}-trainer"), headers=BASE_AUTH),
+        lambda http, _database: http.post(f"{V}/bewerbungen/confirmation", json=declined(f"{BEWERBUNG_LINK}-trainer"), headers=BASE_AUTH),
         "objection",
         Collection.BEWERBUNGEN,
-        DECLINED_APPLICATION_OID,
+        DECLINED_BEWERBUNG_OID,
         ["trainer"],
     ),
     "an objection on a season row": (
@@ -315,7 +315,7 @@ async def pressed_in_turn(url: str, caplog: pytest.LogCaptureFixture) -> dict[st
 # Each objection's one Protokoll row, the administration's one record of it: what was done, by whom, for which club,
 # on which record (none for a referee, whom the objection erases) and about which school.
 OBJECTION_ROWS = {
-    "an objection on an application": ("bewerbung.seat_objected", "kontakt", None, DECLINED_APPLICATION_OID, "Helmholtz-Gymnasium"),
+    "an objection on an application": ("bewerbung.seat_objected", "kontakt", None, DECLINED_BEWERBUNG_OID, "Helmholtz-Gymnasium"),
     "an objection on a season row": ("team.seat_objected", "kontakt", "Helmholtz", TEAM_OID, None),
     "a referee's objection": ("schiedsrichter.objected", "schiedsrichter", None, None, None),
 }

@@ -54,8 +54,8 @@ TODAY = "2026-08-25"
 # Noon of that day, the instant a match save reads its day from.
 NOW = datetime(2026, 8, 25, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 
-GROUPS = 4
-TEAMS_PER_GROUP = 4
+GRUPPEN = 4
+TEAMS_PER_GRUPPE = 4
 QUALIFIERS = 2
 
 # The result the seed enters on every fixture of a season it needs finished, since a fixture carrying any result owes none.
@@ -80,7 +80,7 @@ def seeded_saison(saison_id: str, status: str) -> dict[str, Any]:
         status,
         start_date=f"{saison_id}-09-01",
         end_date=f"{saison_id}-12-31",
-        rules=rules_document(qualifiers_per_gruppe=QUALIFIERS, number_of_gruppen=GROUPS, teams_per_gruppe=TEAMS_PER_GROUP),
+        rules=rules_document(qualifiers_per_gruppe=QUALIFIERS, number_of_gruppen=GRUPPEN, teams_per_gruppe=TEAMS_PER_GRUPPE),
     )
 
 
@@ -98,7 +98,7 @@ def entry_rows(saison_id: str) -> list[dict[str, Any]]:
             _id=ObjectId(f"6890a1b2c3d4e5f60{ENTRY_BLOCK[saison_id]}7{index:05d}"),
             gruppe=gruppe,
         )
-        for index, (seat, gruppe) in enumerate(product(range(TEAMS_PER_GROUP), offered_gruppen(GROUPS)))
+        for index, (seat, gruppe) in enumerate(product(range(TEAMS_PER_GRUPPE), offered_gruppen(GRUPPEN)))
     ]
 
 
@@ -170,7 +170,7 @@ async def call_patch_start(database: AsyncDatabase, *, saisons_collection: Any, 
     )
 
 
-async def call_enter_a_result(database: AsyncDatabase) -> None:
+async def call_enter_an_ergebnis(database: AsyncDatabase) -> None:
     """The rival write: one drawn group fixture of the target takes a result, straight into `spiele`, which fixes its start."""
 
     spiel = await database[Collection.SPIELE].find_one({"saison_id": TARGET, "saison_phase": "gruppenphase"})
@@ -179,7 +179,7 @@ async def call_enter_a_result(database: AsyncDatabase) -> None:
     await database[Collection.SPIELE].update_one({"_id": spiel["_id"]}, {"$set": {"ergebnis": FINAL_SCORE}})
 
 
-async def results_entered(database: AsyncDatabase) -> int:
+async def ergebnisse_entered(database: AsyncDatabase) -> int:
     return await database[Collection.SPIELE].count_documents({"saison_id": TARGET, "ergebnis": FINAL_SCORE})
 
 
@@ -212,10 +212,10 @@ class TestTwoFirstActivationsRacing:
         assert (outcome, statuses) == (Code.ACTIVATE_SAISON_UNFINISHED, {TARGET: "future", RIVAL: "active"})
 
 
-class TestAResultLandingMidPatchIsJudgedAgain:
+class TestAnErgebnisLandingMidPatchIsJudgedAgain:
     """A result lands in `spiele`, which a moved start anchors, between the season patch's judgement and its write."""
 
-    async def test_the_moved_start_is_refused_on_the_result_entered_under_it(self, mongo_replica_set_url: str):
+    async def test_the_moved_start_is_refused_on_the_ergebnis_entered_under_it(self, mongo_replica_set_url: str):
         """Drop the fixtures' anchor from `patch_saison` and this fails."""
 
         async with on_a_league(mongo_replica_set_url, saisons=[seeded_saison(TARGET, "future")], entered=(TARGET,), drawn=(TARGET,)) as (
@@ -224,7 +224,7 @@ class TestAResultLandingMidPatchIsJudgedAgain:
         ):
 
             async def score_between() -> None:
-                await call_enter_a_result(database)
+                await call_enter_an_ergebnis(database)
 
             saisons = InterleavedCollection(database[Collection.SAISONS], score_between, before="find_one_and_update")
 
@@ -232,7 +232,7 @@ class TestAResultLandingMidPatchIsJudgedAgain:
                 await call_patch_start(database, saisons_collection=saisons, start_date=MOVED_START)
 
             start = await start_now(database)
-            entered = await results_entered(database)
+            entered = await ergebnisse_entered(database)
 
         # The draw records nothing, so no fixture had taken place when this request first judged: the
         # refusal can only come from the retry the anchor's conflict forces.

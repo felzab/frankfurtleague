@@ -279,14 +279,14 @@ STORED_AT = "2026-01-20T11:00:00+00:00"
 STORED_GRANT = {choice: {"at": STORED_AT, "text_version": label} for choice, label in SPIELER_TEXT_VERSIONS.items()}
 
 
-def granted_by_an_earlier_registration() -> dict[str, Any]:
+def granted_by_an_earlier_registrierung() -> dict[str, Any]:
     return documents.own_einwilligung_document(
         text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20", at=STORED_AT, media=True
     )
 
 
 class TestWhatAnAdmissionWrites:
-    async def test_a_new_person_is_written_with_the_folded_address_and_the_registrations_record(self, mongo_replica_set_url: str):
+    async def test_a_new_person_is_written_with_the_folded_address_and_the_registrierungs_record(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             registrierung_id = await seed(database, registrierung_document())
             await admit(database, client, registrierung_id)
@@ -316,7 +316,7 @@ class TestWhatAnAdmissionWrites:
             "inactive_since": None,
         }
 
-    async def test_the_registration_is_gone_and_its_values_survive_nowhere(self, mongo_replica_set_url: str):
+    async def test_the_registrierung_is_gone_and_its_values_survive_nowhere(self, mongo_replica_set_url: str):
         """The as-typed address and the link's hash exist in the registration alone; the name and the birthdate became the person."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -405,7 +405,7 @@ class TestTheStufe:
 
 
 class TestTheKaderCap:
-    async def test_the_registration_past_the_cap_is_refused_and_every_collection_stays(self, mongo_replica_set_url: str):
+    async def test_the_registrierung_past_the_cap_is_refused_and_every_collection_stays(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, kader_size=3) as (database, client):
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
@@ -470,7 +470,7 @@ class TestTheKaderCap:
         assert (marked, outcome) == (full, Code.KADER_FULL if full else COMMITTED)
 
 
-class TestAnUnconfirmedRegistration:
+class TestAnUnconfirmedRegistrierung:
     async def test_it_is_listed_marked_inadmissible_and_resolved_to_nobody(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.SPIELER].insert_one(a_stored_person(ObjectId()))
@@ -540,14 +540,14 @@ class TestThePersonAnAdmissionNames:
         assert len(rows) == 1
         assert len(stored) == 1 and stored[0]["birth_date"] == BIRTH_DATE
 
-    async def test_a_returning_persons_record_is_renewed_with_the_registrations_evidence(self, mongo_replica_set_url: str):
+    async def test_a_returning_persons_record_is_renewed_with_the_registrierungs_evidence(self, mongo_replica_set_url: str):
         """The confirmation page promises renewal, so the registration's evidence renews the record, an older narrowed answer ignored."""
 
         stored_id = ObjectId()
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.SPIELER].insert_one(
-                a_stored_person(stored_id, einwilligung={**granted_by_an_earlier_registration(), "media": False})
+                a_stored_person(stored_id, einwilligung={**granted_by_an_earlier_registrierung(), "media": False})
             )
             registrierung_id = await seed(database, registrierung_document())
             fresh = (await database[Collection.REGISTRIERUNGEN].find_one({"_id": registrierung_id}) or {})["einwilligung"]
@@ -566,7 +566,7 @@ class TestThePersonAnAdmissionNames:
             },
         }
 
-    async def test_a_withdrawal_the_person_made_after_confirming_the_registration_stands(self, mongo_replica_set_url: str):
+    async def test_a_withdrawal_the_person_made_after_confirming_the_registrierung_stands(self, mongo_replica_set_url: str):
         """The interleaving the per-choice renewal exists for: media granted at the registration, withdrawn afterwards, then admitted."""
 
         stored_id = ObjectId()
@@ -580,7 +580,7 @@ class TestThePersonAnAdmissionNames:
         )["$set"]["einwilligung"]
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registration()))
+            await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registrierung()))
             registrierung_id = await seed(database, registrierung_document(einwilligung=confirmed))
             stored = (await database[Collection.SPIELER].find_one({"_id": stored_id}) or {})["einwilligung"]
             # The account page's own composer over the stored block, so the case drives what that write leaves.
@@ -615,7 +615,7 @@ class TestThePersonAnAdmissionNames:
         )
         assert einwilligung["confirmed_at"] == "2026-03-31"
 
-    async def test_a_withdrawal_the_pupil_made_on_the_pending_registration_is_carried(self, mongo_replica_set_url: str):
+    async def test_a_withdrawal_the_pupil_made_on_the_pending_registrierung_is_carried(self, mongo_replica_set_url: str):
         """The account page's registration control, then the admission: the withdrawal is newer than every grant, so it stands."""
 
         stored_id = ObjectId()
@@ -629,7 +629,7 @@ class TestThePersonAnAdmissionNames:
         )["$set"]["einwilligung"]
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registration()))
+            await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registrierung()))
             registrierung_id = await seed(database, registrierung_document(einwilligung=confirmed))
             await patch_registrierung_einwilligung(
                 registrierung_id=registrierung_id,
@@ -805,7 +805,7 @@ class TestOneAddressAdmittedTwiceAtOnce:
 
 
 class TestASeatGrantingNothingHereIsRefused:
-    async def test_an_id_no_registration_holds_answers_as_another_teams_row(self, mongo_replica_set_url: str):
+    async def test_an_id_no_registrierung_holds_answers_as_another_teams_row(self, mongo_replica_set_url: str):
         """A seat holder learns nothing of which ids exist: the answer is the seat check's, never a 404."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -880,7 +880,7 @@ class TestTheDecline:
         # The confirmed pupil's note, owed in the decline's own transaction.
         assert [(row["to"], row["data"]["team"], row["data"]["reason"]) for row in owed] == [(FOLDED_EMAIL, "Zorbanax", reason)]
 
-    async def test_a_decided_registration_answers_404_to_either_press(self, mongo_replica_set_url: str):
+    async def test_a_decided_registrierung_answers_404_to_either_press(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             registrierung_id = await seed(database, registrierung_document())
             await decline(database, client, registrierung_id)
@@ -893,7 +893,7 @@ class TestTheDecline:
 
         assert after == before
 
-    async def test_an_unconfirmed_registration_may_be_declined_and_owes_nobody_a_note(self, mongo_replica_set_url: str):
+    async def test_an_unconfirmed_registrierung_may_be_declined_and_owes_nobody_a_note(self, mongo_replica_set_url: str):
         """An unconfirmed address is anybody's typing, and a note to it tells a stranger about a team's decision."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -971,7 +971,7 @@ class TestThePendingReadsCap:
 
 
 class TestThePendingReadServesNoAddress:
-    async def test_no_key_or_value_of_an_address_birthdate_or_consent_at_any_depth(self, mongo_replica_set_url: str):
+    async def test_no_key_or_value_of_an_address_birthdate_or_einwilligung_at_any_depth(self, mongo_replica_set_url: str):
         """Over the serialised body, so a nested block cannot smuggle one in."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):

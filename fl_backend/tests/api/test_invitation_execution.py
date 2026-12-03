@@ -299,7 +299,7 @@ class TestWhatAMintRefuses:
         assert code == Code.INVITATION_TEAM_NOT_ENTERED
         assert stored == 0
 
-    async def test_a_row_whose_exit_stands_is_refused_as_a_stale_page(self, mongo_replica_set_url: str):
+    async def test_a_row_whose_austritt_stands_is_refused_as_a_stale_page(self, mongo_replica_set_url: str):
         """The page locks the press once the exit stands, and the link would open nothing."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -374,7 +374,7 @@ class TestTheTeamsMailPress:
         assert owed == ["bramblewick@example.com", "quillhilde@example.com"]
         assert opens
 
-    async def test_a_row_whose_exit_stands_owes_its_confirmed_seat_nothing(self, mongo_replica_set_url: str):
+    async def test_a_row_whose_austritt_stands_owes_its_confirmed_seat_nothing(self, mongo_replica_set_url: str):
         """A live link minted before the exit stands, and the stale page's press would mail it dead."""
 
         async with on_a_league(mongo_replica_set_url) as database:

@@ -413,7 +413,7 @@ class TestGivableIsTheGrantThePressTakes:
 
 @pytest.mark.db
 class TestTheMediaAge:
-    async def test_a_media_consent_below_the_floor_is_refused_and_unwritten(self, mongo_replica_set_url: str):
+    async def test_a_media_einwilligung_below_the_floor_is_refused_and_unwritten(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             before = await _records(database)
             response = await http.patch(_schiedsrichter_path(YOUNG_OID), json=_payload(media=True), headers=_person(YOUNG))
@@ -452,7 +452,7 @@ class TestTheAccountPagesRead:
                 {"team_id": TEAM_A_OID, "saison_id": PAST_SAISON},
                 {"$set": {"kontakte.ansprechperson.last_name": "Zwiebelmeyer", "kontakte.ansprechperson.phone": "+49 69 90009102"}},
             )
-            await _applications(database)
+            await _bewerbungen(database)
             response = await http.get(ACCOUNT_PATH, headers=_person(IDENTIFIER))
 
         assert response.status_code == 200, response.text
@@ -463,7 +463,7 @@ class TestTheAccountPagesRead:
             {"seat": "trainer", **ortrud},
             {"seat": "ansprechperson", **ortrud, "last_name": "Zwiebelmeyer", "phone": "+49 69 90009102"},
         ]
-        assert [application["persons"] for application in body["bewerbungen"]] == [
+        assert [bewerbung["persons"] for bewerbung in body["bewerbungen"]] == [
             [{"seat": "trainer", **ortrud}, {"seat": "ansprechperson", **ortrud}]
         ]
 
@@ -645,7 +645,7 @@ class TestTheSeatsWhatsAppChoice:
         assert (granted.status_code, granted.json()["error_code"]) == (403, Code.GIVING_NOT_ALLOWED)
         assert after == before
 
-    async def test_moving_the_scope_leaves_the_media_consent_and_its_evidence_standing(self, mongo_replica_set_url: str):
+    async def test_moving_the_scope_leaves_the_media_einwilligung_and_its_evidence_standing(self, mongo_replica_set_url: str):
         """The media evidence seeded first, so a write setting the block's evidence whole is seen to drop it."""
 
         media_receipt = {"at": "2026-09-20T08:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["media"]}
@@ -694,7 +694,7 @@ def _bewerbung(oid: ObjectId, *, status: str, kontakte: dict[str, Any]) -> dict[
     )
 
 
-async def _applications(database: AsyncDatabase) -> None:
+async def _bewerbungen(database: AsyncDatabase) -> None:
     """A pending application this person confirmed two seats on, granting media; a decided one; and one they have not answered."""
 
     await database[Collection.BEWERBUNGEN].insert_many(
@@ -715,7 +715,7 @@ async def _applications(database: AsyncDatabase) -> None:
     )
 
 
-def _application_path(bewerbung_id: ObjectId) -> str:
+def _bewerbung_path(bewerbung_id: ObjectId) -> str:
     return f"/api/bewerbungen/{bewerbung_id}/einwilligung"
 
 
@@ -725,17 +725,17 @@ def _withdrawal(*, state: Any = None, media: bool = False) -> dict[str, Any]:
     return _seat_body(media=media, state=_seated_state(2) if state is None else state)
 
 
-async def _application_docs(database: AsyncDatabase) -> dict[Any, Any]:
+async def _bewerbung_docs(database: AsyncDatabase) -> dict[Any, Any]:
     return {row["_id"]: row["kontakte"] async for row in database[Collection.BEWERBUNGEN].find({}, {"kontakte": 1})}
 
 
 @pytest.mark.db
-class TestAPendingApplicationsSeats:
+class TestAPendingBewerbungsSeats:
     """A media consent given on an application's link is withdrawn on the account page before the application is decided."""
 
-    async def test_the_read_lists_a_pending_application_the_address_confirmed_and_no_other(self, mongo_replica_set_url: str):
+    async def test_the_read_lists_a_pending_bewerbung_the_address_confirmed_and_no_other(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
-            await _applications(database)
+            await _bewerbungen(database)
             response = await http.get(ACCOUNT_PATH, headers=_person(IDENTIFIER))
 
         assert response.status_code == 200, response.text
@@ -762,10 +762,10 @@ class TestAPendingApplicationsSeats:
 
     async def test_a_withdrawal_reaches_every_seat_the_person_holds_there_and_no_other(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
-            await _applications(database)
-            before = await _application_docs(database)
-            response = await http.patch(_application_path(PENDING_OID), json=_withdrawal(), headers=_person(IDENTIFIER))
-            after = await _application_docs(database)
+            await _bewerbungen(database)
+            before = await _bewerbung_docs(database)
+            response = await http.patch(_bewerbung_path(PENDING_OID), json=_withdrawal(), headers=_person(IDENTIFIER))
+            after = await _bewerbung_docs(database)
 
         assert response.status_code == 204, response.text
         for seat in ("trainer", "ansprechperson"):
@@ -781,28 +781,28 @@ class TestAPendingApplicationsSeats:
 
     async def test_a_withdrawal_finding_every_seat_off_writes_nothing(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
-            await _applications(database)
+            await _bewerbungen(database)
             await database[Collection.BEWERBUNGEN].update_one(
                 {"_id": PENDING_OID}, {"$set": {f"kontakte.{seat}.einwilligung.media": False for seat in ("trainer", "ansprechperson")}}
             )
-            before = await _application_docs(database), await database[Collection.ACTION_LOG].count_documents({})
+            before = await _bewerbung_docs(database), await database[Collection.ACTION_LOG].count_documents({})
             response = await http.patch(
-                _application_path(PENDING_OID), json=_withdrawal(state=_seated_state(2, media=False)), headers=_person(IDENTIFIER)
+                _bewerbung_path(PENDING_OID), json=_withdrawal(state=_seated_state(2, media=False)), headers=_person(IDENTIFIER)
             )
-            after = (await _application_docs(database), await database[Collection.ACTION_LOG].count_documents({}))
+            after = (await _bewerbung_docs(database), await database[Collection.ACTION_LOG].count_documents({}))
 
         assert response.status_code == 204, response.text
         assert after == before
 
     @pytest.mark.parametrize(("email", "bewerbung_id"), [(IDENTIFIER, DECIDED_OID), (IDENTIFIER, UNANSWERED_OID), (NOBODY, PENDING_OID)])
-    async def test_a_decided_application_or_one_holding_no_confirmed_seat_of_the_address_is_refused(
+    async def test_a_decided_bewerbung_or_one_holding_no_confirmed_seat_of_the_address_is_refused(
         self, mongo_replica_set_url: str, email: str, bewerbung_id: ObjectId
     ):
         async with served(mongo_replica_set_url) as (http, database):
-            await _applications(database)
-            before = await _application_docs(database)
-            response = await http.patch(_application_path(bewerbung_id), json=_withdrawal(), headers=_person(email))
-            after = await _application_docs(database)
+            await _bewerbungen(database)
+            before = await _bewerbung_docs(database)
+            response = await http.patch(_bewerbung_path(bewerbung_id), json=_withdrawal(), headers=_person(email))
+            after = await _bewerbung_docs(database)
 
         assert (response.status_code, response.json()["error_code"]) == (403, Code.ROLE_NOT_HELD)
         assert after == before
@@ -814,31 +814,31 @@ class TestAPendingApplicationsSeats:
         """Withdraw-only by kind: the season seat's payload carries a grant, and the press refuses it before any rule a grant meets."""
 
         async with served(mongo_replica_set_url) as (http, database):
-            await _applications(database)
+            await _bewerbungen(database)
             await database[Collection.BEWERBUNGEN].update_one(
                 {"_id": PENDING_OID}, {"$set": {f"kontakte.{seat}.einwilligung.media": False for seat in ("trainer", "ansprechperson")}}
             )
-            before = await _application_docs(database)
+            before = await _bewerbung_docs(database)
             body = {**_withdrawal(state=_seated_state(2, media=False)), "scope": scope, "media": media}
-            response = await http.patch(_application_path(PENDING_OID), json=body, headers=_person(IDENTIFIER))
-            after = await _application_docs(database)
+            response = await http.patch(_bewerbung_path(PENDING_OID), json=body, headers=_person(IDENTIFIER))
+            after = await _bewerbung_docs(database)
 
         assert (response.status_code, response.json()["error_code"]) == (403, Code.GIVING_NOT_ALLOWED)
         assert after == before
 
     async def test_a_whatsapp_withdrawal_reaches_every_seat_the_person_holds_there(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
-            await _applications(database)
+            await _bewerbungen(database)
             await database[Collection.BEWERBUNGEN].update_one(
                 {"_id": PENDING_OID},
                 {"$set": {f"kontakte.{seat}.einwilligung.scope": "kontakt_data_whatsapp" for seat in ("trainer", "ansprechperson")}},
             )
             response = await http.patch(
-                _application_path(PENDING_OID),
+                _bewerbung_path(PENDING_OID),
                 json=_withdrawal(media=True, state=_seated_state(2, scope="kontakt_data_whatsapp")),
                 headers=_person(IDENTIFIER),
             )
-            after = await _application_docs(database)
+            after = await _bewerbung_docs(database)
 
         assert response.status_code == 204, response.text
         for seat in ("trainer", "ansprechperson"):
@@ -923,7 +923,7 @@ def _registrierung_body(database_row: Mapping[str, Any], **chosen: Any) -> dict[
 
 
 @pytest.mark.db
-class TestAPendingRegistration:
+class TestAPendingRegistrierung:
     """A consent a new pupil gave on their registration's link, withdrawn on the account page before their team decides."""
 
     async def test_a_withdrawal_lands_with_its_evidence_and_moves_nothing_else(self, mongo_replica_set_url: str):
@@ -969,7 +969,7 @@ class TestAPendingRegistration:
         [REGISTRIERUNG_UNCONFIRMED, REGISTRIERUNG_DECLINED, REGISTRIERUNG_BYSTANDER],
         ids=["unconfirmed", "declined", "another address's"],
     )
-    async def test_a_registration_leaving_this_person_nothing_to_withdraw_is_refused(
+    async def test_a_registrierung_leaving_this_person_nothing_to_withdraw_is_refused(
         self, mongo_replica_set_url: str, registrierung_id: ObjectId
     ):
         async with served(mongo_replica_set_url) as (http, database):
@@ -1074,11 +1074,11 @@ class TestSeatsAnsweredApart:
 
 
 @pytest.mark.db
-async def test_a_pending_applications_media_withdrawal_leaves_each_seats_whatsapp_answer(mongo_replica_set_url: str):
+async def test_a_pending_bewerbungs_media_withdrawal_leaves_each_seats_whatsapp_answer(mongo_replica_set_url: str):
     """The application's seat press takes the same repair, a split there being stored data rather than an answer the API takes."""
 
     async with served(mongo_replica_set_url) as (http, database):
-        await _applications(database)
+        await _bewerbungen(database)
         await database[Collection.BEWERBUNGEN].update_one(
             {"_id": PENDING_OID}, {"$set": {"kontakte.trainer.einwilligung.scope": "kontakt_data_whatsapp"}}
         )
@@ -1089,8 +1089,8 @@ async def test_a_pending_applications_media_withdrawal_leaves_each_seats_whatsap
             "text_versions": dict(SEAT_TEXT_VERSIONS),
             "evidence_state": entry["evidence_state"],
         }
-        response = await http.patch(_application_path(PENDING_OID), json=body, headers=_person(IDENTIFIER))
-        after = await _application_docs(database)
+        response = await http.patch(_bewerbung_path(PENDING_OID), json=body, headers=_person(IDENTIFIER))
+        after = await _bewerbung_docs(database)
 
     assert entry["scope"] == "kontakt_data_whatsapp", "the page did not show the application's WhatsApp as on, so this case proves nothing"
     assert response.status_code == 204, response.text

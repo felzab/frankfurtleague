@@ -115,12 +115,12 @@ def _before_start() -> Phase:
     return Phase("before_start", datetime(2126, 3, 1, 12, tzinfo=GERMANY), "2126-03-15", opening, spieltage, spiele, [])
 
 
-def _group_played(spiele: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    group = [spiel for spiel in spiele if spiel["saison_phase"] == "gruppenphase"]
-    for day, spiel in enumerate(group):
+def _gruppenphase_played(spiele: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    gruppe = [spiel for spiel in spiele if spiel["saison_phase"] == "gruppenphase"]
+    for day, spiel in enumerate(gruppe):
         _played(spiel, f"2126-03-{15 + day:02d}", _winner_first(spiel))
-    _booked(group[0], PERSON_SCHIEDSRICHTER)
-    return group
+    _booked(gruppe[0], PERSON_SCHIEDSRICHTER)
+    return gruppe
 
 
 def _semis_fielded(spiele: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -137,18 +137,18 @@ def _running() -> Phase:
     """The group played, the semi-finals fielded and still to come, the Finale's matchday waiting on them."""
 
     spieltage, spiele = _drawn()
-    group = _group_played(spiele)
+    gruppe = _gruppenphase_played(spiele)
     first, _ = _semis_fielded(spiele)
     _booked(first, PERSON_SCHIEDSRICHTER)
 
-    return Phase("running", datetime(2126, 5, 1, 12, tzinfo=GERMANY), "2126-03-15", first, spieltage, spiele, [group[0]])
+    return Phase("running", datetime(2126, 5, 1, 12, tzinfo=GERMANY), "2126-03-15", first, spieltage, spiele, [gruppe[0]])
 
 
 def _decided() -> Phase:
     """Every fixture played, the Finale's two included, so the season's podium stands."""
 
     spieltage, spiele = _drawn()
-    _group_played(spiele)
+    _gruppenphase_played(spiele)
     first, second = _semis_fielded(spiele)
     _played(first, "2126-05-10", (3, 1))
     _played(second, "2126-05-10", (2, 0))

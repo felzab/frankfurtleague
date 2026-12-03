@@ -167,7 +167,9 @@ def deadline_from_today() -> str:
 class TestWhatASubmissionStores:
     """The document the record model reads back, which is the only shape the triage can then read."""
 
-    async def test_a_picked_team_is_stored_undecided_with_the_composed_consents_and_owes_each_person_one_mail(self, mongo_replica_set_url: str):
+    async def test_a_picked_team_is_stored_undecided_with_the_composed_einwilligungen_and_owes_each_person_one_mail(
+        self, mongo_replica_set_url: str
+    ):
         """One mail a person in the create's own transaction, and no link before its hand-out: the inbox is the one place a raw token exists."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -276,13 +278,13 @@ class TestWhatTheCreateOwes:
 class TestTheSubmissionKey:
     """Over the shipped unique index."""
 
-    async def test_a_second_press_stores_no_second_application_and_answers_as_the_first(self, mongo_replica_set_url: str):
+    async def test_a_second_press_stores_no_second_bewerbung_and_answers_as_the_first(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
             await submit(database, key=KEY)
             await submit(database, key=KEY)
-            applications = await database[Collection.BEWERBUNGEN].count_documents({})
+            bewerbungen = await database[Collection.BEWERBUNGEN].count_documents({})
 
-        assert applications == 1
+        assert bewerbungen == 1
 
     async def test_a_replay_owes_no_mail_the_first_press_owed(self, mongo_replica_set_url: str):
         """Each mail is keyed by the application and its person, so a press the route lost answers and owes nothing twice."""
@@ -304,15 +306,15 @@ class TestTheSubmissionKey:
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"bewerbung.open": False}})
             # Refused, it raises rather than answering.
             await submit(database, key=KEY)
-            applications = await database[Collection.BEWERBUNGEN].count_documents({})
+            bewerbungen = await database[Collection.BEWERBUNGEN].count_documents({})
 
-        assert applications == 1
+        assert bewerbungen == 1
 
-    async def test_applications_stored_without_a_key_neither_collide_nor_move(self, mongo_replica_set_url: str):
+    async def test_bewerbungen_stored_without_a_key_neither_collide_nor_move(self, mongo_replica_set_url: str):
         """The partial filter: two keyless presses' rows would otherwise both index as null and collide."""
 
         async with on_a_league(mongo_replica_set_url) as database:
-            await database[Collection.BEWERBUNGEN].insert_many([_stored_application(), _stored_application()])
+            await database[Collection.BEWERBUNGEN].insert_many([_stored_bewerbung(), _stored_bewerbung()])
             before = await database[Collection.BEWERBUNGEN].find({}).sort("_id", 1).to_list(length=None)
             await submit(database, key=KEY)
             after = await database[Collection.BEWERBUNGEN].find({"idempotency_key": {"$type": "null"}}).sort("_id", 1).to_list(length=None)
@@ -399,12 +401,12 @@ class TestTheRefusalsTheWritePathAnswers:
 
         assert failure.error_code == Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED
 
-    async def test_a_repeated_contact_refuses(self, mongo_replica_set_url: str):
+    async def test_a_repeated_kontakt_refuses(self, mongo_replica_set_url: str):
         repeating = {**KONTAKTE, "stellvertretung": {**KONTAKTE["stellvertretung"], "email": KONTAKTE["trainer"]["email"].upper()}}
 
         assert (await refused(mongo_replica_set_url, kontakte=repeating)).error_code == Code.BEWERBUNG_KONTAKT_REPEATED
 
-    async def test_a_new_school_named_as_a_club_of_the_saison_refuses_beside_a_seat_fault(self, mongo_replica_set_url: str):
+    async def test_a_new_school_named_as_a_team_of_the_saison_refuses_beside_a_seat_fault(self, mongo_replica_set_url: str):
         """Taken in silence, two clubs of one season share a name every page shows; the one answer names both boxes."""
 
         repeating = {**KONTAKTE, "stellvertretung": {**KONTAKTE["stellvertretung"], "email": KONTAKTE["trainer"]["email"]}}
@@ -423,7 +425,7 @@ def _parsed_kontakte() -> dict[str, Any]:
     return FLPostBewerbungPayload.model_validate(payload()).kontakte.model_dump(mode="json")
 
 
-def _stored_application(**fields: Any) -> dict[str, Any]:
+def _stored_bewerbung(**fields: Any) -> dict[str, Any]:
     """One application stored before submissions carried a key, its key null, `fields` laid over it."""
 
     return {
@@ -475,7 +477,7 @@ class TestAMailboxPastTheBound:
         assert (stored, more) == (OPEN_LINKS_PER_MAILBOX + 1, 0)
         assert days == dict.fromkeys(KONTAKT_SEATS)
 
-    async def test_a_seat_past_the_bound_leaves_the_applications_other_people_mailed(self, mongo_replica_set_url: str):
+    async def test_a_seat_past_the_bound_leaves_the_bewerbungs_other_people_mailed(self, mongo_replica_set_url: str):
         """The school's other two are reached: only the crowded mailbox stands unmailed."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -496,7 +498,7 @@ class TestAMailboxPastTheBound:
 
         assert days["trainer"] is None
 
-    async def test_one_application_s_plus_tags_are_a_link_each(self, mongo_replica_set_url: str):
+    async def test_one_bewerbung_s_plus_tags_are_a_link_each(self, mongo_replica_set_url: str):
         """One press can owe one mailbox three mails, so a count of applications would let each press through on two or three."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -614,7 +616,7 @@ class TestAMailboxPastTheBound:
         "moved",
         [pytest.param({"status": "declined"}, id="an application decided"), pytest.param({"saison_id": "2025"}, id="another season's")],
     )
-    async def test_only_the_saisons_open_applications_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
+    async def test_only_the_saisons_open_bewerbungen_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
         """A school turned down applies again, and a person keeps their address from one season to the next."""
 
         async with on_a_league(mongo_replica_set_url) as database:

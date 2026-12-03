@@ -370,7 +370,7 @@ async def erase(database: AsyncDatabase, client: AsyncMongoClient, *pupils: Obje
 class TestAnErasedPupilsEntry:
     """Kept naming nobody where the match was played, removed where it is still to come."""
 
-    async def test_two_erased_after_kick_off_stand_naming_nobody_and_the_aufstellung_saves_as_served(self, mongo_replica_set_url: str):
+    async def test_two_erased_after_anpfiff_stand_naming_nobody_and_the_aufstellung_saves_as_served(self, mongo_replica_set_url: str):
         """A played match keeps its shape, and each erasure raises the line-up's count, so a screen read before it is refused."""
 
         async with on_a_saison(mongo_replica_set_url) as (database, client):
@@ -392,7 +392,7 @@ class TestAnErasedPupilsEntry:
             {"spieler_id": MIA, "starts": False},
         ]
 
-    async def test_one_erased_once_the_aufstellung_locked_before_kick_off_leaves_it(self, mongo_replica_set_url: str):
+    async def test_one_erased_once_the_aufstellung_locked_before_anpfiff_leaves_it(self, mongo_replica_set_url: str):
         """The match is still to come, though locked for the club: an entry kept would hold a place in the Startelf nobody could name."""
 
         async with on_a_saison(mongo_replica_set_url) as (database, client):
@@ -403,7 +403,7 @@ class TestAnErasedPupilsEntry:
         assert stored is not None
         assert stored["spieler"] == [{"spieler_id": OLE, "starts": True}]
 
-    async def test_one_naming_only_the_erased_after_kick_off_stands_as_stored(self, mongo_replica_set_url: str):
+    async def test_one_naming_only_the_erased_after_anpfiff_stands_as_stored(self, mongo_replica_set_url: str):
         """It is the club's record of whom it fielded: read as none, the club's marks would ask for a line-up it gave."""
 
         async with on_a_saison(mongo_replica_set_url) as (database, client):

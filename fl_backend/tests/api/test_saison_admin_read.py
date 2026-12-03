@@ -43,11 +43,11 @@ async def as_drawn(database: AsyncDatabase) -> None:
     """The draw's own output: every matchday undated, nothing recorded."""
 
 
-async def a_result_entered(database: AsyncDatabase) -> None:
+async def an_ergebnis_entered(database: AsyncDatabase) -> None:
     await database[Collection.SPIELE].update_one({"saison_id": SAISON_ID, "spiel_nr": 1}, {"$set": {"ergebnis": "1:0"}})
 
 
-async def a_report_submitted(database: AsyncDatabase) -> None:
+async def a_spielbericht_submitted(database: AsyncDatabase) -> None:
     spiel = await database[Collection.SPIELE].find_one({"saison_id": SAISON_ID, "spiel_nr": 1})
     assert spiel is not None
     await database[Collection.SPIELBERICHTE].insert_one(spielbericht_document(spiel))
@@ -128,8 +128,8 @@ class TestTheEditorsActsAreRefusedAsTheirWritesRefuse:
             pytest.param("create", False, a_team_short, Code.SPIELPLAN_GRUPPEN_OFF_RULES, id="a first draw a club short"),
             pytest.param("create", True, as_drawn, Code.SPIELPLAN_ALREADY_DRAWN, id="a first draw of a drawn season"),
             pytest.param("undraw", True, as_drawn, None, id="an undraw of a season nothing is recorded on"),
-            pytest.param("undraw", True, a_result_entered, Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW, id="an undraw past a result"),
-            pytest.param("undraw", True, a_report_submitted, Code.SPIELPLAN_BERICHTE_SUBMITTED, id="an undraw over a report"),
+            pytest.param("undraw", True, an_ergebnis_entered, Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW, id="an undraw past a result"),
+            pytest.param("undraw", True, a_spielbericht_submitted, Code.SPIELPLAN_BERICHTE_SUBMITTED, id="an undraw over a report"),
             pytest.param("activate", False, as_drawn, Code.ACTIVATE_TARGET_UNDRAWN, id="activating an undrawn season"),
             pytest.param("activate", True, as_drawn, Code.ACTIVATE_SPIELTAGE_UNDATED, id="activating a season with undated matchdays"),
             pytest.param("activate", True, spieltage_dated, None, id="activating a dated season in a fresh league"),

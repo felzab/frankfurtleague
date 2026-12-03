@@ -142,7 +142,7 @@ ROWS = [
 SEATS = {AWAY: documents.kontakte_document(trainer=documents.kontaktperson_document("Greta", confirmed_at="2026-03-01"))}
 
 
-def application(bewerbung_id: ObjectId, status: str, submitted_at: str, **fields: Any) -> dict[str, Any]:
+def bewerbung(bewerbung_id: ObjectId, status: str, submitted_at: str, **fields: Any) -> dict[str, Any]:
     """Two of its three seats confirmed by their own people."""
 
     kontakte = documents.kontakte_document(
@@ -187,9 +187,9 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(SPIELE[REPORTED]))
         await database[Collection.BEWERBUNGEN].insert_many(
             [
-                application(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")),
-                application(PICKED_TEAM, "submitted", "2026-02-10", team_id=PICKED),
-                application(DECIDED, "declined", "2026-01-20", schule=documents.new_schule_document("Westend")),
+                bewerbung(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")),
+                bewerbung(PICKED_TEAM, "submitted", "2026-02-10", team_id=PICKED),
+                bewerbung(DECIDED, "declined", "2026-01-20", schule=documents.new_schule_document("Westend")),
             ]
         )
 
@@ -328,7 +328,7 @@ class TestWhatASpielStillLacks:
     def test_a_dated_spiel_with_no_time_still_lacks_its_date(self):
         assert _gaps(joined(time=None), today=TODAY) == ["appointment_missing"]
 
-    def test_a_knockout_side_awaiting_its_source_is_no_missing_team(self):
+    def test_a_knockout_side_awaiting_its_quelle_is_no_missing_team(self):
         """Its club arrives with the bracket's resolution: listed, it asks the administrator to pick a club the draw will place."""
 
         sourced = joined(saison_phase="halbfinale", team2=None, team2_quelle={"type": "gruppe", "gruppe": "A", "platz": 1})

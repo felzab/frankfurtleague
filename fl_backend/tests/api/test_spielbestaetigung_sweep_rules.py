@@ -210,19 +210,19 @@ class TestADiscardEndsWhereAnAgreementWouldEnd:
 
 
 # `spiel()`'s kick-off, on the zone the request's clock reads, as the report's own rule converts it.
-KICK_OFF = clock.german_instant(spiel()["date"], spiel()["time"]).astimezone(clock.GERMANY)
+ANPFIFF = clock.german_instant(spiel()["date"], spiel()["time"]).astimezone(clock.GERMANY)
 
-A_MINUTE_BEFORE_AND_AT_THE_KICK_OFF = (KICK_OFF - timedelta(minutes=1), KICK_OFF)
+A_MINUTE_BEFORE_AND_AT_THE_ANPFIFF = (ANPFIFF - timedelta(minutes=1), ANPFIFF)
 
 
 class TestANoticeIsAboutASlotStillToCome:
     """Judged by the day instead, a party would be told of a match already under way, or not, by the hour the next pass ran."""
 
-    def test_a_call_off_entered_after_the_kick_off_tells_nobody(self):
+    def test_a_call_off_entered_after_the_anpfiff_tells_nobody(self):
         asked = row(TEAM, asked_at=TODAY)
         called_off = spiel(sonderereignis="ausgefallen")
 
-        owed = [notice_owed(row=asked, reason="cancelled", spiel=called_off, now=now) for now in A_MINUTE_BEFORE_AND_AT_THE_KICK_OFF]
+        owed = [notice_owed(row=asked, reason="cancelled", spiel=called_off, now=now) for now in A_MINUTE_BEFORE_AND_AT_THE_ANPFIFF]
 
         assert owed == [True, False]
 
@@ -253,8 +253,8 @@ class TestANoticeIsAboutASlotStillToCome:
         moved_and_taken_off = spiel(schiedsrichter=None, date=days_after(day=spiel()["date"], days=7))
 
         # The premise: the close shuts the row for the referee change, not the move.
-        assert reason_to_close(row=asked, spiel=moved_and_taken_off, austritte={}, now=KICK_OFF) == "schiedsrichter_switched"
-        assert notice_owed(row=asked, reason="schiedsrichter_switched", spiel=moved_and_taken_off, now=KICK_OFF) is False
+        assert reason_to_close(row=asked, spiel=moved_and_taken_off, austritte={}, now=ANPFIFF) == "schiedsrichter_switched"
+        assert notice_owed(row=asked, reason="schiedsrichter_switched", spiel=moved_and_taken_off, now=ANPFIFF) is False
 
 
 class TestASaveNamesOnlyThoseItsOwnChangeTells:
@@ -285,7 +285,7 @@ class TestASaveNamesOnlyThoseItsOwnChangeTells:
         assert told == [TEAM, opponent]
 
 
-class TestATeamsPagesDropARowItsMatchDecided:
+class TestATeamsPagesDropARowItsSpielDecided:
     @pytest.mark.parametrize(
         "decided",
         [pytest.param({"ergebnis": "2:1"}, id="a result"), pytest.param({"sonderereignis": "nichtantreten_team2"}, id="a no-show")],
@@ -298,7 +298,7 @@ class TestATeamsPagesDropARowItsMatchDecided:
         state = AnsetzungState(spiel=spiel(**decided), junctions=[])
 
         assert (
-            team_state_of(spielbestaetigung_raw=unclosed, ansetzung_state=state, now=KICK_OFF + timedelta(hours=2), vorschlag_open=None) is None
+            team_state_of(spielbestaetigung_raw=unclosed, ansetzung_state=state, now=ANPFIFF + timedelta(hours=2), vorschlag_open=None) is None
         )
 
     @pytest.mark.parametrize("answer", [pytest.param(None, id="unanswered"), pytest.param({"kind": "declined"}, id="declined")])

@@ -275,11 +275,11 @@ ADOPTED_AT = datetime(2026, 5, 2, 12, tzinfo=clock.GERMANY)
 SEEDED_VERSION = 2
 
 
-def a_report_on(spiel: dict[str, Any], *, version: int) -> dict[str, Any]:
+def a_spielbericht_on(spiel: dict[str, Any], *, version: int) -> dict[str, Any]:
     return documents.spielbericht_document(spiel, version=version)
 
 
-async def reports_now(database: AsyncDatabase) -> dict[ObjectId, dict[str, Any]]:
+async def spielberichte_now(database: AsyncDatabase) -> dict[ObjectId, dict[str, Any]]:
     """Each report's document, keyed by its fixture."""
 
     rows = await database[Collection.SPIELBERICHTE].find({}).to_list(length=None)
@@ -287,18 +287,18 @@ async def reports_now(database: AsyncDatabase) -> dict[ObjectId, dict[str, Any]]
     return {row["spiel_id"]: row for row in rows}
 
 
-async def with_reports(database: AsyncDatabase, reports: list[dict[str, Any]]) -> dict[ObjectId, dict[str, Any]]:
-    """`reports` stored, and each document as read back: a stored instant returns without the zone it was written with."""
+async def with_spielberichte(database: AsyncDatabase, spielberichte: list[dict[str, Any]]) -> dict[ObjectId, dict[str, Any]]:
+    """`spielberichte` stored, and each document as read back: a stored instant returns without the zone it was written with."""
 
-    await database[Collection.SPIELBERICHTE].insert_many(reports)
+    await database[Collection.SPIELBERICHTE].insert_many(spielberichte)
 
-    return await reports_now(database)
+    return await spielberichte_now(database)
 
 
-def a_bracket_with_reports(*, quarter_final_at: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def a_bracket_with_spielberichte(*, quarter_final_at: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The bracket season, its quarter-final's report at `quarter_final_at` and the semi-final's at the seeded version."""
 
     spiele = bracket_saison()
     quarter, semi = spiele
 
-    return spiele, [a_report_on(quarter, version=quarter_final_at), a_report_on(semi, version=SEEDED_VERSION)]
+    return spiele, [a_spielbericht_on(quarter, version=quarter_final_at), a_spielbericht_on(semi, version=SEEDED_VERSION)]

@@ -41,7 +41,7 @@ SONDEREREIGNIS_KEEPING_ITS_SLOT: tuple[FLSonderereignis | None, ...] = (None, "a
 
 # The events barred from carrying a result, so they never award a point, where a no-show's awarded result stands among
 # the games played.
-SONDEREREIGNIS_WITHOUT_A_RESULT: tuple[FLSonderereignis, ...] = ("ausgefallen", "annulliert")
+SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS: tuple[FLSonderereignis, ...] = ("ausgefallen", "annulliert")
 
 # A no-show and an abandonment both leave a record of the match, where a fixture called off or struck out leaves none.
 SONDEREREIGNIS_PRODUCING_A_RECORD: tuple[FLSonderereignis, ...] = (
@@ -82,7 +82,7 @@ def records_an_absence(*, side: str, sonderereignis: FLSonderereignis | None, sa
 
     # A group fixture that awards nothing carries a departed club on either side legitimately; a knockout slot still
     # says who advances, and an abandoned fixture happened, so a departed club on it is the fault this rule catches.
-    awards_nothing = sonderereignis in SONDEREREIGNIS_WITHOUT_A_RESULT
+    awards_nothing = sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS
 
     # Only `awards_nothing` takes the phase gate: a cancelled knockout advances nobody, where a no-show's result advances
     # the other side, which rests on `rules_forfeit_unentschieden_in_a_knockout` barring a level forfeit here.
@@ -94,13 +94,13 @@ def is_unplayed(*, ergebnis: str | None, sonderereignis: FLSonderereignis | None
 
     # An abandoned fixture with no result still owes one, because a replay may follow; the two
     # states that award nothing owe nothing.
-    return ergebnis is None and sonderereignis not in SONDEREREIGNIS_WITHOUT_A_RESULT
+    return ergebnis is None and sonderereignis not in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS
 
 
 def unplayed_filter() -> dict[str, Any]:
     """`is_unplayed` as a `spiele` filter."""
 
-    return {"ergebnis": None, "sonderereignis": {"$nin": list(SONDEREREIGNIS_WITHOUT_A_RESULT)}}
+    return {"ergebnis": None, "sonderereignis": {"$nin": list(SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS)}}
 
 
 # The projection `has_taken_place` reads, beside the predicate: a field in one and not the other reads a played
@@ -275,7 +275,7 @@ class FLSpielSchiedsrichterFieldPublic(_SpielSchiedsrichterNamed, BaseReadModel)
     name_is_public: bool = Field(default=False, exclude=True)
 
     @model_validator(mode="after")
-    def _publish_the_name_by_consent(self) -> FLSpielSchiedsrichterFieldPublic:
+    def _publish_the_name_by_einwilligung(self) -> FLSpielSchiedsrichterFieldPublic:
         # On the model and not in the pipeline: one aggregation feeds both tiers, so a stage
         # reducing there would reduce the admin editor's read with it.
         self.name = public_schiedsrichter_name(self.name) if self.name_is_public else None
@@ -320,7 +320,7 @@ class FLSpielElfmeterschiessen(BaseModel):
     team2: int = Field(ge=0)
 
     @model_validator(mode="after")
-    def a_shootout_names_a_winner(self) -> FLSpielElfmeterschiessen:
+    def an_elfmeterschiessen_names_a_winner(self) -> FLSpielElfmeterschiessen:
         """Refuse a level shoot-out: the one value this field could hold and still name nobody."""
 
         if self.team1 == self.team2:

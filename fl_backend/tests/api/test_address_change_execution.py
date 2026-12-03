@@ -83,7 +83,7 @@ from .address_change_harness import (
     handed_out,
     owed,
     read,
-    registration,
+    registrierung,
     resend,
     running,
     start,
@@ -178,7 +178,7 @@ class TestThePersonsStart:
         # On the box Konto typed it into, which a refusal naming none leaves unmarked.
         assert found == [(Code.ADDRESS_CHANGE_UNCHANGED, ("email",))]
 
-    async def test_a_person_holding_contact_seats_alone_may_start(self, mongo_replica_set_url: str):
+    async def test_a_person_holding_kontakt_seats_alone_may_start(self, mongo_replica_set_url: str):
         """Their confirmed seats on a season row and on applications are theirs to move, as every account's are."""
 
         async with on_a_person(mongo_replica_set_url, pupil=False) as (database, client):
@@ -1350,7 +1350,7 @@ async def confirmed_and_moved(database: AsyncDatabase, client: AsyncMongoClient)
 class TestWhatTheEffectLeavesTheErasure:
     """Everything of the person the replaced address keyed, within reach of an erasure of the new one."""
 
-    async def test_the_old_mailbox_s_registration_link_confirms_nothing_afterwards(self, mongo_replica_set_url: str):
+    async def test_the_old_mailbox_s_registrierung_link_confirms_nothing_afterwards(self, mongo_replica_set_url: str):
         """An unanswered registration moves too, or its admission makes a second person; its link stayed in the replaced mailbox."""
 
         def view(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
@@ -1377,7 +1377,7 @@ class TestWhatTheEffectLeavesTheErasure:
             "a move within the row's own mailbox",
         ),
     )
-    async def test_a_pending_registration_is_owed_a_fresh_link_at_the_new_mailbox(self, mongo_replica_set_url: str, case: str):
+    async def test_a_pending_registrierung_is_owed_a_fresh_link_at_the_new_mailbox(self, mongo_replica_set_url: str, case: str):
         """Its old link died with the move, so without a new one it could never be confirmed, yet held one of three places."""
 
         reference = FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=UNCONFIRMED_REG_OID, seat=None)
@@ -1476,11 +1476,11 @@ class TestWhatTheEffectLeavesTheErasure:
         # Dropped by the move, and then gone with every settled row the replaced address held.
         assert old is None
 
-    async def test_a_declined_registration_moves_too(self, mongo_replica_set_url: str):
+    async def test_a_declined_registrierung_moves_too(self, mongo_replica_set_url: str):
         """Left behind, it holds the pupil's name and data where an erasure of the new address never looks, until its month is out."""
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
-            declined = registration(DECLINED_REG_OID, SECOND_TEAM_OID, confirmed=False, token="the-declined-registrations-link")
+            declined = registrierung(DECLINED_REG_OID, SECOND_TEAM_OID, confirmed=False, token="the-declined-registrations-link")
             declined.update(compose_decline_update(reason=None, today=TODAY)["$set"])
             await database[Collection.REGISTRIERUNGEN].insert_one(declined)
             await confirmed_and_moved(database, client)

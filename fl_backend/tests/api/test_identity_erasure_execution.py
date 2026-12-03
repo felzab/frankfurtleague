@@ -46,7 +46,7 @@ from tests.erasure_corpus import (
     DECLINED_OID,
     ELSEWHERE,
     ELSEWHERE_GRANT_OID,
-    ELSEWHERE_REGISTRATION_OID,
+    ELSEWHERE_REGISTRIERUNG_OID,
     ELSEWHERE_SCHIEDSRICHTER_OID,
     ELSEWHERE_SEAT_ROW_OID,
     FIRST_NAME,
@@ -56,8 +56,8 @@ from tests.erasure_corpus import (
     MOVING_PUPIL_CHANGE_OID,
     NOW,
     OTHER_CONFIRMATION_OID,
-    OTHER_REPORT_OID,
     OTHER_SCHIEDSRICHTER_CHANGE_OID,
+    OTHER_SPIELBERICHT_OID,
     PATH,
     PAYMENT,
     PENDING_OID,
@@ -73,14 +73,14 @@ from tests.erasure_corpus import (
     THEIR_GRANT_OID,
     THEIR_KADER_ROW_OID,
     THEIR_REMARKS,
-    THEIR_REPORT_OID,
+    THEIR_SPIELBERICHT_OID,
     THEIR_VALUES,
     TYPED,
     YESTERDAY,
     a_grant,
     a_mail,
     a_person_holding_everything,
-    a_registration,
+    a_registrierung,
     action_log_row,
     as_person,
     erased_by_the_handler,
@@ -119,7 +119,7 @@ async def what_elsewhere_holds(database: AsyncDatabase) -> dict[str, int]:
     changes = database[Collection.ADDRESS_CHANGES]
 
     return {
-        "registration": await database[Collection.REGISTRIERUNGEN].count_documents({"_id": ELSEWHERE_REGISTRATION_OID, "email": ELSEWHERE}),
+        "registration": await database[Collection.REGISTRIERUNGEN].count_documents({"_id": ELSEWHERE_REGISTRIERUNG_OID, "email": ELSEWHERE}),
         "referee": await database[Collection.SCHIEDSRICHTER].count_documents({"_id": ELSEWHERE_SCHIEDSRICHTER_OID, "kontakt.email": ELSEWHERE}),
         "seat": await database[Collection.SAISON_TEAMS].count_documents(
             {
@@ -257,7 +257,7 @@ class TestWhatStandsBesideThem:
 
         assert found == [OTHER_CONFIRMATION_OID, TEAM_CONFIRMATION_OID]
 
-    async def test_the_reports_on_their_spiele_stand(self, mongo_replica_set_url: str):
+    async def test_the_spielberichte_on_their_spiele_stand(self, mongo_replica_set_url: str):
         """The report is the league's record of the match: it stays, its remarks with it, and it names no referee to take off it."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -268,7 +268,7 @@ class TestWhatStandsBesideThem:
                 for row in await database[Collection.SPIELBERICHTE].find().sort("_id").to_list(length=None)
             ]
 
-        assert found == [(THEIR_REPORT_OID, THEIR_REMARKS), (OTHER_REPORT_OID, THEIR_REMARKS)]
+        assert found == [(THEIR_SPIELBERICHT_OID, THEIR_REMARKS), (OTHER_SPIELBERICHT_OID, THEIR_REMARKS)]
 
     async def test_a_mailbox_sharing_their_local_part_keeps_every_record(self, mongo_replica_set_url: str):
         """Read before as well, so a seed that stopped writing a record fails rather than agreeing with the erasure on a zero."""
@@ -285,7 +285,7 @@ class TestWhatStandsBesideThem:
 class TestOneTransaction:
     """A failure at a late write takes every step back: an erasure half done reports one that did not happen."""
 
-    async def test_a_refused_last_write_leaves_a_match_to_come_as_it_stood(self, mongo_replica_set_url: str):
+    async def test_a_refused_last_write_leaves_a_spiel_to_come_as_it_stood(self, mongo_replica_set_url: str):
         """A validator refuses the deletion's own row, written last, so a match to come's booking and entry must roll back with it."""
 
         async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, client):
@@ -535,7 +535,7 @@ class TestTheChangeOfAPupilsAddress:
 SEAT_HOLDER = "anna@example.com"
 
 
-async def an_admittable_registration(database: AsyncDatabase) -> None:
+async def an_admittable_registrierung(database: AsyncDatabase) -> None:
     """The person holds nothing but a registration their team's seat holder can admit: the admission is what makes them a pupil."""
 
     await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
@@ -550,7 +550,7 @@ async def an_admittable_registration(database: AsyncDatabase) -> None:
         )
     )
     await database[Collection.REGISTRIERUNGEN].insert_one(
-        a_registration(
+        a_registrierung(
             PENDING_OID,
             IDENTIFIER,
             confirmed={
@@ -572,7 +572,7 @@ class TestAnAdmissionInsideTheErasure:
         """Resolved outside the callback, the retry would erase the gone registration and leave the admitted pupil."""
 
         async with on_a_league_of_its_own(mongo_replica_set_url) as (database, client):
-            await an_admittable_registration(database)
+            await an_admittable_registrierung(database)
 
             async def admission() -> None:
                 await admit(
@@ -585,8 +585,8 @@ class TestAnAdmissionInsideTheErasure:
                 )
 
             # `registrierungen` as the erasure reads it, the admission committing at its first read.
-            registrations = InterleavedCollection(database[Collection.REGISTRIERUNGEN], admission, before="aggregate")
-            await erased_by_the_handler(database, client, registrierungen_collection=registrations)
+            registrierungen = InterleavedCollection(database[Collection.REGISTRIERUNGEN], admission, before="aggregate")
+            await erased_by_the_handler(database, client, registrierungen_collection=registrierungen)
 
             pupils, kader_rows, left = (
                 await database[Collection.SPIELER].count_documents({"email": IDENTIFIER}),
@@ -596,7 +596,7 @@ class TestAnAdmissionInsideTheErasure:
 
         assert (pupils, kader_rows, left) == (0, 0, 0)
         # The premise last, so a stale subject fails on the pupil it left rather than on the count of reads.
-        registrations.assert_landed_inside(serially=1)
+        registrierungen.assert_landed_inside(serially=1)
 
 
 @asynccontextmanager
@@ -626,7 +626,7 @@ class TestAPersonHoldingNoRole:
                     )
                 )
             else:
-                await an_admittable_registration(database)
+                await an_admittable_registrierung(database)
 
             response = await erased_over_http(mongo_replica_set_url)
 

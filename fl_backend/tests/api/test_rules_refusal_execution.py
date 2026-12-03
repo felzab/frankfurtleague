@@ -26,8 +26,8 @@ SAISON_START = "2026-03-15"
 SAISON_END = "2026-06-30"
 
 # 4 groups of 4, which is 8 Gruppenphase fixtures a matchday. Widening the group is the edit under test.
-STORED_PER_GROUP = 4
-WIDER_PER_GROUP = 6
+STORED_PER_GRUPPE = 4
+WIDER_PER_GRUPPE = 6
 DRAWN_SPIELE = 8
 
 # Far above every cap a case below patches to, so a refusal can only be about the squad.
@@ -43,7 +43,7 @@ SPIEL_ID = "6890a1b2c3d4e5f60725{:04d}"
 
 
 def rules_document(**overrides: Any) -> dict[str, Any]:
-    return documents.rules_document(**{"teams_per_gruppe": STORED_PER_GROUP, "max_kader_size": STORED_KADER, **overrides})
+    return documents.rules_document(**{"teams_per_gruppe": STORED_PER_GRUPPE, "max_kader_size": STORED_KADER, **overrides})
 
 
 def saison_document() -> dict[str, Any]:
@@ -131,15 +131,15 @@ class TestTheKaderCapIsJudgedAgainstTheSaisonsOwnLiveRows:
         assert refusal.value.error_code == Code.RULES_KADER_BELOW_USE
 
 
-class TestTheDrawItselfIsWhatFreezesTheShape:
+class TestTheSpielplanItselfIsWhatFreezesTheShape:
     """`rules_shape_after_spielplan` through the endpoint, whose count of the season's fixtures is the whole of what the rule turns on."""
 
-    async def test_widening_a_group_after_the_draw_is_refused(self, mongo_replica_set_url: str):
+    async def test_widening_a_gruppe_after_the_spielplan_is_refused(self, mongo_replica_set_url: str):
         """A widening crosses no other bound: `rules_capacity_below_use` reads the narrowing direction."""
 
         async with on_a_database(mongo_replica_set_url, spiele=drawn_spiele()) as database:
             with pytest.raises(APIError) as refusal:
-                await patch_the_rules(database, teams_per_gruppe=WIDER_PER_GROUP)
+                await patch_the_rules(database, teams_per_gruppe=WIDER_PER_GRUPPE)
 
         assert refusal.value.error_code == Code.RULES_SHAPE_AFTER_SPIELPLAN
 
@@ -158,7 +158,7 @@ class TestTheStartIsWhatFreezesTheScoring:
         assert (stored["start_date"], stored["rules"]["win_points"]) == (SAISON_START, 3), "a refused save wrote something"
 
 
-class TestTheStartMovesNoLaterPastAStoredExit:
+class TestTheStartMovesNoLaterPastAStoredAustritt:
     async def test_a_later_start_is_refused_and_an_earlier_one_saved(self, mongo_replica_set_url: str):
         """An exit is recorded only from the start date, so a start moved past one reopens what the exit was kept from.
 
@@ -166,12 +166,12 @@ class TestTheStartMovesNoLaterPastAStoredExit:
         which no page shows. An earlier start reopens nothing, so it is saved.
         """
 
-        exit_record = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": SAISON_START}
+        austritt_record = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": SAISON_START}
         an_earlier_start = "2026-03-08"
 
         async with on_a_database(mongo_replica_set_url) as database:
             await database[Collection.SAISON_TEAMS].insert_one(
-                documents.saison_team_document(SAISON_ID, TEAM_OID, "Adler", "ADX", austritt=exit_record)
+                documents.saison_team_document(SAISON_ID, TEAM_OID, "Adler", "ADX", austritt=austritt_record)
             )
             with pytest.raises(APIError) as refusal:
                 await patch_the_rules(database, today=SAISON_START, start_date=A_WEEK_LATER)
@@ -217,7 +217,7 @@ class TestTheStartIsFixedOnceASpielHasTakenPlace:
         assert stored["start_date"] == SAISON_START, "a refused save moved the start"
 
 
-class TestTheRegistrationWindowEndsBeforeTheStart:
+class TestTheRegistrierungWindowEndsBeforeTheStart:
     async def test_a_window_ending_on_the_start_is_refused_on_its_end(self, mongo_replica_set_url: str):
         """The save asks the window's judge: without it a window reaching the start is stored, and a late pupil enters as an ordinary one."""
 

@@ -13,7 +13,7 @@ from app.api.bewerbungen.schemas import (
 from app.api.bewerbungen.services import (
     assigned_trikot_farben,
     compose_kontakte,
-    find_repeated_contact_refusal,
+    find_repeated_kontakt_refusal,
     find_submission_subject_refusal,
     open_links_on,
     seats_past_the_bound,
@@ -90,11 +90,11 @@ def schule(**overrides: Any) -> dict[str, Any]:
 def repeated_boxes(block: Mapping[str, Any]) -> tuple[Any, ...]:
     """The boxes the submission's rule names over this block, none where it passes."""
 
-    return tuple(fault.path for fault in find_repeated_contact_refusal(kontakte=block))
+    return tuple(fault.path for fault in find_repeated_kontakt_refusal(kontakte=block))
 
 
 class TestTheThreeSeatsAreThreePeople:
-    """The block's one `model_validator`, and `find_repeated_contact_refusal`, which names the boxes a model's rule cannot."""
+    """The block's one `model_validator`, and `find_repeated_kontakt_refusal`, which names the boxes a model's rule cannot."""
 
     @pytest.mark.parametrize("seat", ["ansprechperson", "stellvertretung"])
     def test_a_seat_declared_identical_may_repeat_the_trainer(self, seat: str):
@@ -267,7 +267,7 @@ def tagged_seat(tag: str, *, confirmed_at: str | None = None) -> dict[str, Any]:
     return {"email": f"victim+{tag}@example.com", "einwilligung": {"confirmed_at": confirmed_at}}
 
 
-class TestOneApplicationsTagsOfOneMailbox:
+class TestOneBewerbungsTagsOfOneMailbox:
     """A school may run all three seats on tags of one mailbox, which the bound counts a link each."""
 
     def test_three_tagged_seats_with_no_other_link_open_are_all_mailed(self):
@@ -300,7 +300,7 @@ class TestOneAnchorDocumentAMailbox:
         assert len(mailbox_anchor_ids(addresses=["victim@example.com", "victim+t@example.com", "other@example.com"])) == 2
 
 
-class TestTheColoursASaisonHasAlreadyAssigned:
+class TestTheTrikotFarbenASaisonHasAlreadyAssigned:
     """What the public form closes in its Wunschfarbe picker, taken from the assignments and never from another applicant's wish."""
 
     def test_the_palette_orders_the_answer_rather_than_the_junction(self):

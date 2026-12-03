@@ -16,7 +16,7 @@ from app.api.teams.admin_router import (
     put_austritt,
     put_kontakt_seat,
     replace_saison_team,
-    write_the_contact_block,
+    write_the_kontakte_block,
 )
 from app.api.teams.schemas import (
     FLAustrittPayload,
@@ -112,13 +112,13 @@ async def write_the_block(
             projection=KONTAKT_WRITE_FIELDS,
             session=session,
         )
-        confirmations = await write_the_contact_block(
+        confirmations = await write_the_kontakte_block(
             stored=stored,
             proposed=proposed,
             expected_version=version,
             team_id=team_id,
             saison_id=saison_id,
-            **wired(write_the_contact_block, database),
+            **wired(write_the_kontakte_block, database),
             nonce=nonce,
             today=today,
             germany_now=germany_now,
@@ -163,7 +163,7 @@ async def write_the_seat(
     return written
 
 
-async def record_the_exit(
+async def record_the_austritt(
     database: AsyncDatabase,
     austritt: Mapping[str, Any],
     *,

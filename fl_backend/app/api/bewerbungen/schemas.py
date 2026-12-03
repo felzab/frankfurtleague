@@ -170,7 +170,7 @@ class FLBewerbungRecord(FLBewerbung):
     idempotency_key: str | None
 
     @model_validator(mode="after")
-    def a_submitted_application_names_one_school(self) -> Self:
+    def a_submitted_bewerbung_names_one_school(self) -> Self:
         """No write stores both or neither, so the record alone judges it: a served read refusing a hand-edited row fails the triage list."""
 
         if self.status == "submitted" and (self.team_id is None) == (self.schule is None):

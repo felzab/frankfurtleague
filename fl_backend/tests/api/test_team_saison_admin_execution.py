@@ -50,7 +50,7 @@ SPIELTAG_OID = ObjectId("6890a1b2c3d4e5f6072800f1")
 # Two groups of two, so the two rows in B fill it and a move into it is refused.
 RULES = rules_document(number_of_gruppen=2, teams_per_gruppe=2, allowed_stufen=["E1", "Q1"])
 
-EXIT = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-04-01"}
+AUSTRITT = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-04-01"}
 
 
 @asynccontextmanager
@@ -157,7 +157,7 @@ class TestTheOneSave:
         assert (team["name"], team["version"]) == ("Adler", 0)
         assert (row["name"], row["version"]) == ("Adler", 0)
 
-    async def test_a_colour_moved_onto_another_row_s_is_refused(self, mongo_replica_set_url: str):
+    async def test_a_trikot_farbe_moved_onto_another_row_s_is_refused(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.SAISON_TEAMS].update_one({"team_id": BIEBER}, {"$set": {"trikot_farbe": "rot"}})
             with pytest.raises(APIError) as refused:
@@ -168,7 +168,7 @@ class TestTheOneSave:
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults)) == (Code.TRIKOT_FARBE_TAKEN, (("trikot_farbe",),))
         assert row["trikot_farbe"] is None
 
-    async def test_a_rename_onto_another_club_of_the_saison_is_refused_on_its_box(self, mongo_replica_set_url: str):
+    async def test_a_rename_onto_another_team_of_the_saison_is_refused_on_its_box(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
             with pytest.raises(APIError) as refused:
                 await save(database, name="Bieber")
@@ -178,7 +178,7 @@ class TestTheOneSave:
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults)) == (Code.TEAM_NAME_TAKEN, (("name",),))
         assert (team["name"], row["name"]) == ("Adler", "Adler")
 
-    async def test_a_stored_pair_of_colours_locks_neither_team_s_other_fields(self, mongo_replica_set_url: str):
+    async def test_a_stored_pair_of_trikot_farben_locks_neither_team_s_other_fields(self, mongo_replica_set_url: str):
         """A pair already stored: refused on every save, the rename would need the other club's colour moved first."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -210,11 +210,11 @@ class TestTheOneSave:
             served = (await editor(database)).version
             again = await save(database, version=answer.version, name="Adler neu", trikot_farbe="blau")
 
-            first, second, colour = answer.version, again.version, (await row_now(database))["trikot_farbe"]
+            first, second, trikot_farbe = answer.version, again.version, (await row_now(database))["trikot_farbe"]
 
         assert first == served
         assert second > first
-        assert colour == "blau"
+        assert trikot_farbe == "blau"
 
     async def test_a_finished_saison_takes_the_team_and_keeps_its_row(self, mongo_replica_set_url: str):
         """A past season's row is the name it was played under, so the rename stops at the club."""
@@ -263,7 +263,7 @@ class TestTheEntry:
 
         assert (code, founded) == (Code.ENTRY_GRUPPE_FULL, 0)
 
-    async def test_a_new_team_is_founded_and_entered_with_its_colour(self, mongo_replica_set_url: str):
+    async def test_a_new_team_is_founded_and_entered_with_its_trikot_farbe(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
             await enter(database, {"kind": "new", "team": team_fields(name="Eschborn", shorthand="ESC")})
             founded = await database[Collection.TEAMS].find_one({"shorthand": "ESC"}, {"_id": 1})
@@ -307,7 +307,7 @@ class TestTheEntry:
 
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults), rows) == (Code.TEAM_NAME_TAKEN, (("team",),), 0)
 
-    async def test_a_colour_another_row_holds_is_refused_on_its_box_and_writes_no_row(self, mongo_replica_set_url: str):
+    async def test_a_trikot_farbe_another_row_holds_is_refused_on_its_box_and_writes_no_row(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.SAISON_TEAMS].update_one({"team_id": BIEBER}, {"$set": {"trikot_farbe": "rot"}})
             with pytest.raises(APIError) as refused:
@@ -330,7 +330,7 @@ class TestTheList:
 
     async def test_a_departed_team_stands_under_its_own_state(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as database:
-            await database[Collection.SAISON_TEAMS].update_one({"team_id": BIEBER}, {"$set": {"austritt": EXIT}})
+            await database[Collection.SAISON_TEAMS].update_one({"team_id": BIEBER}, {"$set": {"austritt": AUSTRITT}})
 
             listed = [[row.name for row in (await listing(database, state=state)).teams] for state in ("active", "departed")]
 
@@ -343,7 +343,7 @@ class TestTheList:
             offer = (await listing(database)).entry
 
         assert [team.name for team in offer.teams] == ["Cronberg"]
-        assert [(group.gruppe, group.full) for group in offer.gruppen] == [("A", False), ("B", True)]
+        assert [(gruppe.gruppe, gruppe.full) for gruppe in offer.gruppen] == [("A", False), ("B", True)]
         assert offer.closed is False
 
     @pytest.mark.parametrize("saison_status", ["active", "past"])
@@ -365,7 +365,7 @@ class TestTheEditorRead:
         assert view.link is None
         assert view.team.inactive_since == "2025-07-01"
 
-    async def test_a_team_s_own_colour_stays_open_to_it_where_the_entry_counts_it_taken(self, mongo_replica_set_url: str):
+    async def test_a_team_s_own_trikot_farbe_stays_open_to_it_where_the_entry_counts_it_taken(self, mongo_replica_set_url: str):
         """An editor closing its own colour would read as refusing the save that keeps it; a row with no colour holds none."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -402,7 +402,7 @@ class TestTheEditorRead:
         assert link.skipped == "no_kontakt_block"
         assert link.paused is False
 
-    async def test_a_seat_serves_neither_its_birthdate_nor_its_consents_evidence(self, mongo_replica_set_url: str):
+    async def test_a_seat_serves_neither_its_birthdate_nor_its_einwilligungs_evidence(self, mongo_replica_set_url: str):
         """Both are stored for the age check and the proof, and no page of the administration shows either."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -453,8 +453,8 @@ async def seat_bieber_and_ask_the_schiedsrichter(database: AsyncDatabase) -> Non
     )
 
 
-class TestTheExitDialogsRecipients:
-    async def test_the_read_names_whom_an_exit_would_mail_by_the_day_it_reaches_them_from(self, mongo_replica_set_url: str):
+class TestTheAustrittDialogsRecipients:
+    async def test_the_read_names_whom_an_austritt_would_mail_by_the_day_it_reaches_them_from(self, mongo_replica_set_url: str):
         """Named by fixed words, the dialog would promise mails to an opponent no seat reaches and a referee never asked."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="active", spiele=[AGAINST_BIEBER, AGAINST_EULE]) as database:

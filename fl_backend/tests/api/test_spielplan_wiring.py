@@ -31,15 +31,18 @@ SHAPE_IDS = (
 )
 
 
-def rules(*, groups: int, teams: int, qualifiers: int) -> FLSaisonRules:
+def rules(*, number_of_gruppen: int, teams: int, qualifiers: int) -> FLSaisonRules:
     return FLSaisonRules.model_validate(
         rules_document(
-            qualifiers_per_gruppe=qualifiers, number_of_gruppen=groups, teams_per_gruppe=teams, allowed_stufen=["E1", "E2", "Q1", "Q2"]
+            qualifiers_per_gruppe=qualifiers,
+            number_of_gruppen=number_of_gruppen,
+            teams_per_gruppe=teams,
+            allowed_stufen=["E1", "E2", "Q1", "Q2"],
         )
     )
 
 
-def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
+def entered_for(number_of_gruppen: int, teams: int) -> tuple[EnteredTeam, ...]:
     """Every club of a full season, in entry order, the groups interleaved so no rule reads a partition by list position."""
 
     return tuple(
@@ -48,7 +51,7 @@ def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
             team_id=ObjectId(f"6890a1b2c3d4e5f6072{index:05d}"),
             gruppe=gruppe,
         )
-        for index, (_, gruppe) in enumerate(product(range(teams), GRUPPEN_NAMES[:groups]))
+        for index, (_, gruppe) in enumerate(product(range(teams), GRUPPEN_NAMES[:number_of_gruppen]))
     )
 
 
@@ -56,10 +59,12 @@ def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
 def drawn(shape: Shape) -> Spielplan:
     """One season's draw, cached: the widest shape draws 495 fixtures and every class below judges the same one."""
 
-    groups, teams, qualifiers = shape
+    number_of_gruppen, teams, qualifiers = shape
 
     return draw_spielplan(
-        saison_id=SAISON_ID, rules=rules(groups=groups, teams=teams, qualifiers=qualifiers), entered=entered_for(groups, teams)
+        saison_id=SAISON_ID,
+        rules=rules(number_of_gruppen=number_of_gruppen, teams=teams, qualifiers=qualifiers),
+        entered=entered_for(number_of_gruppen, teams),
     )
 
 
@@ -83,7 +88,7 @@ class TestTheDrawnWiringIsWiringTheWritePathAccepts:
     def test_no_emitted_spiel_carries_a_wiring_its_own_endpoint_would_refuse(self, shape: Shape):
         """Wiring the write path refuses is wiring an admin who cleared the slot could never point back at, a group outside the shape's too."""
 
-        groups, _, _ = shape
+        number_of_gruppen, _, _ = shape
         saison = saison_of(shape)
 
         refused = [
@@ -94,7 +99,7 @@ class TestTheDrawnWiringIsWiringTheWritePathAccepts:
                     raw["_id"],
                     FLPatchSpielDataPayload.model_validate(spiel_patch_body(raw)),
                     with_the_slot_cleared(saison, raw["_id"]),
-                    number_of_gruppen=groups,
+                    number_of_gruppen=number_of_gruppen,
                 )
             )
             is not None
@@ -121,17 +126,17 @@ class TestTheDrawnSaisonFieldsNobodyTwiceOnASpieltag:
         assert [nr for nr, verdict in verdicts if verdict.releases] == []
 
 
-class TestAFreshDrawResolvesToAnEmptyBracket:
+class TestAFreshSpielplanResolvesToAnEmptyBracket:
     """Nobody has qualified before a ball is kicked, so the resolver must move no team and report no fault."""
 
     @pytest.mark.parametrize("shape", SHAPES, ids=SHAPE_IDS)
     def test_the_bracket_resolver_writes_nothing_and_faults_nothing(self, shape: Shape):
         """An advancement here would be a team seeded off a table nobody has played; a fault would be wiring the draw itself wrote wrong."""
 
-        groups, teams, _ = shape
+        number_of_gruppen, teams, _ = shape
         # Spelled from `GRUPPEN_NAMES`, never read from `offered_gruppen`: the draw partitions by that
         # helper, and an expectation taken from the code under test can only ever agree with it.
-        gruppen = GRUPPEN_NAMES[:groups]
+        gruppen = GRUPPEN_NAMES[:number_of_gruppen]
 
         # `eligible` is the group's size, which is what tells a `platz` the group can never produce
         # from one it has simply not decided yet -- the first is a fault, the second an empty slot.
@@ -148,9 +153,9 @@ class TestAFreshDrawResolvesToAnEmptyBracket:
 def played_up_to_the_finale(shape: Shape) -> tuple[tuple[FLSpiel, ...], dict[int, tuple[ObjectId, ObjectId]]]:
     """The drawn season with every knockout round before the Finale won 1:0 by `team1`, and each such match's `(loser, winner)`."""
 
-    groups, teams, _ = shape
-    entered = entered_for(groups, teams)
-    teams_by_gruppe = {gruppe: [team for team in entered if team.gruppe == gruppe] for gruppe in GRUPPEN_NAMES[:groups]}
+    number_of_gruppen, teams, _ = shape
+    entered = entered_for(number_of_gruppen, teams)
+    teams_by_gruppe = {gruppe: [team for team in entered if team.gruppe == gruppe] for gruppe in GRUPPEN_NAMES[:number_of_gruppen]}
     came_out: dict[tuple[int, str], EnteredTeam] = {}
     decided: dict[int, tuple[ObjectId, ObjectId]] = {}
 
@@ -183,7 +188,7 @@ def played_up_to_the_finale(shape: Shape) -> tuple[tuple[FLSpiel, ...], dict[int
     return tuple(FLSpielListAdapter.validate_python([{**raw, "version": 0} for raw in played])), decided
 
 
-class TestTheBracketWalkFillsTheMatchForThirdPlace:
+class TestTheBracketWalkFillsTheSpielForThirdPlace:
     """The draw's `verlierer` pair, resolved by the walk that fills the final."""
 
     @pytest.mark.parametrize("shape", SHAPES, ids=SHAPE_IDS)

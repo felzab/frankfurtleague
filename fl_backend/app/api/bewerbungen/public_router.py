@@ -38,7 +38,7 @@ from app.api.bewerbungen.services import (
     find_already_answered_refusal,
     find_already_entered_refusal,
     find_picked_team_refusal,
-    find_repeated_contact_refusal,
+    find_repeated_kontakt_refusal,
     find_saison_past_einwilligung_refusal,
     find_submission_subject_refusal,
     find_unknown_token_refusal,
@@ -230,7 +230,7 @@ async def post_bewerbung(
 
         refuse_faults(
             find_submission_subject_refusal(team_id=bewerbung_data.team_id, schule=schule),
-            find_repeated_contact_refusal(kontakte=bewerbung_data.kontakte.model_dump(mode="json")),
+            find_repeated_kontakt_refusal(kontakte=bewerbung_data.kontakte.model_dump(mode="json")),
             # Judged again at the acceptance, since a club may take the name in between.
             None
             if schule is None

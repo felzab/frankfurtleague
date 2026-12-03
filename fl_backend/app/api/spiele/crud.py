@@ -65,7 +65,7 @@ from app.api.spiele.services import (
     find_double_entries,
     find_eligibility_refusal,
     find_ergebnis_before_start_refusal,
-    find_result_removal_refusal,
+    find_ergebnis_removal_refusal,
     find_retired_bookings,
     find_schiedsrichter_to_anchor,
     find_slot_claims,
@@ -644,7 +644,7 @@ async def _judge_spiel_save(
 
     # Before the occupancy judgement: a side that cannot be emptied is a fact about this fixture, where a clash is a
     # fact about its neighbours.
-    refuse(find_result_removal_refusal(spiel_id, payload, saison))
+    refuse(find_ergebnis_removal_refusal(spiel_id, payload, saison))
 
     verdict = judge_spieltag_occupancy(spiel_id, payload, saison)
     refuse(verdict.refusal)

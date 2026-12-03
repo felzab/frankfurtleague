@@ -26,7 +26,7 @@ from app.api.spielbestaetigungen.services import (
     build_holding_filter,
     due_by_of,
     find_enter_refusal,
-    holds_an_open_proposal,
+    holds_an_open_vorschlag,
     lapsed_on,
     party_key,
     reason_of,
@@ -211,7 +211,7 @@ async def _junctions_of(
     )
 
 
-async def _proposals_of(
+async def _vorschlaege_of(
     rows: Sequence[Mapping[str, Any]],
     *,
     spiel_id: CustomObjectId,
@@ -227,7 +227,7 @@ async def _proposals_of(
     A proposal stands as the acts judge it, and the reads deciding whom a mail reaches run only for a fixture holding one.
     """
 
-    proposing = [row for row in rows if holds_an_open_proposal(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now)]
+    proposing = [row for row in rows if holds_an_open_vorschlag(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now)]
     if not proposing:
         return {}
 
@@ -251,7 +251,7 @@ async def _proposals_of(
     names = {party_key(row["party"]): row.get(PARTY_NAME_FIELD) for row in held}
     kontakte = {row["team_id"]: row.get("kontakte") for row in seats}
 
-    def proposal(row: Mapping[str, Any]) -> FLSpielbestaetigungEditorVorschlag:
+    def vorschlag(row: Mapping[str, Any]) -> FLSpielbestaetigungEditorVorschlag:
         vorschlag = FLSpielbestaetigungAppointment.model_validate(row["answer"]["vorschlag"])
         adoption, discard = vorschlag_recipients(
             party=row["party"],
@@ -265,7 +265,7 @@ async def _proposals_of(
         )
         return FLSpielbestaetigungEditorVorschlag(vorschlag=vorschlag, adoption_recipients=adoption, discard_recipients=discard)
 
-    return {row["_id"]: proposal(row) for row in proposing}
+    return {row["_id"]: vorschlag(row) for row in proposing}
 
 
 async def _none() -> None:
@@ -473,7 +473,7 @@ async def read_spiel_editor(
     junctions = await _junctions_of(confirmations, saison_id=spiel.saison_id, saison_teams_collection=saison_teams_collection)
     ansetzung_state = AnsetzungState(spiel=spiele_raw[0], junctions=junctions)
     austritte = austritte_of(ansetzung_state.junctions)
-    proposals = await _proposals_of(
+    vorschlaege = await _vorschlaege_of(
         confirmations,
         spiel_id=spiel_id,
         saison_id=spiel.saison_id,
@@ -493,7 +493,7 @@ async def read_spiel_editor(
                 "due_by": due_by_of(row),
                 "lapsed_on": lapsed_on(spielbestaetigung_raw=row, reason=reason, spiel=ansetzung_state.spiel, austritte=austritte, now=now),
                 "enterable": find_enter_refusal(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now) is None,
-                "vorschlag_open": proposals.get(row["_id"]),
+                "vorschlag_open": vorschlaege.get(row["_id"]),
             }
         )
 

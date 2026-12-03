@@ -183,7 +183,7 @@ def test_the_inventory_is_read_off_the_app():
 
 
 @pytest.mark.db
-async def test_a_match_of_another_saison_misses_on_the_saison_s_match_page(seeded_league: str):
+async def test_a_spiel_of_another_saison_misses_on_the_saison_s_spiel_page(seeded_league: str):
     """The match page names its season in the path; a readable season with another season's match id holds no such match."""
 
     response = await answered(seeded_league, f"{PREFIX}/saisons/{RUNNING}/spiele/{an_id('2', ARCHIVED)}")

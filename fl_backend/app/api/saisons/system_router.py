@@ -7,7 +7,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.bewerbungen.services import build_ended_after_filter, build_lapsed_seats_filter, compose_lapsed_seats_update, lapsed_seats
 from app.api.kontakte.crud import remove_the_seats_reasons
-from app.api.spielberichte.crud import strip_the_saisons_reports
+from app.api.spielberichte.crud import strip_the_saisons_spielberichte
 from app.api.spielbestaetigungen.crud import strip_the_saisons_confirmations
 from app.api.spielbestaetigungen.services import HeldSeats
 from app.core.crud import patch_many_in_db, patch_one_in_db, pull_many_from_db
@@ -147,16 +147,16 @@ async def sweep_saison_retention(
             # Every pass strips what is still left, whether or not a block clears on it.
             return await save_each(db=db, rows=the_saison, save=strip, what="Season", clock="confirmation strip")
 
-        async def strip_the_reports() -> Saved[None]:
+        async def strip_the_spielberichte() -> Saved[None]:
             """A transaction apart from the confirmations' strip, so neither failure holds the other."""
 
             async def strip(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
-                await strip_the_saisons_reports(spielberichte_collection=spielberichte_collection, saison_id=saison_id, session=session)
+                await strip_the_saisons_spielberichte(spielberichte_collection=spielberichte_collection, saison_id=saison_id, session=session)
 
             return await save_each(db=db, rows=the_saison, save=strip, what="Season", clock="report strip")
 
         steps: list[Callable[[], Awaitable[Saved[Any]]]] = (
-            [clear_the_blocks, strip_the_confirmations, strip_the_reports]
+            [clear_the_blocks, strip_the_confirmations, strip_the_spielberichte]
             if later_saison_status == "past"
             # Never beside the blocks, which take the seats with them.
             else [clear_the_lapsed_seats]

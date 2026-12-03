@@ -20,7 +20,7 @@ from app.api.spiele.schemas import (
     SONDEREREIGNIS_KEEPING_ITS_SLOT,
     SONDEREREIGNIS_NO_SHOW,
     SONDEREREIGNIS_PRODUCING_A_RECORD,
-    SONDEREREIGNIS_WITHOUT_A_RESULT,
+    SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
     FLBracketFault,
     FLBracketFaultBooking,
     FLBracketFaultClash,
@@ -515,12 +515,12 @@ class _BracketWalk:
     by_nr: Mapping[int, FLSpielCommon]
     tabellen: Mapping[FLGruppenNames, DecidedTabelle]
     opening_round_rank: int | None
-    shared_sources: frozenset[tuple[Any, ...]]
+    shared_quellen: frozenset[tuple[Any, ...]]
     memo: dict[int, ResolvedSides]
     faults: list[FLBracketFault]
 
 
-def _sources_feeding_two_spiele(spiele: Iterable[FLSpielCommon]) -> frozenset[tuple[Any, ...]]:
+def _quellen_feeding_two_spiele(spiele: Iterable[FLSpielCommon]) -> frozenset[tuple[Any, ...]]:
     """Every source stored on more than one knockout fixture, counted once per fixture."""
 
     counts = Counter(
@@ -551,7 +551,7 @@ def _is_followed(spiel: FLSpielCommon, quelle: FLSpielQuelle, walk: _BracketWalk
 
     # Followed into both, one source would field one club in two fixtures, and on one Spieltag
     # refuse every result save of the season.
-    if _quelle_key(quelle) in walk.shared_sources:
+    if _quelle_key(quelle) in walk.shared_quellen:
         return False
 
     if isinstance(quelle, FLSpielQuelleGruppe):
@@ -618,7 +618,7 @@ def _occupant_of(
     if isinstance(quelle, FLSpielQuelleGruppe):
         return _seed_from_gruppe(spiel, quelle, walk.tabellen[quelle.gruppe], walk)
 
-    return _outcome_of(quelle.spiel_nr, quelle.ausgang, walk), True
+    return _ausgang_of(quelle.spiel_nr, quelle.ausgang, walk), True
 
 
 def _resolve_sides(spiel_nr: int, walk: _BracketWalk) -> ResolvedSides:
@@ -659,7 +659,7 @@ def _resolve_sides(spiel_nr: int, walk: _BracketWalk) -> ResolvedSides:
     return walk.memo[spiel_nr]
 
 
-def _outcome_of(spiel_nr: int, ausgang: str, walk: _BracketWalk) -> FLSpielTeamField | None:
+def _ausgang_of(spiel_nr: int, ausgang: str, walk: _BracketWalk) -> FLSpielTeamField | None:
     """The side that came out of one match as `ausgang`. `sonderereignis` is not consulted."""
 
     spiel = walk.by_nr[spiel_nr]
@@ -705,18 +705,18 @@ def winner_and_loser[Side: FLSpielTeamField](
 def podium_of(finale: Sequence[FLSpielJoinedInternal]) -> list[tuple[int, FLSpielTeamFieldJoinedInternal | None]]:
     """Places one to four as the Finale decides them, each pair once its match has; a place its club had left is decided but vacant."""
 
-    places: list[tuple[int, FLSpielTeamFieldJoinedInternal | None]] = []
+    plaetze: list[tuple[int, FLSpielTeamFieldJoinedInternal | None]] = []
     for spiel in finale:
         first = 3 if spiel.for_third_place else 1
         decided = winner_and_loser(spiel.team1, spiel.team2, spiel.elfmeterschiessen)
         if decided is not None:
-            places.extend(
+            plaetze.extend(
                 (platz, side if in_the_saison_when_decided(side.austritt, spiel.date) else None)
                 for platz, side in ((first, decided[0]), (first + 1, decided[1]))
             )
 
     # By place, whichever order the Finale's two were read in.
-    return sorted(places, key=lambda place: place[0])
+    return sorted(plaetze, key=lambda platz: platz[0])
 
 
 def _fault_order(fault: FLBracketFault) -> tuple[int, str, str, int]:
@@ -735,7 +735,7 @@ def resolve_bracket(spiele: Iterable[FLSpielCommon], tabellen: Mapping[FLGruppen
         by_nr=by_nr,
         tabellen=tabellen,
         opening_round_rank=_opening_round_rank(by_nr.values()),
-        shared_sources=_sources_feeding_two_spiele(by_nr.values()),
+        shared_quellen=_quellen_feeding_two_spiele(by_nr.values()),
         memo={},
         faults=[],
     )
@@ -820,7 +820,7 @@ def _composed_schiedsrichter(submitted: FLSpielSchiedsrichterFieldPayload | None
 
 
 @dataclass(frozen=True)
-class ComposedResult:
+class ComposedErgebnis:
     """The goals a payload leaves on its fixture, and the no-show that composed them where one did."""
 
     team1_tore: int | None
@@ -832,11 +832,11 @@ class ComposedResult:
         return f"{self.team1_tore}:{self.team2_tore}" if self.team1_tore is not None and self.team2_tore is not None else None
 
 
-def compose_result(payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> ComposedResult:
+def compose_ergebnis(payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> ComposedErgebnis:
     """The result as the save composes it."""
 
     # An unresolved slot has nobody to score, so an unresolved fixture carries no goals rather than
-    # a partial result `counted_goals` has to pass over.
+    # a partial result `counted_tore` has to pass over.
     both_sides_known = payload.team1 is not None and payload.team2 is not None
     team1_tore = payload.team1.tore if both_sides_known and payload.team1 is not None else None
     team2_tore = payload.team2.tore if both_sides_known and payload.team2 is not None else None
@@ -852,13 +852,13 @@ def compose_result(payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> Co
             (awarded.verlierer_tore, awarded.sieger_tore) if absent_side == "team1" else (awarded.sieger_tore, awarded.verlierer_tore)
         )
 
-    return ComposedResult(team1_tore=team1_tore, team2_tore=team2_tore, absent_side=absent_side)
+    return ComposedErgebnis(team1_tore=team1_tore, team2_tore=team2_tore, absent_side=absent_side)
 
 
 def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: FLSaisonRules, *, now: datetime) -> FLSpiel:
     """The fixture the save and its dry run compose, the forfeit off the season's `rules` and `now` judging it played or to come."""
 
-    result = compose_result(payload, rules)
+    result = compose_ergebnis(payload, rules)
 
     schiedsrichter = _composed_schiedsrichter(payload.schiedsrichter)
     # A match to come books nobody it cannot name: a re-dating that puts a played match back among those to come leaves
@@ -869,7 +869,9 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
     is_knockout = stored.saison_phase != "gruppenphase"
     # `absent_side` too: a composed forfeit never went to penalties, and a season regulating 0:0 composes a level one,
     # which would keep a submitted shoot-out and advance the club that never appeared.
-    keeps_shoot_out = is_knockout and result.ergebnis is not None and result.team1_tore == result.team2_tore and result.absent_side is None
+    keeps_elfmeterschiessen = (
+        is_knockout and result.ergebnis is not None and result.team1_tore == result.team2_tore and result.absent_side is None
+    )
 
     return stored.model_copy(
         update={
@@ -882,7 +884,7 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
             "team1_quelle": payload.team1_quelle,
             "team2_quelle": payload.team2_quelle,
             "ergebnis": result.ergebnis,
-            "elfmeterschiessen": payload.elfmeterschiessen if keeps_shoot_out else None,
+            "elfmeterschiessen": payload.elfmeterschiessen if keeps_elfmeterschiessen else None,
             "sonderereignis": payload.sonderereignis,
             "note": payload.note,
         }
@@ -902,11 +904,11 @@ def stored_in_slice(spiel_id: CustomObjectId, saison: Sequence[FLSpiel]) -> FLSp
 def find_state_refusal(payload: FLPatchSpielDataPayload) -> FieldFault | None:
     """Why this patch's sonderereignis must be refused, or `None`, judged on the payload, which states the event and the goals."""
 
-    submitted_goals = [side.tore for side in (payload.team1, payload.team2) if side is not None and side.tore is not None]
+    submitted_tore = [side.tore for side in (payload.team1, payload.team2) if side is not None and side.tore is not None]
 
     # Refused rather than silently emptied: the goals are somebody's typing, and a save that discards
     # them without saying so is how a real result disappears.
-    if payload.sonderereignis in SONDEREREIGNIS_WITHOUT_A_RESULT and submitted_goals:
+    if payload.sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS and submitted_tore:
         return FieldFault(path=("sonderereignis",), code=Code.STATE_ERGEBNIS_ON_A_NON_EVENT, status=HTTPStatus.UNPROCESSABLE_CONTENT)
 
     # An unresolved slot has nobody who could have failed to appear, and the award below would have
@@ -925,19 +927,20 @@ def find_ergebnis_before_start_refusal(stored: FLSpiel, patched: FLSpiel, *, sta
 
     # Against the stored fixture and the composed one, so a result resubmitted unchanged or cleared passes and no fixture
     # already holding one is trapped.
-    new_goals = any(
+    new_tore = any(
         saved is not None and saved.tore is not None and saved.tore != (None if held is None else held.tore)
         for saved, held in ((patched.team1, stored.team1), (patched.team2, stored.team2))
     )
     new_record = patched.sonderereignis in SONDEREREIGNIS_PRODUCING_A_RECORD and patched.sonderereignis != stored.sonderereignis
     # A shoot-out decides a level knockout result, compared by its counts: the composed fixture carries the payload's
     # model, and two models of different classes never compare equal.
-    saved_shoot_out, held_shoot_out = patched.elfmeterschiessen, stored.elfmeterschiessen
-    new_shoot_out = saved_shoot_out is not None and (
-        held_shoot_out is None or (saved_shoot_out.team1, saved_shoot_out.team2) != (held_shoot_out.team1, held_shoot_out.team2)
+    saved_elfmeterschiessen, held_elfmeterschiessen = patched.elfmeterschiessen, stored.elfmeterschiessen
+    new_elfmeterschiessen = saved_elfmeterschiessen is not None and (
+        held_elfmeterschiessen is None
+        or (saved_elfmeterschiessen.team1, saved_elfmeterschiessen.team2) != (held_elfmeterschiessen.team1, held_elfmeterschiessen.team2)
     )
 
-    if not new_goals and not new_record and not new_shoot_out:
+    if not new_tore and not new_record and not new_elfmeterschiessen:
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.ERGEBNIS_BEFORE_SAISON_START)
@@ -1071,7 +1074,7 @@ def find_new_bookings(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: 
 
     # A retirement passes a played or called-off fixture by and leaves its booking, so the save
     # putting it back among those still to be played is the booking nothing judged.
-    reopened = reopens(stored, ergebnis=compose_result(payload, rules).ergebnis, sonderereignis=payload.sonderereignis)
+    reopened = reopens(stored, ergebnis=compose_ergebnis(payload, rules).ergebnis, sonderereignis=payload.sonderereignis)
 
     return BookedReferences(
         spielort_id=chosen.spielort_id if reopened or chosen.spielort_id != held.spielort_id else None,
@@ -1248,7 +1251,7 @@ def _first_clash(*, date: str, time: str, booked: Sequence[BookedSlot]) -> Booke
     return None
 
 
-def find_result_removal_refusal(spiel_id: CustomObjectId, payload: FLPatchSpielDataPayload, saison: Sequence[FLSpiel]) -> APIError | None:
+def find_ergebnis_removal_refusal(spiel_id: CustomObjectId, payload: FLPatchSpielDataPayload, saison: Sequence[FLSpiel]) -> APIError | None:
     """Why emptying a side that holds stored goals must be refused."""
 
     stored = stored_in_slice(spiel_id, saison)

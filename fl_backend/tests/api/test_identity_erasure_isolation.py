@@ -73,7 +73,7 @@ async def junction_row(database: AsyncDatabase) -> Mapping[str, Any]:
     return await the_row(database, Collection.SAISON_TEAMS, {"team_id": TEAM_OID, "saison_id": SAISON_ID}, "the seeded row is gone")
 
 
-async def contacts_saved(database: AsyncDatabase, client: AsyncMongoClient, kontakte: Any, version: int) -> Any:
+async def kontakte_saved(database: AsyncDatabase, client: AsyncMongoClient, kontakte: Any, version: int) -> Any:
     return await write_the_block(database, kontakte, team_id=TEAM_OID, saison_id=SAISON_ID, version=version, today=TODAY, germany_now=MAIL_NOW)
 
 
@@ -88,13 +88,13 @@ def junction_values(row: Mapping[str, Any], **changed: Any) -> dict[str, Any]:
 async def the_block_it_was_served(database: AsyncDatabase, client: AsyncMongoClient) -> Rival:
     version = (await junction_row(database))["version"]
 
-    return lambda database, client: contacts_saved(database, client, kontakte_document(trainer=SEATED), version)
+    return lambda database, client: kontakte_saved(database, client, kontakte_document(trainer=SEATED), version)
 
 
 async def another_seat_filled(database: AsyncDatabase, client: AsyncMongoClient) -> Rival:
     version = (await junction_row(database))["version"]
 
-    return lambda database, client: contacts_saved(database, client, kontakte_document(trainer=SEATED, ansprechperson=BESIDE), version)
+    return lambda database, client: kontakte_saved(database, client, kontakte_document(trainer=SEATED, ansprechperson=BESIDE), version)
 
 
 async def the_row_as_it_stands(database: AsyncDatabase, client: AsyncMongoClient) -> Rival:
@@ -105,7 +105,7 @@ async def the_row_as_it_stands(database: AsyncDatabase, client: AsyncMongoClient
     return lambda database, client: junction_patched(database, client, values)
 
 
-async def another_kit_colour(database: AsyncDatabase, client: AsyncMongoClient) -> Rival:
+async def another_trikot_farbe(database: AsyncDatabase, client: AsyncMongoClient) -> Rival:
     values = junction_values(await junction_row(database), trikot_farbe="gruen")
 
     return lambda database, client: junction_patched(database, client, values)
@@ -117,7 +117,7 @@ KEEPING_WRITES: dict[str, Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[
     "a contacts save sending the block it was served": the_block_it_was_served,
     "a contacts save filling another seat": another_seat_filled,
     "a team save sending the row as it stands": the_row_as_it_stands,
-    "a team save changing the kit colour": another_kit_colour,
+    "a team save changing the kit colour": another_trikot_farbe,
 }
 
 
@@ -130,8 +130,8 @@ class TestAWriteKeepingTheirSeatInsideTheErasureLeavesNothing:
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             # Saved twice, the first minting the person's link, so the stored block is what a later send of it composes.
-            await contacts_saved(database, client, kontakte_document(trainer=SEATED), 0)
-            await contacts_saved(database, client, kontakte_document(trainer=SEATED), (await junction_row(database))["version"])
+            await kontakte_saved(database, client, kontakte_document(trainer=SEATED), 0)
+            await kontakte_saved(database, client, kontakte_document(trainer=SEATED), (await junction_row(database))["version"])
             keeping = await prepare(database, client)
             written: list[str] = []
 

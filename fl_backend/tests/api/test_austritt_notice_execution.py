@@ -11,11 +11,11 @@ from app.api.spielbestaetigungen.crud import owe_the_austritt_notices_in_session
 from app.core.collections import Collection
 from app.core.transactions import transaction_session
 from tests.austritt_corpus import (
+    AUSTRITT_DAY,
     DAY_BEFORE,
     DEPARTED,
     DEPARTED_ROW,
     EARLIER_OPPONENT,
-    EXIT_DAY,
     GONE_TOO,
     LATER,
     OPPONENT,
@@ -43,15 +43,15 @@ async def on_a_league(url: str, *, spiele: list[dict[str, Any]]) -> AsyncGenerat
         yield database, client
 
 
-async def save_the_exit(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    """The exit's one write, dated `EXIT_DAY`."""
+async def save_the_austritt(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+    """The exit's one write, dated `AUSTRITT_DAY`."""
 
     async def owe(session: AsyncClientSession) -> None:
         await owe_the_austritt_notices_in_session(
             **wired(owe_the_austritt_notices_in_session, database),
             saison_id=SAISON_ID,
             team_id=DEPARTED,
-            exit_day=EXIT_DAY,
+            austritt_day=AUSTRITT_DAY,
             now=MAIL_NOW,
             session=session,
         )
@@ -60,14 +60,14 @@ async def save_the_exit(database: AsyncDatabase, client: AsyncMongoClient) -> No
         await session.with_transaction(owe)
 
 
-class TestAnOpponentHearsOfAnExitAtTheExitsOwnWrite:
+class TestAnOpponentHearsOfAnAustrittAtTheAustrittsOwnWrite:
     """No confirmation row names a fixture past the asking window, so a notice reaching only rows already asked leaves an opponent unaware."""
 
     async def test_each_opponent_is_owed_one_notice_over_its_open_spiele_and_the_departed_team_nothing(self, mongo_replica_set_url: str):
         spiele = [
             spiel(1, DEPARTED, OPPONENT, LATER),
             # On the exit's own day, and the departed club on the other side: `decision_of` counts the day as out.
-            spiel(2, OPPONENT, DEPARTED, EXIT_DAY),
+            spiel(2, OPPONENT, DEPARTED, AUSTRITT_DAY),
             spiel(3, DEPARTED, OPPONENT, None),
             # A day the club still played, a result, a call-off, and a side the draw has yet to settle: none is open between two clubs.
             spiel(4, DEPARTED, OPPONENT, DAY_BEFORE),
@@ -80,7 +80,7 @@ class TestAnOpponentHearsOfAnExitAtTheExitsOwnWrite:
         ]
 
         async with on_a_league(mongo_replica_set_url, spiele=spiele) as (database, client):
-            await save_the_exit(database, client)
+            await save_the_austritt(database, client)
 
             rows, notices = await database[Collection.OUTBOX].find().to_list(), await told(database, client)
 
@@ -89,7 +89,7 @@ class TestAnOpponentHearsOfAnExitAtTheExitsOwnWrite:
             assert (notice.team, notice.saison_id) == ("Goethe", SAISON_ID)
             # By day, the undated one last.
             assert [(row.team1, row.team2, row.date) for row in notice.spiele] == [
-                ("Schiller", "Goethe", EXIT_DAY),
+                ("Schiller", "Goethe", AUSTRITT_DAY),
                 ("Goethe", "Schiller", LATER),
                 ("Goethe", "Schiller", None),
             ]

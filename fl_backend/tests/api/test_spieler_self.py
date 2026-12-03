@@ -326,14 +326,14 @@ class TestAnEditorReadBeforeThePress:
 
 @pytest.mark.db
 class TestTheMediaAge:
-    async def test_a_media_consent_below_the_floor_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
+    async def test_a_media_einwilligung_below_the_floor_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             response, before, after, _ = await _press(http, database, YOUNG, _payload(media=True))
 
         assert (response.status_code, response.json()["error_code"]) == (422, Code.MEDIA_AGE)
         assert after == before
 
-    async def test_a_stored_media_consent_resent_unchanged_lets_the_scope_move(self, mongo_replica_set_url: str):
+    async def test_a_stored_media_einwilligung_resent_unchanged_lets_the_scope_move(self, mongo_replica_set_url: str):
         """A record stamped while the switch was offered from sixteen: judging the unchanged answer would lock the other switch."""
 
         async with served(mongo_replica_set_url) as (http, database):

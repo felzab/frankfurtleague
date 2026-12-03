@@ -17,17 +17,17 @@ from app.api.spielbestaetigungen.schemas import (
 )
 from app.api.spielbestaetigungen.services import (
     AnsetzungState,
-    as_judged_on_the_stored_proposal,
+    as_judged_on_the_stored_vorschlag,
     compose_closing_update,
     compose_enter_update,
     find_enter_refusal,
-    find_proposal_refusal,
     find_vorschlag_past_refusal,
+    find_vorschlag_refusal,
     junction_names_of,
     notice_data_of,
-    proposal_payload,
     spiel_mail_appointment_of,
     team_mails,
+    vorschlag_payload,
 )
 from app.api.spiele.crud import SpielSaveHandles, save_spiel_in_session
 from app.api.spiele.schemas import FLSpiel
@@ -132,7 +132,7 @@ async def discard_spielbestaetigung(
     The public fixture counts it as the club's agreement, and the club is told that the date stands.
     """
 
-    async def discard_the_proposal(session: AsyncClientSession) -> None:
+    async def discard_the_vorschlag(session: AsyncClientSession) -> None:
         row = await pull_one_from_db(collection=spielbestaetigungen_collection, db_filter={"_id": spielbestaetigung_id}, session=session)
         # The close's own read, through the name join: the notice names the clubs as the fixture fields them.
         found = await pull_named_spiele(
@@ -148,7 +148,7 @@ async def discard_spielbestaetigung(
             session=session,
         )
         state = AnsetzungState(spiel=found[0], junctions=junctions)
-        refuse(find_proposal_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
+        refuse(find_vorschlag_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
         # A save moving the match and a club's exit each write the fixture, so either landing beside this write conflicts
         # and the retry judges the fixture it left, rather than the club being told of a slot the match has left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
@@ -180,7 +180,7 @@ async def discard_spielbestaetigung(
         mails = team_mails(spielbestaetigung_raw=row, kontakte=junction.get("kontakte"), data=data, occasion="discarded")
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
 
-    await transact(db, discard_the_proposal)
+    await transact(db, discard_the_vorschlag)
 
 
 @router.post(
@@ -202,7 +202,7 @@ async def adopt_spielbestaetigung(
     new slot.
     """
 
-    async def adopt_the_proposal(session: AsyncClientSession) -> None:
+    async def adopt_the_vorschlag(session: AsyncClientSession) -> None:
         row = await pull_one_from_db(collection=spielbestaetigungen_collection, db_filter={"_id": spielbestaetigung_id}, session=session)
         # The whole fixture, which the save carries every field of but the day and the hour, and the clubs' exits.
         state = await pull_ansetzung_state(
@@ -214,16 +214,16 @@ async def adopt_spielbestaetigung(
         )
         if state is None:
             raise DocumentNotFoundError()
-        refuse(find_proposal_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
+        refuse(find_vorschlag_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
         vorschlag = FLSpielbestaetigungAppointment.model_validate(row["answer"]["vorschlag"])
-        refuse(as_judged_on_the_stored_proposal(find_vorschlag_past_refusal(vorschlag=vorschlag, today=today)))
+        refuse(as_judged_on_the_stored_vorschlag(find_vorschlag_past_refusal(vorschlag=vorschlag, today=today)))
 
         # A discard of the same proposal anchors the fixture this save writes, so the two conflict and the retry refuses
         # the later one: a club is never told both that its date was taken and that the date stands.
         try:
             await save_spiel_in_session(
                 spiel_id=row["spiel_id"],
-                payload=proposal_payload(FLSpiel.model_validate(state.spiel), vorschlag),
+                payload=vorschlag_payload(FLSpiel.model_validate(state.spiel), vorschlag),
                 collections=collections,
                 adopts_bericht=None,
                 now=germany_now,
@@ -233,6 +233,6 @@ async def adopt_spielbestaetigung(
         except APIError as refused:
             # The paths the save names are its body's, which this request does not carry: kept, they pick the status
             # line's sentence and mark no box.
-            refuse(as_judged_on_the_stored_proposal(refused))
+            refuse(as_judged_on_the_stored_vorschlag(refused))
 
-    await transact(db, adopt_the_proposal)
+    await transact(db, adopt_the_vorschlag)

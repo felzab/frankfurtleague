@@ -47,7 +47,7 @@ from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLGruppenNames, FLTrikotFarbe
 
 
-async def find_taken_colour_refusal(
+async def find_taken_trikot_farbe_refusal(
     *,
     saison_teams_collection: AsyncCollection,
     saison_id: str,
@@ -202,7 +202,7 @@ async def enter_a_team(
         session=session,
     )
     refuse_faults(
-        await find_taken_colour_refusal(
+        await find_taken_trikot_farbe_refusal(
             saison_teams_collection=saison_teams_collection, saison_id=saison_id, trikot_farbe=trikot_farbe, own_id=None, session=session
         ),
         None

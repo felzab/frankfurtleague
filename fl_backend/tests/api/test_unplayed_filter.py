@@ -25,7 +25,7 @@ HOME, AWAY = ObjectId("6890a1b2c3d4e5f607e70011"), ObjectId("6890a1b2c3d4e5f607e
         pytest.param("1:0", "nichtantreten_team2", False, id="no-show-holds-its-awarded-one"),
     ],
 )
-def test_a_spiel_is_unplayed_until_it_holds_a_result_or_can_award_none(ergebnis, sonderereignis, unplayed):
+def test_a_spiel_is_unplayed_until_it_holds_an_ergebnis_or_can_award_none(ergebnis, sonderereignis, unplayed):
     """Each event is spelled out rather than read off the constant the predicate reads, which would agree with any edit to it."""
 
     assert is_unplayed(ergebnis=ergebnis, sonderereignis=sonderereignis) is unplayed
@@ -56,11 +56,11 @@ async def test_the_unplayed_filter_selects_what_the_predicate_answers(mongo_repl
     async def selected() -> set[int]:
         async with a_clean_database(mongo_replica_set_url, UNPLAYED_DATABASE_NAME) as (_, database):
             spiele = database[Collection.SPIELE]
-            await spiele.insert_many([stored(nr, ergebnis, event) for nr, (ergebnis, event) in enumerate(cases)])
+            await spiele.insert_many([stored(nr, ergebnis, sonderereignis) for nr, (ergebnis, sonderereignis) in enumerate(cases)])
 
             return {ids.index(row["_id"]) for row in await spiele.find(unplayed_filter(), {"_id": 1}).to_list(length=None)}
 
-    answered = {nr for nr, (ergebnis, event) in enumerate(cases) if is_unplayed(ergebnis=ergebnis, sonderereignis=event)}
+    answered = {nr for nr, (ergebnis, sonderereignis) in enumerate(cases) if is_unplayed(ergebnis=ergebnis, sonderereignis=sonderereignis)}
 
     assert answered and len(answered) < len(cases), "the predicate answers every case alike, so agreeing with it proves nothing"
     assert await selected() == answered

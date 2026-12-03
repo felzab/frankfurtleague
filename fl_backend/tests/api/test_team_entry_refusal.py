@@ -30,7 +30,7 @@ class TestEnteringASaison:
         assert refusal is not None
         assert refusal.error_code == Code.ENTRY_SAISON_NOT_FUTURE
 
-    def test_a_group_the_saison_does_not_run_is_refused(self):
+    def test_a_gruppe_the_saison_does_not_run_is_refused(self):
         refusal = find_entry_refusal(gruppe="C", rules=RULES, occupied=0)
         assert refusal is not None
         assert refusal.error_code == Code.ENTRY_GRUPPE_NOT_OFFERED

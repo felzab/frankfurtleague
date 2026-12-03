@@ -46,10 +46,10 @@ ROW_NAME = "Helmholtz"
 
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607860001")
 ROW_OID = ObjectId("6890a1b2c3d4e5f607860002")
-APPLICATION_OID = ObjectId("6890a1b2c3d4e5f607860003")
+BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607860003")
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607860004")
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607860005")
-REGISTRATION_OID = ObjectId("6890a1b2c3d4e5f607860006")
+REGISTRIERUNG_OID = ObjectId("6890a1b2c3d4e5f607860006")
 
 # The person whose mail asked, holding a record of every kind and two seats of each seat's record, and somebody else
 # holding the third seat. Typed as the mail's sender wrote it, which the entry folds as the records store it.
@@ -89,7 +89,7 @@ async def seeded(database: AsyncDatabase) -> None:
         {**saison_team_document(SAISON_ID, TEAM_OID, ROW_NAME, "HEX", kontakte=KONTAKTE), "_id": ROW_OID}
     )
     await database[Collection.BEWERBUNGEN].insert_one(
-        bewerbung_document(APPLICATION_OID, SAISON_ID, "submitted", kontakte=KONTAKTE, submitted_at="2026-02-01", team_id=TEAM_OID)
+        bewerbung_document(BEWERBUNG_OID, SAISON_ID, "submitted", kontakte=KONTAKTE, submitted_at="2026-02-01", team_id=TEAM_OID)
     )
     await database[Collection.SPIELER].insert_one(spieler_document(PUPIL_OID, "Anna", "Muster", email=PERSON, einwilligung=PUPIL_EINWILLIGUNG))
     # Retired, which a withdrawal reaches too; publishing the name and no media, as their own confirmation left it.
@@ -98,7 +98,7 @@ async def seeded(database: AsyncDatabase) -> None:
     )
     await database[Collection.REGISTRIERUNGEN].insert_one(
         registrierung_document(
-            REGISTRATION_OID,
+            REGISTRIERUNG_OID,
             PERSON,
             saison_id=SAISON_ID,
             team_id=TEAM_OID,
@@ -126,11 +126,11 @@ RECORDS: Final[dict[str, tuple[Collection, ObjectId, tuple[str, ...], list[str]]
     ),
     "bewerbung_seats": (
         Collection.BEWERBUNGEN,
-        APPLICATION_OID,
+        BEWERBUNG_OID,
         ("kontakte.trainer.einwilligung", "kontakte.ansprechperson.einwilligung"),
         ["trainer", "ansprechperson"],
     ),
-    "registrierungen": (Collection.REGISTRIERUNGEN, REGISTRATION_OID, ("einwilligung",), []),
+    "registrierungen": (Collection.REGISTRIERUNGEN, REGISTRIERUNG_OID, ("einwilligung",), []),
 }
 
 # What the mail naming every choice ends on each kind: every grant the seed gives, the referee's and the registration's
@@ -157,8 +157,8 @@ ACTS: Final = {
     "spieler": (("spieler.einwilligung_withdrawn", ADMIN_AUTH.email, None, PUPIL_OID), None),
     "schiedsrichter": (("schiedsrichter.einwilligung_withdrawn", ADMIN_AUTH.email, None, SCHIEDSRICHTER_OID), None),
     "kontakt_seats": (("team.seat_einwilligung_withdrawn", ADMIN_AUTH.email, None, TEAM_OID), ROW_NAME),
-    "bewerbung_seats": (("bewerbung.seat_einwilligung_withdrawn", ADMIN_AUTH.email, None, APPLICATION_OID), TEAM_NAME),
-    "registrierungen": (("registrierung.einwilligung_withdrawn", ADMIN_AUTH.email, None, REGISTRATION_OID), None),
+    "bewerbung_seats": (("bewerbung.seat_einwilligung_withdrawn", ADMIN_AUTH.email, None, BEWERBUNG_OID), TEAM_NAME),
+    "registrierungen": (("registrierung.einwilligung_withdrawn", ADMIN_AUTH.email, None, REGISTRIERUNG_OID), None),
 }
 
 
@@ -251,7 +251,7 @@ ONE_CHOICE: Final = {
 
 
 @pytest.mark.parametrize("choice", ONE_CHOICE, ids=ONE_CHOICE)
-async def test_each_choice_ends_its_own_consent_and_leaves_the_others_granted(mongo_replica_set_url: str, choice: str):
+async def test_each_choice_ends_its_own_einwilligung_and_leaves_the_others_granted(mongo_replica_set_url: str, choice: str):
     """The name off the website leaves a seat's WhatsApp consent granted, and WhatsApp leaves the pupil's name published."""
 
     ends, record_choice = ONE_CHOICE[choice]

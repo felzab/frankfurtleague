@@ -6,15 +6,15 @@ from typing import Any
 from app.api.saisons.schedule import knockout_phases_for, qualifier_count, schedule_for
 from app.api.saisons.schemas import (
     FIRST_SAISON_YEAR,
-    MAX_TEAMS_PER_GROUP,
-    MIN_TEAMS_PER_GROUP,
+    MAX_TEAMS_PER_GRUPPE,
+    MIN_TEAMS_PER_GRUPPE,
     FLSaisonRegistrierung,
     FLSaisonRules,
     FLSpielplanShape,
 )
 from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
 from app.api.spiele.services import podium_of
-from app.api.teams.schemas import MAX_NUMBER_OF_GROUPS
+from app.api.teams.schemas import MAX_NUMBER_OF_GRUPPEN
 from app.api.teams.services import offered_gruppen
 from app.core.clock import days_after
 from app.core.codes import Code
@@ -285,7 +285,7 @@ def find_rules_refusal(
 def _forfeit_refusal(proposed: FLSaisonRules) -> FieldFault | None:
     """A level forfeit award in a season with a bracket.
 
-    No shoot-out can break it: a composed forfeit discards one, so a level award leaves `_outcome_of` advancing nobody.
+    No shoot-out can break it: a composed forfeit discards one, so a level award leaves `_ausgang_of` advancing nobody.
     """
 
     if not _forfeit_unentschieden_in_a_knockout(proposed):
@@ -313,7 +313,7 @@ def _gruppen_in_use_refusal(
         return None
 
     # The groups are a prefix of the closed set, so the fewest that still offer every occupied one run to the last.
-    in_use = max(offered_gruppen(MAX_NUMBER_OF_GROUPS).index(gruppe) for gruppe in stranded) + 1
+    in_use = max(offered_gruppen(MAX_NUMBER_OF_GRUPPEN).index(gruppe) for gruppe in stranded) + 1
 
     return FieldFault(path=("rules", "number_of_gruppen"), code=Code.RULES_GRUPPEN_IN_USE, status=HTTPStatus.CONFLICT, bounds={"min": in_use})
 
@@ -385,11 +385,11 @@ def _loss_refusal(proposed: FLSaisonRules) -> FieldFault | None:
 # Every shape the rules admit, the qualifiers within a group and their product a bracket, one list for every season: no
 # other rule a stored season holds bears on the three, and the occupancy and the span are judged on the save itself.
 WORKABLE_SHAPES: tuple[FLSpielplanShape, ...] = tuple(
-    FLSpielplanShape(number_of_gruppen=groups, teams_per_gruppe=teams, qualifiers_per_gruppe=qualifiers)
-    for groups in range(1, MAX_NUMBER_OF_GROUPS + 1)
-    for teams in range(MIN_TEAMS_PER_GROUP, MAX_TEAMS_PER_GROUP + 1)
+    FLSpielplanShape(number_of_gruppen=gruppen, teams_per_gruppe=teams, qualifiers_per_gruppe=qualifiers)
+    for gruppen in range(1, MAX_NUMBER_OF_GRUPPEN + 1)
+    for teams in range(MIN_TEAMS_PER_GRUPPE, MAX_TEAMS_PER_GRUPPE + 1)
     for qualifiers in range(1, teams + 1)
-    if knockout_phases_for(groups * qualifiers)
+    if knockout_phases_for(gruppen * qualifiers)
 )
 
 
@@ -471,7 +471,7 @@ RECORDED_FACT_FIELDS: tuple[str, ...] = (
 DRAWN_HOLDING_ITS_SIDES: FLSaisonPhase = "gruppenphase"
 
 
-def _a_side_is_off_the_draw(spiel: Mapping[str, Any]) -> bool:
+def _a_side_is_off_the_spielplan(spiel: Mapping[str, Any]) -> bool:
     """Whether either side departs from what the draw leaves on this fixture's phase: a hand-picked slot, a cleared quelle, an emptied side."""
 
     is_bracket = spiel["saison_phase"] != DRAWN_HOLDING_ITS_SIDES
@@ -500,7 +500,7 @@ def holds_a_recorded_fact(spiel: Mapping[str, Any]) -> bool:
     if (spiel.get("team1") or {}).get("tore") is not None or (spiel.get("team2") or {}).get("tore") is not None:
         return True
 
-    if _a_side_is_off_the_draw(spiel):
+    if _a_side_is_off_the_spielplan(spiel):
         return True
 
     # Null where nothing is noted: the draw writes null, clearing a note stores null, and the fixture's save keeps "" off

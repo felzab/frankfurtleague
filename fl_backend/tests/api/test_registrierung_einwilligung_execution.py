@@ -141,17 +141,17 @@ async def stored(database: AsyncDatabase) -> Mapping[str, Any]:
 
 
 class TestWhatALinkOpens:
-    async def test_the_link_carries_no_other_teams_name_and_nothing_else_of_the_registration(self, mongo_replica_set_url: str):
+    async def test_the_link_carries_no_other_teams_name_and_nothing_else_of_the_registrierung(self, mongo_replica_set_url: str):
         """A leaked link learns what the mail it arrived in already said, and never a name, the address, the number or the Stufe."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             rendered = (await read_view(database, RAW)).model_dump_json()
 
-        registration = registrierung_document()
+        registrierung = registrierung_document()
         assert OTHER_TEAM_NAME not in rendered and OTHER_SCHOOL not in rendered
-        assert registration["first_name"] not in rendered and registration["last_name"] not in rendered
+        assert registrierung["first_name"] not in rendered and registrierung["last_name"] not in rendered
         assert FOLDED_EMAIL not in rendered
-        assert registration["position"] not in rendered and registration["stufe"] not in rendered
+        assert registrierung["position"] not in rendered and registrierung["stufe"] not in rendered
 
 
 class TestWhatAConfirmationWrites:
@@ -227,7 +227,7 @@ class TestTheLinkIsSpentByTheStamp:
         assert code == Code.LINK_EXPIRED
         assert document["einwilligung"] is None
 
-    async def test_a_decided_registration_takes_no_answer_either(self, mongo_replica_set_url: str):
+    async def test_a_decided_registrierung_takes_no_answer_either(self, mongo_replica_set_url: str):
         """One code for both: a pupil whose registration was declined while their link stood open is told the link is over, not why."""
 
         decision = {"made_at": YESTERDAY, "reason": "other_person"}
