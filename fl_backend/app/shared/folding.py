@@ -50,7 +50,7 @@ def _validated(address: str) -> ValidatedEmail:
     try:
         return validate_email(bare, allow_smtputf8=False, check_deliverability=False)
     except EmailNotValidError:
-        # `from None`: the library's message quotes the value it rejected, and no address reaches a
+        # `from None`: the library's message can quote part of the address it rejected, and no address reaches a
         # traceback or a log line.
         raise rule_refusal(*_REFUSAL) from None
 
