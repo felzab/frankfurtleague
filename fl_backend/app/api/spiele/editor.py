@@ -222,11 +222,9 @@ async def _vorschlaege_of(
     saison_teams_collection: ReadCollection,
     now: datetime,
 ) -> dict[Any, FLSpielbestaetigungEditorVorschlag]:
-    """Each standing proposal among the fixture's `rows`, by its row's id, with whom each act on it mails.
+    """Each standing proposal among the fixture's `rows`, by its row's id, with whom each act on it mails."""
 
-    A proposal stands as the acts judge it, and the reads deciding whom a mail reaches run only for a fixture holding one.
-    """
-
+    # A proposal stands as the acts judge it, and the reads deciding whom a mail reaches run only for a fixture holding one.
     proposing = [row for row in rows if holds_an_open_vorschlag(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now)]
     if not proposing:
         return {}
@@ -281,16 +279,13 @@ def _offered(booked: CustomObjectId | None) -> Mapping[str, Any]:
 
 
 def _fielding(stored: FLSpiel, team_id: CustomObjectId) -> FLPatchSpielDataPayload:
-    """The save that fields this club on this fixture by hand, everything else as stored.
-
-    On the side the club already holds, else the first, with that side's source cleared, as a hand-picked side is
-    saved, since the resolution leaves a side without a source as it stands.
-    """
+    """The save that fields this club by hand on the side it already holds, else the first, everything else as stored."""
 
     payload = FLPatchSpielDataPayload.model_validate(stored.model_dump(include=set(FLPatchSpielDataPayload.model_fields)))
     side = "team2" if stored.team2 is not None and stored.team2.team_id == team_id else "team1"
     held = getattr(stored, side)
     tore = held.tore if held is not None and held.team_id == team_id else None
+    # The side's source cleared, as a hand-picked side is saved, since the resolution leaves a side without a source as it stands.
     return payload.model_copy(update={side: FLSpielTeamFieldPayload(team_id=team_id, tore=tore), f"{side}_quelle": None})
 
 
@@ -338,10 +333,7 @@ async def _spielbericht_of(
     spieler_collection: ReadCollection,
     spielberichte_collection: ReadCollection,
 ) -> FLSpielEditorBericht | None:
-    """The report as the administrator's panel composes it, its goals alone: the cards and the remarks are not the editor's.
-
-    Judged against the editor's own read of the fixture, which holds every stored field the report's state reads.
-    """
+    """The report as the administrator's panel composes it, its goals alone: the cards and the remarks are not the editor's."""
 
     document = await spielberichte_collection.find_one({"spiel_id": spiel_raw["_id"]}, {"bericht": 1, VERSION_FIELD: 1})
     if document is None:
@@ -362,6 +354,7 @@ async def _spielbericht_of(
     found = {person["_id"]: person for person in people}
 
     return FLSpielEditorBericht(
+        # Against the editor's own read of the fixture, which holds every stored field the report's state reads.
         state=bericht_state_of(bericht, spiel_raw),
         version=document[VERSION_FIELD],
         ergebnis_vorschlag=bericht.ergebnis_vorschlag,
@@ -381,11 +374,9 @@ async def _spielbericht_of(
 async def _aufstellungen_of(
     *, spiel: FLSpielJoinedAdmin, aufstellungen_collection: ReadCollection, now: datetime
 ) -> tuple[FLSpielEditorAufstellungen, FLSpielEditorAufstellungMarks]:
-    """Each side's stored line-up, counted, and its marks at `now`: picked by the club the fixture fields there now, never by a side.
+    """Each side's stored line-up, counted, and its marks at `now`: picked by the club the fixture fields there now, never by a side."""
 
-    A club a knockout correction replaced keeps its line-up, which no side then names.
-    """
-
+    # A club a knockout correction replaced keeps its line-up, which no side then names.
     fielded = {side: field.team_id for side in SIDES if (field := getattr(spiel, side)) is not None}
     stored_raw = await pull_whole_from_db(
         collection=aufstellungen_collection,

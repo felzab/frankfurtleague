@@ -502,7 +502,7 @@ def _is_same_team(left: FLSpielTeamField | None, right: FLSpielTeamField | None)
 
 @dataclass(frozen=True)
 class BracketResolution:
-    """What one season's bracket should hold. Faults are reported alongside the writes, never instead of them."""
+    """What one season's bracket should hold, its faults reported alongside the writes rather than instead of them."""
 
     advancements: list[SlotAdvancement]
     bracket_faults: list[FLBracketFault]
@@ -603,7 +603,7 @@ def _occupant_of(
     quelle: FLSpielQuelle | None,
     walk: _BracketWalk,
 ) -> tuple[FLSpielTeamField | None, bool]:
-    """Who one slot should hold. `False` leaves the slot as it stands; `(None, True)` empties it."""
+    """Who one slot should hold, where `False` leaves the slot as it stands and `(None, True)` empties it."""
 
     # No reference: a group fixture, or a slot an admin took over by clearing it.
     if quelle is None:
@@ -622,7 +622,7 @@ def _occupant_of(
 
 
 def _resolve_sides(spiel_nr: int, walk: _BracketWalk) -> ResolvedSides:
-    """The two sides one fixture should hold. The stored side is kept where it is correct, so its goals survive."""
+    """The two sides one fixture should hold, a stored side kept where it is correct so its goals survive."""
 
     if spiel_nr in walk.memo:
         return walk.memo[spiel_nr]
@@ -660,7 +660,7 @@ def _resolve_sides(spiel_nr: int, walk: _BracketWalk) -> ResolvedSides:
 
 
 def _ausgang_of(spiel_nr: int, ausgang: str, walk: _BracketWalk) -> FLSpielTeamField | None:
-    """The side that came out of one match as `ausgang`. `sonderereignis` is not consulted."""
+    """The side that came out of one match as `ausgang`, judged without consulting `sonderereignis`."""
 
     spiel = walk.by_nr[spiel_nr]
     team1, team2, an_occupant_changed = _resolve_sides(spiel_nr, walk)
@@ -1014,7 +1014,7 @@ CLASH_REACH_DAYS = math.ceil(CLASH_BUFFER_MINUTES / MINUTES_PER_DAY)
 
 
 def _minutes_into_day(time: str) -> int:
-    """`HH:MM:SS` as minutes past midnight. Seconds are dropped: nothing is scheduled to the second."""
+    """`HH:MM:SS` as minutes past midnight, its seconds dropped since nothing is scheduled to the second."""
 
     hours, minutes, _ = time.split(":")
 
@@ -1228,7 +1228,7 @@ def find_schiedsrichter_to_anchor(stored: FLSpiel, payload: FLPatchSpielDataPayl
 
 
 def find_clash_refusal(*, date: str | None, time: str | None, booked: Sequence[BookedSlot]) -> tuple[FieldFault, ...]:
-    """Why this fixture's venue and referee must be refused, each on its own box. `booked` is every other fixture holding either."""
+    """Why this fixture's venue and referee must be refused, each on its own box, against `booked`, every other fixture holding either."""
 
     if date is None or time is None:
         return ()
@@ -1428,7 +1428,7 @@ def _reference_of(references: BookedReferences, resource: Literal["Spielort", "S
 
 @dataclass(frozen=True)
 class SpieltagRelease:
-    """One side emptied so a team can be fielded here. Carries what that fixture loses, or a deleted scoreline reads as an emptied slot."""
+    """One side emptied so a team can be fielded here, carrying what that fixture loses lest a deleted scoreline read as an emptied slot."""
 
     spiel_id: CustomObjectId
     spiel_nr: int

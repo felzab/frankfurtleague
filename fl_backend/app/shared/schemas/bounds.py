@@ -1,7 +1,4 @@
-"""The bounds more than one schema states, named once so two slices cannot drift apart.
-
-A bound only one field states stays at that field, and a derived one is never re-spelled as a literal.
-"""
+"""The bounds more than one schema states, named once so no two slices drift apart, a derived one never re-spelled as a literal."""
 
 from typing import Final, Literal
 
