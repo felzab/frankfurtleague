@@ -32,7 +32,7 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
-from tests.isolation import InterleavedCollection, Rival, outcome_of
+from tests.isolation import InterleavedCollection, Rival, SeasonsRunningARivalAfterTheSessionRead, outcome_of
 from tests.payloads import spiel_patch_body
 from tests.season_routes import call_activate, call_draw, call_season_save
 from tests.spiel_saves import save_collections
@@ -367,7 +367,7 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
         assert (outcome, statuses) == (Code.SAISON_PAST, {OUTGOING: "past", TARGET: "active"})
 
     async def test_a_kader_row_save_is_refused_on_the_rollover_that_landed_under_it(self, mongo_replica_set_url: str):
-        """Drop the season's anchor from `refuse_a_closed_kader` and this fails: the finished season's squad row takes the number."""
+        """Read the season in `refuse_a_closed_kader` without anchoring it and this fails: the finished season's squad row takes the number."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             async def roll_over_between() -> None:
@@ -380,8 +380,9 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
             row = saison_spieler_document(SPIELER, OUTGOING, entry["team_id"])
             await database[Collection.SPIELER].insert_one(person)
             await database[Collection.SAISON_SPIELER].insert_one(row)
-            # The squad check's status read is the save's first read of the season.
-            seasons = SeasonsRunningOneHook(database[Collection.SAISONS], roll_over_between, at="after_the_first_read")
+            # The squad check's read of the status, anchored in the same command, is the save's first call on the season:
+            # the rollover lands inside the transaction's snapshot and before that call, so only its anchor meets it.
+            seasons = SeasonsRunningARivalAfterTheSessionRead(database[Collection.SAISONS], roll_over_between)
 
             outcome = await outcome_of(
                 patch_spieler_saison(

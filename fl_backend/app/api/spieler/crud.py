@@ -20,6 +20,7 @@ from app.api.spieler.services import (
 from app.core.crud import (
     anchor_in_db,
     delete_many_from_db,
+    pull_and_anchor_one_in_db,
     pull_one_from_db,
     refuse,
 )
@@ -105,10 +106,11 @@ async def refuse_a_closed_kader(
     belong to no season and stay open.
     """
 
-    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
     # Anchored, so the status belongs to this write set: `activate_saison` writes this document, so a rollover landing
     # under the write conflicts and the retry reads `past`.
-    await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
+    saison_raw = await pull_and_anchor_one_in_db(
+        collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session
+    )
 
     refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
