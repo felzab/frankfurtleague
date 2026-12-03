@@ -59,11 +59,9 @@ from app.shared.schemas.literals import KONTAKT_SEATS
 
 
 def gives_anything(*, saved: Mapping[str, Any], chosen: Mapping[FLEinwilligungChoice, Any]) -> bool:
-    """Whether a press grants a choice the stored record withholds, in either vocabulary.
+    """Whether a press grants a choice the stored record withholds, in either vocabulary."""
 
-    A grant is admitted only where its record's grant predicate allows it, a withdrawal on every confirmed one (Art. 7(3) DSGVO).
-    """
-
+    # Only a grant asks its record's grant predicate: a withdrawal is admitted on every confirmed one (Art. 7(3) DSGVO).
     return any(is_given(choice, value) and not is_given(choice, saved.get(choice)) for choice, value in chosen.items())
 
 
@@ -74,15 +72,13 @@ def _moved(saved: Mapping[str, Any], choice: FLEinwilligungChoice, value: Any) -
 def compose_person_move(
     *, saved: Mapping[str, Any], chosen: Mapping[FLEinwilligungChoice, Any], at: str, text_versions: TextVersions
 ) -> dict[str, dict[str, Any]] | None:
-    """The update moving a person's own block, at `einwilligung`, by the choices that change; `None` where none does.
-
-    Never `confirmed_at`: each press's labels are its evidence's.
-    """
+    """The update moving a person's own block, at `einwilligung`, by the choices that change; `None` where none does."""
 
     moved: list[FLEinwilligungChoice] = [choice for choice in CHOICES if choice in chosen and _moved(saved, choice, chosen[choice])]
     if not moved:
         return None
 
+    # Never `confirmed_at`: each press's labels are its evidence's.
     return {
         "$set": compose_choices(
             path="einwilligung",
@@ -117,11 +113,9 @@ def compose_seat_move(
 def withdrawal_line(
     *, blocks: Sequence[Mapping[str, Any]], chosen: Mapping[FLEinwilligungChoice, Any]
 ) -> tuple[FLEinwilligungChoice, ...] | None:
-    """The choices a press moved off a grant on any of `blocks`, for its journal line; `None` where it withdrew none.
+    """The choices a press moved off a grant on any of `blocks`, for its journal line; `None` where it withdrew none."""
 
-    A grant is never journalled: a restore taking one back leaves the person less exposed, never more.
-    """
-
+    # A grant is never journalled: a restore taking one back leaves the person less exposed, never more.
     return (
         tuple(
             choice
@@ -133,28 +127,23 @@ def withdrawal_line(
 
 
 def find_own_entry_refusal(*, held: bool) -> APIError | None:
-    """`role_not_held` on a person's own record: the address holds no record this operation may read or change.
-
-    One answer for another person's id, an unconfirmed record and none at all, so the refusal tells
-    nobody which ids exist.
-    """
+    """`role_not_held` on a person's own record: the address holds no record this operation may read or change."""
 
     if held:
         return None
 
+    # One answer for another person's id, an unconfirmed record and none at all, so the refusal tells nobody which ids exist.
     return APIError(HTTPStatus.FORBIDDEN, Code.ROLE_NOT_HELD)
 
 
 def find_evidence_state_refusal(*, expected: Mapping[str, Any], blocks: Sequence[Any]) -> APIError | None:
-    """`choices_stale`: a choice's evidence moved since the page was served.
-
-    Refused rather than merged: a stale page sends the other choice as it last saw it, and taking that
-    would re-grant what the person withdrew elsewhere.
-    """
+    """`choices_stale`: a choice's evidence moved since the page was served."""
 
     if dict(expected) == evidence_state_of(blocks=blocks):
         return None
 
+    # Refused rather than merged: a stale page sends the other choice as it last saw it, and taking that would re-grant
+    # what the person withdrew elsewhere.
     return APIError(HTTPStatus.CONFLICT, Code.CHOICES_STALE)
 
 
@@ -164,7 +153,7 @@ MayGive = Callable[[], Awaitable[bool]]
 
 
 async def may_always_give(_session: AsyncClientSession) -> bool:
-    """`Giving.may_give` of a record no state of which refuses a grant: a pupil's, whose every confirmed record stands live."""
+    """`GivingCriteria.may_give` of a record no state of which refuses a grant: a pupil's, whose every confirmed record stands live."""
 
     return True
 
@@ -226,7 +215,7 @@ async def press_withdrawal(
 
 
 @dataclass(frozen=True, kw_only=True)
-class Giving:
+class GivingCriteria:
     """What a kind taking grants judges one by: whether its found record may take one, and the day the media age is reckoned on."""
 
     # Asked in the press's own transaction, so a read behind it sees what the press's read saw.
@@ -250,7 +239,7 @@ async def press_own_einwilligung(
     own_entry: Mapping[str, Any],
     projection: Mapping[str, Any],
     owns: Callable[[Mapping[str, Any]], bool],
-    giving: Giving | None,
+    giving: GivingCriteria | None,
     write: OwnWrite,
     db: AsyncMongoClient,
     now: datetime,
@@ -506,12 +495,10 @@ async def withdraw_at_address(
 
 
 async def _record(withdrawal: _Withdrawal, *, collection: AsyncCollection, teams: ReadCollection, session: AsyncClientSession) -> None:
-    """The Protokoll's row of one record moved: a season row by its club and the row's name, an application by its school.
-
-    Each act a literal at its own call, so the closed list of acts is held to the lines recording them.
-    """
+    """The Protokoll's row of one record moved: a season row by its club and the row's name, an application by its school."""
 
     row = withdrawal.row
+    # Each act a literal at its own call, so the closed list of acts is held to the lines recording them.
     match withdrawal.kind.report:
         case "spieler":
             await record_act(collection=collection, action="spieler.einwilligung_withdrawn", record_id=row["_id"], session=session)
@@ -630,12 +617,10 @@ _SEAT_PERSON_FIELDS: Final = ("first_name", "last_name", "phone", "birth_date")
 
 
 def build_self_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
-    """Every season row one of whose seats names the address, `own_seats` judging each seat.
-
-    No `austritt` term: a withdrawal reaches a withdrawn team's seat too.
-    """
+    """Every season row one of whose seats names the address, `own_seats` judging each seat."""
 
     return [
+        # No `austritt` term: a withdrawal reaches a withdrawn team's seat too.
         {"$match": rows_seating(identifier)},
         {
             "$project": {
@@ -655,11 +640,9 @@ def build_self_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
 
 
 def seat_choices_of_row(blocks: Sequence[Mapping[str, Any]]) -> dict[FLEinwilligungChoice, Any]:
-    """Each choice as the account page serves one person's seats on a row: on where any held seat's is, so a withdrawal stays offered.
+    """Each choice as the account page serves one person's seats on a row: on where any held seat's is, so a withdrawal stays offered."""
 
-    One person's seats on a row may disagree, each seat's link being answered on its own.
-    """
-
+    # One person's seats on a row may disagree, each seat's link being answered on its own.
     return {
         "scope": "kontakt_data_whatsapp" if any(is_given("scope", block.get("scope")) for block in blocks) else "kontakt_data",
         "media": any(is_given("media", block.get("media")) for block in blocks),
@@ -669,13 +652,11 @@ def seat_choices_of_row(blocks: Sequence[Mapping[str, Any]]) -> dict[FLEinwillig
 def changed_seat_choices(
     *, blocks: Sequence[Mapping[str, Any]], pressed: Mapping[FLEinwilligungChoice, Any]
 ) -> dict[FLEinwilligungChoice, Any]:
-    """The choices a seat press changed against the row its page served; one sent back as shown is no grant and no move.
-
-    On seats answered apart, moving it would grant one what was never pressed.
-    """
+    """The choices a seat press changed against the row its page served; one sent back as shown is no grant and no move."""
 
     shown = seat_choices_of_row(blocks)
 
+    # On seats answered apart, moving a choice sent back as shown would grant one seat what was never pressed.
     return {choice: value for choice, value in pressed.items() if value != shown[choice]}
 
 

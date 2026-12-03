@@ -731,8 +731,8 @@ export const getBewerbungenPostConfirmationUrl = () => {
 /**
  * Record one person's consent or Widerspruch for the seat their link opens, and for a second seat they hold.
  *
- * A Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson who
- * still stands, in a notice that is the deletion notice too.
+ * A Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson which
+ * seats it emptied.
  * @summary Confirm or decline one seat of a Bewerbung or of a team's season row
  */
 export const bewerbungenPostConfirmation = async (

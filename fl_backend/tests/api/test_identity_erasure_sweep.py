@@ -93,8 +93,6 @@ def written_after_the_population_read(database: AsyncDatabase, rival: Rival) -> 
     return InterleavedCollection(database[Collection.SPIELER], rival, after="aggregate")
 
 
-# --- The population: whom the read names, before any transaction re-judges them.
-
 TWO_SAISONS_BACK = numbered(1)
 DECLINED_ALONE = numbered(2)
 LIVE_IN_THE_SAISON_JUST_ENDED = numbered(3)
@@ -150,8 +148,6 @@ class TestThePopulation:
 
         assert found == [LABELS[TWO_SAISONS_BACK], LABELS[DECLINED_ALONE]]
 
-
-# --- The run.
 
 ADDRESS = "quirinus.vandersloot@beispielschule.example.org"
 REACHED = numbered(11)

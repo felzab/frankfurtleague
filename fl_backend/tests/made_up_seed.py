@@ -353,16 +353,12 @@ class MadeUpLeague:
 
         return clock.utc_stamp(datetime.fromisoformat(f"{self.day(offset)}T10:00:00").replace(tzinfo=UTC))
 
-    # --- The clubs ------------------------------------------------------------------------------------------------
-
     def _teams(self) -> None:
         self.teams = [
             team_document(ObjectId(), name, name[:3].upper(), description="", **school(name, index)) for index, name in enumerate(TEAM_NAMES)
         ]
         self.team_by_name = {row["name"]: row for row in self.teams}
         self.team_by_name["Buche"]["inactive_since"] = self.day(-400)
-
-    # --- Venues and referees --------------------------------------------------------------------------------------
 
     def _spielorte_and_schiedsrichter(self) -> None:
         def spielort(name: str, mietpreis: int, at: dict[str, str], inactive_since: str | None) -> dict[str, Any]:
@@ -453,8 +449,6 @@ class MadeUpLeague:
             *(person(PEOPLE["access"][role]) for role in ("banned", "mover", "erased", "changing")),
         ]
 
-    # --- Grants ---------------------------------------------------------------------------------------------------
-
     def _grants(self) -> None:
         # The owner and administrators in effect a day ago, so every session since holds its grant, an addition waiting, and a
         # handover whose wait outlasts any run, or the first pass would take the owner's role from the owner's journey.
@@ -475,8 +469,6 @@ class MadeUpLeague:
             grant_document(administrators["seat"], "administration", effective_from=self.in_effect),
             grant_document(administrators["access"], "administration", effective_from=self.in_effect),
         ]
-
-    # --- Seasons --------------------------------------------------------------------------------------------------
 
     def booked(self, spielort_index: int, schiedsrichter: Mapping[str, Any]) -> dict[str, Any]:
         spielort = self.spielorte[spielort_index]
@@ -688,8 +680,6 @@ class MadeUpLeague:
         if found != nr:
             raise ValueError(f"the journeys name {spiel}, which is match {found} of the running season, where the seed sets up match {nr}")
 
-    # --- A seat's person and link ---------------------------------------------------------------------------------
-
     def seated(self, first_name: str, last_name: str, entered_on: int, email: str | None = None) -> dict[str, Any]:
         """A person as the form or the league seats them, nobody having answered, each phone their own as the form demands."""
 
@@ -827,8 +817,6 @@ class MadeUpLeague:
         )
         self.journey_seat(phone_registering["team"], phone_registering["admitter"])
 
-    # --- The confirmations a fixture's parties owe ----------------------------------------------------------------
-
     def request(self, spiel: Mapping[str, Any], party: Mapping[str, Any], asked_on: int, **fields: Any) -> dict[str, Any]:
         """A row about `spiel` for `party`, minted and asked by the pass `asked_on` days from today, laid under `fields`."""
 
@@ -885,8 +873,6 @@ class MadeUpLeague:
             self.request(running.spiel(6), self.schiedsrichter_of(running.spiel(6)), -20, **schiedsrichter_agreed["$set"]),
         ]
         self.spielbestaetigungen = [*vorschlaege, asked_schiedsrichter, *journey_requests, *stated_requests]
-
-    # --- The squads -----------------------------------------------------------------------------------------------
 
     def pupil(self, first_name: str, last_name: str, consented_on: int | None = None, email: str | None = None) -> dict[str, Any]:
         """A pupil, publishing the name and no media, aged sixteen and a half: old enough two months back, under the media's eighteen."""
@@ -967,8 +953,6 @@ class MadeUpLeague:
             *positioned(self.kastanie, "Kastanie", 8),
             *positioned(ulme, "Ulme", 1),
         ]
-
-    # --- The registration links and what came through them --------------------------------------------------------
 
     def _registrierungen(self) -> None:
         # Each minted for copying. Group A's stay open past the window's end, the registration journeys' among them, and
@@ -1075,8 +1059,6 @@ class MadeUpLeague:
             aufstellung_document(reported, self.team_by_name["Kastanie"]["_id"], starters=ids([self.lena])),
             aufstellung_document(self.running.spiel(10), self.team_by_name["Kastanie"]["_id"], starters=ids([self.lena, *self.kastanie])),
         ]
-
-    # --- The planned season ---------------------------------------------------------------------------------------
 
     def bewerbung(
         self,
@@ -1315,8 +1297,6 @@ class MadeUpLeague:
                 if team_name in entered:
                     raise ValueError(f"a journey enters {team_name} into the planned season, which the seed has entered already")
 
-    # --- Mail, bans, address changes and the log ------------------------------------------------------------------
-
     def _access(self) -> None:
         # The last mail owed `bounced`'s Ansprechperson, as its final state leaves the row (`final_update`): it owes nothing
         # and only says what became of the mail.
@@ -1407,8 +1387,6 @@ class MadeUpLeague:
             mailbox_anchor_document(registrierung["email"], anchored_at=self.now) for registrierung in self.registrierungen[:1]
         ]
 
-    # --- Writing it -----------------------------------------------------------------------------------------------
-
     def documents(self) -> dict[Collection, list[dict[str, Any]]]:
         """Every collection's documents in their order, each anchored collection's first carrying its anchor's count."""
 
@@ -1444,9 +1422,6 @@ class MadeUpLeague:
             ]
             for collection, documents in written.items()
         }
-
-
-# --- The landing's state --------------------------------------------------------------------------------------------
 
 
 def moved(iso: str | None, days: int) -> str | None:
@@ -1534,14 +1509,13 @@ def landed(state: Callable[[MadeUpLeague], None], *, first_year: bool = False) -
 
 
 # The state of the season card and the join band on the landing, by `SEED_LANDING`, which `local.sh --e2e --landing=<state>`
-# seeds for a look at `/` under each. The running ones change the running season's dates and results; the two with no
-# season running are the league before its first season, the one league with none, the second closing the planned
-# season's window.
+# seeds for a look at `/` under each.
 # - `running`, the seed as written: a last result and a next match.
 # - `running-two-one-side`: every fixture dated in the past, so the card shows two last results and no next match.
 # - `countdown`: the season starts in two weeks, no fixture dated or played.
 # - `countdown-with-opening`: the same, its fixtures dated, the first of them the opening match.
-# - `decided`: every group fixture and the knockout played three weeks back, the final on penalties.
+# - `decided`: every group fixture but the one called off played three weeks back or more, the semi-finals a week back
+#   and the final's day three days back, the final on penalties.
 # - `window`: no season yet, the planned one's application window open, so the card is the window's.
 # - `none`: no season yet and no window open, so the card is the empty box.
 LANDING_STATES: Final[Mapping[str, Callable[[datetime], MadeUpLeague]]] = {

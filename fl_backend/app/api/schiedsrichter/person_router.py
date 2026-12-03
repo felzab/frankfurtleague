@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import Giving, find_own_entry_refusal, press_own_einwilligung
+from app.api.account.services import GivingCriteria, find_own_entry_refusal, press_own_einwilligung
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_schiedsrichter, may_grant_on_schiedsrichter
@@ -66,7 +66,7 @@ async def patch_einwilligung(
         projection={"kontakt.email": 1, "birth_date": 1, EINWILLIGUNG_FIELD: 1},
         # The fold decides: the filter's pattern is the wider rule.
         owns=lambda row: is_own_schiedsrichter(row, identifier),
-        giving=Giving(may_give=may_give, today=today),
+        giving=GivingCriteria(may_give=may_give, today=today),
         # Past the record's `version`: the consent is no field the editor saves, and the press's read, in its
         # transaction, is what a second press is judged on.
         write=patch_past_the_version_in_db,

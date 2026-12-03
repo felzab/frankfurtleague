@@ -643,9 +643,6 @@ def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fie
     )
 
 
-# --- A person's own records, as the sign-in gate and the account page read them.
-
-
 def own_einwilligung_document(*, text_versions: TextVersions, confirmed_at: str, at: str | None = None, **fields: Any) -> dict[str, Any]:
     """A pupil's or a referee's consent as their own confirmation left it, publishing the name and no media, evidenced at `at`."""
 

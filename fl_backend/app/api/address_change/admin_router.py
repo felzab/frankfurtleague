@@ -59,7 +59,6 @@ from app.core.recording import record_act
 from app.core.routing import SAFE_WHEN, DryRun, by_id
 from app.core.security import ActorEmail
 from app.core.transactions import transact
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier
 
@@ -126,7 +125,7 @@ async def get_address_changes(
         session=session,
     )
     grants = await read_grants(grants_collection=grants_collection, session=session)
-    tiers = {sign_in_identifier(str(grant["address"])): grant["admin_tier"] for grant in grants}
+    tiers = {str(grant["address"]): grant["admin_tier"] for grant in grants}
 
     return FLAddressChangeAdminListResponse(
         changes=[
@@ -168,7 +167,7 @@ async def post_address_change_admin(
     writes nothing.
     """
 
-    identifier, email = sign_in_identifier(str(address_change_data.address)), str(address_change_data.email)
+    identifier, email = str(address_change_data.address), str(address_change_data.email)
     way: FLAddressChangeWay = "waiting_period"
 
     async def judge(session: AsyncClientSession) -> None:
@@ -178,7 +177,7 @@ async def post_address_change_admin(
         refuse(find_nothing_refusal(empty=holdings.empty))
 
         grants = await read_grants(grants_collection=grants_collection, session=session)
-        unchanged = find_unchanged_refusal(address=identifier, folded=sign_in_identifier(email))
+        unchanged = find_unchanged_refusal(address=identifier, folded=email)
         # Taken only where the address is a new one, judged as the confirmation judges it; a banned new address is refused
         # nothing, its link stopping at the hand-out.
         taken = unchanged is None and await address_taken(

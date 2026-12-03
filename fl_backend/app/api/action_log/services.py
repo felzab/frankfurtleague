@@ -35,8 +35,8 @@ def build_action_log_query(filters: FLActionLogFilterPayload) -> dict[str, Any]:
     if filters.from_day is not None:
         query["at"] = {"$gte": _german_midnight(filters.from_day)}
     # A blank search is none: an empty pattern would keep only the rows holding a team, a season or a label.
-    if filters.q is not None and filters.q.strip():
-        pattern = {"$regex": re.escape(filters.q.strip()), "$options": "i"}
+    if filters.q:
+        pattern = {"$regex": re.escape(filters.q), "$options": "i"}
         query["$or"] = [{"team": pattern}, {"saison_id": pattern}, {"label": pattern}]
 
     return query

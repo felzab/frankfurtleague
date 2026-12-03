@@ -5,7 +5,7 @@ from typing import Final, NamedTuple
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from app.api.identity.schemas import ErasureAddress
+from app.api.identity.schemas import FLErasureAddressPayload
 from app.shared.folding import league_address, sign_in_identifier
 
 # One table the backend's and the frontend's suites each run their own rule and fold over, so the two folds cannot part.
@@ -37,7 +37,7 @@ def test_the_fold_answers_each_row_as_the_table_records(row: Row):
     assert sign_in_identifier(row.typed) == row.folded
 
 
-ERASURE_LOOKUP: Final = TypeAdapter(ErasureAddress)
+ERASURE_LOOKUP: Final = TypeAdapter(FLErasureAddressPayload)
 
 
 def _ascii_domain(row: Row) -> bool:
@@ -48,7 +48,7 @@ def _ascii_domain(row: Row) -> bool:
 def test_the_erasure_lookup_asks_for_the_mailbox_the_row_folds_to(row: Row):
     """The page ends the sign-in account its own trimmed box folds to: a lookup trimming otherwise erases another mailbox's records."""
 
-    assert sign_in_identifier(ERASURE_LOOKUP.validate_python(row.typed)) == row.folded
+    assert sign_in_identifier(ERASURE_LOOKUP.validate_python({"email": row.typed}).email) == row.folded
 
 
 @pytest.mark.parametrize("row", [row for row in ROWS if not _ascii_domain(row)], ids=lambda row: row.case)
@@ -56,7 +56,7 @@ def test_the_erasure_lookup_refuses_a_domain_no_row_stores(row: Row):
     """Every stored domain is ASCII, so the lookup tells its administrator so rather than answering that nothing is held."""
 
     with pytest.raises(ValidationError) as raised:
-        ERASURE_LOOKUP.validate_python(row.typed)
+        ERASURE_LOOKUP.validate_python({"email": row.typed})
 
     assert [error["type"] for error in raised.value.errors()] == ["email_not_accepted"]
 

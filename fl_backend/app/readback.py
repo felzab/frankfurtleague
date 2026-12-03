@@ -1,10 +1,4 @@
-"""Read every stored document back through its record model, and name each one that model refuses.
-
-Read-only, for after a migration's files have run: `python -m app.readback` in the backend's container.
-It prints a document's id and the location of each error, never a value, and closes on a count of the
-documents read and refused. It exits 0 when every document validates, 1 when any is refused, 2 when its
-settings could not be loaded or the database could not be read, and 3 when the read-back itself failed.
-"""
+"""Read every stored document back through its record model, and name each one that model refuses."""
 
 import asyncio
 import traceback
@@ -34,7 +28,6 @@ from app.api.spielorte.schemas import FLSpielort
 from app.api.spieltage.schemas import FLSpieltagRecord
 from app.api.teams.schemas import FLSaisonTeamRecord, FLTeamRecord
 from app.core.collections import Collection
-from app.core.concurrency import concurrently
 from app.core.config import EnvironmentValidationError, get_config  # noqa: TID251
 from app.core.db import new_client
 
@@ -80,34 +73,26 @@ def _crashed(error: BaseException) -> NoReturn:
     raise SystemExit(CRASHED) from None
 
 
-async def _judged(client: AsyncMongoClient, database_name: str, collection: Collection, model: type[BaseModel]) -> tuple[int, int, list[str]]:
-    """One collection's count of documents read and of documents refused, and a line for each refused one's error locations."""
-
-    read = refused = 0
-    lines: list[str] = []
-    async for document in client[database_name][collection].find({}):
-        read += 1
-        try:
-            model.model_validate(document, extra="forbid")
-        except ValidationError as error:
-            refused += 1
-            # A rule across fields raises with no location; it names the record as a whole rather than a blank.
-            lines.extend(
-                f"{collection} {document.get('_id')} {'.'.join(str(step) for step in detail['loc']) or '(the record as a whole)'}"
-                for detail in error.errors(include_input=False, include_context=False, include_url=False)
-            )
-    return read, refused, lines
-
-
 async def read_back(client: AsyncMongoClient, database_name: str) -> int:
-    # One collection beside another, printed in `RECORD_MODELS`' order once every one is read.
-    judged = await concurrently(*(_judged(client, database_name, collection, model) for collection, model in RECORD_MODELS.items()))
-    for _, _, lines in judged:
-        for line in lines:
-            print(line)
+    refused = read = 0
+    for collection, model in RECORD_MODELS.items():
+        async for document in client[database_name][collection].find({}):
+            read += 1
+            locations: list[str] = []
+            try:
+                model.model_validate(document, extra="forbid")
+            except ValidationError as error:
+                # A rule across fields raises with no location; it names the record as a whole rather than a blank.
+                locations = [
+                    ".".join(str(step) for step in detail["loc"]) or "(the record as a whole)"
+                    for detail in error.errors(include_input=False, include_context=False, include_url=False)
+                ]
+            if locations:
+                refused += 1
+                for location in locations:
+                    print(f"{collection} {document.get('_id')} {location}")
 
-    refused = sum(each for _, each, _ in judged)
-    print(f"{sum(read for read, _, _ in judged)} documents read, {refused} refused.")
+    print(f"{read} documents read, {refused} refused.")
     return REFUSED if refused else 0
 
 

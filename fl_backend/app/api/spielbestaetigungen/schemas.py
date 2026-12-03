@@ -221,7 +221,7 @@ class FLSpielbestaetigungSchiedsrichterAnswerPayload(BasePayload):
 
 
 class FLSpielbestaetigungSweepResponse(BaseReadModel):
-    """One season's pass, counted: what it closed, the rows it asked or reminded, and the mails it owed the Postausgang."""
+    """A pass over the running seasons, counted: what it closed, the rows it asked or reminded, and the mails it owed the Postausgang."""
 
     closed: int
     asked: int
