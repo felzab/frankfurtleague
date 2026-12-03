@@ -224,8 +224,8 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
     (Collection.AUFSTELLUNGEN, IndexModel([("spieler.spieler_id", ASCENDING)], name="aufstellungen_spieler_spieler_id")),
     # A season's line-ups, which a replace's or an undraw's removal filters on, and one club's among them.
     (Collection.AUFSTELLUNGEN, IndexModel([("saison_id", ASCENDING), ("team_id", ASCENDING)], name="aufstellungen_saison_id_team_id")),
-    # One season's squad rows of one or two clubs, ordered by name, under the collation the two squad reads sort names
-    # by: the report reads it on every form and panel read and twice on every write, the squad page on every read.
+    # One season's squad rows of one or two clubs, under the collation every read of them states: the report's and the
+    # squad page's, which sort names by it, and the cap's count, the shirt numbers, the held roles and the largest squad.
     (
         Collection.SAISON_SPIELER,
         IndexModel([("saison_id", ASCENDING), ("team_id", ASCENDING)], name="saison_spieler_saison_id_team_id_de", collation=GERMAN_COLLATION),
