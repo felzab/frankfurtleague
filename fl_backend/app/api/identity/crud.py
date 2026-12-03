@@ -226,12 +226,6 @@ async def roles_of(
     # nothing, every read matching the stored fold by equality.
     folded = sign_in_identifier(identifier)
 
-    # Raised rather than answered: a person's binder refuses a malformed actor before any handler
-    # runs, so an empty one here is a caller's bug, and it would match a hand-edited empty stored
-    # address.
-    if folded == "":
-        raise ValueError("roles_of was asked about an empty identifier")
-
     return _only_with_panel(await find_subject_in_session(folded, records, session=session))
 
 
