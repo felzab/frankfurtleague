@@ -8,11 +8,10 @@ from app.shared.schemas.custom import CustomVersion
 
 
 class BaseReadModel(BaseModel):
-    """Every served model's base, so a field the answer always carries is published as required.
+    """The base a served model holding a field with a default takes, so the field the answer always carries is published as required.
 
-    Pydantic publishes a field with a default as optional unless this is set, and sets it per model,
-    so a nested model needs it as much as the body it sits in. A model a payload also declares stays
-    off it: its input and output schemas would part into two components.
+    Pydantic sets this per model, a nested model's default included; a model a payload also declares stays off it, or its
+    input and output schemas part into two components.
     """
 
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
