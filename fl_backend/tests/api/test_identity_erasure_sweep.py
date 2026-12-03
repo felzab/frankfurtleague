@@ -23,7 +23,7 @@ from app.core.logging import JSONFormatter
 from tests.acts import deletions_of
 from tests.app_client import app_client, app_under_test
 from tests.config import SYSTEM_AUTH
-from tests.database import a_clean_database
+from tests.database import a_clean_database, refuse_writes_breaking
 from tests.documents import (
     kontakte_document,
     kontaktperson_document,
@@ -46,7 +46,6 @@ from tests.erasure_sweep_corpus import (
     the_league,
 )
 from tests.isolation import InterleavedCollection, Rival
-from tests.passes import refuse_writes_breaking
 from tests.whole_database import where_held
 from tests.worker import worker_database
 

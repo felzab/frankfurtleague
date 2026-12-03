@@ -13,7 +13,7 @@ from app.api.spiele.admin_router import patch_spiel
 from app.api.spiele.schemas import FLPatchSpielDataPayload
 from app.core.codes import Code
 from app.core.collections import Collection
-from tests.database import DOCUMENT_VALIDATION_FAILED
+from tests.database import DOCUMENT_VALIDATION_FAILED, refuse_writes_breaking
 from tests.isolation import refused_code
 from tests.season_routes import (
     BESIDE_A_NEIGHBOUR,
@@ -50,7 +50,7 @@ RECORDS_CLOSING_THE_WINDOW = (
 
 # `spielplan` moved into `required`, so the `$unset` that clears the watermark is the write the
 # server refuses -- by which point both removals have already run.
-WATERMARK_REQUIRED: dict[str, Any] = {"$jsonSchema": {"bsonType": "object", "required": ["spielplan"]}}
+WATERMARK_REQUIRED: dict[str, Any] = {"required": ["spielplan"]}
 
 
 async def on_a_seeded_saison(url: str, body: Body, *, seed: Seed | None = None, mutates_schema: bool = False) -> Any:
@@ -142,7 +142,7 @@ class TestAnAbortedUndrawLeavesAllThreeStanding:
 
             # Narrowed after the draw, so what falls is the `$unset` itself -- by which point both
             # removals have run.
-            await database.command("collMod", str(Collection.SAISONS), validator=WATERMARK_REQUIRED, validationLevel="strict")
+            await refuse_writes_breaking(database, Collection.SAISONS, WATERMARK_REQUIRED)
 
             with pytest.raises(OperationFailure) as failure:
                 await call_undraw(database, client)

@@ -10,6 +10,7 @@ from pymongo import AsyncMongoClient, IndexModel
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.uri_parser import parse_uri
 
+from app.core.collections import Collection
 from app.core.concurrency import concurrently
 from app.core.constraints import TTL_INDEXES, apply_constraints
 from app.core.db import new_client
@@ -20,6 +21,13 @@ from app.readback import read_back
 # failure mid-transaction installs one. Asserted on rather than caught broadly, so an unrelated failure
 # cannot pass as the refusal a case drives.
 DOCUMENT_VALIDATION_FAILED = 121
+
+
+async def refuse_writes_breaking(database: AsyncDatabase, collection: Collection, schema: Mapping[str, Any]) -> None:
+    """A `$jsonSchema` refusing every write to `collection` that breaks `schema`, so a case fails one write mid-transaction."""
+
+    await database.command("collMod", str(collection), validator={"$jsonSchema": dict(schema)}, validationLevel="strict")
+
 
 # One collection's enforcement: any validator a case installed, both validation modes, and every index it carries.
 Enforcement = dict[str, Any]

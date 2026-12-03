@@ -35,7 +35,7 @@ from app.core.crud import aggregate_many_from_db
 from app.core.exceptions import APIError
 from app.core.transactions import transaction_session
 from tests import documents
-from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database
+from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.erasure import erased
 from tests.isolation import InterleavedCollection, RowsThenTheRival, outcome_of, refused_code
 from tests.spiel_saves import (
@@ -951,12 +951,7 @@ class TestAMidFlightFailureTakesTheWholeSaveBack:
         """A validator admitting only a string `ergebnis` refuses the advancement's null, after the admin's own edit has landed."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database.command(
-                "collMod",
-                Collection.SPIELE.value,
-                validator={"$jsonSchema": {"bsonType": "object", "properties": {"ergebnis": {"bsonType": "string"}}}},
-                validationLevel="strict",
-            )
+            await refuse_writes_breaking(database, Collection.SPIELE, {"properties": {"ergebnis": {"bsonType": "string"}}})
 
             spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 3), team2=side(BETA, 1))
             with pytest.raises(OperationFailure) as failure:

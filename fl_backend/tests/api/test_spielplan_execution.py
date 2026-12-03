@@ -11,7 +11,7 @@ from app.api.saisons.schedule import group_spieltage
 from app.api.saisons.schemas import FLSaisonRules
 from app.core.codes import Code
 from app.core.collections import Collection
-from tests.database import DOCUMENT_VALIDATION_FAILED
+from tests.database import DOCUMENT_VALIDATION_FAILED, refuse_writes_breaking
 from tests.isolation import refused_code
 from tests.season_routes import (
     Body,
@@ -162,8 +162,8 @@ class TestEachRefusalIsReachedThroughTheRoute:
 # Each installs a validator on one collection, so the write named below is refused where it
 # stands. `date` is null on every drawn fixture and `spielplan` is an object on every watermark.
 NARROWED_VALIDATORS: dict[Collection, dict[str, Any]] = {
-    Collection.SPIELE: {"$jsonSchema": {"bsonType": "object", "properties": {"date": {"bsonType": "string"}}}},
-    Collection.SAISONS: {"$jsonSchema": {"bsonType": "object", "properties": {"spielplan": {"bsonType": "string"}}}},
+    Collection.SPIELE: {"properties": {"date": {"bsonType": "string"}}},
+    Collection.SAISONS: {"properties": {"spielplan": {"bsonType": "string"}}},
 }
 
 
@@ -206,7 +206,7 @@ class TestAFailedDrawLeavesNothingBehind:
         self, mongo_replica_set_url: str, narrowed: Collection, refused_field: str
     ):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> AbortedDraw:
-            await database.command("collMod", str(narrowed), validator=NARROWED_VALIDATORS[narrowed], validationLevel="strict")
+            await refuse_writes_breaking(database, narrowed, NARROWED_VALIDATORS[narrowed])
 
             with pytest.raises(OperationFailure) as failure:
                 await call_draw(database, client)

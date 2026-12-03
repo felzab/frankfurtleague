@@ -14,7 +14,7 @@ from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD, VERSION_FIELD
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_AUTH, grants_for_the_suite
-from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database
+from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import saison_document, saison_team_document, spiel_document
 from tests.isolation import COMMITTED, SeasonsRunningARivalAfterTheSessionRead, outcome_of, refused_code
 from tests.whole_database import everything_in
@@ -253,12 +253,7 @@ class TestAMidFlightFailureTakesBothWritesBack:
         """A narrower `$jsonSchema` refuses group A, so the second write fails inside an already-changed transaction."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database.command(
-                "collMod",
-                Collection.SAISON_TEAMS.value,
-                validator={"$jsonSchema": {"bsonType": "object", "properties": {"gruppe": {"enum": ["B", "C", "D"]}}}},
-                validationLevel="strict",
-            )
+            await refuse_writes_breaking(database, Collection.SAISON_TEAMS, {"properties": {"gruppe": {"enum": ["B", "C", "D"]}}})
 
             with pytest.raises(OperationFailure) as failure:
                 await call_swap(database, client, ALPHA, BETA)

@@ -25,7 +25,7 @@ from app.shared.tokens import hash_token
 from tests import documents
 from tests.acts import deletions_of
 from tests.bewerbung_routes import answered, resent, viewed
-from tests.database import a_clean_database
+from tests.database import a_clean_database, refuse_writes_breaking
 from tests.delivery import a_mail_that_bounced
 from tests.documents import (
     SEAT_TEXT_VERSIONS,
@@ -37,7 +37,6 @@ from tests.documents import (
 )
 from tests.isolation import InterleavedCollection, refused_code
 from tests.outbox import MAIL_NOW, drained
-from tests.passes import refuse_writes_breaking
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
