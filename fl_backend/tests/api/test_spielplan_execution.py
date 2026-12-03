@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from contextlib import AbstractAsyncContextManager
 from itertools import combinations
 from typing import Any
 
@@ -14,7 +14,6 @@ from app.core.collections import Collection
 from tests.database import DOCUMENT_VALIDATION_FAILED, refuse_writes_breaking
 from tests.isolation import refused_code
 from tests.season_routes import (
-    Body,
     Seed,
     call_draw,
     counts_now,
@@ -31,8 +30,10 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_spielplan_write_test")
 
 
-async def on_a_seeded_saison(url: str, body: Body, *, seed: Seed | None = None, mutates_schema: bool = False) -> Any:
-    return await on_a_named_database(url, DATABASE_NAME, body, seed=seed, mutates_schema=mutates_schema)
+def on_a_seeded_saison(
+    url: str, *, seed: Seed | None = None, mutates_schema: bool = False
+) -> AbstractAsyncContextManager[tuple[AsyncDatabase, AsyncMongoClient]]:
+    return on_a_named_database(url, DATABASE_NAME, seed=seed, mutates_schema=mutates_schema)
 
 
 def bracket_rounds(rules: FLSaisonRules) -> tuple[int, ...]:
@@ -77,15 +78,11 @@ class TestACleanDrawWritesTheWholeSeason:
     async def test_it_stores_the_counts_each_groups_round_robin_and_each_side(self, mongo_replica_set_url: str):
         """Read off the database, which is what the draw wrote rather than what it meant to; the other shapes are the pure draw's to judge."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        async with on_a_seeded_saison(mongo_replica_set_url) as (database, client):
             await call_draw(database, client)
+            spieltage = await database[Collection.SPIELTAGE].find({}).to_list(length=None)
+            spiele = await database[Collection.SPIELE].find({}).to_list(length=None)
 
-            return (
-                await database[Collection.SPIELTAGE].find({}).to_list(length=None),
-                await database[Collection.SPIELE].find({}).to_list(length=None),
-            )
-
-        spieltage, spiele = await on_a_seeded_saison(mongo_replica_set_url, body)
         # The seed's own rows, which interleave the groups: a draw pairing by list position writes the right NUMBER of wrong fixtures.
         gruppe_of = {row["team_id"]: row["gruppe"] for row in entry_rows()}
 
@@ -108,16 +105,6 @@ class TestACleanDrawWritesTheWholeSeason:
             pairs = played.get(gruppe, [])
             assert len(pairs) == len(set(pairs)), f"gruppe {gruppe} draws a pair more than once"
             assert set(pairs) == {frozenset(pair) for pair in combinations(ids, 2)}
-
-
-@dataclass(frozen=True)
-class RefusedDraw:
-    """A draw refused before it wrote, and the season it left standing."""
-
-    error_code: str
-    spieltage: int
-    spiele: int
-    watermark: Any
 
 
 class TestEachRefusalIsReachedThroughTheRoute:
@@ -144,19 +131,15 @@ class TestEachRefusalIsReachedThroughTheRoute:
         ],
     )
     async def test_a_season_that_cannot_be_drawn_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, code: str, seed: Seed):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> RefusedDraw:
-            code = await refused_code(call_draw(database, client))
+        async with on_a_seeded_saison(mongo_replica_set_url, seed=seed) as (database, client):
+            refused = await refused_code(call_draw(database, client))
+            counts = await counts_now(database)
+            watermark = await watermark_now(database)
 
-            spieltage, spiele = await counts_now(database)
-
-            return RefusedDraw(error_code=code, spieltage=spieltage, spiele=spiele, watermark=await watermark_now(database))
-
-        refused = await on_a_seeded_saison(mongo_replica_set_url, body, seed=seed)
-
-        assert refused.error_code == code
+        assert refused == code
         # Exactly what the seed put there: a refusal reached after a write would read higher.
-        assert (refused.spieltage, refused.spiele) == (0, 0)
-        assert refused.watermark is None
+        assert counts == (0, 0)
+        assert watermark is None
 
 
 # Each installs a validator on one collection, so the write named below is refused where it
@@ -181,17 +164,6 @@ def refused_write(failure: OperationFailure) -> tuple[Any, Any]:
     return refused.get("code", failure.code), unsatisfied[0]["propertyName"] if unsatisfied else None
 
 
-@dataclass(frozen=True)
-class AbortedDraw:
-    """A draw that fell mid-flight, as the driver reported it and as a later request would find the season."""
-
-    write_error: Any
-    refused_field: Any
-    spieltage: int
-    spiele: int
-    watermark: Any
-
-
 class TestAFailedDrawLeavesNothingBehind:
     """`/spiele` has neither a create nor a delete, so a half-written draw could not be repaired through the API at all."""
 
@@ -205,29 +177,21 @@ class TestAFailedDrawLeavesNothingBehind:
     async def test_neither_collection_keeps_a_document_nor_the_season_a_watermark(
         self, mongo_replica_set_url: str, narrowed: Collection, refused_field: str
     ):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> AbortedDraw:
+        async with on_a_seeded_saison(mongo_replica_set_url, mutates_schema=True) as (database, client):
             await refuse_writes_breaking(database, narrowed, NARROWED_VALIDATORS[narrowed])
 
             with pytest.raises(OperationFailure) as failure:
                 await call_draw(database, client)
 
-            code, field_named = refused_write(failure.value)
-            spieltage, spiele = await counts_now(database)
+            counts = await counts_now(database)
+            watermark = await watermark_now(database)
 
-            return AbortedDraw(
-                write_error=code,
-                refused_field=field_named,
-                spieltage=spieltage,
-                spiele=spiele,
-                watermark=await watermark_now(database),
-            )
-
-        aborted = await on_a_seeded_saison(mongo_replica_set_url, body, mutates_schema=True)
+        write_error, field_named = refused_write(failure.value)
 
         # Asserted on the code, so this cannot pass because something failed before the first write.
-        assert aborted.write_error == DOCUMENT_VALIDATION_FAILED, f"expected the validator to refuse the write, got code {aborted.write_error}"
+        assert write_error == DOCUMENT_VALIDATION_FAILED, f"expected the validator to refuse the write, got code {write_error}"
         # `date` sits on no matchday: the write that fell is the one this case narrowed, so the
         # writes before it had already run.
-        assert aborted.refused_field == refused_field
-        assert (aborted.spieltage, aborted.spiele) == (0, 0), "a rolled-back draw left documents behind"
-        assert aborted.watermark is None, "the season claims a Spielplan the rollback took away"
+        assert field_named == refused_field
+        assert counts == (0, 0), "a rolled-back draw left documents behind"
+        assert watermark is None, "the season claims a Spielplan the rollback took away"

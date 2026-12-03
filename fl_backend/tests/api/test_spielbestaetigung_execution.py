@@ -5,7 +5,8 @@ The club's answer writes the row alone: the seat that pressed, the proposal judg
 date is judged, and nothing of the fixture.
 """
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
+from contextlib import asynccontextmanager
 from datetime import date, datetime, time
 from http import HTTPStatus
 from typing import Any
@@ -31,9 +32,7 @@ from app.api.spielbestaetigungen.schemas import (
 from app.api.spielbestaetigungen.services import (
     build_held_filter,
 )
-from app.api.spiele.admin_router import patch_spiel
 from app.api.spiele.crud import advance_bracket_winners
-from app.api.spiele.schemas import FLPatchSpielDataPayload
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -43,11 +42,11 @@ from tests import documents
 from tests.acts import acts_of
 from tests.database import a_clean_database
 from tests.erasure import erased
+from tests.handles import wired
 from tests.isolation import InterleavedCollection, outcome_of
 from tests.outbox import MAIL_NOW
-from tests.payloads import spiel_patch_body
 from tests.records import record_collections
-from tests.spiel_saves import save_collections
+from tests.spiel_saves import call_patch, payload_for, save_collections
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -152,10 +151,8 @@ def confirmation(row_id: ObjectId, team_id: ObjectId, **fields: Any) -> dict[str
     )
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-async def on_a_spiel(url: str, body: Body, *, rows: list[dict[str, Any]] | None = None) -> Any:
+@asynccontextmanager
+async def on_a_spiel(url: str, *, rows: list[dict[str, Any]] | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The running season, its two clubs with three seats each, the fixture, its ground and referee, and one open row per club."""
 
     async with a_clean_database(url, DATABASE_NAME) as (client, database):
@@ -173,13 +170,7 @@ async def on_a_spiel(url: str, body: Body, *, rows: list[dict[str, Any]] | None 
             rows if rows is not None else [confirmation(ROW1, TEAM1), confirmation(ROW2, TEAM2)]
         )
 
-        return await body(database, client)
-
-
-def either(database: AsyncDatabase, collection: Collection, stand_in: Any) -> Any:
-    """The collection, or the wrapper a case reaches it through."""
-
-    return database[collection] if stand_in is None else stand_in
+        yield database, client
 
 
 async def press_answer(
@@ -192,12 +183,9 @@ async def press_answer(
     vorschlag: tuple[str, str] | None = None,
     reason: str | None = None,
     now: datetime = NOW,
-    spielbestaetigungen: Any = None,
-    spiele: Any = None,
-    saison_teams: Any = None,
-    spieltage: Any = None,
+    **replaced: Any,
 ) -> None:
-    """`who`'s answer, signed in at their own address, to their club's row or to `row_id`."""
+    """`who`'s answer, signed in at their own address, to their club's row or to `row_id`, any collection a case hands in by name."""
 
     team_id, seat = who
     body = {
@@ -210,10 +198,7 @@ async def press_answer(
         spielbestaetigung_id=ROW_OF[team_id] if row_id is None else row_id,
         answer_data=FLSpielbestaetigungTeamAnswerPayload.model_validate(body),
         identifier=address(team_id, seat),
-        spielbestaetigungen_collection=either(database, Collection.SPIELBESTAETIGUNGEN, spielbestaetigungen),
-        spiele_collection=either(database, Collection.SPIELE, spiele),
-        saison_teams_collection=either(database, Collection.SAISON_TEAMS, saison_teams),
-        spieltage_collection=either(database, Collection.SPIELTAGE, spieltage),
+        **wired(post_team_answer, database, **replaced),
         records=record_collections(database),
         db=client,
         germany_now=now,
@@ -233,13 +218,11 @@ async def row_now(database: AsyncDatabase, row_id: ObjectId) -> Mapping[str, Any
 
 class TestTheSeatTheAnswerRecords:
     async def test_the_stellvertretung_answers_and_the_trainers_press_then_finds_it_answered(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await press_answer(database, client, holder(TEAM1, "stellvertretung"))
             second = await outcome_of(press_answer(database, client, holder(TEAM1, "trainer")))
-
-            return second, await row_now(database, ROW1), await row_now(database, ROW2)
-
-        second, row, other = await on_a_spiel(mongo_replica_set_url, body)
+            row = await row_now(database, ROW1)
+            other = await row_now(database, ROW2)
 
         assert row["answer"] == {
             "kind": "agreed",
@@ -297,7 +280,7 @@ class TestAProposalIsJudgedWhereTheAdminIsJudged:
     ):
         """The path picks the status line's sentence where a code's is keyed by it: which resource is booked, which side left."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             if neighbour is not None:
                 await database[Collection.SPIELE].insert_one(
                     spiel(NEIGHBOUR, spiel_nr=2, date=neighbour[0], time=neighbour[1], spielort=None, team1=None, team2=None)
@@ -309,13 +292,13 @@ class TestAProposalIsJudgedWhereTheAdminIsJudged:
             with pytest.raises(APIError) as refused:
                 await decline_as_team(database, client, holder(TEAM1, "trainer"), vorschlag)
 
-            return refused.value, await row_now(database, ROW1), await database[Collection.SPIELTAGE].find_one({"_id": SPIELTAG})
+            row = await row_now(database, ROW1)
+            spieltag = await database[Collection.SPIELTAGE].find_one({"_id": SPIELTAG})
 
-        refusal, row, spieltag = await on_a_spiel(mongo_replica_set_url, body)
-
+        refusal = refused.value
         assert (refusal.status_code, refusal.error_code, refusal.subject) == (HTTPStatus.CONFLICT, code, subject)
         assert row["answer"] is None
-        assert (spieltag["start"], spieltag["end"]) == SPAN
+        assert spieltag is not None and (spieltag["start"], spieltag["end"]) == SPAN
 
 
 class ConfirmationsRunningARivalBeforeTheWrite(InterleavedCollection):
@@ -334,15 +317,14 @@ class TestATeamsAnswerAndAFixtureSaveCrossing:
     """The answer anchors the fixture it judged, so a fixture's save landing inside it conflicts with it."""
 
     async def test_a_move_inside_the_answer_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             confirmations = ConfirmationsRunningARivalBeforeTheWrite(
                 database[Collection.SPIELBESTAETIGUNGEN], lambda: move_the_kick_off(database)
             )
-            outcome = await outcome_of(press_answer(database, client, holder(TEAM1, "trainer"), spielbestaetigungen=confirmations))
+            outcome = await outcome_of(press_answer(database, client, holder(TEAM1, "trainer"), spielbestaetigungen_collection=confirmations))
+            row = await row_now(database, ROW1)
 
-            return outcome, (await row_now(database, ROW1))["answer"]
-
-        assert await on_a_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_UNANSWERABLE, None)
+        assert (outcome, row["answer"]) == (Code.ANSETZUNG_UNANSWERABLE, None)
 
 
 # A decline every rival below turns into a refusal: inside the matchday, clear of the referee's other bookings, on a day
@@ -371,14 +353,12 @@ class TestAProposalOfAPastDayIsRefusedThroughTheRoute:
 
         today = "2126-05-12"
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url, rows=[{**confirmation(ROW1, TEAM1), "deadline": today}, confirmation(ROW2, TEAM2)]) as (
+            database,
+            client,
+        ):
             outcome = await outcome_of(decline_as_team(database, client, holder(TEAM1, "trainer"), ("2126-05-11", "18:00:00"), now=noon(today)))
-
-            return outcome, await row_now(database, ROW1)
-
-        outcome, row = await on_a_spiel(
-            mongo_replica_set_url, body, rows=[{**confirmation(ROW1, TEAM1), "deadline": today}, confirmation(ROW2, TEAM2)]
-        )
+            row = await row_now(database, ROW1)
 
         assert outcome == Code.ANSETZUNG_VORSCHLAG_PAST
         assert row["answer"] is None
@@ -389,28 +369,21 @@ class TestAProposalOfAPastDayIsRefusedThroughTheRoute:
 SETTLE_REASON = "Telefonisch mit dem Trainer abgestimmt"
 
 
-async def enter(database: AsyncDatabase, client: AsyncMongoClient, row_id: ObjectId, *, spielbestaetigungen: Any = None) -> None:
+async def enter(database: AsyncDatabase, client: AsyncMongoClient, row_id: ObjectId, **replaced: Any) -> None:
     return await enter_spielbestaetigung(
         spielbestaetigung_id=row_id,
         enter_data=FLSpielbestaetigungEnterPayload(reason=SETTLE_REASON),
-        spielbestaetigungen_collection=either(database, Collection.SPIELBESTAETIGUNGEN, spielbestaetigungen),
-        spiele_collection=database[Collection.SPIELE],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
+        **wired(enter_spielbestaetigung, database, **replaced),
         db=client,
         today=TODAY,
         germany_now=NOW,
     )
 
 
-async def discard_row(
-    database: AsyncDatabase, client: AsyncMongoClient, row_id: ObjectId, *, spielbestaetigungen: Any = None, spiele: Any = None
-) -> None:
+async def discard_row(database: AsyncDatabase, client: AsyncMongoClient, row_id: ObjectId, **replaced: Any) -> None:
     return await discard_spielbestaetigung(
         spielbestaetigung_id=row_id,
-        spielbestaetigungen_collection=either(database, Collection.SPIELBESTAETIGUNGEN, spielbestaetigungen),
-        spiele_collection=either(database, Collection.SPIELE, spiele),
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        outbox_collection=database[Collection.OUTBOX],
+        **wired(discard_spielbestaetigung, database, **replaced),
         db=client,
         germany_now=NOW,
     )
@@ -420,26 +393,24 @@ class TestTheAdministratorsZusage:
     async def test_the_agreement_it_stores_names_nobody(self, mongo_replica_set_url: str):
         """Key for key: a seat or a holder on it would let a person's erasure reach the league's reason."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await enter(database, client, ROW1)
-
-            return (await row_now(database, ROW1))["answer"]
+            row = await row_now(database, ROW1)
 
         expected = {"kind": "agreed", "at": TODAY, "by": {"kind": "admin"}, "vorschlag": None, "reason": SETTLE_REASON}
-        assert await on_a_spiel(mongo_replica_set_url, body) == expected
+        assert row["answer"] == expected
 
     async def test_a_move_landing_inside_the_settle_refuses_it(self, mongo_replica_set_url: str):
         """The settle anchors the fixture it judged, so the move conflicts with it and the retry refuses."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             confirmations = ConfirmationsRunningARivalBeforeTheWrite(
                 database[Collection.SPIELBESTAETIGUNGEN], lambda: move_the_kick_off(database)
             )
-            outcome = await outcome_of(enter(database, client, ROW1, spielbestaetigungen=confirmations))
+            outcome = await outcome_of(enter(database, client, ROW1, spielbestaetigungen_collection=confirmations))
+            row = await row_now(database, ROW1)
 
-            return outcome, (await row_now(database, ROW1))["answer"]
-
-        assert await on_a_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_NOT_ACTIONABLE, None)
+        assert (outcome, row["answer"]) == (Code.ANSETZUNG_NOT_ACTIONABLE, None)
 
 
 # The same day an hour later: a move the save takes.
@@ -447,20 +418,17 @@ MOVED_TO = "19:30:00"
 
 
 async def move_the_match(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    await save(database, client, await spiel_now(database), time=MOVED_TO)
+    await call_patch(database, client, SPIEL, await payload_for(database, SPIEL, time=MOVED_TO), confirming=[], now=NOW)
 
 
 class TestTheDiscard:
     async def test_it_closes_the_decline_and_leaves_the_teams_answer_as_given(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
             declined = (await row_now(database, ROW1))["answer"]
             await discard_row(database, client, ROW1)
             owed = await database[Collection.OUTBOX].find({}, {"to": 1, "kind": 1, "reference": 1, "_id": 0}).to_list()
-
-            return declined, await row_now(database, ROW1), owed
-
-        declined, row, owed = await on_a_spiel(mongo_replica_set_url, body)
+            row = await row_now(database, ROW1)
 
         assert (row["answer"], row["closed"]) == (declined, {"reason": "discarded"})
         # Owed the club in the discard's own transaction, the fixture's day being to come: every address its seats hold.
@@ -474,23 +442,24 @@ class TestTheDiscard:
         The discard writes the fixture it judges, as the save does, so the two conflict and the retry refuses.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
             # Ahead of the discard's write of the fixture, the latest point a save can commit ahead of it.
             fixtures = InterleavedCollection(database[Collection.SPIELE], lambda: move_the_match(database, client), before="update_many")
-            outcome = await outcome_of(discard_row(database, client, ROW1, spiele=fixtures))
+            outcome = await outcome_of(discard_row(database, client, ROW1, spiele_collection=fixtures))
             told = await database[Collection.OUTBOX].count_documents({"kind": "spiel_vorschlag_discarded"})
+            row = await row_now(database, ROW1)
 
-            return outcome, (await row_now(database, ROW1))["closed"], told
-
-        assert await on_a_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_NOT_ACTIONABLE, None, 0)
+        assert (outcome, row["closed"], told) == (Code.ANSETZUNG_NOT_ACTIONABLE, None, 0)
 
 
-async def adopt(database: AsyncDatabase, client: AsyncMongoClient, row_id: ObjectId, *, spiele: Any = None, today: str = TODAY) -> None:
+async def adopt(database: AsyncDatabase, client: AsyncMongoClient, row_id: ObjectId, *, today: str = TODAY, **replaced: Any) -> None:
+    """The adoption, any handle of the save's bundle a case hands in by name."""
+
     return await adopt_spielbestaetigung(
         spielbestaetigung_id=row_id,
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        collections=save_collections(database, spiele_collection=either(database, Collection.SPIELE, spiele)),
+        **wired(adopt_spielbestaetigung, database),
+        collections=save_collections(database, **replaced),
         db=client,
         today=today,
         germany_now=MAIL_NOW,
@@ -501,20 +470,16 @@ class TestTheAdoption:
     async def test_the_spiel_moves_to_the_proposal_and_the_row_reads_the_ansetzung_left(self, mongo_replica_set_url: str):
         """Adopted, a fixture left at the slot its club declined would ask every party about a date the league gave up."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
             await adopt(database, client, ROW1)
-            spiel = await database[Collection.SPIELE].find_one({"_id": SPIEL})
+            spiel = await spiel_now(database)
             again = await outcome_of(adopt(database, client, ROW1))
+            row = await row_now(database, ROW1)
 
-            assert spiel is not None
-            return (spiel["date"], spiel["time"]), (await row_now(database, ROW1))["closed"], again
-
-        moved_to, closed, again = await on_a_spiel(mongo_replica_set_url, body)
-
-        assert moved_to == PROPOSAL
+        assert (spiel["date"], spiel["time"]) == PROPOSAL
         # Left for the pass to close, which tells every party of the move alike; a second adoption finds the proposal spent.
-        assert (closed, again) == (None, Code.ANSETZUNG_NOT_ACTIONABLE)
+        assert (row["closed"], again) == (None, Code.ANSETZUNG_NOT_ACTIONABLE)
 
     async def test_a_discard_landing_inside_the_adoption_leaves_the_spiel_where_it_stands(self, mongo_replica_set_url: str):
         """Both committing, the club would be told the date stands and every party asked about the date its proposal named.
@@ -522,7 +487,7 @@ class TestTheAdoption:
         The discard anchors the fixture the adoption's save writes, so the two conflict and the retry finds the proposal spent.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
 
             async def discard() -> None:
@@ -530,16 +495,12 @@ class TestTheAdoption:
 
             # After the adoption's reads and ahead of its save's write of the fixture.
             fixtures = InterleavedCollection(database[Collection.SPIELE], discard, before="find_one_and_update")
-            outcome = await outcome_of(adopt(database, client, ROW1, spiele=fixtures))
-            spiel = await database[Collection.SPIELE].find_one({"_id": SPIEL})
+            outcome = await outcome_of(adopt(database, client, ROW1, spiele_collection=fixtures))
+            spiel = await spiel_now(database)
+            row = await row_now(database, ROW1)
 
-            assert spiel is not None
-            return outcome, (spiel["date"], spiel["time"]), (await row_now(database, ROW1))["closed"]["reason"]
-
-        outcome, slot, reason = await on_a_spiel(mongo_replica_set_url, body)
-
-        assert (outcome, reason) == (Code.ANSETZUNG_NOT_ACTIONABLE, "discarded")
-        assert slot != PROPOSAL
+        assert (outcome, row["closed"]["reason"]) == (Code.ANSETZUNG_NOT_ACTIONABLE, "discarded")
+        assert (spiel["date"], spiel["time"]) != PROPOSAL
 
     async def test_a_proposal_against_a_team_gone_by_its_day_is_refused_before_the_pass_closes_it(self, mongo_replica_set_url: str):
         """Adopted, a match against a club gone by its day would be moved, its rows read as a move.
@@ -547,16 +508,14 @@ class TestTheAdoption:
         Which rows the pass would close is held at the default tier; this holds that the adoption reads the clubs' exits.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             # Ahead of an exit on the match day, so the save's own eligibility check would take the move.
             await decline_as_team(database, client, holder(TEAM1, "trainer"), ("2126-05-12", "18:00:00"), reason=REASON)
             await let_the_opponent_leave_by_the_match_day(database, client)
             outcome = await outcome_of(adopt(database, client, ROW1))
             spiel = await spiel_now(database)
 
-            return outcome, (spiel["date"], spiel["time"])
-
-        assert await on_a_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_NOT_ACTIONABLE, (DATE, TIME))
+        assert (outcome, (spiel["date"], spiel["time"])) == (Code.ANSETZUNG_NOT_ACTIONABLE, (DATE, TIME))
 
     @pytest.mark.parametrize(
         ("since", "today", "code", "subject"),
@@ -593,21 +552,17 @@ class TestTheAdoption:
         proposal moved since the page was read, the adoption posting no body a 422 could judge.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
             if since is not None:
                 await since(database)
             with pytest.raises(APIError) as refused:
                 await adopt(database, client, ROW1, today=today)
-            spiel = await database[Collection.SPIELE].find_one({"_id": SPIEL})
+            spiel = await spiel_now(database)
 
-            assert spiel is not None
-            return refused.value, (spiel["date"], spiel["time"])
-
-        refusal, slot = await on_a_spiel(mongo_replica_set_url, body)
-
+        refusal = refused.value
         assert (refusal.status_code, refusal.error_code, refusal.subject) == (HTTPStatus.CONFLICT, code, subject)
-        assert slot == (DATE, TIME)
+        assert (spiel["date"], spiel["time"]) == (DATE, TIME)
 
 
 # The answering Trainer's address, and the clock their erasure runs on.
@@ -640,32 +595,31 @@ class TestAnAnswerAndItsWritersErasureCross:
     async def test_an_erasure_landing_inside_the_answer_leaves_it_refused_and_nothing_stored(self, mongo_replica_set_url: str):
         """The answer run again finds the person holding no seat on the row's club."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
+
             async def erase_the_trainer() -> None:
                 await erased(database, client, IDA, germany_now=ERASED_AT)
 
             junctions = JunctionsRunningARivalBeforeTheAnchor(database[Collection.SAISON_TEAMS], erase_the_trainer)
             outcome = await outcome_of(
-                decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON, saison_teams=junctions)
+                decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON, saison_teams_collection=junctions)
             )
+            row = await row_now(database, ROW1)
 
-            return outcome, (await row_now(database, ROW1))["answer"]
-
-        assert await on_a_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_FOREIGN_ROW, None)
+        assert (outcome, row["answer"]) == (Code.ANSETZUNG_FOREIGN_ROW, None)
 
     async def test_an_answer_landing_inside_the_erasure_has_its_reason_taken(self, mongo_replica_set_url: str):
         """The erasure run again finds the reason the answer stored from the seat, and nulls it; the way and the seat stay."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
+
             async def answer_as_the_trainer() -> None:
                 await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
 
             junctions = JunctionsRunningARivalBeforeTheClearing(database[Collection.SAISON_TEAMS], answer_as_the_trainer)
             await erased(database, client, IDA, germany_now=ERASED_AT, saison_teams_collection=junctions)
 
-            return await row_now(database, ROW1)
-
-        row = await on_a_spiel(mongo_replica_set_url, body)
+            row = await row_now(database, ROW1)
 
         assert (row["answer"]["kind"], row["answer"]["by"], row["answer"]["reason"]) == (
             "declined",
@@ -683,7 +637,7 @@ class TestADiscardAndASeatHoldersErasureCross:
     async def test_an_erasure_landing_inside_the_discard_leaves_its_mailbox_untold(self, mongo_replica_set_url: str):
         """The Ansprechperson is erased between the discard's read of the seats and its write: the discard run again mails the rest."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
 
             async def erase_the_ansprechperson() -> None:
@@ -693,15 +647,12 @@ class TestADiscardAndASeatHoldersErasureCross:
             # erasure writes the season row and never this row, whose answer came from another seat.
             confirmations = ConfirmationsRunningARivalBeforeTheWrite(database[Collection.SPIELBESTAETIGUNGEN], erase_the_ansprechperson)
             # Not refused: the proposal still stands once the erasure has committed, so the run again closes it.
-            await discard_row(database, client, ROW1, spielbestaetigungen=confirmations)
+            await discard_row(database, client, ROW1, spielbestaetigungen_collection=confirmations)
             told = await database[Collection.OUTBOX].find({"kind": "spiel_vorschlag_discarded"}, {"to": 1, "_id": 0}).to_list()
+            row = await row_now(database, ROW1)
 
-            return (await row_now(database, ROW1))["closed"], sorted(mail["to"] for mail in told)
-
-        closed, told = await on_a_spiel(mongo_replica_set_url, body)
-
-        assert closed == {"reason": "discarded"}
-        assert told == sorted(address(TEAM1, seat) for seat in KONTAKT_SEATS if seat != "ansprechperson")
+        assert row["closed"] == {"reason": "discarded"}
+        assert sorted(mail["to"] for mail in told) == sorted(address(TEAM1, seat) for seat in KONTAKT_SEATS if seat != "ansprechperson")
 
 
 # --- A REFEREE'S OWN ROWS: the referee's answer, signed in on the person lane.
@@ -756,10 +707,11 @@ def referee_row(row_id: ObjectId = REFEREE_ROW, *, schiedsrichter_id: ObjectId =
     )
 
 
-async def on_a_refereed_spiel(url: str, body: Body, *, rows: list[dict[str, Any]] | None = None, spiele: Sequence[dict[str, Any]] = ()) -> Any:
+@asynccontextmanager
+async def on_a_refereed_spiel(url: str, *, spiele: Sequence[dict[str, Any]] = ()) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """`on_a_spiel` with its referee confirmed, Ute confirmed and booked nowhere, and the referee's row beside the clubs'."""
 
-    async def seeded(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+    async with on_a_spiel(url, rows=[confirmation(ROW1, TEAM1), confirmation(ROW2, TEAM2), referee_row()]) as (database, client):
         await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"einwilligung": confirmed_consent()}})
         await database[Collection.SCHIEDSRICHTER].insert_one(
             documents.schiedsrichter_document(UTE, email=UTE_ADDRESS, name="Ute Lang", default_payment=20, einwilligung=confirmed_consent())
@@ -767,11 +719,7 @@ async def on_a_refereed_spiel(url: str, body: Body, *, rows: list[dict[str, Any]
         if spiele:
             await database[Collection.SPIELE].insert_many(list(spiele))
 
-        return await body(database, client)
-
-    return await on_a_spiel(
-        url, seeded, rows=rows if rows is not None else [confirmation(ROW1, TEAM1), confirmation(ROW2, TEAM2), referee_row()]
-    )
+        yield database, client
 
 
 async def einsatz_answer(
@@ -782,16 +730,13 @@ async def einsatz_answer(
     answer: str = "agreed",
     reason: str | None = None,
     identifier: str = OTTO,
-    spielbestaetigungen: Any = None,
+    **replaced: Any,
 ) -> None:
     await post_schiedsrichter_answer(
         spielbestaetigung_id=row_id,
         answer_data=FLSpielbestaetigungSchiedsrichterAnswerPayload.model_validate({"answer": answer, "reason": reason}),
         identifier=identifier,
-        spielbestaetigungen_collection=either(database, Collection.SPIELBESTAETIGUNGEN, spielbestaetigungen),
-        spiele_collection=database[Collection.SPIELE],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
+        **wired(post_schiedsrichter_answer, database, **replaced),
         records=record_collections(database),
         db=client,
         germany_now=NOW,
@@ -811,7 +756,7 @@ class TestARefereesDeclineReturnsTheSpiel:
     async def test_the_slot_alone_empties_and_the_season_is_resolved_by_nobody(self, mongo_replica_set_url: str):
         """The semi-final's due winner is the case: a decline running the season's resolution would write it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_refereed_spiel(mongo_replica_set_url, spiele=DUE_RESOLUTION) as (database, client):
             before = await spiel_now(database)
             await decline_as_referee(database, client)
             after, halbfinale = await spiel_now(database), await spiel_now(database, HALBFINALE)
@@ -824,16 +769,9 @@ class TestARefereesDeclineReturnsTheSpiel:
             async with client.start_session() as session:
                 await session.with_transaction(resolve)
 
-            return (
-                before,
-                after,
-                halbfinale,
-                await spiel_now(database, HALBFINALE),
-                await row_now(database, REFEREE_ROW),
-                await acts_of(database),
-            )
-
-        before, after, halbfinale, resolved, row, acts = await on_a_refereed_spiel(mongo_replica_set_url, body, spiele=DUE_RESOLUTION)
+            resolved = await spiel_now(database, HALBFINALE)
+            row = await row_now(database, REFEREE_ROW)
+            acts = await acts_of(database)
 
         assert acts == [("spielbestaetigung.answered", "schiedsrichter", None, REFEREE_ROW)]
         # Seeded without a version, so the one write leaves it at 1.
@@ -851,17 +789,17 @@ class TestARefereesDeclineReturnsTheSpiel:
     async def test_booking_the_same_referee_again_leaves_them_unheld(self, mongo_replica_set_url: str):
         """Held, the declined row would keep the next pass from asking them about the booking at all."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
             await decline_as_referee(database, client)
             await database[Collection.SPIELE].update_one(
                 {"_id": SPIEL}, {"$set": {"schiedsrichter": {"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20}}}
             )
 
-            return await database[Collection.SPIELBESTAETIGUNGEN].count_documents(
+            held = await database[Collection.SPIELBESTAETIGUNGEN].count_documents(
                 {**build_held_filter(saison_id=SAISON_ID, spiel_ids=[SPIEL]), "party.kind": "schiedsrichter"}
             )
 
-        assert await on_a_refereed_spiel(mongo_replica_set_url, body) == 0
+        assert held == 0
 
 
 async def book_ute(database: AsyncDatabase) -> None:
@@ -872,51 +810,24 @@ class TestARefereesAnswerAndAFixtureSaveCrossing:
     """The acceptance anchors the fixture it judged, so a write to the fixture landing inside it conflicts with it."""
 
     async def test_a_reassignment_inside_the_acceptance_refuses_it(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
             confirmations = ConfirmationsRunningARivalBeforeTheWrite(database[Collection.SPIELBESTAETIGUNGEN], lambda: book_ute(database))
-            outcome = await outcome_of(einsatz_answer(database, client, spielbestaetigungen=confirmations))
+            outcome = await outcome_of(einsatz_answer(database, client, spielbestaetigungen_collection=confirmations))
+            row = await row_now(database, REFEREE_ROW)
 
-            return outcome, (await row_now(database, REFEREE_ROW))["answer"]
-
-        assert await on_a_refereed_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_UNANSWERABLE, None)
-
-
-async def save(
-    database: AsyncDatabase,
-    client: AsyncMongoClient,
-    loaded: Mapping[str, Any],
-    *,
-    spiele: Any = None,
-    dry_run: bool = False,
-    **overrides: Any,
-) -> Any:
-    """The administrator's save from an editor that loaded `loaded`, changing what `overrides` names, or its dry run."""
-
-    async with client.start_session(snapshot=True) as session:
-        return await patch_spiel(
-            spiel_id=SPIEL,
-            spiel_data=FLPatchSpielDataPayload.model_validate(spiel_patch_body(loaded, **overrides)),
-            db=client,
-            collections=save_collections(database, spiele_collection=either(database, Collection.SPIELE, spiele)),
-            spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-            germany_now=NOW,
-            dry_run=dry_run,
-            session=session,
-        )
+        assert (outcome, row["answer"]) == (Code.ANSETZUNG_UNANSWERABLE, None)
 
 
 class TestASaveFromAnEditorOpenedBeforeTheDecline:
     """`version_stale`: the decline raises the fixture's version, so a wholesale save from before it never books a decliner again unasked."""
 
     async def test_a_save_keeping_the_referee_who_declined_is_refused(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            loaded = await spiel_now(database)
+        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
+            # Built off the fixture as the editor loaded it, ahead of the decline.
+            from_the_editor = await payload_for(database, SPIEL, note="Halle umgebucht")
             await decline_as_referee(database, client)
-            outcome = await outcome_of(save(database, client, loaded, note="Halle umgebucht"))
-
-            return outcome, await spiel_now(database)
-
-        outcome, stored = await on_a_refereed_spiel(mongo_replica_set_url, body)
+            outcome = await outcome_of(call_patch(database, client, SPIEL, from_the_editor, confirming=[], now=NOW))
+            stored = await spiel_now(database)
 
         assert (outcome, stored["schiedsrichter"], stored["note"]) == (Code.VERSION_STALE, None, "Flutlicht")
 
@@ -933,28 +844,23 @@ class TestTheDryRunNamesWhomTheSaveHasThePassMail:
     """The match editor's warning reads the dry run's `recipients`: a copy of the pass's rules on the page would drift from them."""
 
     async def test_a_move_s_dry_run_names_every_party_asked(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            preview = await save(database, client, await spiel_now(database), dry_run=True, time="19:30:00")
+        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
+            preview = await call_patch(database, client, SPIEL, await payload_for(database, SPIEL, time="19:30:00"), dry_run=True, now=NOW)
+            stored = await spiel_now(database)
 
-            return preview.recipients, (await spiel_now(database))["time"]
-
-        recipients, time = await on_a_refereed_spiel(mongo_replica_set_url, body)
-
-        assert sorted((party.model_dump() for party in recipients), key=str) == sorted([TEAM1_PARTY, TEAM2_PARTY, OTTOS], key=str)
-        assert time == TIME, "the dry run wrote the fixture"
+        assert preview.recipients is not None
+        assert sorted((party.model_dump() for party in preview.recipients), key=str) == sorted([TEAM1_PARTY, TEAM2_PARTY, OTTOS], key=str)
+        assert stored["time"] == TIME, "the dry run wrote the fixture"
 
     async def test_a_team_holding_no_confirmed_seat_is_not_named(self, mongo_replica_set_url: str):
         """The pass mails a club through its confirmed seats alone: named here, the question would promise a mail never sent."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
             await database[Collection.SAISON_TEAMS].update_one({"team_id": TEAM2}, {"$set": {"kontakte": documents.kontakte_document()}})
-            preview = await save(database, client, await spiel_now(database), dry_run=True, time="19:30:00")
+            preview = await call_patch(database, client, SPIEL, await payload_for(database, SPIEL, time="19:30:00"), dry_run=True, now=NOW)
 
-            return preview.recipients
-
-        recipients = await on_a_refereed_spiel(mongo_replica_set_url, body)
-
-        assert sorted((party.model_dump() for party in recipients), key=str) == sorted([TEAM1_PARTY, OTTOS], key=str)
+        assert preview.recipients is not None
+        assert sorted((party.model_dump() for party in preview.recipients), key=str) == sorted([TEAM1_PARTY, OTTOS], key=str)
 
     async def test_a_party_no_read_of_the_editor_holds_is_named_by_its_own_record(self, mongo_replica_set_url: str):
         """A referee no list of the editor holds is still named in the question naming the save's mails.
@@ -963,13 +869,12 @@ class TestTheDryRunNamesWhomTheSaveHasThePassMail:
         left out of that question.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
             await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"inactive_since": "2126-04-20"}})
-            preview = await save(database, client, await spiel_now(database), dry_run=True, schiedsrichter=None)
+            preview = await call_patch(database, client, SPIEL, await payload_for(database, SPIEL, schiedsrichter=None), dry_run=True, now=NOW)
 
-            return preview.recipients
-
-        assert [party.model_dump() for party in await on_a_refereed_spiel(mongo_replica_set_url, body)] == [OTTOS]
+        assert preview.recipients is not None
+        assert [party.model_dump() for party in preview.recipients] == [OTTOS]
 
 
 class TestARowAnswersOnlyToItsOwnReferee:
@@ -985,25 +890,24 @@ class TestARowAnswersOnlyToItsOwnReferee:
     async def test_a_row_naming_none_of_the_addresss_records_is_refused(self, mongo_replica_set_url: str, identifier: str, row_id: ObjectId):
         """Every row compared whole, the one the press named among them: watching one row alone would miss a write to another."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
             confirmations = database[Collection.SPIELBESTAETIGUNGEN]
             before = await confirmations.find().sort("_id", 1).to_list(length=None)
             outcome = await outcome_of(einsatz_answer(database, client, row_id, identifier=identifier))
+            after = await confirmations.find().sort("_id", 1).to_list(length=None)
 
-            return outcome, await confirmations.find().sort("_id", 1).to_list(length=None) == before
-
-        assert await on_a_refereed_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_FOREIGN_ROW, True)
+        assert (outcome, after == before) == (Code.ANSETZUNG_FOREIGN_ROW, True)
 
     async def test_a_row_of_a_season_ended_since_is_refused_as_none_of_theirs(self, mongo_replica_set_url: str):
         """The panel lists the active seasons' rows alone: answered, a decline would empty a slot of the archive."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "past"}})
             outcome = await outcome_of(decline_as_referee(database, client))
+            row = await row_now(database, REFEREE_ROW)
+            stored = await spiel_now(database)
 
-            return outcome, (await row_now(database, REFEREE_ROW))["answer"], (await spiel_now(database))["schiedsrichter"] is not None
-
-        assert await on_a_refereed_spiel(mongo_replica_set_url, body) == (Code.ANSETZUNG_FOREIGN_ROW, None, True)
+        assert (outcome, row["answer"], stored["schiedsrichter"] is not None) == (Code.ANSETZUNG_FOREIGN_ROW, None, True)
 
 
 class TestARowAnswersOnlyToItsOwnTeamsSeats:
@@ -1021,7 +925,9 @@ class TestARowAnswersOnlyToItsOwnTeamsSeats:
     async def test_a_row_of_no_seat_the_person_holds_is_refused_and_nothing_written(
         self, mongo_replica_set_url: str, who: tuple[ObjectId, str], row_id: ObjectId, unconfirmed: bool
     ):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        rows = [confirmation(ROW1, TEAM1), confirmation(ROW2, TEAM2), referee_row()]
+
+        async with on_a_spiel(mongo_replica_set_url, rows=rows) as (database, client):
             if unconfirmed:
                 await database[Collection.SAISON_TEAMS].update_one(
                     {"team_id": TEAM1}, {"$set": {"kontakte.trainer.einwilligung.confirmed_at": None}}
@@ -1029,9 +935,6 @@ class TestARowAnswersOnlyToItsOwnTeamsSeats:
             confirmations = database[Collection.SPIELBESTAETIGUNGEN]
             before = await confirmations.find().sort("_id", 1).to_list(length=None)
             outcome = await outcome_of(press_answer(database, client, who, row_id=row_id))
+            after = await confirmations.find().sort("_id", 1).to_list(length=None)
 
-            return outcome, await confirmations.find().sort("_id", 1).to_list(length=None) == before
-
-        rows = [confirmation(ROW1, TEAM1), confirmation(ROW2, TEAM2), referee_row()]
-
-        assert await on_a_spiel(mongo_replica_set_url, body, rows=rows) == (Code.ANSETZUNG_FOREIGN_ROW, True)
+        assert (outcome, after == before) == (Code.ANSETZUNG_FOREIGN_ROW, True)

@@ -240,6 +240,7 @@ async def call_patch(
     now: datetime | None = None,
     aufstellungen: Any = None,
     spiele: Any = None,
+    saisons: Any = None,
     spielbestaetigungen: Any = None,
 ) -> FLPatchSpielDataResponse:
     """The save as the editor sends it: confirming the later results its own dry run says it deletes, unless `confirming` names them."""
@@ -248,7 +249,7 @@ async def call_patch(
         confirming = (await call_patch(database, client, spiel_id, spiel_data, dry_run=True, now=now)).voided_ergebnisse
 
     # The handles a case hands in by name, each in place of the one wired off `database`.
-    replaced = {"spiele_collection": spiele, "aufstellungen_collection": aufstellungen}
+    replaced = {"spiele_collection": spiele, "aufstellungen_collection": aufstellungen, "saisons_collection": saisons}
     confirmations = {} if spielbestaetigungen is None else {"spielbestaetigungen_collection": spielbestaetigungen}
 
     # The request's snapshot session, which the administrator's guard opens and the dry run reads in.

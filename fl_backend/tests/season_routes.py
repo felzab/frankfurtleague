@@ -3,7 +3,8 @@
 Each route call takes the collection a race case hands it as a stand-in, and the database the rest.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from itertools import product
 from typing import Any
@@ -137,13 +138,14 @@ BESIDE_A_NEIGHBOUR = Seed(
     neighbour_entered=entry_rows(saison_id=NEIGHBOUR_SAISON_ID, offset=NEIGHBOUR_OID_OFFSET),
 )
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
-
-async def on_a_seeded_saison(url: str, database_name: str, body: Body, *, seed: Seed | None = None, mutates_schema: bool = False) -> Any:
+@asynccontextmanager
+async def on_a_seeded_saison(
+    url: str, database_name: str, *, seed: Seed | None = None, mutates_schema: bool = False
+) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped unique indexes, so a document MongoDB would refuse in production fails here too.
 
-    `mutates_schema=True` where the body installs a validator (`tests/database.py :: a_clean_database`).
+    `mutates_schema=True` where the case installs a validator (`tests/database.py :: a_clean_database`).
     """
 
     seeded = seed or Seed()
@@ -156,7 +158,7 @@ async def on_a_seeded_saison(url: str, database_name: str, body: Body, *, seed: 
             await database[Collection.SAISONS].insert_one(seeded.neighbour)
             await database[Collection.SAISON_TEAMS].insert_many(seeded.neighbour_entered)
 
-        return await body(database, client)
+        yield database, client
 
 
 async def counts_now(database: AsyncDatabase, *, saison_id: str = SAISON_ID) -> tuple[int, int]:

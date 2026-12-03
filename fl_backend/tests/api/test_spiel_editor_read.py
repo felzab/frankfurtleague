@@ -25,6 +25,7 @@ from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db
 from tests import documents
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -94,19 +95,7 @@ async def _read(
 
 
 async def _editor_read(database: AsyncDatabase, spiel_id: Any, *, now: datetime) -> FLSpieleAdminSingleResponse:
-    return await read_spiel_editor(
-        spiel_id=spiel_id,
-        spiele_collection=database[Collection.SPIELE],
-        saisons_collection=database[Collection.SAISONS],
-        spielorte_collection=database[Collection.SPIELORTE],
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        spieler_collection=database[Collection.SPIELER],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
-        now=now,
-    )
+    return await read_spiel_editor(spiel_id=spiel_id, **wired(read_spiel_editor, database), now=now)
 
 
 async def test_each_row_is_judged_by_its_stored_deadline_its_clubs_exit_and_its_closing(mongo_replica_set_url: str):

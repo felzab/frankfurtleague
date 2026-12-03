@@ -12,6 +12,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import saison_document, saison_team_document, spiel_document, spielbericht_document
+from tests.handles import wired
 from tests.isolation import COMMITTED, outcome_of
 from tests.season_routes import call_activate, call_draw, call_undraw
 from tests.worker import worker_database
@@ -26,17 +27,7 @@ TODAY, START = "2026-03-01", "2026-03-02"
 
 
 async def read(database: AsyncDatabase) -> FLSaisonAdminResponse:
-    return await get_saison_admin(
-        saison_id=SAISON_ID,
-        saisons_collection=database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        spiele_collection=database[Collection.SPIELE],
-        spieltage_collection=database[Collection.SPIELTAGE],
-        teams_collection=database[Collection.TEAMS],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-        invitations_collection=database[Collection.INVITATIONS],
-        today=TODAY,
-    )
+    return await get_saison_admin(saison_id=SAISON_ID, **wired(get_saison_admin, database), today=TODAY)
 
 
 # A season of sixteen clubs, four groups of four as the default rules ask, drawn by the draw itself, then put in one state.

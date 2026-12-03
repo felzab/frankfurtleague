@@ -13,6 +13,7 @@ from app.api.spielberichte.services import PUBLIC_PERSONS_AS, compose_public_ber
 from app.core.collections import Collection
 from tests import documents
 from tests.database import held_corpus, shared_client
+from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_saisons_spiel_view_test")
@@ -169,15 +170,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
 
 async def the_page(url: str, spiel_id: ObjectId | None = None) -> Any:
-    database: AsyncDatabase = shared_client(url)[DATABASE_NAME]
-    return await get_spiel(
-        saison_id=SAISON,
-        spiel_id=spiel_id or adopted_match()["_id"],
-        saisons_collection=database[Collection.SAISONS],
-        spiele_collection=database[Collection.SPIELE],
-        teams_collection=database[Collection.TEAMS],
-        spielberichte_collection=database[Collection.SPIELBERICHTE],
-    )
+    return await get_spiel(saison_id=SAISON, spiel_id=spiel_id or adopted_match()["_id"], **wired(get_spiel, shared_client(url)[DATABASE_NAME]))
 
 
 def test_a_line_ups_nameless_rows_read_alike_after_its_named_ones():
