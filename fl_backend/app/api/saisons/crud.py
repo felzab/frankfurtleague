@@ -63,20 +63,18 @@ class LandingWindows(NamedTuple):
 
 
 async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str) -> LandingWindows:
-    """The season taking applications today and the day the next window opens, each `None` where there is none.
-
-    Judged by the rules the submission refuses on, never a filter restating them, so the landing offers no window the submission
-    refuses; newest first, since an administrator can open two windows and an arbitrary pick would move between reads.
-    """
+    """The season taking applications today and the day the next window opens, each `None` where there is none."""
 
     candidates = await pull_whole_from_db(
         collection=saisons_collection,
         db_filter={"status": {"$ne": "past"}},
+        # Newest first, since an administrator can open two windows and an arbitrary pick would move between reads.
         sort_by=[("_id", -1)],
         projection=["bewerbung", "status"],
     )
     windowed = [raw for raw in candidates if raw.get("bewerbung") is not None]
 
+    # By the rules the submission refuses on, never a filter restating them, so the landing offers no window it refuses.
     return LandingWindows(
         open=next(
             (raw for raw in windowed if saison_takes_bewerbungen(saison_status=raw["status"], bewerbung=raw["bewerbung"], today=today)),
@@ -109,10 +107,7 @@ async def pull_finale_by_saison(*, spiele_collection: ReadCollection, saison_ids
 
 
 async def count_teams_by_saison(*, saison_teams_collection: ReadCollection, saison_ids: Collection[str]) -> dict[str, int]:
-    """How many clubs each of these seasons holds, counted on every read; a season holding none is absent.
-
-    Every row, a club that left included: a team never leaves a season, and the season's Teams page lists it with its Austritt.
-    """
+    """How many clubs each of these seasons holds, a club that left included, counted on every read; a season holding none is absent."""
 
     rows = await aggregate_many_from_db(
         collection=saison_teams_collection,
@@ -123,10 +118,7 @@ async def count_teams_by_saison(*, saison_teams_collection: ReadCollection, sais
 
 
 async def count_spiele_by_saison(*, spiele_collection: ReadCollection, saison_ids: Collection[str]) -> dict[str, int]:
-    """How many fixtures each of these seasons holds, counted on every read; a season holding none is absent.
-
-    Off the stored fixtures, which every draw write judges, never off a stored copy of the count.
-    """
+    """How many fixtures each of these seasons holds, counted on every read; a season holding none is absent."""
 
     rows = await aggregate_many_from_db(
         collection=spiele_collection,

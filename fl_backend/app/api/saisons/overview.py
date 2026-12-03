@@ -285,11 +285,9 @@ def build_party_name_stages(*, saison_id: str) -> list[Mapping[str, Any]]:
 
 
 def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, Any]]:
-    """The season's document with everything its cards judge, one uncorrelated `$lookup` per source, the season only the anchor.
+    """The season's document with everything its cards judge, one uncorrelated `$lookup` per source, the season only the anchor."""
 
-    The answer is one document under MongoDB's 16 MiB cap, which holds since a season's rules bound its fixtures, rows and reports.
-    """
-
+    # One document under MongoDB's 16 MiB cap, which holds since a season's rules bound its fixtures, rows and reports.
     return [
         {"$match": {"_id": saison_id}},
         {"$project": {"rules": 1}},

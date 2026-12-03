@@ -13,15 +13,12 @@ from app.shared.folding import sign_in_identifier
 
 
 async def read_ban_list(*, ban_list_collection: ReadCollection) -> list[Mapping[str, Any]]:
-    """Every ban, newest first, read whole: one left unread would bar an address nobody could lift it from.
-
-    `_id` decides between two bans entered on one day: `created_at` is a date, so it orders a day's rows against each other
-    not at all.
-    """
+    """Every ban, newest first, read whole: one left unread would bar an address nobody could lift it from."""
 
     return await pull_whole_from_db(
         collection=ban_list_collection,
         db_filter={},
+        # `_id` decides between two bans entered on one day, since `created_at` is a date.
         sort_by=[("created_at", DESCENDING), ("_id", DESCENDING)],
     )
 

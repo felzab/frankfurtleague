@@ -1,8 +1,4 @@
-"""Every mail the league owes, one row per recipient, written in the transaction of the write owing it.
-
-A drain hands each row out under a lease of its own, and the provider's idempotency key per hand-out keeps a repeated
-send from being a second mail in the inbox.
-"""
+"""Every mail the league owes, one row per recipient, written in the transaction of the write owing it."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass

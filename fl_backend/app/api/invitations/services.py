@@ -41,16 +41,14 @@ def find_live_invitation_filter(*, token_hash: str) -> Mapping[str, Any]:
 
 
 def compose_invitation(*, saison_id: str, team_id: Any, token_hashes: list[str], sent_at: str | None) -> dict[str, Any]:
-    """One live row: the hash of the link a mint answers for copying, or none where the press's mails mint every link.
-
-    `sent_at` is today where the same write owes the link's mails, as the season's press does, and null on a mint for copying.
-    """
+    """One live row: the hash of the link a mint answers for copying, or none where the press's mails mint every link."""
 
     return {
         "saison_id": saison_id,
         "team_id": team_id,
         "token_hashes": token_hashes,
         "revoked_at": None,
+        # Today where the same write owes the link's mails, as the season's press does, and null on a mint for copying.
         "sent_at": sent_at,
     }
 
@@ -62,16 +60,13 @@ def compose_sent_update(*, today: str) -> Mapping[str, Any]:
 
 
 def compose_revocation_update(*, today: str) -> Mapping[str, Any]:
-    """What revoking writes. The row stays: a reissue's history is what says which link a bounce was about."""
+    """What revoking writes, the row staying, since a reissue's history is what says which link a bounce was about."""
 
     return {"$set": {"revoked_at": today}}
 
 
 def invitation_is_sent(invitation_raw: Mapping[str, Any] | None) -> bool:
-    """Whether this live link was mailed, by its stored day and never the Postausgang, whose row the retention erases.
-
-    So the season's press never replaces a mailed link, whatever became of its mail; the team's own press mails it again.
-    """
+    """Whether this live link was mailed, by its stored day and never the Postausgang, whose row the retention erases."""
 
     return invitation_raw is not None and invitation_raw.get("sent_at") is not None
 
@@ -141,7 +136,7 @@ INVITATION_LINK: Final = FLOutboxLink(paths=["token_hashes"], addresses=[], repl
 
 
 def invitation_reference(invitation_id: Any) -> FLOutboxReference:
-    """The invite a mail is about. No seat: every recipient is mailed the team's one link, and its state is the invite's."""
+    """The invite a mail is about, naming no seat, since every recipient is mailed the team's one link and its state is the invite's."""
 
     return FLOutboxReference(collection=Collection.INVITATIONS, id=invitation_id, seat=None)
 
@@ -149,10 +144,7 @@ def invitation_reference(invitation_id: Any) -> FLOutboxReference:
 def owed_invitation_mails(
     *, invitation_id: Any, team_id: Any, team_name: str, saison_id: str, recipients: Sequence[InvitationRecipient], occasion: str
 ) -> list[OwedMail]:
-    """One mail per confirmed seat, each keyed by the invite, the occasion and the seat, so a replayed write owes nothing twice.
-
-    Each names its club, so a seat its holder left before the hand-out is sent no team's link.
-    """
+    """One mail per confirmed seat, each keyed by the invite, the occasion and the seat, so a replayed write owes nothing twice."""
 
     return [
         OwedMail(
@@ -161,6 +153,7 @@ def owed_invitation_mails(
             data=FLInvitationData(kind="invitation", team=team_name, saison_id=saison_id),
             reference=invitation_reference(invitation_id),
             link=INVITATION_LINK,
+            # Its club, so a seat its holder left before the hand-out is sent no team's link.
             team=FLOutboxTeam(saison_id=saison_id, team_id=team_id),
         )
         for person in recipients
