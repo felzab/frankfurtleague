@@ -66,12 +66,12 @@ DEADLINE = "2026-04-15"
 LAPSED_AT = datetime(2026, 4, 15, 22, tzinfo=UTC)
 
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607810001")
-NAME = "Pierluigi Collina"
+NAME = "Erika Mustermann"
 SCHULE = "Carl-Schurz-Schule"
 DEFAULT_PAYMENT = 20
 
-EMAIL = "collina@example.com"
-CORRECTED_EMAIL = "collina.pierluigi@example.com"
+EMAIL = "mustermann@example.com"
+CORRECTED_EMAIL = "erika.mustermann@example.com"
 PHONE = "+49 69 90009123"
 
 AN_ADULTS_BIRTHDATE = "1984-05-09"
@@ -269,7 +269,7 @@ class TestTheCreateIsTheInvitation:
         """The dialog's note names this address, so a capital typed into it reads as the mailbox the editor later shows."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            return await create(database, client, email=" Collina@Example.COM ")
+            return await create(database, client, email=" Mustermann@Example.COM ")
 
         response = await on_a_league(mongo_replica_set_url, body, referees=[])
 
