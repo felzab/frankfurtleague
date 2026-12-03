@@ -494,8 +494,9 @@ def report_rewrite(rewrite: SlotAdvancement | SpieltagRelease) -> FLSpielVoidedE
 
 
 def _other_side(side: FLSpielSide) -> FLSpielSide:
-    """The side facing `side`. One spelling, so the model and the `$set` cannot pair the two differently."""
+    """The side facing `side`."""
 
+    # One spelling, so the model and the `$set` cannot pair the two differently.
     return "team2" if side == "team1" else "team1"
 
 
