@@ -298,7 +298,7 @@ class TestAnAcceptanceEntersTheSchool:
         # The people arrive WITH the season's row, as they confirmed, against the seed so a copy of an emptied block fails.
         assert row["kontakte"] == KONTAKTE, "the three people did not reach the season row as they confirmed"
         # The bookkeeping block stays on the application: a hash copied into the junction would live there for a season.
-        assert "confirmations" not in row
+        assert row["confirmations"] is None
 
         # One copy of each person stands, the season row's; the application keeps each seat's day, which its link shows.
         assert stored["kontakte"] == {"trainer": None, "ansprechperson": None, "stellvertretung": None, "trainer_is_also": None}

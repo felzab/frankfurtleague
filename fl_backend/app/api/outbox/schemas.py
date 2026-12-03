@@ -283,17 +283,6 @@ class FLBewerbungLinkData(BaseReadModel):
     deadline: CustomDateString
 
 
-class FLBewerbungReceivedData(BaseReadModel):
-    """The Ansprechperson's receipt, which carries their own link: their seats and every other seat still to answer."""
-
-    kind: Literal["bewerbung_received"]
-    saison_id: str
-    seats: list[FLKontaktSeat] = Field(min_length=1)
-    # By seat alone, so a mistyped address hands a stranger nobody's name.
-    pending: list[FLKontaktSeat]
-    deadline: CustomDateString
-
-
 class FLBewerbungZusageData(BaseReadModel):
     """An acceptance, to one person of the application, naming the seats they were entered for."""
 
@@ -363,7 +352,6 @@ FLOutboxData = Annotated[
     | FLRegistrierungAbsageData
     | FLInvitationData
     | FLBewerbungLinkData
-    | FLBewerbungReceivedData
     | FLBewerbungZusageData
     | FLBewerbungAbsageData
     | FLDeletionNoticeData
@@ -400,7 +388,6 @@ type FLOutboxKind = Literal[
     "invitation",
     "bewerbung_confirmation",
     "bewerbung_reminder",
-    "bewerbung_received",
     "bewerbung_zusage",
     "bewerbung_absage",
     "deletion_notice",
@@ -464,8 +451,6 @@ class FLOutboxTeam(BaseModel):
 
 class FLOutboxDelivery(BaseModel):
     state: FLOutboxDeliveryState
-    reason: str | None
-    at: datetime
 
 
 class FLOutboxStatus(BaseReadModel):
@@ -605,10 +590,8 @@ class FLOutboxEventPayload(BasePayload):
     # The row's own id, which the send carries as a tag and the provider echoes on every event, so an event arriving
     # before the send's report finds its row all the same.
     id: CustomObjectId
+    # The order of states decides which event stands, never the order of the provider's stamps.
     state: FLOutboxDeliveryState
-    reason: CustomDeliveryReason | None
-    # The provider's stamp, stored with the state; the order of states decides, never the order of stamps.
-    at: AwareDatetime
 
 
 class FLOutboxEventResponse(BaseReadModel):

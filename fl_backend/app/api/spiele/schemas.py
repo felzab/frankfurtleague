@@ -603,9 +603,8 @@ class FLSpielCommon(BaseReadModel):
     saison_phase: FLSaisonPhase
     saison_id: str = Field(min_length=SAISON_ID_LENGTH, max_length=SAISON_ID_LENGTH)
 
-    # Defaulted, unlike `elfmeterschiessen`: nothing tells a missing key from a stored null.
     # Public by decision, and a name typed into it outlives an erasure.
-    note: str | None = None
+    note: str | None
 
 
 class FLSpiel(FLSpielCommon, Anchored):

@@ -1608,7 +1608,7 @@ class TestWhatTheEffectLeavesTheErasure:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             sent = row_of(OwedMail(key="reminder/sent", to=EMAIL, data=data, reference=reference), now=NOW, secret=None, valid_until=None)
-            sent |= {"state": "sent", "delivery": {"state": "delivered", "reason": None, "at": NOW}}
+            sent |= {"state": "sent", "delivery": {"state": "delivered"}}
             owed = row_of(OwedMail(key="reminder/owed", to=EMAIL, data=data, reference=reference), now=NOW, secret=None, valid_until=None)
             await database[Collection.OUTBOX].insert_many([sent, owed])
             await confirmed_and_moved(database, client)
@@ -1630,7 +1630,7 @@ class TestWhatTheEffectLeavesTheErasure:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             sent = row_of(OwedMail(key="passkey/sent", to=EMAIL, data=data), now=NOW, secret=None, valid_until=None)
-            sent |= {"state": "sent", "delivery": {"state": "delivered", "reason": None, "at": NOW}}
+            sent |= {"state": "sent", "delivery": {"state": "delivered"}}
             owed = row_of(OwedMail(key="passkey/owed", to=EMAIL, data=data), now=NOW, secret=None, valid_until=None)
             await database[Collection.OUTBOX].insert_many([sent, owed])
             await confirmed_and_moved(database, client)

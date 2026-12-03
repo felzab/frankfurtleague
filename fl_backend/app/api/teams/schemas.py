@@ -204,7 +204,8 @@ class FLSaisonTeamRecord(Anchored):
     austritt: FLAustritt | None
     trikot_farbe: FLTrikotFarbe | None
     kontakte: FLSaisonTeamKontakteRecord | None
-    confirmations: FLSaisonTeamConfirmationsRecord | None = None
+    # Null until a save mints the row's first link.
+    confirmations: FLSaisonTeamConfirmationsRecord | None
     name: str
     shorthand: str
     version: int
@@ -407,9 +408,8 @@ class FLTeamMembership(BaseReadModel):
     austritt: FLAustritt | None
     trikot_farbe: FLTrikotFarbe | None
     kontakte: FLSaisonTeamKontakteAdmin | None
-    # Each seat's link as the editor shows it. Defaulted: `$project` omits a
-    # key the stored row has not got, and a row holds none until a save mints its first link.
-    confirmations: FLSaisonTeamConfirmationsView | None = None
+    # Each seat's link as the editor shows it; null until a save mints the row's first link.
+    confirmations: FLSaisonTeamConfirmationsView | None
     # The row's count of writes, which its two editors' saves send back.
     version: int
 

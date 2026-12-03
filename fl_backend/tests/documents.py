@@ -190,6 +190,7 @@ def saison_team_document(saison_id: str, team_id: Any, name: str, shorthand: str
             "austritt": None,
             "trikot_farbe": None,
             "kontakte": None,
+            "confirmations": None,
             "name": name,
             "shorthand": shorthand,
             "version": 0,
@@ -199,7 +200,7 @@ def saison_team_document(saison_id: str, team_id: Any, name: str, shorthand: str
 
 
 def spiel_document(*, spiel_id: Any, saison_id: str, spiel_nr: int, spieltag_id: Any, **fields: Any) -> dict[str, Any]:
-    """Every nullable key written null rather than omitted, as a save writes them, `note` among them, which `FLSpiel` defaults.
+    """Every nullable key written null rather than omitted, as the draw and a save write them.
 
     `spiel_nr` has no default: `uniq_saison_id_spiel_nr` refuses a second fixture reusing one.
     """
@@ -504,6 +505,7 @@ def bewerbung_document(
                 else entry
                 for seat, entry in confirmations.items()
             },
+            "idempotency_key": str(bewerbung_id),
             **fields,
         },
     )

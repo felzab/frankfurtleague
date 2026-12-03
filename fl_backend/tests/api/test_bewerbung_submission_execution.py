@@ -210,6 +210,16 @@ class TestWhatASubmissionStores:
         stem = f"{Collection.BEWERBUNGEN}/{stored['_id']}"
         assert mails == [
             {
+                "key": f"{stem}/confirmation/ansprechperson",
+                "to": KONTAKTE["ansprechperson"]["email"],
+                "data": {
+                    "kind": "bewerbung_confirmation",
+                    "saison_id": SAISON_ID,
+                    "seats": ["ansprechperson"],
+                    "deadline": deadline,
+                },
+            },
+            {
                 "key": f"{stem}/confirmation/stellvertretung",
                 "to": KONTAKTE["stellvertretung"]["email"],
                 "data": {
@@ -226,17 +236,6 @@ class TestWhatASubmissionStores:
                     "kind": "bewerbung_confirmation",
                     "saison_id": SAISON_ID,
                     "seats": ["trainer"],
-                    "deadline": deadline,
-                },
-            },
-            {
-                "key": f"{stem}/received",
-                "to": KONTAKTE["ansprechperson"]["email"],
-                "data": {
-                    "kind": "bewerbung_received",
-                    "saison_id": SAISON_ID,
-                    "seats": ["ansprechperson"],
-                    "pending": ["trainer", "stellvertretung"],
                     "deadline": deadline,
                 },
             },
@@ -339,7 +338,7 @@ class TestTheSubmissionKey:
             await database[Collection.BEWERBUNGEN].insert_many([_stored_application(), _stored_application()])
             before = await database[Collection.BEWERBUNGEN].find({}).sort("_id", 1).to_list(length=None)
             await submit(database, key=KEY)
-            after = await database[Collection.BEWERBUNGEN].find({"idempotency_key": {"$exists": False}}).sort("_id", 1).to_list(length=None)
+            after = await database[Collection.BEWERBUNGEN].find({"idempotency_key": {"$type": "null"}}).sort("_id", 1).to_list(length=None)
 
             return before, after, await database[Collection.BEWERBUNGEN].count_documents({})
 
@@ -469,7 +468,7 @@ def _parsed_kontakte() -> dict[str, Any]:
 
 
 def _stored_application(**fields: Any) -> dict[str, Any]:
-    """One application as a keyless submission stores it, `fields` laid over it."""
+    """One application stored before submissions carried a key, its key null, `fields` laid over it."""
 
     return {
         "saison_id": SAISON_ID,
@@ -487,6 +486,7 @@ def _stored_application(**fields: Any) -> dict[str, Any]:
             hashes={seat: hash_token(seat) for seat in ("trainer", "ansprechperson", "stellvertretung")}, today=TODAY
         ),
         "version": 0,
+        "idempotency_key": None,
         **fields,
     }
 

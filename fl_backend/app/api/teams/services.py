@@ -541,10 +541,12 @@ def compose_saison_team(
         "saison_id": saison_id,
         "team_id": team_id,
         "gruppe": gruppe,
-        # These two required by `FLTeamMembership`, so a row without one is unreadable.
+        # Each key written, null included: `FLSaisonTeamRecord` and `FLTeamMembership` require them, so a row without one
+        # is unreadable.
         "austritt": None,
         "trikot_farbe": trikot_farbe,
         "kontakte": kontakte,
+        "confirmations": None,
         # Copied rather than joined on read: once the season is `past` this is the name it was played under, which every
         # fixture of it reads.
         "name": name,

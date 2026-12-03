@@ -75,7 +75,7 @@ from app.api.address_change.services import compose_record
 from app.api.bewerbungen.services import compose_confirmation as compose_bewerbung_confirmation
 from app.api.bewerbungen.services import compose_confirmation_update as compose_seat_confirmation_update
 from app.api.bewerbungen.services import compose_einwilligung as compose_seat_einwilligung
-from app.api.outbox.schemas import FLBewerbungReceivedData, FLOutboxReference
+from app.api.outbox.schemas import FLBewerbungLinkData, FLOutboxReference
 from app.api.outbox.services import final_update
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
@@ -1386,15 +1386,14 @@ class MadeUpLeague:
         # The last mail owed `bounced`'s Ansprechperson, as its final state leaves the row (`final_update`): it owes nothing
         # and only says what became of the mail.
         recorded = datetime.fromisoformat(f"{self.day(-2)}T09:00:00").replace(tzinfo=UTC)
-        receipt = outbox_document(
+        link_mail = outbox_document(
             "made-up/bounced",
             to=self.bounced["kontakte"]["ansprechperson"]["email"],
             now=recorded,
-            data=FLBewerbungReceivedData(
-                kind="bewerbung_received",
+            data=FLBewerbungLinkData(
+                kind="bewerbung_confirmation",
                 saison_id=PLANNED,
                 seats=["ansprechperson"],
-                pending=["ansprechperson", "stellvertretung"],
                 deadline=self.bounced["confirmations"]["ansprechperson"]["deadline"],
             ),
             reference=FLOutboxReference(collection=Collection.BEWERBUNGEN, id=self.bounced["_id"], seat="ansprechperson"),
@@ -1403,9 +1402,9 @@ class MadeUpLeague:
             read_back_document(
                 Collection.OUTBOX,
                 {
-                    **applied(receipt, final_update("sent", now=recorded + timedelta(minutes=1))),
+                    **applied(link_mail, final_update("sent", now=recorded + timedelta(minutes=1))),
                     "attempts": 1,
-                    "delivery": {"state": "undeliverable", "reason": "bounced", "at": recorded + timedelta(minutes=5)},
+                    "delivery": {"state": "undeliverable"},
                 },
             )
         ]

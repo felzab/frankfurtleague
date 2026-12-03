@@ -1,5 +1,4 @@
 from collections.abc import Mapping
-from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
@@ -53,10 +52,7 @@ APPLICATION_ID = "bewerbung"
 def refusing(seat: str, *, delivery: str = "undeliverable") -> set[str]:
     """The seats whose last mail did not arrive, the provider having reported `delivery` for the last mail to `seat`."""
 
-    state = FLOutboxStatus(
-        state="sent",
-        delivery=FLOutboxDelivery(state=cast(FLOutboxDeliveryState, delivery), reason=None, at=datetime(2026, 3, 29, tzinfo=UTC)),
-    )
+    state = FLOutboxStatus(state="sent", delivery=FLOutboxDelivery(state=cast(FLOutboxDeliveryState, delivery)))
 
     return unreachable_seats(row=application(), states={(APPLICATION_ID, seat): state})
 

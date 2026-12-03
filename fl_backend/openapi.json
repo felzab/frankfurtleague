@@ -3834,49 +3834,6 @@
         "title": "FLBewerbungObjectionData",
         "type": "object"
       },
-      "FLBewerbungReceivedData": {
-        "description": "The Ansprechperson's receipt, which carries their own link: their seats and every other seat still to answer.",
-        "properties": {
-          "deadline": {
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Deadline",
-            "type": "string"
-          },
-          "kind": {
-            "const": "bewerbung_received",
-            "title": "Kind",
-            "type": "string"
-          },
-          "pending": {
-            "items": {
-              "$ref": "#/components/schemas/FLKontaktSeat"
-            },
-            "title": "Pending",
-            "type": "array"
-          },
-          "saison_id": {
-            "title": "Saison Id",
-            "type": "string"
-          },
-          "seats": {
-            "items": {
-              "$ref": "#/components/schemas/FLKontaktSeat"
-            },
-            "minItems": 1,
-            "title": "Seats",
-            "type": "array"
-          }
-        },
-        "required": [
-          "kind",
-          "saison_id",
-          "seats",
-          "pending",
-          "deadline"
-        ],
-        "title": "FLBewerbungReceivedData",
-        "type": "object"
-      },
       "FLBewerbungSchule": {
         "description": "The club a new school proposes, in the shape acceptance will create it in.\n\nWhile the application is `submitted`, exactly one of this and `team_id` carries a value.",
         "properties": {
@@ -6098,30 +6055,12 @@
       },
       "FLOutboxDelivery": {
         "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
           "state": {
             "$ref": "#/components/schemas/FLOutboxDeliveryState"
           }
         },
         "required": [
-          "state",
-          "reason",
-          "at"
+          "state"
         ],
         "title": "FLOutboxDelivery",
         "type": "object"
@@ -6140,28 +6079,10 @@
         "additionalProperties": false,
         "description": "One delivery event about a message the provider accepted, named by the row the message was sent from.",
         "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Id",
             "type": "string"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "pattern": "^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
           },
           "state": {
             "$ref": "#/components/schemas/FLOutboxDeliveryState"
@@ -6169,9 +6090,7 @@
         },
         "required": [
           "id",
-          "state",
-          "reason",
-          "at"
+          "state"
         ],
         "title": "FLOutboxEventPayload",
         "type": "object"
@@ -6212,7 +6131,6 @@
                 "bewerbung_absage": "#/components/schemas/FLBewerbungAbsageData",
                 "bewerbung_confirmation": "#/components/schemas/FLBewerbungLinkData",
                 "bewerbung_objection": "#/components/schemas/FLBewerbungObjectionData",
-                "bewerbung_received": "#/components/schemas/FLBewerbungReceivedData",
                 "bewerbung_reminder": "#/components/schemas/FLBewerbungLinkData",
                 "bewerbung_zusage": "#/components/schemas/FLBewerbungZusageData",
                 "deletion_notice": "#/components/schemas/FLDeletionNoticeData",
@@ -6305,9 +6223,6 @@
               },
               {
                 "$ref": "#/components/schemas/FLBewerbungLinkData"
-              },
-              {
-                "$ref": "#/components/schemas/FLBewerbungReceivedData"
               },
               {
                 "$ref": "#/components/schemas/FLBewerbungZusageData"

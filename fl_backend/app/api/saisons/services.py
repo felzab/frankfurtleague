@@ -534,8 +534,8 @@ def holds_a_recorded_fact(spiel: Mapping[str, Any]) -> bool:
     if _a_side_is_off_the_draw(spiel):
         return True
 
-    # Absent or null where nothing is noted: the draw writes no key, clearing a note stores null, and the fixture's save
-    # keeps "" off its route.
+    # Null where nothing is noted: the draw writes null, clearing a note stores null, and the fixture's save keeps "" off
+    # its route.
     if spiel.get("note") is not None:
         return True
 

@@ -1032,15 +1032,10 @@ export const IdentityPostWithdrawalBody = zod
  * @summary Record one delivery event on its mail's row
  */
 export const outboxPostEventBodyIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
-export const outboxPostEventBodyReasonOneMax = 128;
-
-export const outboxPostEventBodyReasonOneRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const OutboxPostEventBody = zod
   .object({
-    at: zod.iso.datetime({ offset: true }),
     id: zod.string().regex(outboxPostEventBodyIdRegExp),
-    reason: zod.union([zod.string().max(outboxPostEventBodyReasonOneMax).regex(outboxPostEventBodyReasonOneRegExp), zod.null()]),
     state: zod.enum(["delivered", "delayed", "undeliverable", "suppressed", "complaint"]),
   })
   .describe("One delivery event about a message the provider accepted, named by the row the message was sent from.");

@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { inspect } from "node:util";
 
 import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,17 +39,13 @@ const { Webhook } = await import("standardwebhooks");
 const ROW_ID = `${"b".repeat(23)}2`;
 const ADDRESS = "erika@schule.example.org";
 
-/** The envelope's own instant, which orders events; `data.created_at` is the message's and repeats. */
-const EVENT_AT = "2026-09-08T10:15:00.000Z";
-const MESSAGE_AT = "2026-09-08T10:14:59.000Z";
-
 function eventFor(type: string, data: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     type,
-    created_at: EVENT_AT,
+    created_at: "2026-09-08T10:15:00.000Z",
     data: {
       email_id: "56761188-7520-42d8-8898-ff6fc54ce618",
-      created_at: MESSAGE_AT,
+      created_at: "2026-09-08T10:14:59.000Z",
       to: [ADDRESS],
       subject: "Bitte bestätige Deine Angaben",
       tags: { outbox_id: ROW_ID },
@@ -81,12 +76,12 @@ async function statusFor(event: Record<string, unknown>): Promise<number> {
   return (await POST(signed(JSON.stringify(event)))).status;
 }
 
-/** The state and reason the route forwarded for one event, or `undefined` where it forwarded nothing. */
-async function forwardedFor(event: Record<string, unknown>): Promise<Pick<FLOutboxEventPayload, "state" | "reason"> | undefined> {
+/** The state the route forwarded for one event, or `undefined` where it forwarded nothing. */
+async function forwardedFor(event: Record<string, unknown>): Promise<FLOutboxEventPayload["state"] | undefined> {
   const before = backend.sent.length;
   await statusFor(event);
   const [payload] = forwarded().slice(before);
-  return payload === undefined ? undefined : { state: payload.state, reason: payload.reason };
+  return payload?.state;
 }
 
 beforeEach(() => {
@@ -96,7 +91,7 @@ beforeEach(() => {
 describe("what one delivery event leaves on its Postausgang row", () => {
   /* The row is found by the id its send was tagged with: read by anything else, the event reaches no row, and the
      provider is answered 200 all the same, which no one sees. Other tags ride beside it and lose. */
-  it("hands the event to the Postausgang by the row's tag, at the envelope's instant", async () => {
+  it("hands the event to the Postausgang by the row's tag", async () => {
     const res = await POST(
       signed(
         JSON.stringify(
@@ -108,7 +103,7 @@ describe("what one delivery event leaves on its Postausgang row", () => {
       ),
     );
 
-    const expected: FLOutboxEventPayload = { id: ROW_ID, state: "undeliverable", reason: "Suppressed", at: EVENT_AT };
+    const expected: FLOutboxEventPayload = { id: ROW_ID, state: "undeliverable" };
     expect(res.status).toBe(200);
     expect(forwarded()).toStrictEqual([expected]);
   });
@@ -129,33 +124,7 @@ describe("what one delivery event leaves on its Postausgang row", () => {
       readBack.push(await forwardedFor(eventFor(type, data)));
     }
 
-    expect(readBack).toStrictEqual([
-      { state: "delivered", reason: null },
-      { state: "undeliverable", reason: "Suppressed" },
-      { state: "delayed", reason: "MailboxFull" },
-      { state: "suppressed", reason: "OnAccountSuppressionList" },
-      { state: "complaint", reason: null },
-      { state: "delayed", reason: null },
-      { state: "delayed", reason: "reached_daily_quota" },
-    ]);
-  });
-
-  /* The endpoint bounds the reason and holds it to one line, and its 422 would be answered 200: a reason passed on as
-     the provider wrote it would be a bounce recorded nowhere. */
-  it("keeps the state and drops a reason the endpoint would refuse, never the provider's prose", async () => {
-    expect(await forwardedFor(eventFor("email.failed", { failed: { reason: "Q".repeat(129) } }))).toStrictEqual({
-      state: "delayed",
-      reason: null,
-    });
-    expect(await forwardedFor(eventFor("email.failed", { failed: { reason: "quota\nexceeded" } }))).toStrictEqual({
-      state: "delayed",
-      reason: null,
-    });
-
-    await forwardedFor(
-      eventFor("email.bounced", { bounce: { type: "Permanent", subType: "Suppressed", message: `No mailbox for ${ADDRESS}` } }),
-    );
-    assert.ok(!inspect(forwarded(), { depth: null }).includes(ADDRESS), "the recipient reached the write");
+    expect(readBack).toStrictEqual(["delivered", "undeliverable", "delayed", "suppressed", "complaint", "delayed", "delayed"]);
   });
 
   it("answers 200 and forwards nothing for an event that leaves no state or names no row", async () => {

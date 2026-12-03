@@ -13,7 +13,6 @@ import type {
   FLBewerbungAbsageData,
   FLBewerbungLinkData,
   FLBewerbungObjectionData,
-  FLBewerbungReceivedData,
   FLBewerbungZusageData,
   FLDeletionNoticeData,
 } from "./generated/client/types";
@@ -107,35 +106,6 @@ export function buildBewerbungReminderEmail({ saison_id, seats, deadline }: FLBe
     paragraphs: [[openingOf(saison_id, seats), WORDS.reminder.missing, WORDS.confirmOrOppose], [deadlineSentence(deadline)]],
     // A fresh link, minted beside the first one rather than in place of it: a reminder that voided
     // the link somebody is still looking at would punish the reader it is chasing.
-    button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },
-  };
-}
-
-/**
- * The Ansprechperson's link mail, a first contact as every seat's is: the address was typed into a form, and nothing
- * says its reader typed it. `pending` names the other seats and none of their holders, and the mail names no school,
- * so a mistyped address hands a stranger nobody.
- */
-export function buildBewerbungReceivedEmail(
-  { saison_id, seats, pending, deadline }: FLBewerbungReceivedData,
-  { origin, token }: MailLink,
-): Mail {
-  return {
-    audience: "firstContact",
-    subjectLine: WORDS.received.subject(saison_id),
-    origin,
-    paragraphs: [
-      [WORDS.received.lead(saison_id), WORDS.received.named(seats), WORDS.confirmOrOppose],
-      [WORDS.received.others],
-      [deadlineSentence(deadline)],
-    ],
-    block: {
-      title: WORDS.status,
-      facts: [
-        { label: COPY.shared.saison, value: COPY.shared.saisonName(saison_id) },
-        { label: WORDS.received.pending, value: seatsText(pending) },
-      ],
-    },
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },
   };
 }
