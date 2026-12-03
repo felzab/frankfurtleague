@@ -361,12 +361,10 @@ async def refused(url: str, *, bewerbung: Any = OPEN_WINDOW, saison_status: str 
 class TestTheRefusalsTheWritePathAnswers:
     """Each code, over a real database, so a refusal wired to no read is caught here rather than in production."""
 
-    @pytest.mark.parametrize(
-        "bewerbung",
-        [pytest.param({"open": True, "start": "2126-05-01", "end": "2126-05-31"}, id="a span this day is outside")],
-    )
-    async def test_a_season_taking_no_applications_refuses(self, mongo_replica_set_url: str, bewerbung: Any):
-        assert (await refused(mongo_replica_set_url, bewerbung=bewerbung)).error_code == Code.BEWERBUNG_WINDOW_CLOSED
+    async def test_a_window_this_day_is_outside_refuses(self, mongo_replica_set_url: str):
+        outside = {"open": True, "start": "2126-05-01", "end": "2126-05-31"}
+
+        assert (await refused(mongo_replica_set_url, bewerbung=outside)).error_code == Code.BEWERBUNG_WINDOW_CLOSED
 
     async def test_a_season_that_has_ended_refuses_while_its_window_still_runs(self, mongo_replica_set_url: str):
         """The payload names the season, so a `past` one whose stored window still runs is reachable by the form's own request."""
@@ -380,12 +378,8 @@ class TestTheRefusalsTheWritePathAnswers:
             with pytest.raises(DocumentNotFoundError):
                 await submit(database, saison_id="1999")
 
-    @pytest.mark.parametrize(
-        ("team_id", "schule"),
-        [pytest.param(str(EXISTING_OID), schule_block(), id="both")],
-    )
-    async def test_a_submission_naming_no_single_applicant_refuses(self, mongo_replica_set_url: str, team_id: Any, schule: Any):
-        failure = await refused(mongo_replica_set_url, team_id=team_id, schule=schule)
+    async def test_a_submission_naming_both_a_team_and_a_school_refuses(self, mongo_replica_set_url: str):
+        failure = await refused(mongo_replica_set_url, team_id=str(EXISTING_OID), schule=schule_block())
 
         assert failure.error_code == Code.BEWERBUNG_SUBMISSION_SUBJECT_UNRESOLVED
 
@@ -431,11 +425,8 @@ class TestTheRefusalsTheWritePathAnswers:
         ]
 
 
-# `good_spieler` is non-nullable on every side, not the payload alone, so the stored shape is an int and no null.
-
-
 def _parsed_kontakte() -> dict[str, Any]:
-    """The three people as the payload leaves them, so only the `kader` below is under test."""
+    """The three people as the payload leaves them."""
 
     return FLPostBewerbungPayload.model_validate(payload()).kontakte.model_dump(mode="json")
 

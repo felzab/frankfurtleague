@@ -564,8 +564,6 @@ REFUSED_ADDRESS = "müller@example.com"
 
 
 class TestABarredMailbox:
-    """A reminder to an address the ban list holds is owed like any other, and the drain holds it: no link reaches it."""
-
     async def test_an_address_the_rule_refuses_is_barred_by_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.BEWERBUNGEN].update_one(

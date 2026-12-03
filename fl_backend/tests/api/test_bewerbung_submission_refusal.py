@@ -169,7 +169,7 @@ class TestWhatTheServerComposes:
     """The fields a client is offered none of, so nothing submitted can claim them."""
 
     def test_every_seat_and_the_flag_survive_the_composition(self):
-        """The control for the case above: a composer dropping a seat would satisfy it and store two people."""
+        """A composer dropping a seat would store two people."""
 
         block = kontakte(trainer_is_also="ansprechperson", ansprechperson=person())
         composed = compose_kontakte(kontakte=FLBewerbungKontaktePayload.model_validate(block).model_dump(mode="json"), today=TODAY)
@@ -192,8 +192,6 @@ class TestTheSubmissionNamesOneApplicant:
 
 
 class TestWhatTheSubmissionPayloadRefuses:
-    """The fields the server owns are on no payload at all, so a submission cannot arrive already decided."""
-
     def test_a_school_website_that_is_not_an_http_url_is_refused(self):
         """Constrained on this payload where the read model leaves it bare: acceptance parses the block through `FLPostTeamPayload`."""
 
