@@ -28,7 +28,6 @@ from app.api.outbox.schemas import (
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.spielbestaetigungen.crud import (
     JUDGED_SPIEL_FIELDS,
-    anchor_the_mailboxes_told,
     anchor_the_referees_told,
     anchor_the_spiele_acted_on,
     pull_named_spiele,
@@ -85,12 +84,13 @@ from app.core.dependencies import (
     GermanyNow,
     OutboxCollection,
     SaisonsCollection,
-    SaisonTeamsCollection,
+    SaisonTeamsReadCollection,
     SchiedsrichterCollection,
     SpielbestaetigungenCollection,
     SpieleCollection,
 )
 from app.core.middlewares import PASS
+from app.core.readonly import ReadCollection
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, save_each
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
@@ -145,7 +145,7 @@ async def _spiele(
 
 async def _junctions(
     *,
-    saison_teams_collection: AsyncCollection,
+    saison_teams_collection: ReadCollection,
     saison_id: str,
     spiele: Iterable[Mapping[str, Any]],
     rows: Iterable[Mapping[str, Any]],
@@ -242,8 +242,6 @@ class _MintPlan:
     asked: int = 0
     # Rows about a slot the fixture left, closed beside the request asking about the new one.
     closed: int = 0
-    # The season rows of the clubs a mail was owed to, their seats as the mint read them.
-    seated: set[Any] = field(default_factory=set)
     # The referees a row was written for, off the bookings the mint read.
     refereed: set[Any] = field(default_factory=set)
 
@@ -271,7 +269,7 @@ async def sweep_spielbestaetigungen(
     saison_id: str,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spiele_collection: SpieleCollection,
-    saison_teams_collection: SaisonTeamsCollection,
+    saison_teams_collection: SaisonTeamsReadCollection,
     saisons_collection: SaisonsCollection,
     schiedsrichter_collection: SchiedsrichterCollection,
     outbox_collection: OutboxCollection,
@@ -391,11 +389,6 @@ async def sweep_spielbestaetigungen(
             # club's people left with its row, so nobody is told.
             elif (junction := junctions.get(party["team_id"])) is not None:
                 mails = team_mails(spielbestaetigung_raw=stored, kontakte=junction.get("kontakte"), data=data, occasion=reason)
-                if mails:
-                    # As the referee's: a seat emptied or an address moved beside this step conflicts with it.
-                    await anchor_the_mailboxes_told(
-                        saison_teams_collection=saison_teams_collection, saison_team_ids=[junction["_id"]], session=session
-                    )
 
         await patch_one_in_db(
             collection=spielbestaetigungen_collection,
@@ -567,7 +560,6 @@ async def sweep_spielbestaetigungen(
                             plan.updates.append(({"_id": own_row["_id"], **build_unasked_filter()}, compose_asked_update(today=today)))
 
                 if requests:
-                    plan.seated.add(junction["_id"])
                     plan.asked += 1
                     plan.mails += requests
 
@@ -594,13 +586,9 @@ async def sweep_spielbestaetigungen(
         if not plan.written:
             return _Minted(written=0, asked=0, closed=0, mails=0)
 
-        # Ahead of the writes, so the fixture moved, or a seat emptied or re-addressed, since this attempt read is a
+        # Ahead of the writes, so the fixture moved, or a referee erased or re-addressed, since this attempt read is a
         # conflict before any work rather than a mail about the slot or to the mailbox it left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[fixture["_id"]], session=session)
-        if plan.seated:
-            await anchor_the_mailboxes_told(
-                saison_teams_collection=saison_teams_collection, saison_team_ids=sorted(plan.seated, key=str), session=session
-            )
         if plan.refereed:
             await anchor_the_referees_told(
                 schiedsrichter_collection=schiedsrichter_collection, schiedsrichter_ids=sorted(plan.refereed, key=str), session=session
@@ -683,12 +671,8 @@ async def sweep_spielbestaetigungen(
         if not mails:
             return 0
 
-        # Ahead of the writes, as the mint anchors them: the fixture the reminder states, and the seats its mailboxes were
-        # read off.
+        # Ahead of the writes, as the mint anchors it: the fixture the reminder states.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[stored["spiel_id"]], session=session)
-        await anchor_the_mailboxes_told(
-            saison_teams_collection=saison_teams_collection, saison_team_ids=[junctions[stored["party"]["team_id"]]["_id"]], session=session
-        )
         await patch_one_in_db(
             collection=spielbestaetigungen_collection,
             db_filter={"_id": stored["_id"], **build_answerable_filter()},
@@ -773,7 +757,6 @@ async def sweep_spielbestaetigungen(
         }
 
         mails: list[OwedMail] = []
-        told: set[Any] = set()
         for team_id in owed:
             # Any seat's key stored is the club reminded, whoever holds its seats now.
             if any(aufstellung_reminder_key(spiel_id=spiel["_id"], team_id=team_id, seat=seat) in reminded for seat in KONTAKT_SEATS):
@@ -790,7 +773,7 @@ async def sweep_spielbestaetigungen(
                 ansetzung=spiel_mail_ansetzung_of(view_ansetzung_of(spiel)),
                 due_at=marks.due_at,
             )
-            owed_here = [
+            mails += [
                 OwedMail(
                     key=aufstellung_reminder_key(spiel_id=spiel["_id"], team_id=team_id, seat=recipient.seat),
                     to=recipient.email,
@@ -802,17 +785,10 @@ async def sweep_spielbestaetigungen(
                 )
                 for recipient in confirmed_recipients(kontakte=junction.get("kontakte"))
             ]
-            if owed_here:
-                told.add(junction["_id"])
-                mails += owed_here
 
         if mails:
-            # Ahead of the writes, as the mint anchors them: the fixture the reminders state and time, and the seats their
-            # mailboxes were read off.
+            # Ahead of the writes, as the mint anchors it: the fixture the reminders state and time.
             await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[spiel["_id"]], session=session)
-            await anchor_the_mailboxes_told(
-                saison_teams_collection=saison_teams_collection, saison_team_ids=sorted(told, key=str), session=session
-            )
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
 
         return len(mails)

@@ -1652,14 +1652,10 @@ def find_advancement_occupancy_refusal(season: Sequence[FLSpielCommon], advancem
     return APIError(HTTPStatus.CONFLICT, Code.SPIELTAG_OCCUPIED_BY_THE_RESOLUTION)
 
 
-# The deleted result's own fields, whichever report carries it: a released side's adds which side and whose.
-_VOIDED_FIELDS: Final = frozenset(FLSpielVoidedErgebnis.model_fields)
-
-
 def _voided_key(result: FLSpielVoidedErgebnis) -> str:
     """One deleted result as a comparable identity: its fixture and each value it held."""
 
-    return result.model_dump_json(include=set(_VOIDED_FIELDS))
+    return result.model_dump_json()
 
 
 def voided_ergebnisse_of(rewrites: Iterable[FLSpielVoidedErgebnis]) -> list[FLSpielVoidedErgebnis]:
@@ -1670,7 +1666,7 @@ def voided_ergebnisse_of(rewrites: Iterable[FLSpielVoidedErgebnis]) -> list[FLSp
     """
 
     voided = {
-        _voided_key(rewrite): FLSpielVoidedErgebnis.model_validate(rewrite.model_dump(include=set(_VOIDED_FIELDS), context={"keep_oid": True}))
+        _voided_key(rewrite): rewrite
         for rewrite in rewrites
         if rewrite.voided_ergebnis is not None or rewrite.voided_elfmeterschiessen is not None or rewrite.voided_sonderereignis is not None
     }

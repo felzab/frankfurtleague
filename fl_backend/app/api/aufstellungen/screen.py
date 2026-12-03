@@ -7,7 +7,6 @@ administrator is asked neither.
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from http import HTTPStatus
 from typing import Any
 
 from bson import ObjectId
@@ -34,14 +33,12 @@ from app.api.aufstellungen.services import (
 )
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import RecordCollections
-from app.api.identity.schemas import FLSubjectSeat
 from app.api.identity.services import find_role_refusal
 from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP, SPIELTAG_POSITION_LOOKUP, find_saison_past_refusal, matchday_of
 from app.api.spielberichte.crud import anchor_the_pupils_named
 from app.api.spielberichte.services import SIDES
 from app.api.spiele.schemas import team_id_of
 from app.api.spiele.services import build_spiele_pipeline
-from app.core.codes import Code
 from app.core.crud import (
     GERMAN_COLLATION,
     VERSION_FIELD,
@@ -51,7 +48,7 @@ from app.core.crud import (
     pull_whole_from_db,
     refuse,
 )
-from app.core.exceptions import APIError, DocumentNotFoundError
+from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_KONTAKT
 from app.core.transactions import transact
@@ -95,21 +92,6 @@ class _State:
     kader: Sequence[Mapping[str, Any]]
 
 
-def find_aufstellung_seat_refusal(*, seats: Sequence[FLSubjectSeat], team_id: ObjectId, saison_id: str | None) -> APIError | None:
-    """`role_not_held` for a person holding no seat on this club in the fixture's season.
-
-    Where no fixture carries the id there is no season to ask, and a seat on the club in any season admits the person
-    as far as the fixture's `document_not_found`: a stranger to the club learns nothing of which fixtures exist.
-    """
-
-    if saison_id is not None:
-        return find_role_refusal(seats=seats, team_id=team_id, saison_id=saison_id)
-    if any(seat.team_id == team_id for seat in seats):
-        return None
-
-    return APIError(HTTPStatus.FORBIDDEN, Code.ROLE_NOT_HELD)
-
-
 async def _pull_spiel(*, spiele_collection: ReadCollection, spiel_id: ObjectId, session: AsyncClientSession) -> Mapping[str, Any] | None:
     """The fixture as the public reads join it, each side named, with its matchday's position and its season's status.
 
@@ -131,17 +113,20 @@ async def _read_state(
 ) -> _State:
     """The fixture, the seat and the squad, judged in the order the screen's refusals take.
 
-    `role_not_held` before anything about the fixture, and `document_not_found` for a fixture that does not exist or
-    fields this club on neither side.
+    `document_not_found` for a fixture that does not exist, then `role_not_held` for a person holding no seat on this
+    club in the fixture's season, then `document_not_found` for a fixture fielding this club on neither side.
     """
 
     spiel = await _pull_spiel(spiele_collection=reads.spiele, spiel_id=spiel_id, session=session)
+    if spiel is None:
+        raise DocumentNotFoundError()
+
     if seat is not None:
         subject = await roles_of(seat.identifier, seat.records, session=session)
-        refuse(find_aufstellung_seat_refusal(seats=subject.seats, team_id=team_id, saison_id=None if spiel is None else spiel["saison_id"]))
+        refuse(find_role_refusal(seats=subject.seats, team_id=team_id, saison_id=spiel["saison_id"]))
 
-    fielding: list[FLSpielSide] = [] if spiel is None else [side for side in SIDES if team_id_of(spiel, side) == team_id]
-    if spiel is None or not fielding:
+    fielding: list[FLSpielSide] = [side for side in SIDES if team_id_of(spiel, side) == team_id]
+    if not fielding:
         raise DocumentNotFoundError()
 
     kader = await aggregate_many_from_db(
@@ -256,9 +241,8 @@ async def save_aufstellung_screen(
     aufstellungen_collection: AsyncCollection,
     saisons_collection: AsyncCollection,
     spieler_collection: AsyncCollection,
-    # The fixture and the squad rows the save judges, which it anchors.
+    # The fixture the save judges, which it anchors.
     spiele_collection: AsyncCollection,
-    saison_spieler_collection: AsyncCollection,
     db: AsyncMongoClient,
     now: datetime,
 ) -> FLVersionResponse:
@@ -295,17 +279,10 @@ async def save_aufstellung_screen(
             spiel_nr=spiel["spiel_nr"],
             session=session,
         )
-        # What else the save judged, each after the line-up's own write, as the season's anchor is: a fixture re-dated or
-        # re-fielded, or a pupil newly named taken out of the squad, under this save then conflicts with it, and the retry
-        # judges what that write left. The other club's save and the fixture's save anchor or write the fixture too, so they
-        # retry one another.
+        # What else the save judged, after the line-up's own write, as the season's anchor is: a fixture re-dated or
+        # re-fielded under this save then conflicts with it, and the retry judges what that write left. The other club's
+        # save and the fixture's save anchor or write the fixture too, so they retry one another.
         await anchor_in_db(collection=spiele_collection, db_filter={"_id": spiel_id}, session=session)
-        if new:
-            await anchor_in_db(
-                collection=saison_spieler_collection,
-                db_filter={"saison_id": spiel["saison_id"], "spieler_id": {"$in": sorted(new)}},
-                session=session,
-            )
         if seat is not None:
             # The season row the seat was judged off: a seat ended under this save then conflicts with it, as the
             # team's answer to a fixture does, so no line-up is saved from a seat its holder has left.

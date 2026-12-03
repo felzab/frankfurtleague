@@ -7,7 +7,6 @@ from app.api.outbox.services import enqueue_mails
 from app.api.spielbestaetigungen.crud import (
     JUDGED_JUNCTION_FIELDS,
     JUDGED_SPIEL_FIELDS,
-    anchor_the_mailboxes_told,
     anchor_the_spiele_acted_on,
     pull_ansetzung_state,
     pull_named_spiele,
@@ -35,7 +34,7 @@ from app.api.spielbestaetigungen.services import (
 )
 from app.api.spiele.crud import SpielSaveCollections, save_spiel_in_session
 from app.api.spiele.schemas import FLSpiel
-from app.core.crud import anchor_in_db, patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse
+from app.core.crud import patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse
 from app.core.dependencies import (
     AufstellungenCollection,
     DBClient,
@@ -44,6 +43,7 @@ from app.core.dependencies import (
     OutboxCollection,
     SaisonsCollection,
     SaisonTeamsCollection,
+    SaisonTeamsReadCollection,
     SchiedsrichterCollection,
     SpielberichteCollection,
     SpielbestaetigungenCollection,
@@ -74,7 +74,7 @@ async def enter_spielbestaetigung(
     enter_data: FLSpielbestaetigungEnterPayload,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spiele_collection: SpieleCollection,
-    saison_teams_collection: SaisonTeamsCollection,
+    saison_teams_collection: SaisonTeamsReadCollection,
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -121,14 +121,9 @@ async def enter_spielbestaetigung(
             session=session,
         )
 
-        # What the settle judged and does not write, so a save moving the fixture or an exit landing under it conflicts with
-        # it, and the retry judges what that write left.
+        # What the settle judged and does not write, so a save moving the fixture landing under it conflicts with it, and
+        # the retry judges what that write left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
-        await anchor_in_db(
-            collection=saison_teams_collection,
-            db_filter={"saison_id": row["saison_id"], "team_id": {"$in": [junction["team_id"] for junction in state.junctions]}},
-            session=session,
-        )
 
     await transact(db, settle_for_the_party)
 
@@ -142,7 +137,7 @@ async def discard_spielbestaetigung(
     spielbestaetigung_id: CustomObjectId,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spiele_collection: SpieleCollection,
-    saison_teams_collection: SaisonTeamsCollection,
+    saison_teams_collection: SaisonTeamsReadCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     germany_now: GermanyNow,
@@ -202,9 +197,6 @@ async def discard_spielbestaetigung(
             reason="discarded", party_kind="team", appointment=spiel_mail_appointment_of(spielbestaetigung_raw=row, names=names)
         )
         mails = team_mails(spielbestaetigung_raw=row, kontakte=junction.get("kontakte"), data=data, occasion="discarded")
-        if mails:
-            # A seat emptied or an address moved beside this write conflicts with it rather than leaving the old mailbox told.
-            await anchor_the_mailboxes_told(saison_teams_collection=saison_teams_collection, saison_team_ids=[junction["_id"]], session=session)
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
 
     await transact(db, discard_the_proposal)

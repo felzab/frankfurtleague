@@ -24,7 +24,8 @@ from app.api.outbox.schemas import (
     FLOutboxRowState,
     FLOutboxTeam,
 )
-from app.core.crud import patch_many_in_db, post_many_to_db, pull_whole_from_db
+from app.core.collections import Collection
+from app.core.crud import anchor_in_db, patch_many_in_db, post_many_to_db, pull_whole_from_db
 from app.shared.folding import sign_in_identifier
 
 # The rows one claim hands out.
@@ -97,8 +98,9 @@ class OwedMail:
     `key` is the mail's identity: the same on a replay of the write, so the replay finds the row its first run
     wrote and owes nothing twice, and distinct for every recipient and every mail the write owes. `link` mints a link at
     the hand-out on the record `reference` names. `valid_until` ends the row where its link dies before `DELIVERY_DEADLINE`:
-    the mail states the link's life, which a late send would make false. `club` names the club whose contact seats the
-    mail goes to, every such mail naming it: the hand-out drops it where no confirmed seat there holds `to` any more.
+    the mail states the link's life, which a late send would make false. `team` names the club whose contact seats the
+    mail goes to, every such mail naming it: the hand-out drops it where no confirmed seat there holds `to` any more, and
+    `enqueue_mails` anchors its season row.
     """
 
     key: str
@@ -119,9 +121,10 @@ async def enqueue_mails(
 ) -> None:
     """Owe every mail one write owes, inside its transaction, in two commands however many: one read of the keys, one insert.
 
-    A key already stored is a replay's, and owes nothing again. The keys must be distinct. A mail whose link supersedes
-    the record's earlier ones drops every other open mail about its record and seat that would supersede them too, one
-    command more: handed out after it, such a mail would replace its link with an older one.
+    A key already stored is a replay's, and owes nothing again. The keys must be distinct. Mails naming a club anchor the
+    season rows they name, one command more. A mail whose link supersedes the record's earlier ones drops every other
+    open mail about its record and seat that would supersede them too, one command more: handed out after it, such a mail
+    would replace its link with an older one.
     """
 
     if not mails:
@@ -138,6 +141,17 @@ async def enqueue_mails(
     new = [mail for mail in mails if mail.key not in owed]
     if not new:
         return
+
+    # Ahead of the insert: the season rows whose seats the club mails were read off, so an erasure, a Widerspruch or an
+    # address moved on one of them beside this write conflicts with it rather than leaving the mailbox it left told. The
+    # rows' own database handle, as `record_act` reaches the action log, so no caller hands it in.
+    teams = {(mail.team.saison_id, mail.team.team_id) for mail in new if mail.team is not None}
+    if teams:
+        await anchor_in_db(
+            collection=outbox_collection.database[Collection.SAISON_TEAMS],
+            db_filter={"$or": [{"saison_id": saison_id, "team_id": team_id} for saison_id, team_id in sorted(teams, key=str)]},
+            session=session,
+        )
 
     await post_many_to_db(
         collection=outbox_collection,

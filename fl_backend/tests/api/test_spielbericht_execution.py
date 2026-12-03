@@ -214,7 +214,7 @@ async def put(
         records=record_collections(database),
         db=client,
         germany_now=NOW,
-        **handles(database, **{"schiedsrichter_collection": database[Collection.SCHIEDSRICHTER], **replaced}),
+        **handles(database, **replaced),
     )
 
 

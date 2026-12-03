@@ -1070,20 +1070,10 @@ def moved_notice_of(
 def spiel_mail_ansetzung_from_spiel(spiel: Mapping[str, Any]) -> FLSpielMailAnsetzung | None:
     """The Ansetzung a fixture holds now, its ground among the rest, as a move's notice names it; `None` lacking a day, hour or side."""
 
-    date, time, team1, team2 = spiel.get("date"), spiel.get("time"), spiel.get("team1"), spiel.get("team2")
-    if date is None or time is None or team1 is None or team2 is None:
+    if spiel.get("date") is None or spiel.get("time") is None or spiel.get("team1") is None or spiel.get("team2") is None:
         return None
 
-    # Absent rather than null where the name join met a fixture without a ground.
-    spielort = spiel.get("spielort")
-
-    return FLSpielMailAnsetzung(
-        team1=str(team1["name"]),
-        team2=str(team2["name"]),
-        date=date,
-        time=time,
-        spielort=str(spielort["name"]) if spielort is not None else None,
-    )
+    return spiel_mail_ansetzung_of(view_ansetzung_of(spiel))
 
 
 def still_a_party(*, row: Mapping[str, Any], spiel: Mapping[str, Any]) -> bool:

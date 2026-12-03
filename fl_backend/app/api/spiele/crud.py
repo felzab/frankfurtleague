@@ -21,15 +21,14 @@ from app.api.spiele.schemas import (
     FLPatchSpielDataPayload,
     FLPatchSpielDataResponse,
     FLSpiel,
-    FLSpielAdvancement,
     FLSpielCommon,
     FLSpielJoinedInternal,
     FLSpielListAdapter,
     FLSpielQuelleGruppe,
-    FLSpielReleasedSide,
     FLSpielSlotHolder,
     FLSpielSlotHolderListAdapter,
     FLSpielTeamField,
+    FLSpielVoidedErgebnis,
     is_played,
 )
 from app.api.spiele.services import (
@@ -408,7 +407,7 @@ async def preview_bracket_after_patch(
     season: Sequence[FLSpiel],
     patched: FLSpiel,
     releases: Sequence[SpieltagRelease],
-) -> tuple[list[FLSpielAdvancement], list[FLSpielReleasedSide]]:
+) -> tuple[list[FLSpielVoidedErgebnis], list[FLSpielVoidedErgebnis]]:
     """What saving this payload would move and destroy, writing nothing.
 
     The same `_resolve_one_saison` the save uses, over a season rebuilt in memory with the releases
@@ -433,8 +432,8 @@ async def preview_bracket_after_patch(
     refuse(find_advancement_occupancy_refusal(would_hold, resolution.advancements))
 
     return (
-        [report_advancement(advancement) for advancement in resolution.advancements],
-        [report_release(release) for release in releases],
+        [report_rewrite(advancement) for advancement in resolution.advancements],
+        [report_rewrite(release) for release in releases],
     )
 
 
@@ -454,7 +453,7 @@ async def advance_bracket_winners(
     saison_id: str,
     rules: FLSaisonRules,
     session: AsyncClientSession,
-) -> tuple[list[FLSpielAdvancement], list[CustomObjectId]]:
+) -> tuple[list[FLSpielVoidedErgebnis], list[CustomObjectId]]:
     """Resolve one season's bracket and write back every fixture whose slots disagree.
 
     The whole season, not only what the changed match feeds, so the result does not depend on which
@@ -503,30 +502,18 @@ async def advance_bracket_winners(
             return_document=ReturnDocument.BEFORE,
         )
 
-    return [report_advancement(advancement) for advancement in resolution.advancements], booked_again
+    return [report_rewrite(advancement) for advancement in resolution.advancements], booked_again
 
 
-def report_advancement(advancement: SlotAdvancement) -> FLSpielAdvancement:
-    """One advancement as the save and the preview record it -- the one mapping, so both judge and number alike."""
+def report_rewrite(rewrite: SlotAdvancement | SpieltagRelease) -> FLSpielVoidedErgebnis:
+    """One advancement or released side as the save and the preview record it -- the one mapping, so both judge and number alike."""
 
-    return FLSpielAdvancement(
-        spiel_id=advancement.spiel_id,
-        spiel_nr=advancement.spiel_nr,
-        voided_ergebnis=advancement.voided_ergebnis,
-        voided_elfmeterschiessen=advancement.voided_elfmeterschiessen,
-        voided_sonderereignis=advancement.voided_sonderereignis,
-    )
-
-
-def report_release(release: SpieltagRelease) -> FLSpielReleasedSide:
-    """One released side as the save and the preview record it -- the one mapping, so both judge and number alike."""
-
-    return FLSpielReleasedSide(
-        spiel_id=release.spiel_id,
-        spiel_nr=release.spiel_nr,
-        voided_ergebnis=release.voided_ergebnis,
-        voided_elfmeterschiessen=release.voided_elfmeterschiessen,
-        voided_sonderereignis=release.voided_sonderereignis,
+    return FLSpielVoidedErgebnis(
+        spiel_id=rewrite.spiel_id,
+        spiel_nr=rewrite.spiel_nr,
+        voided_ergebnis=rewrite.voided_ergebnis,
+        voided_elfmeterschiessen=rewrite.voided_elfmeterschiessen,
+        voided_sonderereignis=rewrite.voided_sonderereignis,
     )
 
 
@@ -565,7 +552,7 @@ async def release_spieltag_sides(
     season: Sequence[FLSpiel],
     releases: Sequence[SpieltagRelease],
     session: AsyncClientSession,
-) -> tuple[list[FLSpielReleasedSide], list[CustomObjectId]]:
+) -> tuple[list[FLSpielVoidedErgebnis], list[CustomObjectId]]:
     """Empty each side another fixture gives up so a team can play this Spieltag.
 
     Inside the caller's transaction and before `advance_bracket_winners`, so the resolution sees the
@@ -607,7 +594,7 @@ async def release_spieltag_sides(
             return_document=ReturnDocument.BEFORE,
         )
 
-    return [report_release(release) for release in releases], booked_again
+    return [report_rewrite(release) for release in releases], booked_again
 
 
 @dataclass(frozen=True)

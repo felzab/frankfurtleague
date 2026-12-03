@@ -165,21 +165,6 @@ async def strip_the_seasons_confirmations(
 # --- What a write owing mails read their recipients off.
 
 
-async def anchor_the_mailboxes_told(
-    *,
-    saison_teams_collection: AsyncCollection,
-    saison_team_ids: Sequence[Any],
-    # Committed on its own, the anchor conflicts with no seat write.
-    session: AsyncClientSession,
-) -> None:
-    """Write the season rows a write read its mails' mailboxes off.
-
-    An erasure or a Widerspruch empties the seat on that row and writes nothing the mails' write writes.
-    """
-
-    await anchor_in_db(collection=saison_teams_collection, db_filter={"_id": {"$in": list(saison_team_ids)}}, session=session)
-
-
 async def anchor_the_referees_told(
     *,
     schiedsrichter_collection: AsyncCollection,
@@ -221,7 +206,7 @@ AUSTRITT_SPIEL_FIELDS: Final = ["team1", "team2", "date", "time", "ergebnis", "s
 async def owe_the_austritt_notices_in_session(
     *,
     spiele_collection: ReadCollection,
-    saison_teams_collection: AsyncCollection,
+    saison_teams_collection: ReadCollection,
     outbox_collection: AsyncCollection,
     saison_id: str,
     team_id: Any,
@@ -252,8 +237,6 @@ async def owe_the_austritt_notices_in_session(
     if not notices:
         return
 
-    # Ahead of the mails: what each was read off, so a seat emptied or an address moved beside this write conflicts with it.
-    await anchor_the_mailboxes_told(saison_teams_collection=saison_teams_collection, saison_team_ids=sorted(notices, key=str), session=session)
     await enqueue_mails(
         outbox_collection=outbox_collection, session=session, mails=[mail for mails in notices.values() for mail in mails], now=now
     )

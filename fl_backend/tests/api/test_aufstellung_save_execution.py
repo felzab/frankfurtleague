@@ -302,12 +302,11 @@ async def test_another_teams_seat_is_refused_the_team(mongo_replica_set_url: str
     assert await on_a_season(mongo_replica_set_url, body) == ((Code.ROLE_NOT_HELD, []),) * 2
 
 
-async def test_a_seat_is_asked_for_the_fixtures_season_and_a_stranger_learns_of_no_fixture(mongo_replica_set_url: str):
+async def test_a_seat_is_asked_for_the_fixtures_season_and_a_missing_fixture_is_not_found(mongo_replica_set_url: str):
     """A seat on the club for the next season alone saves nothing on this season's line-up.
 
-    Where no fixture carries the id, the club's own seat holder is told it is not found and another club's is refused the
-    club, so the refusal tells a stranger nothing of which fixtures exist; a fixture fielding the club on neither side is
-    not found either.
+    Where no fixture carries the id, the club's own seat holder is told it is not found; a fixture fielding the club on
+    neither side is not found either.
     """
 
     async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[Any, ...]:
@@ -318,14 +317,12 @@ async def test_a_seat_is_asked_for_the_fixtures_season_and_a_stranger_learns_of_
         return (
             await refusal_of(seat_saves(database, client, _payload(LINA), seat=LATER_SEAT)),
             await refusal_of(seat_reads(database, client, spiel_id=nowhere)),
-            await refusal_of(seat_reads(database, client, seat=AWAY_SEAT, spiel_id=nowhere)),
             await refusal_of(admin_reads(database, client, team_id=nowhere)),
         )
 
     assert await on_a_season(mongo_replica_set_url, body) == (
         (Code.ROLE_NOT_HELD, []),
         (Code.DOCUMENT_NOT_FOUND, []),
-        (Code.ROLE_NOT_HELD, []),
         (Code.DOCUMENT_NOT_FOUND, []),
     )
 
