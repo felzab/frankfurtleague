@@ -118,7 +118,7 @@ def _unconfirmed_spieler(spieler_id: ObjectId, email: str) -> dict[str, Any]:
 
 
 def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
-    # A name per referee: `app/core/constraints.py :: uniq_schiedsrichter_name` indexes it.
+    # A name per referee, which a unique index holds.
     return schiedsrichter_document(
         schiedsrichter_id, email=email, name=name, default_payment=20, einwilligung=fields.pop("einwilligung", None), **fields
     )
@@ -165,7 +165,7 @@ async def _seed(database: AsyncDatabase) -> None:
             ),
             _junction(ROW_FUTURE_A_OID, FUTURE_SAISON, TEAM_A_OID, ROW_NAME_A, trainer=_seat(TIMES), ansprechperson=_seat(ANSPRECHPERSON)),
             # The Trainer also holds the Ansprechperson seat, confirmed in the first and entered by an
-            # administrator into the second: the stamp is the SEAT's, so the second grants nothing.
+            # administrator into the second: the stamp is the seat's, so the second grants nothing.
             _junction(
                 ROW_ACTIVE_C_OID,
                 ACTIVE_SAISON,
@@ -214,8 +214,7 @@ async def _seed(database: AsyncDatabase) -> None:
     )
 
 
-# Module-scoped: every case below reads this corpus, and the one opening a transaction aborts it,
-# which `held_corpus` keeps from being left as a claim.
+# Every case shares this corpus, so the one opening a transaction aborts it.
 @pytest.fixture(scope="module")
 async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
     async with held_corpus(
@@ -281,7 +280,7 @@ class TestTheConfirmationNarrowing:
         assert (answer.schiedsrichter, answer.unconfirmed) == ([], True)
 
     async def test_a_mailbox_holding_only_unconfirmed_records_is_answered_nothing_and_flagged(self, seeded_league: str):
-        """A seat, a pupil and a referee awaiting confirmation: an empty answer that is NOT the answer for holding nothing."""
+        """A seat, a pupil and a referee awaiting confirmation: an empty answer that is not the answer for holding nothing."""
 
         answer = await answered(seeded_league, ONLY_OPEN)
 
@@ -289,11 +288,9 @@ class TestTheConfirmationNarrowing:
         assert answer.unconfirmed is True
 
     async def test_every_read_sees_what_the_caller_s_transaction_wrote(self, seeded_league: str):
-        """Kills any of the four reads made outside the caller's session: each has its own change to miss.
+        """Kills any of the four reads made outside the caller's session: each has its own change to miss."""
 
-        The seat, the pupil and the referee are stamped and the past season made `future`, in a transaction aborted after.
-        """
-
+        # The seat, the pupil and the referee stamped and the past season made `future`, in a transaction aborted after.
         client = shared_client(seeded_league)
         database = client[DATABASE_NAME]
 

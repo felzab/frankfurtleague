@@ -66,8 +66,6 @@ async def the_corpus_and_a_future_seat(database: AsyncDatabase) -> None:
     )
 
 
-# Module-scoped, under the shipped indexes: every case reading it writes nothing, which `held_corpus` keeps from being
-# left as a claim.
 @pytest.fixture(scope="module")
 async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
     async with held_corpus(mongo_replica_set_url, DATABASE_NAME, the_corpus_and_a_future_seat):
@@ -98,10 +96,7 @@ async def test_an_address_sharing_only_a_local_part_with_unconfirmed_records_awa
 
 @pytest.mark.db
 async def test_a_seat_carries_its_own_season_s_status_and_a_past_one_is_left_out(seeded_league: str):
-    """The one read of `saisons` a seat costs, over two granting seasons of differing status; the `past` season's seat opens nothing.
-
-    A status taken from whichever seat sorted first is wrong here, and the frontend draws every seat it is answered.
-    """
+    """A status off whichever seat sorted first fails here, and a `past` seat is left out, since the frontend draws every seat."""
 
     assert [seat.saison_status for seat in (await answered(seeded_league)).seats] == ["active", "active", "future"]
 

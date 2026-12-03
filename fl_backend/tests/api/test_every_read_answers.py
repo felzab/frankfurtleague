@@ -1,11 +1,4 @@
-"""
-API · every read the application mounts answers a whole league in each season phase that changes what a read serves
-
-A read whose pipeline stops fitting its response model answers 500 to every caller and fails no static check. This case
-asks each GET route `app.routes` mounts, signed in as its guard requires, against one league seeded three times: before
-its start with its opening match's sides set, running with its semi-finals drawn and fielded, and decided. A route added
-later is asked without a case of its own, and a path or a query parameter no seed value names fails here until one does.
-"""
+"""Every read the application mounts answers a whole league in each season phase that changes what a read serves."""
 
 from collections.abc import AsyncIterator, Iterator, Mapping
 from dataclasses import dataclass
@@ -80,8 +73,6 @@ def _drawn() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 
 
 def _winner_first(spiel: Mapping[str, Any]) -> tuple[int, int]:
-    """2:0 to whichever side the group order ranks first."""
-
     return (2, 0) if RANK[spiel["team1"]["team_id"]] < RANK[spiel["team2"]["team_id"]] else (0, 2)
 
 
@@ -270,7 +261,7 @@ async def _seed(database: AsyncDatabase, phase: Phase) -> None:
 
 
 def _path_values(phase: Phase) -> dict[str, str]:
-    """The value each path or query parameter of a read takes, all naming what the phase seeded."""
+    """The value each path or query parameter of a read takes; a read asking one this lacks fails until it is added."""
 
     (own_team, _, _), *_ = TEAMS
 
@@ -345,11 +336,7 @@ async def _get(league: Phase, url: str, path: str, *, headers: Mapping[str, str]
 
 
 async def test_the_league_stands_in_the_phase_each_seed_names(league: Phase, mongo_replica_set_url: str):
-    """The premise of every case below: a seed drifting out of its phase would leave the shape it stands for unread.
-
-    The landing answers the phase's state, an opening match with both sides before the start; the editor of the
-    featured fixture offers the clubs a knockout fixture's sides are picked from once the group is played.
-    """
+    """The premise of every case below, since a seed drifting out of its phase would leave the shape it stands for unread."""
 
     landing = (await _get(league, mongo_replica_set_url, "/api/saisons/landing", headers=BASE_AUTH)).json()["saison"]
     editor = await _get(league, mongo_replica_set_url, f"/api/spiele/{league.featured['_id']}", headers=ADMIN_AUTH)
@@ -359,6 +346,7 @@ async def test_the_league_stands_in_the_phase_each_seed_names(league: Phase, mon
         opening = landing["opening_spiel"]
         assert opening is not None and opening["team1"] is not None and opening["team2"] is not None, landing
     else:
+        # The editor offers the clubs a knockout side is picked from only once the group is played.
         assert editor.json()["teams"], editor.text
 
 

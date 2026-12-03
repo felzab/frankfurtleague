@@ -155,8 +155,6 @@ async def _ask(url: str, identifiers: list[str], *, database_name: str = DATABAS
     return response.status_code, response.json()
 
 
-# Module-scoped, under the shipped indexes: the case reading it writes nothing, which `held_corpus` keeps from being left
-# as a claim.
 @pytest.fixture(scope="module")
 async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
     async with held_corpus(mongo_replica_set_url, DATABASE_NAME, _seed):
@@ -166,10 +164,7 @@ async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
 @pytest.mark.db
 class TestWhatLetsAnAccountGo:
     async def test_the_answer_holds_each_once_in_the_spelling_asked_and_nothing_else(self, seeded_league: str):
-        """One pass's batch through the MOUNTED route over the whole league.
-
-        One request rather than one per address: a judgement mixing two addresses of one batch shows only in a batch.
-        """
+        """One pass's batch in one request, since a judgement mixing two addresses of one batch shows only in a batch."""
 
         assert await _ask(seeded_league, ASKED) == (
             200,

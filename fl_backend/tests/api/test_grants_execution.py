@@ -1,10 +1,4 @@
-"""
-API · the grants: what each act stores and owes, the wait, the one owner, and the races the anchor closes
-
-Against a replica set, every write here running in a transaction. The handlers are called directly,
-the actor bound as `bind_actor` binds it; the mounted route is what reads a request's actor, and one
-class goes through it.
-"""
+"""The grants: what each act stores and owes, the wait, the one owner, and the races the anchor closes."""
 
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
@@ -53,7 +47,6 @@ IN_EFFECT = datetime(2026, 1, 1, tzinfo=UTC)
 # The German clock falls back an hour in the night of the 27th.
 BEFORE_THE_CLOCK_FALLS_BACK = datetime(2126, 10, 26, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
-# The grants every case starts from: the owner, and two administrators.
 OWNER_ID = ObjectId("6890a1b2c3d4e5f607910001")
 ANNA_ID = ObjectId("6890a1b2c3d4e5f607910002")
 BERND_ID = ObjectId("6890a1b2c3d4e5f607910003")
@@ -79,7 +72,6 @@ def stored(moment: datetime) -> datetime:
     return moment.astimezone(UTC)
 
 
-# Nora's addition still waiting beside the three in effect.
 WAITING = grant_document(NORA, "administration", effective_from=NOW + timedelta(hours=1), _id=NORA_ID)
 
 
@@ -660,7 +652,7 @@ def at_most(seconds_from_now: int) -> datetime:
 
 
 class TestTheMountedRouteReadsTheGrants:
-    """`app/api/grants/guard.py :: verify_actor_is_admin` against a real collection: every other case calls the handler past it."""
+    """The administrator guard against a real collection, since every other case calls the handler past it."""
 
     @pytest.mark.parametrize(
         ("effective_in_s", "status", "error_code"),

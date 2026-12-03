@@ -23,7 +23,6 @@ from tests.worker import worker_database
 DATABASE_NAME = worker_database("fl_schiedsrichter_erasure_test")
 
 
-# Fixed rather than generated, so a failure names the same row every run.
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607800001")
 OTHER_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607800002")
 
@@ -78,7 +77,7 @@ ARCHIVED_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607800014")
 
 
 def referee_document(schiedsrichter_id: ObjectId) -> dict[str, Any]:
-    """Every field `FLSchiedsrichterRecord` requires, and the referee SERVING: no retire-first precondition attaches to this endpoint."""
+    """Every field `FLSchiedsrichterRecord` requires, and the referee serving: no retire-first precondition attaches to this endpoint."""
 
     return schiedsrichter_document(
         schiedsrichter_id,
@@ -96,7 +95,7 @@ def referee_document(schiedsrichter_id: ObjectId) -> dict[str, Any]:
 
 
 def booked_spiel_document(schiedsrichter_id: ObjectId, spiel_id: ObjectId, spiel_nr: int, **fields: Any) -> dict[str, Any]:
-    """A PLAYED fixture, kicked off before `NOW` and its result stored, unless `fields` say otherwise."""
+    """A played fixture, kicked off before `NOW` and its result stored, unless `fields` say otherwise."""
 
     return spiel_document(
         spiel_id=spiel_id,
@@ -127,12 +126,9 @@ NAMELESS_BOOKING: dict[str, Any] = {"schiedsrichter_id": None, "payment": DEFAUL
 
 
 async def an_archived_spiel(database: AsyncDatabase) -> None:
-    """One more of their played fixtures, in a season that is CLOSED.
+    """One more of their played fixtures, in a season that is closed."""
 
-    The PAST row alone, `on_a_league` seeding the running one: an erasure reading a status then
-    finds a season rather than an empty collection.
-    """
-
+    # The past row alone, beside the running one the league seeds, so an erasure reading a status finds a season.
     await database[Collection.SAISONS].insert_one(saison_document(PAST_SAISON_ID, "past"))
     await database[Collection.SPIELE].insert_one(
         {
@@ -145,7 +141,7 @@ async def an_archived_spiel(database: AsyncDatabase) -> None:
 
 @asynccontextmanager
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The REAL indexes."""
+    """The shipped indexes."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
@@ -227,11 +223,7 @@ OWING_A_RESULT: dict[ObjectId, tuple[str, str | None, Any]] = {
 
 @pytest.mark.db
 async def test_a_match_to_come_does_not_stop_the_erasure_and_loses_the_booking_by_its_kick_off(mongo_replica_set_url: str):
-    """`DELETE` owes `schiedsrichter_still_assigned` and this does not: a request to be forgotten is not something a booking may block.
-
-    Kills consulting that refusal here, and a match to come keeping a booking that names nobody, which no confirmation
-    asks and no referee can take.
-    """
+    """`DELETE` owes `schiedsrichter_still_assigned` and this does not: a request to be forgotten is not something a booking may block."""
 
     async with on_a_league(mongo_replica_set_url) as (database, client):
         await database[Collection.SPIELE].insert_many(
@@ -245,6 +237,7 @@ async def test_a_match_to_come_does_not_stop_the_erasure_and_loses_the_booking_b
         spiele, referees = await stored_spiele(database), await stored_referees(database)
 
     assert SCHIEDSRICHTER_OID not in referees
+    # A match to come keeping a booking that names nobody would be one no confirmation asks and no referee can take.
     assert {spiel_id: spiele[spiel_id]["schiedsrichter"] for spiel_id in OWING_A_RESULT} == {
         spiel_id: booking for spiel_id, (_, _, booking) in OWING_A_RESULT.items()
     }

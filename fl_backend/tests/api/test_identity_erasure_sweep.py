@@ -1,11 +1,4 @@
-"""
-API · the season-after rule's run, against the shipped indexes and the whole database
-
-The league has two seasons ended, one running and one planned, so the rule keeps a squad row in the
-latest ended one and every later one. Every pupil a case seeds is held against what the rule says of
-them, and every reach claim is asked of the whole database, so a step taken from the run fails here.
-The decisions underneath are `tests/api/test_identity_erasure_sweep_refusal.py`'s.
-"""
+"""The season-after rule's run, against the shipped indexes and the whole database."""
 
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -56,6 +49,7 @@ PATH = "/api/identity/erasure/sweep"
 
 TODAY = "2026-04-01"
 
+# The latest ended season: the rule keeps a squad row in it and in every later one.
 JUST_ENDED = "2025"
 
 
@@ -286,10 +280,7 @@ class TestEachPupilIsJudgedAgainInTheirOwnTransaction:
 
 class TestOneRecordHoldsBackNobody:
     async def test_a_refused_erasure_is_counted_and_the_next_pupil_goes(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-        """A report refusing the pupil's repoint, a real failure under strict validation.
-
-        Remove the catch and the call fails, the second pupil standing.
-        """
+        """A report refusing the pupil's repoint fails under strict validation: without the catch, the second pupil stands."""
 
         with caplog.at_level(logging.ERROR):
             async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, _):

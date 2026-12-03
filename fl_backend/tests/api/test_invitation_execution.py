@@ -71,7 +71,7 @@ SEEDED_KONTAKTE: Mapping[ObjectId, Any] = {
     UNCONFIRMED: kontakte(trainer=kontaktperson("Zorbanax", "zorbanax@example.com", confirmed_at=None)),
     NO_BLOCK: None,
     ALREADY_MAILED: kontakte(trainer=kontaktperson("Fendrick", "fendrick@example.com", confirmed_at=CONFIRMED_ON)),
-    # CONFIRMED, so the skip below is the withdrawal's and not the block's: seeded unconfirmed, this
+    # Confirmed, so the skip below is the withdrawal's and not the block's: seeded unconfirmed, this
     # team would be skipped by a press that had never heard of an `austritt`.
     WITHDRAWN: kontakte(trainer=kontaktperson("Gwendolyn", "gwendolyn@example.com", confirmed_at=CONFIRMED_ON)),
 }
@@ -104,10 +104,7 @@ def invitation_row(team_id: ObjectId, *, _id: ObjectId | None = None, sent_at: s
 
 @asynccontextmanager
 async def on_a_league(url: str, *, saison_status: str = "active") -> AsyncGenerator[AsyncDatabase]:
-    """The shipped indexes, one season, and the four teams in their four skip states.
-
-    `ALREADY_MAILED`'s invitation had its mail sent, the state the press skips on.
-    """
+    """The shipped indexes, one season, and the four teams in their four skip states."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
         await database[Collection.SAISONS].insert_one(
@@ -193,8 +190,6 @@ async def read_state(database: AsyncDatabase, team_id: ObjectId) -> Any:
 
 
 async def press(database: AsyncDatabase, **replaced: Any) -> Any:
-    """The season-wide press, any collection replaced by its parameter's name."""
-
     return await post_invitations_mail(
         saison_id=SAISON_ID,
         **wired(post_invitations_mail, database, **replaced),
@@ -224,10 +219,7 @@ async def live_count(database: AsyncDatabase, team_id: ObjectId) -> int:
 
 
 class _InsertFailsForOneTeam:
-    """The real collection with one team's insert raising, handed to the parameter the endpoint declares.
-
-    A fake rather than a patch: nothing in production knows it exists.
-    """
+    """The real collection with one team's insert raising, handed to the parameter the endpoint declares."""
 
     def __init__(self, collection: Any, team_id: ObjectId) -> None:
         self._collection = collection
@@ -276,7 +268,7 @@ class TestReissuingALink:
             rows = await database[Collection.INVITATIONS].find({"team_id": TWO_SEATS}).to_list(length=None)
 
         assert first.invitation_id != second.invitation_id
-        # The replaced row STAYS: a delivery event about the message carrying it still has to land.
+        # The replaced row stays: a delivery event about the message carrying it still has to land.
         assert len(rows) == 2
         assert [row["revoked_at"] for row in rows if row["_id"] == first.invitation_id] == [TODAY]
         assert [row["revoked_at"] for row in rows if row["_id"] == second.invitation_id] == [None]
@@ -458,10 +450,7 @@ class TestTheSeasonWidePress:
         assert live is not None and live["_id"] == SEEDED_INVITATION
 
     async def test_it_mails_the_confirmed_seats_of_the_team_it_reaches(self, mongo_replica_set_url: str):
-        """Per team, the count the plan asks for: one live invitation where it minted, one where it skipped a mailed team, none elsewhere.
-
-        The fresh row holds no link of its own: each owed mail mints one when it is handed out, and no token is answered.
-        """
+        """One live invitation where it minted, one where it skipped a mailed team, and none elsewhere."""
 
         async with on_a_league(mongo_replica_set_url) as database:
             done = await press(database)
@@ -473,12 +462,13 @@ class TestTheSeasonWidePress:
             hashes = fresh["token_hashes"]
 
         assert counts == {str(TWO_SEATS): 1, str(UNCONFIRMED): 0, str(NO_BLOCK): 0, str(ALREADY_MAILED): 1, str(WITHDRAWN): 0}
+        # The fresh row holds no link: each owed mail mints its own when it is handed out.
         assert hashes == []
         assert owed[str(TWO_SEATS)] == ["bramblewick@example.com", "quillhilde@example.com"]
         # Nobody is owed a mail for a team the press skipped.
         assert owed[str(UNCONFIRMED)] == []
         assert owed[str(NO_BLOCK)] == []
-        # The withdrawn team's own seat IS confirmed, so an empty list here is the withdrawal's doing.
+        # The withdrawn team's own seat is confirmed, so an empty list here is the withdrawal's doing.
         assert owed[str(WITHDRAWN)] == []
         assert (done.mailed, done.failed) == (1, 0)
 

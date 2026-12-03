@@ -51,7 +51,7 @@ def person(first_name: str, *, email: str | None = None) -> dict[str, Any]:
 
 
 def stored_person(first_name: str, *, email: str | None = None, confirmed_at: str | None = None) -> dict[str, Any]:
-    """The same person as a row HOLDS them, provenance and birthdate included, the league having seated them."""
+    """The same person as a row holds them, provenance and birthdate included, the league having seated them."""
 
     sent = person(first_name, email=email)
 
@@ -67,10 +67,7 @@ def stored_person(first_name: str, *, email: str | None = None, confirmed_at: st
 
 
 def born(sent: dict[str, Any]) -> dict[str, Any]:
-    """The record a person newly seated holds: theirs alone.
-
-    Spelled out here rather than composed by the helper, so a composer drifting from it fails.
-    """
+    """The record a person newly seated holds, spelled out rather than composed by the helper so a composer drifting fails."""
 
     return {"scope": "kontakt_data", "date": TODAY, "confirmed_at": None, "media": False}
 
@@ -108,7 +105,7 @@ PARTLY_CONFIRMED: dict[str, Any] = {
     "trainer_is_also": None,
 }
 
-# The seeded block as the EDITOR sends it back: the same three people with the provenance stripped.
+# The seeded block as the editor sends it back: the same three people with the provenance stripped.
 RESAVED_AS_RENDERED: dict[str, Any] = {
     "trainer": person("Ida"),
     "ansprechperson": person("Jonas"),
@@ -242,7 +239,7 @@ class TestTheDateRidesWithThePerson:
         ],
     )
     def test_a_seat_whose_name_changed_at_its_own_address_holds_no_date(self, renamed: dict[str, str]):
-        """The role mailbox handed on. The third case is the accepted false positive: a correction costs the same as a handover."""
+        """The role mailbox handed on, the third case the accepted false positive: a correction costs the same as a handover."""
 
         handed = {**RESAVED_AS_RENDERED, "trainer": {**RESAVED_AS_RENDERED["trainer"], **renamed}}
         composed = compose_kontakte_origin(kontakte=handed, stored=SEEDED_KONTAKTE)

@@ -23,7 +23,6 @@ DATABASE_NAME = worker_database("fl_saison_team_write_test")
 
 SAISON_ID = "2026"
 
-# Fixed rather than generated, so a failure names the same club every run.
 ADLER = ObjectId("6890a1b2c3d4e5f607250001")
 BIEBER = ObjectId("6890a1b2c3d4e5f607250002")
 
@@ -71,10 +70,7 @@ async def on_a_season(
     spiele: Sequence[dict[str, Any]] = (),
     seeded_kontakte: dict[str, Any] | None = None,
 ) -> AsyncGenerator[AsyncDatabase]:
-    """`future` by default, the one status a group move is open in.
-
-    So a refusal a test reaches is the gate it names rather than the season's standing.
-    """
+    """`future` by default, the one status a group move is open in, so a refusal is the gate its case names."""
 
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, saison_status, rules=dict(RULES)))
@@ -177,7 +173,7 @@ KONTAKTE = {
 
 
 class TestTheContactBlockTheseWritesDoNotOwn:
-    """A seat's write stores it. No `$set` here names a `kontakte` key, so the stored block stands."""
+    """A seat's write stores the block, and no `$set` here names a `kontakte` key, so the stored block stands."""
 
     async def test_a_stored_block_survives_a_group_move(self, mongo_replica_set_url: str):
         async with on_a_season(mongo_replica_set_url, seeded_kontakte=dict(KONTAKTE)) as database:

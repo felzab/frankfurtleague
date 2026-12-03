@@ -1,11 +1,4 @@
-"""
-API · a referee's link, from the writes that mint it to the person's answer through it
-
-Each case is one whose failure no page shows: a link left live in a mailbox the entry no longer names, a person mailed
-who was not to be asked, an answer stored against the rules it is judged by, an answered entry's sign-in moved by an
-editor's save, an editor's save refused over an answer it never edits, or an entry outliving the fourteen days the
-privacy notice gives it. Served against the shipped indexes, every write one transaction.
-"""
+"""A referee's link, from the writes that mint it to the person's answer through it."""
 
 import dataclasses
 from collections.abc import AsyncGenerator, Mapping
@@ -84,7 +77,7 @@ TEXT_VERSIONS = documents.SCHIEDSRICHTER_TEXT_VERSIONS
 
 
 def saison_document() -> dict[str, Any]:
-    """The RUNNING season."""
+    """The running season."""
 
     return documents.saison_document(SAISON_ID, "active")
 
@@ -126,7 +119,7 @@ async def mailed(database: AsyncDatabase, client: AsyncMongoClient, answer: Any)
 
 @asynccontextmanager
 async def on_a_league(url: str, *, referees: list[dict[str, Any]] | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The SHIPPED indexes, so a block or a record production would refuse fails here too."""
+    """The shipped indexes, so a block or a record production would refuse fails here too."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await database[Collection.SAISONS].insert_one(saison_document())
@@ -220,7 +213,7 @@ async def stored(database: AsyncDatabase, schiedsrichter_id: ObjectId = SCHIEDSR
 
 
 class TestTheCreateIsTheInvitation:
-    """Entering an address IS the invitation, so no second press decides whether this person is asked."""
+    """Entering an address is the invitation, so no second press decides whether this person is asked."""
 
     async def test_a_create_with_an_address_answers_a_token_the_stored_hash_matches(self, mongo_replica_set_url: str):
         """The create mints the link its mail carries and starts the entry's clock: a hash the token misses opens nothing."""
@@ -265,8 +258,6 @@ class TestANameAnotherRefereeHolds:
 
 
 class TestACorrectedAddressReMintsAndRetiresTheOldLink:
-    """The ruled behaviour: the old link was posted to a mailbox nobody reads, and leaving it live is a credential in the wrong inbox."""
-
     async def test_the_old_token_dies_and_the_new_one_opens_the_entry(self, mongo_replica_set_url: str):
         """The old link left live is a credential in a mailbox nobody reads, and nothing on any page says it is."""
 
@@ -285,11 +276,7 @@ class TestACorrectedAddressReMintsAndRetiresTheOldLink:
         assert old_link.value.error_code == Code.LINK_INVALID
 
     async def test_a_retired_referees_new_address_is_stored_and_mints_nothing(self, mongo_replica_set_url: str):
-        """A retired person is asked nothing, their old link dies, and the entry they never confirmed keeps its deadline.
-
-        Mailed, the person is asked to consent to a role nobody gives them; left live, the old link answers for a
-        mailbox the entry no longer names; its deadline gone, the unconfirmed entry would stay for good.
-        """
+        """Asked nothing, since nobody gives a retired person the role; the old link dies, and the unconfirmed entry keeps its deadline."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             first = await resend(database, client)
@@ -453,10 +440,7 @@ class TestTheRetirePressKeepsTheDayItFinds:
 
 class TestTheConfirmation:
     async def test_it_writes_the_birthdate_and_the_record_in_one_update(self, mongo_replica_set_url: str):
-        """The consent's evidence names the wording each choice was given under.
-
-        A record citing the wrong wording proves nothing the person agreed to.
-        """
+        """The consent's evidence names the wording each choice was given under, since one citing another proves nothing."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             minted = await resend(database, client)
@@ -542,11 +526,7 @@ class TestTheConfirmation:
 
 class TestTheObjection:
     async def test_it_erases_the_entry_in_its_own_write_and_its_link_opens_nothing(self, mongo_replica_set_url: str):
-        """The privacy notice says an objection deletes the entry, as a contact seat's empties the seat.
-
-        Left on its link's clock, the entry outlives the objection by up to fourteen days; a link still opening it takes a
-        consent the person refused. Neither shows on any page.
-        """
+        """An objection deletes the entry, as the privacy notice says, and a link still opening it would take a refused consent."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             minted = await resend(database, client)
@@ -568,10 +548,7 @@ CONFIRMED_EMAIL = "lieschen.mueller@example.com"
 
 class TestTheClock:
     async def test_a_lapsed_entry_goes_and_a_confirmed_one_stays(self, mongo_replica_set_url: str):
-        """The privacy notice gives an unconfirmed entry fourteen days.
-
-        Erased early, or a confirmed entry erased at all, a referee the league keeps is gone.
-        """
+        """An unconfirmed entry goes after the fourteen days the privacy notice gives it and not before, and a confirmed one never."""
 
         referees = [referee_document(), referee_document(_id=CONFIRMED_OID, name="Lieschen Müller", email=CONFIRMED_EMAIL)]
 
@@ -593,10 +570,7 @@ class TestTheClock:
         assert SCHIEDSRICHTER_OID not in {row["_id"] for row in left}
 
     async def test_an_entry_confirmed_after_the_pass_read_it_stays(self, mongo_replica_set_url: str):
-        """The pass reads its entries before any entry's own transaction, so it judges each again there.
-
-        Read as lapsed and erased all the same, a referee who confirmed in the last moment is gone.
-        """
+        """The pass judges each entry again in its own transaction, or a referee who confirmed at the last moment is erased."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             minted = await resend(database, client)

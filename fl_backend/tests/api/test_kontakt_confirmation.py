@@ -1,10 +1,4 @@
-"""
-API · a contact seat an administrator types into a team's season row is mailed its own confirmation link
-
-The seat write mints one link per person it newly seats, the per-seat re-send mints one for any
-seat still unconfirmed, and the application's two confirmation operations answer the link on the
-season row.
-"""
+"""A contact seat an administrator types into a team's season row is mailed its own confirmation link."""
 
 import dataclasses
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
@@ -129,7 +123,7 @@ async def on_a_league(
     saison_status: str = "active",
     row_fields: Mapping[str, Any] | None = None,
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The season, its club, and the club's row holding `kontakte`; `rows` seeded FIRST, so a filter missing the row reaches them."""
+    """The season, its club, and the club's row holding `kontakte`; `rows` seeded first, so a filter missing the row reaches them."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         # Starting the day after `TODAY`, so the club's replacement is still open to it.
@@ -174,10 +168,7 @@ class Mailed:
 
 
 async def mailed(database: AsyncDatabase, answer: Any, owed: list[Any] | None) -> Mailed:
-    """The outbox drained as the frontend drains it after the write, each mail matched to the person the answer names.
-
-    `owed` is `None` for a write answering no body, whose mails are read as they went out.
-    """
+    """The outbox drained as the frontend drains it, each mail matched to the person the answer names where it names one."""
 
     mails = await drained(database, database.client)
     links = [
@@ -423,10 +414,7 @@ class TestTheLinkConfirms:
     async def test_a_half_confirmed_pair_offers_and_confirms_only_the_seat_its_link_was_minted_for(
         self, mongo_replica_set_url: str, confirmed: str, newly: str
     ):
-        """The page names what the press writes: no second seat, and the floor of the one seat the link answers.
-
-        The earlier answer stands: its stamp, its date and its scope are the person's own, given on another day.
-        """
+        """The page names the one seat the press writes and its floor, and the earlier answer keeps its stamp, date and scope."""
 
         before = {**STORED_UNCONFIRMED, confirmed: stored("Ida", confirmed_at="2026-03-20"), newly: stored("Lea")}
         spent = {**compose_kontakt_confirmation(today="2026-03-10"), "token_hashes": [hash_token("the-link-already-answered")]}

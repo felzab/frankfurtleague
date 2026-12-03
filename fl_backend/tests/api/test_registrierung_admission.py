@@ -98,10 +98,7 @@ def kontakte(*, ansprechperson: str, trainer: str | None = None) -> dict[str, An
 
 @asynccontextmanager
 async def on_a_league(url: str, *, kader_size: int = 0, registrierung: Any = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """Two clubs in one active season, each with seats; `kader` live rows already on the first club.
-
-    The first club also plays the `future` season after, its Trainer somebody holding no seat this season.
-    """
+    """Two clubs in one active season, each with seats, and `kader_size` live rows on the first, which plays the next season too."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await database[Collection.SAISONS].insert_one(
@@ -420,11 +417,7 @@ class TestTheKaderCap:
         assert after == before
 
     async def test_a_rival_admission_landing_inside_takes_the_last_place(self, mongo_replica_set_url: str):
-        """The rival commits after this admission read the season, before its anchor write and its count.
-
-        The count reads the earlier snapshot, so it misses the rival's row: the anchor conflicts, the retry
-        counts the row, and the cap refuses.
-        """
+        """The count reads the snapshot before the rival's row, so only the anchor's conflict lets the retry count it and refuse."""
 
         async with on_a_league(mongo_replica_set_url, kader_size=2) as (database, client):
             first = await seed(database, registrierung_document())
@@ -548,10 +541,7 @@ class TestThePersonAnAdmissionNames:
         assert len(stored) == 1 and stored[0]["birth_date"] == BIRTH_DATE
 
     async def test_a_returning_persons_record_is_renewed_with_the_registrations_evidence(self, mongo_replica_set_url: str):
-        """The confirmation page promises renewal, a narrowed answer left under the older record being ignored.
-
-        The registration's confirmation is the person's own act, so its evidence is what the renewed record proves.
-        """
+        """The confirmation page promises renewal, so the registration's evidence renews the record, an older narrowed answer ignored."""
 
         stored_id = ObjectId()
 
@@ -577,10 +567,7 @@ class TestThePersonAnAdmissionNames:
         }
 
     async def test_a_withdrawal_the_person_made_after_confirming_the_registration_stands(self, mongo_replica_set_url: str):
-        """The interleaving the per-choice renewal exists for: media granted at the registration, withdrawn on the account page, then admitted.
-
-        The press is the account page's own composer over the stored block, so the case drives what that write leaves.
-        """
+        """The interleaving the per-choice renewal exists for: media granted at the registration, withdrawn afterwards, then admitted."""
 
         stored_id = ObjectId()
         confirmed = compose_confirmation_update(
@@ -596,6 +583,7 @@ class TestThePersonAnAdmissionNames:
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registration()))
             registrierung_id = await seed(database, registrierung_document(einwilligung=confirmed))
             stored = (await database[Collection.SPIELER].find_one({"_id": stored_id}) or {})["einwilligung"]
+            # The account page's own composer over the stored block, so the case drives what that write leaves.
             press = compose_person_move(
                 saved=stored, chosen={"media": False}, at="2026-04-01T09:00:00+00:00", text_versions=SPIELER_TEXT_VERSIONS
             )
@@ -662,7 +650,7 @@ class TestThePersonAnAdmissionNames:
 
             einwilligung = (await persons(database))[0]["einwilligung"]
 
-        # Carried onto the person, the withdrawal ends the grant the PERSON's record held, as the account
+        # Carried onto the person, the withdrawal ends the grant the person's record held, as the account
         # page's own press on it would.
         assert (einwilligung["media"], einwilligung["evidence"]["media"]) == (
             False,
@@ -755,10 +743,7 @@ class TestTheAddressesOtherPendingRows:
         ids=("confirmed on this team", "unconfirmed on this team", "confirmed on another team"),
     )
     async def test_they_go_with_the_admission_and_nobody_is_mailed(self, mongo_replica_set_url: str, team_id: ObjectId, confirmed: bool):
-        """Left standing, each is refused as already in a squad, and declining a confirmed one mails the pupil just admitted.
-
-        A plus-tagged form of the address stays: it resolves to another person, whom an admission still takes.
-        """
+        """Left standing, each is refused as already in a squad, and declining a confirmed one mails the pupil just admitted."""
 
         seat = ANNA if team_id == TEAM_OID else OTTO
 
@@ -767,6 +752,7 @@ class TestTheAddressesOtherPendingRows:
             other = await seed(
                 database, registrierung_document(team_id=team_id, confirmed=confirmed, token="Zt5rYb8nK2wQ7xM4jL9cV6sD1fH3gP0aU5eI7oT2mXk")
             )
+            # Plus-tagged, it resolves to another person, whom an admission still takes, so it stays.
             tagged = await seed(
                 database,
                 registrierung_document(
@@ -793,14 +779,11 @@ class TestTheAddressesOtherPendingRows:
 
 class TestOneAddressAdmittedTwiceAtOnce:
     async def test_a_rival_admission_of_the_address_landing_inside_leaves_one_person(self, mongo_replica_set_url: str):
-        """The rival commits the person after this admission found the address unheld, before its insert.
-
-        Two seasons, so the address alone is shared: the insert conflicts, and the retry admits into
-        the rival's person.
-        """
+        """The rival's person conflicts with this admission's insert, and the retry admits into it."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             first = await seed(database, registrierung_document())
+            # Two seasons, so the address alone is shared.
             second = await seed(database, registrierung_document(saison_id=NEXT_SAISON_ID, token="Zt5rYb8nK2wQ7xM4jL9cV6sD1fH3gP0aU5eI7oT2mXk"))
 
             async def the_rival_writes_the_person() -> None:
@@ -971,10 +954,7 @@ class TestThePendingReadServesTheShirtNumbers:
 
 class TestThePendingReadsCap:
     async def test_a_flood_of_unconfirmed_rows_hides_no_confirmed_one(self, mongo_replica_set_url: str):
-        """Anybody holding the link types an unconfirmed row per press, newer than every row a pupil confirmed before.
-
-        A full cap of unconfirmed rows past one confirmed row: newest first alone, the confirmed row is the one cut.
-        """
+        """Anybody holding the link types unconfirmed rows newer than every confirmed one, which newest first alone would cut."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             confirmed = await seed(database, registrierung_document())
@@ -992,12 +972,10 @@ class TestThePendingReadsCap:
 
 class TestThePendingReadServesNoAddress:
     async def test_no_key_or_value_of_an_address_birthdate_or_consent_at_any_depth(self, mongo_replica_set_url: str):
-        """Over the serialised body, so a nested block cannot smuggle one in.
-
-        A match, a confirmed row resolving to nobody and an unconfirmed row at once, each with a stored address and birthdate to find.
-        """
+        """Over the serialised body, so a nested block cannot smuggle one in."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
+            # A match, a confirmed row resolving to nobody and an unconfirmed row, each with an address and birthdate to find.
             await database[Collection.SPIELER].insert_one(a_stored_person(ObjectId(), first_name="Thessa"))
             await seed(database, registrierung_document())
             await seed(database, registrierung_document(email="zweite@beispielschule.example.org", first_name="Zweite"))

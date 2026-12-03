@@ -1,10 +1,4 @@
-"""
-API · a contact person's own press on a pending application, and the decision an administrator read before it
-
-The press moves the person's own block and is judged by the state it moves, so it is no edit of the application: a
-decision on the version read before it lands, and the press stands, on the application and on the season row the
-acceptance copies the block to.
-"""
+"""A contact person's own press on a pending application, and the decision an administrator read before it."""
 
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -39,7 +33,8 @@ BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607840002")
 TRAINER = "wraxlington@example.com"
 TRAINER_SEAT = documents.kontaktperson_document("Wraxlington", confirmed_at="2026-02-10", einwilligung={"media": True})
 
-# What the administrator's page was served before the press.
+# What the administrator's page was served before the press, which is no edit of the application: a decision on it lands,
+# and the press stands on the application and on the season row the acceptance copies the block to.
 SERVED_VERSION = 0
 
 

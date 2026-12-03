@@ -168,11 +168,7 @@ def counted(saison_id: str, spiel_nr: int, sides: tuple[ObjectId, ObjectId], tor
 
 @pytest.mark.db
 async def test_the_figures_count_the_seasons_the_public_reads_and_the_teams_their_pages_list(mongo_replica_set_url: str):
-    """Every figure an over-count or an under-count would leave plausible on the landing, so each is asked by value.
-
-    The planned season's result and club stay out; Bea, gone from the league, still counts for the finished season it
-    played, and Cara, gone from the league while the running season lists her row, counts for neither.
-    """
+    """Every figure an over-count or an under-count would leave plausible on the landing, so each is asked by value."""
 
     landed = await landing_over(
         mongo_replica_set_url,
@@ -203,6 +199,8 @@ async def test_the_figures_count_the_seasons_the_public_reads_and_the_teams_thei
         },
     )
 
+    # The planned season's result and club stay out; Bea counts for the finished season she played, and Cara, gone while
+    # the running season lists her row, for neither.
     assert landed.counts.model_dump() == {"count_saisons": 2, "count_schulen": 2, "count_spiele": 2, "count_tore": 5}
 
 

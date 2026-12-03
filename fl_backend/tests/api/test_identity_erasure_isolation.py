@@ -1,9 +1,4 @@
-"""
-API · a write keeping a person's seat while that person's erasure runs, against the shipped indexes and the whole database
-
-Each case runs one write to its commit inside the erasure, after the erasure's first read, and asks the whole
-database what holds the address once the erasure has answered.
-"""
+"""A write keeping a person's seat while that person's erasure runs, against the shipped indexes and the whole database."""
 
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -116,7 +111,8 @@ async def another_kit_colour(database: AsyncDatabase, client: AsyncMongoClient) 
     return lambda database, client: junction_patched(database, client, values)
 
 
-# Each write an administrator can make to the club's row keeping the erased person's seat.
+# Each write an administrator can make to the club's row keeping the erased person's seat; one leaving the row unchanged
+# writes nothing the erasure writes, so no conflict stops it.
 KEEPING_WRITES: dict[str, Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Rival]]] = {
     "a contacts save sending the block it was served": the_block_it_was_served,
     "a contacts save filling another seat": another_seat_filled,
@@ -126,10 +122,7 @@ KEEPING_WRITES: dict[str, Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[
 
 
 class TestAWriteKeepingTheirSeatInsideTheErasureLeavesNothing:
-    """The row is what the erasure writes, so a write changing it meets the erasure there and one of the two runs again.
-
-    A write leaving the row unchanged writes nothing the erasure writes.
-    """
+    """The row is what the erasure writes, so a write changing it meets the erasure there and one of the two runs again."""
 
     @pytest.mark.parametrize("write", list(KEEPING_WRITES))
     async def test_nothing_holds_the_address(self, mongo_replica_set_url: str, write: str):

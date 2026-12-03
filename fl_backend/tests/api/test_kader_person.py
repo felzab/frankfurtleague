@@ -1,10 +1,4 @@
-"""
-API · a team's squad as its own contact seats read and change it, through the mounted person routes
-
-Driven over HTTP with a person-lane actor token, so the identifier and the handler's own
-seat re-derivation all run as a representative's request meets them. The captaincy's race alone
-calls the handler directly, a rival committing inside its transaction.
-"""
+"""A team's squad as its own contact seats read and change it, through the mounted person routes."""
 
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -219,8 +213,7 @@ class TestTheKaderRead:
         assert rows[str(KAPITAEN)]["rolle"] == "kapitaen"
         assert rows[str(RETIRED)]["inactive_since"] == "2026-02-01"
         assert body["allowed_stufen"] == ALLOWED_STUFEN
-        # The pair wearing `7` beside a row wearing a shirt of its own: that the read marks them. Which rows share is the
-        # marker's own rule.
+        # The pair wearing `7` beside a row wearing a shirt of its own, so the read is shown to carry the marker.
         marked = [rows[str(spieler_id)]["nummer_double"] for spieler_id in (KAPITAEN, SHARES_THE_SEVEN, OLD_STUFE)]
         assert marked == [True, True, False]
 
@@ -235,10 +228,8 @@ class TestTheKaderRead:
         assert "einwilligung" not in text
 
 
-# Each operation, as the request that would otherwise succeed (the row is team A's own), paired with one
-# seat that grants it nothing: a seat on team B asking for team A; team A's seat holder asking for a
-# season of team A they hold no seat in; and for one whose seat they hold on a `past` season, which
-# grants no panel.
+# Each operation on team A's own row, asked by a seat granting it nothing: team B's, and team A's holder in a season
+# where they hold no seat or hold it on a `past` season.
 NOT_HELD = [
     pytest.param(
         B_ANSPRECH, TEAM_A, ACTIVE_SAISON, "GET", lambda team_id, saison_id: kader_url(team_id, saison_id), None, id="another team-GET"
@@ -294,10 +285,7 @@ class TestAnotherTeamsPupil:
         assert untouched
 
     async def test_a_patch_is_not_found_before_any_rule_judges_the_other_team_s_row(self, mongo_replica_set_url: str):
-        """A Stufe the season refuses, so a filter without the team finds team B's row and answers 409 rather than 404.
-
-        A patch the rules pass cannot tell: its read-back after the write answers 404 whatever the filter matched.
-        """
+        """A Stufe the season refuses, since a filter without the team answers 409 there and a patch the rules pass reads back 404."""
 
         answer, untouched = await refused_and_untouched(mongo_replica_set_url, "PATCH", row_url(B_PUPIL), ANSPRECH, {**PAYLOAD, "stufe": "E1"})
 
@@ -400,10 +388,7 @@ class TestTheCaptaincy:
         assert untouched
 
     async def test_two_edits_naming_one_rolle_leave_one_holder(self, mongo_replica_set_url: str):
-        """A rival edit commits inside this one at its first read of the squad, before its anchor and its look for a holder.
-
-        Without the captaincy's own anchor, this route taking no cap's, both commit.
-        """
+        """A rival edit commits inside this one at its first read of the squad: without the captaincy's own anchor, both commit."""
 
         async def give_the_armband(database: AsyncDatabase, client: AsyncMongoClient, spieler_id: ObjectId, kader_rows: Any) -> Any:
             return await patch_kader_row(

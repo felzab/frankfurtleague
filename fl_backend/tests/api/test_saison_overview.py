@@ -1,10 +1,4 @@
-"""
-API · the Übersicht places each kind of open work on its card, and leaves out what asks nothing
-
-A wrong filter in the one read hides open work in silence: a card reads „Nichts offen.“ while a fixture waits for its
-result or a club for its answer. So one corpus seeds a fixture per kind, and beside them what must stay off every card:
-a row about an Ansetzung its fixture has left, a fixture called off, another season's fixture, a decided application.
-"""
+"""The Übersicht places each kind of open work on its card, and leaves out what asks nothing."""
 
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -247,11 +241,7 @@ class TestEachKindLandsOnItsCard:
         }
 
     async def test_each_row_carries_what_its_act_writes(self, seeded_url: str):
-        """The acts' inputs: a proposal's row and its slot and whom each act mails, each owed party's row and name, an application's seats.
-
-        A referee left off the owed parties cannot be entered from the page; a recipient the page guesses names a mail the
-        backend never sends, or misses one it does.
-        """
+        """A referee left off the owed parties cannot be entered from the page, and a recipient it guesses names a wrong mail."""
 
         rows = {
             (row["kind"], row["spiel"]["spiel_nr"] if "spiel" in row else row["name"]): row

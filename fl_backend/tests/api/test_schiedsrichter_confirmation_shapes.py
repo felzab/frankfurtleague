@@ -1,9 +1,4 @@
-"""
-API · what a referee's link serves a caller holding nothing but the token
-
-The token is the whole credential, and a leaked one reaches whoever holds it, so the two base-tier answers carry nothing
-of the entry: a field added to either reaches a stranger with nothing failing.
-"""
+"""What a referee's link serves a caller holding nothing but the token."""
 
 from collections.abc import Mapping
 from typing import get_args
@@ -26,7 +21,7 @@ class TestWhatALeakedLinkLearns:
     """No name, and no field the admin tier holds: a link is a stranger's to forward."""
 
     def test_each_state_of_the_view_declares_exactly_the_names_it_may_answer(self):
-        """An EQUALITY, not a subset, over every member: a field or a member added reaches a caller holding nothing but a token."""
+        """An equality, not a subset, over every member: a field or a member added reaches a caller holding nothing but a token."""
 
         (members, _) = get_args(FLSchiedsrichterConfirmationViewResponse)
 
