@@ -1,10 +1,4 @@
-"""
-API · how a referee's own list judges a fixture gone by: whether they still referee it, write its report and owe it
-
-A booking a club's exit ended is one the pass told the referee they no longer hold, so a list still offering its report
-hands them back a game they were told is off; a no-show's report stays open to write, and a list owing it puts work on
-them that nobody asked for.
-"""
+"""How a referee's own list judges a fixture gone by: whether they still referee it, write its report and owe it."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -27,6 +21,7 @@ RESULT = {"ergebnis": "2:1", "team1_tore": 2, "team2_tore": 1}
         pytest.param(None, {"sonderereignis": "abgebrochen"}, True, True, id="a match abandoned"),
         # It used neither the ground nor the referee, so its report stays open to write and nobody owes it.
         pytest.param(None, {"sonderereignis": "nichtantreten_team1", "ergebnis": "0:3"}, True, False, id="a no-show"),
+        # The pass told its referee the booking is off, so a list offering its report would hand the game back.
         pytest.param(KICK_OFF, {}, False, False, id="a club out by its day"),
         # The walkover a fixture against a departed club is reported with: read through the decision, which answers
         # the event first, the referee the pass told „Du pfeifst … nicht mehr“ would be handed the booking back.
@@ -40,10 +35,7 @@ RESULT = {"ergebnis": "2:1", "team1_tore": 2, "team2_tore": 1}
 def test_a_past_fixture_is_refereed_and_reportable_and_owes_its_report_unless_a_team_left_by_its_day_and_it_was_never_played(
     austritt: str | None, record: dict[str, Any], refereed: bool, owed: bool
 ):
-    """Each kicked off with no report sent, in a running season: refereed, its report takes a write, owed unless a side did not turn up.
-
-    Not refereed, the list shows no booking.
-    """
+    """Each kicked off with no report sent, in a running season: refereed, its report takes a write, owed unless a side did not turn up."""
 
     stored = documents.spiel_document(
         spiel_id=ObjectId(),

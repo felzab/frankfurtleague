@@ -6,8 +6,6 @@ from tests.payloads import spiel_patch_body
 
 
 class TestPatchPayload:
-    """The admin write path. Its empty-string coercion is what lets the form clear a field."""
-
     def _payload(self, spiel_factory, **overrides):
         return spiel_patch_body(spiel_factory(), **overrides)
 

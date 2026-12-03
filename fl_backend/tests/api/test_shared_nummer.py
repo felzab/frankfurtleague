@@ -2,8 +2,6 @@ from app.api.spieler.services import mark_shared_nummern
 
 
 class TestASharedKaderNumber:
-    """That the one read reporting a shared number compares what is stored."""
-
     def test_the_marker_compares_the_stored_string_between_live_rows_alone(self):
         """`07` beside `7` is two shirts; an ausgetragen row is never marked, even beside a shared `1`, and its `9` shares no live `9`."""
 

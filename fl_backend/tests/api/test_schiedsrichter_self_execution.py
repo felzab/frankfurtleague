@@ -1,9 +1,4 @@
-"""
-API · a referee's own list of one season's fixtures, and the seasons it offers, against the shipped indexes
-
-One row a fixture booked to the address's records, each judged by the newest row asking that booking and by its report,
-in the order the draw numbered them.
-"""
+"""A referee's own list of one season's fixtures, and the seasons it offers, against the shipped indexes."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -135,8 +130,8 @@ async def seed(database: AsyncDatabase, *, saison_status: str) -> None:
     )
     # Stored against the draw's order, so a read answering in the order it finds them does not pass for one sorting.
     await database[Collection.SPIELE].insert_many(SPIELE[::-1])
-    # The booking Otto was first asked about moved since: only the fresh request is his to answer. Ute's row of his
-    # fixture is not his at all.
+    # The booking Otto was first asked about moved since, so only the fresh request is his to answer, and Ute's row of
+    # his fixture is not his at all.
     moved = {**row(TO_ANSWER)["ansetzung"], "date": "2027-05-19"}
     await database[Collection.SPIELBESTAETIGUNGEN].insert_many(
         [
@@ -214,11 +209,7 @@ class TestTheSeasonsFixtures:
         assert outcome == Code.ROLE_NOT_HELD
 
     async def test_each_entry_reads_its_teams_rows_of_its_season_its_own_decline_its_day_and_an_open_slot(self, mongo_replica_set_url: str):
-        """A request whose away or home club has left the season has ended; Adler's exit from the season before ends none.
-
-        His own decline reads declined, a fixture today is not past, an open away slot is named by nobody, and every entry
-        carries its time.
-        """
+        """This season's exits end their requests and last season's none; his decline, today's match and an open slot read as they stand."""
 
         left = {"type": "rueckzug", "reason": "Kein Team mehr", "date": "2027-05-01"}
         open_rows = {LEFT_AWAY: ObjectId("6890a1b2c3d4e5f607e50061"), LEFT_HOME: ObjectId("6890a1b2c3d4e5f607e50062")}

@@ -1,12 +1,4 @@
-"""
-API · the match editor's confirmation rows and line-ups: what each reads as, as the party's own pages judge it
-
-The editor draws each party's answer by the state its row is served with, so the read must answer `state_of`'s own
-state, which a deadline alone does not decide: an answer given stands past its deadline, and a call-off or a club's
-exit ends a row still in time. It serves a standing proposal's acts as the Übersicht serves them. And it calls a
-line-up stored as every reader does (`aufstellung_stands`): one emptied stays due. A line-up is keyed by its club, so a
-fixture can hold one of a club no side fields any more: the editor's line must never count it for the side that club left.
-"""
+"""The match editor's confirmation rows, read by the state the party's pages judge and no deadline alone decides, and its line-ups."""
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -99,11 +91,7 @@ async def _editor_read(database: AsyncDatabase, spiel_id: Any, *, now: datetime)
 
 
 async def test_each_row_is_judged_by_its_stored_deadline_its_clubs_exit_and_its_closing(mongo_replica_set_url: str):
-    """The home club agreed, its deadline since passed; the away club's row is in time, but the club leaves before the day.
-
-    The referee's row about the slot the match left on 25 April closed at that kick-off, unanswered. How each reads is
-    the default tier's; read here is what only the database hands the judges: the exit, the closed row and the deadline.
-    """
+    """The home club agreed past its deadline, the away club leaves before the day, and the referee's row closed unanswered at the old slot."""
 
     spiel = _spiel()
     agreed = documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": HOME}, answer=AGREED, asked_at=ASKED)
@@ -136,11 +124,7 @@ async def test_an_open_row_on_a_called_off_match_reads_cancelled(mongo_replica_s
 
 
 async def test_an_agreement_closed_at_its_kick_off_reads_agreed(mongo_replica_set_url: str):
-    """The home club agreed to 25 April, its row closed at that kick-off: the editor reads closed rows too, with their slot.
-
-    Read off the open rows alone, the editor would tell the league nobody agreed to the match played. How a closed row
-    reads once the match moves is the default tier's.
-    """
+    """The home club's agreement closed at the kick-off: read off the open rows alone, nobody would have agreed to the match played."""
 
     played = {**_spiel(), "date": "2026-04-25"}
     agreed = documents.spielbestaetigung_document(
@@ -195,6 +179,7 @@ async def test_each_side_counts_this_fixtures_line_up_of_the_club_it_fields_now(
                 documents.aufstellung_document(both, HOME, starters=[LINA, OLE], bench=[MIA]),
                 documents.aufstellung_document(both, AWAY, starters=[TOM], bench=[OLE]),
                 documents.aufstellung_document(open_slot, HOME, starters=[LINA]),
+                # Keyed by its club, so it stands on the fixture though no side fields that club any more.
                 documents.aufstellung_document(replaced, REPLACED, starters=[TOM]),
                 # Stored last, so a read not keyed by the fixture keeps it for the home club.
                 documents.aufstellung_document(elsewhere, HOME, bench=[MIA, TOM]),
@@ -215,11 +200,7 @@ ZETA, OESTERBERG = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (3, 4))
 
 
 async def test_a_knockout_spiel_offers_every_team_of_the_season_in_german_order_judged_by_its_exit(mongo_replica_set_url: str):
-    """Each club by its season row's name and code, „Österberg“ before „Zeta“ as German sorts them, where a byte order puts it last.
-
-    Österberg left before the match and stands on no side of it, so the save would refuse fielding it; the away club
-    left too, but already stands here, which no save of this fixture is refused for.
-    """
+    """„Österberg“ sorts before „Zeta“, and a club gone before the match is fieldable only where it already stands on a side."""
 
     junctions = [
         documents.saison_team_document(SAISON_ID, ZETA, "Zeta", "ZET"),
@@ -240,13 +221,7 @@ async def test_a_knockout_spiel_offers_every_team_of_the_season_in_german_order_
 
 
 async def test_a_standing_proposal_serves_its_row_and_whom_each_act_mails_as_the_uebersicht_does(mongo_replica_set_url: str):
-    """The away club declined, proposing 9 May; the home club agreed and holds no confirmed seat; the referee is still to answer.
-
-    Each act writes by the row's id and its question names whom it mails: an id or a recipient the editor serves
-    otherwise than the Übersicht sends the act to another row, or names a mail the backend never sends. An adoption tells
-    every asked party of the move, the home club unreached for want of a seat, and a discard the proposing club alone. The
-    Zusage is the referee's alone to take: both clubs have answered.
-    """
+    """An id or a recipient served otherwise than the Übersicht serves it sends an act to another row or names a mail never sent."""
 
     spiel = _spiel(schiedsrichter={"schiedsrichter_id": REFEREE, "payment": 20})
     vorschlag = {"date": "2026-05-09", "time": "16:00:00"}
@@ -301,8 +276,10 @@ async def test_a_standing_proposal_serves_its_row_and_whom_each_act_mails_as_the
         uebersicht.discard_recipients,
     )
     assert served[AWAY].id == proposing["_id"]
+    # The home club holds no confirmed seat, so an adoption reaches the proposer and the referee, and a discard the proposer.
     assert [recipient.name for recipient in proposal.adoption_recipients] == ["Beta", "Anna Körner"]
     assert [recipient.name for recipient in proposal.discard_recipients] == ["Beta"]
+    # Both clubs have answered, so the referee's row alone takes an answer.
     assert {party: (row.vorschlag_open is not None, row.enterable) for party, row in served.items()} == {
         AWAY: (True, False),
         HOME: (False, False),

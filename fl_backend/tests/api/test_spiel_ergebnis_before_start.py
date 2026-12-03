@@ -1,11 +1,4 @@
-"""
-API · a season not yet started takes no result: `ergebnis_before_saison_start`
-
-Goals, a shoot-out, a no-show and an abandonment are each a record of a match, which fixes the bracket or the start
-date and would ride along on a swap or a replacement. Judged as the save would store the fixture against the fixture
-stored, so a stored result stands while it is resubmitted unchanged, a figure the save drops is no record, and a
-call-off or a strike-out, which records nothing, still saves.
-"""
+"""A season not yet started takes no result, judged on the fixture as the save would store it against the one stored."""
 
 from datetime import UTC, datetime
 from http import HTTPStatus
