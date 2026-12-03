@@ -19,7 +19,6 @@ from app.api.teams.services import (
     find_entry_refusal,
     find_entry_saison_refusal,
     find_gruppe_move_refusal,
-    find_shorthand_refusal,
     find_team_entry_refusal,
 )
 from app.api.teams.standings import build_tabelle
@@ -87,9 +86,10 @@ async def find_taken_shorthand_refusal(
     Read ahead of `uniq_shorthand`, which answers only a race, so the code is refused on the box a person typed it in.
     """
 
-    taken = await is_held_elsewhere(collection=teams_collection, key="shorthand", value=shorthand, own_id=own_id, session=session)
+    if not await is_held_elsewhere(collection=teams_collection, key="shorthand", value=shorthand, own_id=own_id, session=session):
+        return None
 
-    return find_shorthand_refusal(taken=taken)
+    return FieldFault(path=("shorthand",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
 
 
 async def refuse_a_full_gruppe(

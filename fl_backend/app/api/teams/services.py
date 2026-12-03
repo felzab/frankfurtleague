@@ -631,19 +631,6 @@ def teams_admin_rows(
     return [row for row in chosen if gruppe is None or row.gruppe == gruppe]
 
 
-def find_shorthand_refusal(*, taken: bool) -> FieldFault | None:
-    """`duplicate_key` on the shorthand: another club, a retired one included, holds it.
-
-    Takes the answer rather than the lookup, so the caller's read runs in the caller's transaction. The unique index still
-    answers a race between two writes, as `duplicate_key` with no field.
-    """
-
-    if not taken:
-        return None
-
-    return FieldFault(path=("shorthand",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
-
-
 def find_team_entry_refusal(*, inactive_since: str | None) -> APIError | None:
     """Why this club may not be entered into any season, or `None`.
 
