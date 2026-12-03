@@ -39,12 +39,12 @@ Schema = dict[str, Enforcement]
 # keyed apart, the second spelling's rebuild drops what the first one's baseline still lists.
 _Key = tuple[tuple[tuple[str, int], ...], str]
 
-# A module global rather than a fixture: what reads it is the plain `on_a_*` helper each suite
-# defines, and the tier -- one worker of it, under `-n` -- runs in one process.
+# A module global rather than a fixture, since the runner a case enters takes no fixture; the tier -- one
+# worker of it, under `-n` -- runs in one process.
 _BUILT: dict[_Key, tuple[bool, Schema]] = {}
 
-# A module global, as `_BUILT` is, since the plain helpers read it. A client belongs to the loop it first ran on, and
-# every async case and fixture runs on the session's.
+# A module global, as `_BUILT` is. A client belongs to the loop it first ran on, and every async case and fixture runs
+# on the session's.
 _CLIENTS: dict[str, AsyncMongoClient] = {}
 
 # Bounds each close. A serial `pytest -m db` may have stopped the containers by the time the session's loop closes its

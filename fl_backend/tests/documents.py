@@ -1,8 +1,8 @@
 """
 TESTS · the stored shapes both tiers build from: seeds, and the rules and consent that payload fixtures and rules models take
 
-Each document as the shipped indexes judge it. Plain functions rather than fixtures: the `on_a_*`
-helpers and module-scoped corpora that seed them take no fixture.
+Each document as the shipped indexes judge it. Plain functions rather than fixtures, since the runner
+a case enters and a module's corpus take no fixture.
 
 Invariants:
 - A value default (an address, a date, a rule, a consent) is one no test reads: a test asserting on a
