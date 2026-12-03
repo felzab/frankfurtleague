@@ -51,7 +51,6 @@ TODAY = "2026-04-01"
 YESTERDAY = "2026-03-31"
 MAILED_ON_THE_MARK = "2026-03-29"
 
-# Fixed rather than generated, so a failure names the same row every run.
 REMIND_OID = ObjectId("6890a1b2c3d4e5f607960001")
 DELETE_OID = ObjectId("6890a1b2c3d4e5f607960002")
 DECLINED_OID = ObjectId("6890a1b2c3d4e5f607960003")
@@ -152,11 +151,7 @@ async def on_a_league(
     mutates_schema: bool = False,
     stores_a_refused_shape: str | None = None,
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The SHIPPED indexes.
-
-    `mutates_schema` for a case that installs a validator through `refuse_writes_breaking`, and `stores_a_refused_shape`
-    for one storing the row it refuses.
-    """
+    """The shipped indexes, the seasons, the club and the corpus."""
 
     async with a_clean_database(
         url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema, stores_a_refused_shape=stores_a_refused_shape
@@ -173,10 +168,7 @@ async def on_a_league(
 
 
 async def sweep(database: AsyncDatabase, client: AsyncMongoClient, today: str = TODAY, now: datetime = MAIL_NOW) -> Any:
-    """The two passes in the scheduler's order, the applications' and then the season rows', answering the rows both passed over.
-
-    Its mails are owed on `MAIL_NOW`, the one thing its clocks date.
-    """
+    """The two passes in the scheduler's order, the applications' and then the season rows', answering the rows both passed over."""
 
     applications = await sweep_saison(**wired(sweep_saison, database), db=client, today=today, germany_now=now)
     season_rows = await sweep_saison_retention(**wired(sweep_saison_retention, database), db=client, today=today)
@@ -210,8 +202,6 @@ async def retention_rows(database: AsyncDatabase) -> list[Mapping[str, Any]]:
 
 
 async def owed(database: AsyncDatabase, kind: str) -> list[Mapping[str, Any]]:
-    """Every mail of one kind the Postausgang holds, by key: its key, its recipient and its facts."""
-
     rows = await database[Collection.OUTBOX].find({"kind": kind}, {"_id": 0, "key": 1, "to": 1, "data": 1}).to_list(length=None)
 
     return sorted(rows, key=lambda row: str(row["key"]))
@@ -345,21 +335,18 @@ class TestTheReminderClock:
             assert document["confirmations"][seat]["token_hashes"] == [first[seat], hash_token(token)]
 
     async def test_a_resend_after_a_reminder_voids_every_link_on_both_seats_the_person_holds(self, mongo_replica_set_url: str):
-        """A re-send replaces the person's links, so nothing it replaces may still open the seat.
-
-        Reached only through a reminded pair: a seat nobody mirrors has no second entry, and a fixture without the reminder no
-        second hash.
-        """
+        """A re-send replaces the person's links, so nothing it replaces may still open the seat."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
+            # The reminder pairs the seats: without it the mirrored seat holds no second entry and no second hash.
             await sweep(database, client, now=MAIL_NOW)
             reminders = {mail.to: mail.token for mail in await drained(database, client)}
             await resend(database, "trainer")
             [fresh] = await drained(database, client)
             assert fresh.token is not None
 
-            # The reminder's shared link and BOTH first links, one of which is the mirrored seat's own copy -- the one a
-            # re-send writing a single entry leaves open.
+            # The reminder's shared link and both first links, one of them the mirrored seat's own copy, which a re-send
+            # writing a single entry leaves open.
             dead = []
             for gone in (reminders["wraxlington@example.com"] or "", f"{REMIND_OID}-trainer", f"{REMIND_OID}-ansprechperson"):
                 dead.append(await refused_code(view(database, gone)))
@@ -414,10 +401,7 @@ class TestTheFourteenDayClock:
         assert (document, notices) == (None, [])
 
     async def test_an_application_confirmed_after_the_pass_read_it_stays(self, mongo_replica_set_url: str):
-        """The pass reads its applications before any application's own transaction, so it judges each again there.
-
-        Read as lapsed and erased all the same, an application whose every seat confirmed in the last moment is gone.
-        """
+        """The pass judges each application again in its own transaction, or one every seat confirmed in the last moment is gone."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
 
@@ -563,7 +547,7 @@ class TestADecisionReadBeforeAJobsMailBookkeeping:
 REFUSED_ADDRESS = "müller@example.com"
 
 
-class TestABarredMailbox:
+class TestAnAddressTheRuleRefusesIsStillMailed:
     async def test_an_address_the_rule_refuses_is_barred_by_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.BEWERBUNGEN].update_one(
@@ -575,8 +559,7 @@ class TestABarredMailbox:
         assert REFUSED_ADDRESS in addresses
 
 
-# The Stellvertretung's stamp, the one seat nobody mirrors, each state the clocks' queries must read
-# as `app/shared/einwilligung.py :: is_confirmed` reads it.
+# The Stellvertretung's stamp, the one seat nobody mirrors, in each state the clocks' queries must judge.
 STELLVERTRETUNG_STAMP = "kontakte.stellvertretung.einwilligung.confirmed_at"
 STAMP_STATES = [
     pytest.param({"$set": {STELLVERTRETUNG_STAMP: MAILED_ON_THE_MARK}}, False, id="confirmed, the control"),
@@ -687,7 +670,7 @@ class TestTheSeasonsOwnEndClock:
     """The bound on an application nobody decided, which the fourteen-day clock drops as soon as every seat confirms."""
 
     async def test_an_application_every_seat_confirmed_and_nobody_decided_is_erased_and_its_people_told(self, mongo_replica_set_url: str):
-        """Both submitted rows go, the confirmed one and the one past its deadline; a decided one is this clock's business at all."""
+        """Both submitted rows go, the confirmed one and the one past its deadline; a decided one is no business of this clock."""
 
         async with on_a_league(mongo_replica_set_url, status="past", next_status="active") as (database, client):
             await confirm_every_seat(database, REMIND_OID)

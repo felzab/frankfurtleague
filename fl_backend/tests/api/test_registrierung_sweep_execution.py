@@ -27,7 +27,6 @@ from tests.documents import (
 from tests.handles import wired
 from tests.worker import worker_database
 
-# Module level, as the other execution suites mark theirs: every test below reaches a real mongod.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_registrierung_sweep_test")
@@ -39,7 +38,6 @@ YESTERDAY = "2026-03-31"
 MAILED_ON_THE_MARK = "2026-03-29"
 NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
-# Fixed rather than generated, so a failure names the same row every run.
 WAITING_OID = ObjectId("6890a1b2c3d4e5f607970001")
 EXPIRED_OID = ObjectId("6890a1b2c3d4e5f607970002")
 INSIDE_OID = ObjectId("6890a1b2c3d4e5f607970003")
@@ -132,10 +130,7 @@ def season(saison_id: str, status: str) -> dict[str, Any]:
 async def on_a_league(
     url: str, *, status: str = "active", mutates_schema: bool = False
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The SHIPPED indexes.
-
-    `mutates_schema` for a case that installs a validator through `refuse_writes_breaking`.
-    """
+    """The shipped indexes, the seasons, the club and the corpus."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
         await database[Collection.SAISONS].insert_many([season(SAISON_ID, status), season(OTHER_SAISON_ID, "past")])
@@ -162,16 +157,14 @@ async def standing(database: AsyncDatabase) -> list[ObjectId]:
 
 class TestTheDeadlineClock:
     async def test_a_running_seasons_pass_takes_exactly_the_rows_past_their_day(self, mongo_replica_set_url: str):
-        """Each clock's filter judges its own season alone: the deadline's own day still answers, and a decision's days end on the fourteenth.
-
-        The past season is walked too, and its end, taking every undecided row, takes none of the running season's.
-        """
+        """Each clock's filter judges its own season: the deadline's own day still answers, and a decision's days end on the fourteenth."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await sweep(database, client)
 
             left = await standing(database)
 
+        # The past season is walked too, and its end, taking every undecided row, takes none of the running season's.
         assert left == [
             WAITING_OID,
             INSIDE_OID,

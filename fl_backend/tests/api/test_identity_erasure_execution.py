@@ -1,9 +1,4 @@
-"""
-API · a person's erasure, held against the whole database rather than against the steps
-
-The person `tests/erasure_corpus.py` seeds holds a record of every kind the erasure takes, beside bystanders and
-another mailbox at their local part. Every case asks what is left, so a step the erasure stops calling fails here.
-"""
+"""A person's erasure, held against the whole database: every case asks what is left, so a step the erasure stops calling fails."""
 
 import logging
 from collections.abc import AsyncGenerator, Mapping
@@ -153,10 +148,7 @@ ELSEWHERE_HOLDS = {
 
 @asynccontextmanager
 async def on_a_league(url: str, *, mutates_schema: bool = False) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The shipped indexes, and the person seeded with their whole history.
-
-    `mutates_schema=True` where the case installs a validator (`tests/database.py :: a_clean_database`).
-    """
+    """The shipped indexes, and the person seeded with their whole history."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
         await a_person_holding_everything(database)
@@ -207,18 +199,11 @@ async def erased_as_a_pupil(database: AsyncDatabase, client: AsyncMongoClient, *
 
 
 class TestNothingOfTheirsIsLeftAnywhere:
-    """The witness for reach: the whole database read for what they held, each collection named where something survives.
-
-    Their values case-blind, their address on the fold, and their records by id.
-    """
+    """The whole database read for what they held: their values case-blind, their address on the fold, and their records by id."""
 
     @pytest.mark.parametrize("holding_a_grant", [False, True], ids=["holding no grant", "holding an administration grant"])
     async def test_no_value_of_theirs_survives_and_every_bystanders_does(self, mongo_replica_set_url: str, holding_a_grant: bool):
-        """Catches a step the erasure stops calling, or a store none reaches.
-
-        Each value and id is asserted present first, so a seed that stopped writing one fails; the grant, where held, adds its
-        rows and notice.
-        """
+        """Catches a step the erasure stops calling, or a store none reaches."""
 
         records = (*THEIR_RECORDS, *([THEIR_GRANT_OID] if holding_a_grant else []))
 
@@ -247,6 +232,7 @@ class TestNothingOfTheirsIsLeftAnywhere:
             after, folded_after, ids_after = await scanned(database, *THEIR_VALUES, *BYSTANDER_VALUES)
             bystanders_after = await copies(database)
 
+        # Present first, so a seed that stopped writing a value or an id fails.
         assert all(before[value] for value in THEIR_VALUES), before
         assert folded_before and all(ids_before.values()), (folded_before, ids_before)
         assert response.status_code == 204
@@ -259,7 +245,7 @@ class TestNothingOfTheirsIsLeftAnywhere:
 
 
 class TestWhatStandsBesideThem:
-    """What the erasure must NOT take: each a row or a value somebody else holds."""
+    """What the erasure must not take: each a row or a value somebody else holds."""
 
     async def test_their_confirmations_go_and_another_referees_stands(self, mongo_replica_set_url: str):
         """Catches a member keyed on the party's kind alone, taking another referee's row and reason with theirs."""
@@ -300,11 +286,7 @@ class TestOneTransaction:
     """A failure at a late write takes every step back: an erasure half done reports one that did not happen."""
 
     async def test_a_refused_last_write_leaves_a_match_to_come_as_it_stood(self, mongo_replica_set_url: str):
-        """A validator installed here refuses the deletion's own row, written after every removing step.
-
-        A match still to come loses its booking and its entry by writes a played one never meets; each of those outside the
-        transaction would land though the erasure rolled back.
-        """
+        """A validator refuses the deletion's own row, written last, so a match to come's booking and entry must roll back with it."""
 
         async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, client):
             await database[Collection.SPIELE].insert_one(
@@ -358,10 +340,7 @@ class TestTheJournal:
     async def test_one_line_per_erasure_names_its_records_by_id_and_no_address(
         self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture, route: str
     ):
-        """Catches the line built from the wrong rows, or holding what it outlives: it stays in the stream after the person has gone.
-
-        The administrator's route is the one the runbook's „Löschungen“ replays, for a person who cannot sign in.
-        """
+        """Catches the line built from the wrong rows, or holding what it outlives: it stays in the stream after the person has gone."""
 
         with caplog.at_level(logging.INFO):
             async with on_a_league(mongo_replica_set_url) as (database, _):
@@ -372,7 +351,8 @@ class TestTheJournal:
                     {"_id": BLOCKLESS_BEWERBUNG_OID}, {"$set": {"kontakte.ansprechperson.einwilligung.confirmed_at": None}}
                 )
                 if route == "an administrator's":
-                    # Only an owner erases a grant holder's address.
+                    # The route „Löschungen“ presses, on which a restore runs each erasure again; only an owner erases a
+                    # grant holder's address.
                     await database[Collection.GRANTS].insert_one(grants_for_the_suite()[0])
                     response = await erased_on_request(mongo_replica_set_url, by=ADMINISTRATORS[0])
                 else:
@@ -480,10 +460,7 @@ SECOND_REFEREE_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607b00063")
 
 
 class TestEveryRecordOfAnArm:
-    """An address may hold several records of one kind, and the erasure takes each.
-
-    `test_identity_erasure_on_request.py` holds the preview's counts against what the erasure takes.
-    """
+    """An address may hold several records of one kind, and the erasure takes each."""
 
     async def test_a_person_holding_two_referee_records_loses_both_and_neither_names_them_on_a_fixture(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -524,10 +501,7 @@ class TestEveryRecordOfAnArm:
 
 class TestTheChangeOfAPupilsAddress:
     async def test_a_pupils_erasure_changes_nothing_but_the_pupil_and_the_change_of_the_address_it_empties(self, mongo_replica_set_url: str):
-        """Gwendolyn holds a pupil row alone, so the season's erasure of it leaves her change nothing to move.
-
-        Catches a write past those two, such as one to the address's grants or mails, which the season's erasure never takes.
-        """
+        """Gwendolyn holds a pupil row alone, so the season's erasure of it writes nothing past the pupil and her emptied change."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             before = await everything_in(database)
@@ -685,10 +659,7 @@ class TestThePreview:
         assert pupils == [{"first_name": FIRST_NAME, "last_name": LAST_NAME}, None]
 
     async def test_it_counts_no_change_whose_link_has_not_reached_this_mailbox(self, mongo_replica_set_url: str):
-        """A change still awaiting its address on file has told the new mailbox nothing, and the preview says nothing of it.
-
-        Counted, the preview would tell the erased person that somebody typed their address; the press ends it all the same.
-        """
+        """A change still awaiting its address on file goes uncounted, or the preview would tell the person somebody typed their address."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             asked_first = documents.address_change_document(

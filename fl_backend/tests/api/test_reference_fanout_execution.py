@@ -16,7 +16,6 @@ from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_reference_fanout_test")
 
-# Fixed rather than generated, so a failure names the same row every run.
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607400021")
 OTHER_TEAM_OID = ObjectId("6890a1b2c3d4e5f607400022")
 
@@ -53,8 +52,6 @@ def junction_document(team_id: ObjectId, saison_id: str) -> dict[str, Any]:
 
 @asynccontextmanager
 async def on_a_database(url: str, *, mutates_schema: bool = False) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """`mutates_schema=True` where the case attaches a validator."""
-
     async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await database[Collection.TEAMS].insert_many([seeded_team_document(oid) for oid in TEAM_NAMES])
         # `status` is the only field a rename reads of a season.

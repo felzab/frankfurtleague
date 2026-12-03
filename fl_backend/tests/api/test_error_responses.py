@@ -35,8 +35,7 @@ def error_records(caplog) -> list[logging.LogRecord]:
     return [record for record in caplog.records if getattr(record, "error_code", None) is not None]
 
 
-# The value the pattern below refuses. Distinctive, so its absence from a whole log document is
-# evidence rather than coincidence.
+# The value the pattern below refuses, distinctive so its absence from a whole log document is evidence.
 REJECTED_MARKUP = "<script>"
 REJECTED_NAME = f"Maximilian{REJECTED_MARKUP}"
 
@@ -142,7 +141,7 @@ QUERY_ID = "6890a1b2c3d4e5f607182930"
 
 
 class TestAMalformedQueryIdIsARefusedPayload:
-    """A query validates, so a malformed id is a 422, never the 404 a path's would be (`tests/api/test_malformed_ids.py`)."""
+    """A query validates, so a malformed id is a 422, never the 404 a path's would be."""
 
     def test_a_malformed_query_id_is_a_422(self):
         """One id shows the answer; which ids are malformed is bson's to decide."""
@@ -152,8 +151,7 @@ class TestAMalformedQueryIdIsARefusedPayload:
         assert (response.status_code, response.json()["error_code"]) == (422, Code.PAYLOAD_REFUSED)
 
 
-# The values the report below carries. Distinctive, so absence from a whole log document is
-# evidence rather than coincidence.
+# The values the report below carries, distinctive so their absence from a whole log document is evidence.
 REFUSED_FIRST_NAME = "Quillfeather"
 REFUSED_SPIELER_OID = "6890a1b2c3d4e5f60fff0016"
 
@@ -196,13 +194,10 @@ async def database_crash_document(caplog, exc: PyMongoError) -> str:
 
 
 class TestAServerFaultsLineWithholdsTheValue:
-    """The 5xx line names the field and the rule, with the value gone.
-
-    A person's erasure reaches no log sink, so a value written there outlives them. Asserted on the
-    log, never the wire: the body carries no value, so a wire test passes whatever the handler writes.
-    """
+    """The 5xx line names the field and the rule but no value, since a person's erasure reaches no log sink."""
 
     async def test_a_refused_stored_document_names_its_field_and_never_its_value(self, caplog):
+        # Read off the log, never the wire: the body carries no value, so a wire test passes whatever the handler writes.
         with caplog.at_level(logging.ERROR, logger=FL_LOGGER_NAME):
             await pydantic_validation_exception_handler(Request({"type": "http", "method": "GET", "headers": []}), rejected_name_error())
 
@@ -264,10 +259,7 @@ async def lose_the_commit() -> None:
 
 @functools.cache
 def _crashing_app() -> FastAPI:
-    """The shell every route is served inside, around routes that fail: no route the application serves fails so on purpose.
-
-    Built on first use rather than at import, which every xdist worker pays at collection.
-    """
+    """The shell every route is served inside, around routes that fail on purpose, built on first use rather than at collection."""
 
     crashing = create_shell()
     crashing.add_api_route("/crash", crash)
@@ -291,10 +283,7 @@ def _crashed(caplog: pytest.LogCaptureFixture, path: str) -> tuple[Response, lis
 
 
 class TestACrashIsAnsweredInsideItsRequest:
-    """Starlette runs the catch-all handler in its outermost layer.
-
-    So the handler reads the request's ids only where they are bound around that layer.
-    """
+    """Starlette runs the catch-all handler in its outermost layer, so it reads the request's ids only where they are bound around it."""
 
     @pytest.mark.parametrize(("path", "status"), CRASHES)
     def test_the_crash_line_carries_the_access_line_s_ids(self, caplog, path: str, status: int):

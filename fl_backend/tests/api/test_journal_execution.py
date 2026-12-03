@@ -1,9 +1,4 @@
-"""
-API · the one line each withdrawal and objection writes
-
-A restore rolls the record back with the log, so this line is what says the person's choice must be made again
-(`docs/ops/runbooks.md`). A site losing its line goes unnoticed until a restore brings the withdrawn consent back.
-"""
+"""The one line each withdrawal and objection writes, which after a restore says the person's choice must be made again."""
 
 import logging
 from collections.abc import Awaitable, Callable
@@ -296,16 +291,13 @@ class Pressed:
 
 
 async def pressed_in_turn(url: str, caplog: pytest.LogCaptureFixture) -> dict[str, Pressed]:
-    """Each press on one seeded league, in `PRESSES`' order, with what it alone wrote.
-
-    Every press writes a record of its own but the season row's two: the Stellvertretung's objection meets the row as the
-    trainer's withdrawal left it.
-    """
+    """Each press on one seeded league, in `PRESSES`' order, with what it alone wrote."""
 
     pressed: dict[str, Pressed] = {}
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_client, database):
         await seeded(database)
         async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
+            # In order: the Stellvertretung's objection meets the season row as the trainer's withdrawal left it.
             for press in PRESSES:
                 earlier = await database[Collection.ACTION_LOG].distinct("_id")
                 caplog.clear()
