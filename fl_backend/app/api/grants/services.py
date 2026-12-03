@@ -18,7 +18,7 @@ ADMINISTRATION: Final[FLAdminTier] = "administration"
 
 
 def in_effect(row: Mapping[str, Any], now: datetime) -> bool:
-    """Whether a stored grant holds at `now`, the one comparison every reader in effect shares: a waiting row is who will hold."""
+    """Whether a stored grant holds at `now`, a waiting row holding nothing yet."""
 
     return row["effective_from"] <= now.astimezone(UTC)
 
@@ -30,10 +30,7 @@ def admin_tier_of(address: str, grants: Sequence[Mapping[str, Any]]) -> FLAdminT
 
 
 def holds_an_owners_power(*, actor: str, grants: Sequence[Mapping[str, Any]]) -> bool:
-    """Whether this folded address's own row is `owner`, its session left to the caller.
-
-    One judgement for every refusal keyed on an owner's power, so no two of them can part on who holds it.
-    """
+    """Whether this folded address's own row is `owner`, its session left to the caller."""
 
     return admin_tier_of(actor, grants) == OWNER
 
@@ -75,8 +72,7 @@ def find_only_owner_refusal(*, actor: str, auth_time: int, grants: Sequence[Mapp
 def find_barred_refusal(*, barred: bool) -> FieldFault | None:
     """`grant_barred` on the typed address: it is on the ban list, which another administrator decided.
 
-    The target's state, so 409: lifting the ban is what changes it. A handover asks it of the stored grant's address,
-    which no box holds, through `as_judged_on_stored_state`.
+    The target's state, so 409: lifting the ban is what changes it.
     """
 
     if not barred:

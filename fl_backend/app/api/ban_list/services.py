@@ -31,9 +31,8 @@ def find_no_saison_refusal(*, running_saison_id: str | None) -> APIError | None:
 def find_admin_refusal(*, address: str, administrators: Iterable[str], incoming: bool) -> FieldFault | None:
     """`ban_list_admin` on the typed address: it has a row in `grants`, in effect or waiting, or a holder's live change moves to it.
 
-    The target's state, so 409: the ban is refused for what the address is, and ending the grant or the change is what
-    changes it. `incoming` is judged here because nothing judges a ban at the switch: the hourly pass would move the grant
-    onto an address that cannot sign in or be mailed.
+    The target's state, so 409; `incoming` is judged here since nothing judges a ban at the switch, which would move the
+    grant onto an address that cannot sign in or be mailed.
     """
 
     if not incoming and address not in set(administrators):

@@ -16,8 +16,7 @@ class FLBanListRow(BaseModel):
     address: CustomNonEmptyString
     ban_reason: CustomNonEmptyString
     created_at: CustomDateString
-    # The last season the ban covers, inclusive. Served because a row whose bound nobody can read is
-    # one an administrator cannot tell from a standing ban, and the lapse removes it without asking.
+    # The last season the ban covers, inclusive, served so an administrator can tell a lapsing ban from a standing one.
     barred_until_saison_id: str = Field(min_length=SAISON_ID_LENGTH, max_length=SAISON_ID_LENGTH)
 
 

@@ -73,5 +73,4 @@ class FLActionLogListResponse(BaseReadModel):
 
 
 class FLActionLogByOptionsResponse(BaseReadModel):
-    # Every value `by` holds across the whole log, the who filter's options.
     by_options: list[str]

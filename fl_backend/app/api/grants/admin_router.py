@@ -91,7 +91,6 @@ async def post_grant(
     address = sign_in_identifier(str(payload.email))
 
     async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> None:
-        # Every refusal of the addition, in the write's transaction or the dry run's snapshot alike.
         refuse(find_only_owner_refusal(actor=operator, auth_time=signed_in.auth_time, grants=grants))
         barred = await address_is_barred(ban_list_collection=ban_list_collection, address=address, session=session)
         refuse_faults(find_exists_refusal(address=address, grants=grants), find_barred_refusal(barred=barred))
@@ -193,7 +192,6 @@ async def post_handover(
     """
 
     async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> Mapping[str, Any]:
-        # Every refusal of the handover, in the write's transaction or the dry run's snapshot alike.
         refuse(find_only_owner_refusal(actor=operator, auth_time=signed_in.auth_time, grants=grants))
 
         grant = next((row for row in grants if row["_id"] == grant_id), None)

@@ -14412,7 +14412,7 @@
         "type": "object"
       },
       "FLSubjectSchiedsrichter": {
-        "description": "One referee record the mailbox names, by its id alone, so a machine read gets no fresh copy of somebody's own data.",
+        "description": "One referee record the mailbox names, by its id alone.",
         "properties": {
           "schiedsrichter_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -14477,7 +14477,7 @@
         "type": "object"
       },
       "FLSubjectSpieler": {
-        "description": "One pupil record the mailbox names.\n\nThe id alone: the caller composed the address it asked about, and anything else here hands a\nmachine read a fresh copy of somebody's own data for nothing.",
+        "description": "One pupil record the mailbox names, by its id alone.",
         "properties": {
           "spieler_id": {
             "pattern": "^[0-9a-fA-F]{24}$",

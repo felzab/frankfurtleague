@@ -1,9 +1,4 @@
-"""The one set of functions that start, judge, move and end a change.
-
-One set, so no two callers part on what a change moves or what its end leaves behind. The effect moves everything the
-address holds in its caller's transaction, a grant included, and nothing else; every end takes the record's addresses
-out of it.
-"""
+"""The functions that start, judge, move and end an address change."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -198,9 +193,7 @@ async def a_confirmed_person_stands_at(
 ) -> bool:
     """Whether an entry a person confirmed names this address, or an account still standing there is owed its carry off.
 
-    What the hourly pass holds against a holder's change. Anyone can enter an address in a public form, or an administrator
-    in a seat, so an entry nobody confirmed joins no two people, and honouring one would let it stop a change only the owner
-    stops.
+    Anyone can type an address into an entry, so one nobody confirmed joins no two people and must not stop a holder's change.
     """
 
     held = await read_the_holdings(email, records=records, grants_collection=occupancy.grants_collection, session=session)
@@ -288,10 +281,7 @@ type FLAddressChangeCause = Literal["expired", "taken"]
 
 @dataclass(frozen=True, kw_only=True)
 class Verdict:
-    """What the effect's judgement found: a cause refusing it, or nothing to move.
-
-    A cause rather than its refusal, so the link's view and the pass read it without a check they never raise.
-    """
+    """What the effect's judgement found: a cause refusing it, or nothing to move."""
 
     cause: FLAddressChangeCause | None
     empty: bool
@@ -324,9 +314,7 @@ async def owe_the_link_in_session(
 ) -> None:
     """Owe the new mailbox its link, minted at the hand-out in place of any before it, in the caller's transaction.
 
-    `email` as the record stores it: the hand-out mints only while the record still names it, so a change ended or
-    replaced since mails nothing. Keyed by the write's instant, a re-send owing a mail of its own. The row ends with the
-    link: the mail promises its hours, and a late one would carry a dead link.
+    Keyed by the write's instant, so a re-send owes a mail of its own, and ending with the link, as a late one would carry a dead link.
     """
 
     await enqueue_mails(
@@ -478,8 +466,7 @@ async def judge_the_effect_in_session(
 ) -> Verdict:
     """Every judgement the effect makes, in the order the link's view ranks its states, read in `session`.
 
-    One judgement for every caller, so none parts on what refuses, but for one case: at the hourly pass a holder's change
-    meets only another pupil, a grant and an entry a person confirmed at the new address (`a_confirmed_person_stands_at`).
+    At the hourly pass a holder's change meets only another pupil, a grant and an entry a person confirmed at the new address.
     """
 
     new_address = str(record["email"])
@@ -637,9 +624,8 @@ async def move_the_address_in_session(
             update={"$set": {"move": {"old": old, "new": new}}},
             session=session,
         )
-    # The person's own change taking effect at the new mailbox's press owes the replaced mailbox nothing more: it confirmed
-    # the change through its own link, and the new mailbox confirmed it last, so both already know. A holder's takes effect
-    # later, at the hourly pass, and tells the replaced mailbox then.
+    # The person's own change, taking effect at the new mailbox's press, owes the replaced mailbox nothing, both having
+    # confirmed it; a holder's takes effect at the hourly pass and tells the replaced mailbox then.
     if record["way"] != "account" or record.get("confirmed_at") is not None:
         await enqueue_mails(
             outbox_collection=collections.outbox_collection,
@@ -668,12 +654,8 @@ async def move_the_address_in_session(
 async def _carry_the_mail(outbox_collection: AsyncCollection, old: str, new: str, *, session: AsyncClientSession) -> None:
     """The person's mail follows them: what is owed the replaced address goes to the new one, and what was sent there goes.
 
-    A sent mail's row describes the replaced mailbox, which on the lost-mailbox way may be a stranger's, so it is deleted
-    as an erasure deletes it. Two writes decide by a sent row's key whether a mail is owed, and may owe the new address
-    one mail again: the line-up reminder, to a club whose every reminded seat moved since, and the team's own invitation
-    press, pressed again the same day. A sign-in library's mail still owed stays where it was owed until it is sent,
-    since it tells of a sign-in asked from that address, and keeps that address until a retention after its final state,
-    as every row does. Matched by equality on `old`, folded as every recipient is stored; then written by id.
+    A sent row describes the replaced mailbox, perhaps a stranger's, so it is deleted; a sign-in library's mail still owed
+    stays, since it tells of a sign-in asked from that address.
     """
 
     rows = await aggregate_many_from_db(
@@ -704,13 +686,7 @@ async def _move_the_registrierung_in_session(
 ) -> None:
     """The registration's address; an unanswered one's live links die, and a pending one is owed a fresh link at the new mailbox.
 
-    Every link was minted for the address the row has left, so none confirms it now. A pending row is judged at the new
-    mailbox as a submission is, its confirmation mail owed there under a key of this move, with a deadline the mail's
-    stated days from today, and its own unsent mail to the old address dropped: one mail, telling the truth about its
-    days. A row whose link is over (decided, its club left the season, or its deadline behind it) is owed none, and nor
-    is one whose new mailbox already holds `OPEN_LINKS_PER_MAILBOX` unanswered links: it keeps its stored deadline and
-    lapses on it unmailed, holding no place at the new mailbox. Only a mail restarts the clock, since a move is no
-    answer from the pupil and a row nobody can confirm is kept no day longer for it.
+    A pending row is judged at the new mailbox as a submission is, and only a mail restarts its clock: a move is no answer.
     """
 
     update: dict[str, Any] = {"$set": {"email": new_address}}
@@ -799,7 +775,7 @@ def build_erasure_address_change_pipeline(identifier: str) -> list[Mapping[str, 
 
 
 def others_naming(rows: Sequence[Mapping[str, Any]], identifier: str) -> list[Mapping[str, Any]]:
-    """The changes of other addresses naming this one as their new address: the previews' rows, the address's own being its own."""
+    """The changes of other addresses naming this one as their new address."""
 
     return [row for row in rows if row.get("address") != identifier]
 
@@ -822,11 +798,9 @@ async def end_the_address_changes_in_session(
     # Required, so a caller forgetting it is a TypeError rather than writes committing one by one.
     session: AsyncClientSession,
 ) -> None:
-    """End every change naming the erased address.
+    """End every change naming the erased address, its mails going with it.
 
-    Each change's mails go with it, owed or sent: its link went to the person's other mailbox, or to theirs from another's
-    change. Another holder's change in its wait tells the holders, who hold a date it will not reach, naming no new address:
-    that is the erased one. The erased holder's own tells nothing, their grant's end telling the holders that.
+    Another holder's change in its wait tells the holders without the new address, the erased one; the erased holder's own tells nothing.
     """
 
     if rows:

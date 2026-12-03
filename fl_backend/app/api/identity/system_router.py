@@ -92,7 +92,6 @@ async def get_sign_in(
 
     identifier = sign_in_identifier(str(sign_in_data.email))
 
-    # Concurrently, a sign-in waiting on this answer.
     sign_in, barred, grant = await concurrently(
         find_sign_in(identifier, records),
         address_is_barred(ban_list_collection=ban_list_collection, address=identifier),
@@ -174,10 +173,8 @@ async def sweep_erasure(
         return erased
 
     saved = await save_each(db=db, rows=page, save=erase_the_pupil_if_still_due, what="Spieler", clock="season after")
-    # The one skip: judged again in its own transaction, a pupil another call deleted first reads as gone, since a rival
-    # committing after the snapshot sends the attempt round rather than leaving a step a row to miss. No line, unlike a
-    # request's erasure: the rule deletes these pupils again after a restore, and repeating one by hand would erase the
-    # whole address.
+    # A `None` is a pupil no longer due, another call's erasure among them; no journal line, since the rule deletes them again
+    # after a restore where a replay by hand would erase the whole address.
     erased = [answer for answer in saved.answers if answer is not None]
 
     return FLErasureSweepResponse(

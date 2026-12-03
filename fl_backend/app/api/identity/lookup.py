@@ -1,8 +1,6 @@
 """The handles a person's records are read and written through, one bundle per path, each its own class dependency.
 
-No handler wires them by hand, so a reader or a write left short of one is a type error rather than a list answered
-empty or a record left standing. Each field takes the per-collection dependency every route takes, so an override of
-one collection reaches it.
+Each field takes the per-collection dependency every route takes, so an override of one collection reaches it.
 """
 
 from dataclasses import dataclass
@@ -48,7 +46,7 @@ SubjectLookup = Annotated[RecordCollections, Depends()]
 
 @dataclass(frozen=True, kw_only=True)
 class ErasureCollections:
-    """Every collection an erasure of one address writes or reads, handed from the route to each step as one argument."""
+    """Every collection an erasure of one address writes or reads."""
 
     spieler_collection: SpielerCollection
     saison_spieler_collection: SaisonSpielerCollection
@@ -83,7 +81,7 @@ ErasureHandles = Annotated[ErasureCollections, Depends()]
 
 @dataclass(frozen=True, kw_only=True)
 class MoveCollections:
-    """Every collection an address change's effect writes or reads, handed from the route to the move as one argument."""
+    """Every collection an address change's effect writes or reads."""
 
     address_changes_collection: AddressChangeCollection
     spieler_collection: SpielerCollection

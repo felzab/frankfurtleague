@@ -147,9 +147,8 @@ class FLAddressChangeViewEnded(BaseReadModel):
     confirmed_on: CustomDateString | None
 
 
-# What one address link opens, one member per side and state, as the other link pages answer: never a name or the id.
-# The new address only where its holder judges by it: the new mailbox's `valid` link, and the address on file's link
-# while the change stands, masked on `waiting_period`.
+# One member per side and state, never a name or the id, and the new address only where its holder judges by it, masked on
+# `waiting_period`.
 FLAddressChangeViewResponse = Annotated[
     FLAddressChangeViewNew | FLAddressChangeViewPrevious | FLAddressChangeViewEnded, Field(discriminator="state")
 ]

@@ -172,17 +172,15 @@ async def post_address_change_admin(
     way: FLAddressChangeWay = "waiting_period"
 
     async def judge(session: AsyncClientSession) -> None:
-        # Every refusal of the start, in the write's transaction or the dry run's snapshot alike. First the gate on the
-        # address on file, though a box holds it: no phrase words an address holding nothing, so its sentence stands on
-        # the status line and shares no answer with a box's fault. The new address means nothing for a change of nothing.
+        # First, as a gate though a box holds the address: no phrase words an address holding nothing, so its sentence
+        # stands on the status line.
         holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)
         refuse(find_nothing_refusal(empty=holdings.empty))
 
         grants = await read_grants(grants_collection=grants_collection, session=session)
         unchanged = find_unchanged_refusal(address=identifier, folded=sign_in_identifier(email))
-        # Taken only where the address is a new one: the address on file is always its own holder's. The entries are
-        # judged as the confirmation judges them, so a change it would refuse goes nowhere. A banned new address is
-        # refused nothing: its link stops at the hand-out.
+        # Taken only where the address is a new one, judged as the confirmation judges it; a banned new address is refused
+        # nothing, its link stopping at the hand-out.
         taken = unchanged is None and await address_taken(
             email,
             records=records,
@@ -279,8 +277,8 @@ async def resend_confirmation(
             session=session,
         )
         refuse(as_judged_on_stored_state(find_taken_refusal(taken=taken)))
-        # The filter is the judgement: a change confirmed is the 404 here. A lapsed link is no refusal while the change
-        # stands, which is until the next hourly pass ends it.
+        # The filter is the judgement, a confirmed change being the 404 here, and a lapsed link is no refusal until the
+        # hourly pass ends the change.
         updated = await patch_one_in_db(
             collection=address_changes_collection,
             db_filter={"_id": address_change_id, **LIVE_TERMS, **RESENDABLE_TERMS},
@@ -345,5 +343,4 @@ async def delete_address_change(
         )
         await record_act(collection=address_changes_collection, action="address_change.discarded", record_id=address_change_id, session=session)
 
-    # One transaction, so the write and the log row recording it land together.
     await transact(db, discard_the_change)

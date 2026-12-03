@@ -74,11 +74,7 @@ Rows = list[Mapping[str, Any]]
 
 
 def _reads(identifier: str, records: RecordCollections) -> tuple[tuple[ReadCollection, Rows], ...]:
-    """The three record reads a Funktion stands on, in the order every lookup unpacks them.
-
-    Unbounded, as `resolve_subject`'s are: a capped list reads as a person holding fewer records
-    rather than as a truncated answer.
-    """
+    """The three record reads a Funktion stands on, unbounded, since a capped list reads as a person holding fewer records."""
 
     return (
         (records.saison_teams_collection, build_seat_pipeline(identifier)),
@@ -88,11 +84,7 @@ def _reads(identifier: str, records: RecordCollections) -> tuple[tuple[ReadColle
 
 
 def _judged(identifier: str, seat_rows: Rows, referee_rows: Rows, pupil_rows: Rows) -> FLSubject:
-    """The answer every lookup gives from the same three reads: one judgement, so no two can narrow differently.
-
-    Each list is the live part of the address's own records, so the gate never refuses a Funktion
-    holder.
-    """
+    """The subject the three reads give, each list the live part of the address's own records."""
 
     # Live rows alone, here and in the flag: a retired referee and a withdrawn team grant nothing, and
     # confirming one would open nothing.
@@ -144,10 +136,7 @@ def _judged(identifier: str, seat_rows: Rows, referee_rows: Rows, pupil_rows: Ro
 
 
 async def find_subject(identifier: str, records: RecordCollections) -> FLSubject:
-    """Every confirmed, live record this folded identifier matches, and whether its granting records are all unconfirmed.
-
-    Its reads gathered and outside any transaction; a caller inside one reads `roles_of`.
-    """
+    """Every confirmed, live record this folded identifier matches, and whether its granting records are all unconfirmed."""
 
     seat_rows, referee_rows, pupil_rows = await concurrently(
         *(aggregate_many_from_db(collection=collection, pipeline=pipeline) for collection, pipeline in _reads(identifier, records))
@@ -157,11 +146,7 @@ async def find_subject(identifier: str, records: RecordCollections) -> FLSubject
 
 
 async def find_own_entries(identifier: str, records: RecordCollections) -> tuple[FLSubject, frozenset[tuple[EntryKind, Any]]]:
-    """The gate's five reads, judged twice: the subject's answer, and every own record of the address.
-
-    The two only the gate pays for, a pending application's and a registration's, grant no panel and
-    so are read on no page render.
-    """
+    """The gate's five reads, judged twice: the subject's answer, and every own record of the address."""
 
     seat_rows, referee_rows, pupil_rows, bewerbung_rows, registrierung_rows = await concurrently(
         *(aggregate_many_from_db(collection=collection, pipeline=pipeline) for collection, pipeline in _reads(identifier, records)),
@@ -197,16 +182,13 @@ async def roles_of(
     # forgetting it is a TypeError rather than a read outside its own write.
     session: AsyncClientSession,
 ) -> FLSubject:
-    """What a person endpoint may authorise against: `find_subject`'s answer, read inside the caller's session.
-
-    One read at a time: a session runs one operation at a time, which PyMongo's `AsyncClientSession` documents and never
-    refuses, so gathered reads would race unseen here.
-    """
+    """What a person endpoint may authorise against: `find_subject`'s answer, read inside the caller's session."""
 
     # Folded whatever arrived: a header spelled otherwise than the store would otherwise authorise
     # nothing, every read matching the stored fold by equality.
     folded = sign_in_identifier(identifier)
 
+    # One read at a time: a session runs one operation at a time, which PyMongo documents and never refuses.
     seat_rows, referee_rows, pupil_rows = [
         await aggregate_many_from_db(collection=collection, pipeline=pipeline, session=session)
         for collection, pipeline in _reads(folded, records)
@@ -216,10 +198,9 @@ async def roles_of(
 
 
 def roles_from(identifier: str, *, seat_rows: Rows, referee_rows: Rows, pupil_rows: Rows) -> FLSubject:
-    """`roles_of`'s answer over rows a caller already read through the subject's own selections, so none is read twice.
+    """`roles_of`'s answer over rows a caller already read through the subject's own selections.
 
-    The rows must carry what `_judged` reads: each seat row's `austritt`, `name`, `shorthand`, seats and `SAISON_LOOKUP`'s `saison`, and
-    each person's stamp and retirement.
+    Each seat row carries `austritt`, `name`, `shorthand`, its seats and its season, and each person row its stamp and retirement.
     """
 
     return _judged(identifier, seat_rows, referee_rows, pupil_rows)
@@ -228,17 +209,11 @@ def roles_from(identifier: str, *, seat_rows: Rows, referee_rows: Rows, pupil_ro
 async def refuse_without_a_seat(
     identifier: str, records: RecordCollections, *, team_id: ObjectId, saison_id: str, session: AsyncClientSession
 ) -> None:
-    """`role_not_held` unless the person holds a seat on this team in this season, judged in the caller's session.
-
-    In-session because a seat may end between the page's check and this one.
-    """
+    """`role_not_held` unless the person holds a seat on this team in this season, judged in the caller's session, as a seat may end."""
 
     subject = await roles_of(identifier, records, session=session)
 
     refuse(find_role_refusal(seats=subject.seats, team_id=team_id, saison_id=saison_id))
-
-
-# --- The erasure: every step that reaches a person's data, run in one transaction.
 
 
 def _seat_entry(collection: Collection, row: Mapping[str, Any], seat: str) -> str:
@@ -250,10 +225,7 @@ def _seat_entry(collection: Collection, row: Mapping[str, Any], seat: str) -> st
 
 @dataclass(frozen=True, kw_only=True)
 class Subject:
-    """Every record one folded address holds, read before the erasure's first step writes.
-
-    Each step takes its rows from here: one reading after another step wrote would miss what that step removed and answer zero.
-    """
+    """Every record one folded address holds, read before the erasure's first step writes, which a later read would miss."""
 
     identifier: str
     saison_teams: Rows
@@ -267,10 +239,7 @@ class Subject:
     grants: Rows
 
     def records(self) -> list[str]:
-        """Each record this address alone holds as `collection/id`: what repeats its erasure after a restore.
-
-        A seat's row holds up to three people and another address's change names a second one, so neither stands here.
-        """
+        """Each record this address alone holds as `collection/id`: what repeats its erasure after a restore."""
 
         pupil = self.spieler
         kinds: tuple[tuple[Collection, Rows], ...] = (
@@ -286,8 +255,7 @@ class Subject:
     def seats(self) -> list[str]:
         """Each seat the address sits in as `collection/id/seat`, so a restore's replay reads this person's address.
 
-        A confirmed seat adds its `einwilligung.confirmed_at` as a fourth part: a seat passes to someone else, so a replay needs
-        to tell whether the row a snapshot holds still seats this person. A day is neither an address nor a name.
+        A confirmed seat adds its `confirmed_at`, telling a replay whether the snapshot's row still seats this person.
         """
 
         kinds: tuple[tuple[Collection, Rows], ...] = ((Collection.SAISON_TEAMS, self.saison_teams), (Collection.BEWERBUNGEN, self.bewerbungen))
@@ -309,11 +277,9 @@ async def resolve_subject(
     # The erasure's transaction, or the preview's snapshot, so the preview names the records of one moment.
     session: AsyncClientSession,
 ) -> Subject:
-    """What `identifier` holds, through the unnarrowed selections: an unconfirmed seat, a retired row and a declined registration included.
+    """What `identifier` holds, through the unnarrowed selections: an unconfirmed seat, a retired row and a declined registration included."""
 
-    One read at a time: a session runs one operation at a time, and gathered reads would race unseen.
-    """
-
+    # One read at a time: a session runs one operation at a time, and gathered reads would race unseen.
     async def read(collection: ReadCollection, pipeline: Sequence[Mapping[str, Any]]) -> Rows:
         return await aggregate_many_from_db(collection=collection, pipeline=pipeline, session=session)
 
@@ -330,10 +296,7 @@ async def resolve_subject(
 
 
 def _mail_sites_naming(row: Mapping[str, Any], identifier: str) -> list[str]:
-    """Where one `outbox` row names this folded address in full: its recipient, and a grant notice's address.
-
-    Compared as stored: every write stores a recipient folded, and a grant notice copies its address from a folded row.
-    """
+    """Where one `outbox` row names this folded address in full, compared as stored, since every write stores it folded."""
 
     held = {"to": row["to"], "data.address": (row.get("data") or {}).get("address") if row["kind"] == "grant" else None}
 
@@ -341,18 +304,10 @@ def _mail_sites_naming(row: Mapping[str, Any], identifier: str) -> list[str]:
 
 
 async def erase_the_mails_in_session(*, outbox_collection: AsyncCollection, identifier: str, session: AsyncClientSession) -> list[str]:
-    """Every mail to this folded address removed, owed or settled, and every grant notice about it still owed.
-
-    Every kind but those `ERASURE_SPARED_KINDS` names. A settled row's retention bounds a row nobody erases; no reader serves
-    an erased person's delivery history. No index serves the read, the collection holding a month of mail. Matched on the
-    sign-in fold, a recipient being stored as its mail was owed. A notice stores a change's new address masked, so it is
-    matched as masked: a completed change's old address was this person's own, which the fold cannot find, and another
-    person's mask reading alike costs that notice. Answers each field naming the address in full as `collection/id/path`. A
-    row matched by a mask alone stands on no line: a mask fits many people, so that row names nobody a replay could read
-    off it.
-    """
+    """Every mail to this folded address removed, owed or settled, and every grant notice about it, answering each full naming's path."""
 
     mask = masked_address(identifier)
+    # No index serves the read, the collection holding a month of mail.
     rows = await aggregate_many_from_db(
         collection=outbox_collection,
         pipeline=[
@@ -361,12 +316,14 @@ async def erase_the_mails_in_session(*, outbox_collection: AsyncCollection, iden
         ],
         session=session,
     )
+    # A notice stores a change's new address masked, which the fold cannot find; another person's mask reading alike costs that notice.
     masked = {row["_id"] for row in rows if row["kind"] == "grant" and (row.get("data") or {}).get("new_address") == mask}
     named = {row["_id"]: sites for row in rows if (sites := _mail_sites_naming(row, identifier))}
     ids = [*named, *(masked - named.keys())]
     if ids:
         await delete_many_from_db(collection=outbox_collection, db_filter={"_id": {"$in": ids}}, session=session)
 
+    # A row matched by its mask alone names nobody a replay could read off it, so it stands on no line.
     return [f"{outbox_collection.name}/{row_id}/{path}" for row_id, sites in named.items() for path in sites]
 
 
@@ -406,8 +363,7 @@ async def erase_the_pupil_in_session(
 ) -> FLErasure:
     """Erase what this folded address holds as a pupil, in the caller's transaction, answering the counts the sweep totals.
 
-    The season-after rule's whole erasure, and one share of `erase_everything`'s. A seat, a referee row, a grant, a mail
-    or a log line at the same address is another purpose's, so nothing here reaches one.
+    A seat, a referee row, a grant, a mail or a log line at the same address is another purpose's, so nothing here reaches one.
     """
 
     erased_registrierungen = await erase_registrierungen_in_session(
@@ -450,8 +406,7 @@ async def erase_everything(
 ) -> Erasure:
     """Erase every record of the subject's folded address, in the caller's transaction.
 
-    Every step reaching a person's references runs before the step removing the person. A request's route notes the
-    answer's `records`, `seats` and `rows` in its `Journal`, which writes the erasure's lines once it commits.
+    Every step reaching a person's references runs before the step removing the person.
     """
 
     identifier = subject.identifier
@@ -521,15 +476,10 @@ async def unreferenced_of(
     grants_collection: ReadCollection,
     address_changes_collection: ReadCollection,
 ) -> list[str]:
-    """Which of these addresses no record references.
-
-    Each collection is read once for the whole batch rather than once per address, the shape
-    `REFERENCES_ADDRESSES_MAX` bounds.
-    """
+    """Which of these addresses no record references, each collection read once for the whole batch."""
 
     folded = sorted({sign_in_identifier(identifier) for identifier in identifiers})
 
-    # No address, no read.
     if not folded:
         return []
 
@@ -566,9 +516,6 @@ async def unreferenced_of(
     return unreferenced(identifiers, referenced=referenced)
 
 
-# --- The season-after rule: the population named outside any transaction, each person judged again inside their own.
-
-
 async def saison_statuses(*, saisons_collection: AsyncCollection, session: AsyncClientSession | None = None) -> dict[str, FLSaisonStatus]:
     """Every season's status as stored now, never from a cache: in `session` where one is given, else outside any transaction."""
 
@@ -586,10 +533,7 @@ async def erasure_due_page(
     spieler_collection: AsyncCollection,
     registrierungen_collection: AsyncCollection,
 ) -> list[Mapping[str, Any]]:
-    """The first `size` due pupils with their id and address.
-
-    Read outside any transaction; each erasure judges its pupil again in its own.
-    """
+    """The first `size` due pupils with their id and address, read outside any transaction: each erasure judges its pupil again."""
 
     kept = kept_saison_ids(statuses)
     if kept is None:
@@ -610,17 +554,13 @@ async def erase_if_still_due(
     # landing between the population read and this transaction keeps the person.
     session: AsyncClientSession,
 ) -> FLErasure | None:
-    """Erase one pupil's own data where the rule holds in this transaction, or answer `None` where it does not.
-
-    The address is read off the row here and never handed in: an address change moves it between two reads. A squad
-    entry or a registration meeting this transaction's writes waits for it to end: the entry then finds nobody, and the
-    registration is stored for a pupil already gone.
-    """
+    """Erase one pupil's own data where the rule holds in this transaction, or answer `None` where it does not."""
 
     kept = kept_saison_ids(await saison_statuses(saisons_collection=saisons_collection, session=session))
     if kept is None:
         return None
 
+    # The address is read off the row here and never handed in: an address change moves it between two reads.
     pupils = await aggregate_many_from_db(
         collection=collections.spieler_collection, pipeline=[{"$match": {"_id": spieler_id}}, {"$project": {"email": 1}}], session=session
     )

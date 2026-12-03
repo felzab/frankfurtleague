@@ -38,9 +38,7 @@ async def pull_the_list_to_judge(
 ) -> list[Mapping[str, Any]]:
     """Read every grant, then write each one, in the caller's transaction.
 
-    A snapshot re-validates no read: a rival judging the list writes the same rows, so whichever
-    lands second meets a write conflict and retries. The anchor sits beside the read it protects, so
-    no caller can judge the list without writing every row of it.
+    A snapshot re-validates no read, so a rival judging the list writes the same rows, and the second to land retries.
     """
 
     grants = await read_grants(grants_collection=grants_collection, session=session)
@@ -63,11 +61,7 @@ async def read_admin_tier_of(
     # The admin guard's snapshot, which an admin view shares; a caller reading the grant alone needs none.
     session: AsyncClientSession | None = None,
 ) -> tuple[FLAdminTier, datetime] | None:
-    """The tier this folded address holds at `now`, and when it took effect, or `None`, a waiting row holding nothing yet.
-
-    At sign-in, a person named on a waiting addition is admitted by nothing but their other records, and a person holding a
-    seat keeps Konto through the wait.
-    """
+    """The tier this folded address holds at `now`, and when it took effect, or `None`, a waiting row holding nothing yet."""
 
     found = await grants_collection.find_one({"address": address}, {"admin_tier": 1, "effective_from": 1}, session=session)
     if found is None or not in_effect(found, now):

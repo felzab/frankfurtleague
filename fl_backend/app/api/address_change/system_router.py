@@ -111,7 +111,6 @@ async def _make_the_due_change_take_effect(
         )
         return "effective"
 
-    # Every judgement the confirmation makes, at the end of the waiting time as at its start.
     await end_the_change_in_session(
         address_changes_collection=collections.address_changes_collection,
         db_filter={"_id": record["_id"]},

@@ -76,10 +76,7 @@ async def post_ban_list_entry(
     address = str(ban_list_data.email)
 
     async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> str:
-        # Every refusal of the ban, in the write's transaction or the dry run's snapshot alike, and the season it counts from.
-        # Through the session: the rollover moves the season and sweeps the lapsed bans in one
-        # transaction, and a season read outside this snapshot counts a ban one season short against
-        # a list already swept.
+        # Through the session: a season read outside it counts a ban one season short against a list the rollover swept.
         running_saison_id = await pull_governing_saison_id(saisons_collection=saisons_collection, session=session)
         refuse(find_no_saison_refusal(running_saison_id=running_saison_id))
 

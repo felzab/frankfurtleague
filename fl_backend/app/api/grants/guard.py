@@ -1,5 +1,3 @@
-"""Here beside the grants it reads, so the core's session check depends on no slice."""
-
 from http import HTTPStatus
 from typing import Annotated, Final
 
@@ -22,8 +20,7 @@ async def verify_actor_is_admin(
 ) -> None:
     """Refuse an actor who holds no grant in effect, read per request, or one who signed in before its date."""
 
-    # Folded, as every grant is stored, or a mixed-case identifier locks an administrator out of the
-    # panel. Either tier admits: `owner` holds every power `administration` does.
+    # Folded, as every grant is stored, or a mixed-case identifier locks an administrator out of the panel.
     grant = await read_admin_tier_of(
         grants_collection=grants_collection, address=sign_in_identifier(actor.email), now=germany_now, session=session
     )
@@ -35,5 +32,5 @@ async def verify_actor_is_admin(
 
 
 # An administrator's router's guards, in the order they run: the key, then the grant, then the actor bound for the
-# request's writes. A tuple, as the other tiers' are.
+# request's writes.
 ADMIN_TIER: Final = (Depends(verify_access_admin), Depends(verify_actor_is_admin), Depends(bind_actor))
