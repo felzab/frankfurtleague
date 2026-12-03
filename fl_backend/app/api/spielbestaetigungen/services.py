@@ -1055,47 +1055,80 @@ def build_call_off_told_filter(row_ids: Sequence[Any]) -> dict[str, Any]:
     }
 
 
-def reinstated_notice_of(spiel: Mapping[str, Any], *, now: datetime) -> FLSpielReinstatedData | None:
-    """The notice that a called-off fixture takes place after all: its slot as the save left it, named through the join.
+def lifts_a_call_off(*, stored: Mapping[str, Any], changed: Mapping[str, Any], now: datetime) -> bool:
+    """Whether a save leaving the fixture `stored` as `changed` lifts a call-off: the event gone, and a whole slot to come.
 
-    `None` where the fixture holds no day, hour or second side, or its kick-off has passed: as a call-off's own notice,
-    it is about a slot to come.
+    A notice about a slot lacking its day, its hour or a side, or one already kicked off, would tell nobody when to
+    come, as a call-off's own notice is about a slot to come.
     """
 
-    ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
-    if ansetzung is None or not _to_come(spiel, now=now):
-        return None
+    return (
+        stored.get("sonderereignis") is not None
+        and changed.get("sonderereignis") is None
+        and changed.get("date") is not None
+        and changed.get("time") is not None
+        and all(team_id_of(changed, side) is not None for side in SIDES)
+        and _to_come(changed, now=now)
+    )
 
-    appointment = FLSpielMailAppointment(team1=ansetzung.team1, team2=ansetzung.team2, date=ansetzung.date, time=ansetzung.time)
-    return FLSpielReinstatedData(kind="spiel_reinstated", appointment=appointment)
+
+@dataclass(frozen=True)
+class LiftNotice:
+    """One mailbox a lifted call-off tells, as the call-off's own mail went: its key, address, row and seat, and the row's party."""
+
+    key: str
+    to: str
+    reference: FLOutboxReference
+    team: FLOutboxTeam | None
+    party: Mapping[str, Any]
+
+    def owed(self, data: FLSpielReinstatedData) -> OwedMail:
+        return OwedMail(key=self.key, to=self.to, data=data, reference=self.reference, team=self.team)
 
 
-def reinstated_mails_of(
+def lift_notices_of(
     *,
     told: Iterable[Mapping[str, Any]],
     parties: Mapping[Any, Mapping[str, Any]],
     referee_addresses: Mapping[Any, str],
-    data: FLSpielReinstatedData,
-) -> list[OwedMail]:
-    """One mail for each call-off notice in `told`, keyed as `team_mails` keys one, so a replayed save owes nothing twice.
+    spiel: Mapping[str, Any],
+) -> list[LiftNotice]:
+    """One notice for each call-off mail in `told` whose party is still `spiel`'s, keyed as `team_mails` keys one.
 
-    `parties` maps each row the notices are about to its party. A club's goes to the mailbox the call-off told, about
-    the same seat, so the hand-out drops it where that seat no longer holds it. A referee's goes to their address as it
-    stands, as every referee notice does; an erasure takes a referee's rows, leaving no notice to follow.
+    `parties` maps each row the mails are about to its party. A party taken off the fixture since is told nothing, as the
+    pass tells such a party first that it was taken off: the match it was told is off stays off for it. A club's notice
+    goes to the mailbox the call-off told, about the same seat, so the hand-out drops it where that seat no longer holds
+    it. A referee's goes to their address as it stands, as every referee notice does; an erasure takes a referee's rows,
+    leaving no notice to follow. The key makes a replayed save owe nothing twice.
     """
 
-    mails: list[OwedMail] = []
-    for notice in told:
-        reference = FLOutboxReference.model_validate(notice["reference"])
+    fielded = {party_key(party) for party in parties_of(spiel)}
+    notices: list[LiftNotice] = []
+    for mail in told:
+        reference = FLOutboxReference.model_validate(mail["reference"])
         party = parties[reference.id]
+        if party_key(party) not in fielded:
+            continue
         if party["kind"] == "team":
             key = f"spielbestaetigung/{reference.id}/reinstated/{reference.seat}"
-            team = FLOutboxTeam.model_validate(notice["team"])
-            mails.append(OwedMail(key=key, to=notice["to"], data=data, reference=reference, team=team))
+            team = FLOutboxTeam.model_validate(mail["team"])
+            notices.append(LiftNotice(key=key, to=mail["to"], reference=reference, team=team, party=party))
         elif (address := referee_addresses.get(party["schiedsrichter_id"])) is not None:
-            mails.append(OwedMail(key=f"spielbestaetigung/{reference.id}/reinstated", to=address, data=data, reference=reference))
+            key = f"spielbestaetigung/{reference.id}/reinstated"
+            notices.append(LiftNotice(key=key, to=address, reference=reference, team=None, party=party))
 
-    return mails
+    return notices
+
+
+def reinstated_notice_of(spiel: Mapping[str, Any]) -> FLSpielReinstatedData:
+    """The notice's facts: the slot of a fixture `lifts_a_call_off` judged lifted, its sides named through the join."""
+
+    ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
+    if ansetzung is None:
+        raise ValueError("a lifted call-off's fixture holds its day, its hour and both sides")
+
+    appointment = FLSpielMailAppointment(team1=ansetzung.team1, team2=ansetzung.team2, date=ansetzung.date, time=ansetzung.time)
+    return FLSpielReinstatedData(kind="spiel_reinstated", appointment=appointment)
 
 
 def moved_notice_of(*, appointment: FLSpielMailAppointment, moved_to: FLSpielMailAnsetzung | None, stays: bool) -> FLSpielMovedData:

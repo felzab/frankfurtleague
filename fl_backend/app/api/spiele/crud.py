@@ -10,12 +10,24 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import drop_nameless_entries
+from app.api.outbox.services import enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal, has_started
 from app.api.spielberichte.crud import stamp_the_adoption
 from app.api.spielberichte.services import sides_of
-from app.api.spielbestaetigungen.crud import pull_party_names
-from app.api.spielbestaetigungen.services import CLOSE_FIELDS, build_holding_filter, parties_mailed, parties_told_of_the_change
+from app.api.spielbestaetigungen.crud import JUDGED_SPIEL_FIELDS, anchor_the_referees_told, pull_named_spiele, pull_party_names
+from app.api.spielbestaetigungen.services import (
+    CLOSE_FIELDS,
+    LiftNotice,
+    build_call_off_told_filter,
+    build_holding_filter,
+    lift_notices_of,
+    lifts_a_call_off,
+    parties_mailed,
+    parties_told_of_the_change,
+    party_key,
+    reinstated_notice_of,
+)
 from app.api.spiele.schemas import (
     SPIEL_PATCH_WRITTEN_FIELDS,
     FLBracketFault,
@@ -75,6 +87,7 @@ from app.api.teams.services import ZERO_STATISTIK, build_statistik_by_team, buil
 from app.api.teams.standings import DecidedStanding, build_decided_standings
 from app.core import clock
 from app.core.codes import Code
+from app.core.collections import Collection
 from app.core.crud import (
     VERSION_FIELD,
     aggregate_many_from_db,
@@ -760,7 +773,10 @@ async def preview_spiel_save(
     now: datetime,
     session: AsyncClientSession,
 ) -> FLPatchSpielDataResponse:
-    """What this payload would move, destroy and have the confirmation pass mail, judged against the season as it stands, written nowhere.
+    """What this payload would move, destroy and mail, judged against the season as it stands, written nowhere.
+
+    The parties mailed are those the confirmation pass would tell of the change, and those a save lifting a call-off
+    tells itself (`pull_lift_notices`).
 
     No transaction: a preview that took a write lock would be paying for a question. Read in a snapshot `session`
     instead, so a referee erased under it, rows and record in one write, is either named or reached by no row.
@@ -776,13 +792,10 @@ async def preview_spiel_save(
         session=session,
     )
     austritte = {team_id: member.departed_from for team_id, member in judged.membership.items() if member.departed_from is not None}
+    stored = stored_in_slice(spiel_id, judged.season).model_dump(context={"keep_oid": True})
+    changed = judged.patched.model_dump(context={"keep_oid": True})
     told = parties_told_of_the_change(
-        rows=rows,
-        stored=stored_in_slice(spiel_id, judged.season).model_dump(context={"keep_oid": True}),
-        changed=judged.patched.model_dump(context={"keep_oid": True}),
-        stored_austritte=austritte,
-        changed_austritte=austritte,
-        now=now,
+        rows=rows, stored=stored, changed=changed, stored_austritte=austritte, changed_austritte=austritte, now=now
     )
     # The told clubs' seats in the same snapshot, which the pass mails through: a club holding no confirmed seat is told nothing.
     told_teams = [party["team_id"] for party in told if party["kind"] == "team"]
@@ -797,6 +810,16 @@ async def preview_spiel_save(
         else []
     )
     told = parties_mailed(told, kontakte={row["team_id"]: row.get("kontakte") for row in seats})
+    # And those the save's own notice tells, read as the save reads them, each party once.
+    if lifts_a_call_off(stored=stored, changed=changed, now=now):
+        lifted = await pull_lift_notices(
+            spiel_id=spiel_id,
+            spiel=changed,
+            collections=collections,
+            spielbestaetigungen_collection=spielbestaetigungen_collection,
+            session=session,
+        )
+        told = list({party_key(party): party for party in [*told, *(notice.party for notice in lifted)]}.values())
     names = await pull_party_names(
         parties=told,
         team_names={team_id: member.name for team_id, member in judged.membership.items()},
@@ -818,6 +841,111 @@ async def preview_spiel_save(
         voided_ergebnisse=voided_ergebnisse_of([*advanced_to, *released_sides]),
         version=judged.patched.version,
         recipients=recipients_named(told, names=names),
+    )
+
+
+async def pull_lift_notices(
+    *,
+    spiel_id: CustomObjectId,
+    spiel: Mapping[str, Any],
+    collections: SpielSaveCollections,
+    spielbestaetigungen_collection: ReadCollection,
+    session: AsyncClientSession,
+) -> list[LiftNotice]:
+    """Every notice a save lifting the call-off of `spiel` owes and has not owed yet, the one read of the save and its dry run.
+
+    The mailboxes the call-off's own mails went to, read off those mails, for the parties still `spiel`'s
+    (`lift_notices_of`). Shared, so the save's question names exactly whom the save mails.
+    """
+
+    rows = await pull_whole_from_db(
+        collection=spielbestaetigungen_collection,
+        db_filter={"spiel_id": spiel_id, "closed.reason": "cancelled"},
+        projection={"_id": 1, "party": 1},
+        session=session,
+    )
+    if not rows:
+        return []
+
+    # The fixtures' own database handle, as `record_act` reaches the action log, so the save takes no dependency of its own.
+    outbox_collection = collections.spiele_collection.database[Collection.OUTBOX]
+    told = await pull_whole_from_db(
+        collection=outbox_collection,
+        db_filter=build_call_off_told_filter([row["_id"] for row in rows]),
+        projection={"_id": 0, "to": 1, "reference": 1, "team": 1},
+        session=session,
+    )
+    parties = {row["_id"]: row["party"] for row in rows}
+    referee_ids = sorted(
+        {party["schiedsrichter_id"] for party in (parties[mail["reference"]["id"]] for mail in told) if party["kind"] == "schiedsrichter"},
+        key=str,
+    )
+    referees = (
+        await pull_whole_from_db(
+            collection=collections.schiedsrichter_collection,
+            db_filter={"_id": {"$in": referee_ids}},
+            projection=["kontakt.email"],
+            session=session,
+        )
+        if referee_ids
+        else []
+    )
+    notices = lift_notices_of(
+        told=told, parties=parties, referee_addresses={referee["_id"]: referee["kontakt"]["email"] for referee in referees}, spiel=spiel
+    )
+    if not notices:
+        return []
+
+    # A notice owed already, by this save's replay or an earlier lift, is owed nothing again, as `enqueue_mails` judges.
+    owed = await pull_whole_from_db(
+        collection=outbox_collection,
+        db_filter={"key": {"$in": [notice.key for notice in notices]}},
+        projection={"_id": 0, "key": 1},
+        session=session,
+    )
+    stored_keys = {row["key"] for row in owed}
+
+    return [notice for notice in notices if notice.key not in stored_keys]
+
+
+async def tell_a_lifted_call_off(
+    *,
+    spiel_id: CustomObjectId,
+    stored: Mapping[str, Any],
+    collections: SpielSaveCollections,
+    spielbestaetigungen_collection: ReadCollection,
+    now: datetime,
+    session: AsyncClientSession,
+) -> None:
+    """Owe each mailbox a call-off of this fixture told the notice that it takes place after all, where the save lifted it.
+
+    `stored` is the fixture as read before the save. The call-off closed the rows it told about, and the mint asks nobody
+    about a fixture on its own day, so this save is the one write left to tell them.
+    """
+
+    (saved,) = await pull_named_spiele(
+        spiele_collection=collections.spiele_collection, db_filter={"_id": spiel_id}, projection=JUDGED_SPIEL_FIELDS, session=session
+    )
+    if not lifts_a_call_off(stored=stored, changed=saved, now=now):
+        return
+
+    notices = await pull_lift_notices(
+        spiel_id=spiel_id, spiel=saved, collections=collections, spielbestaetigungen_collection=spielbestaetigungen_collection, session=session
+    )
+    referee_ids = sorted({notice.party["schiedsrichter_id"] for notice in notices if notice.party["kind"] == "schiedsrichter"}, key=str)
+    if referee_ids:
+        # The referees whose addresses were read, so an erasure or an address moved beside this save conflicts with it
+        # rather than leaving the address it left told.
+        await anchor_the_referees_told(
+            schiedsrichter_collection=collections.schiedsrichter_collection, schiedsrichter_ids=referee_ids, session=session
+        )
+
+    data = reinstated_notice_of(saved)
+    await enqueue_mails(
+        outbox_collection=collections.spiele_collection.database[Collection.OUTBOX],
+        session=session,
+        mails=[notice.owed(data) for notice in notices],
+        now=now,
     )
 
 

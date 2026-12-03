@@ -732,7 +732,8 @@ class FLPatchSpielDataResponse(BaseReadModel):
 
     `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
     this Spieltag. `voided_ergebnisse` is the set a save names in its body to delete those results, and `recipients`, on a
-    `dry_run` alone, every party the confirmation pass would mail of the change.
+    `dry_run` alone, every party the change would mail, through the confirmation pass or the save's notice of a lifted
+    call-off.
     """
 
     advanced_to: list[CustomSpielNr]
@@ -741,5 +742,6 @@ class FLPatchSpielDataResponse(BaseReadModel):
     voided_ergebnisse: list[FLSpielVoidedErgebnis]
     version: int
     # Each party the pass mails about this fixture once it is saved so, and would not as it stands: told of the move,
-    # of the referee taken off it, or of its call-off. Null on a save.
+    # of the referee taken off it, or of its call-off; and each the save itself tells that its call-off is lifted. Null
+    # on a save.
     recipients: list[FLSpielRecipient] | None

@@ -2466,9 +2466,10 @@ export const getSpielePatchSpielUrl = (spielId: string, params?: SpielePatchSpie
  *
  * A save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises
  * no `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches
- * nothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the
- * later results the save would delete, which the save's `voided_ergebnisse` must name back. A save lifting a call-off
- * owes each mailbox the call-off told the notice that the match takes place after all.
+ * nothing. A save lifting a call-off owes each mailbox the call-off told, of a party still the fixture's, the notice
+ * that the match takes place after all. A `dry_run` writes nothing and answers the same report, with the parties the
+ * save would mail, through the confirmation pass or that notice, and the later results the save would delete, which
+ * the save's `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpiel = async (

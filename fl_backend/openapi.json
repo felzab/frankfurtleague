@@ -7491,7 +7491,7 @@
         "type": "object"
       },
       "FLPatchSpielDataResponse": {
-        "description": "The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.\n\n`advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for\nthis Spieltag. `voided_ergebnisse` is the set a save names in its body to delete those results, and `recipients`, on a\n`dry_run` alone, every party the confirmation pass would mail of the change.",
+        "description": "The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.\n\n`advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for\nthis Spieltag. `voided_ergebnisse` is the set a save names in its body to delete those results, and `recipients`, on a\n`dry_run` alone, every party the change would mail, through the confirmation pass or the save's notice of a lifted\ncall-off.",
         "properties": {
           "advanced_to": {
             "items": {
@@ -20712,7 +20712,7 @@
         ]
       },
       "patch": {
-        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises\nno `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches\nnothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the\nlater results the save would delete, which the save's `voided_ergebnisse` must name back. A save lifting a call-off\nowes each mailbox the call-off told the notice that the match takes place after all.",
+        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises\nno `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches\nnothing. A save lifting a call-off owes each mailbox the call-off told, of a party still the fixture's, the notice\nthat the match takes place after all. A `dry_run` writes nothing and answers the same report, with the parties the\nsave would mail, through the confirmation pass or that notice, and the later results the save would delete, which\nthe save's `voided_ergebnisse` must name back.",
         "operationId": "spiele_patch_spiel",
         "parameters": [
           {

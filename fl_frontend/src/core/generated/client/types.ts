@@ -3522,7 +3522,8 @@ export interface FLPatchSpielDataPayload {
  *
  * `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
  * this Spieltag. `voided_ergebnisse` is the set a save names in its body to delete those results, and `recipients`, on a
- * `dry_run` alone, every party the confirmation pass would mail of the change.
+ * `dry_run` alone, every party the change would mail, through the confirmation pass or the save's notice of a lifted
+ * call-off.
  */
 export interface FLPatchSpielDataResponse {
   /** @items.exclusiveMinimum 0 */

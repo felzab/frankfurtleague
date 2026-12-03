@@ -1,18 +1,14 @@
-from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Query
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
-from app.api.outbox.services import enqueue_mails
-from app.api.spielbestaetigungen.crud import JUDGED_SPIEL_FIELDS, anchor_the_referees_told, pull_named_spiele
-from app.api.spielbestaetigungen.services import build_call_off_told_filter, reinstated_mails_of, reinstated_notice_of
 from app.api.spiele.crud import (
-    SpielSaveCollections,
     SpielSaveHandles,
     preview_spiel_save,
     save_spiel_in_session,
+    tell_a_lifted_call_off,
 )
 from app.api.spiele.editor import FLSpieleAdminSingleResponse, read_spiel_editor
 from app.api.spiele.schemas import (
@@ -24,9 +20,8 @@ from app.api.spiele.services import (
 )
 from app.api.spieltage.schemas import FLSpieleSpielplanAdminResponse
 from app.api.spieltage.services import build_admin_spielplan, current_spieltag_id
-from app.core.collections import Collection
 from app.core.concurrency import concurrently
-from app.core.crud import aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
+from app.core.crud import aggregate_many_from_db, pull_many_from_db, pull_one_from_db
 from app.core.dependencies import (
     AufstellungenReadCollection,
     DBClient,
@@ -42,7 +37,6 @@ from app.core.dependencies import (
     SpielorteReadCollection,
     SpieltageReadCollection,
 )
-from app.core.readonly import ReadCollection
 from app.core.routing import SAFE_WHEN, by_id
 from app.core.transactions import transact
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
@@ -132,8 +126,7 @@ async def patch_spiel(
     spiel_data: FLPatchSpielDataPayload,
     db: DBClient,
     collections: SpielSaveHandles,
-    # Read on a `dry_run`, for whom the confirmation pass would mail of the save, and by a save lifting a call-off, for
-    # the rows its notices were about.
+    # Read for whom the save mails: on a `dry_run`, and by a save lifting a call-off, for the rows its notices are about.
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     session: SnapshotSession,
     germany_now: GermanyNow,
@@ -148,9 +141,10 @@ async def patch_spiel(
 
     A save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises
     no `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches
-    nothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the
-    later results the save would delete, which the save's `voided_ergebnisse` must name back. A save lifting a call-off
-    owes each mailbox the call-off told the notice that the match takes place after all.
+    nothing. A save lifting a call-off owes each mailbox the call-off told, of a party still the fixture's, the notice
+    that the match takes place after all. A `dry_run` writes nothing and answers the same report, with the parties the
+    save would mail, through the confirmation pass or that notice, and the later results the save would delete, which
+    the save's `voided_ergebnisse` must name back.
     """
 
     if dry_run:
@@ -172,8 +166,9 @@ async def patch_spiel(
             spiel_id=spiel_id, payload=spiel_data, collections=collections, adopts_bericht=adopts_bericht, now=germany_now, session=session
         )
         if stored.get("sonderereignis") is not None:
-            await _tell_a_lifted_call_off(
+            await tell_a_lifted_call_off(
                 spiel_id=spiel_id,
+                stored=stored,
                 collections=collections,
                 spielbestaetigungen_collection=spielbestaetigungen_collection,
                 now=germany_now,
@@ -185,63 +180,3 @@ async def patch_spiel(
     # `transact` rather than a bare `start_transaction`: two saves in one season can
     # write-conflict on the same advanced fixture.
     return await transact(db, write_and_resolve_the_bracket)
-
-
-async def _tell_a_lifted_call_off(
-    *,
-    spiel_id: CustomObjectId,
-    collections: SpielSaveCollections,
-    spielbestaetigungen_collection: ReadCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
-    """Owe every mailbox a call-off of this fixture told the notice that it takes place after all, where the save lifted it.
-
-    The call-off closed the rows it told about, and the mint asks nobody about a fixture on its own day, so this save is
-    the one write left to tell them. Only those the call-off told, read off its own mails: a seat filled since was told
-    nothing, and is asked by the mint where the fixture's day is still ahead.
-    """
-
-    found = await pull_named_spiele(
-        spiele_collection=collections.spiele_collection, db_filter={"_id": spiel_id}, projection=JUDGED_SPIEL_FIELDS, session=session
-    )
-    if found[0].get("sonderereignis") is not None or (data := reinstated_notice_of(found[0], now=now)) is None:
-        return
-
-    rows = await pull_whole_from_db(
-        collection=spielbestaetigungen_collection,
-        db_filter={"spiel_id": spiel_id, "closed.reason": "cancelled"},
-        projection={"_id": 1, "party": 1},
-        session=session,
-    )
-    if not rows:
-        return
-
-    # The fixtures' own database handle, as `record_act` reaches the action log, so the save takes no dependency of its own.
-    outbox_collection = collections.spiele_collection.database[Collection.OUTBOX]
-    told = await pull_whole_from_db(
-        collection=outbox_collection,
-        db_filter=build_call_off_told_filter([row["_id"] for row in rows]),
-        projection={"_id": 0, "to": 1, "reference": 1, "team": 1},
-        session=session,
-    )
-    parties = {row["_id"]: row["party"] for row in rows}
-    told_parties = [parties[notice["reference"]["id"]] for notice in told]
-    referee_ids = sorted({party["schiedsrichter_id"] for party in told_parties if party["kind"] == "schiedsrichter"}, key=str)
-    referee_addresses: dict[Any, str] = {}
-    if referee_ids:
-        referees = await pull_whole_from_db(
-            collection=collections.schiedsrichter_collection,
-            db_filter={"_id": {"$in": referee_ids}},
-            projection=["kontakt.email"],
-            session=session,
-        )
-        referee_addresses = {referee["_id"]: referee["kontakt"]["email"] for referee in referees}
-        # The referees whose addresses were read, so an erasure or an address moved beside this save conflicts with it
-        # rather than leaving the address it left told.
-        await anchor_the_referees_told(
-            schiedsrichter_collection=collections.schiedsrichter_collection, schiedsrichter_ids=referee_ids, session=session
-        )
-
-    mails = reinstated_mails_of(told=told, parties=parties, referee_addresses=referee_addresses, data=data)
-    await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)

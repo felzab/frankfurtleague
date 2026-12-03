@@ -1274,25 +1274,26 @@ class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
     async def test_each_mailbox_told_of_the_call_off_is_told_once_that_the_match_takes_place(self, mongo_replica_set_url: str):
         """Told by nothing else, a party would stay away from a match that is played after all.
 
-        The call-off closed its rows, and on the match's own day the mint asks nobody. A call-off lifted again before
-        any pass told it owes nobody a second notice.
+        The call-off closed its rows, and on the match's own day the mint asks nobody. The save's question names them, as
+        it names whom any save mails. A call-off lifted again before any pass told it owes nobody a second notice.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[Pass, Pass, Pass]:
+        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[Pass, Pass, Pass, list[list[str]]]:
             # Confirmed, as the save lifting the call-off books the referee again.
             einwilligung = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=YESTERDAY)
             await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"einwilligung": einwilligung}})
             await sweep(database, client)
             await move(database, client, SPIEL, sonderereignis="ausgefallen")
             called_off = await sweep(database, client)
-            await move(database, client, SPIEL, sonderereignis=None)
+            asked = [await move(database, client, SPIEL, sonderereignis=None)]
             lifted = await sweep(database, client)
             await move(database, client, SPIEL, sonderereignis="ausgefallen")
-            await move(database, client, SPIEL, sonderereignis=None)
+            asked.append(await move(database, client, SPIEL, sonderereignis=None))
+            named = [sorted(party.name for party in answer.recipients or []) for answer in asked]
 
-            return called_off, lifted, await sweep(database, client)
+            return called_off, lifted, await sweep(database, client), named
 
-        called_off, lifted, again = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)])
+        called_off, lifted, again, named = await on_a_league(mongo_replica_set_url, body, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)])
 
         def mailboxes(teams: list[Any], referees: list[Any]) -> list[str]:
             clubs = [recipient.address for notice in teams for recipient in notice.recipient]
@@ -1306,6 +1307,7 @@ class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
             ("Alpha", "Beta", NEXT_WEEK, "18:00:00")
         }
         assert (again.spiel_reinstated, again.schiedsrichter_spiel_reinstated) == ([], []), "a lift was told twice"
+        assert named == [["Alpha", "Beta", "Pfiff"], []], "the save's question names other parties than it mails"
 
 
 # --- A SAVE MOVING A FIXTURE beside a step of the pass. No referee is booked, whom both would write, so the fixture is the
