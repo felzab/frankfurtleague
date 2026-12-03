@@ -18,6 +18,7 @@ from app.shared.schemas.custom import (
     CustomNonEmptyString,
     CustomObjectId,
     CustomOptionalDateString,
+    CustomOptionalString,
     CustomOptionalTimeString,
     CustomShorthand,
     CustomSpielNr,
@@ -539,8 +540,6 @@ SPIEL_NOTE_MAX_LENGTH: Final = 4096
 class FLPatchSpielDataPayload(BasePayload):
     # No `spiel_id`: the path names the match, the body describes the change (RFC 5789).
 
-    # `empty_strings_to_none` turns an unpicked select's "" into null, the ordinary fixture, so
-    # clearing the control and choosing nothing are one answer rather than two.
     sonderereignis: FLSonderereignis | None
 
     team1: FLSpielTeamFieldPayload | None
@@ -560,9 +559,9 @@ class FLPatchSpielDataPayload(BasePayload):
     spielort: FLSpielortFieldPayload | None
     schiedsrichter: FLSpielSchiedsrichterFieldPayload | None
 
-    # Required too, since the `$set` overwrites a field the request omits; "" becomes None below, which is how a note is
-    # removed.
-    note: str | None = Field(max_length=SPIEL_NOTE_MAX_LENGTH)
+    # Required too, since the `$set` overwrites a field the request omits; a blank note is read as None, which is how a
+    # note is removed.
+    note: CustomOptionalString = Field(max_length=SPIEL_NOTE_MAX_LENGTH)
 
     # The `version` the editor was served, with no default: the save is refused once another write has raised it
     # (`version_stale`), a referee's decline emptying the slot among them.
@@ -572,13 +571,6 @@ class FLPatchSpielDataPayload(BasePayload):
     # the person confirmed. The write refuses where it would delete any other set (`voided_results_stale`), so the empty
     # default deletes nothing unasked.
     voided_ergebnisse: list[FLSpielVoidedErgebnis] = Field(default_factory=list)
-
-    @model_validator(mode="before")
-    @classmethod
-    def empty_strings_to_none(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            return {k: (None if isinstance(v, str) and v.strip() == "" else v) for k, v in data.items()}
-        return data
 
 
 # What the wholesale save writes: the payload's fields, its two preconditions apart. `version` reaches the write from the
