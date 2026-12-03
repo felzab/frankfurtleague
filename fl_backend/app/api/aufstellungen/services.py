@@ -22,12 +22,10 @@ _LOCK_BEFORE: Final = timedelta(hours=AUFSTELLUNG_LOCK_HOURS)
 
 
 def _at_anpfiff_time(date: str, time: str, *, days_back: int) -> datetime:
-    """The UTC instant `days_back` days before the fixture's day, at its kick-off's clock time in Berlin.
+    """The UTC instant `days_back` days before the fixture's day, at its kick-off's clock time in Berlin."""
 
-    Counted back on the naive wall time and converted once, so a mark across a clock change keeps the kick-off's hour:
-    the day before a Sunday 16:00 kick-off is Saturday 16:00, on the night summer time ends too.
-    """
-
+    # Counted back on the naive wall time and converted once, so a mark across a clock change keeps the kick-off's hour:
+    # the day before a Sunday 16:00 kick-off is Saturday 16:00, on the night summer time ends too.
     wall_day = clock.days_after(day=date, days=-days_back)
 
     return clock.german_instant(wall_day, time)
@@ -77,11 +75,9 @@ def build_aufstellung_reminder_filter(*, saison_id: str, today: str) -> dict[str
 
 
 def aufstellung_reminder_key(*, spiel_id: Any, team_id: Any, seat: str) -> str:
-    """The key of a club's line-up reminder for a fixture to one seat's mailbox: any seat's stored is the club reminded.
+    """The key of a club's line-up reminder for a fixture to one seat's mailbox: any seat's stored is the club reminded."""
 
-    No line-up document exists to stamp, so the outbox row, kept far past the window, holds the reminder to one.
-    """
-
+    # No line-up document exists to stamp, so the outbox row, kept far past the window, holds the reminder to one.
     return f"aufstellung/{spiel_id}/{team_id}/{seat}"
 
 
@@ -95,7 +91,7 @@ def find_undated_refusal(marks: FLAufstellungMarks | None) -> APIError | None:
 
 
 def find_locked_refusal(marks: FLAufstellungMarks | None) -> APIError | None:
-    """`aufstellung_locked`: from the lock the line-up is the administration's. A seat's alone, and never for being due or overdue."""
+    """`aufstellung_locked`: from the lock the line-up is the administration's, refused to a seat alone and never for being due or overdue."""
 
     if marks is None or marks.phase != "locked":
         return None
@@ -134,12 +130,10 @@ def newly_named(entries: Sequence[FLAufstellungEntry], saved: Mapping[str, Any] 
 def find_not_in_kader_refusal(
     *, entries: Sequence[FLAufstellungEntry], new: set[ObjectId], nameless: int, kader: Sequence[Mapping[str, Any]]
 ) -> tuple[FieldFault, ...]:
-    """`spieler_not_in_kader`: a pupil newly named is in the club's live squad, and an entry naming nobody is one the line-up holds.
-
-    A save keeps at most the `nameless` stored entries naming nobody, since only an erasure makes one; each fault names its entry's path.
-    """
+    """`spieler_not_in_kader`: a pupil newly named is in the club's live squad, and an entry naming nobody is one the line-up holds."""
 
     live = {row["spieler_id"] for row in kader if row["inactive_since"] is None}
+    # A save keeps at most the `nameless` stored entries naming nobody, since only an erasure makes one.
     nobody = [index for index, entry in enumerate(entries) if entry.spieler_id is None]
     return tuple(
         FieldFault(path=("spieler", index, "spieler_id"), code=Code.SPIELER_NOT_IN_KADER, status=HTTPStatus.CONFLICT)
@@ -149,12 +143,10 @@ def find_not_in_kader_refusal(
 
 
 def find_nominee_refusal(*, entries: Sequence[FLAufstellungEntry], kader: Sequence[Mapping[str, Any]]) -> FieldFault | None:
-    """`aufstellung_nominee_without_shortage`: a line-up names nominees only into the gap its regular players leave below eleven.
+    """`aufstellung_nominee_without_shortage`: a line-up names nominees only into the gap its regular players leave below eleven."""
 
-    A pupil holding no squad row of the club, and an entry naming nobody, count as regular players: only a row says who
-    was nominated late.
-    """
-
+    # A pupil holding no squad row of the club, and an entry naming nobody, count as regular players: only a row says who
+    # was nominated late.
     nominees = {row["spieler_id"] for row in kader if row["is_nachnominiert"]}
     named_nominees = sum(entry.spieler_id in nominees for entry in entries)
     regular = len(entries) - named_nominees
@@ -222,10 +214,7 @@ PUBLIC_AUFSTELLUNGEN_AS = "aufstellungen_rows"
 
 
 def public_aufstellungen_lookup() -> Mapping[str, Any]:
-    """The line-ups of the clubs a fixture fields now, with their squad rows, each pupil through `PUBLIC_PERSON` at the join.
-
-    Picked by club, never by side, since a club a knockout correction replaced keeps a line-up no side then joins.
-    """
+    """The line-ups of the clubs a fixture fields now, with their squad rows, each pupil through `PUBLIC_PERSON` at the join."""
 
     return {
         "$lookup": {
@@ -235,6 +224,7 @@ def public_aufstellungen_lookup() -> Mapping[str, Any]:
             # Each side's club as the fixture's own join left it, null on an open knockout slot, which no line-up names.
             "let": {"fielded": ["$team1.team_id", "$team2.team_id"]},
             "pipeline": [
+                # By club, never by side, since a club a knockout correction replaced keeps a line-up no side then joins.
                 {"$match": {"$expr": {"$in": ["$team_id", "$$fielded"]}}},
                 {
                     "$lookup": {
@@ -266,10 +256,7 @@ def public_aufstellungen_lookup() -> Mapping[str, Any]:
 
 
 def compose_public_aufstellungen(spiel_raw: Mapping[str, Any]) -> FLAufstellungenPublic:
-    """Each side's line-up in the order the club entered it, null where none stands.
-
-    An entry naming nobody and one whose name is withheld are served alike, holding nothing but `starts`, after the named ones.
-    """
+    """Each side's line-up in the order the club entered it, null where none stands."""
 
     by_team = {row["team_id"]: row for row in spiel_raw[PUBLIC_AUFSTELLUNGEN_AS]}
 

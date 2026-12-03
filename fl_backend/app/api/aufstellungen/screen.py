@@ -259,6 +259,7 @@ async def read_aufstellung_screen(
 
 async def save_aufstellung_screen(
     *,
+    # The seat's holder, whose save the lock refuses, or None for an administrator's save at any time.
     seat: SeatSaver | None,
     spiel_id: ObjectId,
     team_id: ObjectId,
@@ -267,10 +268,7 @@ async def save_aufstellung_screen(
     db: AsyncMongoClient,
     now: datetime,
 ) -> FLVersionResponse:
-    """Save one club's whole line-up for one fixture and answer the version it leaves.
-
-    A seat's save where `seat` names its holder, refused from the lock; an administrator's where it is None, at any time.
-    """
+    """Save one club's whole line-up for one fixture and answer the version it leaves."""
 
     entries = payload.spieler
 
