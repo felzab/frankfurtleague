@@ -1,7 +1,4 @@
-"""The one place the backend reads the wall clock, which a request reads through `get_germany_now` so a test substitutes it.
-
-A session's age and the action log's stamp read `now` directly, a session's sign-in being stamped on the real clock.
-"""
+"""The one place the backend reads the wall clock, which a request reads through `get_germany_now` so a test substitutes it."""
 
 from datetime import UTC, date, datetime, timedelta
 from typing import Final

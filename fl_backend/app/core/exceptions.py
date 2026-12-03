@@ -61,19 +61,13 @@ def is_bound(value: Any) -> bool:
 
 
 def rule_refusal(rule: Rule, message: LiteralString, bounds: Mapping[str, Bound] | None = None) -> PydanticCustomError:
-    """A domain rule's refusal for a validator to raise: its kind one of `Rule`'s, so a kind the contract does not publish fails the type check.
-
-    `message` is the English a log line reads, never a visitor.
-    """
+    """A domain rule's refusal for a validator to raise, its kind one of `Rule`'s and its `message` English for a log line, never a visitor."""
 
     return PydanticCustomError(rule, message, None if bounds is None else dict(bounds))
 
 
 class APIError(Exception):
-    """A gate's refusal: its status, the code naming its reason and at most the one field it stands at, all a failure body carries.
-
-    A gate check returns one unraised, or `None`, so a page can be served the code a press would meet before anyone presses.
-    """
+    """A gate's refusal: its status, the code naming its reason and at most the one field it stands at, all a failure body carries."""
 
     def __init__(
         self,
@@ -135,10 +129,7 @@ def link_expired() -> APIError:
 
 
 def as_judged_on_stored_state(check: FieldCheck) -> APIError | None:
-    """`check`'s faults as a write judging stored values it carries no body for answers them: one gate, its status and code the first's.
-
-    Never on a field, whose path would name a box of a body the request has not got.
-    """
+    """`check`'s faults as one gate on no field, its status and code the first's, for a write judging stored values it carries no body for."""
 
     faults = faults_of((check,))
     if not faults:

@@ -1,9 +1,4 @@
-"""A collection that can only be read, so an operation writing nothing is one the type checker holds to it.
-
-Least privilege inside the one client, a second, read-only client being what the ratified `db` line refuses. The types
-miss the snapshot session's `client`, a `$out` or `$merge` stage, a handle passed through `Any`, a narrowing to the
-driver's class, the client on `request.app.state`, a `cast`, a dynamic call and a comment silencing pyright.
-"""
+"""A collection that can only be read, so an operation writing nothing is one the type checker holds to it."""
 
 from collections.abc import AsyncIterator, Mapping
 from typing import Any, Protocol
@@ -34,11 +29,10 @@ class ReadCursor[DocumentT](ReadCommandCursor[DocumentT], Protocol):
     async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None: ...
 
 
+# What the type checker misses: the snapshot session's `client`, a `$out` or `$merge` stage, a handle passed through `Any`, a
+# narrowing to the driver's class, the client on `request.app.state`, a `cast`, a dynamic call and a comment silencing pyright.
 class ReadCollection[DocumentT: Mapping[str, Any]](Protocol):
-    """The reads of `pymongo.asynchronous.collection.AsyncCollection`, each returning a cursor narrowed to its reads.
-
-    A pipeline and an index hint are `Any`, since the driver's own types for them are private to it.
-    """
+    """The reads of `AsyncCollection`, cursors narrowed to their reads, a pipeline and an index hint `Any` as the driver's types are private."""
 
     def find(self, *args: Any, **kwargs: Any) -> ReadCursor[DocumentT]: ...
 

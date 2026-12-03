@@ -1,8 +1,4 @@
-"""Database access and the conventions a write keeps.
-
-A `*_one_*` helper raises `DocumentNotFoundError` on a miss, and a write helper's `session` has no default, so a
-transactional caller cannot leave its write outside by forgetting it.
-"""
+"""Database access, a `*_one_*` helper raising `DocumentNotFoundError` on a miss and a write helper's `session` taking no default."""
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime

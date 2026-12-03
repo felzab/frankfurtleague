@@ -128,7 +128,7 @@ def rejected_fields_of(errors: Sequence[Any]) -> list[dict[str, str]]:
 
 
 async def duplicate_key_exception_handler(request: Request, exc: DuplicateKeyError):
-    """A unique index refused the write. 409, not a 500, and the index's name is never returned: it names a collection and its fields."""
+    """A unique index refused the write: a 409, never returning the index's name, which names a collection and its fields."""
 
     return error_response(status.HTTP_409_CONFLICT, Code.DUPLICATE_KEY)
 

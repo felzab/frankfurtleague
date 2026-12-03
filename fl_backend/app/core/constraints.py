@@ -271,10 +271,7 @@ TTL_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
 
 
 async def apply_constraints(db: AsyncDatabase) -> int:
-    """Build every declared index on `db` and return how many are declared.
-
-    An index is only ever added: narrowing a rule to a partial filter means dropping the live index by hand first.
-    """
+    """Build every declared index on `db` and return how many are declared."""
 
     declared = (*UNIQUE_INDEXES, *SUPPORT_INDEXES, *TTL_INDEXES)
     # One command per index rather than one per collection: a command building several fails as one, and the server's

@@ -58,12 +58,9 @@ def _log_left_open(cause: str) -> None:
     fl_logger.error("transactions.left_open", extra={"error_code": Code.DATABASE_FAILED, "cause": cause})
 
 
+# Goes once a pymongo release refreshes the abort's timeout itself (https://github.com/felzab/frankfurtleague/issues/244).
 async def _abort_on_the_server(session: AsyncClientSession) -> None:
-    """Send the abort pymongo sends under the expired deadline, with the refreshed timeout pymongo omits.
-
-    Without it a cut transaction keeps its documents locked; it goes with a pymongo release refreshing that timeout
-    (https://github.com/felzab/frankfurtleague/issues/244).
-    """
+    """Send the abort pymongo sends under the expired deadline with the refreshed timeout it omits, or a cut transaction keeps its locks."""
 
     # pymongo's placeholder until a command carries the session, checked ahead of the number, whose read mints a server
     # session that the abort and `endSessions` then wait on where no server answers.
@@ -118,12 +115,9 @@ async def transaction_session(client: AsyncMongoClient) -> AsyncGenerator[AsyncC
 
 
 async def transact[T](client: AsyncMongoClient, callback: Callable[[AsyncClientSession], Awaitable[T]]) -> T:
-    """`callback` in one transaction, which the driver runs again from its start on a write conflict or a transient error.
+    """`callback` in one transaction, which the driver runs again from its start on a write conflict or a transient error."""
 
-    So a callback reads all it judges through `session`, and what every attempt must share, such as the press's instant
-    or a value it mints, is made outside it.
-    """
-
+    # A callback reads all it judges through `session`, and what every attempt must share, such as the press's instant, is made outside it.
     async with transaction_session(client) as session:
         return await session.with_transaction(callback)
 
