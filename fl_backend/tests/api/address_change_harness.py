@@ -6,8 +6,8 @@ what it changes: the address, the instant, the actor.
 """
 
 import inspect
-from collections.abc import Awaitable, Callable, Mapping
-from contextlib import nullcontext
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, get_args, get_type_hints
@@ -207,15 +207,13 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
     )
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
+@asynccontextmanager
 async def on_a_person(
-    url: str, database_name: str, body: Body, *, pupil: bool = True, records: bool = True, stores_a_refused_shape: str | None = None
-) -> Any:
+    url: str, database_name: str, *, pupil: bool = True, records: bool = True, stores_a_refused_shape: str | None = None
+) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, database_name, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
         await _seed(database, pupil=pupil, records=records)
-        return await body(database, client)
+        yield database, client
 
 
 async def granted(database: AsyncDatabase, address: str = EMAIL, *, admin_tier: str = "administration") -> ObjectId:

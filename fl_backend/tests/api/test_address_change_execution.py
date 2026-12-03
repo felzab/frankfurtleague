@@ -9,6 +9,7 @@ address holds in one write. The pass's share and failures are
 
 import asyncio
 from collections.abc import Awaitable, Mapping
+from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
@@ -109,30 +110,29 @@ DATABASE_NAME = worker_database("fl_address_change_test")
 MASKED_NEW_EMAIL = "l•••@n•••.org"
 
 
-async def on_a_person(url: str, body: Any, **seeded: Any) -> Any:
-    return await _on_a_person(url, DATABASE_NAME, body, **seeded)
+def on_a_person(url: str, **seeded: Any) -> AbstractAsyncContextManager[tuple[AsyncDatabase, AsyncMongoClient]]:
+    return _on_a_person(url, DATABASE_NAME, **seeded)
 
 
 class TestTheAccountPagesRead:
     async def test_a_change_starts_wherever_the_address_holds_anything_a_change_moves(self, mongo_replica_set_url: str):
         """A grant alone is enough: an administrator's address is theirs to change like anyone's."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            return [
+        async with on_a_person(mongo_replica_set_url) as (database, client):
+            found = [
                 await outcome_of(start(database, client, identifier=address, released=False))
                 for address in (EMAIL, OTHER_EMAIL, ADMIN, "nobody@schule.example")
             ]
 
-        assert await on_a_person(mongo_replica_set_url, body) == [COMMITTED, COMMITTED, COMMITTED, Code.ADDRESS_CHANGE_NOTHING]
+        assert found == [COMMITTED, COMMITTED, COMMITTED, Code.ADDRESS_CHANGE_NOTHING]
 
     async def test_an_administrator_s_change_shows_its_address_masked_and_never_whole(self, mongo_replica_set_url: str):
         """It may be a pretext whose target the holder of the address on file must not learn: unmask it and this fails."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await administrator_starts(database, client)
-            return await read(database, client)
+            seen = await read(database, client)
 
-        seen = await on_a_person(mongo_replica_set_url, body)
         served = seen.model_dump_json()
 
         assert seen.open is not None and seen.open.email == MASKED_NEW_EMAIL
@@ -145,16 +145,17 @@ RESTART = timedelta(seconds=ADDRESS_CHANGE_RESTART_SECONDS)
 
 class TestThePersonsStart:
     async def test_the_new_mailbox_signs_in_to_nothing_and_is_served_no_record_until_the_effect(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
             meanwhile = (
                 await find_sign_in(NEW_EMAIL, record_collections(database)),
                 await find_subject(NEW_EMAIL, record_collections(database)),
             )
             await answer(database, client, minted.token)
-            return meanwhile, [(await find_sign_in(email, record_collections(database))).account for email in (EMAIL, NEW_EMAIL)]
-
-        (gate, subject), after = await on_a_person(mongo_replica_set_url, body)
+            (gate, subject), after = (
+                meanwhile,
+                [(await find_sign_in(email, record_collections(database))).account for email in (EMAIL, NEW_EMAIL)],
+            )
 
         assert (gate.account, subject.spieler, subject.schiedsrichter, subject.seats) == (False, None, [], [])
         # Afterwards one sign-in holds the person, and the replaced address none.
@@ -168,38 +169,36 @@ class TestThePersonsStart:
         on file whatever the new address holds.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             if held_by == "another-pupil":
                 await database[Collection.SPIELER].update_one({"_id": OTHER_OID}, {"$set": {"email": NEW_EMAIL}})
             elif held_by == "a-grant":
                 await granted(database, NEW_EMAIL)
             minted = await start(database, client, released=False)
 
-            return (await change(database, minted.id))["email"], minted.stop_token is not None
+            found = (await change(database, minted.id))["email"], minted.stop_token is not None
 
-        assert await on_a_person(mongo_replica_set_url, body) == (NEW_EMAIL, True)
+        assert found == (NEW_EMAIL, True)
 
     async def test_the_address_signed_in_on_is_refused_in_any_spelling(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             with pytest.raises(APIError) as refused:
                 await start(database, client, email=TYPED.upper())
 
-            return [(fault.code, fault.path) for fault in refused.value.faults]
+            found = [(fault.code, fault.path) for fault in refused.value.faults]
 
         # On the box Konto typed it into, which a refusal naming none leaves unmarked.
-        assert await on_a_person(mongo_replica_set_url, body) == [(Code.ADDRESS_CHANGE_UNCHANGED, ("email",))]
+        assert found == [(Code.ADDRESS_CHANGE_UNCHANGED, ("email",))]
 
     async def test_a_person_holding_contact_seats_alone_may_start(self, mongo_replica_set_url: str):
         """Their confirmed seats on a season row and on applications are theirs to move, as every account's are."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url, pupil=False) as (database, client):
             await database[Collection.SCHIEDSRICHTER].delete_many({})
             await database[Collection.REGISTRIERUNGEN].delete_many({})
             minted = await start(database, client)
             await answer(database, client, minted.token)
-            return await everything_but_the_pupil(database)
-
-        rows = await on_a_person(mongo_replica_set_url, body, pupil=False)
+            rows = await everything_but_the_pupil(database)
 
         assert rows["season row"]["kontakte"]["ansprechperson"]["email"] == NEW_EMAIL
         # The unconfirmed seat is not the person's yet, and stays where it is.
@@ -212,16 +211,14 @@ class TestThePersonsStart:
         A server action posts the start from any page, so no edge location bounds it.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             first = await start(database, client)
             mails = len(await owed(database))
             with pytest.raises(APIError) as refused:
                 await start(database, client, email=FOREIGN_EMAIL, germany_now=NOW + RESTART - timedelta(seconds=10))
             live = await database[Collection.ADDRESS_CHANGES].find({"ended": None}, {"_id": 1}).to_list(None)
 
-            return refused.value, [row["_id"] for row in live], first.id, len(await owed(database)) - mails
-
-        refusal, live, first, mailed = await on_a_person(mongo_replica_set_url, body)
+            refusal, live, first, mailed = refused.value, [row["_id"] for row in live], first.id, len(await owed(database)) - mails
 
         assert (refusal.status_code, refusal.error_code) == (429, Code.ADDRESS_CHANGE_STARTED_RECENTLY)
         assert (live, mailed) == ([first], 0)
@@ -229,19 +226,15 @@ class TestThePersonsStart:
     async def test_it_replaces_the_live_change_whose_links_then_answer_how_it_ended(self, mongo_replica_set_url: str):
         """A sign-in at the address on file proves the mailbox is not lost, so its own start replaces a change asked without it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             first = await administrator_starts(database, client, email=FOREIGN_EMAIL)
             second = await start(database, client, germany_now=NOW + RESTART)
 
-            return (
-                first,
-                second,
+            replaced, seen, held = (
                 await change(database, first.id),
                 await view(database, client, first.token),
                 await where_held(database, FOREIGN_EMAIL, folded=True),
             )
-
-        first, second, replaced, seen, held = await on_a_person(mongo_replica_set_url, body)
 
         assert (replaced["ended"]["kind"], replaced["address"], replaced["email"]) == ("replaced", None, None)
         assert (seen.state, seen.kind) == ("ended", "replaced")
@@ -287,7 +280,7 @@ class TestTheLinks:
         pretext whose target that address's holder must not learn.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             if step == "an administrator's start":
                 minted = await administrator_starts(database, client)
             elif step == "previous_address":
@@ -299,25 +292,23 @@ class TestTheLinks:
             open = (await read(database, client)).open
             assert open is not None
             seen = await view(database, client, minted.stop_token)
-            return open.waits_on, seen.state, seen.email, open.valid_until, open.effective_from
+            found = open.waits_on, seen.state, seen.email, open.valid_until, open.effective_from
 
-        assert await on_a_person(mongo_replica_set_url, body) == (waits_on, previous, email, deadline, wait_ends)
+        assert found == (waits_on, previous, email, deadline, wait_ends)
 
     async def test_an_ended_change_s_links_answer_how_it_ended_and_take_nothing_more(self, mongo_replica_set_url: str):
         """Each link answers truthfully after the end, for as long as the record is kept."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
             await stop_by_link(database, client, minted.stop_token)
 
-            return (
+            new, previous, pressed, stopped = (
                 await view(database, client, minted.token),
                 await view(database, client, minted.stop_token),
                 await refused_code(answer(database, client, minted.token)),
                 await refused_code(stop_by_link(database, client, minted.stop_token)),
             )
-
-        new, previous, pressed, stopped = await on_a_person(mongo_replica_set_url, body)
 
         # The day it ended on, which the page names beside what became of it.
         assert (new.side, new.state, new.kind, new.ended_on) == ("new", "ended", "stopped", TODAY)
@@ -325,12 +316,10 @@ class TestTheLinks:
         assert (pressed, stopped) == (Code.ADDRESS_CHANGE_ENDED, Code.ADDRESS_CHANGE_ENDED)
 
     async def test_a_confirmed_link_answers_its_state_and_takes_no_second_press(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             started = await administrator_starts(database, client)
             await answer(database, client, started.token)
-            return await view(database, client, started.token), await refused_code(answer(database, client, started.token, "declined"))
-
-        seen, pressed = await on_a_person(mongo_replica_set_url, body)
+            seen, pressed = await view(database, client, started.token), await refused_code(answer(database, client, started.token, "declined"))
 
         assert (seen.state, seen.effective_from is not None) == ("confirmed", True)
         # Answered, the new mailbox's link names its address no more.
@@ -348,13 +337,12 @@ class TestTheAddressOnFileConfirmsFirst:
     """The person's own change asks the address on file by its own link, and only its confirmation asks the new mailbox."""
 
     async def test_the_start_owes_the_address_on_file_its_link_and_the_new_mailbox_nothing(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client, released=False)
-            return minted, await change(database, minted.id), await view(database, client, minted.stop_token)
+            record, previous = await change(database, minted.id), await view(database, client, minted.stop_token)
 
-        minted, record, previous = await on_a_person(mongo_replica_set_url, body)
-
-        assert (minted.token, minted.stop_token is not None) == (None, True)
+        assert minted.token is None
+        assert minted.stop_token is not None
         assert (record["token_hashes"], record["stop"]["token_hashes"], record["released_at"]) == ([], [hash_token(minted.stop_token)], None)
         assert (previous.side, previous.state, previous.way) == ("previous", "release_open", "account")
         # Its question names the address the change goes to, and no day it was answered on.
@@ -363,21 +351,17 @@ class TestTheAddressOnFileConfirmsFirst:
     async def test_its_confirmation_answers_that_nothing_moved(self, mongo_replica_set_url: str):
         """The new mailbox is yet to confirm: `effective` true here has the frontend carry the sign-in account while every record stays."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client, released=False)
-            return await answer(database, client, minted.stop_token), (await everything(database))["pupil"]["email"]
-
-        confirmed, address = await on_a_person(mongo_replica_set_url, body)
+            confirmed, address = await answer(database, client, minted.stop_token), (await everything(database))["pupil"]["email"]
 
         assert (confirmed.answer, confirmed.effective, confirmed.effective_from, address) == ("confirmed", False, None, EMAIL)
 
     async def test_its_decline_ends_the_change_and_leaves_its_address_nowhere(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client, released=False)
             declined = await answer(database, client, minted.stop_token, "declined")
-            return declined, await change(database, minted.id), await view(database, client, minted.stop_token)
-
-        declined, record, previous = await on_a_person(mongo_replica_set_url, body)
+            record, previous = await change(database, minted.id), await view(database, client, minted.stop_token)
 
         assert (declined.answer, record["email"], record["ended"]["kind"], record["token_hashes"]) == ("declined", None, "declined", [])
         # `effective` true has the frontend carry the sign-in account to a mailbox nothing moved to.
@@ -389,49 +373,49 @@ class TestTheAddressOnFileConfirmsFirst:
     async def test_past_its_deadline_it_confirms_nothing_and_still_declines(self, mongo_replica_set_url: str):
         """Its page offers no confirmation the press refuses `link_expired`, and names no address, as the new mailbox's link does."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client, released=False)
             seen = await view(database, client, minted.stop_token, germany_now=AFTER_THE_DEADLINE)
             late = await refused_code(answer(database, client, minted.stop_token, germany_now=AFTER_THE_DEADLINE))
             declined = await answer(database, client, minted.stop_token, "declined", germany_now=AFTER_THE_DEADLINE)
-            return seen.state, seen.email, late, declined.answer, (await change(database, minted.id))["token_hashes"]
+            found = seen.state, seen.email, late, declined.answer, (await change(database, minted.id))["token_hashes"]
 
-        assert await on_a_person(mongo_replica_set_url, body) == ("release_expired", None, Code.LINK_EXPIRED, "declined", [])
+        assert found == ("release_expired", None, Code.LINK_EXPIRED, "declined", [])
 
     async def test_answered_once_it_takes_no_second_answer(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
-            return [
+            found = [
                 await refused_code(answer(database, client, minted.stop_token)),
                 await refused_code(answer(database, client, minted.stop_token, "declined")),
             ]
 
-        assert await on_a_person(mongo_replica_set_url, body) == [Code.ADDRESS_CHANGE_ENDED] * 2
+        assert found == [Code.ADDRESS_CHANGE_ENDED] * 2
 
     async def test_an_administrator_s_notice_link_answers_no_confirmation(self, mongo_replica_set_url: str):
         """Every other way's link to the address on file offers its stop alone."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             started = await administrator_starts(database, client)
-            return await refused_code(answer(database, client, started.stop_token)), (await change(database, started.id))["ended"]
+            found = await refused_code(answer(database, client, started.stop_token)), (await change(database, started.id))["ended"]
 
-        assert await on_a_person(mongo_replica_set_url, body) == (Code.LINK_INVALID, None)
+        assert found == (Code.LINK_INVALID, None)
 
     async def test_the_tool_re_sends_no_link_before_the_address_on_file_confirmed(self, mongo_replica_set_url: str):
         """A re-send would ask the new mailbox past the confirmation the person's own change waits on."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client, released=False)
             refused = await refused_code(resend(database, client, minted.id))
-            return refused, (await change(database, minted.id))["token_hashes"]
+            found = refused, (await change(database, minted.id))["token_hashes"]
 
         # The resendable filter's miss, and no other refusal standing in for it.
-        assert await on_a_person(mongo_replica_set_url, body) == (Code.DOCUMENT_NOT_FOUND, [])
+        assert found == (Code.DOCUMENT_NOT_FOUND, [])
 
 
 class TestTheSystemsReadOfTheNewAddress:
     async def test_a_live_change_answers_its_new_address_folded_by_its_link_and_by_its_id(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             started = await administrator_starts(database, client, email="Lenore.Q@NeuPost.example.org")
             before = [
                 await the_new_address(database, client, token=started.token),
@@ -442,14 +426,14 @@ class TestTheSystemsReadOfTheNewAddress:
                 await the_new_address(database, client, token=started.token),
                 await the_new_address(database, client, address_change_id=started.id),
             ]
-            return [answered.email for answered in (*before, *after)]
+            found = [answered.email for answered in (*before, *after)]
 
-        assert await on_a_person(mongo_replica_set_url, body) == [NEW_EMAIL] * 4
+        assert found == [NEW_EMAIL] * 4
 
     async def test_a_key_naming_no_live_change_answers_null(self, mongo_replica_set_url: str):
         """Never a 404: a lapsed or answered link costs the page no error, and the stop link never names the new mailbox."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             stopped = await start(database, client)
             await stop_by_link(database, client, stopped.stop_token)
             live = await start(database, client, identifier=OTHER_EMAIL, email="jonte.neu@anderswo.example")
@@ -460,9 +444,9 @@ class TestTheSystemsReadOfTheNewAddress:
                 {"token": stopped.token},
                 {"address_change_id": stopped.id},
             ]
-            return [(await the_new_address(database, client, **key)).email for key in asked]
+            found = [(await the_new_address(database, client, **key)).email for key in asked]
 
-        assert await on_a_person(mongo_replica_set_url, body) == [None] * 5
+        assert found == [None] * 5
 
 
 class _Sent(monitoring.CommandListener):
@@ -495,7 +479,7 @@ class TestTheConfirmation:
 
         spy = _Sent()
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await database[Collection.ADDRESS_CHANGES].insert_one(
                 {
                     **documents.address_change_document(address=FOREIGN_EMAIL, email=EMAIL, token_hash=None, day="2126-03-01"),
@@ -516,9 +500,7 @@ class TestTheConfirmation:
                 sent = list(spy.sent)
             finally:
                 await watched.close()
-            return answered, sent, await carries(database)
-
-        answered, sent, owed_carries = await on_a_person(mongo_replica_set_url, body)
+            owed_carries = await carries(database)
 
         # The floor: an effect that moved nothing, or a spy that saw nothing, would pass the clause below.
         assert answered.effective
@@ -531,21 +513,16 @@ class TestTheConfirmation:
         assert [(name, collection) for name, collection, in_transaction in sent if not in_transaction] == []
 
     async def test_every_own_record_moves_and_every_other_stays(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             before = await everything(database)
             minted = await start(database, client)
             answered = await answer(database, client, minted.token)
 
-            return (
-                before,
-                minted,
-                answered,
+            after, record, (notices, owed_carries) = (
                 await everything(database),
                 await change(database, minted.id),
                 (await owed(database), await carries(database)),
             )
-
-        before, minted, answered, after, record, (notices, owed_carries) = await on_a_person(mongo_replica_set_url, body)
 
         assert answered.effective
         # Both mailboxes confirmed the change through their own links, so the effect owes neither a mail.
@@ -568,19 +545,18 @@ class TestTheConfirmation:
         assert after["confirmed registration"] == {**before["confirmed registration"], "email": NEW_EMAIL}
         # The tombstone holds no address and answers how the change ended.
         assert (record["address"], record["email"], record["ended"]["kind"]) == (None, None, "effective")
+        assert minted.token is not None
         assert record["token_hashes"] == [hash_token(minted.token)]
 
     async def test_a_lost_mailbox_change_is_confirmed_and_waits_for_the_pass(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             started = await administrator_starts(database, client)
             confirmed = await answer(database, client, started.token)
             waiting = await everything(database)
             early = await sweep(database, client, germany_now=NOW + timedelta(days=1))
             late = await sweep(database, client, germany_now=AFTER_THE_WAIT)
 
-            return started, confirmed, waiting, early, late, await everything(database), (await owed(database), await carries(database))
-
-        started, confirmed, waiting, early, late, after, (notices, owed_carries) = await on_a_person(mongo_replica_set_url, body)
+            after, (notices, owed_carries) = await everything(database), (await owed(database), await carries(database))
 
         assert (confirmed.effective, confirmed.effective_from) == (
             False,
@@ -596,7 +572,7 @@ class TestTheConfirmation:
     async def test_a_press_finding_nothing_left_to_move_writes_nothing_and_the_link_lapses(self, mongo_replica_set_url: str):
         """A 409 promises the frontend no write (`app/core/codes.py`): a change ended here would leave the site's cache stale."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
             await database[Collection.SPIELER].delete_one({"_id": SPIELER_OID})
             for collection in (Collection.SCHIEDSRICHTER, Collection.SAISON_TEAMS, Collection.BEWERBUNGEN, Collection.REGISTRIERUNGEN):
@@ -605,23 +581,19 @@ class TestTheConfirmation:
             standing = await change(database, minted.id)
             await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
 
-            return code, standing, await change(database, minted.id)
-
-        code, standing, lapsed = await on_a_person(mongo_replica_set_url, body)
+            lapsed = await change(database, minted.id)
 
         assert (code, standing["ended"], standing["email"]) == (Code.ADDRESS_CHANGE_NOTHING, None, NEW_EMAIL)
         assert (lapsed["ended"]["kind"], lapsed["email"]) == ("expired", None)
 
     async def test_the_decline_ends_it_and_leaves_its_address_nowhere(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
             await stop_here(database, client)
             minted = await start(database, client)
             answered = await answer(database, client, minted.token, "declined", germany_now=AFTER_THE_DEADLINE)
 
-            return answered, await change(database, minted.id), await where_held(database, NEW_EMAIL, folded=True)
-
-        answered, record, held = await on_a_person(mongo_replica_set_url, body)
+            record, held = await change(database, minted.id), await where_held(database, NEW_EMAIL, folded=True)
 
         assert (answered.answer, answered.effective) == ("declined", False)
         assert record["ended"]["kind"] == "declined"
@@ -736,16 +708,14 @@ class TestTheNewAddressesOwnRecords:
         holder's press meets this rule too: only the pass weighs a holder's change by what a person confirmed.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             if holder:
                 await granted(database)
             await held_by_another(database, what)
             minted = await start(database, client)
             seen = (await view(database, client, minted.token)).state
             refused = await refused_code(answer(database, client, minted.token))
-            return seen, refused, await everything(database), await owed(database)
-
-        seen, refused, rows, notices = await on_a_person(mongo_replica_set_url, body)
+            rows, notices = await everything(database), await owed(database)
 
         assert (seen, refused) == ("not_confirmable", Code.ADDRESS_CHANGE_TAKEN)
         # No notice of this change's own.
@@ -755,7 +725,7 @@ class TestTheNewAddressesOwnRecords:
     async def test_a_link_mail_the_drain_reaches_past_its_link_is_given_up_and_the_lost_mailbox_notice_goes(self, mongo_replica_set_url: str):
         """The mail promises the link's hours: sent late it carries a dead link, and the stop link beside it answers past every deadline."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             payload = FLAddressChangeAdminPayload.model_validate({"address": EMAIL, "email": NEW_EMAIL})
             await call(post_address_change_admin, database, client, address_change_data=payload)
             late = await post_handout(
@@ -765,14 +735,14 @@ class TestTheNewAddressesOwnRecords:
                 db_client=client,
                 germany_now=AFTER_THE_DEADLINE,
             )
-            return [mail.data.kind for mail in late.mails], late.abandoned
+            found = [mail.data.kind for mail in late.mails], late.abandoned
 
-        assert await on_a_person(mongo_replica_set_url, body) == (["address_change_notice"], 1)
+        assert found == (["address_change_notice"], 1)
 
     async def test_a_question_the_drain_reaches_past_its_link_is_given_up(self, mongo_replica_set_url: str):
         """The person's own notice asks what its link answers, so sent late it asks a question nobody can answer any more."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await call(post_address_change, database, client, address_change_data=FLEmailPayload(email=NEW_EMAIL))
             late = await post_handout(
                 outbox_collection=database[Collection.OUTBOX],
@@ -781,33 +751,31 @@ class TestTheNewAddressesOwnRecords:
                 db_client=client,
                 germany_now=AFTER_THE_DEADLINE,
             )
-            return late.mails, late.abandoned
+            found = late.mails, late.abandoned
 
-        assert await on_a_person(mongo_replica_set_url, body) == ([], 1)
+        assert found == ([], 1)
 
     async def test_a_pupil_there_refuses_a_starter_holding_no_pupil_of_their_own(self, mongo_replica_set_url: str):
         """A starter holding a pupil meets the rule on its pupil first, so a seat-only starter is the one the entries reach."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url, pupil=False) as (database, client):
             await held_by_another(database, "a-pupil")
             minted = await start(database, client)
             seen = (await view(database, client, minted.token)).state
             refused = await refused_code(answer(database, client, minted.token))
-            return seen, refused, (await the_row(database, Collection.SCHIEDSRICHTER, REFEREE_OID))["kontakt"]["email"]
+            found = seen, refused, (await the_row(database, Collection.SCHIEDSRICHTER, REFEREE_OID))["kontakt"]["email"]
 
-        assert await on_a_person(mongo_replica_set_url, body, pupil=False) == ("not_confirmable", Code.ADDRESS_CHANGE_TAKEN, EMAIL)
+        assert found == ("not_confirmable", Code.ADDRESS_CHANGE_TAKEN, EMAIL)
 
     async def test_entries_arriving_after_the_confirmation_end_the_change_not_in_effect(self, mongo_replica_set_url: str):
         """A waiting time lets them arrive after the press judged none, so the pass judges again and tells the new mailbox."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             started = await administrator_starts(database, client)
             await answer(database, client, started.token)
             await held_by_another(database, "a-seat")
             swept = await sweep(database, client, germany_now=AFTER_THE_WAIT)
-            return swept, await change(database, started.id), await everything(database), await owed(database)
-
-        swept, record, rows, notices = await on_a_person(mongo_replica_set_url, body)
+            record, rows, notices = await change(database, started.id), await everything(database), await owed(database)
 
         assert (swept.discarded, swept.effective, record["ended"]["kind"], rows["pupil"]["email"]) == (1, 0, "discarded", EMAIL)
         assert [(notice["kind"], notice["to"]) for notice in notices] == [("discarded", NEW_EMAIL)]
@@ -852,7 +820,7 @@ class TestAHoldersOwnChange:
     ):
         """Switched at the press, a stolen mailbox carries the grant before any holder could read of it; early, the owner's week is gone."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             if holder == EMAIL:
                 await granted(database)
             before = await database[Collection.GRANTS].find_one({"address": holder})
@@ -864,9 +832,7 @@ class TestAHoldersOwnChange:
             due = NOW + wait + timedelta(minutes=1)
             late = await sweep(database, client, germany_now=due)
             moved = await the_row(database, Collection.GRANTS, before["_id"])
-            return answered, early, waiting, late, moved, due, await carries(database), await owed(database)
-
-        answered, early, waiting, late, moved, due, owed_carries, notices = await on_a_person(mongo_replica_set_url, body)
+            owed_carries, notices = await carries(database), await owed(database)
 
         assert (answered.effective, answered.effective_from) == (False, (NOW + wait).astimezone(UTC))
         assert (early.effective, waiting["address"]) == (0, holder)
@@ -880,35 +846,36 @@ class TestAHoldersOwnChange:
     async def test_a_grant_still_waiting_counts_as_held(self, mongo_replica_set_url: str):
         """A person named on an addition moves it by waiting too: at the press, it would reach a new mailbox nobody was told of."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             grant = await granted(database)
             await database[Collection.GRANTS].update_one({"_id": grant}, {"$set": {"effective_from": NOW + timedelta(hours=20)}})
             minted = await start(database, client)
-            return await answer(database, client, minted.token), await database[Collection.GRANTS].distinct("address", {"_id": grant})
-
-        answered, addresses = await on_a_person(mongo_replica_set_url, body)
+            answered, addresses = (
+                await answer(database, client, minted.token),
+                await database[Collection.GRANTS].distinct("address", {"_id": grant}),
+            )
 
         assert (answered.effective, addresses) == (False, [EMAIL])
 
     async def test_the_press_onto_another_holder_s_address_is_refused_and_confirms_nothing(self, mongo_replica_set_url: str):
         """Unrefused, the wait runs to a pass that must end it, and the holders are told of a move no grant can make."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await granted(database)
             await granted(database, NEW_EMAIL)
             minted = await start(database, client)
             seen = (await view(database, client, minted.token)).state
             refused = await refused_code(answer(database, client, minted.token))
-            return seen, refused, (await change(database, minted.id))["confirmed_at"], await told(database)
+            found = seen, refused, (await change(database, minted.id))["confirmed_at"], await told(database)
 
-        assert await on_a_person(mongo_replica_set_url, body) == ("not_confirmable", Code.ADDRESS_CHANGE_TAKEN, None, [])
+        assert found == ("not_confirmable", Code.ADDRESS_CHANGE_TAKEN, None, [])
 
     async def test_every_holder_is_told_at_the_second_confirmation_and_when_it_completes_the_new_address_masked(
         self, mongo_replica_set_url: str
     ):
         """The first mail's reader may be the one person who can reach the owner in time; whole, it hands the league a private mailbox."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await granted(database)
             minted = await start(database, client, released=False)
             unconfirmed = await told(database)
@@ -919,9 +886,7 @@ class TestAHoldersOwnChange:
             started = await told(database)
             await database[Collection.OUTBOX].delete_many({"kind": "grant"})
             await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
-            return unconfirmed, first, started, await told(database)
-
-        unconfirmed, first, started, completed = await on_a_person(mongo_replica_set_url, body)
+            completed = await told(database)
 
         assert (unconfirmed, first) == ([], [])
         # The date is the mail's one sentence on when it lands.
@@ -935,7 +900,7 @@ class TestAHoldersOwnChange:
     async def test_every_ending_of_its_wait_tells_every_holder(self, mongo_replica_set_url: str, ended_by: str):
         """Told it would happen and not told it stopped, a holder reports a threat that passed, or trusts one that came back."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await granted(database)
             minted = await start(database, client)
             await answer(database, client, minted.token)
@@ -952,23 +917,21 @@ class TestAHoldersOwnChange:
                 case "the pass refusing it":
                     await held_by_another(database, "a-seat")
                     await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
-            return await told(database)
+            found = await told(database)
 
-        assert await on_a_person(mongo_replica_set_url, body) == [
-            ("withdrawn", address, EMAIL, MASKED_NEW_EMAIL, None) for address in sorted((*ADMINISTRATORS, EMAIL))
-        ]
+        assert found == [("withdrawn", address, EMAIL, MASKED_NEW_EMAIL, None) for address in sorted((*ADMINISTRATORS, EMAIL))]
 
     @pytest.mark.parametrize("way", ["account", "waiting_period"])
     async def test_a_non_holder_s_change_tells_the_holders_nothing(self, mongo_replica_set_url: str, way: str):
         """Holders hear of access alone: a parent's new mailbox is no business of theirs."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await (start(database, client) if way == "account" else administrator_starts(database, client))
             await answer(database, client, minted.token)
             await sweep(database, client, germany_now=AFTER_THE_WAIT)
-            return await told(database)
+            found = await told(database)
 
-        assert await on_a_person(mongo_replica_set_url, body) == []
+        assert found == []
 
     @pytest.mark.parametrize(
         ("erased", "named", "recipients"),
@@ -982,27 +945,25 @@ class TestAHoldersOwnChange:
     ):
         """The holders hold a date the erasure took away, and a mask of the new address would be all that is left of the person."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await granted(database)
             minted = await start(database, client)
             await answer(database, client, minted.token)
             await database[Collection.OUTBOX].delete_many({"kind": "grant"})
             await erase(database, client, erased)
-            return [notice for notice in await told(database) if notice[0] == "withdrawn"]
+            found = [notice for notice in await told(database) if notice[0] == "withdrawn"]
 
-        assert await on_a_person(mongo_replica_set_url, body) == [("withdrawn", address, named, None, None) for address in sorted(recipients)]
+        assert found == [("withdrawn", address, named, None, None) for address in sorted(recipients)]
 
     async def test_a_row_a_handover_names_waits_the_owner_s_week_and_its_mails_say_so(self, mongo_replica_set_url: str):
         """A day's wait would land after the role did, and the mailbox holding the owner's role would have moved in a day."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             grant = await granted(database)
             await database[Collection.GRANTS].update_one({"_id": grant}, {"$set": {"owner_from": NOW + timedelta(days=1)}})
             minted = await start(database, client)
             answered = await answer(database, client, minted.token)
-            return answered.effective_from, minted.holders
-
-        effective_from, holders = await on_a_person(mongo_replica_set_url, body)
+            effective_from, holders = answered.effective_from, minted.holders
 
         assert effective_from == (NOW + timedelta(days=OWNER_WAIT_DAYS)).astimezone(UTC)
         assert holders == {"stop_token": "owner", "token": "owner"}
@@ -1010,7 +971,7 @@ class TestAHoldersOwnChange:
     async def test_a_lost_mailbox_start_landing_beside_an_addition_of_its_address_meets_the_grant(self, mongo_replica_set_url: str):
         """Unanchored, the two share no row and both commit: a change an administrator may not start stands at a grant."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             added: list[int] = []
             async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
 
@@ -1023,9 +984,9 @@ class TestAHoldersOwnChange:
                 outcome = await outcome_of(administrator_starts(database, client, grants_collection=cast(Any, racing)))
             racing.assert_landed_inside(serially=1)
 
-            return added, outcome, await database[Collection.ADDRESS_CHANGES].count_documents(build_address_filter(EMAIL))
+            found = added, outcome, await database[Collection.ADDRESS_CHANGES].count_documents(build_address_filter(EMAIL))
 
-        assert await on_a_person(mongo_replica_set_url, body) == ([204], Code.ADMIN_ADDRESS, 0)
+        assert found == ([204], Code.ADMIN_ADDRESS, 0)
 
     @pytest.mark.parametrize(
         ("what", "moves"),
@@ -1050,42 +1011,40 @@ class TestAHoldersOwnChange:
         `taken` is judged ahead of this rule and would answer for the pupil arms.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        refused = UNCONSENTED_PUPIL if what == "an-unconfirmed-pupil" else None
+        async with on_a_person(mongo_replica_set_url, pupil=False, stores_a_refused_shape=refused) as (database, client):
             grant = await granted(database)
             minted = await start(database, client)
             await answer(database, client, minted.token)
             await held_by_another(database, what)
             passed = await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
-            return passed.effective, passed.discarded, (await the_row(database, Collection.GRANTS, grant))["address"]
+            address = (await the_row(database, Collection.GRANTS, grant))["address"]
 
-        refused = UNCONSENTED_PUPIL if what == "an-unconfirmed-pupil" else None
-        assert await on_a_person(mongo_replica_set_url, body, pupil=False, stores_a_refused_shape=refused) == (
-            (1, 0, NEW_EMAIL) if moves else (0, 1, EMAIL)
-        )
+        assert (passed.effective, passed.discarded, address) == ((1, 0, NEW_EMAIL) if moves else (0, 1, EMAIL))
 
     async def test_an_entry_nobody_confirmed_still_ends_a_non_holder_s_change_at_the_pass(self, mongo_replica_set_url: str):
         """Only a holder's change has the owner as its one stop: a pupil's moved onto a stranger's seat would join two people."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await administrator_starts(database, client)
             await answer(database, client, minted.token)
             await held_by_another(database, "an-unconfirmed-seat")
-            return (await sweep(database, client, germany_now=AFTER_THE_WAIT)).discarded
+            found = (await sweep(database, client, germany_now=AFTER_THE_WAIT)).discarded
 
-        assert await on_a_person(mongo_replica_set_url, body) == 1
+        assert found == 1
 
     async def test_the_log_holds_its_start_under_the_holder_and_its_switch_under_the_pass(self, mongo_replica_set_url: str):
         """Two rows no page reads but the Protokoll: gone, nothing says when power moved, and nothing fails."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await granted(database)
             minted = await start(database, client)
             await answer(database, client, minted.token)
             await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
             rows = database[Collection.ACTION_LOG].find({"record_id": minted.id}, sort=[("_id", 1)])
-            return [(row["action"], row["by"], row["label"]) async for row in rows]
+            found = [(row["action"], row["by"], row["label"]) async for row in rows]
 
-        assert await on_a_person(mongo_replica_set_url, body) == [
+        assert found == [
             # The switch carries the holder's address through the log, so an erasure at the new one reaches this row.
             ("grant.address_change_started", NEW_EMAIL, NEW_EMAIL),
             ("grant.address_switched", "system", NEW_EMAIL),
@@ -1094,21 +1053,21 @@ class TestAHoldersOwnChange:
     async def test_a_lost_mailbox_start_names_the_league_and_never_the_person_it_moves(self, mongo_replica_set_url: str):
         """That person may be the change's victim, and the row would name them as having asked for it for a year."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await granted(database)
             minted = await administrator_starts(database, client, operator=OWNER)
             await answer(database, client, minted.token)
             rows = database[Collection.ACTION_LOG].find({"record_id": minted.id, "action": "grant.address_change_started"})
-            return [row["by"] async for row in rows]
+            found = [row["by"] async for row in rows]
 
-        assert await on_a_person(mongo_replica_set_url, body) == ["system"]
+        assert found == ["system"]
 
 
 class TestTheRunningChanges:
     async def test_the_list_leaves_out_the_actor_s_own_row_and_a_holder_s_unless_the_owner_asks(self, mongo_replica_set_url: str):
         """A holder's row carries their private new address and its stop, which are the owner's alone."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             person = await start(database, client)
             admin = await start(database, client, identifier=ADMIN, email="verwaltung.neu@anderswo.example")
             second = await start(database, client, identifier=SECOND_ADMIN, email=FOREIGN_EMAIL)
@@ -1117,9 +1076,7 @@ class TestTheRunningChanges:
             await stop_by_link(database, client, ended.stop_token)
             own = await start(database, client, identifier=OWNER, email="inhaber.neu@anderswo.example")
             seen = {reader: (await running(database, client, operator=reader)).changes for reader in (ADMIN, OWNER)}
-            return (person.id, admin.id, second.id, own.id), seen
-
-        (person, admin, second, own), seen = await on_a_person(mongo_replica_set_url, body)
+            person, admin, second, own = person.id, admin.id, second.id, own.id
 
         assert [row.id for row in seen[ADMIN]] == [person]
         # The owner reads every holder's row but their own, whose acts the server refuses.
@@ -1139,13 +1096,13 @@ class TestTheRunningChanges:
     async def test_an_administrator_s_start_and_discard_each_write_their_row(self, mongo_replica_set_url: str):
         """The two acts the page records, neither with a label: a typed reason would outlive the record's own clearing."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             started = await administrator_starts(database, client)
             await discard(database, client, started.id)
             rows = database[Collection.ACTION_LOG].find({"record_id": started.id}, sort=[("_id", 1)])
-            return [(row["action"], row["by"], row["label"]) async for row in rows]
+            found = [(row["action"], row["by"], row["label"]) async for row in rows]
 
-        assert await on_a_person(mongo_replica_set_url, body) == [
+        assert found == [
             ("address_change.started", ADMIN, None),
             ("address_change.discarded", ADMIN, None),
         ]
@@ -1158,16 +1115,14 @@ class TestTheAccountSweepWaitsForTheCarry:
     ):
         """Swept before it is carried, the account and its passkeys would be gone when the carry runs; a change carrying none holds nothing."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url, records=False) as (database, client):
             minted = await (administrator_starts(database, client) if way == "waiting_period" else start(database, client))
             await answer(database, client, minted.token)
             if way == "waiting_period":
                 await sweep(database, client, germany_now=AFTER_THE_WAIT)
             owed_now = await unreferenced(database, EMAIL)
             await database[Collection.ADDRESS_CHANGES].update_many({}, {"$unset": {"move": ""}})
-            return owed_now, await unreferenced(database, EMAIL)
-
-        owed_now, delivered = await on_a_person(mongo_replica_set_url, body, records=False)
+            delivered = await unreferenced(database, EMAIL)
 
         assert owed_now == ([] if held else [EMAIL])
         assert delivered == [EMAIL]
@@ -1175,11 +1130,9 @@ class TestTheAccountSweepWaitsForTheCarry:
 
 class TestTheConfirmationsRefusals:
     async def test_past_the_deadline(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
-            return await refused_code(answer(database, client, minted.token, germany_now=AFTER_THE_DEADLINE)), await everything(database)
-
-        code, rows = await on_a_person(mongo_replica_set_url, body)
+            code, rows = await refused_code(answer(database, client, minted.token, germany_now=AFTER_THE_DEADLINE)), await everything(database)
 
         assert (code, rows["pupil"]["email"]) == (Code.LINK_EXPIRED, EMAIL)
 
@@ -1187,20 +1140,18 @@ class TestTheConfirmationsRefusals:
 class TestTheStop:
     @pytest.mark.parametrize("by", ["link", "account page"])
     async def test_it_ends_the_change_and_leaves_its_address_nowhere(self, mongo_replica_set_url: str, by: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
             if by == "link":
                 await stop_by_link(database, client, minted.stop_token)
             else:
                 await stop_here(database, client)
 
-            return (
+            record, held, seen = (
                 await change(database, minted.id),
                 await where_held(database, NEW_EMAIL, folded=True),
                 await read(database, client),
             )
-
-        record, held, seen = await on_a_person(mongo_replica_set_url, body)
 
         assert record["ended"]["kind"] == "stopped"
         # Only the row of the link mail the league sent, which keeps its recipient until its retention ends.
@@ -1212,13 +1163,11 @@ class TestTheToolsStart:
     async def test_it_mints_the_new_mailbox_its_link_and_refuses_a_new_address_holding_entries(self, mongo_replica_set_url: str):
         """Its reader trusted, the tool refuses at its start what the confirmation would, and the change it would replace stands."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             plain = await administrator_starts(database, client)
             await granted(database, FOREIGN_EMAIL)
             refused = await refused_code(administrator_starts(database, client, email=FOREIGN_EMAIL))
-            return plain, refused, await change(database, plain.id)
-
-        plain, refused, record = await on_a_person(mongo_replica_set_url, body)
+            record = await change(database, plain.id)
 
         assert plain.token is not None
         assert (refused, record["ended"]) == (Code.ADDRESS_CHANGE_TAKEN, None)
@@ -1226,35 +1175,34 @@ class TestTheToolsStart:
     async def test_the_address_on_file_typed_again_is_unchanged_and_never_taken(self, mongo_replica_set_url: str):
         """The address on file is always its own holder's: judged taken too, the box would carry two phrases for one slip."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             with pytest.raises(APIError) as refused:
                 await administrator_starts(database, client, email=EMAIL)
 
-            return [(fault.code, fault.path) for fault in refused.value.faults]
+            found = [(fault.code, fault.path) for fault in refused.value.faults]
 
-        assert await on_a_person(mongo_replica_set_url, body) == [(Code.ADDRESS_CHANGE_UNCHANGED, ("email",))]
+        assert found == [(Code.ADDRESS_CHANGE_UNCHANGED, ("email",))]
 
 
 class TestTheTool:
     async def test_an_ended_change_s_id_is_refused_and_an_unknown_one_not_found(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             started = await administrator_starts(database, client)
             await discard(database, client, started.id)
             with pytest.raises(DocumentNotFoundError):
                 await discard(database, client, ObjectId())
-            return await refused_code(discard(database, client, started.id)), await refused_code(resend(database, client, started.id))
+            found = await refused_code(discard(database, client, started.id)), await refused_code(resend(database, client, started.id))
 
-        assert await on_a_person(mongo_replica_set_url, body) == (Code.ADDRESS_CHANGE_ENDED,) * 2
+        assert found == (Code.ADDRESS_CHANGE_ENDED,) * 2
 
     async def test_the_re_send_replaces_the_link_and_keeps_the_stop_link(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             started = await administrator_starts(database, client)
             before = await change(database, started.id)
             sent = await resend(database, client, started.id, germany_now=NOW + timedelta(hours=2))
-            return started, before, sent, await change(database, started.id), await refused_code(view(database, client, started.token))
+            after, old = await change(database, started.id), await refused_code(view(database, client, started.token))
 
-        started, before, sent, after, old = await on_a_person(mongo_replica_set_url, body)
-
+        assert sent.token is not None
         assert (sent.stop_token, after["token_hashes"], after["stop"]) == (None, [hash_token(sent.token)], before["stop"])
         assert after["valid_until"] > before["valid_until"]
         # The replaced link opens nothing: its hash is gone from the record.
@@ -1266,56 +1214,54 @@ class TestTheTool:
 
         later = NOW + timedelta(hours=2)
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client, released=press == "a re-send")
             if press == "a re-send":
                 await resend(database, client, minted.id, germany_now=later)
             else:
                 await answer(database, client, minted.stop_token, germany_now=later)
             mail = await database[Collection.OUTBOX].find_one({"kind": "address_change_link"}, sort=[("recorded_at", -1)])
-            assert mail is not None
-            return mail["deadline"], (await change(database, minted.id))["valid_until"]
+            valid_until = (await change(database, minted.id))["valid_until"]
 
         fresh = (later + timedelta(hours=ADDRESS_CHANGE_VALID_HOURS)).astimezone(UTC)
 
-        assert await on_a_person(mongo_replica_set_url, body) == (fresh, fresh)
+        assert mail is not None
+        assert (mail["deadline"], valid_until) == (fresh, fresh)
 
     async def test_a_confirmed_change_is_sent_no_fresh_link(self, mongo_replica_set_url: str):
         """A deadline set again on a change waiting out its time would make the pass end it lapsed rather than let it take effect."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             started = await administrator_starts(database, client)
             await answer(database, client, started.token)
             with pytest.raises(DocumentNotFoundError):
                 await resend(database, client, started.id)
-            return (await change(database, started.id))["valid_until"]
+            found = (await change(database, started.id))["valid_until"]
 
-        assert await on_a_person(mongo_replica_set_url, body) is None
+        assert found is None
 
     @pytest.mark.parametrize(("way", "holders"), [("account", ["owner", "owner"]), ("waiting_period", [None, None])])
     async def test_a_re_send_words_the_wait_the_first_link_worded(self, mongo_replica_set_url: str, way: str, holders: list[str | None]):
         """The link's mail words the wait: a holder's own change serves their tier's, and a lost-mailbox change the league's."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             grant = await granted(database)
             await database[Collection.GRANTS].update_one({"_id": grant}, {"$set": {"owner_from": NOW + timedelta(days=1)}})
             minted = await (start(database, client) if way == "account" else administrator_starts(database, client, operator=OWNER))
             sent = await resend(database, client, minted.id, operator=OWNER, germany_now=NOW + timedelta(hours=2))
-            return [minted.holders["token"], sent.holders["token"]]
+            found = [minted.holders["token"], sent.holders["token"]]
 
-        assert await on_a_person(mongo_replica_set_url, body) == holders
+        assert found == holders
 
     async def test_the_discard_acts_on_the_change_its_id_names_alone(self, mongo_replica_set_url: str):
         """A page showing a change since replaced discards nothing: key the discard on the address and the later change goes."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             first = await administrator_starts(database, client)
             later = await start(database, client, germany_now=NOW + RESTART)
             stale = await refused_code(discard(database, client, first.id))
             await discard(database, client, later.id)
-            return stale, await change(database, later.id), await where_held(database, NEW_EMAIL, folded=True)
-
-        stale, record, held = await on_a_person(mongo_replica_set_url, body)
+            record, held = await change(database, later.id), await where_held(database, NEW_EMAIL, folded=True)
 
         assert (stale, record["ended"]["kind"]) == (Code.ADDRESS_CHANGE_ENDED, "discarded")
         # Only the row of the link mail the league sent, which keeps its recipient until its retention ends.
@@ -1326,12 +1272,12 @@ class TestALapse:
     async def test_a_link_lapsing_unconfirmed_queues_nothing(self, mongo_replica_set_url: str):
         """Nobody confirmed it, so nobody waits to hear of it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await start(database, client)
             swept = await sweep(database, client, germany_now=AFTER_THE_DEADLINE)
-            return swept.removed, await owed(database)
+            found = swept.removed, await owed(database)
 
-        assert await on_a_person(mongo_replica_set_url, body) == (1, [])
+        assert found == (1, [])
 
 
 # Where a person moves on to after a first change.
@@ -1340,20 +1286,20 @@ THIRD_EMAIL = "lenore.dritte@nochwoanders.example.org"
 
 class TestTheMovedAddressLeavesNothingBehind:
     async def test_a_second_change_leaves_the_first_one_s_address_nowhere_past_the_erasure(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             first = await start(database, client)
             await answer(database, client, first.token)
             second = await start(database, client, identifier=NEW_EMAIL, email=THIRD_EMAIL)
             await answer(database, client, second.token)
             await erase(database, client, THIRD_EMAIL)
-            return await where_held(database, NEW_EMAIL, folded=True)
+            found = await where_held(database, NEW_EMAIL, folded=True)
 
-        assert await on_a_person(mongo_replica_set_url, body) == {NEW_EMAIL: []}
+        assert found == {NEW_EMAIL: []}
 
     async def test_a_holder_s_sent_notices_keep_no_trace_of_the_old_address_past_its_erasure(self, mongo_replica_set_url: str):
         """A notice's key names its recipient by grant row, never by address: the rows the other holders were sent outlive the erasure."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await granted(database)
             minted = await start(database, client)
             await answer(database, client, minted.token)
@@ -1361,9 +1307,7 @@ class TestTheMovedAddressLeavesNothingBehind:
             await database[Collection.OUTBOX].update_many({"kind": "grant"}, final_update("sent", now=NOW))
             await sweep(database, client, germany_now=NOW + timedelta(hours=GRANT_WAIT_HOURS, minutes=1))
             await erase(database, client, EMAIL)
-            return await where_held(database, EMAIL, folded=True)
-
-        held = await on_a_person(mongo_replica_set_url, body)
+            held = await where_held(database, EMAIL, folded=True)
 
         assert held == {EMAIL: []}
 
@@ -1396,7 +1340,7 @@ class TestTwoPressesAtOnce:
     async def test_two_pupils_confirming_one_address_meet_at_its_unique_index_and_leave_it_one_holder(self, mongo_replica_set_url: str):
         """The press committing second meets `uniq_spieler_email` as a write conflict, and its retry's in-session read refuses it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             ours = await start(database, client)
             theirs = await start(database, client, identifier=OTHER_EMAIL)
             committed = asyncio.Event()
@@ -1408,9 +1352,7 @@ class TestTwoPressesAtOnce:
                 await answer(database, client, ours.token)
                 committed.set()
             holders = [found["_id"] async for found in database[Collection.SPIELER].find({"email": NEW_EMAIL}, {"_id": 1})]
-            return held.write_failures, task.result(), holders, (await change(database, theirs.id))["ended"]
-
-        failures, refused, holders, their_end = await on_a_person(mongo_replica_set_url, body)
+            failures, refused, their_end = held.write_failures, task.result(), (await change(database, theirs.id))["ended"]
 
         assert failures == ["OperationFailure:112"]
         assert (refused, holders) == (Code.ADDRESS_CHANGE_TAKEN, [SPIELER_OID])
@@ -1420,14 +1362,12 @@ class TestTwoPressesAtOnce:
 
 class TestTheWaitingTime:
     async def test_the_stop_link_ends_it_during_the_wait(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             started = await administrator_starts(database, client)
             await answer(database, client, started.token)
             seen = await view(database, client, started.stop_token, germany_now=NOW + timedelta(days=3))
             await stop_by_link(database, client, started.stop_token)
-            return seen, await sweep(database, client, germany_now=AFTER_THE_WAIT), await everything(database)
-
-        seen, swept, after = await on_a_person(mongo_replica_set_url, body)
+            swept, after = await sweep(database, client, germany_now=AFTER_THE_WAIT), await everything(database)
 
         assert (seen.side, seen.state) == ("previous", "waiting_period")
         assert swept.effective == 0
@@ -1460,14 +1400,12 @@ class TestWhatTheEffectLeavesTheErasure:
             payload = FLTokenPayload(token=UNCONFIRMED_REG_LINK)
             return call(get_confirmation_view, database, client, view_data=payload, today=TODAY)
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             # The registration's club stands in the season: a club holding no row takes no answer from any link.
             await database[Collection.SAISON_TEAMS].insert_one(documents.saison_team_document(SAISON_ID, SECOND_TEAM_OID, "Quellbrunn", "QBX"))
             before = await view(database, client)
             await confirmed_and_moved(database, client)
-            return before, await refused_code(view(database, client))
-
-        before, after = await on_a_person(mongo_replica_set_url, body)
+            after = await refused_code(view(database, client))
 
         assert (before.state, after) == ("valid", Code.LINK_INVALID)
 
@@ -1501,7 +1439,7 @@ class TestWhatTheEffectLeavesTheErasure:
 
         new_address = SAME_MAILBOX if case == "same-mailbox" else NEW_EMAIL
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             await database[Collection.SAISON_TEAMS].insert_one(
                 documents.saison_team_document(
                     SAISON_ID, SECOND_TEAM_OID, "Quellbrunn", "QBX", austritt=dict(DEPARTURE) if case == "departed" else None
@@ -1560,13 +1498,10 @@ class TestWhatTheEffectLeavesTheErasure:
                 .to_list(length=None)
             )
 
-            return (
+            moved, old = (
                 await the_row(database, Collection.REGISTRIERUNGEN, UNCONFIRMED_REG_OID),
-                owed,
                 await database[Collection.OUTBOX].find_one({"key": "registrierung/unsent"}),
             )
-
-        moved, owed, old = await on_a_person(mongo_replica_set_url, body)
 
         assert (
             moved["confirmation"]
@@ -1591,14 +1526,14 @@ class TestWhatTheEffectLeavesTheErasure:
     async def test_a_declined_registration_moves_too(self, mongo_replica_set_url: str):
         """Left behind, it holds the pupil's name and data where an erasure of the new address never looks, until its month is out."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             declined = registration(DECLINED_REG_OID, SECOND_TEAM_OID, confirmed=False, token="the-declined-registrations-link")
             declined.update(compose_decline_update(reason=None, today=TODAY)["$set"])
             await database[Collection.REGISTRIERUNGEN].insert_one(declined)
             await confirmed_and_moved(database, client)
-            return await the_row(database, Collection.REGISTRIERUNGEN, DECLINED_REG_OID)
+            found = await the_row(database, Collection.REGISTRIERUNGEN, DECLINED_REG_OID)
 
-        assert (await on_a_person(mongo_replica_set_url, body))["email"] == NEW_EMAIL
+        assert found["email"] == NEW_EMAIL
 
     async def test_a_sent_mail_goes_and_an_owed_one_follows_the_person(self, mongo_replica_set_url: str):
         """Kept, a sent row names the replaced mailbox and what it reported for its month, where no erasure of the new one looks."""
@@ -1606,15 +1541,13 @@ class TestWhatTheEffectLeavesTheErasure:
         reference = FLOutboxReference(collection=Collection.SAISON_TEAMS, id=ObjectId(), seat="trainer")
         data = FLBanData(kind="ban", ban_reason="Erfunden", barred_until_saison_id="2127")
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             sent = row_of(OwedMail(key="reminder/sent", to=EMAIL, data=data, reference=reference), now=NOW, secret=None, valid_until=None)
             sent |= {"state": "sent", "delivery": {"state": "delivered"}}
             owed = row_of(OwedMail(key="reminder/owed", to=EMAIL, data=data, reference=reference), now=NOW, secret=None, valid_until=None)
             await database[Collection.OUTBOX].insert_many([sent, owed])
             await confirmed_and_moved(database, client)
-            return {key: await database[Collection.OUTBOX].find_one({"key": key}) for key in ("reminder/sent", "reminder/owed")}
-
-        rows = await on_a_person(mongo_replica_set_url, body)
+            rows = {key: await database[Collection.OUTBOX].find_one({"key": key}) for key in ("reminder/sent", "reminder/owed")}
 
         owed = rows["reminder/owed"]
         assert rows["reminder/sent"] is None
@@ -1628,15 +1561,13 @@ class TestWhatTheEffectLeavesTheErasure:
 
         data = FLPasskeyData(kind="passkey_added", instant=NOW)
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             sent = row_of(OwedMail(key="passkey/sent", to=EMAIL, data=data), now=NOW, secret=None, valid_until=None)
             sent |= {"state": "sent", "delivery": {"state": "delivered"}}
             owed = row_of(OwedMail(key="passkey/owed", to=EMAIL, data=data), now=NOW, secret=None, valid_until=None)
             await database[Collection.OUTBOX].insert_many([sent, owed])
             await confirmed_and_moved(database, client)
-            return {key: await database[Collection.OUTBOX].find_one({"key": key}) for key in ("passkey/sent", "passkey/owed")}
-
-        rows = await on_a_person(mongo_replica_set_url, body)
+            rows = {key: await database[Collection.OUTBOX].find_one({"key": key}) for key in ("passkey/sent", "passkey/owed")}
 
         owed = rows["passkey/owed"]
         assert rows["passkey/sent"] is None
@@ -1645,23 +1576,19 @@ class TestWhatTheEffectLeavesTheErasure:
 
 class TestTheErasure:
     async def test_an_erased_new_address_ends_another_address_s_change_and_holds_it_nowhere(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
             await erase(database, client, NEW_EMAIL)
-            return await change(database, minted.id), await where_held(database, NEW_EMAIL, folded=True)
-
-        record, held = await on_a_person(mongo_replica_set_url, body)
+            record, held = await change(database, minted.id), await where_held(database, NEW_EMAIL, folded=True)
 
         assert (record["ended"]["kind"], record["email"]) == ("discarded", None)
         assert held == {NEW_EMAIL: []}
 
     async def test_an_erased_address_on_file_ends_its_own_change_and_neither_address_is_held(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
             await erase(database, client, EMAIL)
-            return await change(database, minted.id), await where_held(database, EMAIL, NEW_EMAIL, folded=True)
-
-        record, held = await on_a_person(mongo_replica_set_url, body)
+            record, held = await change(database, minted.id), await where_held(database, EMAIL, NEW_EMAIL, folded=True)
 
         assert (record["ended"]["kind"], record["address"], record["email"]) == ("discarded", None, None)
         assert held == {EMAIL: [], NEW_EMAIL: []}
@@ -1696,7 +1623,7 @@ class TestTwoStartsAtOnce:
     async def test_two_starts_on_one_address_meet_at_its_unique_index_and_leave_it_one_live_change(self, mongo_replica_set_url: str):
         """The start committing second meets `uniq_address_change_address` as a write conflict, and its retry replaces the first's."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_person(mongo_replica_set_url) as (database, client):
             # No grant to anchor, whose conflict would part the two ahead of the index this case is about.
             await database[Collection.GRANTS].delete_many({})
             committed = asyncio.Event()
@@ -1710,9 +1637,12 @@ class TestTwoStartsAtOnce:
             minted = task.result()
 
             live = await database[Collection.ADDRESS_CHANGES].find({"ended": None}).to_list(None)
-            return held.insert_failures, [row["_id"] for row in live], minted.id, (await change(database, rival.id))["ended"]
-
-        failures, live, minted, rival_end = await on_a_person(mongo_replica_set_url, body)
+            failures, live, minted, rival_end = (
+                held.insert_failures,
+                [row["_id"] for row in live],
+                minted.id,
+                (await change(database, rival.id))["ended"],
+            )
 
         assert failures == ["OperationFailure:112"]
         assert live == [minted]
