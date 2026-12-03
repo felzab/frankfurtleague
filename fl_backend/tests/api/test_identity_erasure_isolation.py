@@ -5,7 +5,8 @@ Each case runs one write to its commit inside the erasure, after the erasure's f
 database what holds the address once the erasure has answered.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -54,11 +55,12 @@ async def a_league(database: AsyncDatabase) -> None:
     await database[Collection.SAISON_TEAMS].insert_one(saison_team_document(SAISON_ID, TEAM_OID, "Lindenschule", "LSX", kontakte=None))
 
 
-async def on_a_league(url: str, body: Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await a_league(database)
 
-        return await body(database, client)
+        yield database, client
 
 
 # The erased person in the club's trainer seat, and somebody a save seats beside them, each as the editor sends a seat.
@@ -133,7 +135,7 @@ class TestAWriteKeepingTheirSeatInsideTheErasureLeavesNothing:
     async def test_nothing_holds_the_address(self, mongo_replica_set_url: str, write: str):
         prepare = KEEPING_WRITES[write]
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             # Saved twice, the first minting the person's link, so the stored block is what a later send of it composes.
             await contacts_saved(database, client, kontakte_document(trainer=SEATED), 0)
             await contacts_saved(database, client, kontakte_document(trainer=SEATED), (await junction_row(database))["version"])
@@ -147,9 +149,7 @@ class TestAWriteKeepingTheirSeatInsideTheErasureLeavesNothing:
             grants = InterleavedCollection(database[Collection.GRANTS], keep_the_seat, after="aggregate")
             outcome = await outcome_of(erased(database, client, TYPED, germany_now=NOW, grants_collection=grants))
 
-            return outcome, written, (await junction_row(database))["kontakte"]["trainer"], await where_folded_to(database, IDENTIFIER)
-
-        outcome, written, trainer, held = await on_a_league(mongo_replica_set_url, body)
+            trainer, held = (await junction_row(database))["kontakte"]["trainer"], await where_folded_to(database, IDENTIFIER)
 
         assert (outcome, written) == (COMMITTED, [COMMITTED]), "the write or the erasure never committed, so this case proves nothing"
         assert trainer is None, "the erased person's seat stands"

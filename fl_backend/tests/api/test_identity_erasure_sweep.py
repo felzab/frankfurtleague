@@ -8,7 +8,8 @@ The decisions underneath are `tests/api/test_identity_erasure_sweep_refusal.py`'
 """
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -31,7 +32,6 @@ from tests.documents import (
     schiedsrichter_document,
 )
 from tests.erasure_sweep_corpus import (
-    LEAGUE,
     NOW,
     TEAM_OID,
     a_due_pupil,
@@ -59,16 +59,14 @@ TODAY = "2026-04-01"
 JUST_ENDED = "2025"
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-async def on_a_league(url: str, body: Body, *, saisons: Mapping[str, str] = LEAGUE, mutates_schema: bool = False) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str, *, mutates_schema: bool = False) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, the seasons and one team."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
-        await the_league(database, saisons=saisons)
+        await the_league(database)
 
-        return await body(database, client)
+        yield database, client
 
 
 # A schema no seeded report meets, so any write to one is refused and a pupil no report names passes.
@@ -151,12 +149,12 @@ class TestThePopulation:
     async def test_it_names_the_pupils_the_rule_makes_due_and_no_other(self, mongo_replica_set_url: str):
         """Each pupil stands for one arm of the rule; a kept one appearing names the arm that broke."""
 
-        async def body(database: AsyncDatabase, _: AsyncMongoClient) -> list[str]:
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await a_league_of_every_kind(database)
 
-            return [LABELS.get(spieler_id, str(spieler_id)) for spieler_id in await population(database)]
+            found = [LABELS.get(spieler_id, str(spieler_id)) for spieler_id in await population(database)]
 
-        assert await on_a_league(mongo_replica_set_url, body) == [LABELS[TWO_SEASONS_BACK], LABELS[DECLINED_ALONE]]
+        assert found == [LABELS[TWO_SEASONS_BACK], LABELS[DECLINED_ALONE]]
 
 
 # --- The run.
@@ -209,15 +207,13 @@ class TestThePupilsOwnDataAlone:
     async def test_the_pupil_goes_whole_and_every_other_role_at_the_address_stands(self, mongo_replica_set_url: str):
         """Run as the full erasure and this fails: the seat empties, the referee row and the grant go."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await one_address_in_four_roles(database)
             answer = await run(database, client)
 
             held = await where_held(database, "Pupillensloot", "Sitzsloot", "Schiedssloot", ADDRESS)
 
-            return counts(answer), held, await deletions_of(database, "retention.spieler")
-
-        answer, held, deletions = await on_a_league(mongo_replica_set_url, body)
+            answer, deletions = counts(answer), await deletions_of(database, "retention.spieler")
 
         assert deletions == [("system", JUST_ENDED, 1, None)]
         assert answer == {
@@ -252,14 +248,12 @@ class TestEachPupilIsJudgedAgainInTheirOwnTransaction:
     ):
         """Drop the re-judgement and this fails: the read named them due, and the erasure would take the new record too."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await seeded(database, a_due_pupil(1))
             pupils = written_after_the_population_read(database, lambda: rival(database))
             answer = await run(database, client, spieler_collection=pupils)
 
-            return counts(answer), await database[Collection.SPIELER].count_documents({"_id": numbered(1)})
-
-        answer, standing = await on_a_league(mongo_replica_set_url, body)
+            answer, standing = counts(answer), await database[Collection.SPIELER].count_documents({"_id": numbered(1)})
 
         assert (answer["spieler"], answer["skipped"], standing) == (0, 1, 1)
 
@@ -269,7 +263,7 @@ class TestEachPupilIsJudgedAgainInTheirOwnTransaction:
         corrected = "quintessa.neu@beispielschule.example.org"
         stranger = numbered(902)
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await seeded(database, a_due_pupil(1))
             # Another person's, at the address the pupil held when the run read them.
             await database[Collection.REGISTRIERUNGEN].insert_one(registration(stranger, address_of(1), declined=True, last_name="Fremd"))
@@ -280,13 +274,11 @@ class TestEachPupilIsJudgedAgainInTheirOwnTransaction:
 
             answer = await run(database, client, spieler_collection=written_after_the_population_read(database, correct_it))
 
-            return (
+            answer, standing, registrations = (
                 counts(answer),
                 await database[Collection.SPIELER].count_documents({"_id": numbered(1)}),
                 [row["_id"] for row in await database[Collection.REGISTRIERUNGEN].find().to_list(None)],
             )
-
-        answer, standing, registrations = await on_a_league(mongo_replica_set_url, body)
 
         assert (answer["spieler"], answer["registrierungen"], standing) == (1, 1, 0)
         assert registrations == [stranger]
@@ -299,17 +291,16 @@ class TestOneRecordHoldsBackNobody:
         Remove the catch and the call fails, the second pupil standing.
         """
 
-        async def body(database: AsyncDatabase, _: AsyncMongoClient) -> Any:
-            await seeded(database, a_due_pupil(1), a_due_pupil(2), a_report_naming(1))
-            await refuse_writes_breaking(database, Collection.SPIELBERICHTE, NO_REPORT_WRITTEN)
-
-            async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-                response = await http.post(PATH, headers=SYSTEM_AUTH)
-
-            return response.status_code, response.json(), await database[Collection.SPIELER].distinct("_id", {"email": {"$type": "string"}})
-
         with caplog.at_level(logging.ERROR):
-            status, answer, standing = await on_a_league(mongo_replica_set_url, body, mutates_schema=True)
+            async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, _):
+                await seeded(database, a_due_pupil(1), a_due_pupil(2), a_report_naming(1))
+                await refuse_writes_breaking(database, Collection.SPIELBERICHTE, NO_REPORT_WRITTEN)
+
+                async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
+                    response = await http.post(PATH, headers=SYSTEM_AUTH)
+
+                status, answer = response.status_code, response.json()
+                standing = await database[Collection.SPIELER].distinct("_id", {"email": {"$type": "string"}})
 
         assert status == 200, answer
         assert (answer["spieler"], answer["failed"]) == (1, 1)
@@ -327,13 +318,11 @@ class TestNoJournalLine:
     async def test_the_run_writes_none(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
         """Repeating it by hand after a restore would erase the whole address, where the rule deletes the pupil again on its own."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> int:
-            await seeded(database, a_due_pupil(1))
-
-            return (await run(database, client)).spieler
-
         with caplog.at_level(logging.INFO):
-            erased_count = await on_a_league(mongo_replica_set_url, body)
+            async with on_a_league(mongo_replica_set_url) as (database, client):
+                await seeded(database, a_due_pupil(1))
+
+                erased_count = (await run(database, client)).spieler
 
         assert erased_count == 1
         assert "journal.act" not in [record.getMessage() for record in caplog.records]

@@ -6,7 +6,8 @@ another mailbox at their local part. Every case asks what is left, so a step the
 """
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -116,9 +117,6 @@ THEIR_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c5")
 THEIR_RECORDS = (PUPIL_OID, THEIR_KADER_ROW_OID, REFEREE_OID, PENDING_OID, DECLINED_OID, THEIR_CONFIRMATION_OID)
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
 async def what_elsewhere_holds(database: AsyncDatabase) -> dict[str, int]:
     """Each record counted where it still names `ELSEWHERE`, beside the notices about its grant: one taken as the person's queues one."""
 
@@ -152,16 +150,17 @@ ELSEWHERE_HOLDS = {
 }
 
 
-async def on_a_league(url: str, body: Body, *, mutates_schema: bool = False) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str, *, mutates_schema: bool = False) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, and the person seeded with their whole history.
 
-    `mutates_schema=True` where the body installs a validator (`tests/database.py :: a_clean_database`).
+    `mutates_schema=True` where the case installs a validator (`tests/database.py :: a_clean_database`).
     """
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
         await a_person_holding_everything(database)
 
-        return await body(database, client)
+        yield database, client
 
 
 def by_passkey(email: str) -> dict[str, str]:
@@ -236,23 +235,20 @@ class TestNothingOfTheirsIsLeftAnywhere:
 
             return {value: rendered.casefold().count(value.casefold()) for value in SEATED_BESIDE_THEM}
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             if holding_a_grant:
                 await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
-            before = await scanned(database, *THEIR_VALUES)
-            bystanders = await copies(database)
+            before, folded_before, ids_before = await scanned(database, *THEIR_VALUES)
+            bystanders_before = await copies(database)
             # A person signs in by code alone; the address holding a grant is an administrator's, who touches their passkey.
             response = await erased_over_http(mongo_replica_set_url, headers=by_passkey(TYPED) if holding_a_grant else None)
 
-            return before, bystanders, response.status_code, await scanned(database, *THEIR_VALUES, *BYSTANDER_VALUES), await copies(database)
-
-        (before, folded_before, ids_before), bystanders_before, status, (after, folded_after, ids_after), bystanders_after = await on_a_league(
-            mongo_replica_set_url, body
-        )
+            after, folded_after, ids_after = await scanned(database, *THEIR_VALUES, *BYSTANDER_VALUES)
+            bystanders_after = await copies(database)
 
         assert all(before[value] for value in THEIR_VALUES), before
         assert folded_before and all(ids_before.values()), (folded_before, ids_before)
-        assert status == 204
+        assert response.status_code == 204
         assert {value: after[value] for value in THEIR_VALUES} == dict.fromkeys(THEIR_VALUES, [])
         # On the fold too, which reads a spelling no case-blind match does, whatever the local part spells.
         assert folded_after == []
@@ -267,36 +263,36 @@ class TestWhatStandsBesideThem:
     async def test_their_confirmations_go_and_another_referees_stands(self, mongo_replica_set_url: str):
         """Catches a member keyed on the party's kind alone, taking another referee's row and reason with theirs."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await erased_over_http(mongo_replica_set_url)
 
-            return [row["_id"] for row in await database[Collection.SPIELBESTAETIGUNGEN].find().sort("_id", 1).to_list(length=None)]
+            found = [row["_id"] for row in await database[Collection.SPIELBESTAETIGUNGEN].find().sort("_id", 1).to_list(length=None)]
 
-        assert await on_a_league(mongo_replica_set_url, body) == [OTHER_CONFIRMATION_OID, TEAM_CONFIRMATION_OID]
+        assert found == [OTHER_CONFIRMATION_OID, TEAM_CONFIRMATION_OID]
 
     async def test_the_reports_on_their_fixtures_stand(self, mongo_replica_set_url: str):
         """The report is the league's record of the match: it stays, its remarks with it, and it names no referee to take off it."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await erased_over_http(mongo_replica_set_url)
 
-            return [
+            found = [
                 (row["_id"], row["bericht"]["remarks"])
                 for row in await database[Collection.SPIELBERICHTE].find().sort("_id").to_list(length=None)
             ]
 
-        assert await on_a_league(mongo_replica_set_url, body) == [(THEIR_REPORT_OID, THEIR_REMARKS), (OTHER_REPORT_OID, THEIR_REMARKS)]
+        assert found == [(THEIR_REPORT_OID, THEIR_REMARKS), (OTHER_REPORT_OID, THEIR_REMARKS)]
 
     async def test_a_mailbox_sharing_their_local_part_keeps_every_record(self, mongo_replica_set_url: str):
         """Read before as well, so a seed that stopped writing a record fails rather than agreeing with the erasure on a zero."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             before = await what_elsewhere_holds(database)
             await erased_over_http(mongo_replica_set_url)
 
-            return before, await what_elsewhere_holds(database)
+            found = before, await what_elsewhere_holds(database)
 
-        assert await on_a_league(mongo_replica_set_url, body) == (ELSEWHERE_HOLDS, ELSEWHERE_HOLDS)
+        assert found == (ELSEWHERE_HOLDS, ELSEWHERE_HOLDS)
 
 
 class TestOneTransaction:
@@ -309,7 +305,7 @@ class TestOneTransaction:
         transaction would land though the erasure rolled back.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, client):
             await database[Collection.SPIELE].insert_one(
                 spiel_document(
                     spiel_id=TO_COME_SPIEL_OID,
@@ -329,7 +325,7 @@ class TestOneTransaction:
             with pytest.raises(OperationFailure) as failure:
                 await erased_by_the_handler(database, client)
 
-            return (
+            code, booking, line_up = (
                 failure.value.code,
                 (await the_row(database, Collection.SPIELE, {"_id": TO_COME_SPIEL_OID}))["schiedsrichter"],
                 [
@@ -337,8 +333,6 @@ class TestOneTransaction:
                     for entry in (await the_row(database, Collection.AUFSTELLUNGEN, {"spiel_id": TO_COME_SPIEL_OID}))["spieler"]
                 ],
             )
-
-        code, booking, line_up = await on_a_league(mongo_replica_set_url, body, mutates_schema=True)
 
         assert code == DOCUMENT_VALIDATION_FAILED
         assert booking == {"schiedsrichter_id": REFEREE_OID, "payment": PAYMENT}
@@ -349,13 +343,13 @@ class TestTheMail:
     async def test_a_deletion_notice_stands_where_every_other_mail_to_the_address_goes(self, mongo_replica_set_url: str):
         """Catches the notice erased with the rest: the person would never hear of a deletion the league owes them word of."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.OUTBOX].insert_one(a_mail("deletion_notice", to=IDENTIFIER))
             await erased_over_http(mongo_replica_set_url)
 
-            return [row["kind"] async for row in database[Collection.OUTBOX].find({"to": IDENTIFIER})]
+            found = [row["kind"] async for row in database[Collection.OUTBOX].find({"to": IDENTIFIER})]
 
-        assert await on_a_league(mongo_replica_set_url, body) == ["deletion_notice"]
+        assert found == ["deletion_notice"]
 
 
 class TestTheJournal:
@@ -368,24 +362,22 @@ class TestTheJournal:
         The administrator's route is the one the runbook's „Löschungen“ replays, for a person who cannot sign in.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
-            junction_row = await the_row(database, Collection.SAISON_TEAMS, {"team_id": HOME_TEAM_OID})
-            mail = await the_row(database, Collection.OUTBOX, {"kind": "spiel_request"})
-            await database[Collection.BEWERBUNGEN].update_one(
-                {"_id": BLOCKLESS_BEWERBUNG_OID}, {"$set": {"kontakte.ansprechperson.einwilligung.confirmed_at": None}}
-            )
-            if route == "an administrator's":
-                # Only an owner erases a grant holder's address.
-                await database[Collection.GRANTS].insert_one(grants_for_the_suite()[0])
-                response = await erased_on_request(mongo_replica_set_url, by=ADMINISTRATORS[0])
-            else:
-                response = await erased_over_http(mongo_replica_set_url, headers=by_passkey(TYPED))
-
-            return response.status_code, junction_row["_id"], mail["_id"]
-
         with caplog.at_level(logging.INFO):
-            status, team_row_id, mail_id = await on_a_league(mongo_replica_set_url, body)
+            async with on_a_league(mongo_replica_set_url) as (database, _):
+                await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
+                junction_row = await the_row(database, Collection.SAISON_TEAMS, {"team_id": HOME_TEAM_OID})
+                mail = await the_row(database, Collection.OUTBOX, {"kind": "spiel_request"})
+                await database[Collection.BEWERBUNGEN].update_one(
+                    {"_id": BLOCKLESS_BEWERBUNG_OID}, {"$set": {"kontakte.ansprechperson.einwilligung.confirmed_at": None}}
+                )
+                if route == "an administrator's":
+                    # Only an owner erases a grant holder's address.
+                    await database[Collection.GRANTS].insert_one(grants_for_the_suite()[0])
+                    response = await erased_on_request(mongo_replica_set_url, by=ADMINISTRATORS[0])
+                else:
+                    response = await erased_over_http(mongo_replica_set_url, headers=by_passkey(TYPED))
+
+        status, team_row_id, mail_id = response.status_code, junction_row["_id"], mail["_id"]
 
         [record] = journal_records(caplog)
         line = vars(record)
@@ -424,13 +416,11 @@ class TestTheJournal:
         acting, grantee = "ehemals.verwaltung@example.org", "gestoppt.verwaltung@example.org"
         log_row = ObjectId()
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database[Collection.ACTION_LOG].insert_one(action_log_row(log_row, by=acting, label=grantee))
-
-            return [(await erased_over_http(mongo_replica_set_url, email=address)).status_code for address in (acting, grantee)]
-
         with caplog.at_level(logging.INFO):
-            statuses = await on_a_league(mongo_replica_set_url, body)
+            async with on_a_league(mongo_replica_set_url) as (database, _):
+                await database[Collection.ACTION_LOG].insert_one(action_log_row(log_row, by=acting, label=grantee))
+
+                statuses = [(await erased_over_http(mongo_replica_set_url, email=address)).status_code for address in (acting, grantee)]
 
         journal = journal_records(caplog)
 
@@ -450,15 +440,13 @@ class TestTheOwner:
     """`owner_erasure`: nobody but the owner names an owner, so the owner leaves by a handover alone."""
 
     async def test_the_owner_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "owner")
-            before = await everything_in(database)
-            outcome = await outcome_of(erased_by_the_handler(database, client))
-
-            return outcome, before == await everything_in(database)
-
         with caplog.at_level(logging.INFO):
-            outcome, untouched = await on_a_league(mongo_replica_set_url, body)
+            async with on_a_league(mongo_replica_set_url) as (database, client):
+                await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "owner")
+                before = await everything_in(database)
+                outcome = await outcome_of(erased_by_the_handler(database, client))
+
+                untouched = before == await everything_in(database)
 
         assert (outcome, untouched) == (Code.OWNER_ERASURE, True)
         assert not journal_records(caplog)
@@ -468,11 +456,11 @@ class TestTheScope:
     """The season-after rule's deletion takes a pupil's data alone, every other kind at the address standing."""
 
     async def test_the_pupil_scope_takes_what_the_address_holds_as_a_pupil_and_nothing_else(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
             await erased_as_a_pupil(database, client)
 
-            return (
+            found = (
                 await database[Collection.SPIELER].count_documents({"_id": PUPIL_OID}),
                 await database[Collection.REGISTRIERUNGEN].count_documents({"_id": {"$in": [PENDING_OID, DECLINED_OID]}}),
                 (await the_row(database, Collection.SAISON_TEAMS, {}))["kontakte"]["ansprechperson"]["email"],
@@ -482,7 +470,7 @@ class TestTheScope:
                 (await the_row(database, Collection.ADDRESS_CHANGES, {"_id": MOVING_PUPIL_CHANGE_OID}))["ended"] is None,
             )
 
-        assert await on_a_league(mongo_replica_set_url, body) == (0, 0, IDENTIFIER, 1, True, 1, True)
+        assert found == (0, 0, IDENTIFIER, 1, True, 1, True)
 
 
 # A second referee record at their address, booked on a fixture of its own: the address may hold several.
@@ -497,7 +485,7 @@ class TestEveryRecordOfAnArm:
     """
 
     async def test_a_person_holding_two_referee_records_loses_both_and_neither_names_them_on_a_fixture(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
             await database[Collection.SCHIEDSRICHTER].insert_one(
                 referee(SECOND_REFEREE_OID, email=IDENTIFIER, name="Zorbanax Quillfeather II", kontakt={"phone": PHONE, "email": IDENTIFIER})
@@ -516,9 +504,7 @@ class TestEveryRecordOfAnArm:
             )
             before = await everything_in(database)
             response = await erased_over_http(mongo_replica_set_url, headers=by_passkey(TYPED))
-            return response.status_code, what_the_erasure_took(before, await everything_in(database))
-
-        status, taken = await on_a_league(mongo_replica_set_url, body)
+            status, taken = response.status_code, what_the_erasure_took(before, await everything_in(database))
 
         assert status == 204
         # Two referee records, each booked once: the fixture still to come loses its booking, the played one keeps it
@@ -542,16 +528,14 @@ class TestTheChangeOfAPupilsAddress:
         Catches a write past those two, such as one to the address's grants or mails, which the season's erasure never takes.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             before = await everything_in(database)
             await erased_as_a_pupil(database, client, identifier="gwendolyn@example.com")
             after = await everything_in(database)
 
             changed = {name for name in before.keys() | after.keys() if before.get(name) != after.get(name)}
 
-            return changed, await the_row(database, Collection.ADDRESS_CHANGES, {"_id": MOVING_PUPIL_CHANGE_OID})
-
-        changed, change = await on_a_league(mongo_replica_set_url, body)
+            change = await the_row(database, Collection.ADDRESS_CHANGES, {"_id": MOVING_PUPIL_CHANGE_OID})
 
         assert changed == {str(Collection.SPIELER), str(Collection.ADDRESS_CHANGES)}
         # Its address on file goes too: no erasure of the address follows a pupil's to take it.
@@ -560,15 +544,13 @@ class TestTheChangeOfAPupilsAddress:
     async def test_a_pupils_erasure_leaves_the_change_of_an_address_still_holding_records(self, mongo_replica_set_url: str):
         """The person is a referee and a seat holder beside the pupil, so their change still has those to move."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await pending_changes(
                 database, (THEIR_CHANGE_OID, IDENTIFIER, "neu.adresse@anderswo.example.net", "their-own-change", "2126-03-30")
             )
             await erased_as_a_pupil(database, client)
 
-            return await the_row(database, Collection.ADDRESS_CHANGES, {"_id": THEIR_CHANGE_OID})
-
-        change = await on_a_league(mongo_replica_set_url, body)
+            change = await the_row(database, Collection.ADDRESS_CHANGES, {"_id": THEIR_CHANGE_OID})
 
         assert (change["ended"], change["address"]) == (None, IDENTIFIER)
 
@@ -612,7 +594,7 @@ class TestAnAdmissionInsideTheErasure:
     async def test_the_person_the_admission_made_does_not_survive_the_retry(self, mongo_replica_set_url: str):
         """Resolved outside the callback, the retry would erase the gone registration and leave the admitted pupil."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league_of_its_own(mongo_replica_set_url) as (database, client):
             await an_admittable_registration(database)
 
             async def admission() -> None:
@@ -633,25 +615,23 @@ class TestAnAdmissionInsideTheErasure:
             registrations = InterleavedCollection(database[Collection.REGISTRIERUNGEN], admission, before="aggregate")
             await erased_by_the_handler(database, client, registrierungen_collection=registrations)
 
-            return (
-                registrations,
+            pupils, kader_rows, left = (
                 await database[Collection.SPIELER].count_documents({"email": IDENTIFIER}),
                 await database[Collection.SAISON_SPIELER].count_documents({}),
                 await database[Collection.REGISTRIERUNGEN].count_documents({}),
             )
-
-        registrations, pupils, kader_rows, left = await on_a_league_of_its_own(mongo_replica_set_url, body)
 
         assert (pupils, kader_rows, left) == (0, 0, 0)
         # The premise last, so a stale subject fails on the pupil it left rather than on the count of reads.
         registrations.assert_landed_inside(serially=1)
 
 
-async def on_a_league_of_its_own(url: str, body: Body) -> Any:
-    """An empty league, the body seeding what it needs."""
+@asynccontextmanager
+async def on_a_league_of_its_own(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+    """An empty league, the case seeding what it needs."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
-        return await body(database, client)
+        yield database, client
 
 
 class TestAPersonHoldingNoRole:
@@ -659,7 +639,7 @@ class TestAPersonHoldingNoRole:
 
     @pytest.mark.parametrize("only", ["an application seat", "a confirmed pending registration"])
     async def test_their_one_record_goes(self, mongo_replica_set_url: str, only: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league_of_its_own(mongo_replica_set_url) as (database, client):
             if only == "an application seat":
                 await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
                 await database[Collection.BEWERBUNGEN].insert_one(
@@ -677,9 +657,7 @@ class TestAPersonHoldingNoRole:
 
             response = await erased_over_http(mongo_replica_set_url)
 
-            return response.status_code, await where_held(database, FIRST_NAME)
-
-        status, held = await on_a_league_of_its_own(mongo_replica_set_url, body)
+            status, held = response.status_code, await where_held(database, FIRST_NAME)
 
         assert (status, held) == (204, {FIRST_NAME: []})
 
@@ -691,23 +669,23 @@ class TestThePreview:
     async def test_it_answers_the_tier_of_the_person_s_own_grant_and_no_other_s(self, mongo_replica_set_url: str, admin_tier: str | None):
         """The page draws its grant line from this: read null, a holder erases their administration unwarned."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             if admin_tier is not None:
                 await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, admin_tier)
             async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-                return (await http.get(f"{PATH}/view", headers=as_person(TYPED))).json()["admin_tier"]
+                served = (await http.get(f"{PATH}/view", headers=as_person(TYPED))).json()["admin_tier"]
 
-        assert await on_a_league(mongo_replica_set_url, body) == admin_tier
+        assert served == admin_tier
 
     async def test_it_names_the_address_s_pupil_record_and_null_where_it_holds_none(self, mongo_replica_set_url: str):
         """The page names the pupil the press deletes from this: read null, a pupil erases their squad places unwarned."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url):
             async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-                return [(await http.get(f"{PATH}/view", headers=as_person(email))).json()["spieler"] for email in (TYPED, ELSEWHERE)]
+                pupils = [(await http.get(f"{PATH}/view", headers=as_person(email))).json()["spieler"] for email in (TYPED, ELSEWHERE)]
 
         # `ELSEWHERE` holds a referee row, a seat and a registration of its own, and no pupil row.
-        assert await on_a_league(mongo_replica_set_url, body) == [{"first_name": FIRST_NAME, "last_name": LAST_NAME}, None]
+        assert pupils == [{"first_name": FIRST_NAME, "last_name": LAST_NAME}, None]
 
     async def test_it_counts_no_change_whose_link_has_not_reached_this_mailbox(self, mongo_replica_set_url: str):
         """A change still awaiting its address on file has told the new mailbox nothing, and the preview says nothing of it.
@@ -715,7 +693,7 @@ class TestThePreview:
         Counted, the preview would tell the erased person that somebody typed their address; the press ends it all the same.
         """
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             asked_first = documents.address_change_document(
                 address="noch.gefragt@example.com", email=IDENTIFIER, token_hash=None, day="2126-03-30", way="account"
             )
@@ -726,7 +704,7 @@ class TestThePreview:
             before = await everything_in(database)
             await erased_by_the_handler(database, client)
             ended = what_the_erasure_took(before, await everything_in(database))["address_change"]
-            return preview, ended, (await the_row(database, Collection.ADDRESS_CHANGES, {"_id": asked_first["_id"]}))["ended"]["kind"]
+            kind = (await the_row(database, Collection.ADDRESS_CHANGES, {"_id": asked_first["_id"]}))["ended"]["kind"]
 
         # The seed's two changes alone; the press still ends all three, nothing of the asked one being this address's.
-        assert await on_a_league(mongo_replica_set_url, body) == (2, 3, "discarded")
+        assert (preview, ended, kind) == (2, 3, "discarded")

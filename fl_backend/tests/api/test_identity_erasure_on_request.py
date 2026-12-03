@@ -6,7 +6,8 @@ the suite's grants an administrator signs in through. Every case asks what the d
 the request, so a step, a refusal or a reset missing from the route fails here.
 """
 
-from collections.abc import Awaitable, Callable, Iterator, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Mapping
+from contextlib import asynccontextmanager
 from typing import Any, cast
 
 import pytest
@@ -59,26 +60,26 @@ OWNER, OPERATOR = ADMINISTRATORS[0], ADMINISTRATORS[1]
 
 REASON = "Mail vom 30.03.2026, Betreff: Bitte löscht alle meine Daten"
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
-
-async def on_a_league(url: str, body: Body) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The person holding everything, beside the suite's grants, on the shipped indexes."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         await a_person_holding_everything(database)
 
-        return await body(database, client)
+        yield database, client
 
 
-async def on_a_league_of_its_own(url: str, body: Body) -> Any:
-    """The suite's grants alone, the body seeding what else it needs."""
+@asynccontextmanager
+async def on_a_league_of_its_own(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+    """The suite's grants alone, the case seeding what else it needs."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
 
-        return await body(database, client)
+        yield database, client
 
 
 async def posted(url: str, path: str, body: Mapping[str, Any], *, by: str = OPERATOR) -> Response:
@@ -136,13 +137,11 @@ class TestTheErasureRunsWhole:
         """Fails where the two routes ever run different scopes or steps; the log's one row, who acted, is all that differs."""
 
         async def after(request: Callable[[AsyncClient], Awaitable[Response]]) -> Any:
-            async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+            async with on_a_league(mongo_replica_set_url) as (database, client):
                 async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
                     status = (await request(http)).status_code
 
                 return status, what_is_left(await everything_in(database))
-
-            return await on_a_league(mongo_replica_set_url, body)
 
         by_the_administrator = await after(lambda http: http.post(PATH, json=erasure_of(), headers=StampedHeaders(OPERATOR, ADMIN_KEY)))
         by_the_person = await after(lambda http: http.post(OWN_ERASURE_PATH, headers=as_person(TYPED)))
@@ -166,7 +165,7 @@ class TestAGrantHoldersAddress:
         granted: list[int] = []
         racing: list[InterleavedCollection] = []
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league_of_its_own(mongo_replica_set_url) as (database, client):
             await database[Collection.SPIELER].insert_one(spieler_document(PUPIL_OID, FIRST_NAME, LAST_NAME, email=IDENTIFIER))
             held = await where_held(database, *THEIR_VALUES)
             served = app_under_test(DATABASE_NAME)
@@ -186,14 +185,7 @@ class TestAGrantHoldersAddress:
                 served.dependency_overrides[collection_dependency(Collection.SPIELER)] = pupils
                 response = await http.post(PATH, json=erasure_of(), headers=StampedHeaders(OPERATOR, ADMIN_KEY))
 
-            return (
-                response,
-                held,
-                await where_held(database, *THEIR_VALUES),
-                await database[Collection.GRANTS].find_one({"address": IDENTIFIER}),
-            )
-
-        response, held, left, row = await on_a_league_of_its_own(mongo_replica_set_url, body)
+            left, row = await where_held(database, *THEIR_VALUES), await database[Collection.GRANTS].find_one({"address": IDENTIFIER})
 
         assert (response.status_code, response.json().get("error_code"), granted) == (403, Code.ADMIN_ADDRESS, [204])
         assert row is not None and row["admin_tier"] == "administration"
@@ -210,7 +202,7 @@ class TestTheCounts:
     async def test_they_count_what_the_erasure_then_takes_and_name_nobody(self, mongo_replica_set_url: str):
         """Read against the stored data the erasure takes, so a kind counted short is caught whatever the seed holds."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
             # A change still asking its address on file, which the person's own preview leaves uncounted and this one counts.
             await database[Collection.ADDRESS_CHANGES].insert_one(
@@ -234,9 +226,8 @@ class TestTheCounts:
             untouched = before == await everything_in(database)
             erasure = await posted(mongo_replica_set_url, PATH, erasure_of(), by=OWNER)
 
-            return view, untouched, erasure.status_code, what_the_erasure_took(before, await everything_in(database))
+            status, taken = erasure.status_code, what_the_erasure_took(before, await everything_in(database))
 
-        view, untouched, status, taken = await on_a_league(mongo_replica_set_url, body)
         counts = view.json()
 
         assert view.status_code == 200, counts
@@ -259,25 +250,23 @@ class TestAGrantHoldersPendingChange:
     async def test_the_counts_leave_it_out_for_an_administrator_without_an_owners_power(self, mongo_replica_set_url: str):
         """Counted, it would answer whether a typed address is that change's new one, which the administrators page withholds."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await a_grant(database, CHANGING_HOLDER_GRANT_OID, CHANGING_HOLDER, "administration")
-            return [(await posted(mongo_replica_set_url, VIEW_PATH, view_of(), by=by)).json()["address_change"] for by in (OPERATOR, OWNER)]
+            found = [(await posted(mongo_replica_set_url, VIEW_PATH, view_of(), by=by)).json()["address_change"] for by in (OPERATOR, OWNER)]
 
-        assert await on_a_league(mongo_replica_set_url, body) == [1, 2]
+        assert found == [1, 2]
 
     async def test_the_erasure_ending_it_is_the_owners(self, mongo_replica_set_url: str):
         """Ending it is a discard, which only the owner makes of an administrator's change."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             await a_grant(database, CHANGING_HOLDER_GRANT_OID, CHANGING_HOLDER, "administration")
             before = await everything_in(database)
             by_operator = await posted(mongo_replica_set_url, PATH, erasure_of())
             untouched = before == await everything_in(database)
             by_owner = by_operator if by_operator.status_code == 204 else await posted(mongo_replica_set_url, PATH, erasure_of(), by=OWNER)
             ended = await database[Collection.ADDRESS_CHANGES].find_one({"_id": OTHER_REFEREE_CHANGE_OID})
-            return by_operator, untouched, by_owner.status_code, ended
-
-        by_operator, untouched, owners_status, ended = await on_a_league(mongo_replica_set_url, body)
+            owners_status = by_owner.status_code
 
         assert (by_operator.status_code, by_operator.json()["error_code"], untouched) == (403, Code.FOREIGN_ADDRESS_CHANGE, True)
         assert owners_status == 204
@@ -289,12 +278,13 @@ class TestTheReference:
     async def test_the_erasures_one_row_holds_it_stripped_and_names_the_administrator(self, mongo_replica_set_url: str):
         """Catches the row left out, or written under the erased person: it is the one record of an erasure past the mail thread."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             response = await posted(mongo_replica_set_url, PATH, erasure_of(reason=f"  {REASON}  "))
 
-            return response.status_code, await database[Collection.ACTION_LOG].find({"action": "erasure.on_request"}).to_list(length=None)
-
-        status, rows = await on_a_league(mongo_replica_set_url, body)
+            status, rows = (
+                response.status_code,
+                await database[Collection.ACTION_LOG].find({"action": "erasure.on_request"}).to_list(length=None),
+            )
 
         assert status == 204
         assert [(row["by"], row["label"], row["record_id"]) for row in rows] == [(OPERATOR, REASON, None)]
