@@ -71,7 +71,7 @@ class _RegistrierungStored(BaseModel):
 class FLRegistrierungConfirmationRecord(FLConfirmation):
     """One registration's bookkeeping as `registrierungen` stores it: the hash of every link it was mailed, each live."""
 
-    # Null on a row past `OPEN_LINKS_PER_MAILBOX`, which was owed no mail.
+    # Null on a row past its mailbox's bound, which was owed no mail.
     sent_at: CustomOptionalDateString
     token_hashes: list[str]
 
@@ -97,7 +97,7 @@ class FLInvitationViewResponse(BaseReadModel):
     running: bool
     allowed_stufen: list[FLSpielerStufe]
     # Whether the season holds the invite's team at all. False is a state the page words rather than
-    # a form to fill in: every submission through it meets `registrierung_closed`.
+    # a form to fill in: every submission through it is refused as closed.
     team_entered: bool
     # Whether the squad has room today. The write asks again: this answer is a form's, and two
     # submissions for one remaining place both pass it.
@@ -153,7 +153,7 @@ class FLRegistrierungConfirmationViewConfirmed(BaseReadModel):
     answered_at: CustomDateString
 
 
-# One member per state, as the landing's season is: each state is served with exactly the fields its page reads, so a
+# One member per state: each state is served with exactly the fields its page reads, so a
 # confirmed link holding no day is a refused answer rather than a null the page must guess about.
 FLRegistrierungConfirmationViewResponse = Annotated[
     FLRegistrierungConfirmationViewValid | FLRegistrierungConfirmationViewConfirmed | FLConfirmationViewExpired,

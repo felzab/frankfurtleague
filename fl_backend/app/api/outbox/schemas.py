@@ -11,13 +11,10 @@ from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
 from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier, FLGruppenNames, FLKontaktSeat, FLTrikotFarbe
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
-# Each kind of mail is one member of `FLOutboxData` below, carrying the facts its builder renders and never a
-# sentence: a date where the mail prints one, a seat where it names one. A kind joins with the write that owes it, its
-# member written from the facts that write holds.
+# A mail's data carries the facts its builder renders and never a sentence.
 
-# The mails owed through `POST /outbox/sign_in`: the sign-in library's own, which no league write owes, and the
-# deletion notice, which one does too. Each secret one rides in the row's `secret`, never here. On `BaseModel`, as that
-# payload declares them; every other member is only served, by the hand-out.
+# The mails `POST /outbox/sign_in` takes, on `BaseModel` as that payload declares them; a secret rides in the row's
+# `secret`, never here.
 
 
 class FLSignInCodeData(BaseModel):
@@ -156,7 +153,7 @@ class FLSpielEinteilungData(BaseReadModel):
 class FLSpielMovedData(BaseReadModel):
     """A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.
 
-    The mail's own request carries the move where the new slot is asked at once (`FLSpielRequestData.moved_from`).
+    Where the new slot is asked at once, the request about it carries the move instead.
     """
 
     kind: Literal["spiel_moved"]
@@ -186,7 +183,7 @@ class FLSpielNoticeData(BaseReadModel):
 class FLSpielReinstatedData(BaseReadModel):
     """A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.
 
-    It promises no later mail: whether the slot is asked about again is the mint's to judge (`request_is_due`).
+    It promises no later mail: whether the slot is asked about again is the mint's to judge.
     """
 
     kind: Literal["spiel_reinstated"]
@@ -217,8 +214,7 @@ class FLAufstellungReminderData(BaseReadModel):
     team_id: CustomObjectId
     saison_id: str
     ansetzung: FLSpielMailAnsetzung
-    # The moment the line-up is due, `AUFSTELLUNG_DUE_DAYS` before the kick-off: carried, so the mail states it and no
-    # builder counts the days a second time.
+    # Carried, so the mail states the moment and no builder counts the days a second time.
     due_at: AwareDatetime
 
 
@@ -438,11 +434,9 @@ class FLOutboxLink(BaseModel):
 
 
 class FLOutboxTeam(BaseModel):
-    """The club whose contact seats a mail goes to, by its season row: handed out only while a seat there holds its address.
+    """The club whose contact seats a mail goes to, by its season row: handed out only while a confirmed seat holds its address.
 
-    The seat must be confirmed, as the mail's recipients were chosen, and may be any of the club's: a person holding two
-    seats is sent one mail, which leaving one of them keeps owed. A seat emptied, handed on, re-addressed or objected to
-    since the mail was owed drops it, as `FLOutboxLink.addresses` drops a link's mail.
+    A person holding two seats is sent one mail, which leaving one of them keeps owed.
     """
 
     saison_id: str

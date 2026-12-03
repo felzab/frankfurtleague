@@ -91,10 +91,7 @@ JUNCTION_PROJECTION = {"name": 1, "austritt": 1}
 async def _team_departed(
     *, saison_teams_collection: ReadCollection, registrierung_raw: Mapping[str, Any], session: AsyncClientSession | None = None
 ) -> bool:
-    """Whether this registration's club has left the season: by an exit, on the record's presence, or by a replacement, which leaves it no row.
-
-    A registration is taken only from a club holding a row, so a missing one is that club replaced, and it admits nobody.
-    """
+    """Whether this registration's club has left the season, by an exit or by a replacement, which leaves it no row and admits nobody."""
 
     junction_raw = await saison_teams_collection.find_one(
         {"saison_id": registrierung_raw["saison_id"], "team_id": registrierung_raw["team_id"]}, JUNCTION_PROJECTION, session=session
@@ -104,11 +101,7 @@ async def _team_departed(
 
 
 async def _open_invitation(*, invitations_collection: ReadCollection, token: str, session: AsyncClientSession | None = None) -> Any:
-    """The live invite a presented link opens, or a refusal.
-
-    One code for unknown and for revoked, the reason `link_invalid` records: nothing tells a
-    stranger's guess from a link an administrator replaced.
-    """
+    """The live invite a presented link opens, or one refusal for unknown and revoked alike, which tells a guess nothing."""
 
     invitation_raw = await invitations_collection.find_one(find_live_invitation_filter(token_hash=hash_token(token)), session=session)
     refuse(find_unknown_invitation_refusal(invitation_raw=invitation_raw))
@@ -169,8 +162,8 @@ async def post_invitation_view(
         saison_status=saison_raw["status"],
         running=saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=saison_raw.get("registrierung")),
         allowed_stufen=rules.allowed_stufen,
-        # The same junction row the submission judges `registrierung_closed` on, so the page words
-        # the state before anything is typed rather than after a whole form is filled in.
+        # The same junction row the submission judges, so the page words the state before anything
+        # is typed rather than after a whole form is filled in.
         team_entered=junction_raw is not None,
         kader_free=find_full_kader_refusal(room=room, nominee=nominee) is None,
         nachnominierung=nominee,
@@ -208,10 +201,8 @@ async def post_registrierung(
 
     async def store_or_replay(session: AsyncClientSession) -> None:
         # Before every judgement: a replay answers what the first request did, even where the invite
-        # has been revoked or the window has closed since.
-        # The id alone: the registration its first press stored, whose mail that press owed. A form whose details
-        # changed sends a new key. The key goes with its registration: a press after the row was admitted or lapsed is
-        # a new registration, and one after a decline replays the declined row's press until the sweep erases it.
+        # has been revoked or the window has closed since. The key goes with its registration: a press after an
+        # admission or a lapse is a new one, and after a decline it replays until the sweep erases the row.
         stored = await registrierungen_collection.find_one(build_key_filter(key=key), ["_id"], session=session)
         if stored is not None:
             return

@@ -1444,9 +1444,7 @@ export const getRegistrierungenSweepRegistrierungenUrl = () => {
  * Erase each season's due registrations, as of today in Europe/Berlin.
  *
  * A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
- * still undecided once the season is `past`. A clock whose erasure fails is counted once in `failed` and met again next
- * pass; what each clock erased is recorded in the action log. Every season is walked, whatever its status, each apart
- * (`pass_each`).
+ * still undecided once the season is `past`; a clock whose erasure fails is counted in `failed` and met again next pass.
  * @summary Run every season's registration retention clocks
  */
 export const registrierungenSweepRegistrierungen = async (

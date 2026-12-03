@@ -11039,7 +11039,7 @@
         "type": "object"
       },
       "FLSpielMovedData": {
-        "description": "A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.\n\nThe mail's own request carries the move where the new slot is asked at once (`FLSpielRequestData.moved_from`).",
+        "description": "A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.\n\nWhere the new slot is asked at once, the request about it carries the move instead.",
         "properties": {
           "appointment": {
             "$ref": "#/components/schemas/FLSpielMailAppointment"
@@ -11274,7 +11274,7 @@
         "type": "object"
       },
       "FLSpielReinstatedData": {
-        "description": "A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.\n\nIt promises no later mail: whether the slot is asked about again is the mint's to judge (`request_is_due`).",
+        "description": "A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.\n\nIt promises no later mail: whether the slot is asked about again is the mint's to judge.",
         "properties": {
           "appointment": {
             "$ref": "#/components/schemas/FLSpielMailAppointment"
@@ -18642,7 +18642,7 @@
     },
     "/api/registrierungen/sweep": {
       "post": {
-        "description": "Erase each season's due registrations, as of today in Europe/Berlin.\n\nA declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one\nstill undecided once the season is `past`. A clock whose erasure fails is counted once in `failed` and met again next\npass; what each clock erased is recorded in the action log. Every season is walked, whatever its status, each apart\n(`pass_each`).",
+        "description": "Erase each season's due registrations, as of today in Europe/Berlin.\n\nA declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one\nstill undecided once the season is `past`; a clock whose erasure fails is counted in `failed` and met again next pass.",
         "operationId": "registrierungen_sweep_registrierungen",
         "responses": {
           "200": {

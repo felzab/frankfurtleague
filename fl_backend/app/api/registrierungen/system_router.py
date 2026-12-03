@@ -38,9 +38,7 @@ async def sweep_registrierungen(
     """Erase each season's due registrations, as of today in Europe/Berlin.
 
     A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
-    still undecided once the season is `past`. A clock whose erasure fails is counted once in `failed` and met again next
-    pass; what each clock erased is recorded in the action log. Every season is walked, whatever its status, each apart
-    (`pass_each`).
+    still undecided once the season is `past`; a clock whose erasure fails is counted in `failed` and met again next pass.
     """
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[int]:
@@ -69,11 +67,7 @@ async def sweep_registrierungen(
         # Each clock is one write rather than one a row: no validator guards what it deletes and no unique index the rows it
         # takes, so no row can fail alone, and a delete that fails leaves every row due and is logged under the season.
         def clock_of(db_filter: Mapping[str, Any]) -> Callable[[AsyncClientSession, Mapping[str, Any]], Awaitable[int]]:
-            """A clock's one transaction: one read's worth of the rows its filter selects, erased in one write.
-
-            The filter is the clock's whole judgement. The deadline ends the call long before a read's last row could, and
-            the rest are the next pass's.
-            """
+            """A clock's one transaction: one read's worth of the rows its filter selects, erased in one write, the rest the next pass's."""
 
             async def erase_the_due(session: AsyncClientSession, _: Mapping[str, Any]) -> int:
                 rows = await pull_many_from_db(

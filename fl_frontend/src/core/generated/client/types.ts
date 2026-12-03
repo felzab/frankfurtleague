@@ -2763,7 +2763,7 @@ export interface FLSpielEinteilungData {
 /**
  * A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.
  *
- * The mail's own request carries the move where the new slot is asked at once (`FLSpielRequestData.moved_from`).
+ * Where the new slot is asked at once, the request about it carries the move instead.
  */
 export interface FLSpielMovedData {
   appointment: FLSpielMailAppointment;
@@ -2793,7 +2793,7 @@ export interface FLSpielNoticeData {
 /**
  * A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.
  *
- * It promises no later mail: whether the slot is asked about again is the mint's to judge (`request_is_due`).
+ * It promises no later mail: whether the slot is asked about again is the mint's to judge.
  */
 export interface FLSpielReinstatedData {
   appointment: FLSpielMailAppointment;

@@ -68,14 +68,10 @@ def _free(now: datetime) -> dict[str, Any]:
 
 
 def _link_record_filter(row: Mapping[str, Any]) -> dict[str, Any]:
-    """The record a mail's link is minted on, while it still holds the mail's address at every path the link names.
-
-    A seat emptied, handed on or re-addressed since the mail was owed matches nothing, and neither does a record gone,
-    so the mail is dropped rather than minting a live link for an address the record no longer names. Each array's
-    parent an object, as a write through a null one is refused, which would abort the whole claim.
-    """
+    """The record a mail's link is minted on, while it still holds the mail's address at every path the link names."""
 
     link = row["link"]
+    # Each array's parent an object, as a write through a null one is refused and would abort the whole claim.
     parents = {path.rpartition(".")[0] for path in link["paths"]} - {""}
 
     return {
