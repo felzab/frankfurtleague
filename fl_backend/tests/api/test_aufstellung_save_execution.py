@@ -481,9 +481,6 @@ class TestAnAufstellungAndASpielSaveCrossing:
         assert (outcome, saved) == (str(Code.AUFSTELLUNG_SPIEL_UNDATED), (None, []))
 
 
-# --- One document per club per fixture: the other club's save never meets it.
-
-
 async def stored_aufstellungen(database: AsyncDatabase) -> list[tuple[ObjectId, list[ObjectId], int]]:
     """Every stored line-up of the fixture: its club, whom it names and its count, in the order written."""
 

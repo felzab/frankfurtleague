@@ -7,8 +7,6 @@ every field referencing it points at, where a plain alias is inlined into each. 
 
 from typing import Final, Literal, get_args
 
-# --- The season and its fixtures
-
 type FLSaisonStatus = Literal["past", "active", "future"]
 
 type FLSaisonPhase = Literal["gruppenphase", "achtelfinale", "viertelfinale", "halbfinale", "finale"]
@@ -33,8 +31,6 @@ type FLSonderereignis = Literal["ausgefallen", "nichtantreten_team1", "nichtantr
 # A withdrawal is not a sanction, so the two routes out of a season are told apart rather than both filed
 # as one.
 type FLAustrittType = Literal["disqualifikation", "rueckzug"]
-
-# --- The club
 
 # Slugs rather than the German the league's CI document spells: the value also has a label, and a stored German word
 # would be a second spelling for it to drift from.
@@ -68,8 +64,6 @@ type FLTrikotFarbe = Literal[
     "rosa",
 ]
 
-# --- The contact seats
-
 # The three seats as a closed set, in the order a season team's contact block declares them.
 type FLKontaktSeat = Literal["trainer", "ansprechperson", "stellvertretung"]
 
@@ -83,8 +77,6 @@ type FLKontaktRow = Literal["open", "saison_past", "exited"]
 # Wider than the administrative payload's: the WhatsApp scope is the person's own, which an administrator's payload
 # offering it would transcribe.
 type FLKontaktKenntnisnahmeScope = Literal["kontakt_data", "kontakt_data_whatsapp"]
-
-# --- The pupils
 
 # In the order a squad sheet lists them. `sort_by="position"` sorts the string, so a public squad list is
 # alphabetical instead.
@@ -101,13 +93,9 @@ type FLEinwilligungScope = Literal["kader_public", "internal"]
 # squad row, so a state naming an admitted registration would be one no document is ever read in.
 type FLRegistrierungStatus = Literal["submitted", "declined"]
 
-# --- A person's own link
-
 # What a reopened confirmation link shows. A token nothing opens is a refusal rather than a state, and an
 # unreadable one never reaches the backend.
 type FLConfirmationState = Literal["valid", "confirmed", "expired"]
-
-# --- The Verwaltung and an address's change
 
 # `owner` holds every power `administration` does, and is reached only by a handover, never by a grant.
 type FLAdminTier = Literal["owner", "administration"]
