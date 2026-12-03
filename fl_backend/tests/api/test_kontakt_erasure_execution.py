@@ -297,14 +297,10 @@ class TestTheSeatsAreReadOffTheModel:
         assert declared == KONTAKT_SEATS
 
 
-# What a row holds where it carries no bookkeeping block, as a junction row does.
-NO_BLOCK = "no bookkeeping block"
-
-
 def emptied(block: Any, seats: tuple[str, ...]) -> Any:
-    """A block with these seats emptied; one a row does not carry stays absent."""
+    """A block with these seats emptied; a null one, a season row's before its first link, stays null."""
 
-    return block if block == NO_BLOCK else {**block, **{seat: None for seat in seats}}
+    return block if block is None else {**block, **{seat: None for seat in seats}}
 
 
 @pytest.mark.db
@@ -320,11 +316,11 @@ async def test_the_erasure_empties_their_seats_and_links_and_nothing_else(mongo_
         "the blocks: each seat the person held is emptied, and the people beside them, the rows that never named them "
         "and the form's own `trainer_is_also` stand"
     )
-    assert {row_id: row.get("confirmations", NO_BLOCK) for row_id, row in after.items()} == {
-        row_id: emptied(row.get("confirmations", NO_BLOCK), ERASED_SEATS.get(row_id, ())) for row_id, row in before.items()
+    assert {row_id: row["confirmations"] for row_id, row in after.items()} == {
+        row_id: emptied(row["confirmations"], ERASED_SEATS.get(row_id, ())) for row_id, row in before.items()
     }, (
         "the links: each of the person's goes with them so it cannot confirm a seat naming nobody, every other seat's stands, "
-        "and a junction row gains no bookkeeping block"
+        "and a season row's null block stays null"
     )
 
     # As text, past the seats any filter names; a bystander's number is the floor under a database emptied wholesale.

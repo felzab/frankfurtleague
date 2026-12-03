@@ -544,8 +544,7 @@ SCHIEDSRICHTER = "68f0a1b2c3d4e5f607600002"
 BRACKET_PHASE: FLSaisonPhase = next(phase for phase in PHASE_ORDER if phase != DRAWN_HOLDING_ITS_SIDES)
 
 # A group fixture exactly as the draw wrote it: both sides seated, no wiring, every field a record
-# could land in empty. No `note` key at all, which is the shape
-# `app/api/saisons/spielplan.py :: _spiel` leaves.
+# could land in empty, as `app/api/saisons/spielplan.py :: _spiel` leaves it.
 UNTOUCHED_SPIEL: Mapping[str, Any] = {
     "saison_phase": DRAWN_HOLDING_ITS_SIDES,
     "ergebnis": None,
@@ -558,6 +557,7 @@ UNTOUCHED_SPIEL: Mapping[str, Any] = {
     # No block, as the draw writes neither: a referee's block naming nobody is a record of its own.
     "spielort": None,
     "schiedsrichter": None,
+    "note": None,
 }
 
 # The other shape the same draw writes, and the one an admin seeds by hand: a knockout slot wired to

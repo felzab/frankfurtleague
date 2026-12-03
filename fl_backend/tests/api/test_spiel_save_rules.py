@@ -948,6 +948,7 @@ def joined(
         "sonderereignis": sonderereignis,
         "saison_phase": saison_phase,
         "saison_id": SAISON_ID,
+        "note": None,
         "ansetzung_confirmed": None,
         "for_third_place": False,
         "version": 0,
