@@ -84,8 +84,8 @@ def seat(email: str, *, confirmed: bool = True) -> dict[str, Any]:
 
 
 @asynccontextmanager
-async def on_a_database(url: str, *, stores_a_refused_shape: str | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, DATABASE_NAME, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
+async def on_a_database(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.REGISTRIERUNGEN].insert_one(a_registration())
         yield database, client
 
@@ -347,9 +347,7 @@ class TestTheDrain:
     async def test_a_row_of_an_older_shape_is_given_up_inside_the_claim_and_the_mail_behind_it_goes(self, mongo_replica_set_url: str):
         """One row left by an earlier release would fail every claim until its deadline, and every mail behind it with it."""
 
-        async with on_a_database(
-            mongo_replica_set_url, stores_a_refused_shape="a mail row of an earlier release's shape, which the claim gives up"
-        ) as (database, client):
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             old = await owe(database, client, "ban/old")
             await database[Collection.OUTBOX].update_one({"_id": old}, {"$unset": {"data.ban_reason": ""}})
             behind = await owe(database, client, "ban/behind")
