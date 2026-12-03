@@ -1,12 +1,9 @@
-"""The value lists more than one slice reads, each published once as its own schema in the document.
-
-`type` statements rather than plain assignments: Pydantic publishes a named alias as one component that
-every field referencing it points at, where a plain alias is inlined into each. `typing.get_args` returns
-`()` for one of these, so a reader takes the values from `X.__value__`.
-"""
+"""The value lists more than one slice reads, each published once as its own schema in the document."""
 
 from typing import Final, Literal, get_args
 
+# `type` statements, since Pydantic publishes a named alias as one component where a plain one is inlined into each
+# field; `typing.get_args` answers `()` for one of these, so a reader takes the values from `X.__value__`.
 type FLSaisonStatus = Literal["past", "active", "future"]
 
 type FLSaisonPhase = Literal["gruppenphase", "achtelfinale", "viertelfinale", "halbfinale", "finale"]
