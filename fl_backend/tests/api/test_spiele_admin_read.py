@@ -14,7 +14,6 @@ from tests.database import held_corpus
 
 SAISON_ID = "2026"
 
-# Fixed rather than generated, so a failure names the same fixture every run.
 SPIEL_ID = ObjectId("6890a1b2c3d4e5f607230001")
 SPIELTAG_ID = ObjectId("6890a1b2c3d4e5f6072300a1")
 HOME = ObjectId("6890a1b2c3d4e5f607230011")
@@ -224,11 +223,7 @@ async def test_the_admin_key_gets_the_spiel_with_the_rent_and_the_payment(seeded
 
 @pytest.mark.db
 async def test_the_editor_offers_the_live_rows_and_the_ones_the_spiel_books(seeded_url: str):
-    """Offering a retired row the fixture does not book puts a booking on the editor the save then refuses.
-
-    The fixture's own retired venue and referee stay offered, so the booking keeps its name; an unconfirmed referee is
-    offered marked, the save refusing them.
-    """
+    """A retired row the fixture does not book is no offer, as the save refuses it, while its own stay and an unconfirmed referee is marked."""
 
     answer = (await answered(seeded_url, ADMIN_PATH, ADMIN_AUTH)).json()
 
@@ -246,11 +241,7 @@ def _editor_path(spiel_id: ObjectId) -> str:
 
 @pytest.mark.db
 async def test_the_report_panel_shows_this_fixtures_report_by_its_stored_version_and_its_named_scorers(seeded_url: str):
-    """The version is the one an adoption names: served stale, every adoption would be refused.
-
-    The state is the adoption's against the saved 2:1, and only the scorers are named, each by their record, the pupil
-    on the home squad and the one on neither alike, never the pupil a card alone names.
-    """
+    """The version is the one an adoption names, and scorers alone are named by their record, never a pupil a card alone names."""
 
     response = await answered(seeded_url, _editor_path(BERICHT_SPIEL_ID), ADMIN_AUTH)
 

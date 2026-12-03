@@ -1,8 +1,4 @@
-"""
-API · a contact's erasure and their Widerspruch take every reason typed from the seats they leave on the match confirmations
-
-Matched by team, season and role, against the shipped indexes: an answer records the seat and never its holder.
-"""
+"""A contact's erasure and their Widerspruch take every reason typed from the seats they leave on the match confirmations."""
 
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -152,8 +148,8 @@ def declined(team_id: ObjectId, spiel: Mapping[str, Any], seat: str, reason: str
     )
 
 
-# Ida holds this team's Trainer seat in this season. Every reason typed from that seat goes, her predecessor's
-# among them, the answer recording the seat alone; one from another seat, team or season stays to the season's end.
+# Ida holds this team's Trainer seat this season, so every reason typed from it goes, her predecessor's among them,
+# and one from another seat, team or season stays to the season's end.
 REASONS = {
     "from her seat": declined(TEAM_OID, SPIELE[0], "trainer", "Ida ist an dem Tag verreist"),
     "from a seat of another team": declined(OTHER_TEAM_OID, SPIELE[1], "ansprechperson", "Die Fahrt ist zu weit"),

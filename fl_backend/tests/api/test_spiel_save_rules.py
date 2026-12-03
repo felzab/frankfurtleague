@@ -66,8 +66,7 @@ MATCH_ID = "6890a1b2c3d4e5f60720{:04d}"
 SPIELTAG_ONE = "6890a1b2c3d4e5f607210001"
 SPIELTAG_TWO = "6890a1b2c3d4e5f607210002"
 
-# Must match what `tests/conftest.py :: spiel` stores: a season-scoped read given any other value
-# answers an empty corpus.
+# The season the shared `spiel` fixture stores, since a season-scoped read given another answers an empty corpus.
 SAISON_ID = "2026"
 
 # Four clubs, so a clash needs no reuse of the id standing for the team under test.
@@ -81,7 +80,7 @@ TEAMS = {ADLER: "Adler", BIEBER: "Bieber", CRONBERG: "Cronberg", DORNBUSCH: "Dor
 
 RULES = FLSaisonRules.model_validate(documents.rules_document())
 
-# A forfeit is composed from the SEASON's regulation, so this set shares no number with the 3:0 of `RULES`: a constant
+# A forfeit is composed from the season's regulation, so this set shares no number with the 3:0 of `RULES`: a constant
 # 3:0 would satisfy the one and fail the other.
 UNUSUAL_FORFEIT = FLSaisonForfeitErgebnis(sieger_tore=2, verlierer_tore=1)
 
@@ -115,7 +114,7 @@ def spiel_at(spiel: PayloadFactory) -> Callable[..., dict[str, Any]]:
 
 @pytest.fixture
 def saison(spiel_at: Callable[..., dict[str, Any]]) -> list[dict[str, Any]]:
-    """Two group fixtures on one Spieltag, two knockouts on another. Spiel 2 carries a result, so releasing its side destroys something."""
+    """Two group fixtures on one Spieltag and two knockouts on another, Spiel 2 carrying a result for a release to destroy."""
 
     return [
         spiel_at(1, "gruppenphase", SPIELTAG_ONE, team1=team(ADLER, "Adler"), team2=team(BIEBER, "Bieber")),
@@ -134,11 +133,7 @@ def saison(spiel_at: Callable[..., dict[str, Any]]) -> list[dict[str, Any]]:
 
 @pytest.fixture
 def resolved_knockout(saison: list[dict[str, Any]], spiel_at: Callable[..., dict[str, Any]]) -> list[dict[str, Any]]:
-    """`saison` with spiel 30 holding BOTH occupants.
-
-    A no-show is refused beside an unresolved slot by `state_nichtantreten_without_two_sides`, which runs first, so a knockout
-    case built on the empty shape tests a payload no save can carry.
-    """
+    """`saison` with spiel 30 holding both occupants, since a no-show beside an empty slot is refused first and no save carries it."""
 
     return [
         *(doc for doc in saison if doc["spiel_nr"] != 30),
@@ -169,11 +164,7 @@ def payload_for(saison_docs: list[dict[str, Any]], nr: int, **overrides: Any) ->
 def eligibility_refusal_for(
     saison_docs: list[dict[str, Any]], nr: int, membership: dict[str, str | None], **overrides: Any
 ) -> APIError | tuple[FieldFault, ...]:
-    """The gate for a club with no row in the season where it refuses, else each side's fault, as the save asks them.
-
-    `membership` maps a club to the day it is disqualified from, or `None` while it competes — `pull_saison_membership`'s
-    rows, keyed.
-    """
+    """The gate for a club with no row in the season where it refuses, else each side's fault; `membership` maps a club to its exit day."""
 
     stored = stored_spiel(saison_docs, nr)
     judged = (
@@ -214,7 +205,7 @@ BEFORE_THE_SPIEL = "2026-03-14"
 ON_THE_SPIEL_DAY = "2026-03-15"
 AFTER_THE_SPIEL = "2026-03-16"
 
-# Neither is the one the shared fixture stores, so a payload naming one MOVES the booking.
+# Neither is the one the shared fixture stores, so a payload naming one moves the booking.
 ANOTHER_SPIELORT = "6890a1b2c3d4e5f607230001"
 ANOTHER_SCHIEDSRICHTER = "6890a1b2c3d4e5f607230002"
 
@@ -383,7 +374,7 @@ class TestComposingAForfeit:
 
 
 class TestComposingTheBookings:
-    """A saved booking is the payload's reference and its money: what THIS fixture pays rather than the row's current default."""
+    """A saved booking is the payload's reference and its money: what this fixture pays rather than the row's current default."""
 
     def test_a_moved_venue_stores_the_payloads_rent(self, saison):
         moved = {"spielort_id": ANOTHER_SPIELORT, "mietpreis": 95}
@@ -422,10 +413,7 @@ def booking_refusal(saison_docs: list[dict[str, Any]], nr: int, resolved: Resolv
 def booking_refusal_for(
     saison_docs: list[dict[str, Any]], nr: int, resolved: ResolvedReferences, **overrides: Any
 ) -> tuple[str, tuple[FieldPath, ...]] | None:
-    """The refusal's code and the fields it names, which pick the editor's sentence: one wording per booked row.
-
-    Every case here refuses one code, so a second code among the faults fails here rather than hiding behind the first.
-    """
+    """The refusal's one code and the fields it names, which pick the editor's sentence; a second code fails rather than hides."""
 
     faults = booking_refusal(saison_docs, nr, resolved, **overrides)
     if not faults:
@@ -440,7 +428,7 @@ SCHIEDSRICHTER_PATH: FieldPath = ("schiedsrichter", "schiedsrichter_id")
 
 
 class TestTheBookingRefusal:
-    """`booking_unknown_resource`: a fixture is booked into a venue and a referee the league still has, and only a MOVED reference is judged."""
+    """A fixture is booked into a venue and a referee the league still has, and only a moved reference is judged."""
 
     def test_a_newly_assigned_venue_that_resolves_to_no_row_is_refused(self, saison):
         assert booking_refusal_for(saison, 1, references(), spielort=A_DIFFERENT_SPIELORT) == (Code.BOOKING_UNKNOWN_RESOURCE, (SPIELORT_PATH,))
@@ -496,7 +484,7 @@ REOPENING_SAVES = [
 
 
 class TestASpielReopenedBooksWhatItKeeps:
-    """`booking_unknown_resource` on a kept reference: a save putting its fixture back among those still to be played books it again."""
+    """A save putting its fixture back among those still to be played books each reference it kept again."""
 
     @pytest.mark.parametrize(("seasoned", "nr", "overrides"), REOPENING_SAVES)
     @pytest.mark.parametrize("slot", ["spielort", "schiedsrichter"])
@@ -523,7 +511,7 @@ class TestTheVenueAndTheRefereeAreJudgedApart:
 
 
 class TestAnUnconfirmedRefereeIsNeverBooked:
-    """`booking_unconfirmed_schiedsrichter`: a referee is booked only once confirmed, judged on what `booking_unknown_resource` judges."""
+    """A referee is booked only once confirmed, judged on the same moves and reopenings as a retired one."""
 
     def test_a_newly_assigned_unconfirmed_referee_is_refused(self, saison):
         resolved = references(schiedsrichter=UNCONFIRMED_SCHIEDSRICHTER)
@@ -588,7 +576,7 @@ def referee_of(saison_docs: list[dict[str, Any]], nr: int) -> ObjectId | None:
 
 
 class TestTheRefereeASaveAnchors:
-    """`find_referee_to_anchor`: a referee either rule judges blind is anchored, and a save moving no claim serialises with nobody."""
+    """A referee either booking rule judges blind is anchored, and a save moving no claim serialises with nobody."""
 
     @pytest.mark.parametrize(
         ("seasoned", "nr", "overrides"),
@@ -600,10 +588,7 @@ class TestTheRefereeASaveAnchors:
         ],
     )
     def test_a_save_claiming_or_booking_the_referee_anew_anchors_them(self, saison, seasoned, nr, overrides):
-        """Lifting a call-off makes the claim as well, so both halves anchor them.
-
-        Clearing a result makes no claim, so `find_new_bookings`' half alone anchors them.
-        """
+        """Lifting a call-off claims the slot and books anew, and clearing a result books anew alone, so either anchors the referee."""
 
         docs = seasoned(saison)
         booked = referee_of(docs, nr)
@@ -644,7 +629,7 @@ class TestEligibility:
         ids=["awarded-as-team1", "awarded-as-team2"],
     )
     def test_a_no_show_exempts_only_the_side_that_stayed_away(self, saison, fielded_on, sonderereignis):
-        """Where the carve-out is DIRECTIONAL: a no-show composes a real result, so exempting the side that turned up awards it the forfeit."""
+        """Where the carve-out is directional: a no-show composes a real result, so exempting the side that turned up awards it the forfeit."""
 
         assert (
             eligibility_for(
@@ -658,7 +643,7 @@ class TestEligibility:
         )
 
     def test_an_abandoned_group_spiel_is_still_refused(self, saison):
-        """The distinction the boolean hid: an abandonment HAPPENED, so a club barred from the season standing on it is the fault."""
+        """An abandonment took place, so a club barred from the season standing on it is the fault."""
 
         assert (
             eligibility_for(
@@ -672,7 +657,7 @@ class TestEligibility:
         )
 
     def test_an_annulled_knockout_spiel_is_still_refused(self, saison):
-        """Where the carve-out stops: a struck-out bracket slot still has to say who advances. The phase comes from the stored fixture."""
+        """Where the carve-out stops: a struck-out bracket slot still has to say who advances, its phase read off the stored fixture."""
 
         assert (
             eligibility_for(
@@ -729,7 +714,7 @@ class TestEligibility:
         assert gate is not None and gate.error_code == Code.ELIGIBILITY_TEAM_NOT_IN_SAISON
 
     def test_re_dating_a_spiel_past_its_occupants_exit_is_refused(self, saison):
-        """No side moved and the DATE did, which is the other half of the same predicate: the club is as ineligible either way."""
+        """No side moved and the date did, which is the other half of the same predicate: the club is as ineligible either way."""
 
         assert eligibility_for(saison, 1, {**ALL_ELIGIBLE, ADLER: BEFORE_THE_SPIEL}, date=AFTER_THE_SPIEL) == Code.ELIGIBILITY_DISQUALIFIED
 
@@ -739,11 +724,7 @@ class TestEligibility:
         assert eligibility_for(saison, 1, {**ALL_ELIGIBLE, ADLER: BEFORE_THE_SPIEL}, date=None) == Code.ELIGIBILITY_DISQUALIFIED
 
     def test_clearing_the_event_that_permitted_a_departed_team_is_refused(self, spiel_at, saison):
-        """The carve-out is not a one-way door.
-
-        The refusal tells an admin to cancel the fixture. Skipping on the side alone would let the
-        next save clear that cancellation unrefused, and the rule would never fire again.
-        """
+        """The carve-out is no one-way door: a save clearing the cancellation the refusal asked for is refused, or it never fires again."""
 
         cancelled = [
             spiel_at(
@@ -762,7 +743,7 @@ class TestEligibility:
         assert eligibility_for(cancelled, 1, departed, sonderereignis=None) == Code.ELIGIBILITY_DISQUALIFIED
 
     def test_a_knockout_walkover_still_exempts_only_the_side_that_stayed_away(self, resolved_knockout):
-        """Ungating the phase did not widen the direction: crediting a departed club a forfeit would restore it to the table."""
+        """The direction holds in a knockout too: crediting a departed club a forfeit would restore it to the table."""
 
         departed = {**ALL_ELIGIBLE, CRONBERG: BEFORE_THE_SPIEL}
 
@@ -810,7 +791,7 @@ def released_spiel(saison_docs: list[dict[str, Any]], **overrides: Any) -> FLSpi
 
 
 def doubly_released_spiel(saison_docs: list[dict[str, Any]]) -> tuple[list[SpieltagRelease], FLSpiel]:
-    """Spiel 2 after BOTH its clubs are fielded on Spiel 1, the two releases folded in turn — the preview's answer to a repeated `spiel_id`."""
+    """Spiel 2 after both its clubs are fielded on Spiel 1, the two releases folded in turn — the preview's answer to a repeated `spiel_id`."""
 
     releases = occupancy_for(saison_docs, 1, team1=team(CRONBERG, "Cronberg"), team2=team(DORNBUSCH, "Dornbusch")).releases
 
@@ -822,7 +803,7 @@ def doubly_released_spiel(saison_docs: list[dict[str, Any]]) -> tuple[list[Spiel
 
 
 class TestApplyingARelease:
-    """The emptying itself. The preview and the save share it, so neither can model a release the other would not."""
+    """The emptying the preview and the save share, so neither can model a release the other would not."""
 
     def test_the_side_left_behind_loses_its_goals(self, saison):
         """Those goals were scored against the team being removed, so the result they add up to cannot stand either."""
@@ -868,7 +849,7 @@ class TestApplyingARelease:
         ids=["the-emptied-side-stayed-away", "the-side-that-stays-stayed-away", "an-abandonment-survives", "a-called-off-match-survives"],
     )
     def test_a_no_show_goes_with_the_slot_it_needs(self, saison, stored_event, after_the_release):
-        """`state_nichtantreten_without_two_sides` refuses a no-show beside either unresolved slot: one left behind no save could repair."""
+        """A no-show is refused beside an unresolved slot, so one the release left behind no save could repair."""
 
         released = released_spiel(
             saison,
@@ -881,11 +862,7 @@ class TestApplyingARelease:
         assert released.sonderereignis == after_the_release
 
     def test_a_spiel_giving_up_both_its_sides_is_left_empty(self, saison):
-        """One payload can take both of a fixture's clubs, and the two releases still name one fixture.
-
-        Each is computed against the STORED document, so both see a counterpart to strip -- which is
-        why the write has to merge them rather than issue the pair.
-        """
+        """Each release is computed against the stored document and sees a counterpart to strip, so the write merges the pair."""
 
         releases, released = doubly_released_spiel(saison)
 
@@ -898,8 +875,7 @@ class TestApplyingARelease:
 def joined_side(team_id: str, name: str, disqualified_from: str | None = None, **fields: Any) -> dict[str, Any]:
     """One side as the fault walk reads it: the whole exit record, which is what a fault names its effective day from."""
 
-    # `type` is set and never varied: the rule reads the DATE, so a `rueckzug` would exercise
-    # the same branch with a different word in it.
+    # `type` is never varied: the rule reads the date, so a `rueckzug` would exercise the same branch.
     record = None if disqualified_from is None else {"type": "disqualifikation", "reason": "Nicht angetreten", "date": disqualified_from}
 
     return {**team(team_id, name), "austritt": record, **fields}
@@ -914,10 +890,7 @@ def joined(
     sonderereignis: str | None = None,
     saison_phase: str = "gruppenphase",
 ) -> dict[str, Any]:
-    """Carries the whole `austritt` record, so a fault can name its effective day: the internal side.
-
-    The event and the phase are parameters because the report reads both, exactly as the refusal does.
-    """
+    """One fixture as the fault walk reads it: whole exit records, and the event and the phase, which the report reads as the refusal does."""
 
     return {
         "_id": MATCH_ID.format(nr),
@@ -1027,7 +1000,7 @@ def double_entries(*spiele: dict[str, Any]) -> list:
 
 
 class TestTheTeamFieldedTwiceFault:
-    """`spieltag_occupied` refuses this shape at the write, so a stored one arrived another way and is REPORTED rather than refused."""
+    """`spieltag_occupied` refuses this shape at the write, so a stored one arrived another way and is reported rather than refused."""
 
     def test_a_team_on_two_spiele_of_one_spieltag_is_reported_on_both(self, spiel_at):
         """One entry per appearance: which of the two to correct is a competition decision, so neither is picked here."""
@@ -1040,7 +1013,7 @@ class TestTheTeamFieldedTwiceFault:
         assert [(fault.spiel_nr, fault.side) for fault in faults] == [(1, "team1"), (2, "team1")]
 
     def test_a_team_on_both_sides_of_one_spiel_is_the_same_fault(self, spiel_at):
-        """Counted in SIDES rather than in matches: two sides naming one club are one fault."""
+        """Counted in sides rather than in matches: two sides naming one club are one fault."""
 
         faults = double_entries(spiel_at(1, "gruppenphase", SPIELTAG_ONE, team1=team(ADLER, "Adler"), team2=team(ADLER, "Adler")))
 
@@ -1050,7 +1023,7 @@ class TestTheTeamFieldedTwiceFault:
 def advancement(
     saison_docs: list[dict[str, Any]], nr: int, *, team1: dict[str, Any] | None = None, team2: dict[str, Any] | None = None
 ) -> SlotAdvancement:
-    """One fixture as the resolution would leave it. The three voided fields are the write path's, and no occupancy rule reads them."""
+    """One fixture as the resolution would leave it, its voided fields the write path's, which no occupancy rule reads."""
 
     stored = stored_spiel(saison_docs, nr)
 
@@ -1120,11 +1093,7 @@ def gruppe_a(team_row: Callable[[str, str], dict[str, Any]]) -> list[dict[str, A
 
 @pytest.fixture
 def a_decided_gruppe_seating_its_winner_twice(spiel_at: Callable[..., dict[str, Any]]) -> list[dict[str, Any]]:
-    """Gruppe A played out, and its first place wired into the Spieltag its winner already stands on.
-
-    The result decides the placing: an undecided one empties the slot rather than seating anybody,
-    leaving nothing to refuse.
-    """
+    """Gruppe A played out, its first place wired into the Spieltag its winner stands on, since an undecided placing seats nobody."""
 
     return [
         spiel_at(1, "gruppenphase", SPIELTAG_ONE, team1=team(ADLER, "Adler", tore=3), team2=team(BIEBER, "Bieber", tore=1), ergebnis="3:1"),
@@ -1147,11 +1116,7 @@ class _TeamPipelineCollection:
 
 
 class _FixedRows:
-    """A read-only collection answering every `find` with the same rows, limited or listed bare, and refusing every write.
-
-    The occupancy refusal is asked before the first write, so a resolution reaching one here has
-    part-advanced a season no later save reproduces.
-    """
+    """Every `find` answered with the same rows and every write refused, since a write before the occupancy refusal part-advances a season."""
 
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self.rows = rows
@@ -1170,7 +1135,7 @@ class _FixedRows:
 
 
 class TestTheResolutionNeverFieldsATeamTwice:
-    """`spieltag_occupied_by_the_resolution`. The advance fields its sides from the wiring; `judge_spieltag_occupancy` sees only a REQUEST's."""
+    """The advance fields its sides from the wiring, where the occupancy rule of a save sees only the sides its request names."""
 
     def test_a_resolution_seating_a_team_beside_itself_is_refused(self, unresolved_slot_beside_a_hand_set_one):
         """Gruppe A's first place settles on Adler, which the slot then seats on the Spieltag Adler already stands on."""
@@ -1208,7 +1173,7 @@ class TestTheResolutionNeverFieldsATeamTwice:
 
 
 class TestTheClashComparesRealTime:
-    """`spiel_double_booked` across a date boundary, and the read that has to fetch the fixtures the comparison now reaches."""
+    """A clash across a date boundary, and the read that has to fetch every fixture the comparison reaches."""
 
     def slot(self, date: str, time: str, nr: int = 3) -> BookedSlot:
         return BookedSlot(spiel_id=ObjectId(), saison_id=SAISON_ID, spiel_nr=nr, date=date, time=time, resource="Spielort")
@@ -1286,7 +1251,7 @@ def state_refusal_for(saison_docs: list[dict[str, Any]], nr: int, **overrides: A
 
 
 class TestAnEventThatAwardsNothingCarriesNoResult:
-    """`state_ergebnis_on_a_non_event`: the goals are somebody's typing, so a save silently discarding them is how a real result disappears."""
+    """The goals are somebody's typing, so a save silently discarding them is how a real result disappears."""
 
     @pytest.mark.parametrize("sonderereignis", SONDEREREIGNIS_WITHOUT_A_RESULT)
     def test_goals_submitted_beside_it_are_refused(self, saison, sonderereignis):
@@ -1305,7 +1270,7 @@ class TestAnEventThatAwardsNothingCarriesNoResult:
 
 
 class TestANoShowNeedsBothSides:
-    """`state_nichtantreten_without_two_sides`: an unresolved slot has nobody who could fail to appear, and the award no side to land on."""
+    """An unresolved slot has nobody who could fail to appear, and the award no side to land on."""
 
     @pytest.mark.parametrize("emptied", ["team1", "team2"])
     def test_an_unresolved_slot_is_refused(self, saison, emptied):
@@ -1374,12 +1339,11 @@ class TestABracketSlotHeldByADisqualifiedTeam:
 
         feeder, slot = filled_bracket_slot
 
-        # The slot's own floor: the same wiring holding the club that LOST IS rewritten, so the empty
+        # The slot's own floor: the same wiring holding the club that lost is rewritten, so the empty
         # result below is the disqualification being ignored rather than the source never being read.
         assert resolve_bracket([feeder, slot.model_copy(update={"team1": feeder.team2})], {}).advancements
 
-        # `advancements` is the whole of what the resolution writes back
-        # (`fl_backend/app/api/spiele/crud.py :: advance_bracket_winners`).
+        # `advancements` is the whole of what the resolution writes back.
         resolution = resolve_bracket(filled_bracket_slot, {})
 
         assert resolution.advancements == []
@@ -1398,7 +1362,7 @@ RETIRED_GROUND_BOOKING = {
 
 @pytest.fixture
 def a_semi_final_played_at_a_retired_ground(spiel: PayloadFactory) -> list[dict[str, Any]]:
-    """Played where the ground has since retired, which `spielort_still_booked` lets it do."""
+    """Played at a ground retired since, which a ground may do past a fixture already played."""
 
     return [
         spiel(
@@ -1422,7 +1386,7 @@ class TestARetiredBookingOnAReopenedSpiel:
         (played,) = JOINED_ADMIN_LIST.validate_python(
             [documents.joined_spiel_document(spiel) for spiel in a_semi_final_played_at_a_retired_ground]
         )
-        # What `fl_backend/app/api/spiele/crud.py :: advance_bracket_winners` writes over a slot whose occupant changed.
+        # What the bracket's advance writes over a slot whose occupant changed.
         reopened = played.model_copy(update={"team1": played.team2, "team2": None, "ergebnis": None})
         retired = {ObjectId(RETIRED_GROUND): GROUND_RETIRED_ON}
 
@@ -1434,7 +1398,7 @@ class TestARetiredBookingOnAReopenedSpiel:
         ] == [(SLOT_NR, "spielort", GROUND_RETIRED_ON)]
 
     def test_a_save_keeping_it_passes_and_a_save_newly_booking_it_is_refused(self, a_semi_final_played_at_a_retired_ground):
-        """Both directions of `booking_unknown_resource`: the state stands because the reopened fixture's next save books nothing."""
+        """Both directions of the booking rule: the state stands because the reopened fixture's next save books nothing."""
 
         (document,) = a_semi_final_played_at_a_retired_ground
         reopened_document = {**document, "team1": document["team2"], "team2": None, "ergebnis": None}
@@ -1578,11 +1542,7 @@ UNRUN_GRUPPE = "D"
 
 @pytest.fixture
 def faulted_saison(spiel_at: Callable[..., dict[str, Any]]) -> list[dict[str, Any]]:
-    """One fixture per sweep, as `build_spiele_pipeline` serves it, and only the bracket slot carries a `quelle`.
-
-    The group it names is one this season does not run, so `resolve_bracket` is handed no standing
-    for it and reports the slot as wiring: the walk's one fault, and every other below is some sweep's own.
-    """
+    """One fixture per sweep, and one slot wired to a group the season does not run, which the walk reports as its one fault."""
 
     def one_spiel(
         nr: int,
@@ -1628,11 +1588,7 @@ async def sweep(spiele: list[dict[str, Any]]) -> list[FLBracketFault]:
 
 
 class TestTheFaultSweepReportsWhatItsSweepsFound:
-    """That the walk and each sweep beside it are WIRED into the report.
-
-    `bracket_faults_of` feeds the Übersicht alone, so a sweep whose result never
-    reaches the return value is a fault the one page built to surface it never shows.
-    """
+    """The walk and each sweep reach the report, which feeds the Übersicht alone, the one page built to show their faults."""
 
     async def test_every_sweep_reaches_the_report(self, faulted_saison):
         """One equality over every fault, so the diff names the sweep whose result went missing."""

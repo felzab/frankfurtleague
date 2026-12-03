@@ -1,8 +1,4 @@
-"""
-API · a fixture's report written, read and judged against the shipped indexes
-
-The report writes its own document alone: never the fixture, whose result the administrator saves.
-"""
+"""A fixture's report written, read and judged against the shipped indexes."""
 
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
@@ -168,10 +164,7 @@ def tor(side: str, spieler_id: ObjectId | None, minute: str = "23") -> dict[str,
 
 
 def bericht(scorers: list[dict[str, Any]] | None = None, *, version: int | None = None, **fields: Any) -> dict[str, Any]:
-    """A write composed on the document at `version`, none by default: the form opened on no report.
-
-    Lina's 1:0 unless `scorers` says otherwise.
-    """
+    """A write composed on the document at `version`, none for a form opened on no report, and Lina's 1:0 unless `scorers` differ."""
 
     return {
         "bericht": {
@@ -223,12 +216,10 @@ async def stored(database: AsyncDatabase) -> list[dict[str, Any]]:
 
 class TestTheReportNeverWritesTheSpiel:
     async def test_the_spiel_and_the_tie_it_feeds_stay_as_stored(self, mongo_replica_set_url: str):
-        """A knockout feeder: a report written into the result would resolve the quarter-final's side.
-
-        The anchor's counter aside, which the report advances on its fixture and no reader sees.
-        """
+        """A knockout feeder: a report written into the result would resolve the quarter-final's side."""
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
+            # The anchor's counter aside, which the report advances on its fixture and no reader sees.
             before = await database[Collection.SPIELE].find({}, {ANCHOR_FIELD: 0}).sort("_id").to_list()
             await put(database, client, bericht([tor("team1", LINA), tor("team1", None), tor("team2", MIA)]))
             after = await database[Collection.SPIELE].find({}, {ANCHOR_FIELD: 0}).sort("_id").to_list()
@@ -372,10 +363,7 @@ class TestAReportAndAFixtureSaveCrossing:
 
 class TestASeasonEndingUnderAFirstWrite:
     async def test_it_conflicts_with_the_season_s_anchor_and_the_retry_refuses_it(self, mongo_replica_set_url: str):
-        """The season's anchor conflicts with the end, so a retry refuses the write in its transaction.
-
-        Unanchored, the write would commit into the ended season. A draw's removal and the activation take the same anchor.
-        """
+        """The season's anchor conflicts with the end, so a retry refuses the write rather than commit it into the ended season."""
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
             berichte = InterleavedCollection(database[Collection.SPIELBERICHTE], lambda: end_the_season(database), before="insert_one")
@@ -422,10 +410,7 @@ class TestTheReads:
         assert [spieler.spieler_id for spieler in form.kader.team2] == [MIA]
 
     async def test_the_form_reads_the_spiel_as_it_stands_and_marks_the_side_whose_team_moved(self, mongo_replica_set_url: str):
-        """Abandoned since the report, its away side re-fielded: the form's lead and its marks read the fixture as stored now.
-
-        Corrected once, so the version the next save is judged on is the stored one and no create's 0.
-        """
+        """Abandoned, re-fielded and corrected since the report: the form reads the fixture and the version as stored now."""
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
@@ -440,10 +425,7 @@ class TestTheReads:
         assert form.version == 1
 
     async def test_a_spiel_taking_no_report_serves_no_kader(self, mongo_replica_set_url: str):
-        """Only the pupils the stored report names, by name: the squads are served for picking, and nothing is picked here.
-
-        One fixture taking none, the read's wiring; which fixtures take one is `takes_a_bericht`'s, held in the shapes.
-        """
+        """Only the pupils the stored report names, by name: the squads are served for picking, and nothing is picked here."""
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
@@ -511,11 +493,7 @@ async def report_states(database: AsyncDatabase) -> list[tuple[ObjectId, str]]:
 
 class TestTheAdministratorReadsTheStateAReportIsIn:
     async def test_the_season_read_judges_a_call_off_a_no_show_and_a_shoot_out_by_the_fixtures_own_fields(self, mongo_replica_set_url: str):
-        """Each a report on a fixture holding an event or a shoot-out, which the state is judged against.
-
-        Read without it, the call-off reads as proposed and the adopted no-show and shoot-out as differing: wrong on the
-        administrator's overview with nothing failing.
-        """
+        """Each state is judged against its fixture's event or shoot-out, without which all three read wrong on the overview."""
 
         def held(spiel_id: ObjectId, spiel_nr: int, vorschlag: dict[str, Any], scorers: list[dict[str, Any]], **fields: Any) -> Any:
             fixture = documents.spiel_document(
@@ -576,12 +554,7 @@ class TestTheAdministratorReadsTheStateAReportIsIn:
     async def test_a_report_agreeing_with_a_result_typed_by_hand_awaits_adoption_and_a_save_changing_nothing_adopts_it(
         self, mongo_replica_set_url: str
     ):
-        """Lina's 1:0 reported, and 1:0 typed by the administrator without „Übernehmen“.
-
-        Read as differing, the report could never be adopted: the editor's fields already hold its proposal, so the save
-        adopting it changes no field of the fixture. It raises no version, which would refuse every other open editor of
-        the match, and records no change of it.
-        """
+        """Lina's 1:0 typed by hand: read as differing, it could never be adopted, since the adopting save changes no field."""
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
             await put(database, client, bericht())
@@ -596,6 +569,7 @@ class TestTheAdministratorReadsTheStateAReportIsIn:
             raised = await spiel_version(database) - before
             acts = (await acts_of(database))[logged:]
 
+        # A raised version would refuse every other open editor of the match.
         assert (typed, adopted, raised, acts) == (["proposed"], ["adopted"], 0, [])
 
     @pytest.mark.parametrize(

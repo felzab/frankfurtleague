@@ -1,8 +1,4 @@
-"""
-API · a confirmed referee's row, judged as the editor's save reads it
-
-A confirmed referee's address keys their sign-in, retired or not, so only an address change moves it.
-"""
+"""A confirmed referee's row as the editor's save judges it: their address keys their sign-in, retired or not."""
 
 from typing import Any
 

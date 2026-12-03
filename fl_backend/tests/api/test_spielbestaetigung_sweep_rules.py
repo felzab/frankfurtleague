@@ -75,10 +75,7 @@ class TestTheDeadline:
 
 class TestTheMintFirstAsksInsideItsWindow:
     def test_a_spiel_today_is_not_asked(self):
-        """The floor's edge, a day and not the kick-off: a match today is asked of nobody, though it kicks off hours from now.
-
-        A request asks ahead of the day, its deadline lying before it.
-        """
+        """The floor's edge is a day and not the kick-off: a request's deadline lies before the day, so a match today is asked of nobody."""
 
         assert request_is_due(spiel=spiel(date=TODAY), austritte={}, now=NOW, asked_before=False) is False
 
@@ -246,11 +243,7 @@ class TestANoticeIsAboutASlotStillToCome:
         assert notice_owed(row=row(TEAM, asked_at=None), reason="cancelled", spiel=spiel(sonderereignis="ausgefallen"), now=NOW) is False
 
     def test_a_closing_other_than_a_move_is_about_the_slot_its_row_asked(self):
-        """The fixture moved a week on and its referee taken off, both after the kick-off: the referee is told nothing.
-
-        Only a move's notice names the slot moved to. The referee change ranks ahead of the move, so its notice would be
-        about the slot gone by, and the referee was never asked about the new one.
-        """
+        """The referee change ranks ahead of the move, so its notice would be about a slot gone by: the referee is told nothing."""
 
         asked = row(REFEREE, asked_at=TODAY)
         moved_and_taken_off = spiel(schiedsrichter=None, date=days_after(day=spiel()["date"], days=7))
@@ -262,10 +255,7 @@ class TestANoticeIsAboutASlotStillToCome:
 
 class TestASaveNamesOnlyThoseItsOwnChangeTells:
     def test_a_second_move_before_the_pass_names_nobody_the_first_already_tells(self):
-        """A row the first move already closes is that move's mail: named again, the editor's question would promise a second one.
-
-        The pass sends one notice per row, at the close, whichever save left the fixture where it stands.
-        """
+        """The pass sends one notice per row, so a row the first move closes is that move's mail and a second save names it no more."""
 
         asked = [row(TEAM, asked_at=TODAY)]
         first, second = spiel(time="19:00:00"), spiel(time="20:00:00")

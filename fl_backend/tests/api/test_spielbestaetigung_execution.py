@@ -1,9 +1,4 @@
-"""
-API · a fixture's confirmation, answered by a club's seat holder signed in and by its referee, against the shipped indexes
-
-The club's answer writes the row alone: the seat that pressed, the proposal judged as the administrator's save of that
-date is judged, and nothing of the fixture.
-"""
+"""A fixture's confirmation answered by a club's seat holder signed in and by its referee, against the shipped indexes."""
 
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
@@ -185,7 +180,7 @@ async def press_answer(
     now: datetime = NOW,
     **replaced: Any,
 ) -> None:
-    """`who`'s answer, signed in at their own address, to their club's row or to `row_id`, any collection a case hands in by name."""
+    """`who`'s answer, signed in at their own address, to their club's row or to `row_id`."""
 
     team_id, seat = who
     body = {
@@ -346,10 +341,7 @@ async def let_the_opponent_leave_by_the_match_day(database: AsyncDatabase, _: As
 
 class TestAProposalOfAPastDayIsRefusedThroughTheRoute:
     async def test_yesterday_inside_the_matchday_writes_nothing(self, mongo_replica_set_url: str):
-        """A deadline of today, as a fixture inside the notice period is minted with.
-
-        The matchday's span admits yesterday, so this rule alone refuses it.
-        """
+        """A deadline of today, as a fixture inside the notice period is minted with, on a matchday admitting yesterday: this rule refuses."""
 
         today = "2126-05-12"
 
@@ -363,8 +355,6 @@ class TestAProposalOfAPastDayIsRefusedThroughTheRoute:
         assert outcome == Code.ANSETZUNG_VORSCHLAG_PAST
         assert row["answer"] is None
 
-
-# --- The ADMINISTRATOR's settle, discard and adoption.
 
 SETTLE_REASON = "Telefonisch mit dem Trainer abgestimmt"
 
@@ -437,10 +427,7 @@ class TestTheDiscard:
         )
 
     async def test_a_save_landing_inside_the_discard_refuses_it_and_tells_the_team_nothing(self, mongo_replica_set_url: str):
-        """Both committing, the club would be told the date stands for a slot the match has left.
-
-        The discard writes the fixture it judges, as the save does, so the two conflict and the retry refuses.
-        """
+        """The discard writes the fixture it judges, or the club would be told the date stands for a slot the match has left."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
@@ -454,8 +441,6 @@ class TestTheDiscard:
 
 
 async def adopt(database: AsyncDatabase, client: AsyncMongoClient, row_id: ObjectId, *, today: str = TODAY, **replaced: Any) -> None:
-    """The adoption, any handle of the save's bundle a case hands in by name."""
-
     return await adopt_spielbestaetigung(
         spielbestaetigung_id=row_id,
         **wired(adopt_spielbestaetigung, database),
@@ -482,10 +467,7 @@ class TestTheAdoption:
         assert (row["closed"], again) == (None, Code.ANSETZUNG_NOT_ACTIONABLE)
 
     async def test_a_discard_landing_inside_the_adoption_leaves_the_spiel_where_it_stands(self, mongo_replica_set_url: str):
-        """Both committing, the club would be told the date stands and every party asked about the date its proposal named.
-
-        The discard anchors the fixture the adoption's save writes, so the two conflict and the retry finds the proposal spent.
-        """
+        """The discard anchors the fixture, or the club would be told the date stands and every party asked about the proposal's."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
@@ -503,10 +485,7 @@ class TestTheAdoption:
         assert (spiel["date"], spiel["time"]) != PROPOSAL
 
     async def test_a_proposal_against_a_team_gone_by_its_day_is_refused_before_the_pass_closes_it(self, mongo_replica_set_url: str):
-        """Adopted, a match against a club gone by its day would be moved, its rows read as a move.
-
-        Which rows the pass would close is held at the default tier; this holds that the adoption reads the clubs' exits.
-        """
+        """Adopted, a match against a club gone by its day would be moved, its rows read as a move."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
             # Ahead of an exit on the match day, so the save's own eligibility check would take the move.
@@ -546,11 +525,7 @@ class TestTheAdoption:
         code: Code,
         subject: Subject,
     ):
-        """Moved anyway, the fixture lands on a day gone by or outside its matchday.
-
-        The path picks the status line's sentence where a code's sentence is keyed by it, and the 409 says the stored
-        proposal moved since the page was read, the adoption posting no body a 422 could judge.
-        """
+        """The adoption posts no body, so the 409 says the proposal moved since the page was read, and the path picks the sentence."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await decline_as_team(database, client, holder(TEAM1, "trainer"), PROPOSAL, reason=REASON)
@@ -587,10 +562,7 @@ class JunctionsRunningARivalBeforeTheClearing(InterleavedCollection):
 
 
 class TestAnAnswerAndItsWritersErasureCross:
-    """The answer anchors the season row its seat was judged off, and the erasure empties that seat on it, so one retries.
-
-    Without that conflict a reason stored under an erasure's snapshot would stand until the season's end.
-    """
+    """The answer anchors the season row the erasure empties, or a reason stored under the erasure's snapshot would stand all season."""
 
     async def test_an_erasure_landing_inside_the_answer_leaves_it_refused_and_nothing_stored(self, mongo_replica_set_url: str):
         """The answer run again finds the person holding no seat on the row's club."""
@@ -629,10 +601,7 @@ class TestAnAnswerAndItsWritersErasureCross:
 
 
 class TestADiscardAndASeatHoldersErasureCross:
-    """The discard anchors the season row its mailboxes were read off, and the erasure empties a seat on it, so one retries.
-
-    Without that conflict the discard's notice would go to the mailbox of a person who had just erased themselves.
-    """
+    """The discard anchors the season row it read the mailboxes off, or its notice would reach a person who had just erased themselves."""
 
     async def test_an_erasure_landing_inside_the_discard_leaves_its_mailbox_untold(self, mongo_replica_set_url: str):
         """The Ansprechperson is erased between the discard's read of the seats and its write: the discard run again mails the rest."""
@@ -654,8 +623,6 @@ class TestADiscardAndASeatHoldersErasureCross:
         assert row["closed"] == {"reason": "discarded"}
         assert sorted(mail["to"] for mail in told) == sorted(address(TEAM1, seat) for seat in KONTAKT_SEATS if seat != "ansprechperson")
 
-
-# --- A REFEREE'S OWN ROWS: the referee's answer, signed in on the person lane.
 
 OTTO = "otto@example.com"
 # A second referee, booked nowhere, so whatever row they reach is somebody else's.
@@ -819,7 +786,7 @@ class TestARefereesAnswerAndAFixtureSaveCrossing:
 
 
 class TestASaveFromAnEditorOpenedBeforeTheDecline:
-    """`version_stale`: the decline raises the fixture's version, so a wholesale save from before it never books a decliner again unasked."""
+    """The decline raises the fixture's version, so a wholesale save from before it never books a decliner again unasked."""
 
     async def test_a_save_keeping_the_referee_who_declined_is_refused(self, mongo_replica_set_url: str):
         async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
@@ -863,11 +830,7 @@ class TestTheDryRunNamesWhomTheSaveHasThePassMail:
         assert sorted((party.model_dump() for party in preview.recipients), key=str) == sorted([TEAM1_PARTY, OTTOS], key=str)
 
     async def test_a_party_no_read_of_the_editor_holds_is_named_by_its_own_record(self, mongo_replica_set_url: str):
-        """A referee no list of the editor holds is still named in the question naming the save's mails.
-
-        The harm: a referee retired since their booking, taken off by this save, mailed that their Einteilung is lifted and
-        left out of that question.
-        """
+        """A referee retired since their booking, whom this save takes off and mails, is named though no list of the editor holds them."""
 
         async with on_a_refereed_spiel(mongo_replica_set_url) as (database, client):
             await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"inactive_since": "2126-04-20"}})
@@ -878,7 +841,7 @@ class TestTheDryRunNamesWhomTheSaveHasThePassMail:
 
 
 class TestARowAnswersOnlyToItsOwnReferee:
-    """`ansetzung_foreign_row`: holding the referee Funktion, and answering a row it does not name."""
+    """Holding the referee Funktion, and answering a row it does not name."""
 
     @pytest.mark.parametrize(
         ("identifier", "row_id"),
@@ -911,7 +874,7 @@ class TestARowAnswersOnlyToItsOwnReferee:
 
 
 class TestARowAnswersOnlyToItsOwnTeamsSeats:
-    """`ansetzung_foreign_row`, one answer whether the id names no row or a row the signed-in person holds no seat on."""
+    """One answer whether the id names no row or a row the signed-in person holds no seat on."""
 
     @pytest.mark.parametrize(
         ("who", "row_id", "unconfirmed"),

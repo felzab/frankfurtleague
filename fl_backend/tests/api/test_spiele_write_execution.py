@@ -109,11 +109,7 @@ def a_semi_final_recorded_as(sonderereignis: str) -> list[dict[str, Any]]:
 
 
 def a_gruppe_fed_semi_final() -> list[dict[str, Any]]:
-    """Group A played out, and a semi-final wired to whoever finished first in it.
-
-    Beta leads on goal difference and stands in the semi, so the season is consistent as seeded and
-    the only advancement a test sees is the one its own save causes.
-    """
+    """Group A played out and a semi-final wired to its first place, Beta, consistent as seeded, so any advancement is the save's."""
 
     return [
         spiel_document(
@@ -154,7 +150,7 @@ def one_spieltag(
     sonderereignis: str | None = None,
     spieltag_id: ObjectId = SPIELTAG_GRUPPE,
 ) -> list[dict[str, Any]]:
-    """Two fixtures on ONE matchday, the group's unless named: Alpha stands in the first, and the second is about to field it."""
+    """Two fixtures on one matchday, the group's unless named: Alpha stands in the first, and the second is about to field it."""
 
     held = spiel_document(
         spiel_id=HELD,
@@ -178,10 +174,7 @@ def one_spieltag(
 
 
 def a_shoot_out_beside_an_open_semi_final() -> list[dict[str, Any]]:
-    """`bracket_season`, its semi-final settled on penalties, beside a second semi-final whose two slots are open.
-
-    Gamma stands on the settled semi's unwired side, so fielding it on the open one releases that side.
-    """
+    """`bracket_season`'s semi-final settled on penalties beside an open one, where fielding Gamma releases its unwired side."""
 
     return [
         *bracket_season(),
@@ -190,11 +183,7 @@ def a_shoot_out_beside_an_open_semi_final() -> list[dict[str, Any]]:
 
 
 def two_held_spiele(*, spieltag_id: ObjectId = SPIELTAG_GRUPPE) -> list[dict[str, Any]]:
-    """Three fixtures on ONE matchday, the group's unless named: Alpha stands in the first, Beta in the second, the third to field both.
-
-    Distinct scorelines, so a `$set` landing on the wrong fixture shows rather than matching what
-    belonged there.
-    """
+    """Three fixtures on one matchday, Alpha in the first and Beta in the second, distinct scorelines showing a `$set` gone astray."""
 
     return [
         spiel_document(
@@ -230,13 +219,13 @@ SPIELORT_UNKNOWN = ObjectId("6890a1b2c3d4e5f6072200b9")
 
 
 def booking(spielort_id: ObjectId, mietpreis: int = 80) -> dict[str, Any]:
-    """A venue as a fixture STORES it: the ground and this fixture's rent, its name joined at read."""
+    """A venue as a fixture stores it: the ground and this fixture's rent, its name joined at read."""
 
     return {"spielort_id": spielort_id, "mietpreis": mietpreis}
 
 
 def assignment(schiedsrichter_id: ObjectId | None, payment: int = 20) -> dict[str, Any]:
-    """A referee as a fixture STORES them, the venue's `booking` counterpart: the fee is this fixture's, the name joined at read."""
+    """A referee as a fixture stores them, the venue's `booking` counterpart: the fee is this fixture's, the name joined at read."""
 
     return {"schiedsrichter_id": schiedsrichter_id, "payment": payment}
 
@@ -269,7 +258,7 @@ def but_its_bookkeeping(stored: Any) -> Any:
 async def on_a_seeded_season(
     url: str, *, spiele: list[dict[str, Any]], mutates_schema: bool = False
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """`mutates_schema=True` where the case attaches a validator (`tests/database.py :: a_clean_database`)."""
+    """The season seeded on a clean database, `mutates_schema=True` where the case attaches a validator."""
 
     async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await the_season(database, spiele)
@@ -303,11 +292,9 @@ def an_unbooked_spieltag(*, spieltag_id: ObjectId = SPIELTAG_GRUPPE) -> list[dic
 
 
 class TestTheBookingRefusalIsReachedThroughTheRoute:
-    """That `find_booking_refusal` is WIRED, not merely written: an unwired refusal is a green suite and a dead rule."""
+    """That `find_booking_refusal` is wired, not merely written: an unwired refusal is a green suite and a dead rule."""
 
     async def test_booking_a_ground_no_row_answers_to_is_refused(self, mongo_replica_set_url: str):
-        """The rule's cases are `TestTheBookingRefusal`'s; a retired row reaches it through the lifted call-off below."""
-
         async with on_a_seeded_season(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, client):
             spiel_data = await payload_for(database, FILLING, spielort={"spielort_id": SPIELORT_UNKNOWN, "mietpreis": 80})
 
@@ -374,8 +361,6 @@ class TestTheBookingRefusalIsReachedThroughTheRoute:
 
 # An hour after the group fixtures' kick-off, at 18:00 in Berlin on their day.
 AFTER_THE_GROUP_KICK_OFF = datetime(2026, 3, 15, 19, tzinfo=clock.GERMANY)
-# The day before, while they are still to come.
-BEFORE_THE_GROUP_DAY = datetime(2026, 3, 14, 12, tzinfo=clock.GERMANY)
 
 
 class TestARefereeAndLineUpEntriesNamingNobody:
@@ -415,11 +400,7 @@ class TestARefereeAndLineUpEntriesNamingNobody:
     async def test_an_erasure_beside_a_re_timing_leaves_the_match_to_come_naming_nobody_neither_way(
         self, mongo_replica_set_url: str, first: str
     ):
-        """Without a write in common both commit, and a match to come keeps a starter nobody can name.
-
-        The erasure judges the match played off a read of the fixture and writes the line-up alone; the save writes the
-        fixture.
-        """
+        """The erasure writes the line-up alone and the save the fixture, so without a write in common a starter nobody can name stays."""
 
         pupil, named = ObjectId(), ObjectId()
 
@@ -471,7 +452,7 @@ class TestARefereeAndLineUpEntriesNamingNobody:
 
 
 class TestTheStateRefusalIsReachedThroughTheRoute:
-    """That `find_state_refusal` is WIRED, not merely written: an unwired refusal is a green suite and a dead rule."""
+    """That `find_state_refusal` is wired, not merely written: an unwired refusal is a green suite and a dead rule."""
 
     async def test_goals_on_a_spiel_that_awards_nothing_are_refused(self, mongo_replica_set_url: str):
         async with on_a_seeded_season(mongo_replica_set_url, spiele=bracket_season()) as (database, client):
@@ -488,10 +469,7 @@ class TestTheStateRefusalIsReachedThroughTheRoute:
 
 
 class TestAnEventOverAStoredResultIsSaved:
-    """A forfeit found after the match, an annulment or an abandonment replaces the score that stood, so none may be refused for it.
-
-    The dry run names the result the save destroys, which the editor confirms; refusing it would leave the record wrong.
-    """
+    """A forfeit, an annulment or an abandonment replaces the score that stood, which the dry run names, so none is refused for it."""
 
     @pytest.mark.parametrize(
         ("sonderereignis", "tore", "ergebnis"),
@@ -520,7 +498,7 @@ class TestAnEventOverAStoredResultIsSaved:
 
 
 class TestTheSpielRulesAreReachedThroughTheRoute:
-    """That the wiring, the result-removal and the occupancy rules are WIRED: each is otherwise tested as a pure function alone."""
+    """That the wiring, the result-removal and the occupancy rules are wired: each is otherwise tested as a pure function alone."""
 
     @pytest.mark.parametrize(
         ("spiele", "spiel_id", "overrides", "error_code"),
@@ -570,7 +548,7 @@ class TestTheSpielRulesAreReachedThroughTheRoute:
 
 
 class TestAFinishedSeasonsSpielIsRefused:
-    """`saison_past` through the route: a finished season's record, its bracket included, is closed to the save."""
+    """Through the route: a finished season's record, its bracket included, is closed to the save."""
 
     @pytest.mark.parametrize(
         "event",
@@ -600,7 +578,7 @@ A_START_TO_COME = "2026-06-01"
 
 
 class TestASeasonNotYetStartedTakesNoResult:
-    """`ergebnis_before_saison_start` through the route, read off the season's stored start; a call-off still saves."""
+    """Through the route, read off the season's stored start; a call-off still saves."""
 
     @pytest.mark.parametrize("dry_run", [False, True], ids=["the save", "its dry run"])
     @pytest.mark.parametrize(
@@ -644,14 +622,10 @@ GAMMA_AUSTRITT = {"type": "disqualifikation", "reason": "Nicht angetreten zum Sp
 
 
 class TestTheEligibilityRefusalIsReachedThroughTheRoute:
-    """That `find_eligibility_refusal` is WIRED, and judges the membership `pull_saison_membership` really returns.
-
-    Every other test builds that map by hand. The date trigger alone reaches it: the projection does
-    not vary with the input that moved.
-    """
+    """That `find_eligibility_refusal` is wired, and judges the membership `pull_saison_membership` returns, which other tests build by hand."""
 
     async def test_a_spiel_moved_onto_its_own_occupants_exit_is_judged_as_a_newly_fielded_team_is(self, mongo_replica_set_url: str):
-        """The WIDENED case: both sides stay exactly as stored and only `date` moves, which is the save `stays` would otherwise skip."""
+        """Both sides stay exactly as stored and only `date` moves, which is the save `stays` would otherwise skip."""
 
         async with on_a_seeded_season(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, client):
             await database[Collection.SAISON_TEAMS].update_one({"team_id": GAMMA}, {"$set": {"austritt": GAMMA_AUSTRITT}})
@@ -704,10 +678,7 @@ class TestTheDryRunNamesWhomThePassWouldMail:
         return [held, {**filling, "schiedsrichter": assignment(SCHIEDSRICHTER)}]
 
     async def test_a_party_an_exit_already_ends_is_not_named(self, mongo_replica_set_url: str):
-        """Gamma left before the day: the pass told the referee of the exit, and this save changes nothing it would tell.
-
-        Judged without the exits as they stand, the question would name the referee as mailed by this save.
-        """
+        """Gamma left before the day, so the pass told the referee of the exit, and judged on the exits this save names nobody."""
 
         async with on_a_seeded_season(mongo_replica_set_url, spiele=self.fixtures()) as (database, client):
             await database[Collection.SAISON_TEAMS].update_one(
@@ -721,11 +692,7 @@ class TestTheDryRunNamesWhomThePassWouldMail:
         assert preview.recipients == []
 
     async def test_a_referee_erased_between_the_rows_and_the_names_is_named_as_the_rows_stood(self, mongo_replica_set_url: str):
-        """The erasure deletes the record and its rows in one write, landing here between the two reads.
-
-        Read at two moments, the rows reach a referee no name is left for, and the dry run fails whole: the editor's
-        save cannot ask its question.
-        """
+        """The erasure lands between the reads of the rows and of the names, which read at two moments would fail the dry run whole."""
 
         async with on_a_seeded_season(mongo_replica_set_url, spiele=self.fixtures()) as (database, client):
             await self.ask_every_party(database)
@@ -824,7 +791,7 @@ class TestASavedResultCarriesThroughTheBracket:
     async def test_a_refilled_slot_takes_the_no_show_it_was_holding_with_it(
         self, mongo_replica_set_url: str, stored_event: str, after_the_advancement: str | None
     ):
-        """A no-show naming a club the bracket replaced names nobody, and `state_nichtantreten_without_two_sides` refuses every later save."""
+        """A no-show naming a club the bracket replaced names nobody, and every later save of its fixture would be refused over it."""
 
         async with on_a_seeded_season(mongo_replica_set_url, spiele=a_semi_final_recorded_as(stored_event)) as (database, client):
             spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 3), team2=side(BETA, 1))
@@ -844,10 +811,7 @@ class TestASavedResultCarriesThroughTheBracket:
 
 
 class TestASaveChangingNoFieldOnAStaleBracketDoesWhatItsDryRunSaid:
-    """The dry run resolves the bracket over the season, so a save skipping the resolution would refuse the results it confirmed.
-
-    A stale bracket is no state any route leaves, so it is seeded as a direct write would leave it.
-    """
+    """The dry run resolves the bracket, so a save skipping it would refuse the results it confirmed; no route leaves one stale."""
 
     async def test_the_save_resolves_the_bracket_and_deletes_the_results_it_was_confirmed_and_leaves_its_own_fixture_alone(
         self, mongo_replica_set_url: str
@@ -890,11 +854,7 @@ class TestASaveOpenedOnAnOlderVersionIsRefused:
         assert (spiele[VIERTELFINALE_NR]["note"], spiele[VIERTELFINALE_NR]["version"]) == ("Halle Ost", 1)
 
     async def test_a_save_storing_what_stands_conflicts_with_a_rival_save_landing_under_it(self, mongo_replica_set_url: str):
-        """It writes no field of the fixture, so only its anchor conflicts with a rival committing after its read.
-
-        Unanchored, it would answer saved on a version the rival has left, the rival's note standing where the
-        administrator saw their own.
-        """
+        """It writes no field of the fixture, so its anchor alone keeps it from answering saved on a version a rival has left."""
 
         async with on_a_seeded_season(mongo_replica_set_url, spiele=bracket_season()) as (database, client):
             opened = await payload_for(database, VIERTELFINALE)
@@ -990,16 +950,12 @@ class TestAReleaseWritesWhatThePureModelPredicts:
 
         # Asserted on both, so a seed that never landed cannot pass as an event correctly cleared.
         assert before.sonderereignis == sonderereignis
-        # `state_nichtantreten_without_two_sides` refuses a no-show beside an unresolved slot, so one outliving this release
-        # would leave a fixture the admin's next save is refused over.
+        # A no-show is refused beside an unresolved slot, so one outliving this release would leave a fixture the admin's
+        # next save is refused over.
         assert after_save.sonderereignis == (None if sonderereignis in ("nichtantreten_team1", "nichtantreten_team2") else sonderereignis)
 
     async def test_a_spiel_giving_up_both_its_sides_is_emptied_by_one_write(self, mongo_replica_set_url: str):
-        """Both clubs of one held fixture, released in a single write.
-
-        Side by side the two `$set`s would null `team1` and then set `team1.tore` beneath it --
-        `PathNotViable`, and the save falls. The report stays per side, so the preview names both.
-        """
+        """One write, since two `$set`s would null `team1` and then set `team1.tore` beneath it, a `PathNotViable` failing the save."""
 
         async with on_a_seeded_season(
             mongo_replica_set_url,
@@ -1036,11 +992,7 @@ class TestAReleaseWritesWhatThePureModelPredicts:
         assert after_save.version == before.version + 1
 
     async def test_two_held_spiele_each_give_up_the_side_its_own_release_names(self, mongo_replica_set_url: str):
-        """Releases spanning two fixtures reach the fixture each one names.
-
-        Written under one id they would all land on the first, leaving the second holding a club the
-        payload also fields -- the double entry the rule bars.
-        """
+        """Written under one id, both releases would land on the first, leaving the second holding a club the payload also fields."""
 
         async with on_a_seeded_season(mongo_replica_set_url, spiele=two_held_spiele(spieltag_id=BY_HAND)) as (database, client):
             rows = await database[Collection.SPIELE].find({"saison_id": SAISON_ID}).to_list(length=None)
@@ -1133,10 +1085,7 @@ class TestAResultEnteredAfterTheQuestionIsNotDeletedUnasked:
         assert after[HALBFINALE_FROM_GRUPPE_NR]["ergebnis"] == entered
 
     async def test_a_release_refused_after_its_write_is_taken_back(self, mongo_replica_set_url: str):
-        """The release writes before the save is judged stale, so a release outside the transaction would outlive the refusal.
-
-        The held fixture would keep its club removed and its result deleted, by a save that answered it was refused.
-        """
+        """The release writes before the save is judged stale, so a release outside the transaction would outlive the refusal."""
 
         async with on_a_seeded_season(
             mongo_replica_set_url, spiele=one_spieltag(opponent=BETA, ergebnis="2:1", tore=(2, 1), spieltag_id=BY_HAND)
@@ -1168,11 +1117,7 @@ def a_played_semi_final_booked(**booked: Any) -> list[dict[str, Any]]:
 
 
 async def faults_now(database: AsyncDatabase) -> list[FLBracketFault]:
-    """Every fault of the seeded season, walked as the Übersicht's read walks it, over the fixtures as it joins them.
-
-    The walk itself and not the Übersicht's cards, which show a fixture once, for its first open kind: these fixtures
-    hold no slot, so a fault of theirs stands behind „Termin fehlt“ there.
-    """
+    """Every fault of the season as the Übersicht's walk finds it, since its cards would hide these behind „Termin fehlt“."""
 
     spiele = FLSpielJoinedInternalListAdapter.validate_python(
         await aggregate_many_from_db(collection=database[Collection.SPIELE], pipeline=build_spiele_pipeline(db_filter={"saison_id": SAISON_ID}))
@@ -1319,9 +1264,6 @@ class TestTheQueueReadsTheHoldersTheRefusalReads:
         ]
 
 
-# The adoption stamp: a save carrying `adopts_bericht` stamps the fixture's report, in its own transaction.
-
-
 class TestOnlyALandedSaveStamps:
     async def test_an_accepted_save_stamps_its_own_spiele_report_at_the_seeded_version(self, mongo_replica_set_url: str):
         """The semi-final's report stands at the same version, so a stamp not keyed on the fixture shows on it."""
@@ -1343,10 +1285,7 @@ class TestOnlyALandedSaveStamps:
         assert after[HALBFINALE] == before[HALBFINALE], "a save stamped a report of a fixture it did not write"
 
     async def test_a_refused_save_stamps_nothing(self, mongo_replica_set_url: str):
-        """The same seed and version as the accepted save; a refused commit is `fl_backend/tests/api/test_commit_fail_points.py`'s.
-
-        A dry run stamps nothing either, which the dry run's own cases hold: it writes no collection at all.
-        """
+        """The same seed and version as the accepted save, refused by its judgement before any write."""
 
         spiele, reports = a_bracket_with_reports(quarter_final_at=SEEDED_VERSION)
 

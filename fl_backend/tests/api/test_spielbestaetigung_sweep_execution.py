@@ -74,7 +74,6 @@ from tests.spielbestaetigung_corpus import (
 from tests.team_writes import replace_the_team
 from tests.worker import worker_database
 
-# Module level, as the other execution suites mark theirs: every test below reaches a real mongod.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_spielbestaetigung_sweep_test")
@@ -108,7 +107,7 @@ def mailed_row(*, spiel: Mapping[str, Any], party: Mapping[str, Any], asked_at: 
 async def on_a_league(
     url: str, *, spiele: list[dict[str, Any]], junctions: list[dict[str, Any]] | None = None
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The SHIPPED indexes, and the league `the_league` seeds."""
+    """The shipped indexes, and the league `the_league` seeds."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await the_league(database, spiele=spiele, junctions=junctions)
@@ -119,11 +118,7 @@ async def on_a_league(
 async def move(
     database: AsyncDatabase, client: AsyncMongoClient, spiel_id: ObjectId, *, spiele: Any = None, **overrides: Any
 ) -> FLPatchSpielDataResponse:
-    """Through the administrator's own save, so the state the pass compares is the one a real edit leaves; its dry run's answer.
-
-    Confirming the later results its dry run says it deletes, as the editor's question does. `spiele` is the fixtures
-    the save itself writes through, a stand-in where a case names one; the dry run reads the database's.
-    """
+    """Through the administrator's own save and its dry run, so the state the pass compares is the one a real edit leaves."""
 
     payload = await payload_for(database, spiel_id, **overrides)
     asked = await call_patch(database, client, spiel_id, payload, dry_run=True, now=NOW)
@@ -277,11 +272,7 @@ class TestADiscardedDeclineIsNotAskedAgain:
         assert sorted((request.side, request.moved_from) for request in moved.requests) == [("team1", left), ("team2", left)]
 
     async def test_a_fixture_whose_every_row_is_a_discard_is_asked_at_once_about_a_move_past_the_window(self, mongo_replica_set_url: str):
-        """No referee booked, so nothing but the two discards holds a question about the fixture.
-
-        Left to the window, both clubs would keep the slot they were told stands for months, and its kick-off would end
-        both discards telling nobody.
-        """
+        """No referee booked, so left to the window both discards would keep the slot they were told stands for months."""
 
         moved_to = days_after(day=TODAY, days=60)
 
@@ -301,11 +292,7 @@ class TestADiscardedDeclineIsNotAskedAgain:
         assert moved.new_ansetzungen == []
 
     async def test_a_move_onto_today_ends_the_discard_and_tells_every_party_promising_nothing(self, mongo_replica_set_url: str):
-        """Nobody is asked about a match on its own day, so the close step's notice is the last mail about it, to every party.
-
-        Kept as the club's answer to the slot left, the discard would tell it nothing, and the slot it was told stands
-        would end telling nobody.
-        """
+        """Nobody is asked about a match on its own day, so the close's notice is the last mail about it, the discarding club's too."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             await sweep(database, client)
@@ -324,12 +311,7 @@ class TestADiscardedDeclineIsNotAskedAgain:
         assert discarded["closed"] == {"reason": "ansetzung_changed", "discarded": True, "matched": False}
 
     async def test_moved_away_and_back_it_is_asked_again_as_an_agreeing_team_is(self, mongo_replica_set_url: str):
-        """The first move ended the discard, so back on its slot the club is asked afresh, the move named in its request.
-
-        One rule for every answer: a move ends it, and the party is asked about the slot the fixture holds. Kept through
-        the move instead, the discard would be the club's answer to the slot left beside its newer row, each owing a
-        notice of the next change.
-        """
+        """A move ends every answer, the discard too, so back on its slot the club is asked afresh, the move named in its request."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             await sweep(database, client)
@@ -390,11 +372,7 @@ class TestADiscardedDeclineIsNotAskedAgain:
         ],
     )
     async def test_a_change_after_an_asked_move_tells_the_discarded_team_once(self, mongo_replica_set_url: str, change: str):
-        """Asked about the move, the club holds one question about the fixture, so the next change tells it once.
-
-        Kept beside the request, the discard would owe a second notice of the same change, naming a slot the club was told
-        two moves ago is gone, and the save question would name the club twice.
-        """
+        """Asked about the move, the club holds one question about the fixture, so the next change tells it once and names it once."""
 
         async with on_a_league(
             mongo_replica_set_url,
@@ -430,11 +408,7 @@ AUSTRITT_ON_THE_DAY = {"austritt": {"type": "rueckzug", "reason": "Schulwechsel"
 
 class TestARefereeHoldsOneQuestionAcrossAMoveAndBack:
     async def test_each_pass_leaves_the_referee_one_row_about_the_slot_held_and_tells_each_move(self, mongo_replica_set_url: str):
-        """The mint tells a referee of a move only in the Einteilung asking the new slot, which rests on this.
-
-        A row of theirs about the slot held, standing beside an open one about a slot left, would be a move the mint
-        tells nobody of: it has no arm for a referee whose row about the slot already stands.
-        """
+        """The mint tells a referee of a move only in the Einteilung asking the new slot, so no row of theirs stands about a slot left."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             seen: list[tuple[list[tuple[Any, ...]], tuple[Any, ...], list[bool]]] = []
@@ -471,10 +445,7 @@ class TestADiscardEndsWhereAnAgreementBesideItEnds:
     async def test_the_pass_closing_the_agreement_ends_the_discard_and_tells_what_its_closing_owes(
         self, mongo_replica_set_url: str, saison_team: dict[str, Any], spiel: dict[str, Any], reason: str
     ):
-        """Kept, the discard alone would read the fixture provisional where two agreements read null.
-
-        Ended, it owes what its closing owes, as the agreement beside it does: a call-off tells the discarded club too.
-        """
+        """Kept, the discard alone would read the fixture provisional where two agreements read null; ended, it owes what its closing owes."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             discarded = await alphas_discard_beside_betas_agreement(database, client)
@@ -501,7 +472,7 @@ class TestADiscardEndsWhereAnAgreementBesideItEnds:
 
 
 class TestTheCloseEndingARowStoresWhetherItAnsweredTheFixture:
-    """What a closed row reads as is `state_of`'s, held in the default tier; this holds what the close stores for it to read."""
+    """What the close stores for a closed row's state to be read by."""
 
     @pytest.mark.parametrize(
         ("change", "team_id", "closed"),
@@ -530,11 +501,7 @@ class TestTheCloseEndingARowStoresWhetherItAnsweredTheFixture:
     async def test_the_pass_after_the_day_stores_the_mark_and_the_judgement(
         self, mongo_replica_set_url: str, change: dict[str, Any], team_id: ObjectId, closed: dict[str, Any]
     ):
-        """Its end overwriting the mark, the editor would read the club agreed until the match and declined from the next pass on.
-
-        And judged again on each read, a kick-off corrected after the pass would turn one club's answer invalid beside the
-        other's, about the one slot both answered.
-        """
+        """The end keeps the discard's mark, and the judgement is stored once, so a kick-off corrected later turns no answer invalid."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             await alphas_discard_beside_betas_agreement(database, client)
@@ -548,7 +515,7 @@ class TestTheCloseEndingARowStoresWhetherItAnsweredTheFixture:
 
 
 class TestAMovedSpielAsksAgain:
-    """The close reaches an ANSWERED row, so a kept agreement records why it stopped applying."""
+    """The close reaches an answered row, so a kept agreement records why it stopped applying."""
 
     async def test_the_answered_row_closes_with_its_answer_and_the_new_ansetzung_is_asked(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
@@ -727,11 +694,7 @@ class TestASideReFieldedNamesThePairingEachPartyWasAskedAbout:
 
 
 class TestASideReFieldedWithADepartedTeamIsToldAtOnce:
-    """No request can ask about a pairing fielding a club out by the fixture's day, so the close tells of it at once.
-
-    Judged by its rows' own clubs alone, the close would leave the change to the mint, which asks nothing about such a
-    pairing: the parties still on the fixture would hear nothing until its day.
-    """
+    """No request can ask about a pairing fielding a club out by the fixture's day, so the close tells of it at once."""
 
     async def test_every_row_closes_and_each_party_is_told(self, mongo_replica_set_url: str):
         async with on_a_league(
@@ -873,11 +836,7 @@ class TestOneRowHoldsBackNoOther:
         assert {row["spiel_id"] for row in stored} == {OTHER_SPIEL}
 
     async def test_a_referee_no_record_holds(self, mongo_replica_set_url: str):
-        """Only a hand edit leaves a row or a booking naming one: the close passes the row over and the mint the fixture.
-
-        The close meets the missing address after it took its share, so only the halving finds the row; the mint meets it
-        while judging the fixture.
-        """
+        """Only a hand edit leaves a row or a booking naming one: the close passes the row over and the mint the fixture."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             await sweep(database, client)
@@ -924,11 +883,7 @@ class TestAnErasedContactIsNotToldTheirSpielMoved:
     """The erasure writes the season row the close read its mailboxes off, and nothing of the confirmation it closes."""
 
     async def test_the_close_runs_again_and_leaves_the_erased_trainer_out(self, mongo_replica_set_url: str):
-        """The erasure lands inside the close, after its read of the season rows: only the close's anchor conflicts with it.
-
-        Judged in the Postausgang before its hand-out, which drops a mail whose seat no longer holds its address: a mail the
-        close owed after the erasure would keep the erased address stored until then.
-        """
+        """The erasure lands inside the close, whose anchor alone makes it run again rather than store a mail to the erased address."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             await sweep(database, client)
@@ -967,13 +922,10 @@ class TestARowMintedOnAReminderDayIsRemindedOfNothingThatDay:
         assert (later.requests, later.reminders) == ([], [])
 
 
-# --- The LINE-UP REMINDER: owed from 48 hours before kick-off up to the due mark, 24 hours before it.
-
-# Ahead of the real clock, as every drained case's is (`tests/outbox.py :: MAIL_NOW`): the drain claims nothing the
-# outbox's retention may already have erased.
+# Ahead of the real clock, as every drained case's is, so the drain claims nothing the outbox's retention may have erased.
 LINEUP_TODAY = "2126-04-15"
-# Twenty-nine and a half hours out, inside the window; fifty-three and a half, before it; twenty-three and a half, past
-# the due mark.
+# A line-up reminder is owed from 48 hours before the kick-off to the due mark 24 hours before it: twenty-nine and a
+# half hours out is inside that window, fifty-three and a half before it, and twenty-three and a half past the mark.
 IN_THE_WINDOW = a_spiel(SPIEL, 1, "2126-04-16", time="18:00:00")
 BEFORE_THE_WINDOW = a_spiel(OTHER_SPIEL, 2, "2126-04-17", time="18:00:00", schiedsrichter=None)
 PAST_THE_DUE_MARK = a_spiel(FRESH_SPIEL, 3, "2126-04-16", time="12:00:00", schiedsrichter=None)
@@ -1041,9 +993,6 @@ class TestTheLineupReminder:
         assert late.aufstellungen == []
 
 
-# --- A REFEREE TAKEN OFF a fixture after their Einteilung went out.
-
-
 async def told_and_taken_off(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     """The first pass asks the referee, and the fixture is handed to another referee."""
 
@@ -1109,17 +1058,11 @@ class TestAnAddressMovedBesideTheNoticeIsTheOneTold:
         assert [notice.address for notice in answer.schiedsrichter_switched] == [moved_to]
 
 
-# --- A FIXTURE CALLED OFF after its parties were asked.
-
-
 class TestACalledOffSpielTellsEveryPartyItAsked:
     async def test_both_teams_and_the_referee_are_told_once_whatever_each_answered_and_asked_afresh_once_reinstated(
         self, mongo_replica_set_url: str
     ):
-        """Told on every pass, each party would be mailed the same call-off every hour until the fixture's day.
-
-        The mint asks where no UNCLOSED row stands, so the call-off's closed rows never stand in for a fresh request.
-        """
+        """Told on every pass, each party would be mailed the same call-off every hour, and closed rows never stand in for a request."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             first = await sweep(database, client)
@@ -1148,11 +1091,7 @@ class TestACalledOffSpielTellsEveryPartyItAsked:
 
 class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
     async def test_each_mailbox_told_of_the_call_off_is_told_once_that_the_match_takes_place(self, mongo_replica_set_url: str):
-        """Told by nothing else, a party would stay away from a match that is played after all.
-
-        The call-off closed its rows, and on the match's own day the mint asks nobody. The save's question names them, as
-        it names whom any save mails. A call-off lifted again before any pass told it owes nobody a second notice.
-        """
+        """Told by nothing else, a party would stay away from a match played after all, since the call-off closed its rows."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             # Confirmed, as the save lifting the call-off books the referee again.
@@ -1184,19 +1123,12 @@ class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
         assert named == [["Alpha", "Beta", "Pfiff"], []], "the save's question names other parties than it mails"
 
 
-# --- A SAVE MOVING A FIXTURE beside a step of the pass. No referee is booked, whom both would write, so the fixture is the
-# one document the two share.
-
 # Inside the window, so a party asked already is asked about it at once.
 LATER = days_after(day=TODAY, days=10)
 
 
 class ThenTheRivalAfterTheNthJoinedRead(InterleavedCollection):
-    """The fixtures, running the rival once the pass's `nth` read of them through the name join has answered.
-
-    Every step reads them so, once to judge its rows and again inside each row's own transaction; the reads ahead of
-    the one a case is about are counted off.
-    """
+    """The fixtures, running the rival once the pass's `nth` read of them through the name join has answered."""
 
     def __init__(self, collection: Any, rival: Rival, *, nth: int) -> None:
         super().__init__(collection, rival, after="aggregate")
@@ -1209,6 +1141,7 @@ class ThenTheRivalAfterTheNthJoinedRead(InterleavedCollection):
             await rival()
 
 
+# No referee is booked, whom both would write, so the fixture is the one document a save and a step share.
 class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheFixtureLeft:
     """Each step writes the fixtures it acts on, as the save writes the fixture, so the two conflict and the step reads again."""
 
@@ -1273,7 +1206,7 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheFixtureLeft:
             )
 
         # The premise: the move landed in the first row's transaction, whose read ran again after the conflict, before the
-        # second row's and the line-up step's. Landed outside it, nothing runs again and the pass reads six.
+        # second row's and the line-up step's; landed outside it, nothing runs again and the pass reads six.
         assert reads == 7
         assert passed.requests == []
         assert passed.reminders == []

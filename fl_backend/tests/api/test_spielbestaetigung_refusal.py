@@ -113,10 +113,7 @@ def row(**overrides: Any) -> dict[str, Any]:
 
 
 class TestADecidedSpielTakesNoAnswer:
-    """An open row in time on a decided fixture, which the close's judgement alone refuses.
-
-    An answered row, a move and a lapsed deadline each have a route case.
-    """
+    """An open row in time on a decided fixture, which the close's judgement alone refuses."""
 
     @pytest.mark.parametrize(
         "situation",
@@ -160,10 +157,7 @@ def loaded_by(projection: Mapping[str, Any], path: str) -> bool:
 
 
 class TestTheProjectionsHoldEverythingTheJudgesRead:
-    """A path a judge reads that a projection drops reads as null.
-
-    So a decided fixture would show `valid`, with nothing failing.
-    """
+    """A path a judge reads that a projection drops reads as null, so a decided fixture would show `valid` with nothing failing."""
 
     def test_a_rows_state_reads_nothing_its_projections_leave_out(self):
         spiel_seen: set[str] = set()
@@ -214,11 +208,7 @@ class TestTheProjectionsHoldEverythingTheJudgesRead:
 
 class TestTheProposalIsTheSpielOnItsNewDate:
     def test_a_knockout_decided_on_penalties_moves_only_its_day_and_hour(self):
-        """Every field the save writes is kept but the slot.
-
-        A field dropped is a claim the judges weigh that the move does not make, and the adoption, saving this payload,
-        would erase it, the note among them.
-        """
+        """Every field the save writes is kept but the slot, or the adoption saving this payload would erase it, the note among them."""
 
         # Played before the hourly pass closed the decline, the shoot-out is the one field the plain fixture leaves null.
         stored = FLSpiel.model_validate(
@@ -258,10 +248,7 @@ class TestTheProposalIsTheSpielOnItsNewDate:
     ],
 )
 def test_an_answers_shape_rule_is_refused_on_the_box_it_names(model: type[BaseModel], body: Mapping[str, Any], refused: tuple[str, str]):
-    """Each rule is the project's own validator, reached by a stale page or a scripted client: a decline without a date sits in no queue.
-
-    At the body root, or as a bare `ValueError`, the page can place the refusal on no box and words no reason.
-    """
+    """At the body root, or as a bare `ValueError`, a stale page's refusal would sit on no box and word no reason."""
 
     with pytest.raises(ValidationError) as failure:
         model.model_validate(body)
@@ -312,10 +299,7 @@ DECIDED = {"spiel_overrides": {"sonderereignis": "nichtantreten_team2", "ergebni
 
 
 class TestTheDayARowLapsed:
-    """The day a page dates a lapse by: never a deadline that binds nobody, nor a row that ended before its answer was due.
-
-    The same whether the pass closed the row first or the administrator's act ended it first.
-    """
+    """The day a page dates a lapse by: never a deadline that binds nobody, nor a row that ended before its answer was due."""
 
     @pytest.mark.parametrize(
         ("fields", "situation", "now", "lapsed"),
@@ -480,9 +464,6 @@ class TestADiscardAndAnAdoptionActOnAnOpenProposalAlone:
     )
     def test_the_proposal_is_open(self, fields: dict[str, Any], situation: dict[str, Any], holds: bool):
         assert holds_an_open_proposal(spielbestaetigung_raw=row(**fields), ansetzung_state=ansetzung_state(**situation), now=NOW) is holds
-
-
-# --- What a move's notice says, and whom a club's exit mails.
 
 
 def test_a_move_off_its_ground_tells_the_parties_of_no_ground():

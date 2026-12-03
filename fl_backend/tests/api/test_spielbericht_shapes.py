@@ -186,10 +186,7 @@ class TestACalledOffSpielTakesNoReport:
         assert refused_with(Code.BERICHT_CANCELLED, find_cancelled_refusal(sonderereignis="ausgefallen"))
 
     def test_its_form_serves_no_kaders(self):
-        """The referee's page reads this rather than the refusal, so the pupils' names stay off a fixture that takes no report.
-
-        Played before `NOW` in a running season, so the call-off alone decides.
-        """
+        """The referee's page reads this rather than the refusal, so the pupils' names stay off a fixture that takes no report."""
 
         assert kader_is_open(context(sonderereignis="ausgefallen"), now=NOW) is False
 
@@ -259,10 +256,7 @@ class TestTheAdoptedStateIsDerivedFromTwo:
         assert bericht_state_of(saved(adopted=True), played(0, 1)) == "differing"
 
     def test_a_result_matching_a_report_nobody_adopted_reads_proposed_and_one_not_matching_differing(self):
-        """A result the administrator typed, or a report its referee corrected since its adoption: the goals may still match.
-
-        Read as differing where they match, the report could never be adopted: the editor's fields already hold it.
-        """
+        """A typed result, or a report corrected since adopted, reads differing only where the goals differ, or it could never be adopted."""
 
         assert bericht_state_of(saved(), played(1, 0)) == "proposed"
         assert bericht_state_of(saved(), played(2, 0)) == "differing"

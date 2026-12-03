@@ -113,10 +113,7 @@ async def verdict(database: AsyncDatabase) -> bool | None:
 
 class TestTheJoinedDisqualification:
     async def test_the_season_is_the_spiele_own_and_not_a_resolved_one(self, mongo_replica_set_url: str) -> None:
-        """Every match read runs this pipeline, so keying on `team_id` alone badges a match played before the decision.
-
-        And names it as the club is called now, where a past season keeps the name it was played under.
-        """
+        """Keyed on `team_id` alone, every match read would badge a match played before the decision and name its club as called now."""
 
         async with on_a_spiel(mongo_replica_set_url, {**a_spiel(), "saison_id": PRIOR_SAISON}, []) as database:
             # The away club leaves this season, and was called otherwise the season before.
@@ -137,10 +134,7 @@ class TestTheJoinedDisqualification:
 
 class TestWhatTheMergeMustNotBreak:
     async def test_the_stored_keys_survive_the_merge(self, mongo_replica_set_url: str) -> None:
-        """`$mergeObjects` adds one key; listing the stored ones instead would drop whatever it missed.
-
-        Beside an unfilled bracket slot, so the join meets a null side too.
-        """
+        """`$mergeObjects` adds one key where listing the stored ones would drop whatever it missed, and meets a null side too."""
 
         spiel = {**a_spiel(), "saison_phase": "viertelfinale", "team1": None}
         async with on_a_spiel(mongo_replica_set_url, spiel, []) as database:
@@ -195,10 +189,7 @@ class TestTheVerdictReadsTheAnsetzungAsItStandsNow:
 
     @pytest.mark.parametrize("move", list(MOVES.values()), ids=list(MOVES))
     async def test_a_moved_spiel_reads_as_provisional_in_the_very_next_read(self, mongo_replica_set_url: str, move: Mapping[str, Any]):
-        """No sweep runs, so both agreements stay open: a comparison missing a key reads its move as settled.
-
-        And a join reading only the current Ansetzung's rows reads every move as never asked.
-        """
+        """No sweep runs, so both agreements stay open: a comparison missing a key, or a join of the new slot's rows, misreads the move."""
 
         spiel = a_spiel()
         rows = [a_row(spiel, VERDICT_HOME, answer=agreed()), a_row(spiel, VERDICT_AWAY, answer=agreed())]
@@ -223,8 +214,6 @@ class TestTheVerdictReadsTheAnsetzungAsItStandsNow:
 
         assert confirmed is False
 
-
-# --- The REFEREE BLOCK: whether the booked referee agreed, then whether their name is published.
 
 REFEREE_ID = REFEREE["schiedsrichter_id"]
 # A referee booked before, whose row the next pass has not yet closed.
@@ -358,11 +347,7 @@ class TestTheRefereeIsServedOnceAgreed:
         assert confirmed is False
 
     async def test_their_agreement_closed_once_its_day_went_by_still_publishes_them(self, mongo_replica_set_url: str):
-        """The pass closes an agreement once its fixture's day has passed, and the fixture still stands as agreed.
-
-        They declined first and agreed when asked again, the newer row stored ahead of the older, so a latest answer read
-        in the order the rows come rather than by id is the decline.
-        """
+        """The pass closes an agreement once its day has passed, and the newer row is stored first, so stored order reads the decline."""
 
         spiel = a_refereed_spiel()
         rows = [
