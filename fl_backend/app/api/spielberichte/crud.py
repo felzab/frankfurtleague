@@ -86,10 +86,7 @@ async def pull_named(
     bericht: Mapping[str, Any] | None,
     session: AsyncClientSession | None,
 ) -> list[FLSpielberichtSpieler]:
-    """Every pupil the block names outside the squads served, so a stored entry keeps its name; every one where none is served.
-
-    An entry naming nobody, a scorer the referee did not name or a pupil erased since, names no id and asks for none.
-    """
+    """Every pupil the block names outside the squads served, so a stored entry keeps its name; every one where none is served."""
 
     live = {row["spieler_id"] for side in SIDES for row in live_kader(context, side)} if kader_open else set()
     outside = set().union(*named_ids_of(bericht).values()) - live
@@ -145,10 +142,7 @@ async def write_bericht(
     version: int | None,
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """The block written whole: created by its first save, or replaced.
-
-    A block already saying what the payload says is left as stored; otherwise answers the document as written.
-    """
+    """The block written whole, created by its first save or replaced, answering the document as it then stands."""
 
     # Off the fixture this write judged: a correction landing mid-write leaves the clubs before it stamped, and the
     # report reads `sides_changed`, never adoptable.
@@ -233,12 +227,10 @@ async def stamp_the_adoption(
     # The fixture save's own, so a save that does not commit takes its stamp back with it.
     session: AsyncClientSession,
 ) -> bool:
-    """Stamp the report adopted, matching it only while its document still stands at `version`, and answer whether it did.
+    """Stamp the report adopted, matching it only while its document still stands at `version`, and answer whether it did."""
 
-    A fan-out, since `patch_one_in_db`'s miss would raise and whether a miss refuses is the save's to decide; the stamp
-    raises `version`, so the referee's form read before it saves stale once.
-    """
-
+    # A fan-out, since `patch_one_in_db`'s miss would raise and whether a miss refuses is the save's to decide; the stamp
+    # raises `version`, so the referee's form read before it saves stale once.
     stamped = await patch_many_in_db(
         collection=spielberichte_collection,
         db_filter={"spiel_id": spiel_id, VERSION_FIELD: version, **{f"bericht.sides.{side}": sides[side] for side in SIDES}},
