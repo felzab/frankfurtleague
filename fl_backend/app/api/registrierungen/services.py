@@ -281,9 +281,7 @@ def compose_confirmation_update(
     record = compose_initial(
         block={
             "scope": scope,
-            # `date` and `confirmed_at` are one day here: this press is both the giving of the
-            # consent and the confirming of it.
-            "date": today,
+            # This press is both the giving of the consent and the confirming of it.
             "confirmed_at": today,
             "media": media,
         },

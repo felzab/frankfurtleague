@@ -116,15 +116,10 @@ def compose_mint_update(*, today: str) -> dict[str, Any]:
 
 
 def compose_einwilligung(*, scope: str, media: bool, today: str) -> dict[str, Any]:
-    """The record as the person's own press writes it.
-
-    `date` and `confirmed_at` are one day here where a pupil's are two: nobody enters this record
-    administratively, so it is given and confirmed in the same press.
-    """
+    """The record as the person's own press writes it, given and confirmed in that one press."""
 
     return {
         "scope": scope,
-        "date": today,
         "confirmed_at": today,
         "media": media,
     }

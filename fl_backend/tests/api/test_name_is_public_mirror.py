@@ -48,7 +48,7 @@ class EinwilligungCase(NamedTuple):
 
 
 def _record(scope: Any, confirmed_at: Any) -> dict[str, Any]:
-    record = {"scope": scope, "date": "2026-01-15", "confirmed_at": confirmed_at}
+    record = {"scope": scope, "confirmed_at": confirmed_at}
 
     return {key: value for key, value in record.items() if value is not ABSENT}
 

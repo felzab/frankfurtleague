@@ -96,7 +96,6 @@ def confirmed_instant(tag: str) -> str:
 EINWILLIGUNG: Final[Mapping[str, Any]] = compose_initial(
     block={
         "scope": "kader_public",
-        "date": "2026-01-20",
         "confirmed_at": "2026-01-20",
         "media": False,
     },
@@ -696,7 +695,6 @@ def own_einwilligung_document(*, text_versions: TextVersions, confirmed_at: str,
     born = compose_initial(
         block={
             "scope": "kader_public",
-            "date": confirmed_at,
             "confirmed_at": confirmed_at,
             "media": False,
         },

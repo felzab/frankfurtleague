@@ -535,7 +535,6 @@ class TestTheConfirmation:
         # Frankfurt's summer time.
         assert row[EINWILLIGUNG_FIELD] == {
             "scope": "kader_public",
-            "date": TODAY,
             "confirmed_at": TODAY,
             "media": True,
             "evidence": {
