@@ -704,7 +704,7 @@ def compose_resend_update(*, seats: Sequence[str], today: str) -> Mapping[str, A
     return {"$set": _fresh_links(seats=seats, today=today)}
 
 
-def find_repeated_contact_refusal(*, kontakte: Mapping[str, Any]) -> tuple[FieldFault, ...]:
+def find_repeated_kontakt_refusal(*, kontakte: Mapping[str, Any]) -> tuple[FieldFault, ...]:
     """Why this submission holds two people reachable alike: a fault on each later box repeating an earlier person's address or number."""
 
     addresses: set[str] = set()
@@ -723,7 +723,7 @@ def find_repeated_contact_refusal(*, kontakte: Mapping[str, Any]) -> tuple[Field
     return tuple(FieldFault(path=box, code=Code.BEWERBUNG_KONTAKT_REPEATED, status=HTTPStatus.UNPROCESSABLE_CONTENT) for box in boxes)
 
 
-def find_seat_contact_refusal(*, kontakte: Mapping[str, Any] | None, seats: Sequence[str], email: str, phone: str) -> tuple[FieldFault, ...]:
+def find_seat_kontakt_refusal(*, kontakte: Mapping[str, Any] | None, seats: Sequence[str], email: str, phone: str) -> tuple[FieldFault, ...]:
     """Why this address and this number cannot be the seat's: a fault on each one another seat's person holds."""
 
     # The seats this write reaches are left out: they are one person, and their blocks are equal
@@ -1045,7 +1045,7 @@ def assigned_trikot_farben(*, stored: Sequence[Any]) -> list[FLTrikotFarbe]:
     # `set(stored)` is the shorthand this refuses: an unhashable BSON value would raise there, where this drops it.
     held = {value for value in stored if isinstance(value, str)}
 
-    return [colour for colour in get_args(FLTrikotFarbe.__value__) if colour in held]
+    return [trikot_farbe for trikot_farbe in get_args(FLTrikotFarbe.__value__) if trikot_farbe in held]
 
 
 # What a season read takes on this tier, a `future` one's included: the window, and the status served only as whether

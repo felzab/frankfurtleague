@@ -71,7 +71,7 @@ class TestWhichValueGrants:
             ("media", 1, False),
         ],
     )
-    def test_a_value_grants_only_where_it_is_a_consent(self, choice: Any, value: Any, given: bool):
+    def test_a_value_grants_only_where_it_is_an_einwilligung(self, choice: Any, value: Any, given: bool):
         assert is_given(choice, value) is given
 
 
@@ -207,7 +207,7 @@ class TestARenewalFromTheSamePersonsLaterAnswers:
             pytest.param("2026-04-15", True, id="confirmed after it"),
         ],
     )
-    def test_an_older_registration_moves_not_the_records_stamp(self, registered_on: str, carried: bool):
+    def test_an_older_registrierung_moves_not_the_records_stamp(self, registered_on: str, carried: bool):
         """Admitted after a newer one, it keeps the newer choices and must not date the record by its older confirmation."""
 
         update = renew(CONFIRMED, {**REGISTERED, "confirmed_at": registered_on})

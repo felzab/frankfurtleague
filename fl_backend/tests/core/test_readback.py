@@ -39,16 +39,16 @@ def test_settings_that_cannot_load_are_a_refusal(tmp_path: Path):
     assert re.fullmatch(r"The settings could not be loaded: [^\n]*Invalid secret files: [^\n]+\n", ran.stdout), ran.stdout
 
 
-APPLICATION_ID = ObjectId("6890a1b2c3d4e5f607c00001")
+BEWERBUNG_ID = ObjectId("6890a1b2c3d4e5f607c00001")
 TEAM_ID = ObjectId("6890a1b2c3d4e5f607c00002")
 SCHULE = new_schule_document("Zorbanax")
 
 
-def an_application(status: str, *, team_id: ObjectId | None, schule: dict[str, Any] | None) -> dict[str, Any]:
+def a_bewerbung(status: str, *, team_id: ObjectId | None, schule: dict[str, Any] | None) -> dict[str, Any]:
     """An application stored for an existing club, its status and its school then laid over as a hand edit leaves them."""
 
     stored = bewerbung_document(
-        APPLICATION_ID,
+        BEWERBUNG_ID,
         "2026",
         "submitted",
         kontakte=kontakte_document(ansprechperson=kontaktperson_document("Wraxlington")),
@@ -60,7 +60,7 @@ def an_application(status: str, *, team_id: ObjectId | None, schule: dict[str, A
 
 
 # A rule across fields, which only the read-back judges, so it is held on the record model alone.
-class TestASubmittedApplicationNamesOneSchool:
+class TestASubmittedBewerbungNamesOneSchool:
     """Acceptance takes whichever it finds, so a row naming both enters a new club and drops the one the applicant picked."""
 
     @pytest.mark.parametrize(
@@ -69,9 +69,9 @@ class TestASubmittedApplicationNamesOneSchool:
     )
     def test_the_record_refuses_both_and_neither(self, team_id: ObjectId | None, schule: dict[str, Any] | None):
         with pytest.raises(ValidationError, match="names its school by `team_id` or by `schule`"):
-            FLBewerbungRecord.model_validate(an_application("submitted", team_id=team_id, schule=schule))
+            FLBewerbungRecord.model_validate(a_bewerbung("submitted", team_id=team_id, schule=schule))
 
-    def test_an_accepted_application_keeps_its_school_beside_the_team_it_became(self):
+    def test_an_accepted_bewerbung_keeps_its_school_beside_the_team_it_became(self):
         """Acceptance writes the created club's id back beside the school it was created from."""
 
-        FLBewerbungRecord.model_validate(an_application("accepted", team_id=TEAM_ID, schule=SCHULE))
+        FLBewerbungRecord.model_validate(a_bewerbung("accepted", team_id=TEAM_ID, schule=SCHULE))

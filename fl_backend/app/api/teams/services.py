@@ -13,7 +13,7 @@ from app.api.outbox.schemas import FLKontaktLinkData, FLOutboxLink, FLOutboxRefe
 from app.api.outbox.services import OwedMail
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import (
-    SONDEREREIGNIS_WITHOUT_A_RESULT,
+    SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
     FLSpielCommon,
 )
 from app.api.teams.schemas import FLKontaktMint, FLTeamGruppeOffer, FLTeamListState, FLTeamMembership, FLTeamsAdminRow, FLTeamStatistik
@@ -38,7 +38,7 @@ def counting_spiele_match() -> dict[str, Any]:
 
     return {
         "ergebnis": {"$ne": None},
-        # Both counts as well, as `counted_goals` asks them, so a count of played fixtures agrees with the table's.
+        # Both counts as well, as `counted_tore` asks them, so a count of played fixtures agrees with the table's.
         "team1.tore": {"$ne": None},
         "team2.tore": {"$ne": None},
     }
@@ -126,7 +126,7 @@ def build_team_pipeline(
     return pipeline
 
 
-def counted_goals(spiel: FLSpielCommon) -> tuple[CustomObjectId, int, CustomObjectId, int] | None:
+def counted_tore(spiel: FLSpielCommon) -> tuple[CustomObjectId, int, CustomObjectId, int] | None:
     """Whether a fixture counts, as `counting_spiele_match` asks it of the collection: its two sides and their goals, else `None`."""
 
     if spiel.ergebnis is None or spiel.team1 is None or spiel.team2 is None:
@@ -151,11 +151,11 @@ def build_statistik_by_team(spiele: Iterable[FLSpielCommon], rules: FLSaisonRule
         for team_id in sides:
             figures.setdefault(team_id, dict(ZERO_STATISTIK))
 
-        if spiel.sonderereignis in SONDEREREIGNIS_WITHOUT_A_RESULT:
+        if spiel.sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS:
             for team_id in sides:
                 figures[team_id]["count_cancelled_spiele"] += 1
 
-        counted = counted_goals(spiel)
+        counted = counted_tore(spiel)
         if counted is None:
             continue
 

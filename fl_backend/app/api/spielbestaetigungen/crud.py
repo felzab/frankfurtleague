@@ -182,7 +182,7 @@ async def owe_the_austritt_notices_in_session(
     outbox_collection: AsyncCollection,
     saison_id: str,
     team_id: Any,
-    exit_day: str,
+    austritt_day: str,
     now: datetime,
     # The exit and its notices commit or fail together.
     session: AsyncClientSession,
@@ -191,7 +191,7 @@ async def owe_the_austritt_notices_in_session(
 
     spiele = await pull_whole_from_db(
         collection=spiele_collection,
-        db_filter=build_austritt_spiele_filter(saison_id=saison_id, team_id=team_id, exit_day=exit_day),
+        db_filter=build_austritt_spiele_filter(saison_id=saison_id, team_id=team_id, austritt_day=austritt_day),
         projection=AUSTRITT_SPIEL_FIELDS,
         session=session,
     )
@@ -266,7 +266,7 @@ async def pull_austritt_recipients(
     spiele = await pull_whole_from_db(
         collection=spiele_collection,
         # An exit is taken from the season's start on, so these are every fixture one can reach.
-        db_filter=build_austritt_spiele_filter(saison_id=saison_id, team_id=team_id, exit_day=start_date),
+        db_filter=build_austritt_spiele_filter(saison_id=saison_id, team_id=team_id, austritt_day=start_date),
         projection=AUSTRITT_RECIPIENT_SPIEL_FIELDS,
         session=session,
     )

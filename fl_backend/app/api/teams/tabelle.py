@@ -5,9 +5,9 @@ from dataclasses import dataclass
 from itertools import combinations, product
 
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_A_RESULT, FLSpielCommon
+from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLSpielCommon
 from app.api.teams.schemas import FLAustritt, FLGruppenTeam, FLTabelle, FLTabelleRow, FLTeam
-from app.api.teams.services import counted_goals, offered_gruppen
+from app.api.teams.services import counted_tore, offered_gruppen
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 
@@ -54,7 +54,7 @@ def _head_to_head_table(
     met: set[frozenset[CustomObjectId]] = set()
 
     for spiel in spiele:
-        counted = counted_goals(spiel)
+        counted = counted_tore(spiel)
         if counted is None:
             continue
 
@@ -219,7 +219,7 @@ def build_tabelle(teams: Iterable[FLTeam], spiele: Iterable[FLSpielCommon], rule
 
     # The same day `_tiers` decides each group on, so the table and the bracket agree on who holds a place.
     by_gruppe = _spiele_by_gruppe(spiele, {team.id: team.gruppe for team in teams})
-    decided_on = {gruppe: _decided_on(group_spiele) for gruppe, group_spiele in by_gruppe.items()}
+    decided_on = {gruppe: _decided_on(gruppe_spiele) for gruppe, gruppe_spiele in by_gruppe.items()}
     still_in = frozenset(team.id for team in teams if in_the_saison_when_decided(team.austritt, decided_on.get(team.gruppe)))
 
     tabelle: dict[FLGruppenNames, list[FLTabelleRow]] = {}
@@ -259,7 +259,7 @@ def _still_to_play(spiele: Iterable[FLSpielCommon]) -> Mapping[CustomObjectId, i
 
     counts: dict[CustomObjectId, int] = {}
     for spiel in spiele:
-        if counted_goals(spiel) is not None or spiel.sonderereignis in SONDEREREIGNIS_WITHOUT_A_RESULT:
+        if counted_tore(spiel) is not None or spiel.sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS:
             continue
         for side in (spiel.team1, spiel.team2):
             if side is not None:
@@ -305,8 +305,8 @@ def _decide_one_gruppe(
     open_pairs: list[tuple[CustomObjectId, CustomObjectId]] = [
         (spiel.team1.team_id, spiel.team2.team_id)
         for spiel in spiele
-        if counted_goals(spiel) is None
-        and spiel.sonderereignis not in SONDEREREIGNIS_WITHOUT_A_RESULT
+        if counted_tore(spiel) is None
+        and spiel.sonderereignis not in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS
         and spiel.team1 is not None
         and spiel.team2 is not None
     ]
@@ -361,13 +361,13 @@ def _decide_one_gruppe(
 
         # `settled` stays as the fixtures leave it: a hypothesised one would put a club into a band
         # `_tiers` breaks against a placeable set it derives itself, which is not the one here.
-        placings = _placings(teams, punkte, settled, spiele, rules, placeable - dropped)
+        plaetze = _plaetze(teams, punkte, settled, spiele, rules, placeable - dropped)
 
         # A placing survives only while every table so far has put the same team there.
         if decided is None:
-            decided = placings
+            decided = plaetze
         else:
-            decided = {platz: team for platz, team in placings.items() if platz in decided and decided[platz].id == team.id}
+            decided = {platz: team for platz, team in plaetze.items() if platz in decided and decided[platz].id == team.id}
 
         if not decided:
             break
@@ -375,7 +375,7 @@ def _decide_one_gruppe(
     return DecidedTabelle(eligible=len(placeable), is_complete=is_complete, by_platz=decided or {})
 
 
-def _placings(
+def _plaetze(
     teams: Sequence[FLTeam],
     punkte: Mapping[CustomObjectId, int],
     settled: Set[CustomObjectId],
@@ -385,7 +385,7 @@ def _placings(
 ) -> Mapping[int, FLTeam]:
     """The placings one points table pins down. A band holding several teams that can place pins none of them."""
 
-    placings: dict[int, FLTeam] = {}
+    plaetze: dict[int, FLTeam] = {}
     platz = 1
 
     for band in _tiers(teams, punkte, settled, spiele, rules):
@@ -393,10 +393,10 @@ def _placings(
         # and hides none.
         holders = [team for team in band if team.id in placeable]
         if len(holders) == 1:
-            placings[platz] = holders[0]
+            plaetze[platz] = holders[0]
         platz += len(holders)
 
-    return placings
+    return plaetze
 
 
 def _ranked_bands(

@@ -77,10 +77,10 @@ def server_code(failure: OperationFailure) -> Any:
     return refused.get("code", failure.code)
 
 
-class TestAnUndrawRemovesTheSaisonsDrawAndNothingElse:
+class TestAnUndrawRemovesTheSaisonsSpielplanAndNothingElse:
     """The fixtures, the matchdays, the watermark and every record naming a fixture, against a season standing beside it."""
 
-    async def test_the_saison_keeps_nothing_of_its_draw_and_the_neighbour_everything(self, mongo_replica_set_url: str):
+    async def test_the_saison_keeps_nothing_of_its_spielplan_and_the_neighbour_everything(self, mongo_replica_set_url: str):
         """Drop any removal, or empty its `db_filter`, and this fails; with one season seeded, the filters' half never does."""
 
         async with on_a_seeded_saison(mongo_replica_set_url, seed=BESIDE_A_NEIGHBOUR) as (database, client):

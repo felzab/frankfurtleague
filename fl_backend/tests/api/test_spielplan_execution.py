@@ -7,7 +7,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
-from app.api.saisons.schedule import group_spieltage
+from app.api.saisons.schedule import gruppe_spieltage
 from app.api.saisons.schemas import FLSaisonRules
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -50,7 +50,7 @@ def bracket_rounds(rules: FLSaisonRules) -> tuple[int, ...]:
     return (*sizes[:-1], sizes[-1] + 1) if len(sizes) > 1 else tuple(sizes)
 
 
-def group_phase_count(rules: FLSaisonRules) -> int:
+def gruppenphase_count(rules: FLSaisonRules) -> int:
     """Every group-phase fixture these rules imply: `C(n, 2)` per group."""
 
     return rules.number_of_gruppen * (rules.teams_per_gruppe * (rules.teams_per_gruppe - 1) // 2)
@@ -60,13 +60,13 @@ def expected_counts(rules: FLSaisonRules) -> tuple[int, int]:
     """How many matchdays and fixtures these rules imply, by arithmetic, so neither half can agree with the draw by sharing a helper."""
 
     bracket = bracket_rounds(rules)
-    spieltage = group_spieltage(rules.teams_per_gruppe) + len(bracket)
+    spieltage = gruppe_spieltage(rules.teams_per_gruppe) + len(bracket)
 
-    return spieltage, group_phase_count(rules) + sum(bracket)
+    return spieltage, gruppenphase_count(rules) + sum(bracket)
 
 
-class TestACleanDrawWritesTheWholeSaison:
-    async def test_it_stores_the_counts_each_groups_round_robin_and_each_side(self, mongo_replica_set_url: str):
+class TestACleanSpielplanWritesTheWholeSaison:
+    async def test_it_stores_the_counts_each_gruppes_round_robin_and_each_side(self, mongo_replica_set_url: str):
         """Read off the database, which is what the draw wrote rather than what it meant to; the other shapes are the pure draw's to judge."""
 
         async with on_a_seeded_saison(mongo_replica_set_url) as (database, client):
@@ -109,14 +109,14 @@ class TestEachRefusalIsReachedThroughTheRoute:
             # offer, so the draw would put them in no round robin at all.
             pytest.param(
                 Code.SPIELPLAN_GRUPPEN_OFF_RULES,
-                Seed(saison=saison_document(rules=rules_document(groups=2)), entered=entry_rows(groups=4)),
+                Seed(saison=saison_document(rules=rules_document(gruppen=2)), entered=entry_rows(gruppen=4)),
                 id="clubs in a group the season does not offer",
             ),
             # `find_rules_refusal`, the other call, the groups matching the rules so nothing above answers
             # first: six qualifiers make no bracket.
             pytest.param(
                 Code.RULES_BRACKET_IMPOSSIBLE,
-                Seed(saison=saison_document(rules=rules_document(groups=2, qualifiers=3)), entered=entry_rows(groups=2)),
+                Seed(saison=saison_document(rules=rules_document(gruppen=2, qualifiers=3)), entered=entry_rows(gruppen=2)),
                 id="rules whose product is no bracket",
             ),
         ],
@@ -151,7 +151,7 @@ def refused_write(failure: OperationFailure) -> tuple[Any, Any]:
     return refused.get("code", failure.code), unsatisfied[0]["propertyName"] if unsatisfied else None
 
 
-class TestAFailedDrawLeavesNothingBehind:
+class TestAFailedSpielplanLeavesNothingBehind:
     """`/spiele` has neither a create nor a delete, so a half-written draw could not be repaired through the API at all."""
 
     @pytest.mark.parametrize(

@@ -28,12 +28,12 @@ from tests.erasure_sweep_corpus import (
     NOW,
     TEAM_OID,
     a_due_pupil,
-    a_report_naming,
+    a_spielbericht_naming,
     address_of,
     kader_row,
     numbered,
     pupil,
-    registration,
+    registrierung,
     run,
     seeded,
     the_league,
@@ -64,7 +64,7 @@ async def on_a_league(url: str, *, mutates_schema: bool = False) -> AsyncGenerat
 
 
 # A schema no seeded report meets, so any write to one is refused and a pupil no report names passes.
-NO_REPORT_WRITTEN: Final = {"required": ["a_field_no_report_holds"]}
+NO_SPIELBERICHT_WRITTEN: Final = {"required": ["a_field_no_report_holds"]}
 
 
 def counts(answer: Any) -> dict[str, Any]:
@@ -101,7 +101,7 @@ LIVE_IN_THE_SAISON_JUST_ENDED = numbered(3)
 RETIRED_IN_THE_SAISON_JUST_ENDED = numbered(4)
 IN_THE_RUNNING_SAISON = numbered(5)
 IN_THE_PLANNED_SAISON = numbered(6)
-WITH_A_PENDING_REGISTRATION = numbered(7)
+WITH_A_PENDING_REGISTRIERUNG = numbered(7)
 
 PENDING = "thessaly.okonkwo@beispielschule.example.org"
 
@@ -112,7 +112,7 @@ LABELS = {
     RETIRED_IN_THE_SAISON_JUST_ENDED: "a retired row in the season just ended",
     IN_THE_RUNNING_SAISON: "a row in the running season",
     IN_THE_PLANNED_SAISON: "a row in the planned season",
-    WITH_A_PENDING_REGISTRATION: "a pending registration",
+    WITH_A_PENDING_REGISTRIERUNG: "a pending registration",
 }
 
 
@@ -120,7 +120,7 @@ async def a_league_of_every_kind(database: AsyncDatabase) -> None:
     await database[Collection.SPIELER].insert_many(
         [pupil(spieler_id, address_of(position)) for position, spieler_id in enumerate(LABELS, start=1)]
     )
-    await database[Collection.SPIELER].update_one({"_id": WITH_A_PENDING_REGISTRATION}, {"$set": {"email": PENDING}})
+    await database[Collection.SPIELER].update_one({"_id": WITH_A_PENDING_REGISTRIERUNG}, {"$set": {"email": PENDING}})
     await database[Collection.SAISON_SPIELER].insert_many(
         [
             kader_row(TWO_SAISONS_BACK, "2024"),
@@ -133,8 +133,8 @@ async def a_league_of_every_kind(database: AsyncDatabase) -> None:
     )
     await database[Collection.REGISTRIERUNGEN].insert_many(
         [
-            registration(numbered(101), address_of(2), declined=True),
-            registration(numbered(102), PENDING),
+            registrierung(numbered(101), address_of(2), declined=True),
+            registrierung(numbered(102), PENDING),
         ]
     )
 
@@ -156,7 +156,7 @@ class TestThePopulation:
 ADDRESS = "quirinus.vandersloot@beispielschule.example.org"
 REACHED = numbered(11)
 REACHED_ROWS = (numbered(12), numbered(13))
-REACHED_REGISTRATION = numbered(14)
+REACHED_REGISTRIERUNG = numbered(14)
 SEAT_ROW = numbered(15)
 SCHIEDSRICHTER = numbered(16)
 GRANT = numbered(17)
@@ -169,7 +169,9 @@ async def one_address_in_four_roles(database: AsyncDatabase) -> None:
     await database[Collection.SAISON_SPIELER].insert_many(
         [kader_row(REACHED, saison_id, _id=row_id) for saison_id, row_id in zip(("2023", "2024"), REACHED_ROWS, strict=True)]
     )
-    await database[Collection.REGISTRIERUNGEN].insert_one(registration(REACHED_REGISTRATION, ADDRESS, declined=True, last_name="Pupillensloot"))
+    await database[Collection.REGISTRIERUNGEN].insert_one(
+        registrierung(REACHED_REGISTRIERUNG, ADDRESS, declined=True, last_name="Pupillensloot")
+    )
     await database[Collection.SAISON_TEAMS].insert_one(
         {
             "_id": SEAT_ROW,
@@ -232,7 +234,7 @@ class TestEachPupilIsJudgedAgainInTheirOwnTransaction:
         [
             pytest.param(lambda database: database[Collection.SAISON_SPIELER].insert_one(kader_row(numbered(1), "2026")), id="a squad row"),
             pytest.param(
-                lambda database: database[Collection.REGISTRIERUNGEN].insert_one(registration(numbered(901), address_of(1))),
+                lambda database: database[Collection.REGISTRIERUNGEN].insert_one(registrierung(numbered(901), address_of(1))),
                 id="a pending registration",
             ),
         ],
@@ -260,7 +262,7 @@ class TestEachPupilIsJudgedAgainInTheirOwnTransaction:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await seeded(database, a_due_pupil(1))
             # Another person's, at the address the pupil held when the run read them.
-            await database[Collection.REGISTRIERUNGEN].insert_one(registration(stranger, address_of(1), declined=True, last_name="Fremd"))
+            await database[Collection.REGISTRIERUNGEN].insert_one(registrierung(stranger, address_of(1), declined=True, last_name="Fremd"))
             await database[Collection.REGISTRIERUNGEN].update_one({"_id": numbered(5001)}, {"$set": {"email": corrected}})
 
             async def correct_it() -> None:
@@ -268,14 +270,14 @@ class TestEachPupilIsJudgedAgainInTheirOwnTransaction:
 
             answer = await run(database, client, spieler_collection=written_after_the_population_read(database, correct_it))
 
-            answer, standing, registrations = (
+            answer, standing, registrierungen = (
                 counts(answer),
                 await database[Collection.SPIELER].count_documents({"_id": numbered(1)}),
                 [row["_id"] for row in await database[Collection.REGISTRIERUNGEN].find().to_list(None)],
             )
 
         assert (answer["spieler"], answer["registrierungen"], standing) == (1, 1, 0)
-        assert registrations == [stranger]
+        assert registrierungen == [stranger]
 
 
 class TestOneRecordHoldsBackNobody:
@@ -284,8 +286,8 @@ class TestOneRecordHoldsBackNobody:
 
         with caplog.at_level(logging.ERROR):
             async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, _):
-                await seeded(database, a_due_pupil(1), a_due_pupil(2), a_report_naming(1))
-                await refuse_writes_breaking(database, Collection.SPIELBERICHTE, NO_REPORT_WRITTEN)
+                await seeded(database, a_due_pupil(1), a_due_pupil(2), a_spielbericht_naming(1))
+                await refuse_writes_breaking(database, Collection.SPIELBERICHTE, NO_SPIELBERICHT_WRITTEN)
 
                 async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
                     response = await http.post(PATH, headers=SYSTEM_AUTH)

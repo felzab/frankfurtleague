@@ -379,7 +379,7 @@ class TestTheSchiedsrichterIsServedOnceAgreed:
         assert confirmed is False
 
 
-class TestTheSchiedsrichtersNameFollowsTheirConsent:
+class TestTheSchiedsrichtersNameFollowsTheirEinwilligung:
     """Served, the name is reduced where the referee published it and null otherwise."""
 
     async def test_an_agreed_schiedsrichter_publishing_their_name_is_served_by_it_reduced(self, mongo_replica_set_url: str):

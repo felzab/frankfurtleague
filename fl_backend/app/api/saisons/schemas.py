@@ -9,7 +9,7 @@ from app.api.invitations.schemas import FLInvitationLinkRow
 from app.api.spielberichte.schemas import FLSpielberichtPublic
 from app.api.spiele.schemas import FLSpielJoined
 from app.api.spieler.schemas import FLSpielerPublic, FLSpielerSelfKaderRow
-from app.api.teams.schemas import MAX_NUMBER_OF_GROUPS, FLAustritt, FLSaisonTeamEntry, FLTabelleRow, FLTeamPageTeam
+from app.api.teams.schemas import MAX_NUMBER_OF_GRUPPEN, FLAustritt, FLSaisonTeamEntry, FLTabelleRow, FLTeamPageTeam
 from app.core import clock
 from app.core.codes import Code
 from app.core.crud import Anchored
@@ -31,15 +31,15 @@ class FLSaisonForfeitErgebnis(BaseModel):
 
 # The three the fixture list is a function of. Named types because `FLSpielplanShape` carries the
 # same three, and a bound spelled at two sites is a bound that drifts.
-QualifiersPerGroup = Annotated[int, Field(gt=0)]
+QualifiersPerGruppe = Annotated[int, Field(gt=0)]
 # The season's capacity: a team enters only a group the season offers -- a prefix of the closed set
 # -- and only while it has room.
-NumberOfGroups = Annotated[int, Field(gt=0, le=MAX_NUMBER_OF_GROUPS)]
+NumberOfGruppen = Annotated[int, Field(gt=0, le=MAX_NUMBER_OF_GRUPPEN)]
 # The floor stops a group phase generating no fixture at all. The ceiling keeps the widest season the two bounds admit,
 # every group full and the bracket at its cap, inside one page of a season-scoped read.
-MIN_TEAMS_PER_GROUP: Final = 2
-MAX_TEAMS_PER_GROUP: Final = 8
-TeamsPerGroup = Annotated[int, Field(ge=MIN_TEAMS_PER_GROUP, le=MAX_TEAMS_PER_GROUP)]
+MIN_TEAMS_PER_GRUPPE: Final = 2
+MAX_TEAMS_PER_GRUPPE: Final = 8
+TeamsPerGruppe = Annotated[int, Field(ge=MIN_TEAMS_PER_GRUPPE, le=MAX_TEAMS_PER_GRUPPE)]
 
 
 class FLSaisonRules(BaseModel):
@@ -48,10 +48,10 @@ class FLSaisonRules(BaseModel):
     win_points: int = Field(gt=0)
     draw_points: int = Field(ge=0)
     loss_points: int = Field(ge=0)
-    qualifiers_per_gruppe: QualifiersPerGroup
+    qualifiers_per_gruppe: QualifiersPerGruppe
 
-    number_of_gruppen: NumberOfGroups
-    teams_per_gruppe: TeamsPerGroup
+    number_of_gruppen: NumberOfGruppen
+    teams_per_gruppe: TeamsPerGruppe
 
     # Which figure separates two clubs level on points. No default: one would make the order a constant chosen here.
     tiebreak_order: Literal["tordifferenz", "direkter_vergleich"]
@@ -89,7 +89,7 @@ class FLSaisonBewerbungPayload(FLSaisonBewerbung):
     # At the window's `end`, which a field validator here places on that date, the box a reversed window is repaired on.
     @field_validator("end")
     @classmethod
-    def the_application_window_ends_after_it_opens(cls, end: str, info: ValidationInfo) -> str:
+    def the_bewerbung_window_ends_after_it_opens(cls, end: str, info: ValidationInfo) -> str:
         if "start" in info.data:
             refuse_reversed_span(start=info.data["start"], end=end, kind="bewerbung_window_ends_before_start")
 
@@ -310,9 +310,9 @@ class FLOwnSaisonsResponse(BaseReadModel):
 class FLSpielplanShape(BaseReadModel):
     """The three rules a season's fixture list is a function of, as one combination the season's other rules admit."""
 
-    number_of_gruppen: NumberOfGroups
-    teams_per_gruppe: TeamsPerGroup
-    qualifiers_per_gruppe: QualifiersPerGroup
+    number_of_gruppen: NumberOfGruppen
+    teams_per_gruppe: TeamsPerGruppe
+    qualifiers_per_gruppe: QualifiersPerGruppe
 
 
 class FLSaisonActRefusals(BaseReadModel):

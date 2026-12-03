@@ -181,7 +181,7 @@ SCHEDULE_READS = [
 ]
 
 
-class TestTheScheduleServesTheSchiedsrichterByConsent:
+class TestTheScheduleServesTheSchiedsrichterByEinwilligung:
     """Built into each schedule route's own response model, since the schedule lists its fixtures through a model of its own."""
 
     @pytest.mark.parametrize(("path", "beside"), SCHEDULE_READS)

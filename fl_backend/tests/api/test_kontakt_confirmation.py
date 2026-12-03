@@ -475,7 +475,7 @@ class TestTheLinkConfirms:
 
 
 class TestTheDeadline:
-    async def test_a_link_past_its_deadline_reads_as_over_and_takes_no_consent(self, mongo_replica_set_url: str):
+    async def test_a_link_past_its_deadline_reads_as_over_and_takes_no_einwilligung(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, THREE)
             token = response.confirmations[0].token

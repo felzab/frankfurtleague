@@ -24,7 +24,7 @@ from app.api.aufstellungen.services import (
     aufstellung_stands,
     build_aufstellung_kader_pipeline,
     count_nameless,
-    judge_the_kickoff,
+    judge_the_anpfiff,
     judge_the_names,
     newly_named,
 )
@@ -168,7 +168,7 @@ def _judge_the_spiel(state: _State, *, locks: bool, now: datetime) -> None:
     refuse(find_saison_past_refusal(saison_status=state.saison_status))
     # The marks' phase is the clock's alone, so whether one is stored is no part of the judgement.
     spiel = state.spiel
-    judge_the_kickoff(aufstellung_marks(date=spiel.get("date"), time=spiel.get("time"), stored=False, now=now), locks=locks)
+    judge_the_anpfiff(aufstellung_marks(date=spiel.get("date"), time=spiel.get("time"), stored=False, now=now), locks=locks)
 
 
 async def _pull_people(

@@ -26,7 +26,7 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_capacity_isolation_test")
 
 SAISON = "2026"
-TEAMS_PER_GROUP = 4
+TEAMS_PER_GRUPPE = 4
 MAX_KADER_SIZE = 18
 
 # One phase, two dated positions. The pair each writer moves to is one the other's neighbours
@@ -45,7 +45,7 @@ def saison_document() -> dict[str, Any]:
     """`future`, which is the one status `entry_saison_not_future` admits an entry under."""
 
     return documents.saison_document(
-        SAISON, "future", rules=documents.rules_document(teams_per_gruppe=TEAMS_PER_GROUP, max_kader_size=MAX_KADER_SIZE)
+        SAISON, "future", rules=documents.rules_document(teams_per_gruppe=TEAMS_PER_GRUPPE, max_kader_size=MAX_KADER_SIZE)
     )
 
 
@@ -98,7 +98,7 @@ async def on_a_league(url: str, seed: dict[str, list[Any]]) -> AsyncGenerator[tu
         yield database, client
 
 
-async def enter_the_group(database: AsyncDatabase, team_index: int, saisons: Any) -> None:
+async def enter_the_gruppe(database: AsyncDatabase, team_index: int, saisons: Any) -> None:
     await enter_the_team(
         database,
         saison_id=SAISON,
@@ -134,14 +134,14 @@ class TestASecondEntryLandingMidEntryIsJudgedAgain:
         ) as (database, client):
 
             async def the_rival_takes_the_place() -> None:
-                await enter_the_group(database, 21, database[Collection.SAISONS])
+                await enter_the_gruppe(database, 21, database[Collection.SAISONS])
 
             saisons = before_the_anchor(database, the_rival_takes_the_place)
-            outcome = await outcome_of(enter_the_group(database, 20, saisons))
+            outcome = await outcome_of(enter_the_gruppe(database, 20, saisons))
 
             occupied = await database[Collection.SAISON_TEAMS].count_documents({"saison_id": SAISON, "gruppe": "A"})
 
-        assert (outcome, occupied) == (Code.ENTRY_GRUPPE_FULL, TEAMS_PER_GROUP)
+        assert (outcome, occupied) == (Code.ENTRY_GRUPPE_FULL, TEAMS_PER_GRUPPE)
 
 
 class TestASecondReturnLandingMidReturnIsJudgedAgain:

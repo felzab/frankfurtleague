@@ -13,8 +13,8 @@ from app.api.spielberichte.schemas import (
     FLSpielberichtState,
     FLSpielberichtVorschlag,
 )
-from app.api.spielbestaetigungen.services import exit_ends_the_booking
-from app.api.spiele.schemas import SONDEREREIGNIS_NO_SHOW, SONDEREREIGNIS_WITHOUT_A_RESULT, FLSpielElfmeterschiessen, is_played, team_id_of
+from app.api.spielbestaetigungen.services import austritt_ends_the_booking
+from app.api.spiele.schemas import SONDEREREIGNIS_NO_SHOW, SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLSpielElfmeterschiessen, is_played, team_id_of
 from app.api.spieler.services import PUBLIC_PERSON
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -185,14 +185,14 @@ def find_not_refereed_refusal(*, spiel_raw: Mapping[str, Any], schiedsrichter_id
     """
 
     booked = (spiel_raw.get("schiedsrichter") or {}).get("schiedsrichter_id")
-    if booked is not None and booked in set(schiedsrichter_ids) and not exit_ends_the_booking(spiel_raw):
+    if booked is not None and booked in set(schiedsrichter_ids) and not austritt_ends_the_booking(spiel_raw):
         return None
 
     return APIError(HTTPStatus.FORBIDDEN, Code.BERICHT_NOT_OFFICIATED)
 
 
 def is_cancelled(*, sonderereignis: str | None) -> bool:
-    return sonderereignis in SONDEREREIGNIS_WITHOUT_A_RESULT
+    return sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS
 
 
 def find_not_played_refusal(*, date: str | None, time: str | None, now: datetime) -> APIError | None:
@@ -399,7 +399,7 @@ def compose_bericht_update(payload: FLSpielberichtBerichtPayload, *, sides: Mapp
     }
 
 
-def build_saison_report_texts_filter(saison_id: str) -> Mapping[str, Any]:
+def build_saison_spielbericht_texts_filter(saison_id: str) -> Mapping[str, Any]:
     """This season's reports still holding remarks, the one text the strip takes, so a season stripped already is written nothing."""
 
     return {"saison_id": saison_id, "bericht.remarks": {"$type": "string"}}

@@ -141,7 +141,7 @@ async def stored(database: AsyncDatabase, bewerbung_id: ObjectId = BEWERBUNG_OID
 
 
 class TestWhatALinkOpens:
-    async def test_a_live_link_shows_the_seat_and_no_contact_record(self, mongo_replica_set_url: str):
+    async def test_a_live_link_shows_the_seat_and_no_kontakt_record(self, mongo_replica_set_url: str):
         """A school, a season and a role, and no name, no stored record or anything a leaked link could act on."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
@@ -220,7 +220,7 @@ class TestWhatAConfirmationWrites:
         assert document["kontakte"]["trainer"] == document["kontakte"]["ansprechperson"]
 
 
-class TestTheMediaConsent:
+class TestTheMediaEinwilligung:
     """A seat's own media consent, asked on its confirmation page as on a pupil's and a referee's (`media_age`)."""
 
     async def test_a_confirmation_giving_media_from_a_person_of_age_stores_it_on_the_seat_with_its_evidence(self, mongo_replica_set_url: str):
@@ -327,7 +327,7 @@ class TestTheLinkIsSpentByTheStamp:
 
         assert code == Code.LINK_EXPIRED
 
-    async def test_a_decided_application_refuses_every_link_as_spent(self, mongo_replica_set_url: str):
+    async def test_a_decided_bewerbung_refuses_every_link_as_spent(self, mongo_replica_set_url: str):
         """`link_expired`: nothing sets `status` back to `submitted`, and a decided application takes no re-send."""
 
         decided = bewerbung_document(status="declined")
@@ -544,7 +544,7 @@ class TestAResend:
         assert document["confirmations"]["trainer"]["sent_at"] == TODAY
         assert addresses == ["wraxlington@example.com"]
 
-    async def test_a_decided_application_gets_no_new_link(self, mongo_replica_set_url: str):
+    async def test_a_decided_bewerbung_gets_no_new_link(self, mongo_replica_set_url: str):
         decided = bewerbung_document(status="declined", decision={"made_at": YESTERDAY, "reason": "kein Platz"})
 
         async with on_a_league(mongo_replica_set_url, documents=[decided]) as (database, _):

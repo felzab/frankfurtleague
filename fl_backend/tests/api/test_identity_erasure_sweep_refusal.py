@@ -46,13 +46,13 @@ class TestTheDueJudgement:
     def test_a_row_in_a_kept_saison_keeps_its_pupil(self, kader: list[str], due: bool):
         assert due_for_erasure(kader) is due
 
-    def test_a_pending_registration_keeps_its_pupil(self):
+    def test_a_pending_registrierung_keeps_its_pupil(self):
         pending_addresses = open_addresses([{"status": "submitted", "email": ADDRESS}])
 
         assert pending_addresses == {ADDRESS}
         assert not due_for_erasure([], pending_addresses=pending_addresses)
 
-    def test_a_declined_registration_keeps_nobody(self):
+    def test_a_declined_registrierung_keeps_nobody(self):
         assert open_addresses([{"status": "declined", "email": ADDRESS}]) == frozenset()
 
     def test_a_pupil_holding_no_address_is_never_due(self):

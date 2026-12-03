@@ -667,7 +667,7 @@ class TestAReplacedTeamsRowsClose:
         assert [(einteilung.address, einteilung.moved_from) for einteilung in second.einteilungen] == [(SCHIEDSRICHTER_EMAIL, left)]
 
 
-class TestASideReFieldedNamesThePairingEachPartyWasAskedAbout:
+class TestASideReFieldedNamesThePaarungEachPartyWasAskedAbout:
     """A knockout correction re-fields a side, the club taken off keeping its season row: no party was asked about the new pairing."""
 
     async def test_the_team_taken_off_and_the_parties_still_on_it_are_told_of_the_slot_they_were_asked_about(self, mongo_replica_set_url: str):
@@ -879,7 +879,7 @@ class TestASchiedsrichterErasedBesideTheMintIsToldNothing:
         assert [row["party"]["kind"] for row in stored] == ["team", "team"]
 
 
-class TestAnErasedContactIsNotToldTheirSpielMoved:
+class TestAnErasedKontaktIsNotToldTheirSpielMoved:
     """The erasure writes the season row the close read its mailboxes off, and nothing of the confirmation it closes."""
 
     async def test_the_close_runs_again_and_leaves_the_erased_trainer_out(self, mongo_replica_set_url: str):
@@ -1090,7 +1090,7 @@ class TestACalledOffSpielTellsEveryPartyItAsked:
 
 
 class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
-    async def test_each_mailbox_told_of_the_call_off_is_told_once_that_the_match_takes_place(self, mongo_replica_set_url: str):
+    async def test_each_mailbox_told_of_the_call_off_is_told_once_that_the_spiel_takes_place(self, mongo_replica_set_url: str):
         """Told by nothing else, a party would stay away from a match played after all, since the call-off closed its rows."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
@@ -1109,8 +1109,8 @@ class TestASaveLiftingACallOffTellsWhomTheCallOffTold:
             again = await sweep(database, client)
 
         def mailboxes(teams: list[Any], schiedsrichter: list[Any]) -> list[str]:
-            clubs = [recipient.address for notice in teams for recipient in notice.recipients]
-            return sorted([*clubs, *(notice.address for notice in schiedsrichter)])
+            team_addresses = [recipient.address for notice in teams for recipient in notice.recipients]
+            return sorted([*team_addresses, *(notice.address for notice in schiedsrichter)])
 
         told = mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled)
         assert len(told) == 7, told

@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from app.api.bewerbungen.schemas import FLDeclineBewerbungPayload
 from app.api.bewerbungen.services import (
     compose_kontakt_seat_update,
-    find_seat_contact_refusal,
+    find_seat_kontakt_refusal,
     parse_new_team,
 )
 from app.core.codes import Code
@@ -62,7 +62,7 @@ class TestWhatASeatWriteMoves:
         assert not any("ansprechperson" in path or "stellvertretung" in path for path in written)
 
 
-class TestCorrectingOneContactAddress:
+class TestCorrectingOneKontaktAddress:
     def test_another_spelling_of_the_address_another_person_is_reached_at_is_refused(self):
         """On the sign-in fold, as the submission compares it: otherwise two people end on one mailbox the erasure cannot tell apart."""
 
@@ -73,7 +73,7 @@ class TestCorrectingOneContactAddress:
             "trainer_is_also": None,
         }
 
-        refusal = find_seat_contact_refusal(kontakte=seats, seats=("ansprechperson",), email="STELLAN@example.com", phone="069 90009765")
+        refusal = find_seat_kontakt_refusal(kontakte=seats, seats=("ansprechperson",), email="STELLAN@example.com", phone="069 90009765")
 
         # Naming the field, or the dialog has no box to say it on.
         assert [(fault.code, fault.path) for fault in refusal] == [(Code.KONTAKT_EMAIL_TAKEN, ("email",))]
@@ -88,7 +88,7 @@ class TestCorrectingOneContactAddress:
             "trainer_is_also": None,
         }
 
-        refusal = find_seat_contact_refusal(kontakte=seats, seats=("ansprechperson",), email="ansgar@example.com", phone="+49 (0)69 90009030")
+        refusal = find_seat_kontakt_refusal(kontakte=seats, seats=("ansprechperson",), email="ansgar@example.com", phone="+49 (0)69 90009030")
 
         assert [(fault.code, fault.path) for fault in refusal] == [(Code.KONTAKT_PHONE_TAKEN, ("phone",))]
 
@@ -102,7 +102,7 @@ class TestCorrectingOneContactAddress:
             "trainer_is_also": None,
         }
 
-        refusal = find_seat_contact_refusal(kontakte=seats, seats=("ansprechperson",), email="quillhilde@example.com", phone="069 90009030")
+        refusal = find_seat_kontakt_refusal(kontakte=seats, seats=("ansprechperson",), email="quillhilde@example.com", phone="069 90009030")
 
         assert [(fault.code, fault.path) for fault in refusal] == [
             (Code.KONTAKT_EMAIL_TAKEN, ("email",)),

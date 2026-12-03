@@ -93,7 +93,7 @@ async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) 
     return opened_on, pressed, saved
 
 
-class TestASeatHoldersConsentPressAndTheTeamEditor:
+class TestASeatHoldersEinwilligungPressAndTheTeamEditor:
     async def test_an_editor_opened_before_the_press_saves_and_the_press_stands(self, mongo_replica_set_url: str):
         async with on_a_row(mongo_replica_set_url) as (database, client):
             opened_on, pressed, saved = await pressed_then_saved(database, client)

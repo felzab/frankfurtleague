@@ -11,7 +11,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.schiedsrichter.services import compose_confirmation
 from app.api.spiele.schemas import (
-    SONDEREREIGNIS_WITHOUT_A_RESULT,
+    SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
 )
 from app.core.collections import Collection
 from app.shared.tokens import hash_token
@@ -63,7 +63,7 @@ PLAYED_SPIEL_OID, AGREED_FEE_SPIEL_OID = SPIEL_OIDS[SCHIEDSRICHTER_OID]
 
 # Read off the declaration, so a member leaving that set fails here rather than leaving the case below
 # asserting nothing about a cancellation.
-A_CANCELLATION = SONDEREREIGNIS_WITHOUT_A_RESULT[0]
+A_CANCELLATION = SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS[0]
 
 SPIELTAG_OID = ObjectId("6890a1b2c3d4e5f6078000a1")
 SAISON_ID = "2026"
@@ -174,7 +174,7 @@ async def stored_schiedsrichter(database: AsyncDatabase) -> dict[Any, Mapping[st
 
 
 @pytest.mark.db
-async def test_one_erasure_takes_the_schiedsrichter_and_their_name_off_every_match_they_officiated(mongo_replica_set_url: str):
+async def test_one_erasure_takes_the_schiedsrichter_and_their_name_off_every_spiel_they_officiated(mongo_replica_set_url: str):
     """The case the endpoint exists for, each facet beside the control that keeps it from passing on a wider write."""
 
     async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -207,7 +207,7 @@ async def test_one_erasure_takes_the_schiedsrichter_and_their_name_off_every_mat
 
 # Their matches owing a result, each by its day and event, and what the erasure leaves of its booking: one to come
 # loses it, one whose day has passed keeps it naming nobody, called off or not.
-OWING_A_RESULT: dict[ObjectId, tuple[str, str | None, Any]] = {
+OWING_AN_ERGEBNIS: dict[ObjectId, tuple[str, str | None, Any]] = {
     ObjectId("6890a1b2c3d4e5f607800021"): (TO_COME, None, None),
     # Kills judging by the day alone: the seeded kick-off is 14:00 and `NOW` 12:30, so this match is still to come. Read
     # by its hour, which the erasure must project and hand on.
@@ -222,14 +222,14 @@ OWING_A_RESULT: dict[ObjectId, tuple[str, str | None, Any]] = {
 
 
 @pytest.mark.db
-async def test_a_match_to_come_does_not_stop_the_erasure_and_loses_the_booking_by_its_kick_off(mongo_replica_set_url: str):
+async def test_a_spiel_to_come_does_not_stop_the_erasure_and_loses_the_booking_by_its_anpfiff(mongo_replica_set_url: str):
     """`DELETE` owes `schiedsrichter_still_assigned` and this does not: a request to be forgotten is not something a booking may block."""
 
     async with on_a_league(mongo_replica_set_url) as (database, client):
         await database[Collection.SPIELE].insert_many(
             [
                 booked_spiel_document(SCHIEDSRICHTER_OID, spiel_id, spiel_nr, date=date, ergebnis=None, sonderereignis=sonderereignis)
-                for spiel_nr, (spiel_id, (date, sonderereignis, _)) in enumerate(OWING_A_RESULT.items(), start=len(spiel_documents()) + 1)
+                for spiel_nr, (spiel_id, (date, sonderereignis, _)) in enumerate(OWING_AN_ERGEBNIS.items(), start=len(spiel_documents()) + 1)
             ]
         )
         await erase_the_schiedsrichter(database, client)
@@ -238,8 +238,8 @@ async def test_a_match_to_come_does_not_stop_the_erasure_and_loses_the_booking_b
 
     assert SCHIEDSRICHTER_OID not in schiedsrichter
     # A match to come keeping a booking that names nobody would be one no confirmation asks and no referee can take.
-    assert {spiel_id: spiele[spiel_id]["schiedsrichter"] for spiel_id in OWING_A_RESULT} == {
-        spiel_id: booking for spiel_id, (_, _, booking) in OWING_A_RESULT.items()
+    assert {spiel_id: spiele[spiel_id]["schiedsrichter"] for spiel_id in OWING_AN_ERGEBNIS} == {
+        spiel_id: booking for spiel_id, (_, _, booking) in OWING_AN_ERGEBNIS.items()
     }
     # Every count raised, so an editor read before the erasure is refused rather than booking the referee back.
-    assert {spiele[spiel_id]["version"] for spiel_id in [*OWING_A_RESULT, *SPIEL_OIDS[SCHIEDSRICHTER_OID]]} == {1}
+    assert {spiele[spiel_id]["version"] for spiel_id in [*OWING_AN_ERGEBNIS, *SPIEL_OIDS[SCHIEDSRICHTER_OID]]} == {1}

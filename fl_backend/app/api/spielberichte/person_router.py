@@ -129,7 +129,7 @@ async def put_spielbericht_bericht(
 
     payload = bericht_data.bericht
 
-    async def write_the_report(session: AsyncClientSession) -> FLVersionResponse:
+    async def write_the_spielbericht(session: AsyncClientSession) -> FLVersionResponse:
         subject = await roles_of(identifier, records, session=session)
         refuse(find_own_entry_refusal(held=bool(subject.schiedsrichter)))
         own = [record.schiedsrichter_id for record in subject.schiedsrichter]
@@ -178,4 +178,4 @@ async def put_spielbericht_bericht(
 
         return FLVersionResponse(version=document[VERSION_FIELD])
 
-    return await transact(db, write_the_report)
+    return await transact(db, write_the_spielbericht)

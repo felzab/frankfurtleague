@@ -58,7 +58,7 @@ NORA = "nora.neu@beispielschule.example.org"
 BAN = FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", barred_until_saison_id="2127")
 
 
-def a_registration() -> dict[str, Any]:
+def a_registrierung() -> dict[str, Any]:
     """The record a link is minted into: a pupil's pending registration at the recipient's address, no link handed out yet."""
 
     stored = registrierung_document(
@@ -82,7 +82,7 @@ def seat(email: str, *, confirmed: bool = True) -> dict[str, Any]:
 @asynccontextmanager
 async def on_a_database(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, DATABASE_NAME) as (client, database):
-        await database[Collection.REGISTRIERUNGEN].insert_one(a_registration())
+        await database[Collection.REGISTRIERUNGEN].insert_one(a_registrierung())
         yield database, client
 
 

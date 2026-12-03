@@ -93,7 +93,7 @@ class TestTheAdministrationsReads:
             ("Carl Cramer", "expired"),
         ]
 
-    async def test_neither_read_serves_a_birthdate_or_the_consents_evidence(self, mongo_replica_set_url: str):
+    async def test_neither_read_serves_a_birthdate_or_the_einwilligungs_evidence(self, mongo_replica_set_url: str):
         """Both are stored for the age check and the proof, and no page of the administration shows either."""
 
         async with on_a_league(mongo_replica_set_url) as database:

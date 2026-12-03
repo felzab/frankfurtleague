@@ -23,7 +23,7 @@ from app.api.spielbestaetigungen.schemas import (
     FLSpielbestaetigungTeamAnswerPayload,
 )
 from app.api.spielbestaetigungen.services import (
-    as_judged_on_the_stored_proposal,
+    as_judged_on_the_stored_vorschlag,
     compose_answer_update,
     compose_schiedsrichter_answer_update,
     find_foreign_row_refusal,
@@ -31,7 +31,7 @@ from app.api.spielbestaetigungen.services import (
     find_vorschlag_past_refusal,
     find_vorschlag_unchanged_refusal,
     foreign_row_refusal,
-    proposal_payload,
+    vorschlag_payload,
 )
 from app.api.spiele.crud import pull_booked_slots, pull_saison_membership, pull_spieltag_span
 from app.api.spiele.schemas import FLSpiel
@@ -222,19 +222,19 @@ async def post_team_answer(
                 find_vorschlag_past_refusal(vorschlag=vorschlag, today=today),
                 find_vorschlag_unchanged_refusal(vorschlag=vorschlag, spiel=stored),
             )
-            proposed = proposal_payload(stored, vorschlag)
+            proposed = vorschlag_payload(stored, vorschlag)
 
             # The fixture save's judges in its order, each keeping its first fault's path, which picks the sentence naming the
             # booked resource or the departed side and stands a matchday's bound on the day box, named `date` as the save does.
             membership = await pull_saison_membership(
                 saison_teams_collection=saison_teams_collection, saison_id=stored.saison_id, session=session
             )
-            refuse(as_judged_on_the_stored_proposal(find_eligibility_refusal(stored.id, proposed, [stored], membership)))
+            refuse(as_judged_on_the_stored_vorschlag(find_eligibility_refusal(stored.id, proposed, [stored], membership)))
 
             span = await pull_spieltag_span(spieltage_collection=spieltage_collection, spieltag_id=stored.spieltag_id, session=session)
             if span is not None:
                 refuse(
-                    as_judged_on_the_stored_proposal(
+                    as_judged_on_the_stored_vorschlag(
                         find_spiel_date_refusal(date=proposed.date, spieltag_start=span.start, spieltag_end=span.end)
                     )
                 )
@@ -244,7 +244,7 @@ async def post_team_answer(
             booked = await pull_booked_slots(
                 spiele_collection=spiele_collection, spiel_id=stored.id, claims=find_claims_made(stored, proposed), session=session
             )
-            refuse(as_judged_on_the_stored_proposal(find_clash_refusal(date=proposed.date, time=proposed.time, booked=booked)))
+            refuse(as_judged_on_the_stored_vorschlag(find_clash_refusal(date=proposed.date, time=proposed.time, booked=booked)))
 
         # A seat answering under this press conflicts with the write, and the retry's judgement above refuses it.
         await patch_one_in_db(

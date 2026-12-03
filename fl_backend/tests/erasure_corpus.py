@@ -91,7 +91,7 @@ READDRESSED_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607b00082")
 # Another mailbox at the person's local part, whose records every read narrowed by that local part reaches: the fold
 # after each read alone keeps them. Lower case, so no exact scan for the person's names finds it.
 ELSEWHERE = IDENTIFIER.replace("@example.org", "@anderswo.example.net")
-ELSEWHERE_REGISTRATION_OID = ObjectId("6890a1b2c3d4e5f607b00091")
+ELSEWHERE_REGISTRIERUNG_OID = ObjectId("6890a1b2c3d4e5f607b00091")
 ELSEWHERE_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00092")
 ELSEWHERE_GRANT_OID = ObjectId("6890a1b2c3d4e5f607b00093")
 SCHIEDSRICHTER_MOVING_ELSEWHERE_OID = ObjectId("6890a1b2c3d4e5f607b00094")
@@ -129,7 +129,7 @@ def schiedsrichter(schiedsrichter_id: ObjectId, *, email: str, name: str, **fiel
     )
 
 
-def a_registration(registrierung_id: ObjectId, email: str, **fields: Any) -> dict[str, Any]:
+def a_registrierung(registrierung_id: ObjectId, email: str, **fields: Any) -> dict[str, Any]:
     return registrierung_document(
         registrierung_id,
         email,
@@ -145,21 +145,23 @@ def a_registration(registrierung_id: ObjectId, email: str, **fields: Any) -> dic
 
 
 # The reports a referee sent, theirs and another referee's.
-THEIR_REPORT_OID = ObjectId("6890a1b2c3d4e5f607b000b1")
-OTHER_REPORT_OID = ObjectId("6890a1b2c3d4e5f607b000b2")
+THEIR_SPIELBERICHT_OID = ObjectId("6890a1b2c3d4e5f607b000b1")
+OTHER_SPIELBERICHT_OID = ObjectId("6890a1b2c3d4e5f607b000b2")
 OWED_CARRY_OID = ObjectId("6890a1b2c3d4e5f607b000d1")
 THEIR_REMARKS = "Flutlicht fiel in der 70. Minute aus."
 
 
-def a_report(report_id: ObjectId, *, spiel_id: ObjectId) -> dict[str, Any]:
-    return spielbericht_document({"_id": spiel_id, "saison_id": SAISON_ID}, _id=report_id, bericht=bericht_document(remarks=THEIR_REMARKS))
+def a_spielbericht(spielbericht_id: ObjectId, *, spiel_id: ObjectId) -> dict[str, Any]:
+    return spielbericht_document(
+        {"_id": spiel_id, "saison_id": SAISON_ID}, _id=spielbericht_id, bericht=bericht_document(remarks=THEIR_REMARKS)
+    )
 
 
-async def their_reports(database: AsyncDatabase) -> None:
+async def their_spielberichte(database: AsyncDatabase) -> None:
     await database[Collection.SPIELBERICHTE].insert_many(
         [
-            a_report(THEIR_REPORT_OID, spiel_id=THEIR_SPIEL_OID),
-            a_report(OTHER_REPORT_OID, spiel_id=OTHER_SPIEL_OID),
+            a_spielbericht(THEIR_SPIELBERICHT_OID, spiel_id=THEIR_SPIEL_OID),
+            a_spielbericht(OTHER_SPIELBERICHT_OID, spiel_id=OTHER_SPIEL_OID),
         ]
     )
 
@@ -302,8 +304,8 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
     )
     await database[Collection.REGISTRIERUNGEN].insert_many(
         [
-            a_registration(PENDING_OID, IDENTIFIER),
-            a_registration(
+            a_registrierung(PENDING_OID, IDENTIFIER),
+            a_registrierung(
                 DECLINED_OID,
                 IDENTIFIER,
                 **compose_decline_update(reason=None, today="2126-03-28")["$set"],
@@ -332,7 +334,7 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
 
     await database[Collection.OUTBOX].insert_one(a_mail("spiel_request", to=IDENTIFIER))
     await their_confirmations(database)
-    await their_reports(database)
+    await their_spielberichte(database)
     await a_mailbox_sharing_their_local_part(database)
 
 
@@ -373,7 +375,7 @@ async def pending_changes(database: AsyncDatabase, *changes: tuple[ObjectId, str
 async def a_mailbox_sharing_their_local_part(database: AsyncDatabase) -> None:
     await database[Collection.REGISTRIERUNGEN].insert_one(
         registrierung_document(
-            ELSEWHERE_REGISTRATION_OID,
+            ELSEWHERE_REGISTRIERUNG_OID,
             ELSEWHERE,
             saison_id=SAISON_ID,
             team_id=HOME_TEAM_OID,

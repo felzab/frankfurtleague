@@ -9,7 +9,7 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import FLSpiel
 from app.api.teams.crud import pull_tabelle
 from app.api.teams.schemas import FLTeamStatistik
-from app.api.teams.services import build_statistik_by_team, build_team_pipeline, counted_goals
+from app.api.teams.services import build_statistik_by_team, build_team_pipeline, counted_tore
 from app.core.collections import Collection
 from app.shared.schemas.literals import FLSonderereignis
 from tests import documents
@@ -128,7 +128,7 @@ def spiel_documents() -> list[dict[str, Any]]:
     ]
 
 
-def group_phase() -> list[FLSpiel]:
+def gruppenphase() -> list[FLSpiel]:
     """The fixtures a caller of `build_statistik_by_team` must hand it: the season's group phase."""
 
     return [
@@ -173,17 +173,17 @@ class TestEachBranchOfTheCountingRule:
     def test_each_team_reads_the_figures_worked_by_hand(self):
         """The derivation filters nothing, so the figures move only through the fixtures the caller hands it."""
 
-        derived = build_statistik_by_team(group_phase(), RULES)
+        derived = build_statistik_by_team(gruppenphase(), RULES)
 
         assert {NAMES[team_id]: row for team_id, row in derived.items()} == {NAMES[team_id]: row for team_id, row in GRUPPENPHASE.items()}
 
-    def test_a_shoot_out_leaves_the_goals_it_was_played_over_alone(self, spiel: PayloadFactory, spiel_team_field: PayloadFactory):
-        """A shoot-out decides the bracket and never the table, asked of `counted_goals` since no standing reaches a knockout tie."""
+    def test_an_elfmeterschiessen_leaves_the_tore_it_was_played_over_alone(self, spiel: PayloadFactory, spiel_team_field: PayloadFactory):
+        """A shoot-out decides the bracket and never the table, asked of `counted_tore` since no standing reaches a knockout tie."""
         level = FLSpiel.model_validate(
             spiel(saison_phase="halbfinale", team1=spiel_team_field(tore=1), ergebnis="1:1", elfmeterschiessen={"team1": 4, "team2": 3})
         )
 
-        counted = counted_goals(level)
+        counted = counted_tore(level)
 
         assert counted is not None
         _, tore1, _, tore2 = counted

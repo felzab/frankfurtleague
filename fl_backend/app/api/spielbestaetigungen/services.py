@@ -133,7 +133,7 @@ def joined_decision_of(spiel: Mapping[str, Any]) -> FLSpielbestaetigungClosedRea
     return decision_of(spiel=spiel, austritte=_joined_austritte(spiel), tag=spiel.get("date"))
 
 
-def exit_ends_the_booking(spiel: Mapping[str, Any]) -> bool:
+def austritt_ends_the_booking(spiel: Mapping[str, Any]) -> bool:
     """Whether a club out by the fixture's day ends its referee's booking, for a fixture read through the name join.
 
     Never through `joined_decision_of`, whose walkover would hand back a booking the referee was told is off; only a
@@ -266,7 +266,7 @@ def lapsed_on(
 
 # The ends the match itself brings about: a kick-off time corrected once it was played, as a result is entered, moves
 # no answer given to it.
-REASONS_JUDGED_AT_THE_KICK_OFF: Final = frozenset({"spiel_past", "spiel_decided"})
+REASONS_JUDGED_AT_THE_ANPFIFF: Final = frozenset({"spiel_past", "spiel_decided"})
 
 
 def answers_at_its_end(
@@ -277,7 +277,7 @@ def answers_at_its_end(
     A row the match ended is judged with the fixture's time read as its own, a discard as an agreement.
     """
 
-    if reason in REASONS_JUDGED_AT_THE_KICK_OFF:
+    if reason in REASONS_JUDGED_AT_THE_ANPFIFF:
         spiel = {**spiel, "time": spielbestaetigung_raw["ansetzung"]["time"]}
 
     return ansetzung_values_of(spielbestaetigung_raw["ansetzung"]) == ansetzung_values_of(compose_ansetzung(spiel))
@@ -435,7 +435,7 @@ def find_vorschlag_unchanged_refusal(*, vorschlag: FLSpielbestaetigungAppointmen
     )
 
 
-def as_judged_on_the_stored_proposal(refusal: APIError | FieldCheck) -> APIError | None:
+def as_judged_on_the_stored_vorschlag(refusal: APIError | FieldCheck) -> APIError | None:
     """`refusal` as the adoption and a club's proposal answer it, a gate keeping its first fault's code, path and bounds as its subject.
 
     Its path marks a box where the screen shows one by that name, as a club's day box is `date`; a 409 where the judge
@@ -449,19 +449,19 @@ def as_judged_on_the_stored_proposal(refusal: APIError | FieldCheck) -> APIError
     if faults:
         first = faults[0]
         subject = Subject(path=first.path, location="body", bounds=first.bounds)
-        return APIError(_on_the_stored_proposal(first.status), first.code, subject=subject)
+        return APIError(_on_the_stored_vorschlag(first.status), first.code, subject=subject)
 
     if not isinstance(refusal, APIError):
         return None
 
-    return APIError(_on_the_stored_proposal(HTTPStatus(refusal.status_code)), refusal.error_code, subject=refusal.subject)
+    return APIError(_on_the_stored_vorschlag(HTTPStatus(refusal.status_code)), refusal.error_code, subject=refusal.subject)
 
 
-def _on_the_stored_proposal(status: HTTPStatus) -> HTTPStatus:
+def _on_the_stored_vorschlag(status: HTTPStatus) -> HTTPStatus:
     return HTTPStatus.CONFLICT if status == HTTPStatus.UNPROCESSABLE_CONTENT else status
 
 
-def proposal_payload(stored: FLSpiel, vorschlag: FLSpielbestaetigungAppointment) -> FLPatchSpielDataPayload:
+def vorschlag_payload(stored: FLSpiel, vorschlag: FLSpielbestaetigungAppointment) -> FLPatchSpielDataPayload:
     """The stored fixture as the administrator's wholesale save would carry it on the proposed date and hour, everything else kept.
 
     So a proposal meets the judges that save meets, and its adoption, which writes every field, moves nothing but the slot.
@@ -616,7 +616,7 @@ def build_triage_rows_filter(*, saison_id: str, today: str) -> dict[str, Any]:
     }
 
 
-def holds_an_open_proposal(*, spielbestaetigung_raw: Mapping[str, Any], ansetzung_state: AnsetzungState, now: datetime) -> bool:
+def holds_an_open_vorschlag(*, spielbestaetigung_raw: Mapping[str, Any], ansetzung_state: AnsetzungState, now: datetime) -> bool:
     """Whether the row read is an open team decline carrying a proposal that the pass's next close leaves open.
 
     So neither a discard nor an adoption acts on a row a save has overtaken before the hourly pass shuts it.
@@ -633,8 +633,8 @@ def holds_an_open_proposal(*, spielbestaetigung_raw: Mapping[str, Any], ansetzun
     )
 
 
-def find_proposal_refusal(*, spielbestaetigung_raw: Mapping[str, Any], ansetzung_state: AnsetzungState, now: datetime) -> APIError | None:
-    if holds_an_open_proposal(spielbestaetigung_raw=spielbestaetigung_raw, ansetzung_state=ansetzung_state, now=now):
+def find_vorschlag_refusal(*, spielbestaetigung_raw: Mapping[str, Any], ansetzung_state: AnsetzungState, now: datetime) -> APIError | None:
+    if holds_an_open_vorschlag(spielbestaetigung_raw=spielbestaetigung_raw, ansetzung_state=ansetzung_state, now=now):
         return None
 
     return not_actionable_refusal()
@@ -745,13 +745,13 @@ def reason_to_close(
     # Ahead of a move, neither leaving a new Ansetzung to announce; on the fixture's day as it stands, or the row's where
     # the fixture lost its date.
     tag = spiel.get("date") or ansetzung["date"]
-    exits = [austritte[team_id] for team_id in team_ids if team_id in austritte]
+    austritt_days = [austritte[team_id] for team_id in team_ids if team_id in austritte]
     # Ahead of the decision a no-show records, since before the day nobody is due at the ground; an exit by the day
     # first, as its own write told each opponent and the referee is told the booking is off.
     if clock.german_day(now) < tag and spiel.get("sonderereignis") in SONDEREREIGNIS_CALLING_OFF_BEFORE_ITS_DAY:
-        return "austritt" if any(day <= tag for day in exits) else "cancelled"
+        return "austritt" if any(day <= tag for day in austritt_days) else "cancelled"
 
-    decided = decision_of(spiel=spiel, austritte=exits, tag=tag)
+    decided = decision_of(spiel=spiel, austritte=austritt_days, tag=tag)
     if decided is not None:
         return decided
 
@@ -1146,14 +1146,14 @@ def team_mails(*, spielbestaetigung_raw: Mapping[str, Any], kontakte: Any, data:
     ]
 
 
-def build_austritt_spiele_filter(*, saison_id: str, team_id: Any, exit_day: str) -> dict[str, Any]:
+def build_austritt_spiele_filter(*, saison_id: str, team_id: Any, austritt_day: str) -> dict[str, Any]:
     """The club's fixtures its exit reaches, from its day on or undated, a narrowing `austritt_notices_of` decides within."""
 
     return {
         "saison_id": saison_id,
         "$and": [
             {"$or": [{"team1.team_id": team_id}, {"team2.team_id": team_id}]},
-            {"$or": [{"date": None}, {"date": {"$gte": exit_day}}]},
+            {"$or": [{"date": None}, {"date": {"$gte": austritt_day}}]},
         ],
     }
 
@@ -1213,8 +1213,8 @@ def _open_opponent_of(
     if opponent is None or team1 is None or team2 is None or not _to_come(spiel, now=now):
         return None
 
-    own_exit = (opponent.get("austritt") or {}).get("date")
-    if decision_of(spiel=spiel, austritte=[] if own_exit is None else [own_exit], tag=spiel.get("date")) is not None:
+    own_austritt = (opponent.get("austritt") or {}).get("date")
+    if decision_of(spiel=spiel, austritte=[] if own_austritt is None else [own_austritt], tag=spiel.get("date")) is not None:
         return None
 
     return opponent

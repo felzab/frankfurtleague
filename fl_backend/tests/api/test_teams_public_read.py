@@ -130,7 +130,7 @@ def spiel(spiel_id: ObjectId, nr: int, saison_id: str, **overrides: Any) -> dict
     }
 
 
-def played_group(saison_id: str) -> list[dict[str, Any]]:
+def played_gruppe(saison_id: str) -> list[dict[str, Any]]:
     """Group A played out, Lessing first wherever it holds a placing, and a Finale drawn from the group's first two placings."""
 
     return [
@@ -150,7 +150,7 @@ def played_group(saison_id: str) -> list[dict[str, Any]]:
 
 
 @pytest.mark.db
-class TestTheBracketPlacesTheTeamsTheTableRanks:
+class TestTheBracketPlacesTheTeamsTheTabelleRanks:
     """Through the save's own resolution, over a season holding a club that left the league."""
 
     @pytest.mark.parametrize(
@@ -161,7 +161,7 @@ class TestTheBracketPlacesTheTeamsTheTableRanks:
             pytest.param(SAISON, "active", ("Helmholtz", "Goethe"), id="a running season seeds the clubs below the retired one"),
         ],
     )
-    async def test_the_finale_is_seeded_from_the_placings_the_table_ranks(
+    async def test_the_finale_is_seeded_from_the_plaetze_the_tabelle_ranks(
         self, mongo_replica_set_url: str, saison_id: str, status: str, seeded: tuple[str, str]
     ):
         async with a_clean_database(mongo_replica_set_url, BRACKET_DATABASE_NAME, constraints=True) as (client, database):
@@ -175,7 +175,7 @@ class TestTheBracketPlacesTheTeamsTheTableRanks:
             await database[Collection.SAISON_TEAMS].insert_many(
                 [junction_row(key, shorthand, saison_id=saison_id) for key, shorthand in SHORTHANDS.items()]
             )
-            await database[Collection.SPIELE].insert_many(played_group(saison_id))
+            await database[Collection.SPIELE].insert_many(played_gruppe(saison_id))
 
             rules = FLSaisonRules.model_validate(saison_document(saison_id)["rules"])
             async with client.start_session() as session:
@@ -200,7 +200,7 @@ class TestTheBracketPlacesTheTeamsTheTableRanks:
 
 
 @pytest.mark.db
-class TestTheBaseTierReadsWithholdTheJunctionsContactRecords:
+class TestTheBaseTierReadsWithholdTheJunctionsKontaktRecords:
     """Three people's email, phone number and date of birth sit on the junction row, and the season's team list joins it."""
 
     async def test_the_aggregation_carries_none_of_it_back(self, corpus: AsyncDatabase):

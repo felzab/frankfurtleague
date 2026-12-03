@@ -30,8 +30,8 @@ NEIGHBOUR_OID_OFFSET = 100
 # Fixed rather than the real day, so the watermark a draw stamps is a value the suite chose.
 TODAY = "2026-08-21"
 
-GROUPS = 4
-TEAMS_PER_GROUP = 4
+GRUPPEN = 4
+TEAMS_PER_GRUPPE = 4
 QUALIFIERS = 2
 
 
@@ -79,8 +79,8 @@ async def call_saison_save(
     )
 
 
-def rules_document(*, groups: int = GROUPS, teams: int = TEAMS_PER_GROUP, qualifiers: int = QUALIFIERS) -> dict[str, Any]:
-    return documents.rules_document(qualifiers_per_gruppe=qualifiers, number_of_gruppen=groups, teams_per_gruppe=teams)
+def rules_document(*, gruppen: int = GRUPPEN, teams: int = TEAMS_PER_GRUPPE, qualifiers: int = QUALIFIERS) -> dict[str, Any]:
+    return documents.rules_document(qualifiers_per_gruppe=qualifiers, number_of_gruppen=gruppen, teams_per_gruppe=teams)
 
 
 def saison_document(
@@ -93,13 +93,13 @@ def saison_document(
     return document if spielplan is None else {**document, "spielplan": spielplan}
 
 
-def entry_rows(*, saison_id: str = SAISON_ID, offset: int = 0, groups: int = GROUPS, teams: int = TEAMS_PER_GROUP) -> list[dict[str, Any]]:
+def entry_rows(*, saison_id: str = SAISON_ID, offset: int = 0, gruppen: int = GRUPPEN, teams: int = TEAMS_PER_GRUPPE) -> list[dict[str, Any]]:
     """Every club of a full season as its `saison_teams` row, `offset` moving the ids for a second season sharing none."""
 
     rows: list[dict[str, Any]] = []
     # Interleaved, so entry order and group membership disagree: a draw partitioning by list
     # position pairs clubs that never meet.
-    for index, (seat, gruppe) in enumerate(product(range(teams), offered_gruppen(groups))):
+    for index, (seat, gruppe) in enumerate(product(range(teams), offered_gruppen(gruppen))):
         rows.append(
             documents.saison_team_document(
                 saison_id,
@@ -184,7 +184,7 @@ def a_confirmation(saison_id: str) -> dict[str, Any]:
     return documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": home})
 
 
-def a_report(saison_id: str) -> dict[str, Any]:
+def a_spielbericht(saison_id: str) -> dict[str, Any]:
     """A report document on no fixture, which no count of submitted reports joins: the removal's filter reads the season alone."""
 
     return documents.spielbericht_document({"_id": ObjectId(), "saison_id": saison_id})
@@ -215,5 +215,5 @@ async def a_record_of_each_kind_on_both_saisons(database: AsyncDatabase) -> None
 
     for saison_id in (SAISON_ID, NEIGHBOUR_SAISON_ID):
         await database[Collection.SPIELBESTAETIGUNGEN].insert_one(a_confirmation(saison_id))
-        await database[Collection.SPIELBERICHTE].insert_one(a_report(saison_id))
+        await database[Collection.SPIELBERICHTE].insert_one(a_spielbericht(saison_id))
         await database[Collection.AUFSTELLUNGEN].insert_one(an_aufstellung(saison_id))

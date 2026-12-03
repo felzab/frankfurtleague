@@ -80,7 +80,7 @@ LEFT_HOME = spiel(9, "2026-05-20", home=LEFT_HOME_TEAM)  # The opponent's exit b
 LEFT_AWAY = spiel(10, "2026-05-24", away=LEFT_AWAY_TEAM)  # The same, the departed club fielded away.
 CALLED_OFF = spiel(11, "2026-05-27", sonderereignis="ausgefallen")  # Its row not yet closed by the hourly pass, asking nothing.
 SPIELE = [VORSCHLAG, DECLINED, AGREED, OVERDUE, EXPIRED, UNDATED, MOVED, VALID, LEFT_HOME, LEFT_AWAY, CALLED_OFF]
-EXIT = {"type": "rueckzug", "reason": "Schule zieht zurück", "date": "2026-05-01"}
+AUSTRITT = {"type": "rueckzug", "reason": "Schule zieht zurück", "date": "2026-05-01"}
 
 
 def row(spiel_raw: Mapping[str, Any], team_id: ObjectId, **fields: Any) -> dict[str, Any]:
@@ -141,9 +141,9 @@ async def seed(database: AsyncDatabase) -> None:
             documents.saison_team_document(NEXT_SAISON_ID, TEAM, "Zorbanax", "ZOX", kontakte=kontakte(ansprechperson=seat("Nora"))),
             documents.saison_team_document(SAISON_ID, OTHER, "Quillhilde", "QUX", kontakte=kontakte(trainer=seat("Otto"))),
             # The other club's exit from another season, which judges none of this season's rows.
-            documents.saison_team_document(PAST_SAISON_ID, OTHER, "Quillhilde", "QUX", austritt={**EXIT, "date": "2025-06-01"}),
-            documents.saison_team_document(SAISON_ID, LEFT_HOME_TEAM, "Brackenmoor", "BRX", austritt=dict(EXIT)),
-            documents.saison_team_document(SAISON_ID, LEFT_AWAY_TEAM, "Wraxlington", "WRX", austritt=dict(EXIT)),
+            documents.saison_team_document(PAST_SAISON_ID, OTHER, "Quillhilde", "QUX", austritt={**AUSTRITT, "date": "2025-06-01"}),
+            documents.saison_team_document(SAISON_ID, LEFT_HOME_TEAM, "Brackenmoor", "BRX", austritt=dict(AUSTRITT)),
+            documents.saison_team_document(SAISON_ID, LEFT_AWAY_TEAM, "Wraxlington", "WRX", austritt=dict(AUSTRITT)),
         ]
     )
     await database[Collection.SPIELTAGE].insert_one(documents.spieltag_document(SPIELTAG, SAISON_ID, 1, start="2026-03-01", end="2026-06-30"))

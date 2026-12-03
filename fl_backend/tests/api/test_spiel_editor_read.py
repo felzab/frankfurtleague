@@ -90,7 +90,7 @@ async def _editor_read(database: AsyncDatabase, spiel_id: Any, *, now: datetime)
     return await read_spiel_editor(spiel_id=spiel_id, **wired(read_spiel_editor, database), now=now)
 
 
-async def test_each_row_is_judged_by_its_stored_deadline_its_clubs_exit_and_its_closing(mongo_replica_set_url: str):
+async def test_each_row_is_judged_by_its_stored_deadline_its_teams_austritt_and_its_closing(mongo_replica_set_url: str):
     """The home club agreed past its deadline, the away club leaves before the day, and the referee's row closed unanswered at the old slot."""
 
     spiel = _spiel()
@@ -112,7 +112,7 @@ async def test_each_row_is_judged_by_its_stored_deadline_its_clubs_exit_and_its_
     }
 
 
-async def test_an_open_row_on_a_called_off_match_reads_cancelled(mongo_replica_set_url: str):
+async def test_an_open_row_on_a_called_off_spiel_reads_cancelled(mongo_replica_set_url: str):
     """Still in time and unanswered, on a match called off since, which takes no answer."""
 
     spiel = _spiel(sonderereignis="ausgefallen")
@@ -123,7 +123,7 @@ async def test_an_open_row_on_a_called_off_match_reads_cancelled(mongo_replica_s
     assert [row.state for row in answer.spielbestaetigungen] == ["cancelled"]
 
 
-async def test_an_agreement_closed_at_its_kick_off_reads_agreed(mongo_replica_set_url: str):
+async def test_an_agreement_closed_at_its_anpfiff_reads_agreed(mongo_replica_set_url: str):
     """The home club's agreement closed at the kick-off: read off the open rows alone, nobody would have agreed to the match played."""
 
     played = {**_spiel(), "date": "2026-04-25"}
@@ -149,7 +149,7 @@ REPLACED = ObjectId("6890a1b2c3d4e5f607460005")
 LINA, OLE, MIA, TOM = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (11, 12, 13, 14))
 
 
-async def test_each_side_counts_this_spiels_aufstellung_of_the_club_it_fields_now(mongo_replica_set_url: str):
+async def test_each_side_counts_this_spiels_aufstellung_of_the_team_it_fields_now(mongo_replica_set_url: str):
     """Both sides stored, the home club's line-up of another fixture last; an open away slot; only the replaced club's line-up stored."""
 
     def fixture(spiel_nr: int, team2: ObjectId | None) -> dict[str, Any]:
@@ -199,7 +199,7 @@ async def test_each_side_counts_this_spiels_aufstellung_of_the_club_it_fields_no
 ZETA, OESTERBERG = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (3, 4))
 
 
-async def test_a_knockout_spiel_offers_every_team_of_the_saison_in_german_order_judged_by_its_exit(mongo_replica_set_url: str):
+async def test_a_knockout_spiel_offers_every_team_of_the_saison_in_german_order_judged_by_its_austritt(mongo_replica_set_url: str):
     """„Österberg“ sorts before „Zeta“, and a club gone before the match is fieldable only where it already stands on a side."""
 
     junctions = [
@@ -220,7 +220,7 @@ async def test_a_knockout_spiel_offers_every_team_of_the_saison_in_german_order_
     ]
 
 
-async def test_a_standing_proposal_serves_its_row_and_whom_each_act_mails_as_the_uebersicht_does(mongo_replica_set_url: str):
+async def test_a_standing_vorschlag_serves_its_row_and_whom_each_act_mails_as_the_uebersicht_does(mongo_replica_set_url: str):
     """An id or a recipient served otherwise than the Übersicht serves it sends an act to another row or names a mail never sent."""
 
     spiel = _spiel(schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20})
@@ -266,10 +266,10 @@ async def test_a_standing_proposal_serves_its_row_and_whom_each_act_mails_as_the
 
     (uebersicht,) = [row for card in overview.cards for row in card.rows if isinstance(row, FLOverviewVorschlagRow)]
     served = {_party_id(row): row for row in editor.spielbestaetigungen}
-    proposal = served[AWAY].vorschlag_open
+    vorschlag_open = served[AWAY].vorschlag_open
 
-    assert proposal is not None
-    assert (served[AWAY].id, proposal.vorschlag, proposal.adoption_recipients, proposal.discard_recipients) == (
+    assert vorschlag_open is not None
+    assert (served[AWAY].id, vorschlag_open.vorschlag, vorschlag_open.adoption_recipients, vorschlag_open.discard_recipients) == (
         uebersicht.spielbestaetigung_id,
         uebersicht.vorschlag,
         uebersicht.adoption_recipients,
@@ -277,8 +277,8 @@ async def test_a_standing_proposal_serves_its_row_and_whom_each_act_mails_as_the
     )
     assert served[AWAY].id == proposing["_id"]
     # The home club holds no confirmed seat, so an adoption reaches the proposer and the referee, and a discard the proposer.
-    assert [recipient.name for recipient in proposal.adoption_recipients] == ["Beta", "Anna Körner"]
-    assert [recipient.name for recipient in proposal.discard_recipients] == ["Beta"]
+    assert [recipient.name for recipient in vorschlag_open.adoption_recipients] == ["Beta", "Anna Körner"]
+    assert [recipient.name for recipient in vorschlag_open.discard_recipients] == ["Beta"]
     # Both clubs have answered, so the referee's row alone takes an answer.
     assert {party: (row.vorschlag_open is not None, row.enterable) for party, row in served.items()} == {
         AWAY: (True, False),

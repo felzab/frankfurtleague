@@ -240,7 +240,7 @@ def _spielbestaetigung_of(
     if own is None:
         return None
 
-    proposal = next(
+    vorschlag = next(
         (
             (row.get("answer") or {}).get("vorschlag")
             for row in rows
@@ -248,7 +248,7 @@ def _spielbestaetigung_of(
         ),
         None,
     )
-    vorschlag_open = None if proposal is None else FLSpielbestaetigungAppointment.model_validate(proposal)
+    vorschlag_open = None if vorschlag is None else FLSpielbestaetigungAppointment.model_validate(vorschlag)
     ansetzung_state = AnsetzungState(spiel=spiel_raw, junctions=junctions)
     state = team_state_of(spielbestaetigung_raw=own, ansetzung_state=ansetzung_state, now=now, vorschlag_open=vorschlag_open)
     if state is None:

@@ -21,7 +21,7 @@ from app.shared.schemas.literals import SIDES, FLSpielSide
 _LOCK_BEFORE: Final = timedelta(hours=AUFSTELLUNG_LOCK_HOURS)
 
 
-def _at_kickoff_time(date: str, time: str, *, days_back: int) -> datetime:
+def _at_anpfiff_time(date: str, time: str, *, days_back: int) -> datetime:
     """The UTC instant `days_back` days before the fixture's day, at its kick-off's clock time in Berlin.
 
     Counted back on the naive wall time and converted once, so a mark across a clock change keeps the kick-off's hour:
@@ -43,9 +43,9 @@ def aufstellung_marks(*, date: str | None, time: str | None, stored: bool, now: 
     if date is None or time is None:
         return None
 
-    due_at = _at_kickoff_time(date, time, days_back=AUFSTELLUNG_DUE_DAYS)
+    due_at = _at_anpfiff_time(date, time, days_back=AUFSTELLUNG_DUE_DAYS)
     # The lock in real hours, counted on the UTC instant, where subtraction is never wall time.
-    locks_at = _at_kickoff_time(date, time, days_back=0) - _LOCK_BEFORE
+    locks_at = _at_anpfiff_time(date, time, days_back=0) - _LOCK_BEFORE
     phase: FLAufstellungPhase = "open" if now < due_at else "overdue" if now < locks_at else "locked"
 
     return FLAufstellungMarks(stored=stored, phase=phase, due_at=due_at)
@@ -58,7 +58,7 @@ def aufstellung_reminder_owed(*, date: str | None, time: str | None, now: dateti
         return False
 
     return (
-        _at_kickoff_time(date, time, days_back=AUFSTELLUNG_REMINDER_DAYS) <= now < _at_kickoff_time(date, time, days_back=AUFSTELLUNG_DUE_DAYS)
+        _at_anpfiff_time(date, time, days_back=AUFSTELLUNG_REMINDER_DAYS) <= now < _at_anpfiff_time(date, time, days_back=AUFSTELLUNG_DUE_DAYS)
     )
 
 
@@ -103,7 +103,7 @@ def find_locked_refusal(marks: FLAufstellungMarks | None) -> APIError | None:
     return APIError(HTTPStatus.CONFLICT, Code.AUFSTELLUNG_LOCKED)
 
 
-def judge_the_kickoff(marks: FLAufstellungMarks | None, *, locks: bool) -> None:
+def judge_the_anpfiff(marks: FLAufstellungMarks | None, *, locks: bool) -> None:
     """The fixture's clock, as a save asks it inside its transaction: `locks` for a seat's save alone."""
 
     refuse(find_undated_refusal(marks))

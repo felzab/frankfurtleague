@@ -83,7 +83,7 @@ def _seat(email: str, *, confirmed: bool) -> dict[str, Any]:
     return {**seat, "last_name": "Quastenbach", "email": email}
 
 
-def registration(registrierung_id: ObjectId, team_id: ObjectId, *, confirmed: bool, token: str) -> dict[str, Any]:
+def registrierung(registrierung_id: ObjectId, team_id: ObjectId, *, confirmed: bool, token: str) -> dict[str, Any]:
     return documents.registrierung_document(
         registrierung_id,
         EMAIL,
@@ -197,8 +197,8 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
     )
     await database[Collection.REGISTRIERUNGEN].insert_many(
         [
-            registration(CONFIRMED_REG_OID, TEAM_OID, confirmed=True, token="the-confirmed-registrations-link"),
-            registration(UNCONFIRMED_REG_OID, SECOND_TEAM_OID, confirmed=False, token=UNCONFIRMED_REG_LINK),
+            registrierung(CONFIRMED_REG_OID, TEAM_OID, confirmed=True, token="the-confirmed-registrations-link"),
+            registrierung(UNCONFIRMED_REG_OID, SECOND_TEAM_OID, confirmed=False, token=UNCONFIRMED_REG_LINK),
         ]
     )
 

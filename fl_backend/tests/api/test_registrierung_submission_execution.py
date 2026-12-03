@@ -253,7 +253,7 @@ class TestWhatASubmissionStores:
             "deadline": stored["confirmation"]["deadline"],
         }
 
-    async def test_the_link_the_hand_out_mints_opens_the_registration(self, mongo_replica_set_url: str):
+    async def test_the_link_the_hand_out_mints_opens_the_registrierung(self, mongo_replica_set_url: str):
         """The hash lands in the array the lookup reads, so the mailed link opens the row it was owed for."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -422,7 +422,7 @@ class TestAMailboxPastTheBound:
         "moved",
         [pytest.param({"status": "declined"}, id="a registration decided"), pytest.param({"saison_id": "2025"}, id="another season's")],
     )
-    async def test_only_the_saisons_open_registrations_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
+    async def test_only_the_saisons_open_registrierungen_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
         """A team's decline leaves the pupil free to register again, and a person keeps their address from one season to the next."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):

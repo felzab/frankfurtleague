@@ -169,7 +169,7 @@ pytestmark = pytest.mark.db
 class TestTheFormRead:
     """The one read of the form's page: a state it must show, and what a season not taking applications must not tell."""
 
-    async def test_a_running_window_serves_the_teams_and_the_colours(self, seeded_url: str):
+    async def test_a_running_window_serves_the_teams_and_the_trikot_farben(self, seeded_url: str):
         body = (await answered(seeded_url, f"{PREFIX}/saisons/{OPEN_SAISON}/form")).json()
 
         assert body["window"]["state"] == "running"
@@ -245,7 +245,7 @@ class TestTheWindowReads:
             assert withheld not in response.text
 
 
-class TestASaisonThatHasEndedTakesNoApplication:
+class TestASaisonThatHasEndedTakesNoBewerbung:
     """A `past` season whose stored window still runs: its dates say open, and the season is over for good."""
 
     async def test_the_landing_passes_over_it(self, mongo_replica_set_url: str):

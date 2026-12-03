@@ -256,7 +256,7 @@ async def test_the_gate_counts_exactly_what_the_account_page_serves(seeded_leagu
 
 
 @pytest.mark.db
-async def test_the_account_page_serves_a_registration_as_its_pupil_stored_it(seeded_league: str):
+async def test_the_account_page_serves_a_registrierung_as_its_pupil_stored_it(seeded_league: str):
     """The stored fields the box names its pupil by, and the words' fill read today."""
 
     async with app_client(seeded_league, app=app_under_test(DATABASE_NAME), now=NOW) as http:

@@ -37,7 +37,7 @@ from app.api.bewerbungen.services import (
     compose_resend_update,
     find_acceptance_code_refusal,
     find_already_answered_refusal,
-    find_seat_contact_refusal,
+    find_seat_kontakt_refusal,
     find_seat_write_refusal,
     find_triage_refusal,
     find_unconfirmed_kontakte_refusal,
@@ -362,7 +362,7 @@ async def decline_bewerbung(
     What the school submitted stays as it was, the record the decision was taken against.
     """
 
-    async def decline_the_application(session: AsyncClientSession) -> None:
+    async def decline_the_bewerbung(session: AsyncClientSession) -> None:
         stored_raw = await pull_one_from_db(
             collection=bewerbungen_collection,
             db_filter={"_id": bewerbung_id},
@@ -405,7 +405,7 @@ async def decline_bewerbung(
             now=germany_now,
         )
 
-    await transact(db, decline_the_application)
+    await transact(db, decline_the_bewerbung)
 
 
 @router.post(
@@ -558,7 +558,7 @@ async def post_kontakt_seat(
 
         # Asked over the seats this write does not reach: a mirrored pair is one person, and comparing them against each
         # other would refuse every such write.
-        refuse_faults(find_seat_contact_refusal(kontakte=kontakte, seats=seats, email=seat_data.email, phone=seat_data.phone))
+        refuse_faults(find_seat_kontakt_refusal(kontakte=kontakte, seats=seats, email=seat_data.email, phone=seat_data.phone))
         return bewerbung_raw, seats
 
     if dry_run:

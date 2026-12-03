@@ -17,7 +17,7 @@ START, END = "2026-03-01", "2026-04-30"
 INSIDE = "2026-04-01"
 
 
-class TestTheApplicationWindow:
+class TestTheBewerbungWindow:
     """A closed application window taking a submission puts a school in the triage queue the league said it would not take."""
 
     WINDOW: dict[str, Any] = {"open": True, "start": START, "end": END}
@@ -49,7 +49,7 @@ class TestTheApplicationWindow:
         assert self.runs(saison_status="past") is False
 
 
-class TestTheRegistrationWindow:
+class TestTheRegistrierungWindow:
     """A link open where the league closed it, or shut to a late pupil, whose window's `end` makes a nominee rather than closing."""
 
     WINDOW: dict[str, Any] = {"open": True, "end": END}

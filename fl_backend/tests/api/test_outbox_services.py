@@ -50,7 +50,7 @@ SAISON_ID = "2026"
 OWN, OPPONENT = ObjectId("6890a1b2c3d4e5f607f40001"), ObjectId("6890a1b2c3d4e5f607f40002")
 SEATED = {"trainer": {"email": "theo@beispielschule.example.org", "einwilligung": {"confirmed_at": "2026-03-01"}}}
 # Ahead of the fixtures below, so an exit read then still owes their notices.
-EXIT_READ = datetime(2026, 4, 20, 12, tzinfo=clock.GERMANY)
+AUSTRITT_READ = datetime(2026, 4, 20, 12, tzinfo=clock.GERMANY)
 
 
 def test_every_mail_to_a_team_s_seats_names_the_team_it_goes_to():
@@ -75,7 +75,7 @@ def test_every_mail_to_a_team_s_seats_names_the_team_it_goes_to():
             occasion="dispatch",
         ),
     ]
-    (notice,) = austritt_notices_of(saison_id=SAISON_ID, team_id=OWN, spiele=[spiel], junctions=junctions, now=EXIT_READ)[
+    (notice,) = austritt_notices_of(saison_id=SAISON_ID, team_id=OWN, spiele=[spiel], junctions=junctions, now=AUSTRITT_READ)[
         junctions[OPPONENT]["_id"]
     ]
 

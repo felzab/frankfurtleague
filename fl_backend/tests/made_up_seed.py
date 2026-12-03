@@ -194,7 +194,7 @@ def applied(document: Mapping[str, Any], update: Mapping[str, Mapping[str, Any]]
 
 
 # One per row of a season, a colour being one team's.
-SAISON_COLOURS: Final = ("blau", "gruen", "rot", "gelb", "orange", "weiss", "schwarz", "grau")
+SAISON_TRIKOT_FARBEN: Final = ("blau", "gruen", "rot", "gelb", "orange", "weiss", "schwarz", "grau")
 
 # Pappel joined through its application for the planned season. Buche left the league and stands in no season, the
 # retired filter being the one way back to it.
@@ -203,7 +203,7 @@ TEAM_NAMES: Final = ("Ahorn", "Birke", "Eiche", "Linde", "Ulme", "Esche", "Kasta
 # The finished season, both groups on one pattern of scores by place in the round, so group A ends Ahorn 7, Birke 6, Eiche
 # 4, Linde 0 and group B Ulme, Esche, Kastanie, Weide alike; the third place was won outright, the final on penalties.
 FINISHED_SPIELTAGE: Final = (-280, -266, -252, -210, -196)
-GROUP_SCORES: Final = ((3, 0), (2, 1), (1, 1), (0, 2), (2, 1), (1, 0))
+GRUPPE_SCORES: Final = ((3, 0), (2, 1), (1, 1), (0, 2), (2, 1), (1, 0))
 KNOCKOUT_SCORES: Final[Mapping[int, Mapping[str, Any]]] = {
     13: {"tore": (2, 0)},
     14: {"tore": (1, 2)},
@@ -339,7 +339,7 @@ class MadeUpLeague:
             self._seats()
             self._requests()
             self._kader_rows()
-            self._registrations()
+            self._registrierungen()
         self._planned_saison()
         self._access()
 
@@ -365,11 +365,11 @@ class MadeUpLeague:
     # --- Venues and referees --------------------------------------------------------------------------------------
 
     def _spielorte_and_schiedsrichter(self) -> None:
-        def spielort(name: str, rent: int, at: dict[str, str], inactive_since: str | None) -> dict[str, Any]:
+        def spielort(name: str, mietpreis: int, at: dict[str, str], inactive_since: str | None) -> dict[str, Any]:
             return spielort_document(
                 ObjectId(),
                 name,
-                default_mietpreis=rent,
+                default_mietpreis=mietpreis,
                 address=at,
                 maps_query=compose_maps_query(name, FLAddress(**at)),
                 inactive_since=inactive_since,
@@ -493,15 +493,15 @@ class MadeUpLeague:
         start: str,
         end: str,
         drawn: str,
-        groups: Mapping[str, Sequence[str]],
+        gruppen: Mapping[str, Sequence[str]],
         dates: Sequence[tuple[str | None, str | None]],
         play: Callable[[int], Mapping[str, Any]],
         knockout: Mapping[int, tuple[str, str]] | None = None,
     ) -> Saison:
-        """One season drawn by the backend's draw over `groups`, then dated by `dates`, played by `play` and filled by `knockout`."""
+        """One season drawn by the backend's draw over `gruppen`, then dated by `dates`, played by `play` and filled by `knockout`."""
 
-        rules = rules_document(number_of_gruppen=len(groups))
-        entries = [(gruppe, name) for gruppe, names in groups.items() for name in names]
+        rules = rules_document(number_of_gruppen=len(gruppen))
+        entries = [(gruppe, name) for gruppe, names in gruppen.items() for name in names]
         rows = [
             saison_team_document(
                 saison_id,
@@ -510,7 +510,7 @@ class MadeUpLeague:
                 self.team_by_name[name]["shorthand"],
                 _id=ObjectId(),
                 gruppe=gruppe,
-                trikot_farbe=SAISON_COLOURS[index],
+                trikot_farbe=SAISON_TRIKOT_FARBEN[index],
             )
             for index, (gruppe, name) in enumerate(entries)
         ]
@@ -575,7 +575,7 @@ class MadeUpLeague:
             }
             # Within a group matchday group A's two pairs come first, then group B's in the same order.
             if nr <= 12:
-                return {**played, "tore": GROUP_SCORES[(spieltag - 1) * 2 + (nr - 1) % 2]}
+                return {**played, "tore": GRUPPE_SCORES[(spieltag - 1) * 2 + (nr - 1) % 2]}
             return {**played, **KNOCKOUT_SCORES[nr]}
 
         self.finished = self.saison(
@@ -584,7 +584,7 @@ class MadeUpLeague:
             start=self.day(-300),
             end=self.day(-150),
             drawn=self.day(-310),
-            groups={"A": ("Ahorn", "Birke", "Eiche", "Linde"), "B": ("Ulme", "Esche", "Kastanie", "Weide")},
+            gruppen={"A": ("Ahorn", "Birke", "Eiche", "Linde"), "B": ("Ulme", "Esche", "Kastanie", "Weide")},
             dates=[(self.day(offset), self.day(offset + 4 if index < 3 else offset)) for index, offset in enumerate(FINISHED_SPIELTAGE)],
             play=finished_play,
             knockout={13: ("Ahorn", "Esche"), 14: ("Ulme", "Birke"), 15: ("Esche", "Ulme"), 16: ("Ahorn", "Birke")},
@@ -648,7 +648,7 @@ class MadeUpLeague:
             start=self.day(-35),
             end=self.day(120),
             drawn=self.day(-40),
-            groups={"A": ("Ahorn", "Eiche", "Ulme", "Kastanie"), "B": ("Birke", "Linde", "Esche", "Weide")},
+            gruppen={"A": ("Ahorn", "Eiche", "Ulme", "Kastanie"), "B": ("Birke", "Linde", "Esche", "Weide")},
             dates=[
                 (self.day(-14), self.day(-10)),
                 (self.day(-2), self.day(2)),
@@ -816,14 +816,14 @@ class MadeUpLeague:
         # drive of the team's pages signs in as: a stored line-up, a locked one, an agreed date and several registrations.
         for project in PROJECTS:
             self.journey_seat(project["contact"]["team"], project["contact"]["trainer"])
-        contact = PEOPLE["others"]["contact"]
+        kontakt = PEOPLE["others"]["contact"]
         desktop_registering, phone_registering = (project["registering"] for project in PROJECTS)
         if desktop_registering["team"] != "Kastanie":
             raise ValueError(
                 f"the desktop's registration journey names {desktop_registering['team']}, where the seed seats its Ansprechperson at Kastanie"
             )
         self.journey_seat(
-            "Kastanie", desktop_registering["admitter"], self.confirmed_seat(contact["first_name"], contact["last_name"], contact["address"])
+            "Kastanie", desktop_registering["admitter"], self.confirmed_seat(kontakt["first_name"], kontakt["last_name"], kontakt["address"])
         )
         self.journey_seat(phone_registering["team"], phone_registering["admitter"])
 
@@ -856,7 +856,7 @@ class MadeUpLeague:
             reason="Am Spieltag ist unsere Halle belegt.",
             today=self.day(-3),
         )
-        proposals = [self.request(proposed, self.team_party("Birke"), -14, **decline["$set"])]
+        vorschlaege = [self.request(proposed, self.team_party("Birke"), -14, **decline["$set"])]
 
         # Match 12, asked of its referee and unanswered: the first pass closes the row for Weide's exit and owes him the
         # Einteilung's lifting, the one mail of the kind a journey can read.
@@ -884,7 +884,7 @@ class MadeUpLeague:
             self.request(proposed, self.schiedsrichter_of(proposed), -14),
             self.request(running.spiel(6), self.schiedsrichter_of(running.spiel(6)), -20, **schiedsrichter_agreed["$set"]),
         ]
-        self.spielbestaetigungen = [*proposals, asked_schiedsrichter, *journey_requests, *stated_requests]
+        self.spielbestaetigungen = [*vorschlaege, asked_schiedsrichter, *journey_requests, *stated_requests]
 
     # --- The squads -----------------------------------------------------------------------------------------------
 
@@ -892,7 +892,7 @@ class MadeUpLeague:
         """A pupil, publishing the name and no media, aged sixteen and a half: old enough two months back, under the media's eighteen."""
 
         on = self.consented if consented_on is None else consented_on
-        consent = compose_initial(
+        einwilligung = compose_initial(
             block={"scope": "kader_public", "confirmed_at": self.day(on), "media": False},
             at=self.stamp(on),
             text_versions=SPIELER_TEXT_VERSIONS,
@@ -903,7 +903,7 @@ class MadeUpLeague:
             last_name,
             email=email or f"{first_name}.{last_name}@schule.example".lower(),
             birth_date=self.day(-(16 * 365 + 183)),
-            einwilligung=consent,
+            einwilligung=einwilligung,
         )
 
     def kader_row(
@@ -970,7 +970,7 @@ class MadeUpLeague:
 
     # --- The registration links and what came through them --------------------------------------------------------
 
-    def _registrations(self) -> None:
+    def _registrierungen(self) -> None:
         # Each minted for copying. Group A's stay open past the window's end, the registration journeys' among them, and
         # Weide's opens as the link no longer valid (`find_team_departed_refusal`).
         self.invitations = {
@@ -987,7 +987,7 @@ class MadeUpLeague:
                     f"the registration journey opens {registering['token']}, which is no link the seed mints for {registering['team']}"
                 )
 
-        def registration(
+        def registrierung(
             person: Mapping[str, Any],
             submitted_on: int,
             *,
@@ -997,7 +997,7 @@ class MadeUpLeague:
         ) -> dict[str, Any]:
             """One pupil's row through a club's link, past the window's end, so its admission makes a nominee."""
 
-            consent = person["einwilligung"]
+            einwilligung = person["einwilligung"]
             return registrierung_document(
                 ObjectId(),
                 person["email"],
@@ -1012,10 +1012,10 @@ class MadeUpLeague:
                 stufe="Q2",
                 confirmed=registrierung_confirmed(
                     birth_date=person["birth_date"],
-                    today=consent["confirmed_at"],
-                    at=consent["evidence"]["scope"]["at"],
-                    scope=consent["scope"],
-                    media=consent["media"],
+                    today=einwilligung["confirmed_at"],
+                    at=einwilligung["evidence"]["scope"]["at"],
+                    scope=einwilligung["scope"],
+                    media=einwilligung["media"],
                 )
                 if confirmed
                 else None,
@@ -1024,12 +1024,12 @@ class MadeUpLeague:
 
         ole = PEOPLE["administration"]["registration"]
         self.registrierungen = [
-            registration(self.pupil(ole["first_name"], ole["last_name"]), -1),
-            registration(self.pupil("Pia", "Sander", -2), -3, confirmed=True),
-            registration(self.pupil("Ben", "Stark"), -4, decision={"made_at": self.day(-2), "reason": "other_person"}),
-            # The one waiting on each contact's journey's seat (`contact`'s `pupil`), confirmed yesterday.
+            registrierung(self.pupil(ole["first_name"], ole["last_name"]), -1),
+            registrierung(self.pupil("Pia", "Sander", -2), -3, confirmed=True),
+            registrierung(self.pupil("Ben", "Stark"), -4, decision={"made_at": self.day(-2), "reason": "other_person"}),
+            # The one waiting on each contact's journey's seat (`kontakt`'s `pupil`), confirmed yesterday.
             *(
-                registration(
+                registrierung(
                     self.pupil(project["contact"]["pupil"]["first_name"], project["contact"]["pupil"]["last_name"], -1),
                     -2,
                     team_name=project["contact"]["team"],
@@ -1078,7 +1078,7 @@ class MadeUpLeague:
 
     # --- The planned season ---------------------------------------------------------------------------------------
 
-    def application(
+    def bewerbung(
         self,
         *,
         submitted_on: int,
@@ -1127,7 +1127,7 @@ class MadeUpLeague:
         def decision_on(made_on: int, reason: str | None = None) -> dict[str, Any]:
             return {"made_at": self.day(made_on), "reason": reason}
 
-        accepted_new_school = self.application(
+        accepted_new_school = self.bewerbung(
             new_school=("Pappel", TEAM_NAMES.index("Pappel")),
             submitted_on=-20,
             wunschfarbe="gelb",
@@ -1140,7 +1140,7 @@ class MadeUpLeague:
             team_id=self.team_by_name["Pappel"]["_id"],
             decision=decision_on(-4),
         )
-        accepted_team = self.application(
+        accepted_team = self.bewerbung(
             picked="Ulme",
             submitted_on=-18,
             wunschfarbe="blau",
@@ -1153,7 +1153,7 @@ class MadeUpLeague:
             decision=decision_on(-4),
         )
         # Its Ansprechperson's mail bounced, which the seat's row says, for an administrator to correct the address.
-        self.bounced = self.application(
+        self.bounced = self.bewerbung(
             new_school=(PEOPLE["firstPass"]["applications"]["left"], 4),
             submitted_on=-2,
             wunschfarbe="orange",
@@ -1166,7 +1166,7 @@ class MadeUpLeague:
         erased = PEOPLE["firstPass"]["erased"]
         self.bewerbungen = [
             # Nobody has answered.
-            self.application(
+            self.bewerbung(
                 new_school=("Akazie", 0),
                 submitted_on=-1,
                 wunschfarbe="rot",
@@ -1178,7 +1178,7 @@ class MadeUpLeague:
                 },
             ),
             # Every seat confirmed: a new school ready for the acceptance, wishing for a colour the season has taken.
-            self.application(
+            self.bewerbung(
                 new_school=("Erle", 1),
                 submitted_on=-10,
                 wunschfarbe="blau",
@@ -1190,14 +1190,14 @@ class MadeUpLeague:
             ),
             # A picked club ready for the acceptance, its Trainer holding the Ansprechperson's seat too, and the same club's
             # second application beside it, the Dublette.
-            self.application(
+            self.bewerbung(
                 picked="Kastanie",
                 submitted_on=-9,
                 wunschfarbe="gruen",
                 trainer_is_also="ansprechperson",
                 states={"trainer": self.confirmed_seat("Kira", "Kolb"), "stellvertretung": self.confirmed_seat("Kurt", "Kolb")},
             ),
-            self.application(
+            self.bewerbung(
                 picked="Kastanie",
                 owner="kastanie-second",
                 submitted_on=-2,
@@ -1209,7 +1209,7 @@ class MadeUpLeague:
                 },
             ),
             # A confirmed seat, a reminded one and a Widerspruch.
-            self.application(
+            self.bewerbung(
                 new_school=("Holunder", 2),
                 submitted_on=-6,
                 wunschfarbe="violett",
@@ -1220,7 +1220,7 @@ class MadeUpLeague:
                 },
             ),
             # A seat emptied by an erasure, the others' links still running.
-            self.application(
+            self.bewerbung(
                 new_school=("Hasel", 3),
                 submitted_on=-2,
                 wunschfarbe="tuerkis",
@@ -1233,7 +1233,7 @@ class MadeUpLeague:
             self.bounced,
             # Past its deadline: the first pass, a minute after the frontend starts, erases it and tells the Trainerin, the
             # one seat that confirmed, the one deletion a journey can read.
-            self.application(
+            self.bewerbung(
                 new_school=(PEOPLE["firstPass"]["applications"]["lapsed"], 6),
                 owner="laerche",
                 submitted_on=-16,
@@ -1245,7 +1245,7 @@ class MadeUpLeague:
                 },
             ),
             # Declined with a seat still open, whose link the decision ended.
-            self.application(
+            self.bewerbung(
                 new_school=("Flieder", 5),
                 submitted_on=-12,
                 wunschfarbe="flieder",
@@ -1475,7 +1475,7 @@ def unplayed(league: MadeUpLeague, row: dict[str, Any], *, undated: bool = False
     row.update(ergebnis=None, elfmeterschiessen=None, sonderereignis=None)
     if undated:
         row.update(date=None, time=None)
-    league.spielberichte = [report for report in league.spielberichte if report["spiel_id"] != row["_id"]]
+    league.spielberichte = [spielbericht for spielbericht in league.spielberichte if spielbericht["spiel_id"] != row["_id"]]
     league.aufstellungen = [aufstellung for aufstellung in league.aufstellungen if aufstellung["spiel_id"] != row["_id"]]
 
 
@@ -1484,8 +1484,8 @@ def played(
 ) -> None:
     """`row` played as `tore` says, its sides named where the knockout has none yet."""
 
-    for key, name, goals in zip(("team1", "team2"), sides or (None, None), tore, strict=True):
-        row[key] = {"team_id": league.team_by_name[name]["_id"], "tore": goals} if name is not None else {**row[key], "tore": goals}
+    for key, name, side_tore in zip(("team1", "team2"), sides or (None, None), tore, strict=True):
+        row[key] = {"team_id": league.team_by_name[name]["_id"], "tore": side_tore} if name is not None else {**row[key], "tore": side_tore}
     row.update(ergebnis=f"{tore[0]}:{tore[1]}", elfmeterschiessen=elfmeterschiessen)
 
 

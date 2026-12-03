@@ -49,7 +49,7 @@ def kader_row(spieler_id: ObjectId, saison_id: str, **fields: Any) -> dict[str, 
     return saison_spieler_document(spieler_id, saison_id, TEAM_OID, **fields)
 
 
-def registration(registrierung_id: ObjectId, email: str, *, declined: bool = False, last_name: str = "Muster") -> dict[str, Any]:
+def registrierung(registrierung_id: ObjectId, email: str, *, declined: bool = False, last_name: str = "Muster") -> dict[str, Any]:
     document = registrierung_document(
         registrierung_id,
         email,
@@ -73,17 +73,17 @@ def a_due_pupil(position: int) -> dict[Collection, list[dict[str, Any]]]:
     return {
         Collection.SPIELER: [pupil(spieler_id, address_of(position))],
         Collection.SAISON_SPIELER: [kader_row(spieler_id, "2023"), kader_row(spieler_id, "2024")],
-        Collection.REGISTRIERUNGEN: [registration(numbered(5000 + position), address_of(position), declined=True)],
+        Collection.REGISTRIERUNGEN: [registrierung(numbered(5000 + position), address_of(position), declined=True)],
     }
 
 
-def a_report_naming(position: int) -> dict[Collection, list[dict[str, Any]]]:
+def a_spielbericht_naming(position: int) -> dict[Collection, list[dict[str, Any]]]:
     """A report naming that due pupil among its scorers: what makes a pupil's erasure its costliest."""
 
-    report = spielbericht_document({"_id": numbered(7000 + position), "saison_id": "2024"})
-    report["bericht"]["scorers"][0]["spieler_id"] = numbered(position)
+    spielbericht = spielbericht_document({"_id": numbered(7000 + position), "saison_id": "2024"})
+    spielbericht["bericht"]["scorers"][0]["spieler_id"] = numbered(position)
 
-    return {Collection.SPIELBERICHTE: [report]}
+    return {Collection.SPIELBERICHTE: [spielbericht]}
 
 
 async def seeded(database: AsyncDatabase, *shapes: Mapping[Collection, list[dict[str, Any]]]) -> None:

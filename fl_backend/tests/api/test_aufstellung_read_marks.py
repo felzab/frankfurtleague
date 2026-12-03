@@ -50,7 +50,7 @@ def test_each_mark_opens_the_phase_it_names(now: datetime, phase: str):
         ),
     ],
 )
-def test_a_day_back_across_a_clock_change_keeps_the_kickoffs_clock_time(
+def test_a_day_back_across_a_clock_change_keeps_the_anpfiffs_clock_time(
     date: str, reminder_from: datetime, due_at: datetime, locks_at: datetime
 ):
     """A Sunday 16:00 kick-off is due at 16:00 on the Saturday and reminded from 16:00 on the Friday; the lock is one real hour."""

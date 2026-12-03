@@ -154,11 +154,11 @@ class TestAPupilWhoNeverJoinedAKader:
         assert held == {LONE_FIRST_NAME: []}
 
 
-def a_report_naming(*, scorers: list[ObjectId | None], carded: list[ObjectId]) -> dict[str, Any]:
+def a_spielbericht_naming(*, scorers: list[ObjectId | None], carded: list[ObjectId]) -> dict[str, Any]:
     """A report on a fixture of its own, adopted, so a repoint that touched the adoption shows as one."""
 
-    report = spielbericht_document({"_id": ObjectId(), "saison_id": SAISON_ID})
-    bericht = report["bericht"]
+    spielbericht = spielbericht_document({"_id": ObjectId(), "saison_id": SAISON_ID})
+    bericht = spielbericht["bericht"]
     bericht["scorers"] = [
         {"side": "team1", "spieler_id": scorer, "minute": str(10 + index), "eigentor": False} for index, scorer in enumerate(scorers)
     ]
@@ -168,13 +168,13 @@ def a_report_naming(*, scorers: list[ObjectId | None], carded: list[ObjectId]) -
     bericht["ergebnis_vorschlag"] = {"team1_tore": len(scorers), "team2_tore": 0, "elfmeterschiessen": None, "sonderereignis": None}
     bericht["adopted"] = True
 
-    return report
+    return spielbericht
 
 
 class TestTheirEntriesNameNobody:
     """A report is the league's record of the match, so it stays; the entries naming them name nobody instead."""
 
-    async def test_no_entry_names_them_and_every_other_entry_and_report_stands(self, mongo_replica_set_url: str):
+    async def test_no_entry_names_them_and_every_other_entry_and_spielbericht_stands(self, mongo_replica_set_url: str):
         """Catches an erasure reaching one array alone, every element of one, or a report naming somebody else."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -183,19 +183,19 @@ class TestTheirEntriesNameNobody:
             await database[Collection.SPIELER].insert_many([document, other])
             spieler_id, other_id = document["_id"], other["_id"]
 
-            theirs = a_report_naming(scorers=[spieler_id, other_id, None, spieler_id], carded=[other_id, spieler_id])
-            elsewhere = a_report_naming(scorers=[other_id], carded=[other_id])
-            nobody = a_report_naming(scorers=[], carded=[])
+            theirs = a_spielbericht_naming(scorers=[spieler_id, other_id, None, spieler_id], carded=[other_id, spieler_id])
+            elsewhere = a_spielbericht_naming(scorers=[other_id], carded=[other_id])
+            nobody = a_spielbericht_naming(scorers=[], carded=[])
             await database[Collection.SPIELBERICHTE].insert_many([theirs, elsewhere, nobody])
 
-            async def reports() -> dict[ObjectId, dict[str, Any]]:
+            async def spielberichte() -> dict[ObjectId, dict[str, Any]]:
                 return {row["_id"]: row for row in await database[Collection.SPIELBERICHTE].find().to_list(length=None)}
 
             # Read back rather than taken from the seed, which the driver stores and answers in its own datetime form.
-            seeded = await reports()
+            seeded = await spielberichte()
             await erase_the_pupil(database, client, spieler_id)
 
-            theirs, elsewhere, nobody, stored = theirs["_id"], elsewhere["_id"], nobody["_id"], await reports()
+            theirs, elsewhere, nobody, stored = theirs["_id"], elsewhere["_id"], nobody["_id"], await spielberichte()
 
         emptied, before = stored[theirs]["bericht"], seeded[theirs]["bericht"]
 

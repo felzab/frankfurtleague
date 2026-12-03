@@ -14,7 +14,7 @@ class PhaseSchedule:
     spiele_per_spieltag: int
 
 
-def group_spieltage(teams_per_gruppe: int) -> int:
+def gruppe_spieltage(teams_per_gruppe: int) -> int:
     """How many matchdays a single round robin of `teams_per_gruppe` teams takes, an odd group taking one more for its bye."""
 
     if teams_per_gruppe < 2:
@@ -22,7 +22,7 @@ def group_spieltage(teams_per_gruppe: int) -> int:
     return teams_per_gruppe - 1 if teams_per_gruppe % 2 == 0 else teams_per_gruppe
 
 
-def group_spiele_per_spieltag(number_of_gruppen: int, teams_per_gruppe: int) -> int:
+def gruppe_spiele_per_spieltag(number_of_gruppen: int, teams_per_gruppe: int) -> int:
     """How many matches one group matchday holds across every group, an odd group pairing all but the team on its bye."""
 
     return number_of_gruppen * (teams_per_gruppe // 2)
@@ -55,16 +55,16 @@ def schedule_for(rules: FLSaisonRules) -> tuple[PhaseSchedule, ...]:
     schedule = [
         PhaseSchedule(
             phase="gruppenphase",
-            spieltage=group_spieltage(rules.teams_per_gruppe),
-            spiele_per_spieltag=group_spiele_per_spieltag(rules.number_of_gruppen, rules.teams_per_gruppe),
+            spieltage=gruppe_spieltage(rules.teams_per_gruppe),
+            spiele_per_spieltag=gruppe_spiele_per_spieltag(rules.number_of_gruppen, rules.teams_per_gruppe),
         )
     ]
 
     remaining = qualifier_count(rules)
     for phase in knockout_phases_for(remaining):
         # The Finale's matchday also holds the match for third place, which every bracket plays.
-        matches = remaining // 2 + (1 if phase == "finale" else 0)
-        schedule.append(PhaseSchedule(phase=phase, spieltage=1, spiele_per_spieltag=matches))
+        spiele = remaining // 2 + (1 if phase == "finale" else 0)
+        schedule.append(PhaseSchedule(phase=phase, spieltage=1, spiele_per_spieltag=spiele))
         remaining //= 2
 
     return tuple(schedule)

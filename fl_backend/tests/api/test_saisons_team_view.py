@@ -27,14 +27,14 @@ def side(name: str, tore: int | None) -> dict[str, Any]:
 
 
 def spiel(spiel_nr: int, home: str, away: str, ergebnis: str | None = None) -> dict[str, Any]:
-    goals = (None, None) if ergebnis is None else tuple(int(count) for count in ergebnis.split(":"))
+    tore = (None, None) if ergebnis is None else tuple(int(count) for count in ergebnis.split(":"))
     return documents.spiel_document(
         spiel_id=ObjectId(),
         saison_id=SAISON,
         spiel_nr=spiel_nr,
         spieltag_id=SPIELTAG,
-        team1=side(home, goals[0]),
-        team2=side(away, goals[1]),
+        team1=side(home, tore[0]),
+        team2=side(away, tore[1]),
         ergebnis=ergebnis,
     )
 
@@ -87,7 +87,7 @@ async def test_the_teams_page_lists_the_saison_s_teams_by_name_each_departure_ma
 
 
 @pytest.mark.db
-async def test_the_team_page_holds_its_own_row_matches_and_kader(seeded_url: str):
+async def test_the_team_page_holds_its_own_row_spiele_and_kader(seeded_url: str):
     response = await get_team(saison_id=SAISON, team_id=TEAMS["Delta"], **wired(get_team, shared_client(seeded_url)[DATABASE_NAME]))
 
     assert response.standing is not None

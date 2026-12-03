@@ -188,7 +188,7 @@ class TestTheSaisonsListRead:
         assert ObjectId(BEWERBUNG_ID.format(flood[0])) not in served
         assert served[LIST_LIMIT_DEFAULT:] == [ObjectId(BEWERBUNG_ID.format(index)) for index in (DECLINED, NEW_SCHOOL, ALSO_PICKED, PICKED)]
 
-    async def test_the_offer_marks_the_group_an_acceptance_would_be_refused_on(self, mongo_replica_set_url: str):
+    async def test_the_offer_marks_the_gruppe_an_acceptance_would_be_refused_on(self, mongo_replica_set_url: str):
         """The dialog's greyed entry and `entry_gruppe_full` read one bound, so a page offers nothing the write refuses."""
 
         async with on_the_view_corpus(mongo_replica_set_url) as database:

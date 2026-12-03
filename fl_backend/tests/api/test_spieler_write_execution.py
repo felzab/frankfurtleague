@@ -176,7 +176,7 @@ class TestTheOneSave:
         assert code == Code.VERSION_STALE
         assert person["first_name"] == "Max"
 
-    async def test_both_halves_land_and_leave_the_consent_record_and_the_marker_standing(self, mongo_replica_set_url: str):
+    async def test_both_halves_land_and_leave_the_einwilligung_record_and_the_marker_standing(self, mongo_replica_set_url: str):
         """Each half's `$set` names only the payload's keys, the person's from a list a field can fall out of, against a real update."""
 
         async with on_a_database(mongo_replica_set_url) as database:

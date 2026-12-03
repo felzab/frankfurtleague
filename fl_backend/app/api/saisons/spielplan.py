@@ -97,14 +97,14 @@ def bracket_seeding(*, number_of_gruppen: int, qualifiers_per_gruppe: int) -> tu
     if len(offered) != number_of_gruppen:
         raise ValueError(f"a season of {number_of_gruppen} groups needs that many names, and the closed set holds {len(offered)}")
 
-    placing_at = _seed_at_slot(qualifiers_per_gruppe)
+    platz_at = _seed_at_slot(qualifiers_per_gruppe)
     # `max`, or the draw repeats one pair and leaves another out. A divisor that also fits scores the
     # same and ships a different row, so the seeding is this one and no other.
     shift_of = max(number_of_gruppen, qualifiers_per_gruppe)
 
     # One qualifier of every group per block of `number_of_gruppen` slots, the latest two of one group can meet; pairing
     # partnered groups alone fixes who meets and not where.
-    return tuple((offered[(slot % number_of_gruppen) ^ (slot // shift_of)], placing_at[slot % qualifiers_per_gruppe]) for slot in range(field))
+    return tuple((offered[(slot % number_of_gruppen) ^ (slot // shift_of)], platz_at[slot % qualifiers_per_gruppe]) for slot in range(field))
 
 
 def _teams_by_gruppe(rules: FLSaisonRules, entered: Sequence[EnteredTeam]) -> dict[FLGruppenNames, tuple[EnteredTeam, ...]]:

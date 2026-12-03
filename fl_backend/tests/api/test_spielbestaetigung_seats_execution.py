@@ -175,7 +175,7 @@ def expected(name: str) -> tuple[str, Any]:
     return left_behind(name, REASONS[name]["answer"])
 
 
-class TestALeavingContactsReasonsGo:
+class TestALeavingKontaktsReasonsGo:
     """Every reason typed from the seat the person leaves goes from its row; the answer stays."""
 
     @pytest.mark.parametrize(

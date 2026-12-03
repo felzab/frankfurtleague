@@ -25,7 +25,7 @@ HOME, AWAY, REPLACED = ObjectId("6890a1b2c3d4e5f607430002"), ObjectId("6890a1b2c
 NAMED, INTERNAL = ObjectId("6890a1b2c3d4e5f607430011"), ObjectId("6890a1b2c3d4e5f607430012")
 
 
-def adopted_match() -> dict[str, Any]:
+def adopted_spiel() -> dict[str, Any]:
     """A 2:0 the report proposed, the administrator adopted and nobody changed since."""
 
     return documents.spiel_document(
@@ -41,7 +41,7 @@ def adopted_match() -> dict[str, Any]:
     )
 
 
-def report_of(spiel: dict[str, Any], **bericht: Any) -> dict[str, Any]:
+def spielbericht_of(spiel: dict[str, Any], **bericht: Any) -> dict[str, Any]:
     """Two goals for the home side, one by a named pupil and one by nobody named; a card to an internal pupil and one to an erased one."""
 
     return documents.spielbericht_document(
@@ -69,9 +69,9 @@ def report_of(spiel: dict[str, Any], **bericht: Any) -> dict[str, Any]:
         pytest.param({"adopted": False}, False, id="never adopted, or corrected since"),
     ],
 )
-def test_only_an_adopted_report_publishes_its_scorers_and_cards(adoption: dict[str, Any], public: bool):
-    spiel = adopted_match()
-    served = compose_public_bericht(report_of(spiel, **adoption), spiel)
+def test_only_an_adopted_spielbericht_publishes_its_scorers_and_cards(adoption: dict[str, Any], public: bool):
+    spiel = adopted_spiel()
+    served = compose_public_bericht(spielbericht_of(spiel, **adoption), spiel)
 
     assert (served.scorers is not None, served.cards is not None) == (public, public)
 
@@ -79,12 +79,12 @@ def test_only_an_adopted_report_publishes_its_scorers_and_cards(adoption: dict[s
 def test_a_card_names_the_pupil_it_was_shown_to():
     """The seeded report's cards name nobody the public may read, so a card serving nobody would pass every case below."""
 
-    spiel = adopted_match()
-    report = report_of(spiel)
+    spiel = adopted_spiel()
+    spielbericht = spielbericht_of(spiel)
     to_named = {"side": "team2", "spieler_id": NAMED, "minute": "60", "colour": "gelb"}
     joined = {
-        **report,
-        "bericht": {**report["bericht"], "cards": [to_named]},
+        **spielbericht,
+        "bericht": {**spielbericht["bericht"], "cards": [to_named]},
         PUBLIC_PERSONS_AS: [{"_id": NAMED, "first_name": "Maxim", "last_name": "M."}],
     }
 
@@ -94,14 +94,14 @@ def test_a_card_names_the_pupil_it_was_shown_to():
     assert [card.spieler.model_dump() for card in served.cards] == [{"first_name": "Maxim", "last_name": "M."}]
 
 
-def named_only_match() -> dict[str, Any]:
-    """A 1:0 the report proposed and the administrator adopted, beside `adopted_match` in the same season."""
+def named_only_spiel() -> dict[str, Any]:
+    """A 1:0 the report proposed and the administrator adopted, beside `adopted_spiel` in the same season."""
 
     return documents.spiel_document(
         spiel_id=ObjectId("6890a1b2c3d4e5f607430022"),
         saison_id=SAISON,
         spiel_nr=2,
-        spieltag_id=adopted_match()["spieltag_id"],
+        spieltag_id=adopted_spiel()["spieltag_id"],
         team1={"team_id": HOME, "tore": 1},
         team2={"team_id": AWAY, "tore": 0},
         ergebnis="1:0",
@@ -110,7 +110,7 @@ def named_only_match() -> dict[str, Any]:
     )
 
 
-def named_only_report(spiel: dict[str, Any]) -> dict[str, Any]:
+def named_only_spielbericht(spiel: dict[str, Any]) -> dict[str, Any]:
     """One goal by the named pupil and no card: no entry naming nobody, whose null would join every pupil to the report."""
 
     return documents.spielbericht_document(
@@ -127,7 +127,7 @@ def named_only_report(spiel: dict[str, Any]) -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
-    spiel = adopted_match()
+    spiel = adopted_spiel()
     internal = {**documents.EINWILLIGUNG, "scope": "internal"}
 
     async def seed(database: AsyncDatabase) -> None:
@@ -136,8 +136,8 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         await database[Collection.SAISON_TEAMS].insert_many(
             [documents.saison_team_document(SAISON, HOME, "Alpha", "ALP"), documents.saison_team_document(SAISON, AWAY, "Beta", "BET")]
         )
-        await database[Collection.SPIELE].insert_many([spiel, named_only_match()])
-        await database[Collection.SPIELBERICHTE].insert_many([report_of(spiel), named_only_report(named_only_match())])
+        await database[Collection.SPIELE].insert_many([spiel, named_only_spiel()])
+        await database[Collection.SPIELBERICHTE].insert_many([spielbericht_of(spiel), named_only_spielbericht(named_only_spiel())])
         await database[Collection.SPIELER].insert_many(
             [
                 documents.spieler_document(NAMED, "Maxim", "Müller"),
@@ -170,7 +170,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
 
 async def the_page(url: str, spiel_id: ObjectId | None = None) -> Any:
-    return await get_spiel(saison_id=SAISON, spiel_id=spiel_id or adopted_match()["_id"], **wired(get_spiel, shared_client(url)[DATABASE_NAME]))
+    return await get_spiel(saison_id=SAISON, spiel_id=spiel_id or adopted_spiel()["_id"], **wired(get_spiel, shared_client(url)[DATABASE_NAME]))
 
 
 def test_an_aufstellungs_nameless_rows_read_alike_after_its_named_ones():
@@ -187,7 +187,7 @@ def test_an_aufstellungs_nameless_rows_read_alike_after_its_named_ones():
         ],
     }
 
-    served = compose_public_aufstellungen({**adopted_match(), PUBLIC_AUFSTELLUNGEN_AS: [joined]})
+    served = compose_public_aufstellungen({**adopted_spiel(), PUBLIC_AUFSTELLUNGEN_AS: [joined]})
 
     assert served.team1 is not None and served.team2 is None
     nobody = dict.fromkeys(("first_name", "last_name", "nummer", "position", "rolle"))
@@ -212,10 +212,10 @@ async def test_each_entry_reads_as_a_name_or_as_nobody(seeded_url: str):
 
 
 @pytest.mark.db
-async def test_a_report_naming_only_pupils_joins_each_by_their_id(seeded_url: str):
+async def test_a_spielbericht_naming_only_pupils_joins_each_by_their_id(seeded_url: str):
     """The case above holds a null entry, which a broken join matches against every pupil and so still names the scorer."""
 
-    scorers = (await the_page(seeded_url, named_only_match()["_id"])).bericht.scorers
+    scorers = (await the_page(seeded_url, named_only_spiel()["_id"])).bericht.scorers
 
     assert scorers is not None
     assert [scorer.spieler.model_dump() for scorer in scorers] == [{"first_name": "Maxim", "last_name": "M."}]

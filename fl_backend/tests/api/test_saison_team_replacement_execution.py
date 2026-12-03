@@ -65,7 +65,7 @@ INCOMING_SIDE = {"team_id": INCOMING, "tore": None}
 # The day the replacement runs, and a departure from the same squad that predates it.
 REPLACED_ON = "2026-04-15"
 # After the replacement day, and the season's start unless a case says so, so the season it runs on has not started.
-FIRST_GROUP_SPIEL_DAY = "2026-05-01"
+FIRST_GRUPPE_SPIEL_DAY = "2026-05-01"
 LEFT_EARLIER_ON = "2026-03-01"
 
 # A prefix of their own, so a squad row's id cannot be mistaken for a club's in a failure message.
@@ -174,7 +174,7 @@ def gruppen_spiel(
         saison_id=saison_id,
         spiel_nr=spiel_nr,
         spieltag_id=SPIELTAG_OID,
-        date=FIRST_GROUP_SPIEL_DAY,
+        date=FIRST_GRUPPE_SPIEL_DAY,
         time="18:00:00",
         team1=side(home, tore[0]),
         team2=side(away, tore[1]),
@@ -214,7 +214,7 @@ async def on_a_seeded_saison(
     *,
     spiele: Sequence[dict[str, Any]] | None = None,
     saison_status: str = "active",
-    start_date: str = FIRST_GROUP_SPIEL_DAY,
+    start_date: str = FIRST_GRUPPE_SPIEL_DAY,
 ) -> AsyncGenerator[AsyncDatabase]:
     """Activated and not yet started by default: a club leaving before the start is the one a replacement takes."""
 

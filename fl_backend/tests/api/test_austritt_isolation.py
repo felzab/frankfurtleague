@@ -17,7 +17,7 @@ from tests import documents
 from tests.database import a_clean_database
 from tests.isolation import InterleavedCollection, outcome_of
 from tests.spiel_saves import call_patch, payload_for
-from tests.team_writes import record_the_exit
+from tests.team_writes import record_the_austritt
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -28,9 +28,9 @@ SAISON_ID = "2026"
 # After the season's seeded start, so the exit is taken, and before the exit's own day.
 TODAY = "2026-05-01"
 NOW = datetime(2026, 5, 1, 12, tzinfo=ZoneInfo("Europe/Berlin"))
-EXIT_DAY = "2026-05-10"
-BEFORE_THE_EXIT = "2026-05-05"
-AFTER_THE_EXIT = "2026-05-20"
+AUSTRITT_DAY = "2026-05-10"
+BEFORE_THE_AUSTRITT = "2026-05-05"
+AFTER_THE_AUSTRITT = "2026-05-20"
 BEFORE_TODAY = "2026-04-20"
 
 DEPARTED = ObjectId("6890a1b2c3d4e5f607780001")
@@ -44,7 +44,7 @@ ITS_PAST = ObjectId("6890a1b2c3d4e5f607780013")
 
 NAMES = {DEPARTED: "Goethe", OPPONENT: "Schiller", OTHER: "Lessing"}
 
-EXIT = {"type": "rueckzug", "reason": "Schulwechsel", "date": EXIT_DAY}
+AUSTRITT = {"type": "rueckzug", "reason": "Schulwechsel", "date": AUSTRITT_DAY}
 
 
 def side(team_id: ObjectId) -> dict[str, Any]:
@@ -74,8 +74,8 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
         )
         await database[Collection.SPIELE].insert_many(
             [
-                spiel(ITS_OWN, 1, DEPARTED, OPPONENT, BEFORE_THE_EXIT),
-                spiel(OTHERS, 2, OTHER, OPPONENT, AFTER_THE_EXIT, saison_phase="viertelfinale"),
+                spiel(ITS_OWN, 1, DEPARTED, OPPONENT, BEFORE_THE_AUSTRITT),
+                spiel(OTHERS, 2, OTHER, OPPONENT, AFTER_THE_AUSTRITT, saison_phase="viertelfinale"),
                 spiel(ITS_PAST, 3, DEPARTED, OPPONENT, BEFORE_TODAY),
             ]
         )
@@ -83,20 +83,22 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
         yield database, client
 
 
-class TestAnExitLandingMidSaveIsJudgedAgain:
+class TestAnAustrittLandingMidSaveIsJudgedAgain:
     """The save judges no exit, and writes a fixture fielding the club from its exit's day on."""
 
     @pytest.mark.parametrize(
         ("spiel_id", "overrides"),
         [
-            pytest.param(ITS_OWN, {"date": AFTER_THE_EXIT}, id="its-own-fixture-moved-past-the-exit"),
+            pytest.param(ITS_OWN, {"date": AFTER_THE_AUSTRITT}, id="its-own-fixture-moved-past-the-exit"),
             # A fixture fielding the club only once the save lands, which an anchor on the club's own fixtures misses.
             pytest.param(OTHERS, {"team1": side(DEPARTED)}, id="the-club-newly-fielded-past-the-exit"),
             # Dated before today, which an anchor on the fixtures still to come misses.
-            pytest.param(ITS_PAST, {"date": AFTER_THE_EXIT}, id="its-fixture-gone-by-moved-past-the-exit"),
+            pytest.param(ITS_PAST, {"date": AFTER_THE_AUSTRITT}, id="its-fixture-gone-by-moved-past-the-exit"),
         ],
     )
-    async def test_the_save_is_refused_on_the_exit_that_landed_under_it(self, mongo_replica_set_url: str, spiel_id: ObjectId, overrides: Any):
+    async def test_the_save_is_refused_on_the_austritt_that_landed_under_it(
+        self, mongo_replica_set_url: str, spiel_id: ObjectId, overrides: Any
+    ):
         """Drop the season's fixtures' anchor from `put_austritt` and this fails: both commit."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -104,11 +106,11 @@ class TestAnExitLandingMidSaveIsJudgedAgain:
             assert stored is not None
             spiel_data = await payload_for(database, spiel_id, **overrides)
 
-            async def the_exit() -> None:
-                await record_the_exit(database, EXIT, team_id=DEPARTED, saison_id=SAISON_ID, today=TODAY, germany_now=NOW)
+            async def the_austritt() -> None:
+                await record_the_austritt(database, AUSTRITT, team_id=DEPARTED, saison_id=SAISON_ID, today=TODAY, germany_now=NOW)
 
             # Just before the fixture's write, after every read the judgement makes.
-            spiele = InterleavedCollection(database[Collection.SPIELE], the_exit, before="find_one_and_update")
+            spiele = InterleavedCollection(database[Collection.SPIELE], the_austritt, before="find_one_and_update")
             outcome = await outcome_of(call_patch(database, client, spiel_id, spiel_data, confirming=[], now=NOW, spiele=spiele))
             row = await database[Collection.SAISON_TEAMS].find_one({"saison_id": SAISON_ID, "team_id": DEPARTED})
             assert row is not None
@@ -117,7 +119,7 @@ class TestAnExitLandingMidSaveIsJudgedAgain:
             assert now_stored is not None
             slot = ("date", "team1")
 
-            exit_day, slot_before, slot_after = row["austritt"]["date"], [stored[key] for key in slot], [now_stored[key] for key in slot]
+            austritt_day, slot_before, slot_after = row["austritt"]["date"], [stored[key] for key in slot], [now_stored[key] for key in slot]
 
-        assert (outcome, exit_day) == (Code.ELIGIBILITY_DISQUALIFIED, EXIT_DAY)
+        assert (outcome, austritt_day) == (Code.ELIGIBILITY_DISQUALIFIED, AUSTRITT_DAY)
         assert slot_after == slot_before, "the save landed beside the exit, fielding a club that left"

@@ -12,7 +12,7 @@ from app.api.schiedsrichter.schemas import (
 )
 from app.api.spielberichte.services import takes_a_bericht
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, OWN_ROW_FIELDS
-from app.api.spielbestaetigungen.services import AnsetzungState, exit_ends_the_booking, schiedsrichter_state_of
+from app.api.spielbestaetigungen.services import AnsetzungState, austritt_ends_the_booking, schiedsrichter_state_of
 from app.api.spiele.schemas import SONDEREREIGNIS_KEEPING_ITS_SLOT, is_played, unplayed_filter
 from app.api.spiele.services import build_spiele_pipeline
 from app.core import clock
@@ -409,7 +409,7 @@ def compose_self_spiel(spiel: Mapping[str, Any], *, now: datetime) -> FLSchiedsr
     # One row: a fixture's season always stands, and the read joins it by its id.
     [saison] = spiel[SAISON_AS]
     # A club out by the fixture's day ends the booking, as the pass's notice told the referee.
-    officiates = not exit_ends_the_booking(spiel)
+    officiates = not austritt_ends_the_booking(spiel)
     # As the report's own read judges its form open.
     reportable = officiates and takes_a_bericht(spiel, now=now) and saison["status"] != "past"
     submitted_at = None if bericht is None else bericht.get("submitted_at")

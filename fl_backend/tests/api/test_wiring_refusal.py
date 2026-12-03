@@ -11,14 +11,14 @@ from app.core.codes import Code
 from app.core.exceptions import APIError, Subject
 from tests.payloads import PayloadFactory, SpielFactory, gruppenplatz, sieger, spiel_patch_body, verlierer
 
-MATCH_ID = "6890a1b2c3d4e5f60720{:04d}"
+SPIEL_ID = "6890a1b2c3d4e5f60720{:04d}"
 
 
 @pytest.fixture
 def spiel_at(spiel: PayloadFactory) -> SpielFactory:
     def make(nr: int, phase: str, **overrides: Any) -> dict[str, Any]:
         return spiel(
-            _id=MATCH_ID.format(nr),
+            _id=SPIEL_ID.format(nr),
             spiel_nr=nr,
             saison_phase=phase,
             ergebnis=None,
@@ -68,22 +68,22 @@ WIRING_REFUSAL = (HTTPStatus.CONFLICT, Code.WIRING_UNSUPPORTED, (), None)
 class TestPhaseRules:
     """Where a source may point: a knockout match of a strictly earlier round, and nowhere else."""
 
-    def test_a_group_spiel_carries_no_wiring(self, saison):
+    def test_a_gruppe_spiel_carries_no_wiring(self, saison):
         # The fixture's own team stays, so no maintained-side rule can refuse in the phase rule's place.
         assert answer(refusal_for(saison, 1, team1_quelle=gruppenplatz("C", 1))) == WIRING_REFUSAL
 
-    def test_a_dangling_match_number_is_refused(self, saison):
+    def test_a_dangling_spiel_nr_is_refused(self, saison):
         """The typo the resolution could only contain after the fact is refused at the door instead."""
         assert answer(refusal_for(saison, 30, team1_quelle=sieger(27))) == WIRING_REFUSAL
 
-    def test_a_group_match_never_feeds_a_slot(self, saison):
+    def test_a_gruppe_spiel_never_feeds_a_slot(self, saison):
         assert answer(refusal_for(saison, 30, team1_quelle=sieger(1))) == WIRING_REFUSAL
 
-    def test_a_same_round_source_is_refused(self, saison):
+    def test_a_same_round_quelle_is_refused(self, saison):
         """Also what makes a cycle inexpressible: every edge must point at a strictly earlier round."""
         assert answer(refusal_for(saison, 29, team1_quelle=verlierer(30))) == WIRING_REFUSAL
 
-    def test_a_later_round_source_is_refused(self, saison):
+    def test_a_later_round_quelle_is_refused(self, saison):
         assert answer(refusal_for(saison, 29, team1_quelle=sieger(31))) == WIRING_REFUSAL
 
 
@@ -108,7 +108,7 @@ def bracket(spiel_at: SpielFactory) -> Callable[[int], list[dict[str, Any]]]:
     return make
 
 
-class TestAGroupPlacingSeedsTheOpeningRound:
+class TestAGruppePlatzSeedsTheOpeningRound:
     """The group table feeds the round the bracket opens on, read off the season's rounds rather than a phase name that varies by shape."""
 
     @pytest.mark.parametrize(
@@ -118,7 +118,7 @@ class TestAGroupPlacingSeedsTheOpeningRound:
             pytest.param(8, 26, "halbfinale", id="eight-halbfinale"),
         ],
     )
-    def test_a_later_round_is_fed_by_a_match_instead(self, bracket, qualifiers, nr, phase):
+    def test_a_later_round_is_fed_by_a_spiel_instead(self, bracket, qualifiers, nr, phase):
         """One round past the opening one, in two brackets opening on different phases."""
 
         refusal = refusal_for(bracket(qualifiers), nr, team1_quelle=gruppenplatz("A", 1))
@@ -126,15 +126,15 @@ class TestAGroupPlacingSeedsTheOpeningRound:
         assert refusal is not None and refusal.error_code == Code.WIRING_SEED_PAST_THE_OPENING_ROUND
 
 
-class TestOneOutcomeOneSlot:
-    def test_an_outcome_already_feeding_another_spiel_is_refused(self, saison):
+class TestOneAusgangOneSlot:
+    def test_an_ausgang_already_feeding_another_spiel_is_refused(self, saison):
         """Re-pointing match 30 at match 26's winner, which 29 already holds."""
         assert answer(refusal_for(saison, 30, team1_quelle=sieger(26))) == WIRING_REFUSAL
 
-    def test_an_outcome_cannot_feed_both_sides_of_one_spiel(self, saison):
+    def test_an_ausgang_cannot_feed_both_sides_of_one_spiel(self, saison):
         assert answer(refusal_for(saison, 30, team1_quelle=verlierer(25), team2_quelle=verlierer(25))) == WIRING_REFUSAL
 
-    def test_a_group_placing_already_seeding_another_spiel_is_refused(self, saison):
+    def test_a_gruppe_platz_already_seeding_another_spiel_is_refused(self, saison):
         """Same rule, `gruppe` variant: Gruppensieger A cannot open two quarter-finals."""
         assert answer(refusal_for(saison, 26, team1_quelle=gruppenplatz("A", 1))) == WIRING_REFUSAL
 
@@ -152,18 +152,18 @@ class TestMaintainedSides:
         assert answer(refusal_for(occupied, 29, team1=None)) == WIRING_REFUSAL
 
 
-class TestAGroupSpielKeepsItsClubs:
+class TestAGruppeSpielKeepsItsTeams:
     """The draw sets a group fixture's clubs: moved by a save, it would count in another group's table or in none."""
 
-    def test_another_club_on_a_side_is_refused(self, saison, spiel_team_field):
-        assert answer(refusal_for(saison, 1, team1=spiel_team_field(team_id=ANOTHER_CLUB))) == WIRING_REFUSAL
+    def test_another_team_on_a_side_is_refused(self, saison, spiel_team_field):
+        assert answer(refusal_for(saison, 1, team1=spiel_team_field(team_id=ANOTHER_TEAM))) == WIRING_REFUSAL
 
     def test_an_emptied_side_is_refused(self, saison):
         assert answer(refusal_for(saison, 1, team2=None)) == WIRING_REFUSAL
 
 
 # A club neither side of a group fixture fields.
-ANOTHER_CLUB = "6890a1b2c3d4e5f607182939"
+ANOTHER_TEAM = "6890a1b2c3d4e5f607182939"
 
 
 def stored_as(saison_docs: list[dict[str, Any]], nr: int, **wiring: Any) -> list[dict[str, Any]]:
@@ -199,7 +199,7 @@ class TestAStoredShapeDoesNotLatch:
         assert refusal is not None
         assert refusal.error_code == code
 
-    def test_a_kept_source_is_still_taken(self, saison):
+    def test_a_kept_quelle_is_still_taken(self, saison):
         """Match 29 keeps 25's winner rather than being judged on it, and the season holds it either way."""
         assert answer(refusal_for(saison, 29, team2_quelle=sieger(25))) == WIRING_REFUSAL
 
@@ -207,7 +207,7 @@ class TestAStoredShapeDoesNotLatch:
 class TestEveryRefusalCarriesItsCode:
     """The code travels with the refusal: a code named at a call site is a second copy nothing compares against the rule's own."""
 
-    def test_a_group_the_saison_does_not_run_carries_a_third_code(self, saison):
+    def test_a_gruppe_the_saison_does_not_run_carries_a_third_code(self, saison):
         """Fixture 25 is the opening round, so only the group's existence separates this from the seeding refusal."""
 
         refusal = refusal_for(saison, 25, number_of_gruppen=2, team1_quelle=gruppenplatz("C", 1))

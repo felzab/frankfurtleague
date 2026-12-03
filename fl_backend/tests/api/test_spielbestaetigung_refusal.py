@@ -21,15 +21,15 @@ from app.api.spielbestaetigungen.services import (
     due_by_of,
     find_enter_refusal,
     find_unanswerable_refusal,
-    holds_an_open_proposal,
+    holds_an_open_vorschlag,
     lapsed_on,
     moved_notice_of,
-    proposal_payload,
     reason_of,
     schiedsrichter_state_of,
     spiel_mail_ansetzung_from_spiel,
     state_of,
     view_ansetzung_of,
+    vorschlag_payload,
 )
 from app.api.spiele.schemas import SPIEL_PATCH_WRITTEN_FIELDS, FLSpiel
 from app.core import clock
@@ -206,8 +206,8 @@ class TestTheProjectionsHoldEverythingTheJudgesRead:
         assert [path for path in sorted(row_seen) if not loaded_by(OWN_ROW_FIELDS, path)] == []
 
 
-class TestTheProposalIsTheSpielOnItsNewDate:
-    def test_a_knockout_decided_on_penalties_moves_only_its_day_and_hour(self):
+class TestTheVorschlagIsTheSpielOnItsNewDate:
+    def test_a_knockout_decided_by_elfmeterschiessen_moves_only_its_day_and_hour(self):
         """Every field the save writes is kept but the slot, or the adoption saving this payload would erase it, the note among them."""
 
         # Played before the hourly pass closed the decline, the shoot-out is the one field the plain fixture leaves null.
@@ -220,7 +220,7 @@ class TestTheProposalIsTheSpielOnItsNewDate:
                 elfmeterschiessen={"team1": 4, "team2": 3},
             )
         )
-        proposed = proposal_payload(stored, FLSpielbestaetigungAppointment(date="2027-05-15", time="17:00:00"))
+        proposed = vorschlag_payload(stored, FLSpielbestaetigungAppointment(date="2027-05-15", time="17:00:00"))
         kept = set(SPIEL_PATCH_WRITTEN_FIELDS - {"date", "time"})
 
         assert (proposed.date, proposed.time) == ("2027-05-15", "17:00:00")
@@ -257,10 +257,10 @@ def test_an_answers_shape_rule_is_refused_on_the_box_it_names(model: type[BaseMo
 
 
 # `spiel()`'s kick-off, on the zone the request's clock reads, as the report's own rule converts it.
-KICK_OFF = clock.german_instant(DATE, spiel()["time"]).astimezone(clock.GERMANY)
+ANPFIFF = clock.german_instant(DATE, spiel()["time"]).astimezone(clock.GERMANY)
 
 
-class TestASchiedsrichterAnswersUntilTheKickOff:
+class TestASchiedsrichterAnswersUntilTheAnpfiff:
     """The Einteilung names no deadline, so the kick-off alone ends a referee's answer: the report is theirs from then."""
 
     def test_a_minute_before_it_the_answer_is_taken_and_from_it_refused(self):
@@ -268,7 +268,7 @@ class TestASchiedsrichterAnswersUntilTheKickOff:
 
         before, at = (
             find_unanswerable_refusal(spielbestaetigung_raw=schiedsrichter, ansetzung_state=ansetzung_state(), now=now)
-            for now in (KICK_OFF - timedelta(minutes=1), KICK_OFF)
+            for now in (ANPFIFF - timedelta(minutes=1), ANPFIFF)
         )
 
         assert before is None
@@ -281,7 +281,7 @@ class TestASchiedsrichterAnswersUntilTheKickOff:
 
         before, at = (
             state_of(spielbestaetigung_raw=schiedsrichter, ansetzung_state=ansetzung_state(), now=now, vorschlag_open=None)
-            for now in (KICK_OFF - timedelta(minutes=1), KICK_OFF)
+            for now in (ANPFIFF - timedelta(minutes=1), ANPFIFF)
         )
 
         assert (before, at) == ("valid", "expired")
@@ -294,7 +294,7 @@ ON_THE_DEADLINE = datetime(2027, 5, 7, 23, 59, tzinfo=clock.GERMANY)
 
 
 # A no-show entered ten minutes after the kick-off, the hourly pass not yet run since.
-AFTER_THE_KICK_OFF = KICK_OFF + timedelta(minutes=10)
+AFTER_THE_ANPFIFF = ANPFIFF + timedelta(minutes=10)
 DECIDED = {"spiel_overrides": {"sonderereignis": "nichtantreten_team2", "ergebnis": "3:0"}}
 
 
@@ -309,23 +309,23 @@ class TestTheDayARowLapsed:
             pytest.param({}, {}, ON_THE_DEADLINE, None, id="a club on its deadline day"),
             # The referee answers until the kick-off, whatever the clubs' deadline.
             pytest.param(SCHIEDSRICHTER_PARTY, {}, PAST_THE_DEADLINE, None, id="a referee past the clubs' deadline"),
-            pytest.param(SCHIEDSRICHTER_PARTY, {}, KICK_OFF, DATE, id="a referee at the kick-off"),
+            pytest.param(SCHIEDSRICHTER_PARTY, {}, ANPFIFF, DATE, id="a referee at the kick-off"),
             # An exit ends the row from its own day: before the deadline nothing lapsed, after it a lapse did.
             pytest.param({}, {"austritt": "2027-05-01"}, PAST_THE_DEADLINE, None, id="a club out before its deadline"),
             pytest.param({}, {"austritt": "2027-05-10"}, PAST_THE_DEADLINE, DEADLINE, id="a club out after its deadline"),
-            pytest.param({"closed": {"reason": "austritt"}}, {"austritt": "2027-05-10"}, KICK_OFF, DEADLINE, id="a row closed by a late exit"),
+            pytest.param({"closed": {"reason": "austritt"}}, {"austritt": "2027-05-10"}, ANPFIFF, DEADLINE, id="a row closed by a late exit"),
             # The pass closed the row at the kick-off before the exit was entered: the exit still ended it first.
             pytest.param(
                 {**SCHIEDSRICHTER_PARTY, "closed": {"reason": "spiel_past"}},
                 {"austritt": DATE},
-                KICK_OFF,
+                ANPFIFF,
                 None,
                 id="a referee whose club left by the day",
             ),
             # A decision entered before the pass reads as the pass's own close would have dated it.
-            pytest.param({}, DECIDED, AFTER_THE_KICK_OFF, DEADLINE, id="a club, the decision entered first"),
-            pytest.param({"closed": {"reason": "spiel_past"}}, DECIDED, AFTER_THE_KICK_OFF, DEADLINE, id="a club, the pass first"),
-            pytest.param(SCHIEDSRICHTER_PARTY, DECIDED, AFTER_THE_KICK_OFF, DATE, id="a referee, the decision entered first"),
+            pytest.param({}, DECIDED, AFTER_THE_ANPFIFF, DEADLINE, id="a club, the decision entered first"),
+            pytest.param({"closed": {"reason": "spiel_past"}}, DECIDED, AFTER_THE_ANPFIFF, DEADLINE, id="a club, the pass first"),
+            pytest.param(SCHIEDSRICHTER_PARTY, DECIDED, AFTER_THE_ANPFIFF, DATE, id="a referee, the decision entered first"),
             # Brought forward and played before the deadline the row named.
             pytest.param(
                 {"closed": {"reason": "spiel_decided"}},
@@ -363,7 +363,7 @@ MOVED = {"spiel_overrides": {"date": "2027-05-21"}}
 RETIMED = {"spiel_overrides": {"time": "18:45:00", "ergebnis": "2:1"}}
 PLAYED = {"spiel_overrides": {"ergebnis": "2:1"}}
 # A discard the pass closed again, as its close writes it.
-ENDED_AT_KICK_OFF = {"reason": "spiel_past", "discarded": True}
+ENDED_AT_ANPFIFF = {"reason": "spiel_past", "discarded": True}
 ENDED_BY_A_DECISION = {"reason": "spiel_decided", "discarded": True}
 
 
@@ -383,17 +383,17 @@ class TestAClosedRowReadsAsThePublicSpielCountsIt:
             # The kick-off's time corrected as the result is entered: the agreement was to the match that was played.
             pytest.param({"answer": AGREED, "closed": {"reason": "spiel_past"}}, RETIMED, "agreed", id="an agreement whose time is corrected"),
             # Ended where the agreement beside it ends, the discard still reads as the agreement the fixture counted.
-            pytest.param({"answer": DECLINED, "closed": ENDED_AT_KICK_OFF}, {}, "agreed", id="a discard ended at its kick-off"),
-            pytest.param({"answer": DECLINED, "closed": ENDED_AT_KICK_OFF}, MOVED, "invalid", id="a discard ended about a slot left"),
+            pytest.param({"answer": DECLINED, "closed": ENDED_AT_ANPFIFF}, {}, "agreed", id="a discard ended at its kick-off"),
+            pytest.param({"answer": DECLINED, "closed": ENDED_AT_ANPFIFF}, MOVED, "invalid", id="a discard ended about a slot left"),
             pytest.param({"answer": DECLINED, "closed": ENDED_BY_A_DECISION}, PLAYED, "agreed", id="a discard ended by a decision"),
             # The result entered with a corrected kick-off before the pass ran: judged as the pass's close will store it.
             pytest.param({"answer": AGREED}, RETIMED, "agreed", id="an agreement retimed as it is decided, the pass to come"),
             # Ended by the pass, a row reads by what its close stored, whatever the fixture was corrected to since.
             pytest.param(
-                {"answer": DECLINED, "closed": {**ENDED_AT_KICK_OFF, "matched": True}}, RETIMED, "agreed", id="a discard retimed once ended"
+                {"answer": DECLINED, "closed": {**ENDED_AT_ANPFIFF, "matched": True}}, RETIMED, "agreed", id="a discard retimed once ended"
             ),
             pytest.param(
-                {"answer": DECLINED, "closed": {**ENDED_AT_KICK_OFF, "matched": False}},
+                {"answer": DECLINED, "closed": {**ENDED_AT_ANPFIFF, "matched": False}},
                 {},
                 "invalid",
                 id="a discard ended about a slot left, moved back",
@@ -449,7 +449,7 @@ class TestTheAdministratorSettlesAnOpenRowAlone:
         assert (None if refusal is None else refusal.error_code) == (Code.ANSETZUNG_NOT_ACTIONABLE if refused else None)
 
 
-class TestADiscardAndAnAdoptionActOnAnOpenProposalAlone:
+class TestADiscardAndAnAdoptionActOnAnOpenVorschlagAlone:
     """Acted on any other row, a club would be told the date stands, or every party asked about a date, for a question gone."""
 
     @pytest.mark.parametrize(
@@ -466,8 +466,8 @@ class TestADiscardAndAnAdoptionActOnAnOpenProposalAlone:
             pytest.param({"answer": DECLINED}, GONE_BY_ITS_DAY, False, id="a decline the pass would close for a club gone by its day"),
         ],
     )
-    def test_the_proposal_is_open(self, fields: dict[str, Any], situation: dict[str, Any], holds: bool):
-        assert holds_an_open_proposal(spielbestaetigung_raw=row(**fields), ansetzung_state=ansetzung_state(**situation), now=NOW) is holds
+    def test_the_vorschlag_is_open(self, fields: dict[str, Any], situation: dict[str, Any], holds: bool):
+        assert holds_an_open_vorschlag(spielbestaetigung_raw=row(**fields), ansetzung_state=ansetzung_state(**situation), now=NOW) is holds
 
 
 def test_a_move_off_its_ground_tells_the_parties_of_no_ground():
@@ -481,12 +481,12 @@ def test_a_move_off_its_ground_tells_the_parties_of_no_ground():
 
 
 # Read ahead of `a_spiel`'s day, so an exit then reaches it.
-EXIT_READ = datetime(2026, 4, 20, 12, tzinfo=clock.GERMANY)
+AUSTRITT_READ = datetime(2026, 4, 20, 12, tzinfo=clock.GERMANY)
 CONFIRMED_SEAT = {"trainer": {"email": "theo@example.com", "einwilligung": {"confirmed_at": "2026-03-01"}}}
 
 
 def a_spiel(**fields: Any) -> dict[str, Any]:
-    """The departed club `TEAM1` against `TEAM2`, booked to `SCHIEDSRICHTER`, still to come at `EXIT_READ`, as stored."""
+    """The departed club `TEAM1` against `TEAM2`, booked to `SCHIEDSRICHTER`, still to come at `AUSTRITT_READ`, as stored."""
 
     return {
         "_id": ObjectId(),
@@ -513,7 +513,7 @@ def a_spiel(**fields: Any) -> dict[str, Any]:
         pytest.param(a_spiel(date="2026-04-18"), CONFIRMED_SEAT, "2026-04-10", [], id="a fixture kicked off, its result not yet in"),
     ],
 )
-def test_an_exit_names_whom_its_write_and_the_pass_mail(spiel: dict[str, Any], kontakte: Any, asked_at: str | None, named: list[str]):
+def test_an_austritt_names_whom_its_write_and_the_pass_mail(spiel: dict[str, Any], kontakte: Any, asked_at: str | None, named: list[str]):
     """Named by fixed words, the exit's question promised a mail to a club no seat reaches and a referee nobody asked."""
 
     junctions = {
@@ -529,6 +529,6 @@ def test_an_exit_names_whom_its_write_and_the_pass_mail(spiel: dict[str, Any], k
         "closed": None,
     }
 
-    reached = austritt_recipients_of(team_id=TEAM1, spiele=[spiel], junctions=junctions, rows=[schiedsrichter_row], now=EXIT_READ)
+    reached = austritt_recipients_of(team_id=TEAM1, spiele=[spiel], junctions=junctions, rows=[schiedsrichter_row], now=AUSTRITT_READ)
 
     assert [(day, party["kind"]) for day, party in reached] == [(spiel["date"], kind) for kind in named]

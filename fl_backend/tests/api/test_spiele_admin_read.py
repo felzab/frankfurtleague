@@ -203,7 +203,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
 
 @pytest.mark.db
-async def test_the_admin_key_gets_the_spiel_with_the_rent_and_the_payment(seeded_url: str):
+async def test_the_admin_key_gets_the_spiel_with_the_mietpreis_and_the_payment(seeded_url: str):
     """The endpoint's whole point: the two figures the editor round-trips arrive, joined as the public read's shape joins them."""
 
     response = await answered(seeded_url, ADMIN_PATH, ADMIN_AUTH)
@@ -238,7 +238,7 @@ def _editor_path(spiel_id: ObjectId) -> str:
 
 
 @pytest.mark.db
-async def test_the_report_panel_shows_this_spiels_report_by_its_stored_version_and_its_named_scorers(seeded_url: str):
+async def test_the_spielbericht_panel_shows_this_spiels_spielbericht_by_its_stored_version_and_its_named_scorers(seeded_url: str):
     """The version is the one an adoption names, and scorers alone are named by their record, never a pupil a card alone names."""
 
     response = await answered(seeded_url, _editor_path(BERICHT_SPIEL_ID), ADMIN_AUTH)

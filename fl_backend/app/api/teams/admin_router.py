@@ -10,7 +10,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import remove_the_saisons_aufstellungen
-from app.api.bewerbungen.services import PressedSeat, assigned_trikot_farben, find_seat_contact_refusal
+from app.api.bewerbungen.services import PressedSeat, assigned_trikot_farben, find_seat_kontakt_refusal
 from app.api.grants.guard import ADMIN_TIER
 from app.api.invitations.schemas import (
     FLInvitation,
@@ -37,9 +37,9 @@ from app.api.saisons.services import find_saison_past_refusal, has_started
 from app.api.spielbestaetigungen.crud import owe_the_austritt_notices_in_session, pull_austritt_recipients
 from app.api.teams.crud import (
     enter_a_team,
-    find_taken_colour_refusal,
     find_taken_name_refusal,
     find_taken_shorthand_refusal,
+    find_taken_trikot_farbe_refusal,
     pull_a_team_to_enter,
     refuse_a_gruppe_move,
     write_the_team,
@@ -184,7 +184,7 @@ async def _membership_of(row_raw: Mapping[str, Any] | None, *, outbox_collection
 KONTAKT_WRITE_FIELDS = ["kontakte", "confirmations", "name", "austritt"]
 
 
-async def write_the_contact_block(
+async def write_the_kontakte_block(
     *,
     stored: Mapping[str, Any],
     proposed: Mapping[str, Any],
@@ -550,7 +550,7 @@ async def patch_team_saison(
         refuse_faults(
             # Judged only where the save moves it: a colour a row already stores beside another's must not lock the
             # club's other fields.
-            await find_taken_colour_refusal(
+            await find_taken_trikot_farbe_refusal(
                 saison_teams_collection=saison_teams_collection,
                 saison_id=saison_id,
                 trikot_farbe=team_data.trikot_farbe,
@@ -620,7 +620,7 @@ async def put_austritt(
     row_filter = {"team_id": team_id, "saison_id": saison_id}
     proposed = austritt_data.model_dump(mode="json")
 
-    async def record_the_exit(session: AsyncClientSession) -> None:
+    async def record_the_austritt(session: AsyncClientSession) -> None:
         stored = await pull_one_from_db(
             collection=saison_teams_collection, db_filter=row_filter, projection=["austritt", "name"], session=session
         )
@@ -659,13 +659,13 @@ async def put_austritt(
             outbox_collection=outbox_collection,
             saison_id=saison_id,
             team_id=team_id,
-            exit_day=austritt_data.date,
+            austritt_day=austritt_data.date,
             now=germany_now,
             session=session,
         )
 
     # One transaction: what the exit owes commits with it or neither does.
-    await transact(db, record_the_exit)
+    await transact(db, record_the_austritt)
 
 
 @router.put(
@@ -718,7 +718,7 @@ async def put_kontakt_seat(
         # refuses a write racing past this read.
         refuse(find_stale_save_refusal(stored, version=seat_data.version))
         kontakte, seats = compose_seat_block(stored=stored.get("kontakte"), seat=seat, sent=sent, today=today)
-        refuse_faults(find_seat_contact_refusal(kontakte=kontakte, seats=seats, email=seat_data.email, phone=seat_data.phone))
+        refuse_faults(find_seat_kontakt_refusal(kontakte=kontakte, seats=seats, email=seat_data.email, phone=seat_data.phone))
         return stored, kontakte
 
     if dry_run:
@@ -728,7 +728,7 @@ async def put_kontakt_seat(
     async def seat_the_person(session: AsyncClientSession) -> FLKontaktSeatResponse:
         stored, kontakte = await judge(session)
 
-        confirmations = await write_the_contact_block(
+        confirmations = await write_the_kontakte_block(
             stored=stored,
             proposed=kontakte,
             expected_version=seat_data.version,

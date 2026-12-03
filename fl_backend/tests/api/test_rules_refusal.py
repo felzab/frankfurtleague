@@ -51,7 +51,7 @@ FROZEN_CASES: tuple[tuple[str, dict[str, Any]], ...] = (
 
 class TestTheBracketMustHaveAShape:
     @pytest.mark.parametrize(
-        ("groups", "qualifiers"),
+        ("gruppen", "qualifiers"),
         [
             (4, 3),
             (3, 1),
@@ -61,10 +61,10 @@ class TestTheBracketMustHaveAShape:
             pytest.param(2, 1, id="a final alone, with no semi-finals for the podium's four places"),
         ],
     )
-    def test_refuses_a_field_that_cannot_be_paired_down(self, groups, qualifiers):
+    def test_refuses_a_field_that_cannot_be_paired_down(self, gruppen, qualifiers):
         """`teams_per_gruppe=8` keeps every case's qualifiers within its group, so no box's rule could be answering in its place."""
 
-        refusal = judge(proposed=rules(number_of_gruppen=groups, qualifiers_per_gruppe=qualifiers, teams_per_gruppe=8))
+        refusal = judge(proposed=rules(number_of_gruppen=gruppen, qualifiers_per_gruppe=qualifiers, teams_per_gruppe=8))
 
         assert refusal is not None
         assert refusal.error_code == Code.RULES_BRACKET_IMPOSSIBLE
@@ -81,7 +81,7 @@ class TestTheBracketMustHaveAShape:
         assert refusal.error_code == Code.RULES_BRACKET_IMPOSSIBLE
 
 
-class TestADrawIsNeverWorthMoreThanAWin:
+class TestAnUnentschiedenIsNeverWorthMoreThanASieg:
     """Every table the league serves is derived from these two numbers, so a season rewarding a draw above a win scores itself incoherently."""
 
     def test_refuses_an_excess_the_stored_rules_already_hold(self):
@@ -284,7 +284,7 @@ class TestTheUndrawWindow:
         assert (find_undraw_refusal(saison_status=status, recorded_spiele=recorded) is None) is undraw_runs
 
 
-class TestAGroupCannotQualifyMoreThanItHolds:
+class TestAGruppeCannotQualifyMoreThanItHolds:
     """More qualifiers than teams asks each group for a placing no standing will ever hold; a browser warning alone lets the save through."""
 
     def test_refuses_an_excess_the_stored_rules_already_hold(self):
