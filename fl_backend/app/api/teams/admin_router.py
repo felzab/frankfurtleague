@@ -98,6 +98,7 @@ from app.core.crud import (
     patch_many_in_db,
     patch_one_in_db,
     post_one_to_db,
+    pull_and_anchor_one_in_db,
     pull_one_from_db,
     pull_whole_from_db,
     refuse,
@@ -647,8 +648,9 @@ async def put_austritt(
 
         # Anchored, so the status and the start belong to the write set: `activate_saison` and `PATCH /saisons/{saison_id}`
         # write this document, so either landing under the exit conflicts and the retry judges the season it left.
-        saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
-        await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
+        saison_raw = await pull_and_anchor_one_in_db(
+            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date"], session=session
+        )
         # A finished season's table and podium are read off these rows.
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 

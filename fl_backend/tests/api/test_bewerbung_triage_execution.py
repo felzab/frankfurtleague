@@ -725,7 +725,7 @@ JUDGED_COLLECTIONS = frozenset({Collection.BEWERBUNGEN, Collection.SAISONS, Coll
 
 
 class _ReadSpy(monitoring.CommandListener):
-    """Every read this client sends, and whether the server was told it belongs to a transaction.
+    """Every read this client sends, a read-and-anchor's `findAndModify` among them, and whether it belongs to a transaction.
 
     `autocommit` and not `txnNumber`: that flag IS the instruction, so a read carries it exactly
     when the claim holds; a number only stands in for it.
@@ -735,7 +735,7 @@ class _ReadSpy(monitoring.CommandListener):
         self.reads: list[tuple[str, bool]] = []
 
     def started(self, event: monitoring.CommandStartedEvent) -> None:
-        if event.command_name in ("find", "aggregate"):
+        if event.command_name in ("find", "aggregate", "findAndModify"):
             self.reads.append((str(event.command.get(event.command_name)), event.command.get("autocommit") is False))
 
     def succeeded(self, event: monitoring.CommandSucceededEvent) -> None:

@@ -33,6 +33,7 @@ from app.core.crud import (
     patch_many_in_db,
     patch_one_in_db,
     post_one_to_db,
+    pull_and_anchor_one_in_db,
     pull_many_from_db,
     pull_one_from_db,
     pull_whole_from_db,
@@ -135,22 +136,11 @@ async def pull_a_team_to_enter(
     reached from two packages is one a package can enter past.
     """
 
-    team = await pull_one_from_db(
-        collection=teams_collection,
-        db_filter={"_id": team_id},
-        projection=["name", "shorthand", "inactive_since"],
-        session=session,
+    # Anchored: a retirement judges junction rows and writes only the club, so only a write to the club puts an entry in
+    # its write set.
+    return await pull_and_anchor_one_in_db(
+        collection=teams_collection, db_filter={"_id": team_id}, projection=["name", "shorthand", "inactive_since"], session=session
     )
-
-    # A retirement judges junction rows and writes only the club, so only a write to the club puts an
-    # entry in its write set.
-    await anchor_in_db(
-        collection=teams_collection,
-        db_filter={"_id": team_id},
-        session=session,
-    )
-
-    return team
 
 
 async def found_a_team(*, teams_collection: AsyncCollection, team: Mapping[str, Any], session: AsyncClientSession) -> Any:
