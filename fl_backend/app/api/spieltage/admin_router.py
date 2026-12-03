@@ -12,10 +12,9 @@ from app.api.spieltage.schemas import (
     FLPatchSpieltagPayload,
     FLSpieltagAdmin,
     FLSpieltagAdminResponse,
-    FLSpieltagRecord,
 )
 from app.api.spieltage.services import find_spieltag_order_refusal, find_spieltag_span_refusal
-from app.core.crud import anchor_in_db, patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse, refuse_faults
+from app.core.crud import VERSION_FIELD, anchor_in_db, patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse, refuse_faults
 from app.core.dependencies import (
     DBClient,
     SaisonsCollection,
@@ -186,7 +185,7 @@ async def patch_spieltag(
             session=session,
         )
 
-        return FLVersionResponse(version=FLSpieltagRecord.model_validate(updated_raw).version)
+        return FLVersionResponse(version=updated_raw[VERSION_FIELD])
 
     # One transaction over the span and the season write inside `_find_out_of_order_start`,
     # which is what makes two matchdays of one phase contend.

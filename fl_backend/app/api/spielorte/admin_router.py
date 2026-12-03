@@ -15,6 +15,7 @@ from app.api.spielorte.schemas import (
 from app.api.spielorte.services import compose_maps_query, find_venue_name_refusal, find_venue_retire_refusal
 from app.core.crud import (
     GERMAN_COLLATION,
+    VERSION_FIELD,
     insert_live,
     is_held_elsewhere,
     patch_one_in_db,
@@ -132,7 +133,7 @@ async def patch_spielort(
             collection=spielorte_collection, action="spielort.changed", record_id=spielort_id, label=spielort_data.name, session=session
         )
 
-        return FLVersionResponse(version=FLSpielort.model_validate(updated_document_raw).version)
+        return FLVersionResponse(version=updated_document_raw[VERSION_FIELD])
 
     return await transact(db, save_the_venue)
 
