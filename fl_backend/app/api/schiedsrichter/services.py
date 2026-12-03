@@ -26,7 +26,6 @@ from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
 from app.shared.links import deadline_passed
-from app.shared.saison import season_has_ended
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, CONFIRMATION_DEADLINE_DAYS, SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.literals import FLConfirmationState
 
@@ -474,7 +473,7 @@ def compose_self_spiel(spiel: Mapping[str, Any], *, now: datetime) -> FLSchiedsr
     # A club out by the fixture's day ends the booking, as the pass's notice told the referee.
     officiates = not exit_ends_the_booking(spiel)
     # As the report's own read judges its form open.
-    reportable = officiates and takes_a_bericht(spiel, now=now) and not season_has_ended(saison_status=saison["status"])
+    reportable = officiates and takes_a_bericht(spiel, now=now) and saison["status"] != "past"
     submitted_at = None if bericht is None else bericht.get("submitted_at")
 
     # The joined fixture whole, as the club's list validates it, the model serving what the public reads serve of it.

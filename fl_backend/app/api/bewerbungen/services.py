@@ -36,7 +36,6 @@ from app.shared.einwilligung_evidence import TextVersions, compose_choices
 from app.shared.folding import normalise_phone, sign_in_identifier
 from app.shared.links import deadline_passed
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_of, mailbox_pattern
-from app.shared.saison import season_has_ended
 from app.shared.schemas.bounds import (
     BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
     BIRTH_DATE_MAX_AGE_YEARS,
@@ -130,7 +129,7 @@ def saison_takes_bewerbungen(*, saison_status: Any, bewerbung: Any, today: str) 
     an application into one that has ended.
     """
 
-    if bewerbung is None or not bewerbung["open"] or season_has_ended(saison_status=saison_status):
+    if bewerbung is None or not bewerbung["open"] or saison_status == "past":
         return False
 
     return str(bewerbung["start"]) <= today <= str(bewerbung["end"])
@@ -139,7 +138,7 @@ def saison_takes_bewerbungen(*, saison_status: Any, bewerbung: Any, today: str) 
 def form_window_state(*, saison_status: Any, bewerbung: Mapping[str, Any], today: str) -> FLBewerbungWindowState:
     """Where this stored window stands today, as the form's page says it: a pause opens on no day, so its `start` is never its promise."""
 
-    if season_has_ended(saison_status=saison_status):
+    if saison_status == "past":
         return "ended"
 
     if saison_takes_bewerbungen(saison_status=saison_status, bewerbung=bewerbung, today=today):

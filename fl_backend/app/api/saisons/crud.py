@@ -10,7 +10,6 @@ from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielJoinedInternalL
 from app.api.spiele.services import build_spiele_pipeline
 from app.core.crud import aggregate_many_from_db, pull_whole_from_db
 from app.core.readonly import ReadCollection
-from app.shared.saison import SAISON_NOT_ENDED_FILTER
 
 CURRENT_SAISON_FILTER = {"status": "active"}
 
@@ -84,7 +83,7 @@ async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str
 
     candidates = await pull_whole_from_db(
         collection=saisons_collection,
-        db_filter=SAISON_NOT_ENDED_FILTER,
+        db_filter={"status": {"$ne": "past"}},
         sort_by=[("_id", -1)],
         projection=["bewerbung", "status"],
     )
