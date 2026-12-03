@@ -803,13 +803,12 @@ async def replace_saison_team(
             session=session,
         )
 
-        saison_raw = await pull_one_from_db(
-            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date"], session=session
-        )
         # Anchored, so the start and the status this is judged on belong to its write set: `PATCH /saisons/{saison_id}`
         # moves the one and `activate_saison` the other, each writing this document, so either landing under the
         # judgement conflicts and the retry judges the season it left.
-        await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
+        saison_raw = await pull_and_anchor_one_in_db(
+            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date"], session=session
+        )
 
         # The one read of the incoming club: an id naming nothing 404s here, and the row's name and
         # shorthand are reseeded from it.
