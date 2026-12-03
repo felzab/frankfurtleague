@@ -9,11 +9,8 @@ from app.shared.schemas.custom import OBJECT_ID_REGEX
 
 CONVERTOR_NAME = "objectid"
 
-# An operation writing nothing although it is served over POST, a token or an address travelling in its body rather
-# than its URL: "safe" as RFC 9110 section 9.2.1 means it. Stated as an OpenAPI specification extension, through
-# FastAPI's `openapi_extra`, so the published operation carries it, and the frontend's generated client sends such a
-# call as a read. Such an operation is handed read-only collections alone, so pyright refuses its writes, and a test
-# holds the mark to those types, both ways.
+# A POST writing nothing, "safe" as RFC 9110 section 9.2.1 means it, published so the frontend's client sends it as a
+# read; it is handed read-only collections alone, and a test holds the mark to those types both ways.
 SAFE: Final[dict[str, Any]] = {"x-safe": True}
 
 # An operation writing nothing whenever this boolean query parameter is true, a write's dry run.
@@ -51,9 +48,5 @@ register_url_convertor(CONVERTOR_NAME, ObjectIdConvertor())
 
 
 def by_id(parameter: str) -> str:
-    """The sub-path addressing one document by its ObjectId — `/{spiel_id:objectid}`.
-
-    FastAPI strips the convertor when it builds the OpenAPI document, so the published path reads
-    `/spiele/{spiel_id}`.
-    """
+    """The sub-path addressing one document by its ObjectId, `/{spiel_id:objectid}`, published without the convertor."""
     return f"/{{{parameter}:{CONVERTOR_NAME}}}"

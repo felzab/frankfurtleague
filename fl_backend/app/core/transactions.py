@@ -22,12 +22,8 @@ from app.core.middlewares import request_deadline_var
 
 NO_DATA_TEXT: Final = "//- No Data -//"
 
-# The time a request's aborts may run past its deadline, all of them together, charged after each abort: the first
-# abort past the deadline gets the whole grace, and each later one what the earlier ones left. Never time counted from
-# the deadline: the request reaches an abort only when its next database operation meets the deadline, however long
-# after it, and every moment between would come out of the abort that frees the transaction's documents. Never a grace
-# apiece either: a loop of cut transactions would wait one out per transaction. Far above a round trip, and inside the
-# page's margin.
+# What a request's aborts may run past its deadline together, charged per abort rather than counted from the deadline,
+# which an abort meets long after, or granted apiece, which a loop of cut transactions would wait out each time.
 ABORT_GRACE_S: Final = 1.0
 
 # NoSuchTransaction and TransactionCommitted: the server holds nothing open, the driver's own abort
@@ -63,20 +59,14 @@ def _log_left_open(cause: str) -> None:
 
 
 async def _abort_on_the_server(session: AsyncClientSession) -> None:
-    """Send the abort pymongo sends under the expired deadline and whose failure it swallows.
+    """Send the abort pymongo sends under the expired deadline, with the refreshed timeout pymongo omits.
 
-    The client-side operations timeout specification has `withTransaction` refresh the timeout for its
-    `abortTransaction`, since an open transaction keeps its documents locked; pymongo does not, so one
-    the deadline cut holds them until the server's lifetime limit. A workaround the owner approved
-    (https://github.com/felzab/frankfurtleague/issues/244): it goes in the commit taking a pymongo
-    release that refreshes that timeout.
-
-    The timeout it refreshes to is what `_abort_budget` leaves.
+    Without it a cut transaction keeps its documents locked; it goes with a pymongo release refreshing that timeout
+    (https://github.com/felzab/frankfurtleague/issues/244).
     """
 
-    # pymongo's placeholder until a command carries the session: no server holds its transaction.
-    # Ahead of the number, whose read mints a server session that an abort and the client's
-    # `endSessions` then wait on where no server answers.
+    # pymongo's placeholder until a command carries the session, checked ahead of the number, whose read mints a server
+    # session that the abort and `endSessions` then wait on where no server answers.
     if isinstance(session._server_session, _EmptyServerSession):
         return
 
@@ -128,12 +118,10 @@ async def transaction_session(client: AsyncMongoClient) -> AsyncGenerator[AsyncC
 
 
 async def transact[T](client: AsyncMongoClient, callback: Callable[[AsyncClientSession], Awaitable[T]]) -> T:
-    """`callback` in one transaction on a session of its own, run, committed and retried by the driver's `with_transaction`.
+    """`callback` in one transaction, which the driver runs again from its start on a write conflict or a transient error.
 
-    The driver runs `callback` again from its start on a write conflict or a transient error, and commits again where a
-    commit went unanswered, until the request's deadline; a rolled-back attempt leaves nothing. So a callback reads all
-    it judges through `session`, and a retry judges afresh what a rival write left, while what every attempt must share,
-    such as the press's instant or a value it mints, is made outside the callback.
+    So a callback reads all it judges through `session`, and what every attempt must share, such as the press's instant
+    or a value it mints, is made outside it.
     """
 
     async with transaction_session(client) as session:
@@ -194,12 +182,7 @@ async def pass_each[Row: Mapping[str, Any], T](
     what: str,
     clock: str,
 ) -> Saved[T]:
-    """Each row's own pass in turn, apart: one that raises is logged and passed over, and the rest are run.
-
-    The deadline ends the walk at the row it cuts, as it ends a step of `save_each`. Once the walk has ended, the first
-    failure is raised again, so the call fails as that row's own call would: what every row saved stands, and the line
-    logged for each row passed over names it.
-    """
+    """Each row's own pass in turn, one that raises logged and passed over, and the first failure raised once the walk ends."""
 
     walked: Saved[T] = Saved()
     failures: list[Exception] = []
@@ -252,10 +235,7 @@ def _cut_by_the_deadline(failure: Exception, *, what: str, row_id: Any, clock: s
 
 
 def diagnosis_of(failure: Exception) -> tuple[str, str]:
-    """A failure's code, and what locates its cause with no value of the record it met.
-
-    What the request's own handler logs for it, so a row passed over is found as a failed call's write is.
-    """
+    """A failure's code, and what locates its cause with no value of the record it met."""
 
     if isinstance(failure, PyMongoError):
         return Code.DATABASE_FAILED, f"{type(failure).__name__}, code {getattr(failure, 'code', None)}"
@@ -270,8 +250,6 @@ def diagnosis_of(failure: Exception) -> tuple[str, str]:
 
 def log_passed(*, what: str, row_id: Any, clock: str, failure: Exception) -> None:
     # Never `str(failure)`: it can quote the record, which a line about an erasure would then outlive.
-    # No unanswered commit reaches here: `with_transaction` retries one until the deadline, and `save_each` warns of
-    # that as the pass's cut.
     code, diagnosis = diagnosis_of(failure)
     fl_logger.error(
         "transactions.row_passed_over", extra={"error_code": code, "what": what, "row_id": str(row_id), "clock": clock, "diagnosis": diagnosis}

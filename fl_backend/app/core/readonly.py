@@ -1,22 +1,8 @@
-"""
-A collection that can only be read, so an operation writing nothing is one the type checker holds to it.
+"""A collection that can only be read, so an operation writing nothing is one the type checker holds to it.
 
-A structural type (PEP 544): pymongo's `AsyncCollection` satisfies it as it stands, and it names the driver's reads
-alone, each cursor they return narrowed to its reads too, so a write called on it, on what it returns, or a write
-helper handed it, is a type error rather than a convention. Least privilege inside the one client the application
-holds; a second, read-only client is what the ratified `db` line refuses.
-
-What the types cannot hold, each a step outside them rather than a slip inside:
-- the request's snapshot session, whose `client` is the driver's whole client: the one handle such an operation
-  is handed that leads back to a write, kept because reading several times at one moment needs a session;
-- an aggregation stage writing its output (`$out`, `$merge`), which a pipeline's type does not show;
-- a handle handed on through anything written `Any`, on which pyright checks nothing: a parameter left without a
-  type is refused in `app` by pyright's `reportMissingParameterType` unless it is named `_`, which that rule exempts,
-  and one typed `Any` is not;
-- a runtime narrowing to the driver's class (`isinstance`, a `match` class pattern, a `TypeIs` or `TypeGuard`), which
-  holds, since the object handed is the driver's collection;
-- the client on `request.app.state`, for a handler or dependency taking the request;
-- a `cast`, a dynamic call (`getattr`, `operator.methodcaller`), or a comment silencing pyright.
+Least privilege inside the one client, a second, read-only client being what the ratified `db` line refuses. The types
+miss the snapshot session's `client`, a `$out` or `$merge` stage, a handle passed through `Any`, a narrowing to the
+driver's class, the client on `request.app.state`, a `cast`, a dynamic call and a comment silencing pyright.
 """
 
 from collections.abc import AsyncIterator, Mapping
@@ -34,10 +20,7 @@ class ReadCommandCursor[DocumentT](Protocol):
 
 
 class ReadCursor[DocumentT](ReadCommandCursor[DocumentT], Protocol):
-    """What a read takes from `AsyncCursor`: ordered and paged, then its documents.
-
-    Not the `collection` or the `session` it holds, each a way back to a write.
-    """
+    """What a read takes from `AsyncCursor`, and not the `collection` or the `session` it holds, each a way back to a write."""
 
     def sort(self, key_or_list: Any, direction: int | str | None = None) -> ReadCursor[DocumentT]: ...
 
