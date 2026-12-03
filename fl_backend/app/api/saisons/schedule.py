@@ -15,11 +15,7 @@ class PhaseSchedule:
 
 
 def group_spieltage(teams_per_gruppe: int) -> int:
-    """How many matchdays a single round robin of `teams_per_gruppe` teams takes.
-
-    `n - 1` for an even n and `n` for an odd one; the odd case is not rounding, but the bye a round
-    that cannot pair everyone leaves.
-    """
+    """How many matchdays a single round robin of `teams_per_gruppe` teams takes, an odd group taking one more for its bye."""
 
     if teams_per_gruppe < 2:
         return 0
@@ -27,11 +23,7 @@ def group_spieltage(teams_per_gruppe: int) -> int:
 
 
 def group_spiele_per_spieltag(number_of_gruppen: int, teams_per_gruppe: int) -> int:
-    """How many matches one group matchday holds, across every group.
-
-    `teams_per_gruppe // 2` per group: an odd group pairs all but the team on its bye, and all groups
-    play on the same matchday.
-    """
+    """How many matches one group matchday holds across every group, an odd group pairing all but the team on its bye."""
 
     return number_of_gruppen * (teams_per_gruppe // 2)
 

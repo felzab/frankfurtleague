@@ -101,7 +101,6 @@ def build_team_pipeline(
     # per season it played and a table of zeros that reads as an answer.
     pipeline.append({"$unwind": f"${AS_NAME}"})
 
-    # No figures: a caller wanting a table counts them with `build_statistik_by_team` over the fixtures it reads.
     pipeline.append(
         {
             "$project": {
@@ -186,8 +185,7 @@ def build_statistik_by_team(spiele: Iterable[FLSpielCommon], rules: FLSaisonRule
 def build_membership_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, Any]]:
     """One club's row of one season as its editor reads it: the membership's fields and the row's id, which its links' mails are owed about.
 
-    Read off `FLTeamMembership`, so a field added to the model reaches the read, and an allow-list, so a field added to the
-    row alone does not.
+    An allow-list read off `FLTeamMembership`, so a field added to the model reaches the read and one added to the row alone does not.
     """
 
     return [
@@ -240,10 +238,7 @@ def with_link_state(row: Mapping[str, Any], *, today: str, states: Mapping[tuple
 
 
 def as_unconfirmed(einwilligung: Mapping[str, Any]) -> dict[str, Any]:
-    """A seat's record held unconfirmed, as it stands until its person answers.
-
-    The stamp nulled: a blank stamp is no answer.
-    """
+    """A seat's record held unconfirmed, its stamp nulled, as it stands until its person answers."""
 
     return {**einwilligung, "confirmed_at": None}
 
@@ -270,9 +265,8 @@ def _seat_held_by(stored_person: Mapping[str, Any] | None, *, person: Mapping[st
     if stored_person is None:
         return None
 
-    # A difference the fold keeps is a handover even where it is a corrected typo: nothing here can
-    # tell the two apart, and only this direction refuses a record saying one person answered for
-    # another.
+    # A difference the fold keeps is a handover even where it is a corrected typo, since only this direction refuses a
+    # record saying one person answered for another.
     if _identity_of(stored_person) != _identity_of(person):
         return None
 
@@ -341,9 +335,8 @@ def compose_seat_block(
 ) -> tuple[dict[str, Any], tuple[FLKontaktSeat, ...]]:
     """The whole block a seat write leaves, and the seats it writes, so one person is judged and stored as a block's save judges them.
 
-    Every state of a seat takes the write: a standing person is replaced or corrected, a confirmed one gives way, and an
-    emptied seat is filled, a row's seat having no other way back. A claimed pair is one person, so a write on either
-    seat reaches both. `sent` holds `trainer_is_also` only where the caller sent it.
+    Every state of a seat takes the write, an emptied seat having no other way back, and a claimed pair is one person,
+    so a write on either seat reaches both.
     """
 
     block = dict(stored) if stored is not None else {**dict.fromkeys(KONTAKT_SEATS), "trainer_is_also": None}
@@ -363,8 +356,7 @@ def compose_seat_block(
 def compose_kontakt_confirmation(*, today: str) -> dict[str, Any]:
     """One seat's fresh link: mailed today, its deadline the application's bound, nobody declined.
 
-    No link yet: the hand-out of the mail the same write owes mints it into `token_hashes`, so the link the seat held
-    before opens nothing from this write on. Written whole wherever a link is owed.
+    No hash until the hand-out mints one, so the link the seat held before opens nothing from this write on.
     """
 
     return {"token_hashes": [], "sent_at": today, "deadline": confirmation_deadline_from(today=today), "declined_at": None}
@@ -402,7 +394,6 @@ def links_owed(*, kontakte: Mapping[str, Any], stored: Mapping[str, Any] | None)
     stored_block = stored or {}
     owed: list[tuple[FLKontaktSeat, ...]] = []
 
-    # Each person's seats, one tuple per person `people_of` finds.
     for persons_seats in people_of(kontakte):
         if all(_seat_held_by(stored_block.get(seat), person=kontakte[seat]) is not None for seat in persons_seats):
             continue
@@ -418,9 +409,8 @@ def links_owed(*, kontakte: Mapping[str, Any], stored: Mapping[str, Any] | None)
 def compose_confirmations_with(*, stored_confirmations: Mapping[str, Any] | None, minted: Mapping[str, Any]) -> dict[str, Any]:
     """The whole link block a write leaves: each link minted, and every other seat's as stored.
 
-    Whole rather than dotted: a `$set` into an absent or null block leaves it short of its keys, or is
-    `PathNotViable`. A person a write newly seats stands unconfirmed, so `links_owed` mints their link and
-    no seat keeps the link of the person who left it; an empty seat keeps a Widerspruch's record of itself.
+    Whole rather than dotted, since a `$set` into an absent or null block leaves it short of its keys or is
+    `PathNotViable`; an empty seat keeps a Widerspruch's record of itself.
     """
 
     stored_links = stored_confirmations or {}
@@ -445,9 +435,7 @@ def owed_kontakt_link(
 ) -> tuple[OwedMail, FLKontaktMint]:
     """One person's confirmation link, owed in the write that seats or re-sends it, and the answer naming whom it is owed.
 
-    Every value off the row this transaction read and the block it writes, the seats' person being one. The link
-    supersedes every earlier one the seats held, the write having emptied them already; it is minted only while each seat
-    still holds the address, so a save moving the seat on before the hand-out drops the mail.
+    Minted only while each seat still holds the address, so a save moving the seat on before the hand-out drops the mail.
     """
 
     email = str(kontakte[seats[0]]["email"])
@@ -520,7 +508,7 @@ def find_kontakt_seat_refusal(*, kontakte: Mapping[str, Any] | None, seat: str) 
 
 
 def build_team_spiele_filter(*, saison_id: str, team_id: Any) -> Mapping[str, Any]:
-    """This club's fixtures of one season. Both sides, because a fixture fields a team on either."""
+    """This club's fixtures of one season, on either side."""
 
     return {"saison_id": saison_id, "$or": [{"team1.team_id": team_id}, {"team2.team_id": team_id}]}
 
@@ -555,7 +543,7 @@ def compose_saison_team(
 
 
 def gruppe_offer(*, rules: FLSaisonRules, gruppen: Iterable[str]) -> list[FLTeamGruppeOffer]:
-    """Every group the season offers and whether it is full, by `find_entry_refusal`'s count: a row carrying an `austritt` keeps its place."""
+    """Every group the season offers and whether it is full, a row carrying an `austritt` keeping its place."""
 
     occupied = Counter(gruppen)
     offered = offered_gruppen(rules.number_of_gruppen)
@@ -572,8 +560,8 @@ def teams_admin_rows(
 ) -> list[FLTeamsAdminRow]:
     """The Teams list: the season's rows, or under `retired` the league's retired clubs, each club in no season row with no group.
 
-    A club is retired from the league rather than from a season, so that one filter reads past the season's rows: it is
-    the way back to a club no season list holds. `rows` and `teams` arrive sorted by name.
+    A club is retired from the league rather than a season, so `retired` reads past the season's rows to a club no season
+    list holds; `rows` and `teams` arrive sorted by name.
     """
 
     retired = {team["_id"]: team["inactive_since"] for team in teams if team.get("inactive_since") is not None}
@@ -617,11 +605,7 @@ def teams_admin_rows(
 
 
 def find_team_entry_refusal(*, inactive_since: str | None) -> APIError | None:
-    """Why this club may not be entered into any season, or `None`.
-
-    Its own function beside `find_entry_refusal`: a group move re-uses that one, and a club's
-    standing in the league is not what a move is about.
-    """
+    """Why this club may not be entered into any season, or `None`."""
 
     if inactive_since is not None:
         return APIError(HTTPStatus.CONFLICT, Code.TEAM_RETIRED)
@@ -719,8 +703,7 @@ def find_replacement_refusal(
 ) -> APIError | None:
     """Why handing this row to another club must be refused, or `None`.
 
-    **The order is the argument**: the season, then the incoming club -- so a repairable refusal never
-    sends anyone to repair a doomed replacement.
+    The season first, then the incoming club, so a repairable refusal never sends anyone to repair a doomed replacement.
     """
 
     if saison_status == "past":
@@ -746,7 +729,7 @@ _RETIRE_BLOCKING_STATUSES: tuple[str, ...] = ("active", "future")
 
 
 def saison_blocking_retirement(saisons: Iterable[Mapping[str, Any]]) -> str | None:
-    """The newest of these seasons that blocks retiring the club, which the editor names, or `None`."""
+    """The newest of these seasons that blocks retiring the club, or `None`."""
 
     return max((str(saison["_id"]) for saison in saisons if saison["status"] in _RETIRE_BLOCKING_STATUSES), default=None)
 

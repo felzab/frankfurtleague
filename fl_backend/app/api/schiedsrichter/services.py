@@ -29,17 +29,13 @@ from app.shared.schemas.literals import FLConfirmationState
 
 
 def build_assignment_filter(schiedsrichter_id: Any) -> Mapping[str, Any]:
-    """Every fixture naming this referee, played or not — the set the erasure partitions."""
+    """Every fixture naming this referee, played or not."""
 
     return {"schiedsrichter.schiedsrichter_id": schiedsrichter_id}
 
 
 def build_unplayed_assignment_filter(schiedsrichter_id: Any) -> Mapping[str, Any]:
-    """Every fixture this referee holds that is still to be played, which is what the retirement's refusal judges.
-
-    Composed from `build_assignment_filter` rather than spelled again, so the path cannot be
-    narrowed on one seam alone.
-    """
+    """Every fixture this referee holds that is still to be played."""
 
     return {**build_assignment_filter(schiedsrichter_id), **unplayed_filter()}
 
@@ -47,8 +43,7 @@ def build_unplayed_assignment_filter(schiedsrichter_id: Any) -> Mapping[str, Any
 def find_referee_name_refusal(*, taken: bool) -> FieldFault | None:
     """`duplicate_key` on the name: another referee, a retired one included, holds it.
 
-    Takes the answer rather than the lookup, so the caller's read runs in the caller's transaction. The unique index still
-    answers a race between two writes, as `duplicate_key` with no field.
+    The unique index still answers a race between two writes, as `duplicate_key` with no field.
     """
 
     if not taken:
@@ -75,7 +70,6 @@ def find_referee_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIErro
     )
 
 
-# The record's confirmation block, under which the hand-out stores the hashes it mints.
 CONFIRMATION_FIELD: Final = "confirmation"
 
 # Where the hand-out stores the hashes of the links it mints, and the address it mints them for.
@@ -128,11 +122,7 @@ def compose_einwilligung(*, scope: str, media: bool, today: str) -> dict[str, An
 def compose_confirmation_update(
     *, birth_date: str, scope: str, media: bool, text_versions: TextVersions, today: str, at: str
 ) -> Mapping[str, Any]:
-    """The one `$set` a confirmation is.
-
-    Never two writes: between them the row would hold a birthdate nobody had yet consented to the
-    league keeping.
-    """
+    """The one `$set` a confirmation is, so no row holds a birthdate nobody consented to the league keeping."""
 
     # Born whole rather than moved: the stamp refusal admits only a row whose stored block no answer
     # of this referee's stands on, and a dotted `$set` under a null block aborts the transaction.
@@ -149,10 +139,7 @@ def build_token_filter(*, token_hash: str) -> Mapping[str, Any]:
 
 
 def state_of(*, einwilligung: Any, confirmation: Mapping[str, Any], today: str) -> FLConfirmationState:
-    """What a reopened link shows: an answer over the deadline. An objection erased the entry, so no link of it opens.
-
-    A person who answered on the last valid day is shown that they did.
-    """
+    """What a reopened link shows, an answer over the deadline, so a person who answered on the last valid day is shown that they did."""
 
     if is_confirmed(einwilligung=einwilligung):
         return "confirmed"
@@ -171,7 +158,7 @@ ADMIN_ROW_FIELDS: Mapping[str, int] = {
 
 
 def compose_admin(schiedsrichter_raw: Mapping[str, Any], *, today: str) -> dict[str, Any]:
-    """A referee's stored row with where the entry stands, for the list's row and the editor alike."""
+    """A referee's stored row with where the entry stands."""
 
     state = state_of(einwilligung=schiedsrichter_raw.get(EINWILLIGUNG_FIELD), confirmation=schiedsrichter_raw[CONFIRMATION_FIELD], today=today)
 
@@ -244,7 +231,7 @@ def _address_moves(*, stored: Mapping[str, Any], payload_email: str) -> bool:
 def save_moves_the_link(*, stored: Mapping[str, Any], payload_email: str) -> bool:
     """Whether a save retires the referee's link or mints a fresh one: an unanswered referee's address moving to another mailbox."""
 
-    # A confirmed referee's address is never the save's (`find_confirmed_address_refusal`).
+    # A confirmed referee's address is never the save's to move.
     if is_confirmed(einwilligung=stored.get(EINWILLIGUNG_FIELD)):
         return False
 
@@ -296,9 +283,8 @@ def owes_reactivation_mint(*, stored: Mapping[str, Any]) -> bool:
     )
 
 
-# What the link's view and its two answers read. An inclusion and never an exclusion: a base-tier caller holds the whole
-# credential, so the rest of the row is what must not reach them. The `_id` it carries keys an answer's write, and the
-# view builds its answer field by field; an answer takes its wording from the payload rather than the row.
+# What the link's view and its two answers read: an inclusion, since a base-tier caller holds the whole credential and
+# the rest of the row must not reach them.
 CONFIRMATION_FIELDS: Mapping[str, int] = {
     f"{EINWILLIGUNG_FIELD}.confirmed_at": 1,
     f"{CONFIRMATION_FIELD}.deadline": 1,
@@ -356,10 +342,7 @@ BERICHT_AS: Final = "spielbericht"
 def build_self_spiele_pipeline(*, saison_id: str, schiedsrichter_ids: Sequence[Any]) -> list[Mapping[str, Any]]:
     """Run on `spiele`: the season's fixtures booked to one of these referees, in the draw's order, each with what the list shows and judges.
 
-    Each fixture as the public reads join it, as a club's own list reads its matches, the sides' exits folded in, which
-    judge whether the booking still stands; its matchday; the newest row asking the booked referee about it, with both
-    clubs' season rows its Ansetzung names; when its report was first sent; and its season's status. One aggregation,
-    so no fixture costs a read of its own.
+    One aggregation, so no fixture costs a read of its own.
     """
 
     return [

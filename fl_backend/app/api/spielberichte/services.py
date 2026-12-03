@@ -181,7 +181,7 @@ def newly_named(
 def find_not_refereed_refusal(*, spiel_raw: Mapping[str, Any], schiedsrichter_ids: Iterable[ObjectId]) -> APIError | None:
     """`bericht_not_officiated`: the report is the booked referee's, and an empty slot or one naming nobody books nobody to write it.
 
-    Nor does a fixture a club's exit ends (`exit_ends_the_booking`), whose referee the pass told they no longer referee it.
+    Nor does a fixture a club's exit ends, whose referee the pass told they no longer referee it.
     """
 
     booked = (spiel_raw.get("schiedsrichter") or {}).get("schiedsrichter_id")
@@ -239,8 +239,7 @@ def kader_is_open(context: BerichtContext, *, now: datetime) -> bool:
 def find_not_in_kader_refusal(*, context: BerichtContext, new: Mapping[FLSpielSide, set[ObjectId]]) -> APIError | None:
     """`spieler_not_in_kader`: a pupil newly named on a side is in that side's live squad of the season.
 
-    Naming no entry, unlike the line-up's: the referee's form takes it as a page gone stale, whose reload serves the
-    squads as they stand.
+    Naming no entry: the referee's form takes it as a page gone stale, whose reload serves the squads as they stand.
     """
 
     for side in SIDES:
@@ -270,7 +269,7 @@ def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str
     """Whether the stored result is what the proposal proposes.
 
     A no-show by its event alone, its goals being the forfeit's; the shoot-out too, absent or not, which no write proposes
-    where the fixture keeps none (`bericht_elfmeter_in_the_gruppe`).
+    where the fixture keeps none.
     """
 
     if vorschlag.sonderereignis in SONDEREREIGNIS_NO_SHOW:
@@ -286,8 +285,8 @@ def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str
     return (None if saved is None else FLSpielElfmeterschiessen.model_validate(saved)) == vorschlag.elfmeterschiessen
 
 
-# The states awaiting the administrator, which the Übersicht lists: an adopted report awaits nothing, and one on a match
-# that took no place awaits nothing anyone can do.
+# The states awaiting the administrator: an adopted report awaits nothing, and one on a match that took no place awaits
+# nothing anyone can do.
 type FLSpielberichtOpenState = Literal["proposed", "differing", "sides_changed"]
 
 BERICHT_OPEN_STATES: Final[frozenset[FLSpielberichtOpenState]] = frozenset(get_args(FLSpielberichtOpenState.__value__))
@@ -302,9 +301,8 @@ def is_open(state: FLSpielberichtState) -> TypeIs[FLSpielberichtOpenState]:
 def bericht_state_of(bericht: FLSpielberichtBericht, spiel_raw: Mapping[str, Any]) -> FLSpielberichtState:
     """The state a report reads in, from the fixture and the adoption.
 
-    No result reads `proposed` however the report was stamped, as after a later save emptied the result or on an
-    abandonment still owing its result; so does a result the proposal matches that nobody adopted, as one typed in by
-    hand or one a correction of the report since its adoption left matching.
+    No result reads `proposed` however the report was stamped, and so does a matching result nobody adopted, typed in by
+    hand or left matching by a correction of the report since its adoption.
     """
 
     if is_cancelled(sonderereignis=spiel_raw.get("sonderereignis")):
@@ -392,8 +390,7 @@ def compose_new_bericht(
 def compose_bericht_update(payload: FLSpielberichtBerichtPayload, *, sides: Mapping[FLSpielSide, ObjectId | None]) -> dict[str, Any]:
     """A later write of the block: the content replaced, when it was first sent kept, and the adoption cleared with it.
 
-    Cleared in the same update, so an adoption never stands on content its administrator did not see: the report
-    awaits the administrator until it is adopted anew.
+    Cleared in the same update, so an adoption never stands on content its administrator did not see.
     """
 
     return {
@@ -402,12 +399,8 @@ def compose_bericht_update(payload: FLSpielberichtBerichtPayload, *, sides: Mapp
     }
 
 
-# --- The strip once the season after the match ends: the remarks; the scorers, the cards and the proposed result stand
-# as the league's record of the match.
-
-
 def build_season_report_texts_filter(saison_id: str) -> Mapping[str, Any]:
-    """This season's reports still holding remarks, so a season stripped already is written nothing."""
+    """This season's reports still holding remarks, the one text the strip takes, so a season stripped already is written nothing."""
 
     return {"saison_id": saison_id, "bericht.remarks": {"$type": "string"}}
 

@@ -1,8 +1,4 @@
-"""The match editor's one view read: the fixture, and everything its sections offer beside it or show of it.
-
-Its own module because it composes three slices' reads, the reports' and the confirmations' beside the fixtures',
-and each of those slices imports this one's schemas.
-"""
+"""The match editor's one view read: the fixture, and everything its sections offer beside it or show of it."""
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -80,7 +76,7 @@ class FLSpielEditorSchiedsrichter(BaseReadModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     name: CustomNonEmptyString
     default_payment: int = Field(ge=0)
-    # Offered unconfirmed too, so the editor marks the one a save refuses (`booking_unconfirmed_schiedsrichter`).
+    # Offered unconfirmed too, so the editor marks the one a save refuses.
     confirmed: bool
     inactive_since: CustomOptionalDateString
 
@@ -172,10 +168,9 @@ class FLSpielbestaetigungEditorRow(BaseReadModel):
     # The day the party's answer is due by: a club's `deadline`, and a referee's slot, whom no deadline binds.
     due_by: CustomDateString
     # The day its answer lapsed, `due_by`; null on an answered row, on one a call-off or a move ended, and on one an exit
-    # or a decision ended before its answer was due (`lapsed_on`).
+    # or a decision ended before its answer was due.
     lapsed_on: CustomDateString | None
-    # Whether the league may enter the party's Zusage on the row, as the write judges it: unanswered, unclosed and left
-    # open by the pass's next close. A deadline gone by refuses nothing, so a lapsed row may take one and a row the
+    # Whether the league may enter the party's Zusage, as the write judges it: a lapsed row may take one and a row the
     # kick-off or a move ended may not, which `state` alone does not tell apart.
     enterable: bool
     # The club's standing proposal, which „Übernehmen“ and „Verwerfen“ act on; null on every other row.
@@ -189,8 +184,8 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     # On the response rather than on the fixture: the editor alone asks it, to open a finished season's match read-only,
     # which the save refuses, and a fixture carries no season-scoped state.
     saison_status: FLSaisonStatus
-    # `has_started` on the season's start, as the save judges it: before it, the save takes no result
-    # (`ergebnis_before_saison_start`), so the editor locks the result's fields.
+    # `has_started` on the season's start, as the save judges it: before it the save takes no result, so the editor
+    # locks the result's fields.
     saison_begun: bool
     # Every live venue and referee, and the fixture's own where it has retired, so a booking stays named.
     spielorte: list[FLSpielEditorSpielort]
@@ -232,11 +227,9 @@ async def _proposals_of(
     saison_teams_collection: ReadCollection,
     now: datetime,
 ) -> dict[Any, FLSpielbestaetigungEditorVorschlag]:
-    """Each standing proposal among the fixture's `rows`, by its row's id, with whom each act on it mails, as the Übersicht reads them.
+    """Each standing proposal among the fixture's `rows`, by its row's id, with whom each act on it mails.
 
-    A proposal stands as the acts judge it (`holds_an_open_proposal`). Read only for a fixture holding one: the rows
-    holding their party's question, each party by its own record's name, and the seats of every club a row asks, which
-    decide whether a mail reaches it.
+    A proposal stands as the acts judge it, and the reads deciding whom a mail reaches run only for a fixture holding one.
     """
 
     proposing = [row for row in rows if holds_an_open_proposal(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=now)]
@@ -296,7 +289,7 @@ def _fielding(stored: FLSpiel, team_id: CustomObjectId) -> FLPatchSpielDataPaylo
     """The save that fields this club on this fixture by hand, everything else as stored.
 
     On the side the club already holds, else the first, with that side's source cleared, as a hand-picked side is
-    saved: the resolution leaves a side without a source as it stands (`_occupant_of`).
+    saved, since the resolution leaves a side without a source as it stands.
     """
 
     payload = FLPatchSpielDataPayload.model_validate(stored.model_dump(include=set(FLPatchSpielDataPayload.model_fields)))

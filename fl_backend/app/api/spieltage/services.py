@@ -35,10 +35,7 @@ def _with_their_spiele(spieltage_raw: Iterable[Mapping[str, Any]], spiele_raw: I
 
 
 def build_spielplan(spieltage_raw: Iterable[Mapping[str, Any]], spiele_raw: Iterable[Mapping[str, Any]]) -> list[FLSpielplanSpieltag]:
-    """A season's matchdays in the order they are played, each holding its matches by `spiel_nr`.
-
-    `spiele_raw` is what `build_spiele_pipeline` yields for the same season.
-    """
+    """A season's matchdays in the order they are played, each holding its matches by `spiel_nr`."""
 
     return order_spieltage(FLSpielplanSpieltagListAdapter.validate_python(_with_their_spiele(spieltage_raw, spiele_raw)))
 
@@ -46,7 +43,7 @@ def build_spielplan(spieltage_raw: Iterable[Mapping[str, Any]], spiele_raw: Iter
 def build_admin_spielplan(
     spieltage_raw: Iterable[Mapping[str, Any]], spiele_raw: Iterable[Mapping[str, Any]]
 ) -> list[FLSpielplanSpieltagAdmin]:
-    """`build_spielplan`'s matchdays, their matches in the admin shape: money, the referee's whole name and `version`."""
+    """A season's matchdays with their matches in the admin shape: money, the referee's whole name and `version`."""
 
     return order_spieltage(FLSpielplanSpieltagAdminListAdapter.validate_python(_with_their_spiele(spieltage_raw, spiele_raw)))
 

@@ -6,10 +6,9 @@ from app.shared.schemas.literals import KONTAKT_SEATS
 
 
 def rows_seating(*identifiers: str) -> Mapping[str, Any]:
-    """Every reader of a person's seats selects through this one stage, season rows and applications alike.
+    """The rows seating any of these people, season rows and applications alike.
 
-    Where two selections part, an erasure's reveal names people its clearing leaves standing, and a
-    sign-in counts rows the account page never serves.
+    Every reader of a person's seats selects through this one stage, since two that part let a sign-in and the account page disagree.
     """
 
     # One clause per seat, each served by its own index: an `$or` with an unindexed clause scans the collection.

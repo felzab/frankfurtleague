@@ -26,9 +26,7 @@ from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase
 def base_tier_status_term() -> dict[str, Any]:
     """The `status` term every base-tier season read runs, withholding a `future` season.
 
-    A season still being drawn up is the base tier's to know nothing about, its very existence included. Narrowed, never
-    fetched then hidden: a withheld season matches nothing, so `document_not_found`'s 404 stays true and no 403 confirms
-    the season exists.
+    Narrowed, never fetched then hidden, so a withheld season misses as an unknown id does and no 403 confirms it exists.
     """
 
     return {"status": {"$ne": "future"}}
@@ -36,8 +34,7 @@ def base_tier_status_term() -> dict[str, Any]:
 
 SAISON_AS = "saison"
 
-# A row's own `saisons` row beside it as `saison`, its status and its span alone: the one join a read asks a
-# season's state by, a seat's, a fixture's and a line-up's alike, keyed by the row's `saison_id`.
+# A row's own `saisons` row beside it as `saison`, its status and its span alone, keyed by the row's `saison_id`.
 SAISON_LOOKUP: Mapping[str, Any] = {
     "$lookup": {
         "from": Collection.SAISONS,
@@ -50,9 +47,8 @@ SAISON_LOOKUP: Mapping[str, Any] = {
 
 SPIELTAG_ROWS_AS = "spieltag_rows"
 
-# The matchday's `position` beside the match, and how many matchdays its phase holds in the season, in the same
-# aggregation: the landing's opening match, the club page's matches and a match's page each name its matchday by them,
-# a knockout round spread over several matchdays telling each apart by its position.
+# The matchday's `position` beside the match and how many matchdays its phase holds, so a knockout round spread over
+# several matchdays tells each apart by its position.
 SPIELTAG_POSITION_LOOKUP: Mapping[str, Any] = {
     "$lookup": {
         "from": Collection.SPIELTAGE,
@@ -116,12 +112,10 @@ type DecidedPodium = tuple[
 
 
 def decided_podium(finale: Sequence[FLSpielJoinedInternal]) -> DecidedPodium | None:
-    """A season's four places once all four are in, else `None`: the one rule the landing, the admin list and the editor call it decided by.
+    """A season's four places once all four are in, else `None`.
 
-    Every season ends in a knockout (`find_shape_refusal` refuses rules drawing none), so the Finale's matchday places
-    it, and every bracket the rules admit plays a match for third place: it is decided once all four places are in, a
-    played final beside an unplayed match for third place still running. A place decided once its club had left is
-    vacant, its side `None`, and still a place in.
+    Every season ends in a knockout, so the Finale's matchday places it, a final beside an unplayed match for third place
+    still running; a place decided once its club had left is vacant, its side `None`.
     """
 
     match [side for _, side in podium_of(finale)]:
@@ -143,9 +137,7 @@ def next_saison_id(newest_id: str | None) -> str:
 def find_saison_create_refusal(*, future_stands: bool) -> APIError | None:
     """`create_saison_future_stands`, with no path: a planned season stands, so the next one is already made.
 
-    Takes the answer rather than the lookup, so the caller's read runs in the caller's transaction. Two creates racing
-    each other read the same snapshot and mint one id; the second's insert meets the first's as a write conflict, which
-    `transact` retries, and the retry reads the planned season and is refused here.
+    Two creates racing mint one id, so the second's insert conflicts and `transact` retries it into this refusal.
     """
 
     if not future_stands:
@@ -157,10 +149,8 @@ def find_saison_create_refusal(*, future_stands: bool) -> APIError | None:
 def find_saison_start_refusal(*, stored_start_date: str, proposed_start_date: str, taken_place: bool) -> FieldFault | None:
     """Why moving this season's start must be refused, or `None`: once a fixture of it has taken place, the start is fixed.
 
-    Editable until then, so a season frozen early is unlocked by moving its start. After a match, moving it would
-    reopen what every start lock closed on a season somebody already played. Compared by value, so an edit
-    resubmitting the stored date passes. On the start's box, bounded by the stored start on the side the proposal
-    moved past it: `latest` for a later start, `earliest` for an earlier one.
+    Editable until then, so a season frozen early is unlocked by moving its start; after a match, a move would reopen what
+    every start lock closed on a season somebody already played.
     """
 
     if stored_start_date == proposed_start_date or not taken_place:
@@ -190,8 +180,8 @@ def find_saison_start_austritt_refusal(*, stored_start_date: str, proposed_start
 def find_saison_past_refusal(*, saison_status: str) -> APIError | None:
     """`saison_past` for a write a finished season's record no longer takes: a fixture, a matchday's dates, a club's row, a report.
 
-    Pure. A caller's read of `status` stays current through its write set: `activate_saison` anchors the fixtures of every
-    season it closes, and the club move anchors the season document the rollover writes.
+    A caller's read of `status` holds through its write set: the rollover anchors the fixtures of each season it closes,
+    and the club move anchors the season document.
     """
 
     if saison_status != "past":
@@ -200,9 +190,8 @@ def find_saison_past_refusal(*, saison_status: str) -> APIError | None:
     return APIError(HTTPStatus.CONFLICT, Code.SAISON_PAST)
 
 
-# What a started season holds fixed: a league does not change its scoring or its seeding mid-season.
-# `allowed_stufen` stays editable because it bounds what a form offers, never what a stored squad
-# row holds.
+# What a started season holds fixed, its scoring and its seeding; `allowed_stufen` stays editable, since it bounds what
+# a form offers and never what a stored squad row holds.
 FROZEN_RULES_FIELDS: tuple[str, ...] = ("win_points", "draw_points", "loss_points", "qualifiers_per_gruppe", "tiebreak_order")
 
 # The three the fixtures were drawn from: changed either way, the rules would imply other matches than the ones drawn.
@@ -210,11 +199,7 @@ SHAPE_RULES_FIELDS: tuple[str, ...] = ("number_of_gruppen", "teams_per_gruppe", 
 
 
 def _forfeit_unentschieden_in_a_knockout(rules: FLSaisonRules) -> bool:
-    """Whether these rules compose a knockout no-show as a level result.
-
-    `knockout_phases_for` again rather than a second reading of the product, so this and
-    `rules_bracket_impossible` cannot disagree about whether the season has a bracket.
-    """
+    """Whether these rules compose a knockout no-show as a level result."""
 
     return bool(knockout_phases_for(qualifier_count(rules))) and rules.forfeit_ergebnis.sieger_tore == rules.forfeit_ergebnis.verlierer_tore
 
@@ -222,7 +207,6 @@ def _forfeit_unentschieden_in_a_knockout(rules: FLSaisonRules) -> bool:
 def find_rules_freeze_refusal(*, saison_status: str, started: bool, stored: FLSaisonRules, proposed: FLSaisonRules) -> APIError | None:
     """Why this edit of a started season's rules must be refused, or `None`.
 
-    Judged before `find_rules_refusal`: no point naming a bound when the whole edit is refused anyway.
     Compared by value, so a dates-only edit resubmitting the stored rules passes.
     """
 
@@ -250,11 +234,8 @@ def find_shape_refusal(
     so only a page read before a draw sends one.
     """
 
-    # Early, as the freeze is: where a number cannot change at all, naming what it may not drop past
-    # sends an admin to the wrong repair. Compared by value, so a resubmission passes.
-    # Absolute, in every status and whatever is recorded: the shape and the fixtures drawn from it
-    # are one fact, so this path never moves half of it. An undraw removes the fixtures, and the next
-    # draw runs from the shape saved after it.
+    # Early and absolute once drawn, in every status: the shape and its fixtures are one fact, which only an undraw
+    # frees, and a bound named on a number that cannot change sends an admin to the wrong repair.
     if stored is not None and drawn:
         redrawn = [field for field in SHAPE_RULES_FIELDS if getattr(stored, field) != getattr(proposed, field)]
         if redrawn:
@@ -350,7 +331,7 @@ def _capacity_refusal(*, stored: FLSaisonRules, proposed: FLSaisonRules, occupan
 
 
 def _kader_refusal(*, stored: FLSaisonRules, proposed: FLSaisonRules, largest_kader: int) -> FieldFault | None:
-    """A squad cap under the largest squad, refused only where the patch lowers it, on `rules_capacity_below_use`'s shape.
+    """A squad cap under the largest squad, refused only where the patch lowers it.
 
     A cap left where it stands is not this edit's doing, and refusing it would bar the very edit that repairs the season.
     """
@@ -361,9 +342,6 @@ def _kader_refusal(*, stored: FLSaisonRules, proposed: FLSaisonRules, largest_ka
     return FieldFault(
         path=("rules", "max_kader_size"), code=Code.RULES_KADER_BELOW_USE, status=HTTPStatus.CONFLICT, bounds={"min": largest_kader}
     )
-
-
-# The rules' numbers held to each other: the qualifiers within a group, a draw under a win and a loss under a draw.
 
 
 def _qualifiers_refusal(proposed: FLSaisonRules) -> FieldFault | None:
@@ -426,10 +404,8 @@ def find_saison_span_refusal(
 ) -> tuple[FieldFault, ...]:
     """Why this season's span must be refused: a fault on each date that falls short, or none.
 
-    `spieltag_spans` is every dated matchday of the season, as `(start, end)`: a span the season no
-    longer covers strands the matchday, and one still undated constrains nothing, so the caller filters. The length
-    the rules draw and the matchdays judge apart, so both stand in one answer; where both fall on the end, the length's
-    is first.
+    `spieltag_spans` holds every dated matchday as `(start, end)`, an undated one constraining nothing; the rules' length
+    and the matchdays are judged apart, the length's fault first where both fall on the end.
     """
 
     length: FieldFault | None = None
@@ -474,9 +450,8 @@ def find_registrierung_window_refusal(*, start_date: str, registrierung: FLSaiso
     )
 
 
-# The projection `holds_a_recorded_fact` reads, beside the predicate itself: a field in one and not
-# the other reads a recorded fixture as untouched. `saison_phase` is the entry that is no record --
-# it tells the two shapes the draw writes apart.
+# The projection `holds_a_recorded_fact` reads, since a field missing here reads a recorded fixture as untouched;
+# `saison_phase` is no record but tells the draw's two shapes apart.
 RECORDED_FACT_FIELDS: tuple[str, ...] = (
     "saison_phase",
     "team1.team_id",
@@ -492,17 +467,12 @@ RECORDED_FACT_FIELDS: tuple[str, ...] = (
     "note",
 )
 
-# The one phase `draw_spielplan` fills the sides of. Every other it
-# wires and leaves empty, and that difference is the whole of what `_a_side_is_off_the_draw` reads.
+# The one phase the draw fills the sides of; every other it wires and leaves empty.
 DRAWN_HOLDING_ITS_SIDES: FLSaisonPhase = "gruppenphase"
 
 
 def _a_side_is_off_the_draw(spiel: Mapping[str, Any]) -> bool:
-    """Whether either side departs from what the draw leaves on this fixture's phase.
-
-    Any other pairing of occupied and wired is an edit: a hand-picked slot, a cleared quelle, an
-    emptied side.
-    """
+    """Whether either side departs from what the draw leaves on this fixture's phase: a hand-picked slot, a cleared quelle, an emptied side."""
 
     is_bracket = spiel["saison_phase"] != DRAWN_HOLDING_ITS_SIDES
 
@@ -526,8 +496,7 @@ def holds_a_recorded_fact(spiel: Mapping[str, Any]) -> bool:
     if spiel.get("ergebnis") is not None or spiel.get("sonderereignis") is not None:
         return True
 
-    # Both slots spelled out, as `_a_side_is_off_the_draw` above is, and refused by the same sweep:
-    # a key reached through a variable names a path the projection cannot be asked about.
+    # Both slots spelled out, since a key reached through a variable names a path the projection's sweep cannot check.
     if (spiel.get("team1") or {}).get("tore") is not None or (spiel.get("team2") or {}).get("tore") is not None:
         return True
 
@@ -620,9 +589,7 @@ def find_berichte_refusal(*, berichte: int) -> APIError | None:
 def find_undraw_refusal(*, saison_status: str, recorded_spiele: int) -> APIError | None:
     """Why removing this season's Spielplan must be refused, or `None`: the season is not `future`, or something is recorded against it.
 
-    `future` is the one status nothing returns a season to, which is what makes a shape frozen outside it frozen for
-    good. Read off the operation and not off what there is to remove: a season already undrawn is the state asked for,
-    so it removes nothing rather than refusing.
+    `future` is the one status nothing returns a season to, and a season already undrawn removes nothing rather than refusing.
     """
 
     if saison_status == "future" and recorded_spiele == 0:

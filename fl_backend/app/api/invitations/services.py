@@ -15,11 +15,7 @@ WITHOUT_TOKEN_HASH: Mapping[str, int] = {"token_hashes": 0}
 
 
 def find_unknown_invitation_refusal(*, invitation_raw: Mapping[str, Any] | None) -> APIError | None:
-    """`link_invalid`: the link value the visitor presented opens no live invite, as every dead link answers.
-
-    Takes the row the caller's own read found, so that read runs in the caller's transaction. A revoked
-    row is a miss here because the filter that found nothing asked for a live one.
-    """
+    """`link_invalid`: the link value the visitor presented opens no live invite, as every dead link answers."""
 
     if invitation_raw is not None:
         return None
@@ -27,9 +23,8 @@ def find_unknown_invitation_refusal(*, invitation_raw: Mapping[str, Any] | None)
     return link_invalid()
 
 
-# The partial filter `uniq_invitation_live` is built on, spelled as it is: the equality with `None`
-# does not imply it, so a read spelled that way scans every invite. The record model requires the key,
-# so the two select the same rows.
+# The partial filter `uniq_invitation_live` is built on, spelled as it is: a read spelled as an equality with `None`
+# scans every invite, though the required key makes the two select the same rows.
 LIVE_INVITATION: Mapping[str, Any] = {"revoked_at": {"$type": "null"}}
 
 
@@ -40,11 +35,7 @@ def build_live_team_filter(*, saison_id: str, team_id: Any) -> Mapping[str, Any]
 
 
 def find_live_invitation_filter(*, token_hash: str) -> Mapping[str, Any]:
-    """The live invite a presented link opens, or nothing.
-
-    The revocation term is half the filter: a hash alone finds the row a reissue replaced, and that
-    link is spent.
-    """
+    """The live invite a presented link opens, or nothing: a hash alone also finds the row a reissue replaced, whose link is spent."""
 
     return {"token_hashes": token_hash, **LIVE_INVITATION}
 
@@ -77,11 +68,9 @@ def compose_revocation_update(*, today: str) -> Mapping[str, Any]:
 
 
 def invitation_is_sent(invitation_raw: Mapping[str, Any] | None) -> bool:
-    """Whether this live link was mailed, by the day the season's press or the team's own stored on it.
+    """Whether this live link was mailed, by its stored day and never the Postausgang, whose row the retention erases.
 
-    The stored day and never the Postausgang: its row is erased a retention after it settles, and a press judging it would
-    then mail the club again, replacing the link it holds. So the season's press never replaces a mailed link, whatever
-    became of its mail; the team's own press is what mails it again.
+    So the season's press never replaces a mailed link, whatever became of its mail; the team's own press mails it again.
     """
 
     return invitation_raw is not None and invitation_raw.get("sent_at") is not None
@@ -124,21 +113,15 @@ class InvitationMailPlan(NamedTuple):
 
 
 def plan_invitation_mail(*, austritt: Any, kontakte: Mapping[str, Any] | None, invitation_raw: Mapping[str, Any] | None) -> InvitationMailPlan:
-    """Who this team's link goes to, or why it is skipped.
-
-    The season editor's rows and the press read this one plan, so a row never tells an administrator something the press
-    then contradicts. `invitation_raw` is the team's live invite, `None` where it holds none.
-    """
+    """Who this team's link goes to, or why it is skipped."""
 
     # The record's presence, never its `type` and never a flag beside it: a team is out of the
     # season by either route, and a skip naming the contact block would send somebody to repair it.
     if austritt is not None:
         return InvitationMailPlan([], "austritt_entered")
 
-    # Its day and never the row's presence: a team holding a live link nobody was sent is a team this press exists to
-    # reach, and skipping on the row would leave those links unsent for ever. Ahead of the seats: this press never
-    # mails a sent link again, so a missing address over one, as the retention leaves a finished season, would send
-    # somebody to repair what no press reads.
+    # Its day, never the row's presence, so a live link nobody was sent is still mailed; ahead of the seats, since a
+    # sent link is never mailed again and a missing address over one would send somebody to repair what no press reads.
     if invitation_is_sent(invitation_raw):
         return InvitationMailPlan([], "already_sent")
 

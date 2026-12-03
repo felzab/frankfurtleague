@@ -28,8 +28,8 @@ async def owe_the_confirmation(
 ) -> None:
     """Owe the referee their confirmation link at the address the write left them, the link minted when it is handed out.
 
-    The fresh link replaces every earlier one, and is minted only while the record still holds this address: a
-    correction since stops the mail rather than sending a live link to the replaced mailbox.
+    Minted only while the record still holds this address, so a correction since stops the mail rather than sending a
+    live link to the replaced mailbox.
     """
 
     await enqueue_mails(
@@ -64,9 +64,8 @@ async def erase_referee_in_session(
     A played fixture's booking stands naming nobody, its `payment` kept: it records what that match agreed.
     """
 
-    # In-session, so the 404 for an id already erased is decided on the snapshot the delete
-    # below writes, and a rival rename conflicts rather than landing between them. Projected
-    # to the id: nothing here reads a value this call destroys.
+    # In-session, so the 404 for an id already erased is decided on the snapshot the delete below writes, and a rival
+    # rename conflicts rather than landing between them.
     await pull_one_from_db(
         collection=schiedsrichter_collection,
         db_filter={"_id": schiedsrichter_id},

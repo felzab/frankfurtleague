@@ -23,10 +23,7 @@ class CreateState(NamedTuple):
 
 
 def listed_create_state(saisons_raw: Iterable[Mapping[str, Any]]) -> tuple[str, bool]:
-    """The id the next create mints and whether a `future` season stands, judged over every season by `pull_create_state`'s rule.
-
-    For the list, which already holds every season: the create reads its two facts in its own transaction instead.
-    """
+    """The id the next create mints and whether a `future` season stands, judged over every season already read."""
 
     seasons = list(saisons_raw)
     newest = max((str(raw["_id"]) for raw in seasons), default=None)
@@ -35,10 +32,7 @@ def listed_create_state(saisons_raw: Iterable[Mapping[str, Any]]) -> tuple[str, 
 
 
 async def pull_create_state(*, saisons_collection: ReadCollection, session: AsyncClientSession | None = None) -> CreateState:
-    """What the create judges and makes.
-
-    The rules are the newest season's, the likeliest value, or the league's first season's where none is stored.
-    """
+    """What the create judges and makes, carrying on the newest season's rules, or the league's first season's where none is stored."""
 
     newest = await saisons_collection.find_one({}, projection={"_id": 1, "rules": 1}, sort=[("_id", -1)], session=session)
     future = await saisons_collection.find_one({"status": "future"}, projection={"_id": 1}, session=session)
@@ -51,10 +45,7 @@ async def pull_create_state(*, saisons_collection: ReadCollection, session: Asyn
 
 
 async def pull_governing_saison_id(saisons_collection: ReadCollection, session: AsyncClientSession) -> str | None:
-    """The season a count of seasons is reckoned from: the running one.
-
-    `None` rather than a 404 where none runs, so the caller decides what that means.
-    """
+    """The running season a count of seasons is reckoned from, or `None` where none runs, for the caller to judge."""
 
     running = await saisons_collection.find_one(CURRENT_SAISON_FILTER, projection=["_id"], session=session)
 
@@ -68,17 +59,14 @@ class LandingWindows(NamedTuple):
 
     # The season taking applications today, its window and status alone.
     open: Mapping[str, Any] | None
-    # The day the next window opens.
     opens_on: str | None
 
 
 async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str) -> LandingWindows:
     """The season taking applications today and the day the next window opens, each `None` where there is none.
 
-    Judged over every season not yet ended by the rules the submission refuses on and the form's page reads, and never
-    by a filter restating them, so the landing cannot offer a window the submission refuses, nor word one otherwise
-    than the form. Newest season id first, ids being years: two open windows is a state an administrator can create, and
-    an arbitrary pick would move between reads.
+    Judged by the rules the submission refuses on, never a filter restating them, so the landing offers no window the submission
+    refuses; newest first, since an administrator can open two windows and an arbitrary pick would move between reads.
     """
 
     candidates = await pull_whole_from_db(
@@ -106,11 +94,7 @@ async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str
 
 
 async def pull_finale_by_saison(*, spiele_collection: ReadCollection, saison_ids: Collection[str]) -> dict[str, list[FLSpielJoinedInternal]]:
-    """Each of these seasons' Finale matches, joined as every match read joins them, keyed by season; a season holding none is absent.
-
-    One read for every season asked about: `build_spiele_pipeline` marks the match for third place per fixture's own season,
-    so `decided_podium` reads each season's list as it reads the landing's.
-    """
+    """Each of these seasons' Finale matches, joined as every match read joins them, keyed by season; a season holding none is absent."""
 
     by_saison: dict[str, list[FLSpielJoinedInternal]] = {}
     for spiel in FLSpielJoinedInternalListAdapter.validate_python(

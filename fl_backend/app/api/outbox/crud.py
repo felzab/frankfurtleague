@@ -20,8 +20,7 @@ async def state_of(
 ) -> FLOutboxStatus | None:
     """What became of the last mail about one record and seat, as an editor serves it; `None` where none was ever owed.
 
-    `kind` narrows it to one kind of mail. Equality on all three keys and the sort on the rest, the shape the
-    `outbox_reference` index serves.
+    Equality on the reference's three keys and the sort on the rest, the shape the `outbox_reference` index serves.
     """
 
     newest = await outbox_collection.find_one(
