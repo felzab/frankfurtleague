@@ -23,15 +23,13 @@ from app.shared.mailbox import mailbox_anchor_ids
 from app.shared.schemas.custom import TEAM_WEBSITE_URL_MAX_LENGTH
 from tests.documents import ADDRESS
 
-# Fixed rather than generated, so a failure names the same club every run. Its own hex range, as
-# every other module in this suite carves one.
 PICKED_OID = ObjectId("6890a1b2c3d4e5f607930001")
 
 TODAY = "2026-04-01"
 
 
-# The two characters a forged line needs, of those `app/shared/schemas/custom.py :: SINGLE_LINE_PATTERN`
-# refuses, written as code points: a literal one here would be invisible in this file and in every diff of it.
+# The two characters a forged line needs, written as code points: a literal one here would be invisible in this file
+# and in every diff of it.
 REFUSED_CHARACTERS = [
     pytest.param(chr(0x0A), id="LF"),
     pytest.param(chr(0x0D), id="CR"),
@@ -132,21 +130,15 @@ class TestTheThreeSeatsAreThreePeople:
         )
 
     def test_an_email_repeated_in_another_case_is_still_one_address(self):
-        """A mailbox is addressed the same however the local part is capitalised, so the comparison folds case.
+        """A mailbox is addressed the same however the local part is capitalised, so the comparison folds case."""
 
-        Its own telephone, or the number rule would fire here and this would prove nothing about case.
-        """
-
+        # Its own telephone, or the number rule would fire and this would prove nothing about case.
         other = person(first_name="Andere", email="QUILLHILDE@Example.com", phone="+49 171 3920099")
 
         assert repeated_boxes(kontakte(ansprechperson=other)) == (("kontakte", "ansprechperson", "email"),)
 
     def test_a_number_with_a_bracketed_trunk_zero_is_the_national_one(self):
-        """The whole reason `normalise_phone` exists: `PHONE_REGEX` admits many spellings of one line.
-
-        The trainer holds `0171 3920000`, and `+49 (0)171 3920000` is that same line, so a second person
-        writing it is not a second telephone.
-        """
+        """`PHONE_REGEX` admits many spellings of one line, so `+49 (0)171 3920000` is the trainer's `0171 3920000`."""
 
         trainer = person(phone="0171 3920000")
         other = person(first_name="Andere", phone="+49 (0)171 3920000", email="andere@example.com")
@@ -230,11 +222,7 @@ class TestTheCeilingOnTheSchoolWebsite:
     """`validate_external_url` reads the scheme and the host; the path and the query are this bound's alone."""
 
     def test_an_oversized_value_is_refused_before_the_host_regex_reads_it(self):
-        """Why the ceiling is declared BEFORE the validator rather than around it.
-
-        `DOMAIN_REGEX` carries nested quantifiers, so a megabyte of host is work this refuses
-        without doing. Wrap `CustomExternalUrl` instead and this becomes `url_not_accepted`.
-        """
+        """`DOMAIN_REGEX` carries nested quantifiers, so the ceiling, declared before the validator, refuses a megabyte of host unread."""
 
         enormous = "javascript:" + "a" * (TEAM_WEBSITE_URL_MAX_LENGTH * 40)
 
@@ -245,11 +233,7 @@ class TestTheCeilingOnTheSchoolWebsite:
 
 
 class TestTheStrongPlayersFitInsideTheKader:
-    """A subset cannot outnumber the whole.
-
-    Both figures are the school's own estimate, so an impossible pair is a typo the form catches
-    rather than a judgement about the school.
-    """
+    """A subset cannot outnumber the whole, so an impossible pair of the school's estimates is a typo the form catches."""
 
     def test_a_count_one_over_the_kader_is_refused(self):
         """Both fields clear their own bounds, so only the pair rule can refuse it."""
@@ -264,11 +248,7 @@ class TestTheStrongPlayersFitInsideTheKader:
 
 
 class TestTheOpponentTheSchoolWants:
-    """A free string and never a reference: a school may name an applicant the league has not accepted yet.
-
-    Optional on the payload where the other nullable fields are required-and-null: the key is one a
-    form deployed before it does not send.
-    """
+    """A free string and never a reference: a school may name an applicant the league has not accepted yet."""
 
     def test_a_wish_of_spaces_alone_is_stored_as_a_null_rather_than_a_blank(self):
         """One spelling of "no preference": a stored `""` is a second, and the triage would render it as a wish."""
@@ -321,7 +301,7 @@ class TestOneAnchorDocumentAMailbox:
 
 
 class TestTheColoursASeasonHasAlreadyAssigned:
-    """What the public form closes in its Wunschfarbe picker, taken from the ASSIGNMENTS and never from another applicant's wish."""
+    """What the public form closes in its Wunschfarbe picker, taken from the assignments and never from another applicant's wish."""
 
     def test_the_palette_orders_the_answer_rather_than_the_junction(self):
         """Sorted by the league's own vocabulary, so two identical seasons never answer in two orders."""
@@ -329,6 +309,6 @@ class TestTheColoursASeasonHasAlreadyAssigned:
         assert assigned_trikot_farben(stored=["rot", "weiss", "blau"]) == ["weiss", "rot", "blau"]
 
     def test_a_value_outside_the_palette_is_dropped_rather_than_served(self):
-        """Filtered THROUGH the palette: a stray value would fail `FLTrikotFarbe` and 500 a public page."""
+        """Filtered through the palette: a stray value would fail `FLTrikotFarbe` and 500 a public page."""
 
         assert assigned_trikot_farben(stored=["zorbanaxgruen", "rot"]) == ["rot"]

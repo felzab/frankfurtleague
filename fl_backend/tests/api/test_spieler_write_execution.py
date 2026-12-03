@@ -57,7 +57,7 @@ def kader_row(
 
 @asynccontextmanager
 async def on_a_database(url: str) -> AsyncGenerator[AsyncDatabase]:
-    """The SHIPPED indexes."""
+    """The shipped indexes, the season and both clubs entered."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
         await database.saisons.insert_one(saison_document(SAISON_ID, "active", rules=rules_document(max_kader_size=MAX_KADER_SIZE)))
@@ -274,7 +274,7 @@ class TestTheOneRolePerKaderOnEveryWritePath:
         assert row.rolle is None
 
     async def test_reactivating_into_a_kader_that_has_since_given_the_role_away_is_refused(self, mongo_replica_set_url: str):
-        """The path a rule can forget: no payload carries the role here, so the STORED row is what has to be judged."""
+        """The path a rule can forget: no payload carries the role here, so the stored row is what has to be judged."""
 
         async with on_a_database(mongo_replica_set_url) as database:
             await database.saison_spieler.insert_one(

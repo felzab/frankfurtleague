@@ -35,7 +35,6 @@ DATABASE_NAME = worker_database("fl_bewerbung_submission_test")
 SAISON_ID = "2026"
 TODAY = "2126-04-01"
 
-# Fixed rather than generated, so a failure names the same row every run.
 EXISTING_OID = ObjectId("6890a1b2c3d4e5f607940001")
 RETIRED_OID = ObjectId("6890a1b2c3d4e5f607940002")
 ENTERED_OID = ObjectId("6890a1b2c3d4e5f607940003")
@@ -51,7 +50,7 @@ OPEN_WINDOW: Mapping[str, Any] = {"open": True, "start": "2126-03-01", "end": "2
 
 
 def person(first_name: str, *, phone: str, email: str | None = None) -> dict[str, Any]:
-    """One contact person as the PUBLIC form submits them: a consent of two fields, no stored scope or date, and no birthdate."""
+    """One contact person as the public form submits them, with no birthdate."""
 
     return {
         "first_name": first_name,
@@ -125,7 +124,7 @@ async def on_a_league(url: str, *, bewerbung: Any = OPEN_WINDOW, saison_status: 
         yield database
 
 
-# A version-4 key, as `crypto.randomUUID()` mints one, fixed so a failure names the same press.
+# A version-4 key, as `crypto.randomUUID()` mints one.
 KEY = UUID("1b4e28ba-2fa1-4d2b-883f-0016d3cca427")
 
 
@@ -146,8 +145,6 @@ async def submit(database: AsyncDatabase, *, key: UUID | None = None, bewerbunge
 
 
 async def stored_by(database: AsyncDatabase, press: UUID) -> Mapping[str, Any]:
-    """The application `press` stored, found by its key."""
-
     return await the_row(database, Collection.BEWERBUNGEN, {"idempotency_key": str(press)})
 
 
@@ -158,8 +155,6 @@ async def view(database: AsyncDatabase, token: str) -> Any:
 
 
 async def owed(database: AsyncDatabase) -> list[Mapping[str, Any]]:
-    """Every mail the Postausgang holds, by key, as owed: its recipient and its facts."""
-
     rows = await database[Collection.OUTBOX].find({}, {"_id": 0, "key": 1, "to": 1, "data": 1}).to_list(length=None)
 
     return sorted(rows, key=lambda row: str(row["key"]))
@@ -183,7 +178,7 @@ class TestWhatASubmissionStores:
         assert stored["submitted_at"] == TODAY
         assert stored["team_id"] == EXISTING_OID
         assert stored["schule"] is None
-        # Present and null, never absent: the record model requires the KEY, so an omitted one is a document the
+        # Present and null, never absent: the record model requires the key, so an omitted one is a document the
         # read-back refuses.
         assert "decision" in stored and stored["decision"] is None
 
@@ -344,8 +339,6 @@ class TestTheSubmissionKey:
 
 
 async def refused(url: str, *, bewerbung: Any = OPEN_WINDOW, saison_status: str = "future", **overrides: Any) -> APIError:
-    """One submission expected to be refused, with the exception it raised."""
-
     async with on_a_league(url, bewerbung=bewerbung, saison_status=saison_status) as database:
         with pytest.raises(APIError) as failure:
             await submit(database, **overrides)
@@ -455,14 +448,10 @@ def _stored_application(**fields: Any) -> dict[str, Any]:
 
 
 def naming(**addresses: str) -> dict[str, Any]:
-    """`KONTAKTE` with these seats at these addresses."""
-
     return {**KONTAKTE, **{seat: {**KONTAKTE[seat], "email": address} for seat, address in addresses.items()}}
 
 
 async def sent_days(database: AsyncDatabase, press: UUID) -> dict[str, Any]:
-    """Each seat's `sent_at` on the application this press stored."""
-
     stored = await stored_by(database, press)
 
     return {seat: entry["sent_at"] for seat, entry in stored["confirmations"].items()}
@@ -548,10 +537,7 @@ class TestAMailboxPastTheBound:
         assert days == {"trainer": TODAY, "ansprechperson": None, "stellvertretung": None}
 
     async def test_two_presses_at_once_stop_at_the_bound(self, mongo_replica_set_url: str):
-        """The second read its count before the first committed, so only a conflict sends it back to the first's row.
-
-        Tags of one mailbox, its documents gone as a mailbox's are after an hour, so the two meet on the insert and on one key.
-        """
+        """The second read its count before the first committed, so only a conflict sends it back to the first's row."""
 
         def tagged(tag: Any) -> dict[str, Any]:
             # The other seats each its own, so the trainer's mailbox alone joins the two.
@@ -560,6 +546,7 @@ class TestAMailboxPastTheBound:
         async with on_a_league(mongo_replica_set_url) as database:
             for tag in range(OPEN_LINKS_PER_MAILBOX - 1):
                 await submit(database, kontakte=tagged(tag))
+            # The anchors gone, as a mailbox's are after an hour, so the two presses meet on the insert and on one key.
             await database[Collection.MAILBOX_ANCHORS].delete_many({})
             committed = asyncio.Event()
             held = HoldsAfterItsLookup(database[Collection.BEWERBUNGEN], committed)

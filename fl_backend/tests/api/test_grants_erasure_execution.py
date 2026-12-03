@@ -1,9 +1,4 @@
-"""
-API · the erasure's grants step: an erased person's grants, the notices naming them, and the records they made
-
-Against a replica set, the step run in a transaction of its own as the erasure runs it. Seeded through
-the composers each route writes with, so a field a route stores in another shape is one these cases miss.
-"""
+"""The erasure's grants step, run in a transaction of its own: an erased person's grants and the notices naming them."""
 
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager

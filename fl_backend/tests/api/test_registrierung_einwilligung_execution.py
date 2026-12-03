@@ -35,7 +35,6 @@ AT = "2026-04-01T10:30:00+00:00"
 YESTERDAY = "2026-03-31"
 TOMORROW = "2026-04-02"
 
-# Fixed rather than generated, so a failure names the same row every run.
 REGISTRIERUNG_OID = ObjectId("6890a1b2c3d4e5f607960001")
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607960011")
 OTHER_TEAM_OID = ObjectId("6890a1b2c3d4e5f607960012")
@@ -174,7 +173,7 @@ class TestWhatAConfirmationWrites:
                 "media": {"at": AT, "text_version": THIS_SEASONS_LABELS["media"]},
             },
         }
-        # NOT nulled on use: single use is the stamp's doing, so the reopened link can show its state.
+        # Not nulled on use: single use is the stamp's doing, so the reopened link can show its state.
         assert document["confirmation"]["token_hashes"] == [TOKEN_HASH]
 
 
@@ -241,10 +240,7 @@ class TestTheLinkIsSpentByTheStamp:
 
     @pytest.mark.parametrize("route", ["austritt", "replacement"])
     async def test_a_departed_teams_link_reads_over_and_takes_no_answer(self, mongo_replica_set_url: str, route: str):
-        """Its club takes no one in, so the pupil's answer would stand on a registration nobody can ever admit.
-
-        Either way out: a replacement hands the club's row to another club, so it leaves no record to read, only no row.
-        """
+        """Its club takes no one in, so the pupil's answer would stand on a registration nobody can ever admit."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             junction_row = {"saison_id": SAISON_ID, "team_id": TEAM_OID}
@@ -252,6 +248,7 @@ class TestTheLinkIsSpentByTheStamp:
                 austritt = {"type": "rueckzug", "reason": "Schulwechsel", "date": YESTERDAY}
                 await database[Collection.SAISON_TEAMS].update_one(junction_row, {"$set": {"austritt": austritt}})
             else:
+                # A replacement hands the club's row to another club, so it leaves no row rather than a record.
                 await database[Collection.SAISON_TEAMS].delete_one(junction_row)
             view = await read_view(database, RAW)
             code = await refused_code(answer(database, client, RAW))

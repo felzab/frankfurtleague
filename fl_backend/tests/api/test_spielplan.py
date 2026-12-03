@@ -59,11 +59,7 @@ def rules(*, groups: int, teams: int, qualifiers: int) -> FLSaisonRules:
 
 
 def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
-    """Every club of a full season, in entry order.
-
-    The groups are INTERLEAVED, so a draw partitioning by list position rather than by `gruppe`
-    pairs clubs that never meet.
-    """
+    """Every club of a full season in entry order, the groups interleaved so a draw partitioning by position pairs clubs that never meet."""
 
     return tuple(
         EnteredTeam(
@@ -108,11 +104,11 @@ def signature(plan: Spielplan) -> list[tuple[Any, ...]]:
 
 
 class TestTheCircleMethodPairsAGroup:
-    """`app/api/saisons/schedule.py` is the independent oracle: it counts the same schedule from a combination rather than by pairing anyone."""
+    """The schedule's counts are the independent oracle, taken from a combination rather than by pairing anyone."""
 
     @pytest.mark.parametrize("teams", GROUP_SIZES)
     def test_it_plays_the_rounds_the_schedule_counts(self, teams: int):
-        """The round count IS the matchday count, because round k of every group is matchday k."""
+        """The round count is the matchday count, because round k of every group is matchday k."""
 
         assert len(circle_rounds(teams)) == group_spieltage(teams)
 
@@ -146,15 +142,12 @@ def ceiling(field: str) -> int:
 
 
 def legal_combinations() -> set[tuple[int, int]]:
-    """Every `(number_of_gruppen, qualifiers_per_gruppe)` a create passes the write path with.
-
-    `qualifiers_per_gruppe` states no `le` of its own; the excess rule caps it at `teams_per_gruppe`,
-    so that field's ceiling is as wide as a qualifier count can be.
-    """
+    """Every `(number_of_gruppen, qualifiers_per_gruppe)` a create passes the write path with."""
 
     return {
         (groups, qualifiers)
         for groups in range(1, ceiling("number_of_gruppen") + 1)
+        # `qualifiers_per_gruppe` states no `le` of its own; the excess rule caps it at `teams_per_gruppe`.
         for qualifiers in range(1, ceiling("teams_per_gruppe") + 1)
         if find_shape_refusal(stored=None, proposed=(proposed := rules(groups=groups, teams=max(qualifiers, 2), qualifiers=qualifiers))) is None
         and not find_rules_refusal(stored=None, proposed=proposed, occupancy_by_gruppe={})
@@ -168,11 +161,7 @@ def meeting_round(slot: int, other: int) -> int:
 
 
 def score(seeding: Seeding) -> Score:
-    """The two objectives, each one clash kind's meeting rounds sorted ascending.
-
-    Compared as tuples with larger better, so the earliest same-group clash is pushed as late as it
-    goes and the same-placing rounds break what that leaves tied.
-    """
+    """Each clash kind's meeting rounds ascending, larger better: same-group clashes as late as they go, same-placing ones breaking ties."""
 
     same_group: list[int] = []
     same_platz: list[int] = []
@@ -187,10 +176,7 @@ def score(seeding: Seeding) -> Score:
 
 
 def best_possible(groups: int, qualifiers: int) -> Score:
-    """The score no banded seeding beats.
-
-    Both objectives reach their own bound at once, so the optimum is no compromise between them.
-    """
+    """The score no banded seeding beats, both objectives reaching their own bound at once."""
 
     # Members of one group, and of one placing alike, spread one per block, so a pair's round follows
     # the two block indices and nothing inside a block can move it.
@@ -203,24 +189,19 @@ def best_possible(groups: int, qualifiers: int) -> Score:
 
 class TestTheTableCoversTheWritePath:
     def test_the_construction_answers_every_combination_a_season_can_be_saved_in(self):
-        """Derived from the rules bounds and the refusal, so widening either cannot strand a legal season with nothing to draw from.
-
-        The one case holding a shape the reference table leaves out to every qualifier once: `score` cannot see a repeated pair.
-        """
+        """Derived from the rules bounds and the refusal, so widening either cannot strand a legal season with nothing to draw from."""
 
         for groups, qualifiers in legal_combinations():
             row = bracket_seeding(number_of_gruppen=groups, qualifiers_per_gruppe=qualifiers)
 
+            # The one check holding a shape outside the reference table to every qualifier once, a repeat `score` cannot see.
             assert sorted(row) == sorted((gruppe, platz) for gruppe in GRUPPEN_NAMES[:groups] for platz in range(1, qualifiers + 1))
 
 
 class TestEveryRowIsAWholeDraw:
     @pytest.mark.parametrize("key", sorted(legal_combinations()))
     def test_round_one_draws_placings_summing_to_one_past_the_qualifier_count(self, key: tuple[int, int]):
-        """What seeding is for: a group winner draws the weakest qualifier the round still holds.
-
-        Over every shape the write path admits, as the construction draws it.
-        """
+        """What seeding is for, over every shape the write path admits: a group winner draws the weakest qualifier left."""
 
         qualifiers = key[1]
         row = bracket_seeding(number_of_gruppen=key[0], qualifiers_per_gruppe=qualifiers)
@@ -239,10 +220,7 @@ class TestTheConstructionIsTheTable:
 class TestTheConstructionScoresTheBestThereIs:
     @pytest.mark.parametrize("key", sorted(legal_combinations()))
     def test_it_reaches_the_closed_form_bound(self, key: tuple[int, int]):
-        """Every shape the write path admits, never the reference table's keys, which a widened rules bound may leave behind.
-
-        The closed form is linear in the field, so the proof follows that widening at no cost.
-        """
+        """Every shape the write path admits, never the reference table's keys, which a widened rules bound may leave behind."""
 
         assert score(bracket_seeding(number_of_gruppen=key[0], qualifiers_per_gruppe=key[1])) == best_possible(*key)
 
@@ -300,10 +278,7 @@ class TestTheDrawIsTheSeasonTheRulesDescribe:
 
     @pytest.mark.parametrize("shape", SHAPES)
     def test_a_group_spiel_takes_its_sides_in_the_order_the_pairing_names(self, shape: tuple[int, int, int]):
-        """Every other pairing assertion here compares unordered pairs.
-
-        A draw that swapped `team1` and `team2` on every fixture would pass all of them.
-        """
+        """Every other pairing assertion here compares unordered pairs, so a draw swapping `team1` and `team2` would pass them all."""
 
         groups, teams, _ = shape
         entered = entered_for(groups, teams)
@@ -506,11 +481,7 @@ class TestWhetherEveryOfferedGroupHoldsItsSize:
         assert refusal.error_code == Code.SPIELPLAN_GRUPPEN_OFF_RULES
 
     def test_a_group_beyond_the_offered_ones_refuses_the_draw(self):
-        """A club in a group the season does not run draws into no round robin at all.
-
-        `entry_gruppe_not_offered` closes every entry and `rules_gruppen_in_use` the rules patch; this rule closes the
-        draw's own `shape`, judged with `stored` as `None`.
-        """
+        """A club in a group the season does not run draws into no round robin at all."""
 
         two_groups = RULES.model_copy(update={"number_of_gruppen": 2})
         refusal = refusal_for(occupancy={"A": 6, "B": 6, "C": 1}, rules=two_groups)
@@ -529,7 +500,7 @@ SCHIEDSRICHTER = "68f0a1b2c3d4e5f607600002"
 BRACKET_PHASE: FLSaisonPhase = next(phase for phase in PHASE_ORDER if phase != DRAWN_HOLDING_ITS_SIDES)
 
 # A group fixture exactly as the draw wrote it: both sides seated, no wiring, every field a record
-# could land in empty, as `app/api/saisons/spielplan.py :: _spiel` leaves it.
+# could land in empty.
 UNTOUCHED_SPIEL: Mapping[str, Any] = {
     "saison_phase": DRAWN_HOLDING_ITS_SIDES,
     "ergebnis": None,
@@ -568,9 +539,8 @@ class RecordedEdit:
     ko: Mapping[str, Any] | None = None
 
 
-# One entry per `RECORDED_FACT_FIELDS` path. Keyed by the whole path
-# and never its head: a leaf added under `team1` then owes an entry of its own rather than folding
-# into one already here and passing unweighed.
+# Keyed by the whole path, never its head, so a leaf added under `team1` owes an entry of its own rather than
+# folding into one already here and passing unweighed.
 RECORDED_EDITS: Mapping[str, RecordedEdit] = {
     # No record of its own -- it is the discriminator, so its edit is the flip under a pair of sides
     # nobody touched. Read the wrong one and every drawn season is misjudged in one direction.
@@ -613,18 +583,10 @@ RECORDED_EDITS: Mapping[str, RecordedEdit] = {
 
 
 class TestWhatCountsAsRecordedAgainstASpiel:
-    """`holds_a_recorded_fact`, which is what the endpoint counts for `spielplan_undraw_outside_its_window`.
-
-    The refusal reads a COUNT, so no test of it reaches this: the window closes on a cancellation
-    and on a booking as well as on a result.
-    """
+    """`holds_a_recorded_fact`, which the undraw's refusal only counts: the window closes on a cancellation and a booking as on a result."""
 
     def test_every_projected_field_is_answered_by_an_edit_and_nothing_else_is(self):
-        """THE COUPLING: add a field to `RECORDED_FACT_FIELDS` and this fails naming it.
-
-        Projected and never read is the defect it is against -- the field reaches the predicate,
-        changes no answer, and every other test stays green.
-        """
+        """A field added to `RECORDED_FACT_FIELDS` fails here by name, since one projected and never read changes no answer."""
 
         unanswered = sorted(set(RECORDED_FACT_FIELDS) - set(RECORDED_EDITS))
         stale = sorted(set(RECORDED_EDITS) - set(RECORDED_FACT_FIELDS))
@@ -652,18 +614,10 @@ class TestWhatCountsAsRecordedAgainstASpiel:
 
 
 class TestASideMovedOffTheDrawClosesTheWindow:
-    """What the map above cannot state: a pair moved together, and a move no stored field records.
-
-    Bracket seeding is what a `future` season accumulates, and `future` is the only status the
-    window opens on.
-    """
+    """What the map above cannot state: a pair moved together, and a move no stored field records."""
 
     def test_a_slot_whose_wiring_was_cleared_and_then_filled_is_recorded(self):
-        """The manual pick `find_wiring_refusal` invites -- clear the quelle, then name the team.
-
-        Each half has an entry of its own above; neither of those is this shape, which is the one an
-        admin actually reaches through the editor.
-        """
+        """The manual pick `find_wiring_refusal` invites, the quelle cleared and the team named: the shape an admin reaches."""
 
         picked = {**UNTOUCHED_BRACKET, "team1_quelle": None, "team1": {"team_id": ADLER, "tore": None}}
 
