@@ -41,11 +41,9 @@ def build_unplayed_assignment_filter(schiedsrichter_id: Any) -> Mapping[str, Any
 
 
 def find_schiedsrichter_name_refusal(*, taken: bool) -> FieldFault | None:
-    """`duplicate_key` on the name: another referee, a retired one included, holds it.
+    """`duplicate_key` on the name: another referee, a retired one included, holds it."""
 
-    The unique index still answers a race between two writes, as `duplicate_key` with no field.
-    """
-
+    # The unique index still answers a race between two writes, as `duplicate_key` with no field.
     if not taken:
         return None
 
@@ -53,10 +51,7 @@ def find_schiedsrichter_name_refusal(*, taken: bool) -> FieldFault | None:
 
 
 def find_schiedsrichter_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIError | None:
-    """Why retiring this referee must be refused, or `None`.
-
-    `upcoming_spiel_nrs` are the fixtures still to be played that book them, named with their count on the path's id.
-    """
+    """Why retiring this referee must be refused, or `None`: the fixtures still to be played that book them, named with their count."""
 
     if not upcoming_spiel_nrs:
         return None
@@ -80,11 +75,9 @@ EINWILLIGUNG_FIELD: Final = "einwilligung"
 
 
 def build_erasure_due_filter(*, now: datetime) -> Mapping[str, Any]:
-    """Every entry nobody confirmed whose link's deadline is behind it, the deadline's own day still answering.
+    """Every entry nobody confirmed whose link's deadline is behind it, the deadline's own day still answering."""
 
-    The hourly pass erases it, its bookings and confirmation rows with it, which a TTL index deleting the row could not do.
-    """
-
+    # The hourly pass erases it, its bookings and confirmation rows with it, which a TTL index deleting the row could not do.
     return {f"{CONFIRMATION_FIELD}.deadline": {"$lt": clock.german_day(now)}, f"{EINWILLIGUNG_FIELD}.confirmed_at": None}
 
 
@@ -95,10 +88,7 @@ def compose_confirmation(*, today: str) -> dict[str, Any]:
 
 
 def compose_entry(*, today: str) -> dict[str, Any]:
-    """What a create stores beside the payload: no consent and no birthdate yet, as a stored null, and the first link owed.
-
-    Null rather than absent, as a registration stores it, so every referee holds every key its record model requires.
-    """
+    """What a create stores beside the payload: the consent and the birthdate as the nulls its record model requires, and the first link."""
 
     return {EINWILLIGUNG_FIELD: None, "birth_date": None, **compose_mint_update(today=today)}
 
@@ -133,7 +123,7 @@ def compose_confirmation_update(
 
 
 def build_token_filter(*, token_hash: str) -> Mapping[str, Any]:
-    """The hash alone finds the referee. No `inactive_since` term: a person retired after the mint still owns the answer they give."""
+    """The hash alone finds the referee, with no `inactive_since` term, as a person retired after the mint still owns the answer they give."""
 
     return {TOKEN_HASHES_PATH: token_hash}
 
@@ -186,7 +176,7 @@ def confirmation_view(
 
 
 def find_already_answered_refusal(*, einwilligung: Any) -> APIError | None:
-    """Why this entry takes no second answer, or `None`. The single use: the consent's stamp spends the link, and an objection erases it."""
+    """Why this entry takes no second answer, or `None`: the consent's stamp spends the link, and an objection erases it."""
 
     # The answer and never a nulled hash: the hash stays live so a second press is told why.
     if not is_confirmed(einwilligung=einwilligung):
@@ -196,11 +186,7 @@ def find_already_answered_refusal(*, einwilligung: Any) -> APIError | None:
 
 
 def find_retired_refusal(*, inactive_since: Any) -> APIError | None:
-    """Why a retired referee takes no fresh link, or `None`.
-
-    A refusal to collect and never a retire-first gate: a row taking no new booking would be asked
-    to consent to a role nobody can give them.
-    """
+    """Why a retired referee takes no fresh link, or `None`: they would be asked to consent to a role nobody can give them."""
 
     if inactive_since is None:
         return None
@@ -209,12 +195,10 @@ def find_retired_refusal(*, inactive_since: Any) -> APIError | None:
 
 
 def find_missing_address_refusal(*, email: str) -> APIError | None:
-    """Why there is nobody to send to, or `None`: a stored address the fold no longer canonicalises, stored before the rule moved.
+    """Why there is nobody to send to, or `None`: a stored address the fold no longer canonicalises, stored before the rule moved."""
 
-    Refused here and not at the calling surface alone: a mint that wrote `sent_at` for a row
-    with no address would record a message that was never composed.
-    """
-
+    # Refused here and not at the calling surface alone: a mint that wrote `sent_at` for a row
+    # with no address would record a message that was never composed.
     try:
         league_address(email)
     except ValueError:
@@ -239,29 +223,25 @@ def save_moves_the_link(*, stored: Mapping[str, Any], payload_email: str) -> boo
 
 
 def find_confirmed_address_refusal(*, stored: Mapping[str, Any], payload_email: str) -> APIError | None:
-    """`schiedsrichter_address_only_per_change`: a save moving a confirmed referee's address, which keys their sign-in.
-
-    Only an address change moves it. Refused whole: landing the rest, an editor stale on the address would lose its other fields unseen.
-    """
+    """`schiedsrichter_address_only_per_change`: a save moving a confirmed referee's address, which keys their sign-in."""
 
     if not is_confirmed(einwilligung=stored.get(EINWILLIGUNG_FIELD)) or not _address_moves(stored=stored, payload_email=payload_email):
         return None
 
+    # Refused whole: landing the rest, an editor stale on the address would lose its other fields unseen.
     return APIError(HTTPStatus.CONFLICT, Code.SCHIEDSRICHTER_ADDRESS_ONLY_PER_CHANGE)
 
 
 def compose_correction_update(
     *, stored: Mapping[str, Any], payload: Mapping[str, Any], payload_email: str, today: str
 ) -> tuple[dict[str, Any], bool]:
-    """The save's update, and whether it owes a fresh consent link.
-
-    A retired unconfirmed referee's new address is stored and mailed nothing, and their old link
-    goes, its mailbox replaced; the reactivation is what asks them.
-    """
+    """The save's update, and whether it owes a fresh consent link."""
 
     if not save_moves_the_link(stored=stored, payload_email=payload_email):
         return {"$set": dict(payload)}, False
 
+    # A retired unconfirmed referee's new address is stored and mailed nothing, and their old link
+    # goes, its mailbox replaced; the reactivation is what asks them.
     if stored.get("inactive_since") is not None:
         return {"$set": {**payload, TOKEN_HASHES_PATH: []}}, False
 
@@ -271,10 +251,7 @@ def compose_correction_update(
 
 
 def owes_reactivation_mint(*, stored: Mapping[str, Any]) -> bool:
-    """Whether bringing this referee back mints them a link: retired, unconfirmed, and holding an address a link can go to.
-
-    A row with no such address comes back with no fresh link; entering one is the save that mints.
-    """
+    """Whether bringing this referee back mints them a link: retired, unconfirmed, and holding an address a link can go to."""
 
     return (
         stored.get("inactive_since") is not None
@@ -340,10 +317,7 @@ BERICHT_AS: Final = "spielbericht"
 
 
 def build_self_spiele_pipeline(*, saison_id: str, schiedsrichter_ids: Sequence[Any]) -> list[Mapping[str, Any]]:
-    """Run on `spiele`: the season's fixtures booked to one of these referees, in the draw's order, each with what the list shows and judges.
-
-    One aggregation, so no fixture costs a read of its own.
-    """
+    """Run on `spiele`: the season's fixtures booked to one of these referees, in the draw's order, each with what the list shows and judges."""
 
     return [
         *build_spiele_pipeline(
@@ -435,10 +409,8 @@ def compose_self_spiel(spiel: Mapping[str, Any], *, now: datetime) -> FLSchiedsr
 
 
 def owes_a_bericht(*, reportable: bool, submitted_at: datetime | None, sonderereignis: str | None) -> bool:
-    """Whether the referee owes the fixture's report: one it takes now and none sent, on a fixture that kept its slot.
+    """Whether the referee owes the fixture's report: one it takes now and none sent, on a fixture that kept its slot."""
 
-    An abandoned one included, which used the ground and the referee: a no-show used neither, so its report stays open
-    to write and nobody owes it.
-    """
-
+    # An abandoned one included, which used the ground and the referee: a no-show used neither, so its report stays open
+    # to write and nobody owes it.
     return reportable and submitted_at is None and sonderereignis in SONDEREREIGNIS_KEEPING_ITS_SLOT
