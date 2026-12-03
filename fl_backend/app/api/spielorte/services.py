@@ -8,7 +8,7 @@ from app.shared.schemas.addresses import FLAddress
 
 def compose_maps_query(name: str, address: FLAddress) -> str:
     """The Google Maps search, derived here so a client can never supply one."""
-    return f"{name}, {address.to_string}, Deutschland"
+    return f"{name}, {address.one_line}, Deutschland"
 
 
 def find_venue_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIError | None:
