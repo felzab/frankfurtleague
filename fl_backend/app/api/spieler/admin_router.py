@@ -131,6 +131,8 @@ async def get_spieler_saison(
             collection=saison_spieler_collection,
             db_filter=build_held_rollen_filter(saison_id=saison_id, team_id=team_id, excluding_spieler_id=spieler_id),
             projection=["rolle"],
+            # The squad index's, without which the read walks every squad row of every kept season.
+            collation=GERMAN_COLLATION,
         ),
         # `find_one`: a club a replacement took out of the season holds no row, and this page still opens.
         saison_teams_collection.find_one({"saison_id": saison_id, "team_id": team_id}, ["name"]),

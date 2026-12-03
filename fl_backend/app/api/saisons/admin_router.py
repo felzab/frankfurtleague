@@ -467,6 +467,8 @@ async def patch_saison(
                 {"$limit": 1},
             ],
             session=session,
+            # The squad index's, without which the match walks every squad row of every kept season.
+            collation=GERMAN_COLLATION,
         )
         largest_kader = int(largest_kader_rows[0]["held"]) if largest_kader_rows else 0
 

@@ -18,7 +18,7 @@ from app.api.registrierungen.services import (
 )
 from app.api.spieler.services import build_self_pupil_filter
 from app.core.codes import Code
-from app.core.crud import aggregate_many_from_db, anchor_mailboxes_in_db, delete_many_from_db
+from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, anchor_mailboxes_in_db, delete_many_from_db
 from app.core.exceptions import APIError
 from app.core.readonly import ReadCollection
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids
@@ -148,6 +148,8 @@ async def nummern_rows(
         collection=saison_spieler_collection,
         pipeline=[{"$match": {"saison_id": saison_id, "team_id": team_id, "inactive_since": None}}, {"$project": {"nummer": 1}}],
         session=session,
+        # The squad index's, without which the match walks every squad row of every kept season.
+        collation=GERMAN_COLLATION,
     )
 
 

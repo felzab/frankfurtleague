@@ -18,8 +18,10 @@ from app.api.spieler.services import (
     find_kader_rolle_refusal,
 )
 from app.core.crud import (
+    GERMAN_COLLATION,
     anchor_in_db,
     delete_many_from_db,
+    pull_and_anchor_one_in_db,
     pull_one_from_db,
     refuse,
 )
@@ -85,8 +87,11 @@ async def pull_kader_room(
 ) -> KaderRoom:
     """How many capped rows the squad holds and the season's cap on them: the one read every judgement of the cap takes."""
 
+    # Under the squad index's collation, without which the count walks every squad row of every kept season.
     size = await saison_spieler_collection.count_documents(
-        build_live_kader_filter(saison_id=saison_id, team_id=team_id, excluding_spieler_id=excluding_spieler_id), session=session
+        build_live_kader_filter(saison_id=saison_id, team_id=team_id, excluding_spieler_id=excluding_spieler_id),
+        session=session,
+        collation=GERMAN_COLLATION,
     )
 
     return KaderRoom(size=size, cap=rules.max_kader_size)
@@ -105,10 +110,11 @@ async def refuse_a_closed_kader(
     belong to no season and stay open.
     """
 
-    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
     # Anchored, so the status belongs to this write set: `activate_saison` writes this document, so a rollover landing
     # under the write conflicts and the retry reads `past`.
-    await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
+    saison_raw = await pull_and_anchor_one_in_db(
+        collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session
+    )
 
     refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
@@ -146,6 +152,8 @@ async def find_a_taken_rolle(
             build_live_rolle_filter(saison_id=saison_id, team_id=team_id, rolle=rolle, excluding_spieler_id=spieler_id),
             projection={"_id": 1},
             session=session,
+            # The squad index's, as in `pull_kader_room`.
+            collation=GERMAN_COLLATION,
         )
     ) is not None
 

@@ -317,7 +317,6 @@ async def test_each_unique_index_refuses_the_second_document(
 async def test_two_ended_changes_of_one_address_are_both_kept(mongo_replica_set_url: str):
     """An ending nulls the address, so a filter on `ended` alone would hold every tombstone under one null key."""
 
-    # A century ahead of the real clock: the TTL monitor deletes a tombstone whose retention has passed, under the count.
     ended = {"address": None, "email": None, "ended": {"kind": "declined", "at": datetime(2126, 3, 17, tzinfo=UTC)}}
 
     async def body(database: AsyncDatabase) -> int:
@@ -385,7 +384,8 @@ async def test_the_startup_apply_fails_rather_than_skipping_a_broken_ttl_index(m
     """The third kind, and the one whose absence shows in nothing: a log that keeps every row reads exactly like a log being expired."""
 
     async def body(database: AsyncDatabase) -> str:
-        await database[Collection.ACTION_LOG].create_index([("by", ASCENDING)], name=CONFLICTING_TTL_INDEX)
+        # Keys no declared index holds, or the build meeting them would be another's and fail under its name.
+        await database[Collection.ACTION_LOG].create_index([("action", ASCENDING)], name=CONFLICTING_TTL_INDEX)
         try:
             await apply_constraints(database)
         except RuntimeError as failure:
