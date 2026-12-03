@@ -19,6 +19,7 @@ from tests import documents
 from tests.database import a_clean_database
 from tests.documents import confirmed_kenntnisnahme, minted_confirmations
 from tests.erasure import erased, seats_cleared
+from tests.handles import wired
 from tests.records import record_collections
 from tests.worker import worker_database
 
@@ -202,9 +203,7 @@ async def call_view(database: AsyncDatabase, client: AsyncMongoClient, email: st
         return await get_erasure_view(
             view_data=FLErasureAddressPayload(email=email),
             records=record_collections(database),
-            spiele_collection=database[Collection.SPIELE],
-            grants_collection=database[Collection.GRANTS],
-            address_changes_collection=database[Collection.ADDRESS_CHANGES],
+            **wired(get_erasure_view, database),
             session=session,
             operator=OPERATOR,
             germany_now=NOW,
