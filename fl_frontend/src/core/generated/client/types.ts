@@ -1964,56 +1964,6 @@ export type FLNameSpielplanTextVersion = "2026-11-name-spielplan-1";
 
 export type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameKaderTextVersion | FLNameSpielplanTextVersion | FLMediaTextVersion;
 
-/**
- * When a person set one consent choice, and under which wording.
- */
-export interface FLEinwilligungReceipt {
-  at: string;
-  text_version: FLEinwilligungTextVersion;
-}
-
-/**
- * The evidence one consent choice keeps: the act that set its value, and on a withdrawal the grant it ended.
- */
-export interface FLEinwilligungEvidence {
-  at: string;
-  given_before: FLEinwilligungReceipt | null;
-  text_version: FLEinwilligungTextVersion;
-}
-
-/**
- * The evidence of a withdrawal an administrator entered from the person's mail, and the grant it ended.
- *
- * No label: the person withdrew in their own words, reading none of the league's.
- */
-export interface FLEinwilligungMailWithdrawal {
-  at: string;
-  given_before: FLEinwilligungReceipt | null;
-  via: "mail";
-}
-
-/**
- * Each choice's evidence, null until its person sets it: a record no person has answered carries none.
- */
-export interface FLEinwilligungEvidenceSet {
-  media: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | null;
-  scope: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | null;
-}
-
-/**
- * What this person agreed may be published about them.
- *
- * Its keys stand together: a scope with no confirmation date claims somebody consented, and no surface can tell
- * that from one somebody gave.
- */
-export interface FLEinwilligung {
-  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  confirmed_at: string;
-  evidence: FLEinwilligungEvidenceSet;
-  media: boolean;
-  scope: FLEinwilligungScope;
-}
-
 export type FLWithdrawalChoice = (typeof FLWithdrawalChoice)[keyof typeof FLWithdrawalChoice];
 
 export const FLWithdrawalChoice = {
@@ -4901,6 +4851,16 @@ export interface FLSpielerAdminListResponse {
 }
 
 /**
+ * What a pupil answered, as the administration reads it: the day and the two choices, never the evidence.
+ */
+export interface FLSpielerAnswer {
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  confirmed_at: string;
+  media: boolean;
+  scope: FLEinwilligungScope;
+}
+
+/**
  * One squad row as an anonymous visitor may read it: the surname an initial, and no `stufe` or consent record.
  */
 export interface FLSpielerPublic {
@@ -4932,7 +4892,7 @@ export interface FLSpielerSaisonKader {
 export interface FLSpielerSaisonPerson {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   birth_date: string;
-  einwilligung: FLEinwilligung;
+  einwilligung: FLSpielerAnswer;
   email: string;
   /** @minLength 1 */
   first_name: string;

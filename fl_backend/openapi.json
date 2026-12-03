@@ -4338,151 +4338,6 @@
         "const": 2,
         "type": "integer"
       },
-      "FLEinwilligung": {
-        "description": "What this person agreed may be published about them.\n\nIts keys stand together: a scope with no confirmation date claims somebody consented, and no surface can tell\nthat from one somebody gave.",
-        "properties": {
-          "confirmed_at": {
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Confirmed At",
-            "type": "string"
-          },
-          "evidence": {
-            "$ref": "#/components/schemas/FLEinwilligungEvidenceSet"
-          },
-          "media": {
-            "title": "Media",
-            "type": "boolean"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/FLEinwilligungScope"
-          }
-        },
-        "required": [
-          "scope",
-          "confirmed_at",
-          "media",
-          "evidence"
-        ],
-        "title": "FLEinwilligung",
-        "type": "object"
-      },
-      "FLEinwilligungEvidence": {
-        "description": "The evidence one consent choice keeps: the act that set its value, and on a withdrawal the grant it ended.",
-        "properties": {
-          "at": {
-            "title": "At",
-            "type": "string"
-          },
-          "given_before": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLEinwilligungReceipt"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "text_version": {
-            "$ref": "#/components/schemas/FLEinwilligungTextVersion"
-          }
-        },
-        "required": [
-          "at",
-          "text_version",
-          "given_before"
-        ],
-        "title": "FLEinwilligungEvidence",
-        "type": "object"
-      },
-      "FLEinwilligungEvidenceSet": {
-        "description": "Each choice's evidence, null until its person sets it: a record no person has answered carries none.",
-        "properties": {
-          "media": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLEinwilligungEvidence"
-              },
-              {
-                "$ref": "#/components/schemas/FLEinwilligungMailWithdrawal"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Media"
-          },
-          "scope": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLEinwilligungEvidence"
-              },
-              {
-                "$ref": "#/components/schemas/FLEinwilligungMailWithdrawal"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scope"
-          }
-        },
-        "required": [
-          "scope",
-          "media"
-        ],
-        "title": "FLEinwilligungEvidenceSet",
-        "type": "object"
-      },
-      "FLEinwilligungMailWithdrawal": {
-        "description": "The evidence of a withdrawal an administrator entered from the person's mail, and the grant it ended.\n\nNo label: the person withdrew in their own words, reading none of the league's.",
-        "properties": {
-          "at": {
-            "title": "At",
-            "type": "string"
-          },
-          "given_before": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLEinwilligungReceipt"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "via": {
-            "const": "mail",
-            "title": "Via",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "via",
-          "given_before"
-        ],
-        "title": "FLEinwilligungMailWithdrawal",
-        "type": "object"
-      },
-      "FLEinwilligungReceipt": {
-        "description": "When a person set one consent choice, and under which wording.",
-        "properties": {
-          "at": {
-            "title": "At",
-            "type": "string"
-          },
-          "text_version": {
-            "$ref": "#/components/schemas/FLEinwilligungTextVersion"
-          }
-        },
-        "required": [
-          "at",
-          "text_version"
-        ],
-        "title": "FLEinwilligungReceipt",
-        "type": "object"
-      },
       "FLEinwilligungRecordKind": {
         "enum": [
           "bewerbung",
@@ -13517,6 +13372,30 @@
         "title": "FLSpielerAdminRow",
         "type": "object"
       },
+      "FLSpielerAnswer": {
+        "description": "What a pupil answered, as the administration reads it: the day and the two choices, never the evidence.",
+        "properties": {
+          "confirmed_at": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "media": {
+            "title": "Media",
+            "type": "boolean"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/FLEinwilligungScope"
+          }
+        },
+        "required": [
+          "confirmed_at",
+          "scope",
+          "media"
+        ],
+        "title": "FLSpielerAnswer",
+        "type": "object"
+      },
       "FLSpielerPosition": {
         "enum": [
           "Tor",
@@ -13743,7 +13622,7 @@
             "type": "string"
           },
           "einwilligung": {
-            "$ref": "#/components/schemas/FLEinwilligung"
+            "$ref": "#/components/schemas/FLSpielerAnswer"
           },
           "email": {
             "title": "Email",

@@ -68,6 +68,7 @@ from app.shared.schemas.bounds import (
     FLKontaktEmailMaxLength,
     FLTeamShorthandLength,
 )
+from app.shared.schemas.einwilligung import FLEinwilligungTextVersion
 from app.shared.schemas.responses import FLFailureBody
 
 # Every router under its slice's tag, the first segment of each path it serves, so an operation's id
@@ -157,6 +158,7 @@ MIRRORED_CONSTANTS: Final = (
     FLAuthFactor,
     FLBanDurationSaisons,
     FLDeliveryDeadlineDays,
+    FLEinwilligungTextVersion,
     FLErasedActorMarker,
     FLFetchTimeoutMs,
     FLKontaktEmailMaxLength,

@@ -160,12 +160,20 @@ class FLSpielerAdminListResponse(BaseReadModel):
     spieler: list[FLSpielerAdminRow]
 
 
+class FLSpielerAnswer(BaseReadModel):
+    """What a pupil answered, as the administration reads it: the day and the two choices, never the evidence."""
+
+    confirmed_at: CustomDateString
+    scope: FLEinwilligungScope
+    media: bool
+
+
 class FLSpielerSaisonPerson(_SpielerPerson, BaseReadModel):
     """The person as the editor shows them: their own record, which outlives the season."""
 
     birth_date: CustomDateString
     # Read-only here: only the person's own writes grant it.
-    einwilligung: FLEinwilligung
+    einwilligung: FLSpielerAnswer
     email: str
 
 
