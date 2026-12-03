@@ -13,7 +13,7 @@ import { kaderName } from "@/features/spieler/constants";
 import { getTeamOverview } from "@/features/teams/queries";
 import { ListPage } from "@/kit/ListPage";
 import { PressAct } from "@/kit/PressAct";
-import { AGREED_CHIP, CONFIRMED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
+import { CONFIRMED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { agreeSpielbestaetigung } from "./answerSpielbestaetigung";
@@ -68,8 +68,7 @@ const opponentOf = ({ ansetzung, side }: FLTeamPanelSpielbestaetigung): Words =>
 /**
  * A date the league asked the team about. Unanswered and still in time, it is answered on its row: the line names the
  * ground, or the other club's proposal in its place, and when the answer is due. Past its deadline the backend takes no
- * answer, and a declined one waits on the league with the team's own proposal: neither carries an act. An agreed date
- * is no row of the read; one it serves anyway says so and carries none either.
+ * answer, and a declined one waits on the league with the team's own proposal: neither carries an act.
  */
 function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, saison: string, today: CalendarDay): Row {
   const { ansetzung } = row;
@@ -118,8 +117,6 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
         chip: DECLINED_CHIP,
         line: line([when, row.vorschlag === null ? null : COPY.spielplan.proposed(whenOf(row.vorschlag))]),
       };
-    case "agreed":
-      return { ...base, chip: AGREED_CHIP, line: line([when, venueOf(ansetzung)]) };
   }
 }
 

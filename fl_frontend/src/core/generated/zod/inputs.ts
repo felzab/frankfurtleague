@@ -592,12 +592,10 @@ export const BewerbungenPostBewerbungBody = zod
         "rosa",
       ]),
     }),
-    wunschgegner: zod
-      .union([
-        zod.string().max(bewerbungenPostBewerbungBodyWunschgegnerOneMax).regex(bewerbungenPostBewerbungBodyWunschgegnerOneRegExp),
-        zod.null(),
-      ])
-      .optional(),
+    wunschgegner: zod.union([
+      zod.string().max(bewerbungenPostBewerbungBodyWunschgegnerOneMax).regex(bewerbungenPostBewerbungBodyWunschgegnerOneRegExp),
+      zod.null(),
+    ]),
   })
   .describe("One school's application, as the public form submits it.\n\n`status`, `submitted_at` and `decision` are the server's.");
 
@@ -1059,7 +1057,7 @@ export const OutboxPostEventBody = zod
   .describe("One delivery event about a message the provider accepted, named by the row the message was sent from.");
 
 /**
- * Settle the named mail by its send's outcome where the named claim still holds it, counting a mail it does not hold in `ignored`.
+ * Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.
  *
  * `held` reports a deployment that sends no mail, `abandon` a refusal every send would meet (any 4xx but a 429), and
  * `retry` a 429, a 5xx or a send that never reached the provider, which hands the mail back unless it is a sign-in

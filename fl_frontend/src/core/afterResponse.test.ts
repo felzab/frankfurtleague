@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { configDouble } from "@/test-support/authDoubles";
 import { serveBackend, serveHost } from "@/test-support/backend";
 
-import type { FLOutboxHandout } from "./generated/client/types";
+import type { FLOutboxHandout, FLOutboxResultResponse } from "./generated/client/types";
 
 /**
  * The hold a restore or a change to a stored shape sets, off unless a case sets it, under the production deployment
@@ -46,7 +46,7 @@ const backend = serveBackend(({ method, path, body }) => {
   }
   if (method === "POST" && path === "/outbox/result") {
     const { result } = body as { result: string };
-    return { sent: result === "sent" ? 1 : 0, repeated: result === "retry" ? 1 : 0, abandoned: 0, held: 0, ignored: 0 };
+    return { outcome: result === "retry" ? "repeated" : "sent" } satisfies FLOutboxResultResponse;
   }
   return undefined;
 });

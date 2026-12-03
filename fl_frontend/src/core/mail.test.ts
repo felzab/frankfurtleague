@@ -4,7 +4,7 @@ import { configDouble } from "@/test-support/authDoubles";
 import { networkFailure, refusal, serveBackend, serveHost } from "@/test-support/backend";
 import { TEST_SECRETS } from "@/test-support/testEnvironment.mts";
 
-import type { FLOutboxHandout, FLOutboxResultPayload } from "./generated/client/types";
+import type { FLOutboxHandout, FLOutboxResultPayload, FLOutboxResultResponse } from "./generated/client/types";
 
 /** Everything the drain sent, in the order it sent it: a send to the provider, or a report to the backend. */
 type Step = { kind: "send"; url: string; headers: Headers; body: Record<string, unknown> } | { kind: "report"; payload: FLOutboxResultPayload };
@@ -19,7 +19,7 @@ let provider: () => unknown = () => ({ id: "re-1" });
 
 let apiKey: string | undefined = "re_test";
 
-/** The backend's count for each outcome a report names. */
+/** The backend's outcome for each result a report names, where the claim still holds the mail. */
 const COUNTED = { sent: "sent", retry: "repeated", abandon: "abandoned", held: "held" } as const;
 
 // The Postausgang's two endpoints and nothing else: a request the drain sends anywhere else fails its case.
@@ -32,7 +32,7 @@ serveBackend(({ method, path, body }) => {
   if (method === "POST" && path === "/outbox/result") {
     const payload = body as FLOutboxResultPayload;
     steps.push({ kind: "report", payload });
-    return { sent: 0, repeated: 0, abandoned: 0, held: 0, ignored: 0, [COUNTED[payload.result]]: 1 };
+    return { outcome: COUNTED[payload.result] } satisfies FLOutboxResultResponse;
   }
   return undefined;
 });

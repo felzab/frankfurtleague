@@ -6410,6 +6410,16 @@
         ],
         "type": "string"
       },
+      "FLOutboxResultOutcome": {
+        "enum": [
+          "sent",
+          "held",
+          "abandoned",
+          "repeated",
+          "ignored"
+        ],
+        "type": "string"
+      },
       "FLOutboxResultPayload": {
         "additionalProperties": false,
         "description": "The outcome of one handed-out mail's send, reported as the send returns.",
@@ -6451,39 +6461,14 @@
         "type": "object"
       },
       "FLOutboxResultResponse": {
+        "description": "What one report settled.",
         "properties": {
-          "abandoned": {
-            "minimum": 0.0,
-            "title": "Abandoned",
-            "type": "integer"
-          },
-          "held": {
-            "minimum": 0.0,
-            "title": "Held",
-            "type": "integer"
-          },
-          "ignored": {
-            "minimum": 0.0,
-            "title": "Ignored",
-            "type": "integer"
-          },
-          "repeated": {
-            "minimum": 0.0,
-            "title": "Repeated",
-            "type": "integer"
-          },
-          "sent": {
-            "minimum": 0.0,
-            "title": "Sent",
-            "type": "integer"
+          "outcome": {
+            "$ref": "#/components/schemas/FLOutboxResultOutcome"
           }
         },
         "required": [
-          "sent",
-          "repeated",
-          "abandoned",
-          "held",
-          "ignored"
+          "outcome"
         ],
         "title": "FLOutboxResultResponse",
         "type": "object"
@@ -7909,7 +7894,8 @@
           "kontakte",
           "trikot",
           "kader",
-          "stufengroesse"
+          "stufengroesse",
+          "wunschgegner"
         ],
         "title": "FLPostBewerbungPayload",
         "type": "object"
@@ -11598,18 +11584,8 @@
         "type": "object"
       },
       "FLSpielTeamFieldJoined": {
-        "description": "One side as a read serves it: its club's name and shorthand in the season, and the way it left, null while it has not.",
+        "description": "One side as a read serves it: its club's name and shorthand in the season.",
         "properties": {
-          "austritt_type": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLAustrittType"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -11642,8 +11618,7 @@
           "team_id",
           "tore",
           "name",
-          "shorthand",
-          "austritt_type"
+          "shorthand"
         ],
         "title": "FLSpielTeamFieldJoined",
         "type": "object"
@@ -15635,7 +15610,7 @@
             "type": "string"
           },
           "state": {
-            "$ref": "#/components/schemas/FLSpielbestaetigungTeamState"
+            "$ref": "#/components/schemas/FLTeamPanelSpielbestaetigungState"
           },
           "vorschlag": {
             "anyOf": [
@@ -15660,6 +15635,15 @@
         ],
         "title": "FLTeamPanelSpielbestaetigung",
         "type": "object"
+      },
+      "FLTeamPanelSpielbestaetigungState": {
+        "enum": [
+          "valid",
+          "vorschlag",
+          "expired",
+          "declined"
+        ],
+        "type": "string"
       },
       "FLTeamRecord": {
         "description": "The club document as it is stored.",
@@ -18508,7 +18492,7 @@
     },
     "/api/outbox/result": {
       "post": {
-        "description": "Settle the named mail by its send's outcome where the named claim still holds it, counting a mail it does not hold in `ignored`.\n\n`held` reports a deployment that sends no mail, `abandon` a refusal every send would meet (any 4xx but a 429), and\n`retry` a 429, a 5xx or a send that never reached the provider, which hands the mail back unless it is a sign-in\ncode, a deletion link or past its deadline.",
+        "description": "Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.\n\n`held` reports a deployment that sends no mail, `abandon` a refusal every send would meet (any 4xx but a 429), and\n`retry` a 429, a 5xx or a send that never reached the provider, which hands the mail back unless it is a sign-in\ncode, a deletion link or past its deadline.",
         "operationId": "outbox_post_result",
         "requestBody": {
           "content": {
