@@ -265,10 +265,6 @@ async def read(database: AsyncDatabase, client: AsyncMongoClient, *, identifier:
         )
 
 
-async def refused(call: Awaitable[Any]) -> str:
-    return await refused_code(call)
-
-
 async def persons(database: AsyncDatabase) -> list[Mapping[str, Any]]:
     return await database[Collection.SPIELER].find().sort("_id", 1).to_list(length=None)
 
@@ -423,7 +419,7 @@ class TestTheStufe:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             registrierung_id = await seed(database, registrierung_document(stufe="Q4"))
             before = await everything_in(database)
-            code = await refused(admit(database, client, registrierung_id))
+            code = await refused_code(admit(database, client, registrierung_id))
 
             return code, before, await everything_in(database)
 
@@ -438,7 +434,7 @@ class TestTheKaderCap:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
-            code = await refused(admit(database, client, registrierung_id))
+            code = await refused_code(admit(database, client, registrierung_id))
 
             return code, before, await everything_in(database)
 
@@ -524,7 +520,7 @@ class TestAnUnconfirmedRegistration:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             registrierung_id = await seed(database, registrierung_document(confirmed=False))
             before = await everything_in(database)
-            code = await refused(admit(database, client, registrierung_id))
+            code = await refused_code(admit(database, client, registrierung_id))
 
             return code, before, await everything_in(database)
 
@@ -550,7 +546,7 @@ class TestThePersonAnAdmissionNames:
             registrierung_id = await seed(database, registrierung_document())
             listed = await read(database, client)
             before = await everything_in(database)
-            code = await refused(admit(database, client, registrierung_id))
+            code = await refused_code(admit(database, client, registrierung_id))
             untouched = await everything_in(database) == before
             await admit(database, client, registrierung_id, spieler_id=stored_id)
 
@@ -723,7 +719,7 @@ class TestThePersonAnAdmissionNames:
             )
             registrierung_id = await seed(database, registrierung_document())
 
-            return await refused(admit(database, client, registrierung_id, spieler_id=other_id))
+            return await refused_code(admit(database, client, registrierung_id, spieler_id=other_id))
 
         assert await on_a_league(mongo_replica_set_url, body) == Code.REGISTRIERUNG_PERSON_NOT_NAMED
 
@@ -736,7 +732,7 @@ class TestThePersonAnAdmissionNames:
             await database[Collection.SPIELER].insert_one(dict(named))
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
-            code = await refused(admit(database, client, registrierung_id, spieler_id=named["_id"]))
+            code = await refused_code(admit(database, client, registrierung_id, spieler_id=named["_id"]))
 
             return code, before, await everything_in(database)
 
@@ -785,7 +781,7 @@ class TestAPersonAlreadyInAKader:
             await database[Collection.SAISON_SPIELER].insert_one(documents.saison_spieler_document(stored_id, SAISON_ID, team_id, nummer="9"))
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
-            code = await refused(admit(database, client, registrierung_id))
+            code = await refused_code(admit(database, client, registrierung_id))
 
             return code, before, await everything_in(database)
 
@@ -823,7 +819,7 @@ class TestTheAddressesOtherPendingRows:
                 ),
             )
             await admit(database, client, admitted)
-            code = await refused(decline(database, client, other, identifier=seat))
+            code = await refused_code(decline(database, client, other, identifier=seat))
 
             listed = (await read(database, client, identifier=seat, team_id=team_id)).registrierungen
             stored = await database[Collection.REGISTRIERUNGEN].find({}, {"_id": 1}).to_list(length=None)
@@ -880,7 +876,7 @@ class TestASeatGrantingNothingHereIsRefused:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await seed(database, registrierung_document())
             before = await everything_in(database)
-            code = await refused(admit(database, client, ObjectId(), identifier=ANNA))
+            code = await refused_code(admit(database, client, ObjectId(), identifier=ANNA))
 
             return code, before, await everything_in(database)
 
@@ -907,7 +903,7 @@ class TestASeatGrantingNothingHereIsRefused:
                 "admit": lambda: admit(database, client, registrierung_id, identifier=identifier),
                 "decline": lambda: decline(database, client, registrierung_id, identifier=identifier),
             }[operation]
-            code = await refused(call())
+            code = await refused_code(call())
 
             return code, before, await everything_in(database)
 
