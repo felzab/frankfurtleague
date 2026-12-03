@@ -47,14 +47,12 @@ async def write_aufstellung(
     # The save's own transaction, in which its caller judged the fixture, the squad and the lock.
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """One club's line-up for one fixture written whole and recorded, created by its first save or replaced, answering the document as written.
-
-    A save committing after the caller's read conflicts with this write, two first saves on the unique index, and the retry judges again.
-    """
+    """One club's line-up for one fixture written whole and recorded, created by its first save or replaced, answering it as written."""
 
     key = {"spiel_id": spiel_id, "team_id": team_id}
     entries = [entry.model_dump(context={"keep_oid": True}) for entry in spieler]
 
+    # A save committing after the caller's read conflicts with this write, two first saves on the unique index, and the retry judges again.
     if saved is None:
         await post_one_to_db(collection=aufstellungen_collection, document={"saison_id": saison_id, **key, "spieler": entries}, session=session)
         written = await pull_one_from_db(collection=aufstellungen_collection, db_filter=key, session=session)

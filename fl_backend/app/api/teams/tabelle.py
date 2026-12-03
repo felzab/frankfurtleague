@@ -22,13 +22,10 @@ def _goal_key(team: FLTeam) -> tuple[int, int]:
 
 @dataclass(frozen=True)
 class _MiniTable:
-    """The mini-table over one set of teams, and whether it can rank the ones that can place.
-
-    A vacuous (0, 0, 0) -- a team that met none of the others -- is indistinguishable from a real
-    one inside the keys, so the caller is told separately.
-    """
+    """The mini-table over one set of teams, and whether it can rank the ones that can place."""
 
     keys: Mapping[CustomObjectId, tuple[int, int, int]]
+    # Apart from the keys, where the vacuous (0, 0, 0) of a team that met none of the others reads as a real one.
     every_pair_met: bool
 
     def key_of(self, team: FLTeam) -> tuple[int, ...]:
@@ -41,11 +38,7 @@ def _head_to_head_table(
     rules: FLSaisonRules,
     placeable: Set[CustomObjectId],
 ) -> _MiniTable:
-    """The mini-table over the matches `teams` played against each other.
-
-    Over the whole tied set, never pair by pair: with three level, "who beat whom" is not
-    transitive, so a pairwise rule can order A above B above C above A.
-    """
+    """The mini-table over the matches `teams` played against each other, over the whole tied set since a pairwise rule is not transitive."""
 
     ids = {team.id for team in teams}
     punkte = dict.fromkeys(ids, 0)
@@ -101,11 +94,7 @@ def _break_tie(
     rules: FLSaisonRules,
     placeable: Set[CustomObjectId],
 ) -> list[list[FLTeam]]:
-    """Teams level on points, split by one criterion then the other; `tiebreak_order` picks which leads, where it can.
-
-    Every member's figures must already be final -- the caller checks: a team with a match left has
-    an unbounded goal difference.
-    """
+    """Teams level on points with final figures, which the caller checks, split by one criterion then the other as `tiebreak_order` leads."""
 
     lead_table = _head_to_head_table(band, spiele, rules, placeable) if rules.tiebreak_order == "direkter_vergleich" else None
     if lead_table is not None and not lead_table.every_pair_met:
@@ -139,16 +128,13 @@ def _break_tie(
 
 def _tiers(
     teams: Sequence[FLTeam],
+    # Given rather than read off `statistik`, since `build_decided_tabellen` ranks these teams under results not yet played.
     punkte: Mapping[CustomObjectId, int],
     settled: Set[CustomObjectId],
     spiele: Sequence[FLSpielCommon],
     rules: FLSaisonRules,
 ) -> list[list[FLTeam]]:
-    """`teams` in descending bands; a band of one is a decided position.
-
-    `punkte` is an argument because `build_decided_tabellen` ranks these same teams under results
-    that have not happened yet.
-    """
+    """`teams` in descending bands, a band of one being a decided position."""
 
     by_punkte: dict[int, list[FLTeam]] = {}
     for team in teams:
@@ -176,12 +162,10 @@ def _tiers(
 
 
 def _decided_on(spiele: Iterable[FLSpielCommon]) -> str | None:
-    """The day one group's placings are decided: its last fixture's; `None` while any fixture is undated.
+    """The day one group's placings are decided, its last fixture's, or `None` while any fixture is undated."""
 
-    Dates alone, since a day read off a result would move under the walk and let a later call-off hand a departed club back
-    a place seeded without it; a fixture without a date leaves the group undecided, so it keeps no departed club a place.
-    """
-
+    # Dates alone, since a day read off a result would move under the walk and let a later call-off hand a departed club
+    # back a place seeded without it.
     days: list[str] = []
     for spiel in spiele:
         if spiel.date is None:
@@ -192,11 +176,7 @@ def _decided_on(spiele: Iterable[FLSpielCommon]) -> str | None:
 
 
 def in_the_saison_when_decided(austritt: FLAustritt | None, decided_on: str | None) -> bool:
-    """Whether a club still stood in the season on the day a place was decided, so the place is its to keep.
-
-    Strictly before the exit, its own day and a place not yet dated counting as after it, for either route out, since no
-    rule keyed on a club having left reads `type`.
-    """
+    """Whether a club still stood in the season, strictly before its exit's date by either route out, on the day a place was decided."""
 
     return austritt is None or (decided_on is not None and decided_on < austritt.date)
 
@@ -208,11 +188,7 @@ def _may_hold_a_platz(team: FLTeam, still_to_play: int, decided_on: str | None) 
 
 
 def build_tabelle(teams: Iterable[FLTeam], spiele: Iterable[FLSpielCommon], rules: FLSaisonRules) -> FLTabelle:
-    """Each group's standing as the Tabelle shows it, every row numbered as a `Platz` is.
-
-    A club with no match reads null and sorts last; a club gone before its group was decided reads null and hides none, a
-    level band shares its first number, and a club below one yet to play prints a lower number than the bracket counts.
-    """
+    """Each group's standing as the Tabelle shows it, every row numbered as a `Platz` is."""
 
     teams = list(teams)
     spiele = list(spiele)
@@ -227,6 +203,8 @@ def build_tabelle(teams: Iterable[FLTeam], spiele: Iterable[FLSpielCommon], rule
         placed: list[FLTabelleRow] = []
         platz = 1
         for band in ranked:
+            # A level band shares its first number, and a club with no match or gone before its group was decided reads null and
+            # hides none, so one below a club yet to play prints a lower number than the bracket counts.
             holders = {row.id for row in band if row.id in still_in and row.statistik.count_played_spiele}
             placed.extend(FLTabelleRow.model_validate({**row.model_dump(), "platz": platz if row.id in holders else None}) for row in band)
             platz += len(holders)
@@ -270,14 +248,11 @@ def _still_to_play(spiele: Iterable[FLSpielCommon]) -> Mapping[CustomObjectId, i
 
 @dataclass(frozen=True)
 class DecidedTabelle:
-    """Which placings in one group no remaining result can still change.
-
-    An absent `by_platz` entry means "not yet" while `is_complete` is false, and a tie the chain
-    could not break once it is true.
-    """
+    """Which placings in one group no remaining result can still change."""
 
     eligible: int
     is_complete: bool
+    # An absent entry means "not yet" while `is_complete` is false, and a tie the chain could not break once it is true.
     by_platz: Mapping[int, FLTeam]
 
 
@@ -383,7 +358,7 @@ def _plaetze(
     rules: FLSaisonRules,
     placeable: Set[CustomObjectId],
 ) -> Mapping[int, FLTeam]:
-    """The placings one points table pins down. A band holding several teams that can place pins none of them."""
+    """The placings one points table pins down, a band holding several teams that can place pinning none of them."""
 
     plaetze: dict[int, FLTeam] = {}
     platz = 1
@@ -402,12 +377,10 @@ def _plaetze(
 def _ranked_bands(
     teams: Sequence[FLTeam], by_gruppe: Mapping[FLGruppenNames, Sequence[FLSpielCommon]], rules: FLSaisonRules
 ) -> dict[FLGruppenNames, list[list[FLGruppenTeam]]]:
-    """Every group the season offers as its standing's bands, a band of several being clubs the chain leaves level.
+    """Every group the season offers as its standing's bands, a band of several being clubs the chain leaves level."""
 
-    Seeded from the count of groups rather than the teams present, so a group nobody stands in keeps its key, and a
-    smaller season answers no group it never ran.
-    """
-
+    # From the count of groups rather than the teams present, so a group nobody stands in keeps its key, and a smaller
+    # season answers no group it never ran.
     grouped: dict[FLGruppenNames, list[FLTeam]] = {name: [] for name in offered_gruppen(rules.number_of_gruppen)}
     for team in teams:
         grouped[team.gruppe].append(team)
@@ -440,13 +413,10 @@ def build_decided_tabellen(
     teams: Iterable[FLTeam],
     spiele: Iterable[FLSpielCommon],
     rules: FLSaisonRules,
+    # The groups worth deciding, since the walk is the expensive half of a save.
     gruppen: Set[FLGruppenNames] | None = None,
 ) -> Mapping[FLGruppenNames, DecidedTabelle]:
-    """Which placing in each group is beyond doubt, and which is still anybody's.
-
-    Pass the season's group-phase matches. `gruppen` narrows to the groups worth deciding: the walk
-    is the expensive half of a save.
-    """
+    """Which placing in each group is beyond doubt and which is still anybody's, to be given the season's group-phase matches alone."""
 
     spiele = list(spiele)
     teams = list(teams)

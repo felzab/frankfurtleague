@@ -27,11 +27,9 @@ def find_spielort_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIErr
 
 
 def find_spielort_name_refusal(*, taken: bool) -> FieldFault | None:
-    """`duplicate_key` on the name: another venue, a retired one included, holds it.
+    """`duplicate_key` on the name: another venue, a retired one included, holds it."""
 
-    The unique index still answers a race between two creates, as `duplicate_key` with no field.
-    """
-
+    # The unique index still answers a race between two creates, as `duplicate_key` with no field.
     if not taken:
         return None
 

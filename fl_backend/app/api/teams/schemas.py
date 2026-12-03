@@ -276,10 +276,7 @@ class FLTeamRecord(_TeamWritable, BaseReadModel, Anchored):
 
 
 class FLGruppenTeam(BaseModel):
-    """One row of a league table: what a standing shows and nothing more.
-
-    A public client component renders it, so every field reaches the page and none is an address, a school's street.
-    """
+    """One row of a league table, what a standing shows and no address, since a public client component renders every field."""
 
     id: CustomObjectId
     name: CustomNonEmptyString
