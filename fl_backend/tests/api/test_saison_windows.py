@@ -2,10 +2,11 @@ from http import HTTPStatus
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from app.api.bewerbungen.services import saison_takes_bewerbungen
 from app.api.registrierungen.services import saison_takes_registrierungen
-from app.api.saisons.schemas import FLSaisonRegistrierung
+from app.api.saisons.schemas import FLPatchSaisonPayload, FLSaisonRegistrierung
 from app.api.saisons.services import entry_is_a_nominee, find_registrierung_window_refusal
 from app.core.codes import Code
 from app.core.exceptions import FieldFault
@@ -117,3 +118,60 @@ class TestTheNominee:
 
     def test_a_season_storing_no_window_never_closes_it(self):
         assert entry_is_a_nominee(registrierung=None, day="2026-05-01") is False
+
+
+class TestTheSeasonsSpans:
+    """`refuse_reversed_span` under every caller, each naming its span by a kind of its own."""
+
+    @staticmethod
+    def payload(saison, **overrides: Any) -> dict[str, Any]:
+        """The stored season narrowed to the payload's keys: `extra="forbid"` refuses `_id` and `status`."""
+
+        stored = saison()
+
+        return {
+            "start_date": stored["start_date"],
+            "end_date": stored["end_date"],
+            "rules": stored["rules"],
+            "bewerbung": {"open": True, "start": "2025-09-01", "end": "2025-10-31"},
+            "registrierung": {"open": True, "end": "2025-12-15"},
+            "version": 0,
+            **overrides,
+        }
+
+    @pytest.mark.parametrize(
+        ("overrides", "refused"),
+        [
+            pytest.param(
+                {"start_date": "2026-06-30", "end_date": "2026-01-01"},
+                ("saison_ends_before_start", ("end_date",), {"start": "2026-06-30"}),
+                id="the season's end",
+            ),
+            pytest.param(
+                {"bewerbung": {"open": True, "start": "2025-10-31", "end": "2025-09-01"}},
+                ("bewerbung_window_ends_before_start", ("bewerbung", "end"), {"start": "2025-10-31"}),
+                id="the application window's end",
+            ),
+        ],
+    )
+    def test_refuses_each_span_at_its_end_with_its_kind_and_bound(self, saison, overrides, refused):
+        """Each rule sits at the end it judges: one raised at the model's own path reaches the wire naming no box, and no form shows it.
+
+        The wire's `path` is this `loc`, `app/core/exception_handlers.py :: _refused_field` dropping only FastAPI's `body`.
+        """
+        assert saison()["start_date"] == "2026-01-01"
+
+        with pytest.raises(ValidationError) as failure:
+            FLPatchSaisonPayload.model_validate(self.payload(saison, **overrides))
+
+        assert [(error["type"], error["loc"], error.get("ctx")) for error in failure.value.errors()] == [refused]
+
+
+class TestTheSeasonsWindowsAreRequiredWithNoDefault:
+    """Parametrised over both windows: a default added to either would leave the other's case green."""
+
+    @pytest.mark.parametrize("field", ["bewerbung", "registrierung"])
+    def test_a_payload_omitting_a_window_is_refused_rather_than_closing_it(self, saison, field, assert_rejects):
+        body = {key: value for key, value in TestTheSeasonsSpans.payload(saison).items() if key != field}
+
+        assert_rejects(FLPatchSaisonPayload, body, field)
