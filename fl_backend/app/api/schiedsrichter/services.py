@@ -25,8 +25,8 @@ from app.core.exceptions import APIError, FieldFault, Subject
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
-from app.shared.links import deadline_passed
-from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, CONFIRMATION_DEADLINE_DAYS, SCHIEDSRICHTER_MIN_AGE_YEARS
+from app.shared.links import confirmation_deadline_from, deadline_passed
+from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.literals import FLConfirmationState
 
 
@@ -100,12 +100,6 @@ def build_erasure_due_filter(*, now: datetime) -> Mapping[str, Any]:
     """Every entry whose deletion date has passed: a confirmed entry holds none, so it is never due."""
 
     return {ERASE_AT_FIELD: {"$lte": now}}
-
-
-def confirmation_deadline_from(*, today: str) -> str:
-    """The day the link stops working, counted from the mint -- a re-send restarts it."""
-
-    return days_after(day=today, days=CONFIRMATION_DEADLINE_DAYS)
 
 
 def erase_at_from(*, deadline: str) -> datetime:

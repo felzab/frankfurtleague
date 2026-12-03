@@ -34,12 +34,11 @@ from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_choices
 from app.shared.folding import normalise_phone, sign_in_identifier
-from app.shared.links import deadline_passed
+from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_of, mailbox_pattern
 from app.shared.schemas.bounds import (
     BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
     BIRTH_DATE_MAX_AGE_YEARS,
-    CONFIRMATION_DEADLINE_DAYS,
     SIGNATORY_MIN_AGE_YEARS,
 )
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktKenntnisnahmeScope, FLKontaktSeat, FLTrikotFarbe
@@ -254,12 +253,6 @@ def compose_kontakte(*, kontakte: Mapping[str, Any], today: str) -> dict[str, An
     composed["trainer_is_also"] = kontakte["trainer_is_also"]
 
     return composed
-
-
-def confirmation_deadline_from(*, today: str) -> str:
-    """The day a seat's link stops working, counted from its mail -- a re-send of that seat restarts it."""
-
-    return days_after(day=today, days=CONFIRMATION_DEADLINE_DAYS)
 
 
 def compose_confirmation(*, today: str) -> dict[str, Any]:

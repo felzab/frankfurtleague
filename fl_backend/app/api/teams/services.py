@@ -6,7 +6,6 @@ from typing import Any, get_args
 from app.api.bewerbungen.services import (
     claimed_pair_seat,
     compose_einwilligung,
-    confirmation_deadline_from,
     person_of,
     row_takes_confirmations,
 )
@@ -23,7 +22,7 @@ from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.folding import person_name_key, sign_in_identifier
-from app.shared.links import deadline_passed
+from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import KONTAKT_SEATS, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLTrikotFarbe
 
