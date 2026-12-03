@@ -9,7 +9,6 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
-from app.api.spiele.admin_router import patch_spiel
 from app.api.spiele.schemas import FLPatchSpielDataPayload
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -29,7 +28,7 @@ from tests.season_routes import (
     watermark_now,
 )
 from tests.season_routes import on_a_seeded_saison as on_a_named_database
-from tests.spiel_saves import save_collections
+from tests.spiel_saves import call_patch
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -166,19 +165,6 @@ class TestTheWindowIsReachedThroughTheRoute:
         assert counts == drawn
 
 
-async def call_patch_spiel(database: AsyncDatabase, client: AsyncMongoClient, *, spiel_id: Any, payload: FLPatchSpielDataPayload) -> Any:
-    async with client.start_session(snapshot=True) as session:
-        return await patch_spiel(
-            spiel_id=spiel_id,
-            spiel_data=payload,
-            db=client,
-            collections=save_collections(database),
-            spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-            germany_now=NOW,
-            session=session,
-        )
-
-
 def seeding_payload(stored: dict[str, Any], team_id: ObjectId) -> FLPatchSpielDataPayload:
     """The editor's own save for taking a bracket slot over: clear `team1_quelle`, name the club.
 
@@ -230,7 +216,7 @@ class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
             entered = await database[Collection.SAISON_TEAMS].find_one({"saison_id": SAISON_ID}, sort=[("_id", 1)])
             assert entered is not None, "the season holds no club to seed the slot with"
 
-            await call_patch_spiel(database, client, spiel_id=slot["_id"], payload=seeding_payload(slot, entered["team_id"]))
+            await call_patch(database, client, slot["_id"], seeding_payload(slot, entered["team_id"]), confirming=[], now=NOW)
 
             refused = await refused_code(call_undraw(database, client))
             stored = await database[Collection.SPIELE].find_one({"_id": slot["_id"]}) or {}

@@ -12,6 +12,7 @@ from app.core.collections import Collection
 from app.core.exceptions import APIError
 from tests import documents
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -28,16 +29,11 @@ def _payload() -> FLPostSaisonPayload:
 
 
 async def _create(database: AsyncDatabase) -> None:
-    await post_saison(saison_data=_payload(), saisons_collection=database[Collection.SAISONS], db=database.client)
+    await post_saison(saison_data=_payload(), **wired(post_saison, database), db=database.client)
 
 
 async def _listed(database: AsyncDatabase) -> Any:
-    return await get_saisons_admin(
-        saisons_collection=database[Collection.SAISONS],
-        spiele_collection=database[Collection.SPIELE],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        today=TODAY,
-    )
+    return await get_saisons_admin(**wired(get_saisons_admin, database), today=TODAY)
 
 
 async def _seasons(database: AsyncDatabase) -> list[tuple[str, str]]:

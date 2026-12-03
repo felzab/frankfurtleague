@@ -25,6 +25,7 @@ from tests import documents
 from tests.config import build_test_config, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.erasure import erased
+from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -131,12 +132,7 @@ async def contradict(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
 
     return await post_confirmation(
         answer_data=FLBewerbungEinwilligungDeclined(token=row_link("trainer"), answer="declined"),
-        bewerbungen_collection=database[Collection.BEWERBUNGEN],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        outbox_collection=database[Collection.OUTBOX],
-        teams_collection=database[Collection.TEAMS],
+        **wired(post_confirmation, database),
         db=client,
         today=TODAY,
         germany_now=NOW,

@@ -8,6 +8,7 @@ from app.api.saisons.public_router import get_frame
 from app.core.collections import Collection
 from tests.database import held_corpus, shared_client
 from tests.documents import saison_document
+from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_saison_visibility_test")
@@ -34,8 +35,7 @@ async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
 
 async def frame_read(url: str) -> Any:
-    database: AsyncDatabase = shared_client(url)[DATABASE_NAME]
-    return await get_frame(saisons_collection=database[Collection.SAISONS])
+    return await get_frame(**wired(get_frame, shared_client(url)[DATABASE_NAME]))
 
 
 @pytest.mark.db

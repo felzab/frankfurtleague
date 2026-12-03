@@ -12,6 +12,7 @@ from app.core.codes import Code
 from app.core.exceptions import APIError
 from tests import documents
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -94,9 +95,7 @@ async def re_date(database: AsyncDatabase, spieltag_id: ObjectId, *, start: str,
     answered = await patch_spieltag(
         spieltag_id=spieltag_id,
         spieltag_data=FLPatchSpieltagPayload(start=start, end=end, version=stored["version"]),
-        spieltage_collection=database.spieltage,
-        saisons_collection=database.saisons,
-        spiele_collection=database.spiele,
+        **wired(patch_spieltag, database),
         db=database.client,
     )
     saved = await database.spieltage.find_one({"_id": spieltag_id})

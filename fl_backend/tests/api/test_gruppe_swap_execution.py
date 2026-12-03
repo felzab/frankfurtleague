@@ -17,6 +17,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_AUTH, grants_for_the_suite
 from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import saison_document, saison_team_document, spiel_document
+from tests.handles import wired
 from tests.isolation import COMMITTED, SeasonsRunningARivalAfterTheSessionRead, outcome_of, refused_code
 from tests.whole_database import everything_in
 from tests.worker import worker_database
@@ -124,17 +125,15 @@ async def call_swap(
     team1_id: ObjectId,
     team2_id: ObjectId,
     *,
-    saisons_collection: Any = None,
     saison_id: str = SAISON_ID,
+    **replaced: Any,
 ) -> None:
-    """`saisons_collection` is overridable so a case can hand the endpoint a stand-in and nothing else."""
+    """The swap, any collection a case hands in by name in place of the one wired off `database`."""
 
     await swap_gruppen(
         saison_id=saison_id,
         swap_data=FLSwapGruppenPayload(team1_id=team1_id, team2_id=team2_id),
-        saisons_collection=saisons_collection if saisons_collection is not None else database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        spiele_collection=database[Collection.SPIELE],
+        **wired(swap_gruppen, database, **replaced),
         db=client,
         today=TODAY,
     )

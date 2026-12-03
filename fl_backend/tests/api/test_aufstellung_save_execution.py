@@ -144,7 +144,7 @@ async def seat_saves(
         aufstellung_data=payload,
         identifier=seat,
         collections=save_collections(database, aufstellungen),
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
+        **wired(put_aufstellung_self, database),
         records=record_collections(database),
         db=client,
         germany_now=now,

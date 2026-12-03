@@ -38,6 +38,7 @@ from app.core.transactions import transaction_session
 from tests import documents
 from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.erasure import erased
+from tests.handles import wired
 from tests.isolation import InterleavedCollection, RowsThenTheRival, outcome_of, refused_code
 from tests.spiel_saves import (
     ALPHA,
@@ -1183,10 +1184,7 @@ async def faults_now(database: AsyncDatabase) -> list[FLBracketFault]:
         spiele=spiele,
         rules=FLSaisonRules.model_validate(saison["rules"]),
         saison_id=SAISON_ID,
-        spiele_collection=database[Collection.SPIELE],
-        teams_collection=database[Collection.TEAMS],
-        spielorte_collection=database[Collection.SPIELORTE],
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
+        **wired(bracket_faults_of, database),
     )
 
 

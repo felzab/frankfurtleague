@@ -11,6 +11,7 @@ from app.api.teams.schemas import FLAustritt
 from app.core.collections import Collection
 from tests import documents
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_saisons_landing_view_test")
@@ -62,13 +63,7 @@ async def landing_over(url: str, collections: dict[str, list[dict[str, Any]]]) -
         for name, rows in collections.items():
             await database[name].insert_many(rows)
 
-        return await get_landing(
-            saisons_collection=database[Collection.SAISONS],
-            spiele_collection=database[Collection.SPIELE],
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            teams_collection=database[Collection.TEAMS],
-            today=TODAY,
-        )
+        return await get_landing(**wired(get_landing, database), today=TODAY)
 
 
 @pytest.mark.db

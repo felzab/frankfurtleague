@@ -11,7 +11,6 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.spiele.admin_router import patch_spiel
 from app.api.spiele.schemas import FLPatchSpielDataPayload
 from app.api.spieler.admin_router import patch_spieler_saison
 from app.api.spieler.schemas import FLPatchSpielerSaisonPayload
@@ -33,10 +32,11 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
+from tests.handles import wired
 from tests.isolation import InterleavedCollection, SeasonsRunningARivalAfterTheSessionRead, outcome_of
 from tests.payloads import spiel_patch_body
 from tests.season_routes import call_activate, call_draw, call_season_save
-from tests.spiel_saves import save_collections
+from tests.spiel_saves import call_patch
 from tests.stored import the_row
 from tests.team_writes import save_the_team
 from tests.worker import worker_database
@@ -275,20 +275,9 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
             assert spiel is not None, "the draw left the incumbent no group fixture to save"
             seasons = InterleavedCollection(database[Collection.SAISONS], roll_over_between, after="find_one")
 
-            async with client.start_session(snapshot=True) as session:
-                outcome = await outcome_of(
-                    patch_spiel(
-                        spiel_id=spiel["_id"],
-                        # The no-op save: it writes the fixture all the same, which is what the anchor meets.
-                        spiel_data=FLPatchSpielDataPayload.model_validate(spiel_patch_body(spiel)),
-                        db=client,
-                        # The stand-in delegates every call, which the endpoint's collection type cannot say.
-                        collections=save_collections(database, saisons_collection=cast(Any, seasons)),
-                        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-                        session=session,
-                        germany_now=NOW,
-                    )
-                )
+            # The no-op save: it writes the fixture all the same, which is what the anchor meets.
+            no_op = FLPatchSpielDataPayload.model_validate(spiel_patch_body(spiel))
+            outcome = await outcome_of(call_patch(database, client, spiel["_id"], no_op, confirming=[], now=NOW, saisons=seasons))
 
             statuses = await statuses_now(database)
 
@@ -368,10 +357,7 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
                         rolle=None,
                         version=composite_version(person, row),
                     ),
-                    spieler_collection=database[Collection.SPIELER],
-                    saison_spieler_collection=database[Collection.SAISON_SPIELER],
-                    # The stand-in delegates every call, which the endpoint's collection type cannot say.
-                    saisons_collection=cast(Any, seasons),
+                    **wired(patch_spieler_saison, database, saisons_collection=seasons),
                     db=client,
                 )
             )
@@ -412,10 +398,7 @@ class TestARolloverLandingMidRenameIsJudgedAgain:
             # The writer alone rather than the save over it, so nothing but the rename's own anchor can meet the rollover.
             async def rename(session: AsyncClientSession) -> Any:
                 return await write_the_team(
-                    # The stand-in delegates every call, which the helper's collection type cannot say.
-                    teams_collection=cast(Any, teams),
-                    saison_teams_collection=database[Collection.SAISON_TEAMS],
-                    saisons_collection=database[Collection.SAISONS],
+                    **wired(write_the_team, database, teams_collection=teams),
                     team_id=row["team_id"],
                     team={
                         "name": RENAMED,
