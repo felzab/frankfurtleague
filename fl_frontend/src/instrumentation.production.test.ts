@@ -268,6 +268,25 @@ describe("the one scheduler", () => {
     ]);
   });
 
+  /* A job making several calls answers their failures as one error. Logged as that error alone, the line carries no
+     request, and nothing joins it to the backend's line naming the season each call stopped at. */
+  it("names each failed call of a job on a line of its own, with its request", async () => {
+    answers.set("POST /bewerbungen/sweep", () => refusal(undefined, { status: 503 }));
+    answers.set("POST /saisons/sweep", () => refusal(undefined, { status: 500 }));
+
+    await bootAndStep([MINUTE_MS]);
+
+    expect(
+      log
+        .lines()
+        .filter(({ level }) => level === "ERROR")
+        .map(({ message, fields }) => ({ message, fields })),
+    ).toStrictEqual([
+      { message: "scheduler.job_failed", fields: { job: "saisons", name: "APIBadStatusError", status: 503 } },
+      { message: "scheduler.job_failed", fields: { job: "saisons", name: "APIBadStatusError", status: 500 } },
+    ]);
+  });
+
   /* A pass slower than the hour would otherwise run beside itself over the same rows. */
   it("skips an hour that finds the pass still running, with one line", async () => {
     let release = () => {};
