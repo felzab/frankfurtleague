@@ -9,6 +9,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonOverview } from "@/features/saisons/queries";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
+import { KONTAKT_SEATS } from "@/features/teams/constants";
 import { ListPage } from "@/kit/ListPage";
 import { DECLINED_CHIP, EXPIRED_CHIP } from "@/kit/stateChips";
 
@@ -136,7 +137,7 @@ function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: stri
       id: row.bewerbung_id,
       href: ROUTES.adminBewerbung.path(saison, row.bewerbung_id),
       name: { record: row.name },
-      line: WORDS.seatsConfirmed(row.seats_confirmed, row.seats),
+      line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
     };
   }
   const { chip, line, acts } = openOf(row);

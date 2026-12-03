@@ -6790,10 +6790,6 @@
             "title": "Name",
             "type": "string"
           },
-          "seats": {
-            "title": "Seats",
-            "type": "integer"
-          },
           "seats_confirmed": {
             "title": "Seats Confirmed",
             "type": "integer"
@@ -6803,8 +6799,7 @@
           "kind",
           "bewerbung_id",
           "name",
-          "seats_confirmed",
-          "seats"
+          "seats_confirmed"
         ],
         "title": "FLOverviewBewerbungRow",
         "type": "object"

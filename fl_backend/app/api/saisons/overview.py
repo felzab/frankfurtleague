@@ -244,7 +244,6 @@ class FLOverviewBewerbungRow(BaseModel):
     # The club the applicant picked, or the new school it proposed.
     name: str
     seats_confirmed: int
-    seats: int
 
 
 type FLOverviewRow = Annotated[
@@ -517,7 +516,6 @@ def overview_of(
                 bewerbung_id=bewerbung["_id"],
                 name=picked[0]["name"] if picked else bewerbung["schule"]["team_name"],
                 seats_confirmed=len(KONTAKT_SEATS) - len(pending_seats(kontakte=bewerbung.get("kontakte"))),
-                seats=len(KONTAKT_SEATS),
             )
         )
 

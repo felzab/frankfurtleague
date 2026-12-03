@@ -3058,7 +3058,6 @@ export interface FLOverviewBewerbungRow {
   bewerbung_id: string;
   kind: FLOverviewBewerbungRowKind;
   name: string;
-  seats: number;
   seats_confirmed: number;
 }
 
