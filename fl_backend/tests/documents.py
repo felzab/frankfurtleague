@@ -28,6 +28,7 @@ from app.api.invitations.services import compose_invitation
 from app.api.outbox.schemas import FLBanData, FLOutboxData, FLOutboxReference
 from app.api.outbox.services import OwedMail, row_of
 from app.api.registrierungen.services import compose_confirmation, compose_confirmation_update, compose_registrierung
+from app.api.schiedsrichter.services import compose_mint_update
 from app.api.spielbestaetigungen.services import compose_ansetzung
 from app.api.teams.services import compose_kontakt_confirmation
 from app.core.clock import utc_stamp
@@ -712,7 +713,8 @@ def schiedsrichter_document(
     """One referee row, `name` unique across the collection (`app/core/constraints.py :: uniq_schiedsrichter_name`).
 
     `einwilligung=None` is the row before the person's confirmation: `birth_date` and `einwilligung` null, which only
-    that confirmation writes. No link is owed and no clock runs unless `fields` names them.
+    that confirmation writes. The create's link block stands, owed so far ahead that no clock runs, unless `fields`
+    names another.
     """
 
     return read_back_document(
@@ -724,10 +726,9 @@ def schiedsrichter_document(
             "default_payment": default_payment,
             "kontakt": {"phone": "+49 69 90009202", "email": email},
             "inactive_since": None,
-            "confirmation": None,
+            **compose_mint_update(today="2199-01-01"),
             "einwilligung": None if einwilligung is None else dict(einwilligung),
             "birth_date": None,
-            "erase_at": None,
             "version": 0,
             **fields,
         },

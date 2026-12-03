@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Annotated, Final, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
@@ -21,7 +20,7 @@ from app.shared.schemas.custom import (
 )
 from app.shared.schemas.einwilligung import FLSchiedsrichterTextVersions, cite_their_kind
 from app.shared.schemas.kontakt import CustomKontaktName, CustomStoredAddress, FLKontakt, FLKontaktPayload
-from app.shared.schemas.literals import FLEinwilligungScope
+from app.shared.schemas.literals import FLConfirmationState, FLEinwilligungScope
 from app.shared.schemas.responses import BasePayload, BaseReadModel, FLCreatedResponse
 
 
@@ -77,9 +76,10 @@ class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     schule: str | None
     # On no payload: deactivation goes through the delete endpoint, which stamps the date itself.
     inactive_since: CustomOptionalDateString
+    # On no payload: the create owes the first link, and every later one restarts it.
+    confirmation: FLConfirmation
     # On no payload, each stored null until it holds a value: the create stores no record or birthdate before
-    # confirmation, and an address correction on a retired, unconfirmed referee nulls the link.
-    confirmation: FLConfirmation | None
+    # confirmation.
     einwilligung: FLEinwilligung | None
     birth_date: CustomOptionalDateString
     # The writes counted so far, which the editor's save sends back.
@@ -113,21 +113,13 @@ class FLSchiedsrichterRecord(FLSchiedsrichter, Anchored):
     """A referee as `schiedsrichter` stores them."""
 
     kontakt: FLSchiedsrichterKontaktRecord
-    confirmation: FLSchiedsrichterConfirmationRecord | None
-    # Held while the entry is unanswered, and null once confirmed, which the hourly pass never erases.
-    erase_at: datetime | None
+    confirmation: FLSchiedsrichterConfirmationRecord
 
     @model_validator(mode="after")
     def _cites_a_referees_wordings(self) -> Self:
         if self.einwilligung is not None:
             cite_their_kind(self.einwilligung.evidence, FLSchiedsrichterTextVersions)
         return self
-
-
-# Where a referee's entry stands as the administration reads it: the link page's states, and `unasked` for an entry no
-# link has gone to, a retired one whose corrected address was stored unmailed. Its own type and not the link page's:
-# that page never opens on an entry without a link. An objection erases the entry, so none stands objected.
-type FLSchiedsrichterEntryState = Literal["unasked", "valid", "expired", "confirmed"]
 
 
 class FLSchiedsrichterAdminRow(BaseReadModel):
@@ -139,8 +131,8 @@ class FLSchiedsrichterAdminRow(BaseReadModel):
     kontakt: FLSchiedsrichterKontakt
     inactive_since: CustomOptionalDateString
     # Judged on the read by the rule the link refuses on, at the server's date, so no page compares a deadline to a
-    # clock of its own.
-    state: FLSchiedsrichterEntryState
+    # clock of its own. The link page's states: an objection erases the entry, so none stands objected.
+    state: FLConfirmationState
 
 
 class FLSchiedsrichterAnswer(BaseReadModel):
@@ -162,8 +154,7 @@ class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
     default_payment: int
     # The writes counted so far, which the editor's save sends back.
     version: int
-    # Null until a link is owed, and after an address correction on a retired, unconfirmed referee.
-    confirmation: FLConfirmation | None
+    confirmation: FLConfirmation
     # Null until the referee confirms.
     einwilligung: FLSchiedsrichterAnswer | None
 

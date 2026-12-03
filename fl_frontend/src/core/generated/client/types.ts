@@ -1944,6 +1944,14 @@ export interface FLConfirmation {
 
 export type FLConfirmationDeadlineDays = 14;
 
+export type FLConfirmationState = (typeof FLConfirmationState)[keyof typeof FLConfirmationState];
+
+export const FLConfirmationState = {
+  valid: "valid",
+  confirmed: "confirmed",
+  expired: "expired",
+} as const;
+
 /**
  * The id a create minted, which the caller reads the new record by.
  */
@@ -4162,22 +4170,13 @@ export interface FLSchiedsrichterKontakt {
   phone: string | null;
 }
 
-export type FLSchiedsrichterEntryState = (typeof FLSchiedsrichterEntryState)[keyof typeof FLSchiedsrichterEntryState];
-
-export const FLSchiedsrichterEntryState = {
-  unasked: "unasked",
-  valid: "valid",
-  expired: "expired",
-  confirmed: "confirmed",
-} as const;
-
 /**
  * One referee as their editor reads them: the list's row, the fields the save writes, and the link's days.
  *
  * No birthdate: it is asked once for the age check, and no page of the administration shows it.
  */
 export interface FLSchiedsrichterAdmin {
-  confirmation: FLConfirmation | null;
+  confirmation: FLConfirmation;
   default_payment: number;
   einwilligung: FLSchiedsrichterAnswer | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -4187,7 +4186,7 @@ export interface FLSchiedsrichterAdmin {
   /** @minLength 1 */
   name: string;
   schule: string | null;
-  state: FLSchiedsrichterEntryState;
+  state: FLConfirmationState;
   version: number;
 }
 
@@ -4201,7 +4200,7 @@ export interface FLSchiedsrichterAdminRow {
   kontakt: FLSchiedsrichterKontakt;
   /** @minLength 1 */
   name: string;
-  state: FLSchiedsrichterEntryState;
+  state: FLConfirmationState;
 }
 
 export interface FLSchiedsrichterConfirmationPayload {

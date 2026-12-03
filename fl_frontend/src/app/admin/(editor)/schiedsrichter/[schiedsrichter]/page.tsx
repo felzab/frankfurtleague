@@ -58,19 +58,16 @@ function chipsOf({ schiedsrichter: referee, delivery }: FLSchiedsrichterSingleRe
 
 /**
  * Where the confirmation stands, by the day that says it: confirmed on, or the link's deadline, ahead or passed, the
- * backend judging which by the rule its press refuses on. A retired entry no link has gone to yet says nothing, its
- * return asking the person.
+ * backend judging which by the rule its press refuses on.
  */
 function standingOf({ schiedsrichter: { state, einwilligung, confirmation } }: FLSchiedsrichterSingleResponse): Copy | null {
   switch (state) {
     case "confirmed":
       return einwilligung === null ? null : WORDS.confirmedOn(dayOf(einwilligung.confirmed_at));
     case "valid":
-      return confirmation === null ? null : COPY.shared.answerBy(dayOf(confirmation.deadline));
+      return COPY.shared.answerBy(dayOf(confirmation.deadline));
     case "expired":
-      return confirmation === null ? null : COPY.shared.expiredOn(dayOf(confirmation.deadline));
-    case "unasked":
-      return null;
+      return COPY.shared.expiredOn(dayOf(confirmation.deadline));
   }
 }
 
@@ -85,20 +82,15 @@ function answerFacts({ schiedsrichter: { einwilligung } }: FLSchiedsrichterSingl
 
 /**
  * The Bestätigung's facts: where it stands, and the day the last link went, a fresh one replacing it, then what a
- * confirmed referee answered; the address and the phone stand in their own fields above, each reached from there. An
- * entry never asked has none of them, and no such block stands for it; once one holds a value both first rows stand,
- * the other a dash.
+ * confirmed referee answered; the address and the phone stand in their own fields above, each reached from there.
  */
 function confirmationFacts(read: FLSchiedsrichterSingleResponse): Fact[] {
-  const standing = standingOf(read);
-  const sent = read.schiedsrichter.confirmation?.sent_at ?? null;
-  if (standing === null && sent === null) return [];
   return [
-    { label: COPY.shared.facts.state, value: standing ?? COPY.shared.noValue },
+    { label: COPY.shared.facts.state, value: standingOf(read) ?? COPY.shared.noValue },
     {
       // The season's key, being the one label for the day any link was mailed.
       label: ADMIN_COPY.saison.sentOn,
-      value: sent === null ? COPY.shared.noValue : { record: formatDate(dayOf(sent)) },
+      value: { record: formatDate(dayOf(read.schiedsrichter.confirmation.sent_at)) },
       figures: true,
     },
     ...answerFacts(read),
