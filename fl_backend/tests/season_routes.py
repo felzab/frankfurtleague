@@ -1,7 +1,4 @@
-"""The season's routes as a test drives them, and the drawn season the draw's and the undraw's suites seed.
-
-Each route call takes the collection a race case hands it as a stand-in, and the database the rest.
-"""
+"""The season's routes as a test drives them, any collection replaced by name, and the season the draw's and undraw's suites seed."""
 
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
@@ -24,8 +21,7 @@ from tests.handles import wired
 
 SAISON_ID = "2026"
 
-# A SECOND season, drawn beside the one under test and never asked to be undrawn: what a
-# removal that lost its `saison_id` would take with it.
+# A second season, drawn beside the one under test and never undrawn: what a removal that lost its `saison_id` would take.
 NEIGHBOUR_SAISON_ID = "2025"
 
 # Minted well clear of the subject rows, so only the filter can leave a neighbour standing.
@@ -98,10 +94,7 @@ def saison_document(
 
 
 def entry_rows(*, saison_id: str = SAISON_ID, offset: int = 0, groups: int = GROUPS, teams: int = TEAMS_PER_GROUP) -> list[dict[str, Any]]:
-    """Every club of a full season as its `saison_teams` row.
-
-    `offset` moves both ObjectId runs along, seeding a second season that shares no row and no club.
-    """
+    """Every club of a full season as its `saison_teams` row, `offset` moving the ids for a second season sharing none."""
 
     rows: list[dict[str, Any]] = []
     # Interleaved, so entry order and group membership disagree: a draw partitioning by list
@@ -127,7 +120,7 @@ class Seed:
 
     saison: dict[str, Any] = field(default_factory=saison_document)
     entered: list[dict[str, Any]] = field(default_factory=entry_rows)
-    #: Seeded only by a case about what a removal must NOT reach: a database holding one season
+    #: Seeded only by a case about what a removal must not reach: a database holding one season
     #: answers the same whether the removal was scoped or took the collection.
     neighbour: dict[str, Any] | None = None
     neighbour_entered: list[dict[str, Any]] = field(default_factory=list)
@@ -143,10 +136,7 @@ BESIDE_A_NEIGHBOUR = Seed(
 async def on_a_seeded_saison(
     url: str, database_name: str, *, seed: Seed | None = None, mutates_schema: bool = False
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The shipped unique indexes, so a document MongoDB would refuse in production fails here too.
-
-    `mutates_schema=True` where the case installs a validator (`tests/database.py :: a_clean_database`).
-    """
+    """The seeded season on the shipped unique indexes, so a document MongoDB would refuse in production fails here too."""
 
     seeded = seed or Seed()
 
@@ -207,10 +197,7 @@ def a_line_up(saison_id: str) -> dict[str, Any]:
 
 
 async def the_season_now(database: AsyncDatabase, *, saison_id: str = SAISON_ID) -> dict[str, Any]:
-    """One season's draw, each record naming its fixtures and its watermark, read outside any transaction.
-
-    Each collection counted on its own: a pair compared as one passes while half a neighbour is gone.
-    """
+    """One season's draw, its records and its watermark, read outside any transaction, each collection counted on its own."""
 
     spieltage, spiele = await counts_now(database, saison_id=saison_id)
     named = (Collection.SPIELBESTAETIGUNGEN, Collection.SPIELBERICHTE, Collection.AUFSTELLUNGEN)

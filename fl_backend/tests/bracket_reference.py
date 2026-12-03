@@ -1,15 +1,10 @@
-"""
-SAISONS · the hand-written bracket rows `app/api/saisons/spielplan.py :: bracket_seeding` is held to
-
-Hand-written rather than generated: rows taken from the construction would compare it with itself,
-and every property asserted over them would then hold of any construction at all. A shape absent
-here is constructed all the same, so widening the season rules' bounds owes this table no row.
-"""
+"""The bracket rows the draw's seeding is held to, written by hand: rows taken from the construction would compare it with itself."""
 
 from collections.abc import Mapping
 
 from app.shared.schemas.literals import FLGruppenNames
 
+# A shape absent here is constructed all the same, so widening the season rules' bounds owes this table no row.
 BRACKET_SEEDING: Mapping[tuple[int, int], tuple[tuple[FLGruppenNames, int], ...]] = {
     (1, 4): (("A", 1), ("A", 4), ("A", 2), ("A", 3)),
     (1, 8): (("A", 1), ("A", 8), ("A", 4), ("A", 5), ("A", 2), ("A", 7), ("A", 3), ("A", 6)),

@@ -1,13 +1,4 @@
-"""
-TESTS · one person holding a record of every kind an erasure takes, and the league around them
-
-One address holds a pupil row in a live squad, a seat on a season row and on an application beside
-two bystanders, a referee row booked on a played fixture and asked to confirm it, a pending and a declined registration,
-another referee's and another pupil's pending address change, a pupil row corrected away from the
-address, a day's counts, records they made as an administrator, though they hold no grant, and as a
-seat holder. Another mailbox at their local part holds records beside them. Each suite seeds it on a
-database of its own.
-"""
+"""One person holding a record of every kind an erasure takes, another mailbox at their local part, and the league around them."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Any

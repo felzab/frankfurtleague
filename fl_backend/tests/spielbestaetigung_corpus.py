@@ -1,8 +1,4 @@
-"""
-TESTS · a league whose fixtures the confirmation pass asks about, and the pass run by its route's own function
-
-A running season and a past one, two clubs, a ground and two referees. Each suite seeds it on a database of its own.
-"""
+"""A league whose fixtures the confirmation pass asks about, and the pass run by its route's own function."""
 
 import dataclasses
 from collections.abc import Mapping
@@ -44,7 +40,6 @@ def clock_of(day: str) -> datetime:
 
 NEXT_WEEK = "2126-04-08"
 
-# Fixed rather than generated, so a failure names the same row every run.
 ALPHA = ObjectId("6890a1b2c3d4e5f607750001")
 BETA = ObjectId("6890a1b2c3d4e5f607750002")
 # A club no season row names, so a fixture fielding it is one the pass cannot answer.
@@ -339,11 +334,7 @@ async def sweep(
     passed_over: int = 0,
     **replaced: Any,
 ) -> Pass:
-    """One pass, as `a_pass` runs it, and the drain after it, asserting how many rows the pass passed over.
-
-    A pass refusing a fixture for an unrelated reason mints nothing either, so a case asserting nothing was minted,
-    closed or reminded holds only for the reason it names.
-    """
+    """One pass and the drain after it, asserting how many rows it passed over, so a case seeing nothing minted sees it for its reason."""
 
     answer = await a_pass(database, client, today=today, **replaced)
     assert answer.failed == passed_over, answer

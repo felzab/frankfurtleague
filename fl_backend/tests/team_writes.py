@@ -60,7 +60,6 @@ async def save_the_team(
         **changes,
     }
 
-    # The handles a case hands in by name, each in place of the one wired off `database`.
     replaced = {
         "teams_collection": teams_collection,
         "saison_teams_collection": saison_teams_collection,
@@ -101,10 +100,7 @@ async def write_the_block(
     today: str,
     germany_now: datetime,
 ) -> BlockWritten:
-    """What `put_kontakt_seat` stores, for a block placed whole, several seats at once as no route sends them.
-
-    A seed or a rival write beside what a case is about; a case about what a seat's write does drives `put_kontakt_seat`.
-    """
+    """What `put_kontakt_seat` stores, for a block placed whole as no route sends it: a seed or a rival beside what a case is about."""
 
     proposed = {seat: seat_sent(person, today=today) if isinstance(person, Mapping) else person for seat, person in block.items()}
     nonce = secrets.token_hex(8)

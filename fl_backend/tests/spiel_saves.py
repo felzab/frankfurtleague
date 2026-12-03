@@ -1,8 +1,4 @@
-"""
-TESTS · a season whose fixtures a case saves, and the save run by the route's own function outside a request
-
-Each suite seeds it on a database of its own.
-"""
+"""A season whose fixtures a case saves, and the save run by the route's own function outside a request."""
 
 from datetime import datetime
 from typing import Any
@@ -27,12 +23,11 @@ from tests.stored import the_row
 
 SAISON_ID = "2026"
 
-# The reference's OWN figure, which no fixture here agrees: a booking carries the rent it was made
+# The reference's own figure, which no fixture here agrees: a booking carries the rent it was made
 # at, so a leak of either default would show up as this number on a fixture.
 DEFAULT_MIETPREIS = 65
 DEFAULT_PAYMENT = 15
 
-# Fixed rather than generated, so a failure names the same club every run.
 ALPHA = ObjectId("6890a1b2c3d4e5f607220001")
 BETA = ObjectId("6890a1b2c3d4e5f607220002")
 GAMMA = ObjectId("6890a1b2c3d4e5f607220003")
@@ -44,8 +39,7 @@ SPIELTAG_GRUPPE = ObjectId("6890a1b2c3d4e5f6072200a1")
 SPIELTAG_VIERTELFINALE = ObjectId("6890a1b2c3d4e5f6072200a2")
 SPIELTAG_HALBFINALE = ObjectId("6890a1b2c3d4e5f6072200a3")
 
-# Each matchday's phase and span. The span is real seed data: the handler reads it back to judge the
-# saved fixture's date, and a fixture takes its phase and its date from the matchday it sits on.
+# Each matchday's phase and span, which the handler reads back to judge a saved fixture's date and lends its fixtures.
 SPIELTAGE = {
     SPIELTAG_GRUPPE: ("gruppenphase", "2026-03-15", "2026-03-15"),
     SPIELTAG_VIERTELFINALE: ("viertelfinale", "2026-05-01", "2026-05-01"),
@@ -131,10 +125,7 @@ def spiel_document(
 
 
 def bracket_season() -> list[dict[str, Any]]:
-    """A quarter-final Beta won, and the semi-final its winner feeds -- played out, shoot-out and all.
-
-    Consistent as seeded, so the only advancement a test here sees is the one its own save causes.
-    """
+    """A quarter-final Beta won and the semi-final its winner feeds, consistent as seeded, so any advancement is the save's."""
 
     return [
         spiel_document(
@@ -177,10 +168,7 @@ REFEREES = {
 
 
 def venue_documents() -> list[dict[str, Any]]:
-    """One live ground and one retired, so a refusal about RETIREMENT cannot pass because the id resolved to nothing.
-
-    The default rent is the ground's own and never the rent a fixture agreed, which `booking` sets.
-    """
+    """One live ground and one retired, so a refusal about retirement cannot pass because the id resolved to nothing."""
 
     return [
         documents.spielort_document(spielort_id, name, default_mietpreis=DEFAULT_MIETPREIS, inactive_since=inactive_since)
@@ -248,7 +236,6 @@ async def call_patch(
     if not dry_run and confirming is None:
         confirming = (await call_patch(database, client, spiel_id, spiel_data, dry_run=True, now=now)).voided_ergebnisse
 
-    # The handles a case hands in by name, each in place of the one wired off `database`.
     replaced = {"spiele_collection": spiele, "aufstellungen_collection": aufstellungen, "saisons_collection": saisons}
     confirmations = {} if spielbestaetigungen is None else {"spielbestaetigungen_collection": spielbestaetigungen}
 
@@ -268,11 +255,7 @@ async def call_patch(
 
 
 async def payload_for(database: AsyncDatabase, spiel_id: ObjectId, **overrides: Any) -> FLPatchSpielDataPayload:
-    """The stored fixture as a payload changing nothing but `overrides`.
-
-    Read off the document because this endpoint writes wholesale: a field a test left out would be
-    erased rather than kept, and the test would be about that instead.
-    """
+    """The stored fixture as a payload changing nothing but `overrides`, read off the document, since the save writes wholesale."""
 
     stored = await the_row(database, Collection.SPIELE, {"_id": spiel_id}, f"the seed holds no fixture {spiel_id}")
 
@@ -280,14 +263,13 @@ async def payload_for(database: AsyncDatabase, spiel_id: ObjectId, **overrides: 
 
 
 async def spiele_now(database: AsyncDatabase) -> dict[int, dict[str, Any]]:
-    """The RAW documents, keyed by `spiel_nr`: a model would answer with its own defaults for a key the write dropped."""
+    """The raw documents, keyed by `spiel_nr`: a model would answer with its own defaults for a key the write dropped."""
 
     rows = await database[Collection.SPIELE].find({"saison_id": SAISON_ID}).to_list(length=None)
 
     return {row["spiel_nr"]: row for row in rows}
 
 
-# The instant the save runs at.
 ADOPTED_AT = datetime(2026, 5, 2, 12, tzinfo=clock.GERMANY)
 # Past the first write, so a stamp matching a constant rather than the version the editor read cannot pass.
 SEEDED_VERSION = 2

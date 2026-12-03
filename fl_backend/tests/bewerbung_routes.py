@@ -1,8 +1,4 @@
-"""
-TESTS · the application routes several suites drive, each called by its own function outside a request, every collection wired from one database
-
-A collection a case hands in instead replaces the wired one by its parameter's name.
-"""
+"""The application routes a seat's link reaches, each called by its own function outside a request, every collection wired from one database."""
 
 from collections.abc import Mapping
 from datetime import datetime

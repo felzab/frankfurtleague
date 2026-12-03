@@ -32,10 +32,7 @@ NESTED_PAYLOAD_BLOCKS: Mapping[str, type[BaseModel]] = {
 
 
 def spiel_patch_body(stored: Mapping[str, Any], **overrides: Any) -> dict[str, Any]:
-    """`stored` as the editor would submit it; overriding nothing gives the no-op save.
-
-    Not the document: the editor sends the fixture's fields and the `version` it read, and none of the names a read joins.
-    """
+    """`stored` as the editor would submit it, its fields and the `version` read but no joined name; no override is the no-op save."""
 
     body: dict[str, Any] = {field: stored.get(field) for field in SPIEL_PATCH_WRITTEN_FIELDS}
 

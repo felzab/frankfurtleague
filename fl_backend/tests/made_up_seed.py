@@ -1,5 +1,4 @@
-"""
-TESTS · the made-up league: a league nobody plays in, for daily work and the end-to-end journeys
+"""The made-up league: a league nobody plays in, for daily work and the end-to-end journeys.
 
 Three seasons, ten clubs, five venues, the referees the fixtures book and the journeys' own people, an owner and the
 administrators, every one of them invented, so no machine needs production's personal data to show a page in each of its
@@ -44,14 +43,8 @@ settings the backend reads, and refuses, exit 2, before any client exists unless
 every build. The backend has booted first, so every index is in place; the frontend starts, or with `--landing` restarts,
 only once the seed has passed.
 
-Invariants:
-- Every date is relative to today in Germany, so "today's matchday" is today whenever it runs.
-- Every document is composed by the backend's own composers and the tests' builders, and read through its record model
-  before anything is written.
-- It empties every collection of the application database first and never touches `auth`, the sign-in store the frontend
-  keeps beside it.
-- Every link a seat, a registration or an invitation holds opens at `?token=made-up-<label>`, `link_hash`'s label, so a
-  drive reads each state of a link page. The token is no secret: its hash stands in this made-up stack alone.
+Every link a seat, a registration or an invitation holds opens at `?token=made-up-<label>`, so a drive reads each state of
+a link page.
 """
 
 import asyncio
@@ -154,7 +147,7 @@ AS_WRITTEN: Final = "running"
 
 
 def link_hash(label: str) -> str:
-    """The hash of the link `?token=made-up-<label>` opens."""
+    """The hash of the link `?token=made-up-<label>` opens, a token that is no secret, its hash standing in this stack alone."""
 
     return hash_token(f"made-up-{label}")
 
@@ -179,11 +172,7 @@ def school(name: str, index: int) -> dict[str, Any]:
 
 
 def applied(document: Mapping[str, Any], update: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """`document` once the composed `update` has run on it, along dotted paths as the server applies them.
-
-    In memory rather than on the server, so a document is read through its model before it is written; only the
-    operators the composers replayed here emit.
-    """
+    """`document` once the composed `update` has run on it in memory, so it is read through its model before it is written."""
 
     result = copy.deepcopy(dict(document))
     for operator, fields in update.items():
@@ -211,9 +200,8 @@ SEASON_COLOURS: Final = ("blau", "gruen", "rot", "gelb", "orange", "weiss", "sch
 # retired filter being the one way back to it.
 TEAM_NAMES: Final = ("Ahorn", "Birke", "Eiche", "Linde", "Ulme", "Esche", "Kastanie", "Weide", "Pappel", "Buche")
 
-# The finished season. Both groups play one pattern of scores, each fixture's taken by its place in its group's round:
-# group A ends Ahorn 7, Birke 6, Eiche 4, Linde 0 points and group B Ulme, Esche, Kastanie, Weide alike, which is who the
-# knockout holds. The match for third place was won outright and the final went to penalties.
+# The finished season, both groups on one pattern of scores by place in the round, so group A ends Ahorn 7, Birke 6, Eiche
+# 4, Linde 0 and group B Ulme, Esche, Kastanie, Weide alike; the third place was won outright, the final on penalties.
 FINISHED_MATCHDAYS: Final = (-280, -266, -252, -210, -196)
 GROUP_SCORES: Final = ((3, 0), (2, 1), (1, 1), (0, 2), (2, 1), (1, 0))
 KNOCKOUT_SCORES: Final[Mapping[int, Mapping[str, Any]]] = {
@@ -246,9 +234,8 @@ AHORN_KADER: Final = (
     ("Amy", "Peters"),
 )
 
-# Ulme's squad, the phone's contact seat's line-up to enter, at the cap as Ahorn's is; and Kastanie's beside Lena, the
-# club's line-up for match 10. No name holds either `kaderPupil` pupil's, whom the administration's journey opens by a link
-# whose name holds theirs.
+# Ulme's squad at the cap, the phone's contact seat's line-up to enter, and Kastanie's beside Lena for match 10; no name
+# holds a `kaderPupil` pupil's, whom the administration's journey opens by a link whose name holds theirs.
 ULME_KADER: Final = (
     ("Anton", "Umbach"),
     ("Clara", "Unger"),
@@ -325,14 +312,10 @@ type SeatState = Callable[[Mail], tuple[dict[str, Any] | None, dict[str, Any] | 
 
 @dataclass
 class MadeUpLeague:
-    """Every document of the league, built in the scenario's order from the German day `now` falls on.
-
-    `first_year` builds the league before its first season: the clubs, venues, referees, grants and the planned season,
-    and nothing a season played would have left. It is the one league with no season running, since the rollover, the one
-    write of a status, activates a season as it retires another.
-    """
+    """Every document of the league, built in the scenario's order from the German day `now` falls on."""
 
     now: datetime
+    # The league before its first season, the one with none running, since the rollover activates one as it retires another.
     first_year: bool = False
     today: str = field(init=False)
     seated_people: int = field(default=0, init=False)
@@ -361,7 +344,7 @@ class MadeUpLeague:
         self._access()
 
     def day(self, offset: int) -> str:
-        """The German calendar day `offset` days from today, as every stored date spells one."""
+        """The German calendar day `offset` days from today, so "today's matchday" is today whenever the seed runs."""
 
         return (date.fromisoformat(self.today) + timedelta(days=offset)).isoformat()
 
@@ -411,11 +394,7 @@ class MadeUpLeague:
         self.consented = -60
 
         def confirmed(name: str, schule: str | None, payment: int, email: str, inactive_since: str | None = None) -> dict[str, Any]:
-            """A referee as their own confirmation leaves the row, in its one write: the birthdate and the consent.
-
-            The name kept off the public pages and no media, and no deletion date. Every referee a fixture books is one, as
-            the booking refuses any other (`booking_unconfirmed_schiedsrichter`).
-            """
+            """A referee as their own confirmation leaves the row, as every booked one is, the booking refusing any other."""
 
             answer = compose_schiedsrichter_confirmation_update(
                 birth_date=self.day(-20 * 365),
@@ -452,11 +431,7 @@ class MadeUpLeague:
             )
 
         def person(entry: Mapping[str, str], payment: int = 20) -> dict[str, Any]:
-            """A journey's person: a confirmed referee no fixture books.
-
-            A referee row is its person's own only once confirmed (`is_own_schiedsrichter`), so an address change or an
-            erasure moves nothing of a row without one.
-            """
+            """A journey's person: a confirmed referee no fixture books, since an unconfirmed row is not yet its person's own."""
 
             return confirmed(full_name(entry), None, payment, entry["address"])
 
@@ -472,10 +447,8 @@ class MadeUpLeague:
             # After the four the seasons book by a fixture's number (`booked`), so none of those bookings changes.
             unanswered("Elif Engin", "Weide-Gymnasium", 20, "elif.engin@example.com"),
             *self.booked_referees,
-            # The journeys' own: each project's account acts, in their order (the person signed in on a second device, the
-            # one whose address changes, the one who deletes the account), then the access journeys' (the person banned, the
-            # one whose address the administrator's change starts on, the one erased, and the one whose change stands on the
-            # list).
+            # The journeys' own: each project's account journeys in their order, then the access journeys' (banned, moved by
+            # the administrator, erased, and the one whose change stands on the list).
             *(person(project[role]) for project in PROJECTS for role in ("twoDevices", "mover", "leaver")),
             *(person(PEOPLE["access"][role]) for role in ("banned", "mover", "erased", "changing")),
         ]
@@ -483,9 +456,8 @@ class MadeUpLeague:
     # --- Grants ---------------------------------------------------------------------------------------------------
 
     def _grants(self) -> None:
-        # Each row as `grant_in_session` leaves it, the one owner and the administrators in effect a day ago, so every
-        # session signed in since holds its grant, and one addition still waiting. The handover's wait outlasts any run, or
-        # the scheduler's first pass would take the owner's role from under the owner's journey.
+        # The owner and administrators in effect a day ago, so every session since holds its grant, an addition waiting, and a
+        # handover whose wait outlasts any run, or the first pass would take the owner's role from the owner's journey.
         self.in_effect = self.now - timedelta(hours=24)
         self.waiting = self.now + timedelta(hours=12)
         handover_waiting = self.now + timedelta(days=6)
@@ -526,11 +498,7 @@ class MadeUpLeague:
         play: Callable[[int], Mapping[str, Any]],
         knockout: Mapping[int, tuple[str, str]] | None = None,
     ) -> Season:
-        """One season drawn by the backend's draw over `groups`, each club in draw order.
-
-        `dates` names each matchday's span, `play` what happened in the fixture of a number, and `knockout` who stands in
-        each knockout fixture, where anybody does yet.
-        """
+        """One season drawn by the backend's draw over `groups`, then dated by `dates`, played by `play` and filled by `knockout`."""
 
         rules = rules_document(number_of_gruppen=len(groups))
         entries = [(gruppe, name) for gruppe, names in groups.items() for name in names]
@@ -644,9 +612,8 @@ class MadeUpLeague:
                     }
                 case 4:
                     return {"date": self.day(-13), "time": "16:30:00", "booking": booking, "tore": (1, 3)}
-                # Matchday 2, running across today: played yesterday, still to come today, called off, and still to come
-                # tomorrow. A match takes its report from its kick-off (`is_played`), so the played one kicks off on a day
-                # already gone, and the phone's booked referee owes its report whatever hour the seed is loaded at.
+                # Matchday 2, across today: played yesterday, so its referee owes the report whatever the hour, then today's
+                # match, a call-off and tomorrow's.
                 case 5:
                     return {"date": self.day(-1), "time": "09:30:00", "booking": self.booked(2, phone), "tore": (1, 2)}
                 case 6:
@@ -657,9 +624,8 @@ class MadeUpLeague:
                     return {"date": self.day(1), "time": "17:30:00", "booking": booking}
                 case 8:
                     return {"date": self.day(0), "time": "11:00:00", "booking": booking, "sonderereignis": "ausgefallen"}
-                # Matchday 3, next week. Group A's two are the coming fixtures the journeys' contact seats and booked
-                # referees answer, the desktop's and the phone's, the latest days of the matchday, so each one's request is
-                # still open tomorrow.
+                # Matchday 3, next week: group A's two, the desktop's and the phone's to answer, on the matchday's latest
+                # days, so each request is still open tomorrow.
                 case 9:
                     return {"date": self.day(8), "time": "17:00:00", "booking": self.booked(0, desktop)}
                 case 10:
@@ -674,9 +640,8 @@ class MadeUpLeague:
                 case _:
                     return {}
 
-        # The running season, new groups. Matchday 1 is played and holds a forfeit, matchday 2 is today, matchday 3 is next
-        # week, and the knockout is drawn with nobody in it yet. Its two days are set, as the activation refuses a season
-        # holding an undated matchday (`activate_spieltage_undated`), and a dated one is never undated again.
+        # The running season, new groups, its knockout drawn with nobody in it yet and both days dated, as the activation
+        # refuses a season holding an undated matchday.
         self.running = self.season(
             saison_id=RUNNING,
             status="active",
@@ -697,9 +662,8 @@ class MadeUpLeague:
         # nominee (`entry_is_a_nominee`).
         self.running.saison["registrierung"] = {"open": True, "end": self.day(-36)}
 
-        # Each journey's fixtures are the ones set up for it above, its contact's and its booked referee's coming one the
-        # same, its departing club's fixture still to play on a later day: a notice lists only a fixture before its
-        # kick-off, so one dated today would drop off it once the seed is loaded past that hour.
+        # Each journey's departing fixture still to play on a later day: a notice lists only a fixture before its kick-off,
+        # so one dated today would drop off it once the seed is loaded past that hour.
         for project, played, coming in zip(PROJECTS, (2, 5), (9, 10), strict=True):
             self.expect_fixture(project["booked"]["played"], played)
             self.expect_fixture(project["booked"]["coming"], coming)
@@ -711,9 +675,8 @@ class MadeUpLeague:
                     f"the journeys' departing fixture {project['departing']['fixture']} is no fixture of the running season, is played,"
                     " or is dated today or earlier"
                 )
-        # The Spielplan's journey opens the first matchday's first match and reads its result, the match editor moves the
-        # kick-off of today's match alone at its venue and with its referee, and the first pass lifts the booking of the
-        # disqualified club's fixture still to play.
+        # The Spielplan's journey reads match 1's result, the match editor moves today's match alone at its venue, and the
+        # first pass lifts the booking of the disqualified club's fixture still to play.
         self.expect_fixture(PEOPLE["spielplan"]["opened"], 1)
         if self.running.spiel(1)["ergebnis"] != PEOPLE["spielplan"]["ergebnis"]:
             raise ValueError(f"the Spielplan's journey reads {PEOPLE['spielplan']['ergebnis']}, where the seed's match 1 ends otherwise")
@@ -728,12 +691,9 @@ class MadeUpLeague:
     # --- A seat's person and link ---------------------------------------------------------------------------------
 
     def seated(self, first_name: str, last_name: str, entered_on: int, email: str | None = None) -> dict[str, Any]:
-        """A person as the form or the league seats them, nobody having answered.
+        """A person as the form or the league seats them, nobody having answered, each phone their own as the form demands."""
 
-        Every phone its own: the form refuses two people one number (`find_repeated_contact_refusal`). Each is one of the
-        hundred the Bundesnetzagentur keeps unassigned for media productions, (0)176 040690 00 to 99.
-        """
-
+        # One of the hundred numbers the Bundesnetzagentur keeps unassigned for media productions, (0)176 040690 00 to 99.
         self.seated_people += 1
         if self.seated_people > 99:
             raise ValueError("the seed seats more people than the media range holds numbers")
@@ -809,11 +769,7 @@ class MadeUpLeague:
         return self.seats(Mail(owner, sent_on, False), states)
 
     def journey_seat(self, team_name: str, trainer: Mapping[str, str], ansprechperson: SeatState | None = None) -> None:
-        """One Trainer the league seated a month ago on `team_name`'s running season, confirmed through their own link.
-
-        Confirmed the next day, the club's other seats empty, and never a departing club's, which an Austritt journey's
-        notice reaches.
-        """
+        """One Trainer seated a month ago on `team_name`'s running season, confirmed next day, never a departing club's."""
 
         if team_name in {project["departing"]["team"] for project in PROJECTS}:
             raise ValueError(f"{team_name} holds a journey's seat and departs in another journey")
@@ -856,10 +812,8 @@ class MadeUpLeague:
             "trainer_is_also": None,
         }
 
-        # The contact's journeys' seats, whose fixture next week asks its answer and owes its line-up, and whose club holds
-        # one confirmed registration waiting on it; then the registration journeys', the seat that admits the pupil
-        # registering through the club's link. Kastanie's Ansprechperson is no journey's: the person a drive of the team's
-        # pages signs in as, the club holding a stored line-up, a locked one, an agreed date and several registrations.
+        # The contact journeys' seats, then the registration journeys', and Kastanie's Ansprechperson, no journey's, whom a
+        # drive of the team's pages signs in as: a stored line-up, a locked one, an agreed date and several registrations.
         for project in PROJECTS:
             self.journey_seat(project["contact"]["team"], project["contact"]["trainer"])
         contact = PEOPLE["others"]["contact"]
@@ -892,9 +846,8 @@ class MadeUpLeague:
 
     def _requests(self) -> None:
         running = self.running
-        # Match 11, Birke against Linde next week, asked about two weeks ago, as the pass asks a fixture three weeks out
-        # (`:: last_request_day`) and dates its deadline a week ahead of it (`:: deadline_of`), and declined by Birke's
-        # Trainer three days ago for the next day at the same hour, which clashes with no other fixture's ground or referee.
+        # Match 11, Birke against Linde next week, asked two weeks ago, as the pass asks three weeks out with a week's deadline,
+        # and declined by Birke's Trainer three days ago for the next day at the same hour, which clashes with nothing.
         proposed = running.spiel(11)
         decline = compose_answer_update(
             answer="declined",
@@ -905,15 +858,13 @@ class MadeUpLeague:
         )
         proposals = [self.request(proposed, self.team_party("Birke"), -14, **decline["$set"])]
 
-        # Match 12, Esche against Weide next week, asked of its referee like match 11 and unanswered: the first pass closes
-        # the row for Weide's exit and owes him the Einteilung's lifting (`notice_owed`), the one mail of the kind a journey
-        # can read.
+        # Match 12, asked of its referee and unanswered: the first pass closes the row for Weide's exit and owes him the
+        # Einteilung's lifting, the one mail of the kind a journey can read.
         lifted = running.spiel(12)
         asked_referee = self.request(lifted, self.schiedsrichter_of(lifted), -14)
 
-        # Next week's group A fixtures, asked of the journeys' seat and referee twelve days ago, inside the three weeks the
-        # pass asks ahead (`:: last_request_day`), so the seat's link answers until tomorrow at least: match 9 the
-        # desktop's, match 10 the phone's. The stack's first pass asks the other club of each.
+        # Next week's group A fixtures, asked of the journeys' seat and referee twelve days ago, so the seat's link answers
+        # until tomorrow at least: match 9 the desktop's, match 10 the phone's; the stack's first pass asks the other club.
         journey_requests = [
             request
             for project, nr in zip(PROJECTS, (9, 10), strict=True)
@@ -923,11 +874,8 @@ class MadeUpLeague:
             )
         ]
 
-        # Each a state a person's own page shows, no journey's: Kastanie's agreement on match 10, which is why the first pass
-        # asks it nothing; Birke's request about tomorrow's match 7, unanswered past its deadline six days ago, which the
-        # first pass after tomorrow's 17:30 kick-off closes, taking it off Birke's Übersicht; and two referees' bookings,
-        # Carla Conrad's on match 11 still to answer and Anna Ahrens's on today's match 6 agreed, which her list shows until
-        # the 16:00 kick-off and as the report owed from then.
+        # States a person's own page shows, no journey's: Kastanie's agreement on match 10, Birke's lapsed request on match 7,
+        # Carla Conrad's booking on match 11 to answer and Anna Ahrens's on today's match 6 agreed.
         kastanie_agreed = compose_answer_update(answer="agreed", seat="ansprechperson", vorschlag=None, reason=None, today=self.day(-5))
         referee_agreed = compose_schiedsrichter_answer_update(answer="agreed", reason=None, today=self.day(-15))
         stated_requests = [
@@ -941,11 +889,7 @@ class MadeUpLeague:
     # --- The squads -----------------------------------------------------------------------------------------------
 
     def pupil(self, first_name: str, last_name: str, consented_on: int | None = None, email: str | None = None) -> dict[str, Any]:
-        """A pupil, publishing the name and no media under a pupil's wordings.
-
-        Sixteen and a half, so sixteen on the day of a confirmation two months back too, which refuses a younger pupil
-        (`REGISTRIERUNG_MIN_AGE_YEARS`), and under the media's eighteen.
-        """
+        """A pupil, publishing the name and no media, aged sixteen and a half: old enough two months back, under the media's eighteen."""
 
         on = self.consented if consented_on is None else consented_on
         consent = compose_initial(
@@ -1119,9 +1063,8 @@ class MadeUpLeague:
             )
         ]
 
-        # Both clubs' for match 1; Kastanie's alone, four starters short of a side, for match 10 next week, whose other club,
-        # the phone's contact seat's, has entered none, as Ahorn, the desktop's, has entered none for match 9; none for
-        # today's match 6, past the hour its line-up was due; and none for tomorrow's match 7, due today at 17:30.
+        # Both clubs' for match 1 and Kastanie's alone, four starters short, for match 10; none for the journeys' matches 9 and
+        # 10, for today's match 6, past its hour, or for tomorrow's match 7, due today.
         eleven = [self.mia, self.jonas, *self.ahorn[:9]]
 
         def ids(people: Sequence[Mapping[str, Any]]) -> list[Any]:
@@ -1148,12 +1091,7 @@ class MadeUpLeague:
         wunschgegner: str | None = None,
         **outcome: Any,
     ) -> dict[str, Any]:
-        """One application as the form stored it, for the club `picked` or the new school `new_school` names.
-
-        `new_school` by its name and its place in the scenario, each seat in the state `states` names, its link mailed on
-        the day of the submission; `outcome` is what the triage moved, `owner` the link labels' head where a club applied
-        twice.
-        """
+        """One application as the form stored it, for `picked` or `new_school`, its seats in `states` and its triage in `outcome`."""
 
         name = picked if picked is not None else new_school[0] if new_school is not None else ""
         blocks = self.seats(Mail(owner or name.lower(), submitted_on, True), states, trainer_is_also)
@@ -1174,9 +1112,8 @@ class MadeUpLeague:
         )
 
     def _planned_season(self) -> None:
-        # The window opened a month ago and runs a month on, and the registration window ends before the season's first day,
-        # as its write holds it (`registrierung_window_reaches_saison_start`). Undrawn: the create writes no `spielplan` key.
-        # Four groups, so a full one stands beside room for every club the journeys enter (`planned_rows`).
+        # Undrawn, its registration window ending before its first day as the write holds it, and four groups, so a full one
+        # stands beside room for every club the journeys enter.
         self.planned = saison_document(
             PLANNED,
             "future",
@@ -1337,10 +1274,8 @@ class MadeUpLeague:
                 **(people or {}),
             )
 
-        # Group B is full, group A has room for the acceptance's journeys and group C for the administration's. The two
-        # accepted applications' clubs carry their people as the acceptance copies them, and Esche stands entered with
-        # nobody yet; the clubs the journeys' rejected applications pick and the clubs the administration's journeys enter
-        # are left to enter, so none holds a row.
+        # Group B full, A with room for the acceptance's journeys and C for the administration's; the clubs those journeys
+        # enter or reject hold no row.
         self.planned_rows = [
             planned_row("Ulme", "B", "blau", {"kontakte": accepted_team["kontakte"]}),
             planned_row("Pappel", "B", "gelb", {"kontakte": accepted_new_school["kontakte"]}),
@@ -1475,10 +1410,7 @@ class MadeUpLeague:
     # --- Writing it -----------------------------------------------------------------------------------------------
 
     def documents(self) -> dict[Collection, list[dict[str, Any]]]:
-        """Every collection's documents in their order, each read through its record model.
-
-        Each anchored collection's first carries its anchor's count.
-        """
+        """Every collection's documents in their order, each anchored collection's first carrying its anchor's count."""
 
         written = {
             Collection.TEAMS: self.teams,
@@ -1503,6 +1435,8 @@ class MadeUpLeague:
             Collection.SPIELBESTAETIGUNGEN: self.spielbestaetigungen,
             Collection.MAILBOX_ANCHORS: self.mailbox_anchors,
         }
+        # Each composed by the backend's composers and the tests' builders, and read through its record model before anything
+        # is written.
         return {
             collection: [
                 read_back_document(collection, {**document, **({ANCHOR_FIELD: 1} if collection in ANCHORED and index == 0 else {})})
@@ -1589,10 +1523,7 @@ def no_window_open(league: MadeUpLeague) -> None:
 
 
 def landed(state: Callable[[MadeUpLeague], None], *, first_year: bool = False) -> Callable[[datetime], MadeUpLeague]:
-    """The league built on `now`, then `state` applied once every request has copied the fixture it is about.
-
-    A request about a moved fixture is one about a slot the fixture left, which neither act takes.
-    """
+    """The league built on `now`, then `state` applied once every request has copied its fixture, a request being about the slot it named."""
 
     def build(now: datetime) -> MadeUpLeague:
         league = MadeUpLeague(now=now, first_year=first_year)
@@ -1628,6 +1559,7 @@ async def write(client: AsyncMongoClient, database_name: str, league: MadeUpLeag
     """Replace every document of the database with the league's, and answer the exit code."""
 
     documents = league.documents()
+    # The application database alone, never `auth`, the sign-in store the frontend keeps beside it.
     database = client[database_name]
     try:
         # Emptied rather than dropped: the backend's boot made each collection with its indexes, and a dropped collection
@@ -1666,12 +1598,8 @@ LOCAL_SERVER: Final = [("mongo", 27017)]
 
 
 def is_local_server(uri: str) -> bool:
-    """Whether `uri` is a login-free `mongodb://` URI naming `LOCAL_SERVER` alone and connecting to it directly, by pymongo's own parser.
+    """Whether `uri` is a login-free `mongodb://` URI naming `LOCAL_SERVER` alone and connecting to it directly, by pymongo's parser."""
 
-    A match on that one server rather than a list of others: whatever else a URI names, the seed empties nothing there.
-    Without `directConnection=true` the driver joins the whole replica set its one host belongs to, and writes to
-    whichever member that set names its primary, so the host alone would bound only the first server it asks.
-    """
     # The plain scheme before the parse: `mongodb+srv://` asks DNS for its hosts during it, and names no local service.
     if not uri.startswith("mongodb://"):
         return False
@@ -1680,6 +1608,8 @@ def is_local_server(uri: str) -> bool:
     # Judged, never printed: the parser's message can quote what it read.
     except PyMongoError, ValueError, TypeError:
         return False
+    # One server matched rather than others refused; without `directConnection` the driver would write to whichever member
+    # the set names its primary.
     return (
         parsed["nodelist"] == LOCAL_SERVER
         and parsed["options"].get("directConnection") is True
