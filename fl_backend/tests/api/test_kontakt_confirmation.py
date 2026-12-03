@@ -130,11 +130,10 @@ async def on_a_league(
     rows: list[dict[str, Any]] | None = None,
     saison_status: str = "active",
     row_fields: Mapping[str, Any] | None = None,
-    mutates_schema: bool = False,
 ) -> Any:
     """The season, its club, and the club's row holding `kontakte`; `rows` seeded FIRST, so a filter missing the row reaches them."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         # Starting the day after `TODAY`, so the club's replacement is still open to it.
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, saison_status, start_date="2026-04-02"))
         for team_id, name, shorthand in (
