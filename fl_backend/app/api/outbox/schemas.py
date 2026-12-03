@@ -559,13 +559,17 @@ class FLOutboxResultPayload(BasePayload):
         return self
 
 
+type FLOutboxSettledState = Literal["sent", "held", "abandoned"]
+
+# A settled state, `repeated` for a mail handed back to wait, or `ignored` for an id this claim does not hold: unknown,
+# settled already, or claimed since by another drain.
+type FLOutboxResultOutcome = Literal["sent", "held", "abandoned", "repeated", "ignored"]
+
+
 class FLOutboxResultResponse(BaseReadModel):
-    sent: int = Field(ge=0)
-    repeated: int = Field(ge=0)
-    abandoned: int = Field(ge=0)
-    held: int = Field(ge=0)
-    # Every distinct id this claim does not hold: unknown, settled already, or claimed since by another drain.
-    ignored: int = Field(ge=0)
+    """What one report settled."""
+
+    outcome: FLOutboxResultOutcome
 
 
 class FLOutboxSignInPayload(BasePayload):
