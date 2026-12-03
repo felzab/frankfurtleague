@@ -22,7 +22,7 @@ from app.api.address_change.system_router import (
     post_address_change_moves_done,
     sweep_address_change,
 )
-from app.api.identity.lookup import get_move_collections
+from app.api.identity.lookup import MoveCollections
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
@@ -133,7 +133,7 @@ async def on_a_league(url: str, body: Body) -> Any:
 
 async def sweep(database: AsyncDatabase, client: AsyncMongoClient, **replaced: Any) -> Any:
     return await sweep_address_change(
-        collections=get_move_collections(**wired(get_move_collections, database, **replaced)),
+        collections=MoveCollections(**wired(MoveCollections, database, **replaced)),
         db=client,
         germany_now=NOW,
     )

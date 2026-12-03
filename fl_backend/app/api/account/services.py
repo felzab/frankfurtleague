@@ -30,6 +30,14 @@ from app.core.clock import utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection as DbCollection
 from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, refuse, refuse_faults
+from app.core.dependencies import (
+    BewerbungenCollection,
+    RegistrierungenCollection,
+    SaisonTeamsCollection,
+    SchiedsrichterCollection,
+    SpielerCollection,
+    TeamsReadCollection,
+)
 from app.core.exceptions import APIError
 from app.core.journal import Journal
 from app.core.readonly import ReadCollection
@@ -329,12 +337,12 @@ def _held_on_the_seats(row: Mapping[str, Any], identifier: str) -> Held:
 class AddressRecords:
     """The collections an address's consent records stand in, and the clubs an application's school may be named by."""
 
-    spieler: AsyncCollection
-    schiedsrichter: AsyncCollection
-    saison_teams: AsyncCollection
-    bewerbungen: AsyncCollection
-    registrierungen: AsyncCollection
-    teams: ReadCollection
+    spieler: SpielerCollection
+    schiedsrichter: SchiedsrichterCollection
+    saison_teams: SaisonTeamsCollection
+    bewerbungen: BewerbungenCollection
+    registrierungen: RegistrierungenCollection
+    teams: TeamsReadCollection
 
 
 # The kinds of record an address holds a consent on, each as `FLEinwilligungWithdrawalReport` names it.

@@ -24,6 +24,7 @@ from tests import documents
 from tests.database import a_clean_database
 from tests.documents import confirmed_kenntnisnahme, minted_confirmations
 from tests.erasure import erased, seats_cleared
+from tests.records import record_collections
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_kontakt_erasure_test")
@@ -209,11 +210,7 @@ async def call_view(database: AsyncDatabase, client: AsyncMongoClient, email: st
     async with client.start_session(snapshot=True) as session:
         return await get_erasure_view(
             view_data=FLErasureAddressPayload(email=email),
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            bewerbungen_collection=database[Collection.BEWERBUNGEN],
-            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-            spieler_collection=database[Collection.SPIELER],
-            registrierungen_collection=database[Collection.REGISTRIERUNGEN],
+            records=record_collections(database),
             spiele_collection=database[Collection.SPIELE],
             grants_collection=database[Collection.GRANTS],
             address_changes_collection=database[Collection.ADDRESS_CHANGES],

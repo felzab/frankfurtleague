@@ -28,7 +28,7 @@ from app.api.address_change.services import (
 from app.api.address_change.system_router import get_address_change_address
 from app.api.identity.admin_router import post_erasure
 from app.api.identity.crud import find_sign_in, find_subject, unreferenced_of
-from app.api.identity.lookup import get_move_collections
+from app.api.identity.lookup import MoveCollections
 from app.api.identity.schemas import FLErasurePayload
 from app.api.outbox.schemas import FLBanData, FLOutboxEventPayload, FLOutboxLink, FLOutboxReference, FLPasskeyData, FLRegistrierungLinkData
 from app.api.outbox.services import OwedMail, final_update, row_of
@@ -1404,7 +1404,7 @@ class TestTwoPressesAtOnce:
             theirs = await start(database, client, identifier=OTHER_EMAIL)
             committed = asyncio.Event()
             held = _HeldAfterItsTakenRead(database[Collection.SPIELER], committed)
-            collections = get_move_collections(**wired(get_move_collections, database, spieler_collection=held))
+            collections = MoveCollections(**wired(MoveCollections, database, spieler_collection=held))
             async with asyncio.TaskGroup() as group:
                 task = group.create_task(outcome_of(answer(database, client, theirs.token, collections=collections)))
                 await held.until_held(task)

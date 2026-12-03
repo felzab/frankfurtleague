@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import AddressRecords, preview_withdrawal_at_address, withdraw_at_address
@@ -8,7 +8,7 @@ from app.api.address_change.crud import others_naming
 from app.api.grants.crud import read_grants
 from app.api.grants.guard import ADMIN_TIER
 from app.api.identity.crud import erase_everything, resolve_subject
-from app.api.identity.lookup import ErasureHandles
+from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import (
     FLEinwilligungWithdrawalPayload,
     FLEinwilligungWithdrawalReport,
@@ -27,22 +27,11 @@ from app.api.spiele.schemas import is_played
 from app.core.crud import aggregate_many_from_db, refuse, refuse_faults
 from app.core.dependencies import (
     AddressChangeReadCollection,
-    BewerbungenCollection,
-    BewerbungenReadCollection,
     DBClient,
     GermanyNow,
     GrantsReadCollection,
-    RegistrierungenCollection,
-    RegistrierungenReadCollection,
-    SaisonTeamsCollection,
-    SaisonTeamsReadCollection,
-    SchiedsrichterCollection,
-    SchiedsrichterReadCollection,
     SnapshotSession,
-    SpielerCollection,
     SpieleReadCollection,
-    SpielerReadCollection,
-    TeamsReadCollection,
 )
 from app.core.journal import Journal
 from app.core.recording import record_act
@@ -64,11 +53,7 @@ router = APIRouter(
 )
 async def get_erasure_view(
     view_data: FLErasureAddressPayload,
-    saison_teams_collection: SaisonTeamsReadCollection,
-    bewerbungen_collection: BewerbungenReadCollection,
-    schiedsrichter_collection: SchiedsrichterReadCollection,
-    spieler_collection: SpielerReadCollection,
-    registrierungen_collection: RegistrierungenReadCollection,
+    records: SubjectLookup,
     spiele_collection: SpieleReadCollection,
     grants_collection: GrantsReadCollection,
     address_changes_collection: AddressChangeReadCollection,
@@ -89,11 +74,7 @@ async def get_erasure_view(
 
     subject = await resolve_subject(
         identifier,
-        saison_teams_collection=saison_teams_collection,
-        bewerbungen_collection=bewerbungen_collection,
-        schiedsrichter_collection=schiedsrichter_collection,
-        spieler_collection=spieler_collection,
-        registrierungen_collection=registrierungen_collection,
+        records=records,
         address_changes_collection=address_changes_collection,
         grants_collection=grants_collection,
         session=session,
@@ -157,11 +138,7 @@ async def post_erasure(
 
         subject = await resolve_subject(
             identifier,
-            saison_teams_collection=collections.saison_teams_collection,
-            bewerbungen_collection=collections.bewerbungen_collection,
-            schiedsrichter_collection=collections.schiedsrichter_collection,
-            spieler_collection=collections.spieler_collection,
-            registrierungen_collection=collections.registrierungen_collection,
+            records=collections.records,
             address_changes_collection=collections.address_changes_collection,
             grants_collection=collections.grants_collection,
             session=session,
@@ -176,7 +153,7 @@ async def post_erasure(
             )
         )
 
-        erasure = await erase_everything(identifier, collections=collections, now=germany_now, session=session)
+        erasure = await erase_everything(subject, collections=collections, now=germany_now, session=session)
         await record_act(collection=collections.action_log_collection, action="erasure.on_request", label=erasure_data.reason, session=session)
         journal.note("erasure", erasure.records, seats=erasure.seats, rows=erasure.rows)
 
@@ -191,12 +168,7 @@ async def post_erasure(
 )
 async def post_withdrawal(
     withdrawal_data: FLEinwilligungWithdrawalPayload,
-    spieler_collection: SpielerCollection,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    bewerbungen_collection: BewerbungenCollection,
-    registrierungen_collection: RegistrierungenCollection,
-    teams_collection: TeamsReadCollection,
+    records: Annotated[AddressRecords, Depends()],
     grants_collection: GrantsReadCollection,
     db: DBClient,
     session: SnapshotSession,
@@ -215,14 +187,6 @@ async def post_withdrawal(
     # row a grant's addition writes, and ends no grant, so judging inside it would close no race.
     grants = await read_grants(grants_collection=grants_collection, session=session)
     refuse_faults(find_off_limits_refusal(identifier=identifier, actor=operator, grants=grants, path=("email",)))
-    records = AddressRecords(
-        spieler=spieler_collection,
-        schiedsrichter=schiedsrichter_collection,
-        saison_teams=saison_teams_collection,
-        bewerbungen=bewerbungen_collection,
-        registrierungen=registrierungen_collection,
-        teams=teams_collection,
-    )
 
     if dry_run:
         return await preview_withdrawal_at_address(identifier, choices=withdrawal_data.choices, records=records, session=session)
