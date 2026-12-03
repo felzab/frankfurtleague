@@ -24,6 +24,7 @@ from tests.documents import (
     saison_team_document,
     team_document,
 )
+from tests.handles import wired
 from tests.worker import worker_database
 
 # Module level, as the other execution suites mark theirs: every test below reaches a real mongod.
@@ -146,12 +147,7 @@ async def on_a_league(
 
 
 async def sweep(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-    return await sweep_registrierungen(
-        registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-        saisons_collection=database[Collection.SAISONS],
-        db=client,
-        today=TODAY,
-    )
+    return await sweep_registrierungen(**wired(sweep_registrierungen, database), db=client, today=TODAY)
 
 
 async def stored(database: AsyncDatabase, registrierung_id: ObjectId) -> Mapping[str, Any] | None:

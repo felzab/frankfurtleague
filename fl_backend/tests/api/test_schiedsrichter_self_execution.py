@@ -23,6 +23,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from tests import documents
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.isolation import outcome_of
 from tests.records import record_collections
 from tests.worker import worker_database
@@ -162,7 +163,7 @@ async def own_spiele(database: AsyncDatabase, client: AsyncMongoClient, identifi
         return await get_self_spiele(
             saison_id=SAISON_ID,
             identifier=identifier,
-            spiele_collection=database[Collection.SPIELE],
+            **wired(get_self_spiele, database),
             records=record_collections(database),
             session=session,
             germany_now=NOW,
@@ -172,7 +173,7 @@ async def own_spiele(database: AsyncDatabase, client: AsyncMongoClient, identifi
 async def own_saisons(database: AsyncDatabase, client: AsyncMongoClient, identifier: str) -> FLOwnSaisonsResponse:
     async with client.start_session(snapshot=True) as session:
         return await get_self_saisons(
-            identifier=identifier, spiele_collection=database[Collection.SPIELE], records=record_collections(database), session=session
+            identifier=identifier, **wired(get_self_saisons, database), records=record_collections(database), session=session
         )
 
 

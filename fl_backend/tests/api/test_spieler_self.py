@@ -29,6 +29,7 @@ from tests.documents import (
     spieltag_document,
     team_document,
 )
+from tests.handles import wired
 from tests.session_headers import StampedHeaders
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -300,14 +301,7 @@ class TestAnEditorReadBeforeThePress:
         """The press moves no field the Spieler editor saves, so a count it raised would refuse that editor's next save for nothing."""
 
         async with served(mongo_replica_set_url) as (http, database):
-            read = await get_spieler_saison(
-                spieler_id=PUPIL_OID,
-                saison_id=ACTIVE_SAISON,
-                spieler_collection=database[Collection.SPIELER],
-                saison_spieler_collection=database[Collection.SAISON_SPIELER],
-                saison_teams_collection=database[Collection.SAISON_TEAMS],
-                saisons_collection=database[Collection.SAISONS],
-            )
+            read = await get_spieler_saison(spieler_id=PUPIL_OID, saison_id=ACTIVE_SAISON, **wired(get_spieler_saison, database))
             pressed = await http.patch(PATCH_PATH, json=_payload(scope="internal"), headers=_person(IDENTIFIER))
             # The editor's save as its page sends it, by an administrator the suite's grants hold, on the read's version.
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())

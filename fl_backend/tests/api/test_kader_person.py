@@ -35,6 +35,7 @@ from tests.documents import (
     saison_team_document,
     spieler_document,
 )
+from tests.handles import wired
 from tests.isolation import COMMITTED, InterleavedCollection, outcome_of
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders
@@ -411,8 +412,7 @@ class TestTheCaptaincy:
                 spieler_id=spieler_id,
                 row_data=FLPatchKaderRowPayload(nummer=None, position=None, stufe=None, rolle="co_kapitaen", version=0),
                 identifier=ANSPRECH,
-                saison_spieler_collection=kader_rows,
-                saisons_collection=database[Collection.SAISONS],
+                **wired(patch_kader_row, database, saison_spieler_collection=kader_rows),
                 records=record_collections(database),
                 db=client,
             )

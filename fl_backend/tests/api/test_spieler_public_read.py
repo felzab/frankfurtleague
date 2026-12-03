@@ -18,6 +18,7 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
+from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_spieler_public_read_test")
@@ -93,14 +94,7 @@ async def _enter_the_team(database: AsyncDatabase, *saison_ids: str) -> None:
 async def team_page(database: AsyncDatabase) -> FLTeamPageResponse:
     """The club's page in the season, whose squad is the one base-tier read of a squad."""
 
-    return await get_team(
-        saison_id=SAISON,
-        team_id=TEAM_OID,
-        saisons_collection=database.saisons,
-        teams_collection=database.teams,
-        spiele_collection=database.spiele,
-        saison_spieler_collection=database.saison_spieler,
-    )
+    return await get_team(saison_id=SAISON, team_id=TEAM_OID, **wired(get_team, database))
 
 
 @pytest.mark.db

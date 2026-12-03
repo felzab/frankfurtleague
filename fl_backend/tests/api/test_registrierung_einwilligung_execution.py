@@ -18,6 +18,7 @@ from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -115,13 +116,7 @@ async def on_a_league(
 
 
 async def read_view(database: AsyncDatabase, token: str) -> Any:
-    return await get_confirmation_view(
-        view_data=FLTokenPayload(token=token),
-        registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        teams_collection=database[Collection.TEAMS],
-        today=TODAY,
-    )
+    return await get_confirmation_view(view_data=FLTokenPayload(token=token), **wired(get_confirmation_view, database), today=TODAY)
 
 
 async def answer(database: AsyncDatabase, client: AsyncMongoClient, token: str, *, today: str = TODAY, **overrides: Any) -> Any:
@@ -137,8 +132,7 @@ async def answer(database: AsyncDatabase, client: AsyncMongoClient, token: str, 
 
     return await post_confirmation(
         answer_data=FLRegistrierungConfirmationPayload.model_validate(body),
-        registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
+        **wired(post_confirmation, database),
         db=client,
         today=today,
         germany_now=NOW,

@@ -38,6 +38,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY
 from tests.database import a_clean_database
 from tests.documents import SPIELER_TEXT_VERSIONS
+from tests.handles import wired
 from tests.isolation import COMMITTED, InterleavedCollection, outcome_of, refused_code
 from tests.outbox import MAIL_NOW, drained
 from tests.records import record_collections
@@ -200,19 +201,14 @@ async def admit(
 ) -> Any:
     """`saisons` and `spieler` stand in for the two collections a race case interleaves a rival at."""
 
+    stand_ins = {"saisons_collection": saisons, "spieler_collection": spieler}
+    handles = wired(person_router.admit, database, **{name: stand_in for name, stand_in in stand_ins.items() if stand_in is not None})
     return await person_router.admit(
         registrierung_id=registrierung_id,
         admit_data=FLRegistrierungAdmitPayload(spieler_id=spieler_id),
         identifier=identifier,
-        registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-        saison_spieler_collection=database[Collection.SAISON_SPIELER],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS] if saisons is None else saisons,
-        spieler_collection=database[Collection.SPIELER] if spieler is None else spieler,
-        records=record_collections(
-            database,
-            spieler_collection=database[Collection.SPIELER] if spieler is None else spieler,
-        ),
+        **handles,
+        records=record_collections(database, spieler_collection=handles["spieler_collection"]),
         db=client,
     )
 
@@ -226,13 +222,12 @@ async def decline(
     identifier: str = ANNA,
     registrierungen: Any = None,
 ) -> Any:
+    replaced = {} if registrierungen is None else {"registrierungen_collection": registrierungen}
     return await person_router.decline(
         registrierung_id=registrierung_id,
         decline_data=FLRegistrierungDeclinePayload(reason=reason),
         identifier=identifier,
-        registrierungen_collection=database[Collection.REGISTRIERUNGEN] if registrierungen is None else registrierungen,
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        outbox_collection=database[Collection.OUTBOX],
+        **wired(person_router.decline, database, **replaced),
         records=record_collections(database),
         db=client,
         today=TODAY,
@@ -250,10 +245,7 @@ async def read(database: AsyncDatabase, client: AsyncMongoClient, *, identifier:
             team_id=team_id,
             saison_id=SAISON_ID,
             identifier=identifier,
-            registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-            saison_spieler_collection=database[Collection.SAISON_SPIELER],
-            saisons_collection=database[Collection.SAISONS],
-            spieler_collection=database[Collection.SPIELER],
+            **wired(get_open_registrierungen, database),
             records=record_collections(database),
             session=session,
         )
@@ -340,8 +332,7 @@ class TestWhatAnAdmissionWrites:
                     media=False,
                     text_versions=FLSpielerTextVersions.model_validate(SPIELER_TEXT_VERSIONS),
                 ),
-                registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-                saison_teams_collection=database[Collection.SAISON_TEAMS],
+                **wired(post_confirmation, database),
                 db=client,
                 today=TODAY,
                 germany_now=NOW,
@@ -663,7 +654,7 @@ class TestThePersonAnAdmissionNames:
                     }
                 ),
                 identifier=FOLDED_EMAIL,
-                registrierungen_collection=database[Collection.REGISTRIERUNGEN],
+                **wired(patch_registrierung_einwilligung, database),
                 db=client,
                 germany_now=WITHDRAWN_AT,
             )

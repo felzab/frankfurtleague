@@ -14,6 +14,7 @@ from app.core.crud import composite_version
 from app.core.exceptions import APIError, DocumentNotFoundError
 from tests.database import a_clean_database
 from tests.documents import EINWILLIGUNG, rules_document, saison_document, saison_spieler_document, saison_team_document, spieler_document
+from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -107,9 +108,7 @@ async def save(
             },
             version=composite_version(*(document for document in (person, row) if document is not None)) if version is None else version,
         ),
-        spieler_collection=database.spieler,
-        saison_spieler_collection=database.saison_spieler,
-        saisons_collection=database.saisons,
+        **wired(patch_spieler_saison, database),
         db=database.client,
     )
 
@@ -127,12 +126,7 @@ async def revive(database: AsyncDatabase, spieler_id: ObjectId) -> FLSaisonSpiel
     """The return, answering the row as stored."""
 
     await reactivate_saison_spieler(
-        spieler_id=spieler_id,
-        saison_id=SAISON_ID,
-        saison_spieler_collection=database.saison_spieler,
-        saison_teams_collection=database.saison_teams,
-        saisons_collection=database.saisons,
-        db=database.client,
+        spieler_id=spieler_id, saison_id=SAISON_ID, **wired(reactivate_saison_spieler, database), db=database.client
     )
 
     return FLSaisonSpielerRow.model_validate(await database.saison_spieler.find_one({"spieler_id": spieler_id, "saison_id": SAISON_ID}))
@@ -172,14 +166,7 @@ class TestTheOneSave:
 
         async with on_a_database(mongo_replica_set_url) as database:
             spieler_id = await self.seated(database)
-            read = await get_spieler_saison(
-                spieler_id=spieler_id,
-                saison_id=SAISON_ID,
-                spieler_collection=database.spieler,
-                saison_spieler_collection=database.saison_spieler,
-                saison_teams_collection=database.saison_teams,
-                saisons_collection=database.saisons,
-            )
+            read = await get_spieler_saison(spieler_id=spieler_id, saison_id=SAISON_ID, **wired(get_spieler_saison, database))
             key = "_id" if collection == "spieler" else "spieler_id"
             await database[collection].update_one({key: spieler_id}, {"$inc": {"version": 1}})
 
@@ -360,8 +347,7 @@ class TestAFinishedSeasonsKaderRow:
             removal = delete_saison_spieler(
                 spieler_id=spieler_id,
                 saison_id=SAISON_ID,
-                saison_spieler_collection=database.saison_spieler,
-                saisons_collection=database.saisons,
+                **wired(delete_saison_spieler, database),
                 db=database.client,
                 today="2026-12-01",
             )

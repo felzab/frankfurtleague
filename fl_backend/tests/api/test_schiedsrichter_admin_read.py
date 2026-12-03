@@ -18,6 +18,7 @@ from app.api.schiedsrichter.services import state_of
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import confirmed_referee_document, schiedsrichter_document
+from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_schiedsrichter_admin_read_test")
@@ -89,7 +90,7 @@ class TestTheAdministrationsReads:
         """Its read is projected, so a state judged on a field the projection drops misreads every referee."""
 
         async with on_a_league(mongo_replica_set_url) as database:
-            listed = await get_schiedsrichter(schiedsrichter_collection=database[Collection.SCHIEDSRICHTER], today=TODAY)
+            listed = await get_schiedsrichter(**wired(get_schiedsrichter, database), today=TODAY)
 
         assert [(row.name, row.state) for row in listed.schiedsrichter] == [
             ("Anna Arndt", "confirmed"),
@@ -101,16 +102,9 @@ class TestTheAdministrationsReads:
         """Both are stored for the age check and the proof, and no page of the administration shows either."""
 
         async with on_a_league(mongo_replica_set_url) as database:
-            listed = (await get_schiedsrichter(schiedsrichter_collection=database[Collection.SCHIEDSRICHTER], today=TODAY)).model_dump(
-                mode="json", by_alias=True
-            )
+            listed = (await get_schiedsrichter(**wired(get_schiedsrichter, database), today=TODAY)).model_dump(mode="json", by_alias=True)
             editor = (
-                await get_schiedsrichter_by_id(
-                    schiedsrichter_id=ANNA_OID,
-                    schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                    outbox_collection=database[Collection.OUTBOX],
-                    today=TODAY,
-                )
+                await get_schiedsrichter_by_id(schiedsrichter_id=ANNA_OID, **wired(get_schiedsrichter_by_id, database), today=TODAY)
             ).model_dump(mode="json", by_alias=True)
 
         assert keys_anywhere(listed) & {"birth_date", "evidence", "einwilligung"} == set()

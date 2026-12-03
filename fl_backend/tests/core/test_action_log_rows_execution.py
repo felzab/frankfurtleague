@@ -30,6 +30,7 @@ from tests.documents import (
     spielort_document,
     team_document,
 )
+from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -119,7 +120,7 @@ async def test_the_pages_neither_repeat_nor_drop_a_row_across_a_cursor(mongo_rep
         cursor: str | None = None
         # Bounded, so a cursor that never ends fails here rather than running for ever.
         for _ in range(3):
-            page = await get_action_log(action_log_collection=log, filters=FLActionLogFilterPayload.model_validate({"cursor": cursor}))
+            page = await get_action_log(**wired(get_action_log, database), filters=FLActionLogFilterPayload.model_validate({"cursor": cursor}))
             pages.append([row.id for row in page.action_log])
             if page.cursor is None:
                 break
@@ -153,7 +154,7 @@ async def test_a_fixture_s_number_and_its_season_find_its_rows_alone(mongo_repli
         await log.insert_many([act(SAISON_ID, 1), act(SAISON_ID, 11), act("2027", 1), act(SAISON_ID, None)])
 
         async def found(filters: dict[str, Any]) -> list[tuple[str | None, int | None]]:
-            page = await get_action_log(action_log_collection=log, filters=FLActionLogFilterPayload.model_validate(filters))
+            page = await get_action_log(**wired(get_action_log, database), filters=FLActionLogFilterPayload.model_validate(filters))
             return sorted(((row.saison_id, row.spiel_nr) for row in page.action_log), key=str)
 
         found_by = {
@@ -183,37 +184,33 @@ class RetireAndRevive:
 async def _retire_team(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await delete_team(
         team_id=TEAM_OID,
-        teams_collection=database[Collection.TEAMS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
+        **wired(delete_team, database),
         db=client,
         today=TODAY,
     )
 
 
 async def _revive_team(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    await reactivate_team(team_id=TEAM_OID, teams_collection=database[Collection.TEAMS], db=client)
+    await reactivate_team(team_id=TEAM_OID, **wired(reactivate_team, database), db=client)
 
 
 async def _retire_venue(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await delete_spielort(
         spielort_id=SPIELORT_OID,
-        spielorte_collection=database[Collection.SPIELORTE],
-        spiele_collection=database[Collection.SPIELE],
+        **wired(delete_spielort, database),
         db=client,
         today=TODAY,
     )
 
 
 async def _revive_venue(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    await reactivate_spielort(spielort_id=SPIELORT_OID, spielorte_collection=database[Collection.SPIELORTE], db=client)
+    await reactivate_spielort(spielort_id=SPIELORT_OID, **wired(reactivate_spielort, database), db=client)
 
 
 async def _retire_referee(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await delete_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        spiele_collection=database[Collection.SPIELE],
+        **wired(delete_schiedsrichter, database),
         db=client,
         today=TODAY,
     )
@@ -222,8 +219,7 @@ async def _retire_referee(database: AsyncDatabase, client: AsyncMongoClient) -> 
 async def _revive_referee(database: AsyncDatabase, client: AsyncMongoClient) -> object:
     return await reactivate_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        outbox_collection=database[Collection.OUTBOX],
+        **wired(reactivate_schiedsrichter, database),
         db=client,
         today=TODAY,
         germany_now=AT,
@@ -234,8 +230,7 @@ async def _take_the_pupil_out(database: AsyncDatabase, client: AsyncMongoClient)
     await delete_saison_spieler(
         spieler_id=SPIELER_OID,
         saison_id=SAISON_ID,
-        saison_spieler_collection=database[Collection.SAISON_SPIELER],
-        saisons_collection=database[Collection.SAISONS],
+        **wired(delete_saison_spieler, database),
         db=client,
         today=TODAY,
     )
@@ -245,9 +240,7 @@ async def _bring_the_pupil_back(database: AsyncDatabase, client: AsyncMongoClien
     await reactivate_saison_spieler(
         spieler_id=SPIELER_OID,
         saison_id=SAISON_ID,
-        saison_spieler_collection=database[Collection.SAISON_SPIELER],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
+        **wired(reactivate_saison_spieler, database),
         db=client,
     )
 

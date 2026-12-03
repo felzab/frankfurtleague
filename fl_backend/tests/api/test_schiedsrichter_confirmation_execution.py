@@ -11,7 +11,7 @@ import dataclasses
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -46,6 +46,7 @@ from app.shared.tokens import hash_token
 from tests import documents
 from tests.acts import deletions_of
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.isolation import InterleavedCollection
 from tests.outbox import MAIL_NOW, drained
 from tests.stored import the_row
@@ -140,8 +141,7 @@ async def create(database: AsyncDatabase, client: AsyncMongoClient, *, email: st
     async with client.start_session(snapshot=True) as session:
         answer = await post_schiedsrichter(
             schiedsrichter_data=FLPostSchiedsrichterPayload.model_validate(payload_body(email=email)),
-            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-            outbox_collection=database[Collection.OUTBOX],
+            **wired(post_schiedsrichter, database),
             db=client,
             today=today,
             germany_now=MAIL_NOW,
@@ -160,8 +160,7 @@ async def correct(
         answer = await patch_schiedsrichter(
             schiedsrichter_id=SCHIEDSRICHTER_OID,
             schiedsrichter_data=FLPatchSchiedsrichterPayload.model_validate({**payload_body(email=email), **changes, "version": sent}),
-            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-            outbox_collection=database[Collection.OUTBOX],
+            **wired(patch_schiedsrichter, database),
             db=client,
             today=today,
             germany_now=MAIL_NOW,
@@ -175,12 +174,7 @@ async def resend(
     database: AsyncDatabase, client: AsyncMongoClient, *, schiedsrichter_id: ObjectId = SCHIEDSRICHTER_OID, today: str = TODAY
 ) -> Mailed:
     await resend_confirmation(
-        schiedsrichter_id=schiedsrichter_id,
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        outbox_collection=database[Collection.OUTBOX],
-        db=client,
-        today=today,
-        germany_now=MAIL_NOW,
+        schiedsrichter_id=schiedsrichter_id, **wired(resend_confirmation, database), db=client, today=today, germany_now=MAIL_NOW
     )
 
     return await mailed(database, client, None)
@@ -189,11 +183,7 @@ async def resend(
 async def read_view(database: AsyncDatabase, token: str | None, *, today: str = TODAY) -> Any:
     assert token is not None, "the write owed no link to open"
 
-    return await get_confirmation_view(
-        view_data=FLTokenPayload(token=token),
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        today=today,
-    )
+    return await get_confirmation_view(view_data=FLTokenPayload(token=token), **wired(get_confirmation_view, database), today=today)
 
 
 async def confirm(database: AsyncDatabase, client: AsyncMongoClient, token: str | None, *, today: str = TODAY, **overrides: Any) -> Any:
@@ -208,7 +198,7 @@ async def confirm(database: AsyncDatabase, client: AsyncMongoClient, token: str 
 
     return await post_confirmation(
         answer_data=FLSchiedsrichterConfirmationPayload.model_validate(body),
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
+        **wired(post_confirmation, database),
         db=client,
         today=today,
         germany_now=NOW,
@@ -218,25 +208,11 @@ async def confirm(database: AsyncDatabase, client: AsyncMongoClient, token: str 
 async def decline(database: AsyncDatabase, client: AsyncMongoClient, token: str | None, *, today: str = TODAY) -> None:
     assert token is not None, "the write owed no link to decline through"
 
-    await post_decline(
-        decline_data=FLTokenPayload(token=token),
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        spiele_collection=database[Collection.SPIELE],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        db=client,
-        today=today,
-        germany_now=NOW,
-    )
+    await post_decline(decline_data=FLTokenPayload(token=token), **wired(post_decline, database), db=client, today=today, germany_now=NOW)
 
 
 async def sweep(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime) -> Any:
-    return await sweep_schiedsrichter(
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        spiele_collection=database[Collection.SPIELE],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        db=client,
-        germany_now=now,
-    )
+    return await sweep_schiedsrichter(**wired(sweep_schiedsrichter, database), db=client, germany_now=now)
 
 
 async def stored(database: AsyncDatabase, schiedsrichter_id: ObjectId = SCHIEDSRICHTER_OID) -> Mapping[str, Any]:
@@ -374,13 +350,7 @@ class TestTheReSend:
         """Mailed, a retired person is asked to consent to a role nobody gives them."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await delete_schiedsrichter(
-                schiedsrichter_id=SCHIEDSRICHTER_OID,
-                schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                spiele_collection=database[Collection.SPIELE],
-                db=client,
-                today=TODAY,
-            )
+            await delete_schiedsrichter(schiedsrichter_id=SCHIEDSRICHTER_OID, **wired(delete_schiedsrichter, database), db=client, today=TODAY)
             before = await stored(database)
 
             with pytest.raises(APIError) as refused:
@@ -425,8 +395,7 @@ class TestTheReSend:
 async def reactivate(database: AsyncDatabase, client: AsyncMongoClient) -> Mailed:
     answer = await reactivate_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
-        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-        outbox_collection=database[Collection.OUTBOX],
+        **wired(reactivate_schiedsrichter, database),
         db=client,
         today=TODAY,
         germany_now=MAIL_NOW,
@@ -475,13 +444,7 @@ class TestTheRetirePressKeepsTheDayItFinds:
     async def test_a_press_after_an_earlier_retirement_leaves_that_day(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, referees=[referee_document(**RETIRED)]) as (database, client):
             # Pressed on `TODAY`, later than the seeded day, so a stamp that moved reads as this press's.
-            await delete_schiedsrichter(
-                schiedsrichter_id=SCHIEDSRICHTER_OID,
-                schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                spiele_collection=database[Collection.SPIELE],
-                db=client,
-                today=TODAY,
-            )
+            await delete_schiedsrichter(schiedsrichter_id=SCHIEDSRICHTER_OID, **wired(delete_schiedsrichter, database), db=client, today=TODAY)
 
             row = await stored(database)
 
@@ -645,11 +608,7 @@ class TestTheClock:
             # and before the transaction's snapshot.
             referees = InterleavedCollection(database[Collection.SCHIEDSRICHTER], confirm_in_between, before="find_one")
             answer = await sweep_schiedsrichter(
-                schiedsrichter_collection=cast(Any, referees),
-                spiele_collection=database[Collection.SPIELE],
-                spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-                db=client,
-                germany_now=LAPSED_AT,
+                **wired(sweep_schiedsrichter, database, schiedsrichter_collection=referees), db=client, germany_now=LAPSED_AT
             )
 
             standing = await database[Collection.SCHIEDSRICHTER].count_documents({"_id": SCHIEDSRICHTER_OID})

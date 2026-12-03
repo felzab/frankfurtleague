@@ -48,6 +48,7 @@ from app.core.transactions import transaction_session
 from app.shared.tokens import hash_token
 from tests.database import a_clean_database
 from tests.documents import ban_document, kontakte_document, kontaktperson_document, registrierung_document, saison_team_document
+from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -126,13 +127,7 @@ async def stored_by_key(database: AsyncDatabase, key: str) -> Mapping[str, Any]:
 
 
 async def claimed(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime = MAIL_NOW) -> FLOutboxHandoutResponse:
-    return await post_handout(
-        outbox_collection=database[Collection.OUTBOX],
-        ban_list_collection=database[Collection.BAN_LIST],
-        db=database,
-        db_client=client,
-        germany_now=now,
-    )
+    return await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=now)
 
 
 async def reported(
@@ -152,7 +147,7 @@ async def reported(
             result=result,
             delivery_reason=delivery_reason,
         ),
-        outbox_collection=database[Collection.OUTBOX],
+        **wired(post_result, database),
         germany_now=now,
     )
 
@@ -423,7 +418,7 @@ class TestTheSignInCode:
                 sign_in_data=FLOutboxSignInPayload(
                     to=NORA, data=FLSignInCodeData(kind="sign_in_code"), secret="chiffrat", valid_until=valid_until
                 ),
-                outbox_collection=database[Collection.OUTBOX],
+                **wired(post_sign_in, database),
                 germany_now=MAIL_NOW,
             )
             first = await claimed(database, client)
@@ -445,7 +440,7 @@ class TestThePasskeyNotice:
         async with on_a_database(mongo_replica_set_url) as (database, client):
             await post_sign_in(
                 sign_in_data=FLOutboxSignInPayload(to=NORA, data=FLPasskeyData(kind=kind, instant=MAIL_NOW), secret=None, valid_until=None),
-                outbox_collection=database[Collection.OUTBOX],
+                **wired(post_sign_in, database),
                 germany_now=MAIL_NOW,
             )
             first = await claimed(database, client)
@@ -479,12 +474,7 @@ class TestTheDeliveryEvent:
 
             async def event(state: FLOutboxDeliveryState, row: ObjectId = row_id) -> bool:
                 payload = FLOutboxEventPayload(id=row, state=state)
-                return (
-                    await post_event(
-                        event_data=payload,
-                        outbox_collection=database[Collection.OUTBOX],
-                    )
-                ).applied
+                return (await post_event(event_data=payload, **wired(post_event, database))).applied
 
             # The provider's event can outrun the send's own report, which has then recorded nothing of the message.
             first = await event("undeliverable")
