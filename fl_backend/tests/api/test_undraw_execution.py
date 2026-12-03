@@ -39,8 +39,7 @@ DATABASE_NAME = worker_database("fl_undraw_write_test")
 NOW = datetime(2026, 8, 21, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 
 
-# One field on one fixture, so nothing else about the season moves to reach a state
-# `app/api/saisons/services.py :: holds_a_recorded_fact` calls recorded.
+# One field on one fixture, so nothing else about the season moves to reach a state the window reads as recorded.
 RECORDS_CLOSING_THE_WINDOW = (
     pytest.param({"sonderereignis": "ausgefallen"}, id="a cancellation, which has_taken_place reads as untouched"),
     pytest.param({"note": "Platz gesperrt"}, id="an admin's note, for which the draw writes no key at all"),
@@ -71,7 +70,7 @@ async def draw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: 
 
 
 def server_code(failure: OperationFailure) -> Any:
-    """The code the SERVER answered with; `failure.code` alone names the driver's own wrapper on a bulk write."""
+    """The code the server answered with; `failure.code` alone names the driver's own wrapper on a bulk write."""
 
     refused = ((failure.details or {}).get("writeErrors") or [failure.details or {}])[0]
 
@@ -120,7 +119,7 @@ class TestAnUndrawRemovesTheSeasonsDrawAndNothingElse:
 
 
 class TestAnAbortedUndrawLeavesAllThreeStanding:
-    """The two removals and the watermark clear are ONE transaction, so a clear that falls takes both removals back."""
+    """The two removals and the watermark clear are one transaction, so a clear that falls takes both removals back."""
 
     async def test_the_season_keeps_its_spiele_its_matchdays_and_its_watermark(self, mongo_replica_set_url: str):
         """Move the watermark clear outside the callback and this fails: the season is left holding no schedule while claiming one."""
@@ -147,7 +146,7 @@ class TestAnAbortedUndrawLeavesAllThreeStanding:
 
 
 class TestTheWindowIsReachedThroughTheRoute:
-    """`spielplan_undraw_outside_its_window` WIRED: the endpoint reads its fixtures' recorded facts inside the transaction."""
+    """The undraw's window as the endpoint wires it, reading its fixtures' recorded facts inside the transaction."""
 
     @pytest.mark.parametrize("record", RECORDS_CLOSING_THE_WINDOW)
     async def test_a_single_recorded_spiel_keeps_the_whole_spielplan(self, mongo_replica_set_url: str, record: dict[str, Any]):
@@ -166,11 +165,7 @@ class TestTheWindowIsReachedThroughTheRoute:
 
 
 def seeding_payload(stored: dict[str, Any], team_id: ObjectId) -> FLPatchSpielDataPayload:
-    """The editor's own save for taking a bracket slot over: clear `team1_quelle`, name the club.
-
-    Written wholesale, so every field is stated; this is the route
-    `app/api/spiele/services.py :: find_wiring_refusal` names past a maintained side.
-    """
+    """The editor's save taking a bracket slot over, every field stated as the save writes wholesale: `team1_quelle` cleared, the club named."""
 
     return FLPatchSpielDataPayload.model_validate(
         {
@@ -191,19 +186,12 @@ def seeding_payload(stored: dict[str, Any], team_id: ObjectId) -> FLPatchSpielDa
 
 
 class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
-    """The pre-season work a `future` season accumulates before the first kick-off.
-
-    `future` is the only status either destructive window opens on, so the window stands open
-    exactly while the hand-seeded data it would destroy is most likely to exist.
-    """
+    """Pre-season work a `future` season holds, the one status either destructive window opens on, so open while such work is likeliest."""
 
     async def test_the_undraw_is_refused(self, mongo_replica_set_url: str):
-        """Drop the four side fields from `RECORDED_FACT_FIELDS` and this fails: the undraw answers 200 and the seeding is gone.
+        """Drop the four side fields from `RECORDED_FACT_FIELDS` and this fails: the undraw answers 200 and the seeding is gone."""
 
-        The pick is read back first: the ordinary write path supplies the precondition, rather than a hand edit at the database.
-        """
-
-        # The season drawn, its first knockout slot seeded through the fixture patch, then the undraw asked for.
+        # The season drawn, its first knockout slot seeded through the fixture patch rather than by hand, then the undraw asked for.
         async with on_a_seeded_saison(mongo_replica_set_url) as (database, client):
             await call_draw(database, client)
 

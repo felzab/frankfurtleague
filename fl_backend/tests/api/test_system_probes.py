@@ -16,8 +16,7 @@ async def asked_with_no_database() -> Response:
             return await http.get(IS_READY)
 
 
-# No `db` marker: the database is the one that never answers. The 200 is the db tier's sweep of every
-# read (`tests/api/test_every_read_answers.py`), which asks this route with no key in every phase.
+# No `db` marker: the database is the one that never answers, and the db tier's sweep of every read holds the 200.
 async def test_a_database_that_does_not_answer_makes_the_backend_unready():
     """A 503 a monitor reads as not ready, with nothing of the driver's error: its message names the hosts it tried."""
 

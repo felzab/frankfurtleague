@@ -1,10 +1,4 @@
-"""
-CORE · the settings a boot reads, and what its refusals print
-
-Each case runs the image's own command in a process of its own (`tests/boot.py`), so what it judges is the log the
-container would hold and the code it would exit with. Every secret here is made up, and each holds a digit and a hyphen,
-which no name a refusal lists can carry.
-"""
+"""The settings a boot reads and what its refusals print, judged by the image's own command run in a process of its own."""
 
 import os
 from pathlib import Path
@@ -28,6 +22,7 @@ def a_key(prefix: str, length: int = INTERNAL_API_KEY_LENGTH) -> str:
     return prefix.ljust(length, "0")
 
 
+# Every secret here is made up, and each holds a digit and a hyphen, which no name a refusal lists can carry.
 KEYS = Withheld(
     {
         "internal_api_key_base": a_key("Made-Up-Base-7"),
@@ -143,22 +138,17 @@ class TestARefusal:
 
 class TestASecretFile:
     def test_beats_a_stale_variable_of_its_own_name(self, boots: dict[str, Boot]):
-        """pydantic-settings ranks a variable above a secret file, so one left behind would win in silence.
+        """pydantic-settings ranks a variable above a secret file, so one left behind would win in silence."""
 
-        The variable holds a value the settings refuse, so which of the two won shows in whether the boot gets past them:
-        the file's key is taken, and the boot stops at the database the file names.
-        """
-
+        # The variable holds a value the settings refuse, so a boot stopping at the file's database shows the file won.
         boot = boots["stale"]
 
         assert (boot.code, boot.events) == (STARTUP_FAILED, [NO_SERVER.event])
 
     def test_missing_is_named_without_the_value_a_variable_holds_for_it(self, boots: dict[str, Boot]):
-        """Over every file the class reads, none written: a variable standing in for a missing file would boot on a value nobody chose.
+        """Over every file the class reads, none written: a variable standing in for a missing file would boot on a value nobody chose."""
 
-        Each variable carries a value the settings accept, so only the missing file refuses the boot.
-        """
-
+        # Each variable carries a value the settings accept, so only the missing file refuses the boot.
         boot = boots["missing"]
 
         assert (boot.code, boot.events) == (BOOT_REFUSED, ["system.config_refused"])

@@ -240,19 +240,16 @@ async def _aborts_sent_in_turn(
     between_s: float = 0.0,
     deadline_after_s: float | None = None,
 ) -> list[list[dict[str, Any]]]:
-    """What each session's client is sent once the work inside it fails or finishes, the sessions one after another in one request.
+    """What each session's client is sent once the work inside it fails or finishes, the sessions one after another in one request."""
 
-    `between_s` stands for the request's work without the database between two sessions. `deadline_after_s` moves
-    `deadline` to that long after the loop has started, so however slowly a loaded worker starts one, the first
-    session meets the deadline as far ahead as the case says.
-    """
-
+    # Placed once the loop runs, so however slowly a loaded worker starts, the first session meets it as far ahead as the case says.
     if deadline is not None and deadline_after_s is not None:
         deadline.at = time.monotonic() + deadline_after_s
     token = request_deadline_var.set(deadline)
     try:
         for index, session in enumerate(sessions):
             if index:
+                # The request's work without the database between two sessions.
                 await asyncio.sleep(between_s)
             try:
                 async with transaction_session(cast(AsyncMongoClient, _TransactingClient(session))):
@@ -276,11 +273,7 @@ async def _aborts_sent(*, fails: bool, deadline: RequestDeadline | None, session
 
 class TestAFailedSessionAbortsInsideItsGrace:
     async def test_a_failure_reached_long_after_the_deadline_still_sends_the_abort(self):
-        """The request meets its deadline only at its next database operation, however long after the deadline that falls.
-
-        A grace counted from the deadline would leave this abort nothing, and the transaction's documents
-        locked until the server's lifetime limit.
-        """
+        """The request meets its deadline only at its next database operation, so a grace counted from the deadline leaves its abort nothing."""
 
         assert await _aborts_sent(fails=True, deadline=RequestDeadline(time.monotonic() - ABORT_GRACE_S - 1)) == [
             {"abortTransaction": 1, "txnNumber": 3, "autocommit": False}
@@ -420,10 +413,7 @@ class TestACancelledRequestStillAbortsItsTransaction:
         ],
     )
     async def test_the_abort_is_answered(self, cancel: Callable[[FastAPI, asyncio.Event], Awaitable[None]]):
-        """Through the app's own middleware stack, which decides whether a cancellation arrives once or at every await.
-
-        The scope's case holds the abort's shield; the server's holds `transaction_session` catching a cancellation at all.
-        """
+        """Through the app's own middleware stack, which decides whether a cancellation arrives once or at every await."""
 
         client = _AnsweringClient()
         inside = asyncio.Event()
@@ -436,6 +426,7 @@ class TestACancelledRequestStillAbortsItsTransaction:
         served = create_shell()
         served.add_api_route(_HELD, held_inside_a_session)
 
+        # The scope's case holds the abort's shield, and the server's holds the session catching a cancellation at all.
         await cancel(served, inside)
 
         assert client.session.sent == [{"abortTransaction": 1, "txnNumber": 3, "autocommit": False}]
@@ -443,10 +434,7 @@ class TestACancelledRequestStillAbortsItsTransaction:
 
 class TestTheRouteRunsInTheServersTask:
     async def test_no_layer_moves_it_into_a_task_of_its_own(self):
-        """Why the middlewares are pure ASGI: a task group around the app cancels the route again at every await.
-
-        The shield holds the helper's abort there, so only this case fails for pymongo's own cleanup awaits.
-        """
+        """Why the middlewares are pure ASGI: a task group around the app cancels the route again at every await, pymongo's cleanup included."""
 
         ran_in: list[asyncio.Task[Any] | None] = []
 

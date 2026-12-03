@@ -18,10 +18,10 @@ TRACE = "a" * 32
 PARENT = "b" * 16
 
 
-# One table both formatters run, `fl_frontend/src/core/logging.test.ts` holding the other half.
+# One table the frontend's formatter is held to as well, so the two scrub alike.
 LOG_ADDRESSES: Final = json.loads((Path(__file__).resolve().parents[1] / "shared" / "log_addresses.json").read_bytes().decode("utf-8"))
 
-# One table both trace readers refuse, `fl_frontend/src/core/trace.test.ts` holding the other half.
+# One table the frontend's trace reader refuses as well.
 TRACEPARENTS: Final = json.loads((Path(__file__).resolve().parents[1] / "shared" / "traceparents.json").read_bytes().decode("utf-8"))
 
 
@@ -88,11 +88,7 @@ def test_the_access_line_keeps_no_part_of_an_address_its_query_carries(caplog: p
 
 @pytest.fixture
 def logging_as_it_was() -> Iterator[None]:
-    """Every logger as it stood, back after the case: `setup_logging` configures the process's own.
-
-    Left configured, the root would hand every later case on this worker an INFO level and a handler writing to the stream
-    it captured, so what a case logged would hang on which case ran before it.
-    """
+    """Every logger as it stood, back after the case, since `setup_logging` configures the process's own for every later case."""
 
     loggers = [logging.getLogger(), *(logger for logger in logging.Logger.manager.loggerDict.values() if isinstance(logger, logging.Logger))]
     saved = [(logger, logger.handlers[:], logger.level, logger.propagate, logger.disabled) for logger in loggers]

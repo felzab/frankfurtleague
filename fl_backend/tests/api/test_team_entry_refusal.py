@@ -36,7 +36,7 @@ class TestEnteringASeason:
         assert refusal.error_code == Code.ENTRY_GRUPPE_NOT_OFFERED
 
     def test_one_team_named_on_both_ends_of_a_replacement_is_refused_as_the_payload(self):
-        """Judged before any read, on no box: the incoming picker offers no club the season holds. Another club is no refusal of this rule."""
+        """Judged before any read, on no box, as the incoming picker offers no club the season holds; another club is not this refusal."""
 
         team = ObjectId("6890a1b2c3d4e5f607230009")
 
@@ -50,7 +50,6 @@ class TestEnteringASeason:
 DATABASE_NAME = worker_database("fl_team_entry_test")
 SAISON_ID = "2026"
 
-# Fixed rather than generated, so a failure names the same club every run.
 LIVE_OID = ObjectId("6890a1b2c3d4e5f607230001")
 RETIRED_OID = ObjectId("6890a1b2c3d4e5f607230002")
 ABSENT_OID = ObjectId("6890a1b2c3d4e5f607230003")

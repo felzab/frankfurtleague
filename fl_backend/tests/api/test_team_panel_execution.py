@@ -1,9 +1,4 @@
-"""
-API · a team's two reads, its Übersicht and its fixtures, served to its seat holders through the mounted application
-
-What each serves of the dates the league asked the team to confirm, of its line-ups and of its registrations, and to
-whom: every case reads the wire, so a field the model would drop and a key a nested block would smuggle in are both seen.
-"""
+"""A team's Übersicht and fixtures as the wire serves them to its seat holders, so a key a nested block would smuggle in shows."""
 
 import json
 from collections.abc import Iterator, Mapping
@@ -72,23 +67,18 @@ def spiel(
     )
 
 
-# Each the case its name gives, ordered by their day: a team row past its deadline unanswered; open while the other
-# club's decline proposes another date; declined by the team; agreed, its line-up stored; a decline the league
-# discarded, kicking off tomorrow at noon, so its line-up is overdue; its kick-off within the hour, so its line-up is
-# locked; undated; and a row about the slot a move left. Then a row nobody answered yet, holding a stored line-up so it
-# asks for none; two whose opponent has left the season by their day, whose exit ends the question and the line-up
-# owed; and a fixture called off, whose row the hourly pass has not closed yet and which asks nothing.
-EXPIRED = spiel(5, TODAY, "13:00:00")
-VORSCHLAG = spiel(1, "2026-04-15")
-DECLINED = spiel(2, "2026-04-22", home=OTHER)
-AGREED = spiel(3, "2026-04-29")
-OVERDUE = spiel(4, "2026-04-02", "12:00:00")
+# Each fixture is the case its name gives, the rows below setting its team row's answer.
+EXPIRED = spiel(5, TODAY, "13:00:00")  # Past its deadline unanswered, kicking off within the hour, so its line-up is locked.
+VORSCHLAG = spiel(1, "2026-04-15")  # Open while the other club's decline proposes another date.
+DECLINED = spiel(2, "2026-04-22", home=OTHER)  # Declined by the team.
+AGREED = spiel(3, "2026-04-29")  # Agreed, its line-up stored.
+OVERDUE = spiel(4, "2026-04-02", "12:00:00")  # A decline the league discarded, kicking off tomorrow at noon, its line-up overdue.
 UNDATED = spiel(6, None, None)
-MOVED = spiel(7, "2026-05-06")
-VALID = spiel(8, "2026-05-13")
-LEFT_HOME = spiel(9, "2026-05-20", home=LEFT_HOME_TEAM)
-LEFT_AWAY = spiel(10, "2026-05-24", away=LEFT_AWAY_TEAM)
-CALLED_OFF = spiel(11, "2026-05-27", sonderereignis="ausgefallen")
+MOVED = spiel(7, "2026-05-06")  # A row about the slot a move left.
+VALID = spiel(8, "2026-05-13")  # Unanswered yet, holding a stored line-up, so it asks for none.
+LEFT_HOME = spiel(9, "2026-05-20", home=LEFT_HOME_TEAM)  # The opponent's exit by its day ends the question and the line-up owed.
+LEFT_AWAY = spiel(10, "2026-05-24", away=LEFT_AWAY_TEAM)  # The same, the departed club fielded away.
+CALLED_OFF = spiel(11, "2026-05-27", sonderereignis="ausgefallen")  # Its row not yet closed by the hourly pass, asking nothing.
 SPIELE = [VORSCHLAG, DECLINED, AGREED, OVERDUE, EXPIRED, UNDATED, MOVED, VALID, LEFT_HOME, LEFT_AWAY, CALLED_OFF]
 EXIT = {"type": "rueckzug", "reason": "Schule zieht zurück", "date": "2026-05-01"}
 

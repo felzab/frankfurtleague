@@ -87,8 +87,7 @@ class TestPhaseRules:
         assert answer(refusal_for(season, 29, team1_quelle=sieger(31))) == WIRING_REFUSAL
 
 
-# Two brackets a season can play, by qualifier count:
-# `app/api/saisons/schedule.py :: knockout_phases_for` counts back from the Finale, so a different phase opens each one.
+# Two brackets a season can play, by qualifier count, each counted back from the Finale, so a different phase opens each.
 BRACKET_SHAPES: dict[int, tuple[str, ...]] = {
     16: ("achtelfinale", "viertelfinale", "halbfinale", "finale"),
     8: ("viertelfinale", "halbfinale", "finale"),
@@ -110,11 +109,7 @@ def bracket(spiel_at: SpielFactory) -> Callable[[int], list[dict[str, Any]]]:
 
 
 class TestAGroupPlacingSeedsTheOpeningRound:
-    """The group table feeds the round the season's bracket OPENS on; every later slot is fed by a match.
-
-    Read off the rounds the season holds, never a phase name, which is wrong for three of the four
-    shapes a qualifier count produces.
-    """
+    """The group table feeds the round the bracket opens on, read off the season's rounds rather than a phase name that varies by shape."""
 
     @pytest.mark.parametrize(
         ("qualifiers", "nr", "phase"),
@@ -172,13 +167,13 @@ ANOTHER_CLUB = "6890a1b2c3d4e5f607182939"
 
 
 def stored_as(season_docs: list[dict[str, Any]], nr: int, **wiring: Any) -> list[dict[str, Any]]:
-    """`saison_docs` with fixture `nr` ALREADY holding `wiring`, so a save resubmitting it changes nothing."""
+    """`season_docs` with fixture `nr` already holding `wiring`, so a save resubmitting it changes nothing."""
 
     return [doc if doc["spiel_nr"] != nr else {**doc, **wiring} for doc in season_docs]
 
 
-# Each shape as a fixture stores it, with a SECOND value out of the same rule beside it. A hand
-# edit reaches all three; no write path repairs any.
+# Each shape as a fixture stores it, with a second value out of the same rule beside it: a hand edit reaches all three,
+# and no write path repairs any.
 STORED_SHAPES: dict[str, tuple[int, dict[str, Any], dict[str, Any], str]] = {
     "dangling-feeder": (30, {"team1_quelle": sieger(27)}, {"team1_quelle": sieger(28)}, Code.WIRING_UNSUPPORTED),
     "gruppenphase-feeder": (30, {"team1_quelle": sieger(1)}, {"team1_quelle": sieger(2)}, Code.WIRING_UNSUPPORTED),
@@ -194,14 +189,11 @@ stored_shape_cases = pytest.mark.parametrize(("nr", "stored_wiring", "moved_to",
 
 
 class TestAStoredShapeDoesNotLatch:
-    """Every rule above judges a source this payload MOVES.
-
-    The classes above judge the same shapes INTRODUCED, which is the step, and none of these is one.
-    """
+    """Every rule judges a source the payload moves, so a stored breach a save keeps latches nothing."""
 
     @stored_shape_cases
     def test_moving_a_stored_shape_to_another_breach_is_refused(self, season, nr, stored_wiring, moved_to, code):
-        """A second value out of the same rule is no better than the first, and choosing it IS a step."""
+        """A second value out of the same rule is no better than the first, and choosing it is a step."""
         refusal = refusal_for(stored_as(season, nr, **stored_wiring), nr, **moved_to)
 
         assert refusal is not None

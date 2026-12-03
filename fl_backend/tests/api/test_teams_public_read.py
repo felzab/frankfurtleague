@@ -25,7 +25,7 @@ PAST_SAISON = "2025"
 
 TEAM_OIDS = {
     "Helmholtz": ObjectId("6890a1b2c3d4e5f607420001"),
-    # The club that left the LEAGUE while still holding the running season's junction row. The row is
+    # The club that left the league while still holding the running season's junction row. The row is
     # what would carry it into a standing the moment the match on `inactive_since` is dropped.
     "Lessing": ObjectId("6890a1b2c3d4e5f607420002"),
     "Goethe": ObjectId("6890a1b2c3d4e5f607420003"),
@@ -83,8 +83,6 @@ def junction_row(key: str, shorthand: str, saison_id: str = SAISON) -> dict[str,
     )
 
 
-# Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
-# from being left as a claim.
 @pytest.fixture(scope="module")
 async def corpus(mongo_replica_set_url: str) -> AsyncIterator[AsyncDatabase]:
     """A running season and a live club, its junction row carrying three people's contact records."""
@@ -133,10 +131,7 @@ def spiel(spiel_id: ObjectId, nr: int, saison_id: str, **overrides: Any) -> dict
 
 
 def played_group(saison_id: str) -> list[dict[str, Any]]:
-    """Group A played out, Lessing winning both of its fixtures: its placing is first wherever it holds one.
-
-    And a Finale drawn from the group's first two placings, which the resolution fills.
-    """
+    """Group A played out, Lessing first wherever it holds a placing, and a Finale drawn from the group's first two placings."""
 
     return [
         spiel(ObjectId("6890a1b2c3d4e5f607420111"), 1, saison_id, team1=side("Lessing", 5), team2=side("Helmholtz", 0), ergebnis="5:0"),
@@ -209,7 +204,7 @@ class TestTheBaseTierReadsWithholdTheJunctionsContactRecords:
     """Three people's email, phone number and date of birth sit on the junction row, and the season's team list joins it."""
 
     async def test_the_aggregation_carries_none_of_it_back(self, corpus: AsyncDatabase):
-        """The RAW documents, before any model sees them: what the driver returned is what a leak would have to travel in."""
+        """The raw documents, before any model sees them: what the driver returned is what a leak would have to travel in."""
 
         pipeline = build_team_pipeline(saison_id=SAISON)
         stored = await the_row(corpus, Collection.SAISON_TEAMS, {"team_id": TEAM_OIDS["Helmholtz"]})

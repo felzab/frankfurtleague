@@ -30,7 +30,7 @@ DATABASE_NAME = worker_database("fl_spieler_erasure_test")
 
 
 SAISON_ID = "2026"
-# A second season, so one person holds a LIVE squad row and a RETIRED one at once.
+# A second season, so one person holds a live squad row and a retired one at once.
 FORMER_SAISON_ID = "2025"
 
 # Distinctive rather than "Mustermann": sweeping a whole database for a name is evidence of absence
@@ -39,7 +39,6 @@ ERASED_FIRST_NAME = "Zorbanax"
 OTHER_FIRST_NAME = "Quillhilde"
 LONE_FIRST_NAME = "Wraxlington"
 
-# Fixed rather than generated, so a failure names the same club every run.
 HOME_TEAM_OID = ObjectId("6890a1b2c3d4e5f607420001")
 AWAY_TEAM_OID = ObjectId("6890a1b2c3d4e5f607420002")
 
@@ -49,7 +48,7 @@ NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 @asynccontextmanager
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The SHIPPED indexes, so a document production would refuse fails here too."""
+    """The shipped indexes, so a document production would refuse fails here too."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         # Each season spans its own calendar year, so the two seeded spans do not overlap.
@@ -68,10 +67,7 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
 
 
 def person_row(first_name: str) -> dict[str, Any]:
-    """A pupil as their admission writes them, with an address the erasure is keyed on.
-
-    Seeded rather than written through a route: the one route writing a person is the admission, which needs a registration.
-    """
+    """A pupil as their admission writes them, seeded since the admission, the one route writing a person, needs a registration."""
 
     return spieler_document(
         ObjectId(),
@@ -84,7 +80,7 @@ def person_row(first_name: str) -> dict[str, Any]:
 
 
 async def a_pupil_with_two_kader_rows(database: AsyncDatabase, *, first_name: str, team_id: ObjectId) -> ObjectId:
-    """A person with a live squad row and one they LEFT, which records what they wore and so stays about them."""
+    """A person with a live squad row and one they left, which records what they wore and so stays about them."""
 
     document = person_row(first_name)
     await database[Collection.SPIELER].insert_one(document)

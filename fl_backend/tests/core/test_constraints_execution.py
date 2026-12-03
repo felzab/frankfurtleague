@@ -45,8 +45,7 @@ from tests.worker import worker_database
 pytestmark = pytest.mark.db
 
 
-# The throwaway: every case on it breaks the schema it applies, so `on_a_database` rebuilds it per
-# call.
+# The throwaway: every case on it breaks the schema it applies, so `on_a_database` rebuilds it per call.
 DATABASE_NAME = worker_database("fl_constraints_test")
 # A second database, so the throwaway above stays the one this suite is free to break.
 SHIPPED_DATABASE_NAME = worker_database("fl_constraints_shipped_test")
@@ -67,7 +66,7 @@ GRANT_OID = ObjectId("6890a1b2c3d4e5f60720000d")
 SPIELBESTAETIGUNG_OID = ObjectId("6890a1b2c3d4e5f60720000e")
 SPIEL_OID = ObjectId("6890a1b2c3d4e5f60720000f")
 ADDRESS_CHANGE_OID = ObjectId("6890a1b2c3d4e5f6072000a1")
-# A submission key as a public form mints it (`app/api/bewerbungen/public_router.py :: post_bewerbung`).
+# A submission key as a public form mints it.
 IDEMPOTENCY_KEY = "1b4e28ba-2fa1-4d2b-883f-0016d3cca427"
 
 # One declared support index, planted under different keys so its build is the one that fails.
@@ -176,10 +175,7 @@ def valid_document(collection: Collection, **overrides: Any) -> dict[str, Any]:
 
 @asynccontextmanager
 async def on_a_database(url: str) -> AsyncGenerator[AsyncDatabase]:
-    """A database dropped for this call, for a case that seeds what makes `apply_constraints` fail and then calls it.
-
-    `mutates_schema=True` records nothing of what a refusal leaves, so every call rebuilds.
-    """
+    """A database dropped for each call, since `mutates_schema=True` records nothing of what a refused `apply_constraints` leaves."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=False, mutates_schema=True) as (_, database):
         yield database
@@ -187,11 +183,7 @@ async def on_a_database(url: str) -> AsyncGenerator[AsyncDatabase]:
 
 @asynccontextmanager
 async def on_the_shipped_schema(url: str) -> AsyncGenerator[AsyncDatabase]:
-    """A database the shipped constraints were built on ONCE, emptied for this test.
-
-    For a case that only inserts and reads; one that breaks an index takes
-    `on_a_database`'s throwaway.
-    """
+    """A database the shipped constraints were built on once, emptied for a case that only inserts and reads."""
 
     async with a_clean_database(url, SHIPPED_DATABASE_NAME, constraints=True) as (_, database):
         yield database
@@ -289,9 +281,8 @@ DUPLICATE_PAIRS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
     ),
 }
 
-# At import, and set equality rather than the `KeyError` the walk below would raise: that names a
-# declared index with no pair and nothing else, leaving a pair no declared index answers to as a
-# case nothing runs.
+# At import, and set equality rather than the walk's `KeyError`, which names a declared index with no pair but leaves
+# a pair no declared index answers to as a case nothing runs.
 assert DUPLICATE_PAIRS.keys() == {index.document["name"] for _, index in UNIQUE_INDEXES}
 
 
@@ -327,10 +318,7 @@ async def test_two_ended_changes_of_one_address_are_both_kept(mongo_replica_set_
 
 
 async def test_only_an_open_confirmation_meets_the_rule(mongo_replica_set_url: str):
-    """An answered row, a closed one and the other club's open one stand beside a party's open row on one Ansetzung.
-
-    A dropped filter or a lost team key refuses one, and with it a reinstated fixture's fresh request.
-    """
+    """An answered row, a closed one and the other club's open one stand beside a party's open row, as a reinstated fixture needs."""
 
     answer = {"kind": "agreed", "at": "2026-03-01", "by": {"kind": "kontakt", "seat": "trainer"}, "vorschlag": None, "reason": None}
 
@@ -349,10 +337,7 @@ async def test_only_an_open_confirmation_meets_the_rule(mongo_replica_set_url: s
 
 
 def _raised(failure: RuntimeError, named: str) -> str:
-    """The refusal names the index it was building and answers the server's refusal, whose message its traceback leaves out.
-
-    For a duplicate that message quotes the duplicated value, and uvicorn logs a failed start's traceback whole.
-    """
+    """The refusal names the index and chains the server's, whose message, quoting a duplicate, the traceback uvicorn logs leaves out."""
 
     if named not in str(failure):
         return f"raised the wrong thing: {failure}"
@@ -391,10 +376,7 @@ OTHER_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607200010")
 
 class TestTwoRefereesOpenRowsOnOneAnsetzung:
     async def test_each_referee_holds_an_open_row_of_their_own(self, mongo_replica_set_url: str):
-        """The mint inserts a new referee's row while the close's share still leaves the old one's open.
-
-        Without the referee key that insert collides, passing the fixture over every pass until the close shuts the old row.
-        """
+        """The mint inserts a new referee's row while the old one's is still open, which an index without the referee key refuses."""
 
         async with on_the_shipped_schema(mongo_replica_set_url) as database:
             for row_id, schiedsrichter_id in ((SPIELBESTAETIGUNG_OID, SCHIEDSRICHTER_OID), (SPIELER_OID, OTHER_SCHIEDSRICHTER_OID)):

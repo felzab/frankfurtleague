@@ -1,14 +1,4 @@
-"""
-API · a touched write's dry run refuses what the write refuses, and writes nothing
-
-Each write an administrator's passkey touch guards takes a `dry_run`, which the frontend sends before it asks the
-touch, so a fault stands on its field while the input is still there. A dry run that judges less than the write lets a
-refusal through to after the touch, and one that writes anything is a write the contract marks safe
-(`x-safe-when`), which clears no cached read and drains no mail. So each write here is sent twice on an input it
-refuses, once dry and once not, and both must answer the same refusal; then dry on an input it takes, which must
-answer 204. Every collection of the database is compared before and after the module (`held_corpus`), so neither a
-refused write nor a passing dry run may have moved a document.
-"""
+"""A touched write's dry run refuses what the write refuses and writes nothing, since the contract marks it safe, clearing no cache."""
 
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
@@ -37,7 +27,6 @@ DATABASE_NAME = worker_database("fl_touched_dry_run_test")
 SAISON_ID = "2026"
 NOW = datetime(2026, 4, 1, 12, tzinfo=ZoneInfo("Europe/Berlin"))
 
-# Fixed rather than generated, so a failure names the same row every run.
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607930001")
 BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607930002")
 REFEREE_OID = ObjectId("6890a1b2c3d4e5f607930003")
@@ -225,6 +214,8 @@ def answer(response: Response) -> tuple[int, str | None]:
 
 @pytest.mark.parametrize("write", WRITES, ids=lambda write: write.name)
 async def test_the_dry_run_refuses_what_the_write_refuses(seeded_url: str, write: Write):
+    """The frontend sends the dry run before the passkey touch, so one judging less lets a refusal through to after it."""
+
     dry = await sent(seeded_url, write, write.path, write.refused, dry_run=True)
     written = await sent(seeded_url, write, write.path, write.refused, dry_run=False)
 

@@ -1,5 +1,4 @@
-"""
-API · a seat holder's own consent press writes past its season row's count, against the shipped indexes
+"""A seat holder's own consent press writes past its season row's count, against the shipped indexes.
 
 The team editor saves no consent: a seat whose person stays keeps the record its save reads in session. So an editor
 opened before the press saves around it, where a press raising the count would refuse that save as stale.
