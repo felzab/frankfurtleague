@@ -1,6 +1,6 @@
 from typing import Annotated, Final
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.shared.schemas.bounds import SAISON_ID_LENGTH
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId
@@ -39,14 +39,8 @@ class FLPostBanListEntryPayload(BasePayload):
     email: CustomEmail
     # Whether the address is told of its ban: only where it has a sign-in account, which the frontend's store alone knows.
     notify: bool
-    # Stripped on the write side alone, and single-line because the admin card renders it beside the day.
-    # The ceiling counts what arrives and the strip runs after it, so the published `maxLength` is the one the write keeps.
-    ban_reason: Annotated[
-        str,
-        StringConstraints(max_length=BAN_REASON_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=1),
-    ]
+    # Single-line because the admin card renders it beside the day.
+    ban_reason: Annotated[str, StringConstraints(min_length=1, max_length=BAN_REASON_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
 
 
 class FLBanListResponse(BaseReadModel):

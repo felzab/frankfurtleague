@@ -53,17 +53,6 @@ class TestADeclinesReason:
         with pytest.raises(ValidationError):
             FLDeclineBewerbungPayload(reason=reason, version=0)
 
-    @pytest.mark.parametrize("reason", [pytest.param("   ", id="spaces"), pytest.param("\t\n ", id="tab and newline")])
-    def test_a_reason_of_whitespace_alone_is_refused(self, reason: str):
-        """Drop the strip and this is accepted: `min_length` counts characters.
-
-        A decline is irreversible, so a reason of spaces stands on the application for good and
-        reaches the three people as a rejection giving none.
-        """
-
-        with pytest.raises(ValidationError):
-            FLDeclineBewerbungPayload(reason=reason, version=0)
-
 
 class TestWhatASeatWriteMoves:
     """Per seat: a write restarting the application's other seats keeps their details past their own 14 days."""

@@ -1,25 +1,17 @@
-import copy
 from typing import Any
 
 import pytest
 from bson import ObjectId
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from app.api.saisons.schemas import FLPatchSaisonPayload
-from app.api.schiedsrichter.schemas import FLPostSchiedsrichterPayload
 from app.api.spieler.schemas import (
     FLPatchKaderRowPayload,
     FLPatchSpielerSaisonPayload,
     FLSpielerRecord,
 )
-from app.api.spielorte.schemas import FLPostSpielortPayload
 from app.api.spieltage.schemas import FLPatchSpieltagPayload
-from app.api.teams.schemas import (
-    FLAustrittPayload,
-    FLKontaktSeatPayload,
-    FLPostTeamPayload,
-)
-from app.shared.schemas.bounds import TEAM_SHORTHAND_LENGTH
+from app.api.teams.schemas import FLAustrittPayload
 from tests.documents import spieler_document
 
 
@@ -141,93 +133,11 @@ class TestTheSeasonsWindowsAreRequiredWithNoDefault:
         assert_rejects(FLPatchSaisonPayload, body, field)
 
 
-# Every payload field carrying a length floor, by the path that reaches it. `min_length` counts
-# CHARACTERS and does not strip, so each needs `strip_whitespace` in front of its floor or spaces
-# alone pass as a value stored, served and rendered as empty.
-STRIPPED_WRITE_FIELDS = [
-    "spielort.address.city",
-    "spielort.address.street",
-    "spielort.name",
-    "schiedsrichter.name",
-    "spieler_patch.last_name",
-    "spieler_patch.first_name",
-    "team.full_name",
-    "team.name",
-    "team.shorthand",
-    "kontaktperson.last_name",
-    "kontaktperson.first_name",
-    "saison_team.austritt.reason",
-]
+def test_a_payload_refuses_spaces_alone_where_its_field_has_a_floor(assert_rejects):
+    """`min_length` counts characters, so without the payload base's strip spaces alone are stored and served as empty."""
 
-# The widest floor the table carries, which clears every other field's: an exact-width field is
-# refused at any OTHER width by its ceiling, so a narrower run would pass it for a reason of its own.
-BLANK = " " * TEAM_SHORTHAND_LENGTH
+    body = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-03-01"}
 
-
-def _with(body: dict[str, Any], path: tuple[str, ...], value: str) -> dict[str, Any]:
-    """A DEEP copy of `body` with `path` set: several of the paths above reach into a nested block."""
-
-    copied = copy.deepcopy(body)
-    target = copied
-    for key in path[:-1]:
-        target = target[key]
-    target[path[-1]] = value
-    return copied
-
-
-class TestTheWritePathStripsBeforeItCountsCharacters:
-    """Per payload field with a floor: spaces alone are refused.
-
-    No read model is here: the strip runs BEFORE the floor, so one there would refuse a stored blank.
-    """
-
-    @pytest.fixture
-    def cases(self, address, kontakt, saison, team) -> dict[str, tuple[type[BaseModel], dict[str, Any], tuple[str, ...]]]:
-        spielort = {"address": address(), "name": "Sportplatz Ost", "default_mietpreis": 80}
-        schiedsrichter = {"kontakt": kontakt(), "name": "Anna Referee", "schule": None, "default_payment": 20}
-        spieler = {
-            "first_name": "Max",
-            "last_name": "Mustermann",
-            "birth_date": "2009-05-04",
-            "nummer": None,
-            "position": None,
-            "stufe": None,
-            "rolle": None,
-            "version": 0,
-        }
-        team_payload = {key: value for key, value in team().items() if key in FLPostTeamPayload.model_fields}
-        # A WRITE-side person: a stored one may hold values the payload refuses.
-        kontaktperson = {
-            "first_name": "Anke",
-            "last_name": "Koerner",
-            "email": "a.koerner@example.net",
-            "phone": "+49 171 3920000",
-            "version": 0,
-        }
-        austritt = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-03-01"}
-
-        return {
-            "spielort.address.city": (FLPostSpielortPayload, spielort, ("address", "city")),
-            "spielort.address.street": (FLPostSpielortPayload, spielort, ("address", "street")),
-            "spielort.name": (FLPostSpielortPayload, spielort, ("name",)),
-            "schiedsrichter.name": (FLPostSchiedsrichterPayload, schiedsrichter, ("name",)),
-            "spieler_patch.last_name": (FLPatchSpielerSaisonPayload, spieler, ("last_name",)),
-            "spieler_patch.first_name": (FLPatchSpielerSaisonPayload, spieler, ("first_name",)),
-            "team.full_name": (FLPostTeamPayload, team_payload, ("full_name",)),
-            "team.name": (FLPostTeamPayload, team_payload, ("name",)),
-            # The width is a floor as well as a ceiling, so a padded value has to reach it stripped.
-            "team.shorthand": (FLPostTeamPayload, team_payload, ("shorthand",)),
-            "kontaktperson.last_name": (FLKontaktSeatPayload, kontaktperson, ("last_name",)),
-            "kontaktperson.first_name": (FLKontaktSeatPayload, kontaktperson, ("first_name",)),
-            "saison_team.austritt.reason": (FLAustrittPayload, austritt, ("reason",)),
-        }
-
-    @pytest.mark.parametrize("label", STRIPPED_WRITE_FIELDS)
-    def test_spaces_alone_are_refused(self, cases, label, assert_rejects):
-        """The whole point: `min_length` counts characters, so an unstripped floor takes a run of its own width."""
-
-        model, body, path = cases[label]
-
-        # The body parses as it stands, or a mistyped key would be refused under the field's own name.
-        model.model_validate(body)
-        assert_rejects(model, _with(body, path, BLANK), path[-1])
+    # The body parses as it stands, or a mistyped key would be refused under the field's own name.
+    FLAustrittPayload.model_validate(body)
+    assert_rejects(FLAustrittPayload, {**body, "reason": "   "}, "reason")

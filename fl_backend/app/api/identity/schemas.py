@@ -192,11 +192,11 @@ def _trimmed_as_the_page_trims(value: Any) -> Any:
 # as holding nothing.
 ErasureAddress = Annotated[
     str,
-    StringConstraints(max_length=KONTAKT_EMAIL_MAX_LENGTH, pattern="@"),
+    # Never the payload base's strip, whose set adds U+0085, which the sign-in fold keeps: one spelling's records would be
+    # erased and another spelling's sign-in account left.
+    StringConstraints(max_length=KONTAKT_EMAIL_MAX_LENGTH, pattern="@", strip_whitespace=False),
     # Published, since no schema keyword carries the after-validator: a generated client would take the Unicode domain.
     Field(description="Its domain, after the last `@`, in ASCII alone, an international one in punycode; else `email_not_accepted`."),
-    # Never `strip_whitespace`, whose set adds U+0085, which the page keeps: one spelling's records would be erased and
-    # another spelling's sign-in account left.
     BeforeValidator(_trimmed_as_the_page_trims),
     AfterValidator(refuse_a_domain_beyond_ascii),
 ]
@@ -217,13 +217,7 @@ ERASURE_REASON_MAX_LENGTH: Final = 200
 class FLErasurePayload(FLErasureAddressPayload):
     """The mailbox, and the reference to the request the erasure answers, free text the log's row keeps."""
 
-    # The ceiling counts what arrives and the strip runs after it, so the published `maxLength` is the one the write keeps.
-    reason: Annotated[
-        str,
-        StringConstraints(max_length=ERASURE_REASON_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=1),
-    ]
+    reason: Annotated[str, StringConstraints(min_length=1, max_length=ERASURE_REASON_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
 
 
 class FLErasureViewResponse(BaseReadModel):

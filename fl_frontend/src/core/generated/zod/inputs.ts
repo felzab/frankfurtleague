@@ -2886,7 +2886,7 @@ export const TeamsPutAustrittBody = zod
     type: zod.enum(["disqualifikation", "rueckzug"]),
   })
   .describe(
-    "The exit as an administrator writes it: the reason ceilinged as it arrives and stripped before its floor.\n\nOn the write side alone, so a read model takes a stored blank or a longer reason as it stands.",
+    "The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.\n\nOn the write side alone, so a read model takes a stored blank or a longer reason as it stands.",
   );
 
 /**

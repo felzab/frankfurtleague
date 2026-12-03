@@ -1,6 +1,6 @@
 from typing import Annotated, Final, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, model_validator
 
 from app.api.spiele.schemas import SONDEREREIGNIS_NO_SHOW, FLSpielElfmeterschiessen, FLSpielElfmeterschiessenPayload, FLSpielortFieldPublic
 from app.core.exceptions import rule_refusal
@@ -28,11 +28,7 @@ SPIELBERICHT_REMARKS_MAX_LENGTH: Final = 2000
 
 
 # Multi-line, unlike a confirmation's reason: the referee's prose about the match, read on the editor's panel alone.
-# The ceiling counts what arrives, so the published one is what is accepted; the floor counts after the strip, so
-# spaces alone are no remark.
-CustomSpielberichtRemarks = Annotated[
-    str, StringConstraints(max_length=SPIELBERICHT_REMARKS_MAX_LENGTH), AfterValidator(str.strip), StringConstraints(min_length=1)
-]
+CustomSpielberichtRemarks = Annotated[str, StringConstraints(min_length=1, max_length=SPIELBERICHT_REMARKS_MAX_LENGTH)]
 
 type FLCardColour = Literal["gelb", "gelb_rot", "rot"]
 

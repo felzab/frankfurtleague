@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Final, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, TypeAdapter, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, TypeAdapter, model_validator
 
 from app.api.outbox.schemas import FLOutboxStatus
 
@@ -214,14 +214,7 @@ BEWERBUNG_DECISION_REASON_MAX_LENGTH: Final = 1000
 class FLDeclineBewerbungPayload(BasePayload):
     """Why the application was declined."""
 
-    # The ceiling counts what arrives and the floor what is left after the strip, so the published `maxLength` is what the
-    # write accepts and spaces alone are no reason.
-    reason: Annotated[
-        str,
-        StringConstraints(max_length=BEWERBUNG_DECISION_REASON_MAX_LENGTH, pattern=PARAGRAPH_PATTERN),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=1),
-    ]
+    reason: Annotated[str, StringConstraints(min_length=1, max_length=BEWERBUNG_DECISION_REASON_MAX_LENGTH, pattern=PARAGRAPH_PATTERN)]
     version: CustomVersion
 
 
@@ -335,33 +328,19 @@ class FLBewerbungKontaktePayload(BasePayload):
 class FLBewerbungAddressPayload(FLAddressPayload):
     """The school's address, with the district required."""
 
-    # The ceiling on what arrives and the floor after the strip, so spaces alone are no district.
-    district: Annotated[
-        str, StringConstraints(max_length=ADDRESS_DISTRICT_MAX_LENGTH), AfterValidator(str.strip), StringConstraints(min_length=1)
-    ]
+    district: Annotated[str, StringConstraints(min_length=1, max_length=ADDRESS_DISTRICT_MAX_LENGTH)]
 
 
 class FLBewerbungSchulePayload(FLBewerbungSchule, BasePayload):
     """The club a new school proposes, bounded and stripped for the write."""
 
-    # Stripped before the floor counts it: `team_name` reaches a league table row. The ceilings are
-    # here and not on the read model, which the triage reads a stored one through.
+    # The ceilings are here and not on the read model, which the triage reads a stored one through.
 
     # `SINGLE_LINE_PATTERN` earns a second reason on these two: the decision mail renders them as
     # `label: value` rows, so a name holding a CR or an LF forges a line the reader cannot tell from
     # a stated fact.
-    team_name: Annotated[
-        str,
-        StringConstraints(max_length=TEAM_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=1),
-    ]
-    full_name: Annotated[
-        str,
-        StringConstraints(max_length=TEAM_FULL_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=1),
-    ]
+    team_name: Annotated[str, StringConstraints(min_length=1, max_length=TEAM_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
+    full_name: Annotated[str, StringConstraints(min_length=1, max_length=TEAM_FULL_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
     # Required and non-null here alone: the form offers the real Schulformen and no "keine
     # Angabe". The stored field stays nullable.
     schulform: FLSchulform
@@ -426,13 +405,7 @@ class FLPostBewerbungPayload(BasePayload):
     `status`, `submitted_at` and `decision` are the server's.
     """
 
-    # The width on what arrives and again after the strip, so the published bound is what the write accepts.
-    saison_id: Annotated[
-        str,
-        StringConstraints(max_length=SAISON_ID_LENGTH),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=SAISON_ID_LENGTH),
-    ]
+    saison_id: Annotated[str, StringConstraints(min_length=SAISON_ID_LENGTH, max_length=SAISON_ID_LENGTH)]
     # The club picked off the autocomplete, null where the applicant proposed a new school;
     # `bewerbung_submission_subject_unresolved` holds exactly one of this and `schule` filled in.
     team_id: CustomObjectId | None
@@ -445,12 +418,7 @@ class FLPostBewerbungPayload(BasePayload):
     # No floor, `parse_empty_string_to_none` leaving nothing between null and a real name:
     # `min_length` counts characters, so spaces alone would be stored as a wish the school made.
     wunschgegner: Annotated[
-        Annotated[
-            str,
-            StringConstraints(max_length=BEWERBUNG_WUNSCHGEGNER_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN),
-            AfterValidator(str.strip),
-        ]
-        | None,
+        Annotated[str, StringConstraints(max_length=BEWERBUNG_WUNSCHGEGNER_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)] | None,
         BeforeValidator(parse_empty_string_to_none),
     ]
 
