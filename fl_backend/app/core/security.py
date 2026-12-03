@@ -13,7 +13,7 @@ from app.core import clock
 from app.core.codes import Code
 from app.core.config import BackendConfig, get_app_config
 from app.core.exceptions import ACTOR_CHALLENGE, APIError
-from app.core.recording import actor_var
+from app.core.recording import actor_var, bound_administrator
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import ADMIN_WINDOW_HOURS, PERSON_WINDOW_DAYS
 
@@ -56,20 +56,7 @@ verify_access_system = verify_api_key(lambda config: config.internal_api_key_sys
 verify_access_admin = verify_api_key(lambda config: config.internal_api_key_admin, scheme_name="AdminKey")
 
 
-def get_actor_email() -> str:
-    """The administrator this request is attributed to, for a field that stores who acted.
-
-    The variable the log reads, so a decision and its `action_log` row cannot name two people.
-    """
-
-    address = actor_var.get()
-    if address is None:
-        raise LookupError("a route binding no administrator stores no administrator")
-
-    return address
-
-
-ActorEmail = Annotated[str, Depends(get_actor_email)]
+ActorEmail = Annotated[str, Depends(bound_administrator)]
 
 
 # The session a request acts for, as the frontend's guard read it. Believed because only the
