@@ -11,12 +11,12 @@ from pymongo.asynchronous.collection import AsyncCollection
 from app.api.registrierungen.services import (
     PERSON_IDENTITY_FIELDS,
     WITHOUT_TOKEN_HASHES,
-    build_addresses_filter,
     build_confirmed_open_filter,
     build_open_link_filter,
     build_registrierungen_sort,
     build_unconfirmed_open_filter,
 )
+from app.api.spieler.services import build_self_pupil_filter
 from app.core.codes import Code
 from app.core.crud import aggregate_many_from_db, anchor_mailboxes_in_db, delete_many_from_db
 from app.core.exceptions import APIError
@@ -134,7 +134,7 @@ async def persons_at(
 
     return await aggregate_many_from_db(
         collection=spieler_collection,
-        pipeline=[{"$match": build_addresses_filter(addresses)}, {"$project": {field: 1 for field in PERSON_FIELDS}}],
+        pipeline=[{"$match": build_self_pupil_filter(*addresses)}, {"$project": {field: 1 for field in PERSON_FIELDS}}],
         session=session,
     )
 

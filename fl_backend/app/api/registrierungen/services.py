@@ -277,16 +277,6 @@ def find_already_confirmed_refusal(*, einwilligung: Any) -> APIError | None:
     return APIError(HTTPStatus.CONFLICT, Code.CONFIRMATION_EXISTS)
 
 
-def build_addresses_filter(addresses: Iterable[str]) -> Mapping[str, Any]:
-    """The persons stored under these folded addresses, matched as `uniq_spieler_email` serves it.
-
-    The `$type` term is the index's partial filter: an equality alone does not imply it, and without
-    it the planner scans every person.
-    """
-
-    return {"email": {"$in": sorted(set(addresses)), "$type": "string"}}
-
-
 PERSON_IDENTITY_FIELDS: tuple[str, ...] = ("first_name", "last_name")
 
 
