@@ -41,7 +41,7 @@ def departing_seats(row: Mapping[str, Any], identifiers: Iterable[str]) -> tuple
     return tuple(seat for seat in KONTAKT_SEATS if seat in seats)
 
 
-def build_clearing_update(seats: Sequence[str], *, confirmations: bool = False) -> Mapping[str, Any]:
+def build_clearing_update(seats: Sequence[str], *, confirmations: bool) -> Mapping[str, Any]:
     """Null the named seats and their confirmation bookkeeping where the caller found a block.
 
     Dotted keys, so the block itself survives: a season row's block requires all four fields, and on an application the
