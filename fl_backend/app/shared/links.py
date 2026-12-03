@@ -17,17 +17,13 @@ def confirmation_deadline_from(*, today: str) -> str:
 
 
 def deadline_passed(*, deadline: Any, today: str) -> bool:
-    """Whether a link's deadline is strictly behind `today`; anything but a stored day is no deadline passed.
-
-    Strictly, so the deadline's own day still answers: the mail names that day, and a link dying at the midnight before it
-    lies to the person reading the mail. A caller reading a link without one as over says so itself.
-    """
+    """Whether a link's stored deadline is strictly behind `today`, since the mail names that day as the last that works."""
 
     return isinstance(deadline, str) and deadline < today
 
 
 def find_expired_token_refusal(*, over: bool) -> APIError | None:
-    """`link_expired` where the record's own reading says the link is over: `deadline_passed`, or its slice's `link_is_over`."""
+    """`link_expired` where the record's own reading says the link is over."""
 
     return link_expired() if over else None
 
@@ -35,9 +31,7 @@ def find_expired_token_refusal(*, over: bool) -> APIError | None:
 def find_age_refusal(*, birth_date: str, today: str, minimum_age: int) -> FieldFault | None:
     """`confirmation_age`: the typed birthdate is under the caller's floor or past every birth date's ceiling, in whole years.
 
-    The floor is the caller's, each flow judging its own. Its own code rather than a `payload_refused`, whose mark on the
-    field names no floor, and the bounds go with it, so the field's message names the range the write judges. Judged
-    before any write, so a mistyped year spends nothing.
+    Its own code rather than a `payload_refused`, whose mark on the field names no floor, so the message names the range.
     """
 
     if minimum_age <= whole_years_between(born=birth_date, today=today) <= BIRTH_DATE_MAX_AGE_YEARS:

@@ -3,18 +3,10 @@ import re
 from collections.abc import Iterable
 from typing import Final
 
-# The form's unanswered links of one season a mailbox may hold before a press naming it mails that mailbox nothing. What a
-# stranger can do through a public form is make the league mail an address, and each link owes a reminder and a notice
-# after it, so this bounds the mail and refuses nobody: a refusal would be a lock a stranger can aim at a real school. An
-# answer frees its link, and two schools sharing a person stay under it. A real person's seat can still stand past it behind a
-# stranger's presses, unmailed until an administrator sends its link, which is why both lists say so. The application form
-# and the registration form each count their own and each season its own, so two forms or two running seasons double it.
-# The count is exact: a press it leaves room writes that mailbox's document (`mailbox_anchor_ids`), so a rival committed
-# since the transaction's snapshot, which the count read, is a write conflict and the retry reads its row. After the count
-# and never before it, the snapshot keeping that order exact: a press finding the mailbox full mails nothing and so writes
-# nothing, and a flood contends only until the bound, where a write ahead of the count serves one mailbox one press a second
-# at production's round trip and fails the rest, a real school's among them, at the request's deadline. One document a
-# mailbox, because one on the season stalls every school's press and every season write the same way.
+# A form's unanswered links of one season a mailbox may hold before a press naming it mails it nothing, refusing nobody:
+# a refusal would be a lock a stranger can aim at a real school.
+# A press with room anchors the mailbox's document after the count, never before it, so a rival is a write conflict and a
+# flood past the bound writes nothing to contend on.
 OPEN_LINKS_PER_MAILBOX: Final = 3
 
 
