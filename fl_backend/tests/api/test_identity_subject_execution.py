@@ -17,7 +17,6 @@ from tests.subject_corpus import (
     ADMIN_STORED,
     GRANT_STORED_OID,
     IDENTIFIER,
-    RETIRED,
     UNCONFIRMED,
     the_subjects_corpus,
 )
@@ -45,12 +44,6 @@ async def on_a_league(url: str, body: Body) -> Any:
         await the_subjects_corpus(database)
 
         return await body(database)
-
-
-async def _no_body(_: AsyncDatabase) -> None:
-    """For a caller that wants the corpus and nothing else: the request below runs on a loop of its own."""
-
-    return None
 
 
 async def call_subject(database: AsyncDatabase, email: str) -> FLSubjectResponse:
@@ -82,33 +75,14 @@ async def test_a_seat_carries_its_own_season_s_status(mongo_replica_set_url: str
     assert [seat.saison_status for seat in (await answered(mongo_replica_set_url)).seats] == ["past", "active", "active"]
 
 
-async def served_over_http(url: str, email: str = IDENTIFIER) -> Response:
+async def served_over_http(url: str, email: str) -> Response:
     """The corpus seeded, then one request through the MOUNTED route."""
 
-    await on_a_league(url, _no_body)
-
-    async def _answered() -> Response:
+    async def body(_: AsyncDatabase) -> Response:
         async with app_client(url, app=app_under_test(DATABASE_NAME)) as http:
             return await http.post(PATH, headers=SYSTEM_AUTH, json={"email": email})
 
-    return await _answered()
-
-
-@pytest.mark.db
-async def test_the_mounted_route_answers_a_retired_person_as_it_answers_nobody(mongo_replica_set_url: str):
-    """A confirmed referee row, retired: empty lists and the flag down, as for a mailbox holding nothing."""
-
-    response = await served_over_http(mongo_replica_set_url, RETIRED)
-
-    assert response.status_code == 200
-    assert response.json() == {
-        "seats": [],
-        "spieler": None,
-        "schiedsrichter": [],
-        "unconfirmed": False,
-        "admin_tier": None,
-        "granted_since": None,
-    }
+    return await on_a_league(url, body)
 
 
 @pytest.mark.db

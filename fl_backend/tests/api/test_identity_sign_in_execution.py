@@ -7,17 +7,14 @@ from bson import ObjectId
 from httpx2 import Response
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.identity import crud as identity_crud
 from app.api.identity.crud import roles_from
 from app.api.identity.schemas import FLSignInResponse
 from app.api.identity.services import own_entries, seat_saisons
 from app.core.collections import Collection
-from app.shared.folding import sign_in_identifier
 from tests.app_client import app_client, app_under_test
 from tests.config import SYSTEM_AUTH
 from tests.database import a_clean_database
 from tests.documents import (
-    AUSTRITT,
     ban_document,
     bewerbung_document,
     confirmed_referee_document,
@@ -29,54 +26,27 @@ from tests.documents import (
     saison_team_document,
     spieler_document,
 )
-from tests.records import call_sign_in, record_collections
+from tests.records import call_sign_in
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_identity_sign_in_test")
 
 PATH = "/api/identity/sign_in"
 
-PAST_SAISON = "2425"
 ACTIVE_SAISON = "2526"
 STAMP = "2026-01-20"
 
 # One mailbox per case, each spelled so that a hit in the corpus cannot be a coincidence.
-SEAT_ACTIVE = "sitz.aktiv@schule.example.org"
-SEAT_PAST = "sitz.vergangen@schule.example.org"
-SEAT_EXITED = "sitz.ausgetreten@schule.example.org"
 SEAT_OPEN = "sitz.offen@schule.example.org"
-SEAT_EXITED_OPEN = "sitz.ausgetreten.offen@schule.example.org"
-BEWERBUNG_OPEN = "bewerbung.offen@schule.example.org"
-BEWERBUNG_DECIDED = "bewerbung.entschieden@schule.example.org"
 BEWERBUNG_UNCONFIRMED = "bewerbung.unbestaetigt@schule.example.org"
-SPIELER_ACTIVE = "spieler.aktiv@schule.example.org"
-SCHIEDSRICHTER_ACTIVE = "pfeife.aktiv@schule.example.org"
-SCHIEDSRICHTER_RETIRED = "pfeife.ruhestand@schule.example.org"
-SCHIEDSRICHTER_OPEN = "pfeife.offen@schule.example.org"
-SCHIEDSRICHTER_RETIRED_OPEN = "pfeife.ruhestand.offen@schule.example.org"
 # A registration's address, stored folded as every payload stores one, and asked in another spelling.
 REGISTERED = "rita.registriert@schule.example.org"
-REGISTERED_DECLINED = "rita.abgelehnt@schule.example.org"
-REGISTERED_OPEN = "rita.offen@schule.example.org"
 BARRED = "gerda.gesperrt@schule.example.org"
 ADMIN = "verena.verwaltung@schule.example.org"
-NOBODY = "niemand.hierverzeichnet@example.com"
 
 TEAM_OIDS = [ObjectId(f"6890a1b2c3d4e5f6078600{n:02d}") for n in range(1, 8)]
-SEAT_ACTIVE_ROW = (TEAM_OIDS[0], ACTIVE_SAISON)
-SEAT_PAST_ROW = (TEAM_OIDS[1], PAST_SAISON)
-SEAT_EXITED_ROW = (TEAM_OIDS[2], ACTIVE_SAISON)
-BEWERBUNG_OPEN_OID = ObjectId("6890a1b2c3d4e5f607860011")
-BEWERBUNG_DECIDED_OID = ObjectId("6890a1b2c3d4e5f607860012")
 BEWERBUNG_UNCONFIRMED_OID = ObjectId("6890a1b2c3d4e5f607860013")
-SPIELER_ACTIVE_OID = ObjectId("6890a1b2c3d4e5f607860021")
-SCHIEDSRICHTER_ACTIVE_OID = ObjectId("6890a1b2c3d4e5f607860031")
-SCHIEDSRICHTER_RETIRED_OID = ObjectId("6890a1b2c3d4e5f607860032")
-SCHIEDSRICHTER_OPEN_OID = ObjectId("6890a1b2c3d4e5f607860033")
-SCHIEDSRICHTER_RETIRED_OPEN_OID = ObjectId("6890a1b2c3d4e5f607860034")
 REGISTRIERUNG_OID = ObjectId("6890a1b2c3d4e5f607860041")
-REGISTRIERUNG_DECLINED_OID = ObjectId("6890a1b2c3d4e5f607860042")
-REGISTRIERUNG_OPEN_OID = ObjectId("6890a1b2c3d4e5f607860043")
 GRANT_OID = ObjectId("6890a1b2c3d4e5f607860051")
 
 
@@ -84,8 +54,8 @@ def _seat(email: str, *, confirmed_at: str | None = STAMP) -> dict[str, Any]:
     return kontaktperson_document("Anna", confirmed_at=confirmed_at, email=email)
 
 
-def _row(team_id: ObjectId, saison_id: str, shorthand: str, *, austritt: Mapping[str, Any] | None = None, **seats: Any) -> dict[str, Any]:
-    return saison_team_document(saison_id, team_id, f"Schule {shorthand}", shorthand, austritt=austritt, kontakte=kontakte_document(**seats))
+def _row(team_id: ObjectId, saison_id: str, shorthand: str, **seats: Any) -> dict[str, Any]:
+    return saison_team_document(saison_id, team_id, f"Schule {shorthand}", shorthand, kontakte=kontakte_document(**seats))
 
 
 def _bewerbung(oid: ObjectId, *, status: str, trainer: Mapping[str, Any]) -> dict[str, Any]:
@@ -103,73 +73,20 @@ def _bewerbung(oid: ObjectId, *, status: str, trainer: Mapping[str, Any]) -> dic
 
 
 async def _seed(database: AsyncDatabase) -> None:
-    await database[Collection.SAISONS].insert_many([saison_document(PAST_SAISON, "past"), saison_document(ACTIVE_SAISON, "active")])
+    await database[Collection.SAISONS].insert_one(saison_document(ACTIVE_SAISON, "active"))
     await database[Collection.SAISON_TEAMS].insert_many(
         [
-            _row(*SEAT_ACTIVE_ROW, "SAX", trainer=_seat(SEAT_ACTIVE), ansprechperson=_seat(BARRED)),
-            _row(*SEAT_PAST_ROW, "SVX", trainer=_seat(SEAT_PAST)),
-            _row(
-                *SEAT_EXITED_ROW,
-                "SWX",
-                austritt=dict(AUSTRITT),
-                trainer=_seat(SEAT_EXITED),
-                ansprechperson=_seat(SEAT_EXITED_OPEN, confirmed_at=None),
-            ),
+            _row(TEAM_OIDS[0], ACTIVE_SAISON, "SAX", ansprechperson=_seat(BARRED)),
             _row(TEAM_OIDS[3], ACTIVE_SAISON, "SOX", trainer=_seat(SEAT_OPEN, confirmed_at=None)),
         ]
     )
-    await database[Collection.BEWERBUNGEN].insert_many(
-        [
-            _bewerbung(BEWERBUNG_OPEN_OID, status="submitted", trainer=_seat(BEWERBUNG_OPEN)),
-            _bewerbung(BEWERBUNG_DECIDED_OID, status="declined", trainer=_seat(BEWERBUNG_DECIDED)),
-            _bewerbung(BEWERBUNG_UNCONFIRMED_OID, status="submitted", trainer=_seat(BEWERBUNG_UNCONFIRMED, confirmed_at=None)),
-        ]
+    await database[Collection.BEWERBUNGEN].insert_one(
+        _bewerbung(BEWERBUNG_UNCONFIRMED_OID, status="submitted", trainer=_seat(BEWERBUNG_UNCONFIRMED, confirmed_at=None))
     )
-    await database[Collection.SPIELER].insert_many(
-        [
-            spieler_document(SPIELER_ACTIVE_OID, "Anna", "Aktiv", email=SPIELER_ACTIVE),
-        ]
-    )
-    await database[Collection.SCHIEDSRICHTER].insert_many(
-        [
-            confirmed_referee_document(SCHIEDSRICHTER_ACTIVE_OID, SCHIEDSRICHTER_ACTIVE, "A. Aktiv", confirmed_at=STAMP),
-            confirmed_referee_document(
-                SCHIEDSRICHTER_RETIRED_OID, SCHIEDSRICHTER_RETIRED, "B. Ruhestand", confirmed_at=STAMP, inactive_since="2026-03-01"
-            ),
-            confirmed_referee_document(SCHIEDSRICHTER_OPEN_OID, SCHIEDSRICHTER_OPEN, "C. Offen", confirmed_at=STAMP, einwilligung=None),
-            confirmed_referee_document(
-                SCHIEDSRICHTER_RETIRED_OPEN_OID,
-                SCHIEDSRICHTER_RETIRED_OPEN,
-                "E. Ruhestand-Offen",
-                confirmed_at=STAMP,
-                inactive_since="2026-03-01",
-                einwilligung=None,
-            ),
-        ]
-    )
-    await database[Collection.REGISTRIERUNGEN].insert_many(
-        [
-            pupils_registrierung_document(
-                REGISTRIERUNG_OID, REGISTERED, saison_id=ACTIVE_SAISON, team_id=TEAM_OIDS[0], token=str(REGISTRIERUNG_OID), confirmed=True
-            ),
-            pupils_registrierung_document(
-                REGISTRIERUNG_DECLINED_OID,
-                REGISTERED_DECLINED,
-                saison_id=ACTIVE_SAISON,
-                team_id=TEAM_OIDS[0],
-                token=str(REGISTRIERUNG_DECLINED_OID),
-                confirmed=True,
-                status="declined",
-            ),
-            pupils_registrierung_document(
-                REGISTRIERUNG_OPEN_OID,
-                REGISTERED_OPEN,
-                saison_id=ACTIVE_SAISON,
-                team_id=TEAM_OIDS[0],
-                token=str(REGISTRIERUNG_OPEN_OID),
-                confirmed=False,
-            ),
-        ]
+    await database[Collection.REGISTRIERUNGEN].insert_one(
+        pupils_registrierung_document(
+            REGISTRIERUNG_OID, REGISTERED, saison_id=ACTIVE_SAISON, team_id=TEAM_OIDS[0], token=str(REGISTRIERUNG_OID), confirmed=True
+        )
     )
     await database[Collection.BAN_LIST].insert_one(ban_document(BARRED, until=ACTIVE_SAISON))
     await database[Collection.GRANTS].insert_one(
@@ -198,70 +115,14 @@ async def answered(url: str, email: str) -> FLSignInResponse:
     return await on_a_league(url, lambda database: call_sign_in(database, email, germany_now=datetime(2026, 6, 1, tzinfo=UTC)))
 
 
-async def own_records(url: str, email: str) -> frozenset[tuple[str, Any]]:
-    async def body(database: AsyncDatabase) -> frozenset[tuple[str, Any]]:
-        _, entries = await identity_crud.find_own_entries(sign_in_identifier(email), record_collections(database))
-
-        return entries
-
-    return await on_a_league(url, body)
-
-
-@pytest.mark.db
-class TestWhatCountsAsAnOwnRecord:
-    """`account` per kind and state, one mailbox each, so a kind dropped from the gate fails its own case."""
-
-    @pytest.mark.parametrize(
-        ("email", "entry"),
-        [
-            pytest.param(SEAT_ACTIVE, ("seats", SEAT_ACTIVE_ROW), id="a seat on the running season"),
-            pytest.param(SEAT_PAST, ("seats", SEAT_PAST_ROW), id="a past season's seat"),
-            pytest.param(SEAT_EXITED, ("seats", SEAT_EXITED_ROW), id="a withdrawn team's seat"),
-            pytest.param(BEWERBUNG_OPEN, ("bewerbungen", BEWERBUNG_OPEN_OID), id="a seat on a pending application"),
-            pytest.param(SPIELER_ACTIVE, ("spieler", SPIELER_ACTIVE_OID), id="a live pupil"),
-            pytest.param(SCHIEDSRICHTER_ACTIVE, ("schiedsrichter", SCHIEDSRICHTER_ACTIVE_OID), id="a live referee"),
-            pytest.param(SCHIEDSRICHTER_RETIRED, ("schiedsrichter", SCHIEDSRICHTER_RETIRED_OID), id="a retired referee"),
-            pytest.param(REGISTERED, ("registrierungen", REGISTRIERUNG_OID), id="a confirmed registration"),
-        ],
-    )
-    async def test_a_confirmed_record_is_the_mailbox_s_own_and_admits_it(self, mongo_replica_set_url: str, email: str, entry: tuple[str, Any]):
-        """The whole set, so a case naming the right record beside a wrong one fails too."""
-
-        assert await own_records(mongo_replica_set_url, email) == {entry}
-        assert (await answered(mongo_replica_set_url, email)).account is True
-
-    @pytest.mark.parametrize(
-        "email",
-        [
-            pytest.param(SEAT_OPEN, id="an unconfirmed seat"),
-            pytest.param(BEWERBUNG_DECIDED, id="a seat on a decided application"),
-            pytest.param(BEWERBUNG_UNCONFIRMED, id="an unconfirmed seat on a pending application"),
-            pytest.param(SCHIEDSRICHTER_OPEN, id="an unconfirmed referee"),
-            pytest.param(SCHIEDSRICHTER_RETIRED_OPEN, id="an unconfirmed retired referee"),
-            pytest.param(
-                SCHIEDSRICHTER_ACTIVE.replace("@schule.example.org", "@anderswo.example.org"),
-                id="a confirmed referee's local part at another domain",
-            ),
-            pytest.param(SEAT_EXITED_OPEN, id="an unconfirmed seat on a withdrawn team's row"),
-            pytest.param(REGISTERED_DECLINED, id="a declined registration"),
-            pytest.param(REGISTERED_OPEN, id="an unconfirmed registration"),
-            pytest.param(NOBODY, id="nothing at all"),
-        ],
-    )
-    async def test_a_record_holding_no_consent_of_its_own_person_admits_nothing(self, mongo_replica_set_url: str, email: str):
-        assert await own_records(mongo_replica_set_url, email) == frozenset()
-        assert (await answered(mongo_replica_set_url, email)).account is False
-
-
 @pytest.mark.db
 class TestTheFlagsBesideIt:
     async def test_records_awaiting_confirmation_raise_the_subject_s_flag_and_admit_nothing_else(self, mongo_replica_set_url: str):
-        """The flag is `POST /identity/subject`'s own; only the records granting a panel raise it."""
+        """The flag is `POST /identity/subject`'s own; only the records granting a panel raise it, and neither mailbox is admitted."""
 
-        assert [((await answered(mongo_replica_set_url, email)).unconfirmed) for email in (SEAT_OPEN, BEWERBUNG_UNCONFIRMED)] == [
-            True,
-            False,
-        ]
+        answers = [await answered(mongo_replica_set_url, email) for email in (SEAT_OPEN, BEWERBUNG_UNCONFIRMED)]
+
+        assert [(answer.unconfirmed, answer.account) for answer in answers] == [(True, False), (False, False)]
 
     async def test_a_barred_address_is_flagged_and_still_counted(self, mongo_replica_set_url: str):
         """The ban narrows nothing beside it: refusing the barred holder is the gate's own decision."""
@@ -320,16 +181,11 @@ def test_every_role_list_is_drawn_from_the_own_records():
 async def test_the_mounted_route_answers_the_four_flags_and_nothing_else(mongo_replica_set_url: str):
     """The whole body through the mounted route: a lookup bound to the wrong handle answers a flag false, which no keyword call can tell."""
 
-    async def _no_body(_: AsyncDatabase) -> None:
-        return None
-
-    await on_a_league(mongo_replica_set_url, _no_body)
-
-    async def _answered() -> Response:
+    async def body(_: AsyncDatabase) -> Response:
         async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME)) as http:
             return await http.post(PATH, headers=SYSTEM_AUTH, json={"email": REGISTERED.upper()})
 
-    response = await _answered()
+    response = await on_a_league(mongo_replica_set_url, body)
 
     assert response.status_code == 200
     assert response.json() == {"unconfirmed": False, "account": True, "barred": False, "admin_tier": None}

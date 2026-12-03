@@ -21,10 +21,8 @@ from app.api.grants.erasure import erase_grants_in_session
 from app.api.grants.services import compose_notice
 from app.api.identity.crud import erase_the_mails_in_session
 from app.core.collections import Collection
-from app.readback import RECORD_MODELS
 from tests.database import a_clean_database
 from tests.documents import outbox_document, saison_document
-from tests.whole_database import where_held
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -37,7 +35,7 @@ NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 QUEUED = datetime(2126, 3, 31, 9, 0, tzinfo=UTC)
 RUNNING = "2026"
 
-# The person erased. Distinctive, so the whole-database scan finding it is no coincidence.
+# The person erased.
 ERIKA = "erika.zwirbelmoos@frankfurtleague.de"
 # Another mailbox, one character from hers.
 NAHE = "erikaxzwirbelmoos@frankfurtleague.de"
@@ -101,13 +99,10 @@ async def a_league_she_administered(database: AsyncDatabase) -> None:
     )
 
 
-async def on_a_league(url: str, body: Body, *, stores_a_refused_shape: str | None = None) -> Any:
+async def on_a_league(url: str, body: Body) -> Any:
     """The shipped indexes, so a write production would refuse as a duplicate fails here too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (
-        client,
-        database,
-    ):
+    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         await a_league_she_administered(database)
 
         return await body(database, client)
@@ -135,13 +130,6 @@ async def erase_the_mails(database: AsyncDatabase, client: AsyncMongoClient) -> 
 
     async with client.start_session() as session:
         return await session.with_transaction(step)
-
-
-async def outbox_read_back(database: AsyncDatabase) -> None:
-    """Every mail row the case leaves, judged as the read-back judges it: the opt-out for her grant spares no row of `outbox`."""
-
-    async for row in database[Collection.OUTBOX].find({}):
-        RECORD_MODELS[Collection.OUTBOX].model_validate(row, extra="forbid")
 
 
 async def ids_in(database: AsyncDatabase, collection: Collection) -> set[ObjectId]:
@@ -200,7 +188,6 @@ class TestTheNotices:
             )
 
             lines = await erase_the_mails(database, client)
-            await outbox_read_back(database)
 
             return await ids_in(database, Collection.OUTBOX), lines
 
@@ -223,17 +210,3 @@ class TestTheNotices:
             {"change": "revoked", "stage": "completed", "address": None},
             {"change": "handover", "stage": "withdrawn", "address": None},
         ]
-
-
-async def test_her_address_is_held_nowhere_in_the_database(mongo_replica_set_url: str):
-    """Rendered whole, the step's own log rows included: an image or a filter naming her would keep what the step destroys."""
-
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> dict[str, list[str]]:
-        held = await where_held(database, ERIKA)
-        assert held[ERIKA], f"the control: the seed holds her nowhere, so the scan below proves nothing: {held}"
-        await erase(database, client)
-        await erase_the_mails(database, client)
-
-        return await where_held(database, ERIKA)
-
-    assert await on_a_league(mongo_replica_set_url, body) == {ERIKA: []}

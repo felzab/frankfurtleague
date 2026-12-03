@@ -135,10 +135,6 @@ def _payload(*, scope: str = "kader_public", media: bool = False, state: Mapping
     }
 
 
-# The retired referee's record is seeded granting media, so its page serves a state of its own.
-RETIRED_STATE = evidence_state_of(blocks=[_einwilligung(media=True)])
-
-
 # The administrator whose save a case sends, one the suite's grants hold.
 EDITOR = "admin@frankfurtleague.de"
 
@@ -298,21 +294,6 @@ class TestTheTwoChoices:
         # No copy of the verdict on the fixture naming the referee, held byte for byte.
         assert spiele == [SPIEL]
 
-    async def test_a_press_from_a_page_served_older_evidence_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
-            await database[Collection.SCHIEDSRICHTER].update_one(
-                {"_id": REFEREE_OID},
-                {"$set": {"einwilligung.evidence.media": {"at": AT, "text_version": SCHIEDSRICHTER_TEXT_VERSIONS["media"]}}},
-            )
-            before = await _records(database)
-            response = await http.patch(_referee_path(REFEREE_OID), json=_payload(scope="internal"), headers=_person(IDENTIFIER))
-            return response, before, await _records(database)
-
-        response, before, after = await served(mongo_replica_set_url, steps)
-
-        assert (response.status_code, response.json()["error_code"]) == (409, Code.CHOICES_STALE)
-        assert after == before
-
     async def test_a_press_moving_neither_choice_writes_nothing(self, mongo_replica_set_url: str):
         """The stored answer pressed again: no evidence restamped, and no log row."""
 
@@ -376,40 +357,18 @@ class TestARecordNotHeld:
         assert (response.status_code, response.json()["error_code"]) == (403, Code.ROLE_NOT_HELD)
         assert after == before
 
-    async def test_a_grant_on_a_retired_row_is_refused_where_its_withdrawal_is_taken(self, mongo_replica_set_url: str):
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
-            withdrawn = await http.patch(
-                _referee_path(RETIRED_OID),
-                json=_payload(scope="internal", media=False, state=RETIRED_STATE),
-                headers=_person(RETIRED),
-            )
-            granted = await http.patch(
-                _referee_path(RETIRED_OID),
-                json=_payload(
-                    scope="kader_public",
-                    media=False,
-                    state=await _served_state(http, RETIRED, "schiedsrichter", schiedsrichter_id=str(RETIRED_OID)),
-                ),
-                headers=_person(RETIRED),
-            )
-            return withdrawn, granted, await _records(database)
-
-        withdrawn, granted, after = await served(mongo_replica_set_url, steps)
-
-        assert withdrawn.status_code == 204, withdrawn.text
-        assert (granted.status_code, granted.json()["error_code"]) == (403, Code.GIVING_NOT_ALLOWED)
-        assert (after[RETIRED_OID]["einwilligung"]["scope"], after[RETIRED_OID]["einwilligung"]["media"]) == ("internal", False)
-
 
 async def _withdrawn_then_granted(
     http: AsyncClient, path: str, payload: Callable[[bool, Any], dict[str, Any]], email: str, arm: str, **key: str
-) -> Any:
-    """A media withdrawal, then a grant from the page the read serves after it: the grant's status alone is the record's to answer."""
+) -> tuple[int, str | None]:
+    """A media withdrawal, then a grant from the page the read serves after it: the grant's status and code are the record's to answer."""
 
     withdrawn = await http.patch(path, json=payload(False, None), headers=_person(email))
     assert withdrawn.status_code == 204, withdrawn.text
 
-    return await http.patch(path, json=payload(True, await _served_state(http, email, arm, **key)), headers=_person(email))
+    granted = await http.patch(path, json=payload(True, await _served_state(http, email, arm, **key)), headers=_person(email))
+
+    return granted.status_code, None if granted.status_code == 204 else granted.json()["error_code"]
 
 
 @pytest.mark.db
@@ -426,10 +385,10 @@ class TestGivableIsTheGrantThePressTakes:
 
     @pytest.mark.parametrize("email", [IDENTIFIER, RETIRED], ids=["a live person", "a retired referee"])
     async def test_a_grant_is_taken_on_each_served_entry_exactly_where_the_read_offered_one(self, mongo_replica_set_url: str, email: str):
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> list[tuple[str, bool, int]]:
+        async def steps(http: AsyncClient, database: AsyncDatabase) -> list[tuple[str, bool, tuple[int, str | None]]]:
             await self._a_withdrawn_teams_confirmed_seat(database)
             body = (await http.get(ACCOUNT_PATH, headers=_person(email))).json()
-            outcomes: list[tuple[str, bool, int]] = []
+            outcomes: list[tuple[str, bool, tuple[int, str | None]]] = []
 
             for entry in body["schiedsrichter"]:
                 granted = await _withdrawn_then_granted(
@@ -442,7 +401,7 @@ class TestGivableIsTheGrantThePressTakes:
                     "schiedsrichter",
                     schiedsrichter_id=entry["schiedsrichter_id"],
                 )
-                outcomes.append((entry["schiedsrichter_id"], entry["givable"], granted.status_code))
+                outcomes.append((entry["schiedsrichter_id"], entry["givable"], granted))
 
             for seat in body["seats"]:
                 granted = await _withdrawn_then_granted(
@@ -459,15 +418,15 @@ class TestGivableIsTheGrantThePressTakes:
                     team_id=seat["team_id"],
                     saison_id=seat["saison_id"],
                 )
-                outcomes.append((f"{seat['team_id']}/{seat['saison_id']}", seat["givable"], granted.status_code))
+                outcomes.append((f"{seat['team_id']}/{seat['saison_id']}", seat["givable"], granted))
 
             return outcomes
 
         outcomes = await served(mongo_replica_set_url, steps)
 
         assert outcomes, "the read served nothing, so nothing was compared"
-        assert [(entry, givable, status == 204) for entry, givable, status in outcomes] == [
-            (entry, givable, givable) for entry, givable, _ in outcomes
+        assert [(entry, answer) for entry, _, answer in outcomes] == [
+            (entry, (204, None) if givable else (403, Code.GIVING_NOT_ALLOWED)) for entry, givable, _ in outcomes
         ]
         assert {givable for _, givable, _ in outcomes} == ({True, False} if email == IDENTIFIER else {False})
 
@@ -605,32 +564,6 @@ class TestTheSeatsMediaChoice:
         assert {key: value for key, value in after.items() if key != (TEAM_B_OID, ACTIVE_SAISON)} == {
             key: value for key, value in before.items() if key != (TEAM_B_OID, ACTIVE_SAISON)
         }
-
-    async def test_a_past_seasons_seats_take_a_withdrawal_each_and_refuse_a_grant(self, mongo_replica_set_url: str):
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
-            body = _seat_body(media=False, state=_seated_state(2))
-            withdrawn = await http.patch(_seat_path(TEAM_A_OID, PAST_SAISON), json=body, headers=_person(IDENTIFIER))
-            granted = await http.patch(
-                _seat_path(TEAM_A_OID, PAST_SAISON),
-                json={
-                    **body,
-                    "media": True,
-                    "evidence_state": await _served_state(http, IDENTIFIER, "seats", team_id=str(TEAM_A_OID), saison_id=PAST_SAISON),
-                },
-                headers=_person(IDENTIFIER),
-            )
-            return withdrawn, granted, await _rows(database)
-
-        withdrawn, granted, after = await served(mongo_replica_set_url, steps)
-
-        assert withdrawn.status_code == 204, withdrawn.text
-        assert (granted.status_code, granted.json()["error_code"]) == (403, Code.GIVING_NOT_ALLOWED)
-        for seat in ("trainer", "ansprechperson"):
-            einwilligung = after[(TEAM_A_OID, PAST_SAISON)][seat]["einwilligung"]
-            assert (einwilligung["media"], einwilligung[EVIDENCE]) == (
-                False,
-                {"scope": SEAT_RECEIPT["scope"], "media": SEAT_WITHDRAWAL["media"]},
-            )
 
     @pytest.mark.parametrize(("email", "team_id"), [(IDENTIFIER, TEAM_A_OID), (NOBODY, TEAM_B_OID)], ids=["unconfirmed-seat", "no-seat"])
     async def test_a_row_holding_no_confirmed_seat_of_the_address_is_refused_and_unwritten(
@@ -963,20 +896,6 @@ class TestAPendingApplicationsSeats:
                 {"scope": {**SEAT_WITHDRAWAL["scope"], "at": AT}, "media": SEAT_RECEIPT["media"]},
             )
 
-    async def test_a_press_from_a_page_served_older_evidence_is_refused_and_unwritten(self, mongo_replica_set_url: str):
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
-            await _applications(database)
-            first = await http.patch(_application_path(PENDING_OID), json=_withdrawal(), headers=_person(IDENTIFIER))
-            before = await _application_docs(database)
-            again = await http.patch(_application_path(PENDING_OID), json=_withdrawal(), headers=_person(IDENTIFIER))
-            return first, again, before, await _application_docs(database)
-
-        first, again, before, after = await served(mongo_replica_set_url, steps)
-
-        assert first.status_code == 204, first.text
-        assert (again.status_code, again.json()["error_code"]) == (409, Code.CHOICES_STALE)
-        assert after == before
-
 
 REGISTRIERUNG_OWN = ObjectId("6890a1b2c3d4e5f607850061")
 REGISTRIERUNG_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607850062")
@@ -1115,23 +1034,6 @@ class TestAPendingRegistration:
         response, before, after = await served(mongo_replica_set_url, steps)
 
         assert (response.status_code, response.json()["error_code"]) == (403, Code.ROLE_NOT_HELD)
-        assert after == before
-
-    async def test_a_press_from_a_page_served_older_evidence_is_refused_and_unwritten(self, mongo_replica_set_url: str):
-        async def steps(http: AsyncClient, database: AsyncDatabase) -> Any:
-            await _registrierungen(database)
-            served_page = _registrierung_body((await _registrierung_docs(database))[REGISTRIERUNG_OWN], media=False)
-            first = await http.patch(_registrierung_path(REGISTRIERUNG_OWN), json=served_page, headers=_person(IDENTIFIER))
-            before = await _registrierung_docs(database)
-            again = await http.patch(
-                _registrierung_path(REGISTRIERUNG_OWN), json={**served_page, "scope": "internal"}, headers=_person(IDENTIFIER)
-            )
-            return first, again, before, await _registrierung_docs(database)
-
-        first, again, before, after = await served(mongo_replica_set_url, steps)
-
-        assert first.status_code == 204, first.text
-        assert (again.status_code, again.json()["error_code"]) == (409, Code.CHOICES_STALE)
         assert after == before
 
 

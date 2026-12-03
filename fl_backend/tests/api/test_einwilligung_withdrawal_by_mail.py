@@ -223,35 +223,32 @@ def kept(was: Mapping[str, Any], choice: str) -> tuple[Any, Any]:
     return was[choice], was["evidence"][choice]
 
 
-@pytest.mark.parametrize("kind", RECORDS, ids=RECORDS)
-async def test_every_kind_at_the_address_ends_each_named_choice_it_grants(
-    mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture, kind: str
-):
+async def test_every_kind_at_the_address_ends_each_named_choice_it_grants(mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
     """Each kind's record moves, recorded under its own act and journalled once, and the other person's seat stays."""
-
-    collection, record_id, paths, seats = RECORDS[kind]
-    moves = EVERY_CHOICE_MOVES[kind]
 
     with caplog.at_level(logging.INFO):
         response, before, after, acts, labels = await entered(mongo_replica_set_url, EVERY_CHOICE)
-    lines = [vars(line) for line in journal_records(caplog) if vars(line)["records"] == [f"{collection}/{record_id}"]]
+    journalled = [vars(line) for line in journal_records(caplog)]
 
     assert (response.status_code, response.json()) == (200, report(**EVERY_CHOICE_ENDS))
-    for path in paths:
-        was, held = block(before[kind], path), block(after[kind], path)
-        for choice in ("scope", "media"):
-            # A choice withheld already keeps its own evidence, so the record keeps who set it and when.
-            expected = withdrawn(was, choice) if choice in moves else kept(was, choice)
-            assert (held[choice], held["evidence"][choice]) == expected, (path, choice)
-    if seats:
-        assert after[kind]["kontakte"]["stellvertretung"] == before[kind]["kontakte"]["stellvertretung"]
-    # Past the count, as the person's own press is: no form saves the consent.
-    assert after[kind].get("version") == before[kind].get("version")
-    act, label = ACTS[kind]
-    assert act in acts
-    assert labels[acts.index(act)] == label
     assert len(acts) == len(RECORDS)
-    assert [(line["act"], line["choices"], line["seats"]) for line in lines] == [("withdrawal", moves, seats)]
+    for kind, (collection, record_id, paths, seats) in RECORDS.items():
+        moves = EVERY_CHOICE_MOVES[kind]
+        for path in paths:
+            was, held = block(before[kind], path), block(after[kind], path)
+            for choice in ("scope", "media"):
+                # A choice withheld already keeps its own evidence, so the record keeps who set it and when.
+                expected = withdrawn(was, choice) if choice in moves else kept(was, choice)
+                assert (held[choice], held["evidence"][choice]) == expected, (kind, path, choice)
+        if seats:
+            assert after[kind]["kontakte"]["stellvertretung"] == before[kind]["kontakte"]["stellvertretung"], kind
+        # Past the count, as the person's own press is: no form saves the consent.
+        assert after[kind].get("version") == before[kind].get("version"), kind
+        act, label = ACTS[kind]
+        assert act in acts, kind
+        assert labels[acts.index(act)] == label, kind
+        lines = [line for line in journalled if line["records"] == [f"{collection}/{record_id}"]]
+        assert [(line["act"], line["choices"], line["seats"]) for line in lines] == [("withdrawal", moves, seats)], kind
 
 
 # Each choice alone, on an address holding a pupil and seats: the kinds it ends and the record choice it moves there.
