@@ -6,10 +6,9 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.bewerbungen.services import form_window_state, saison_takes_bewerbungen
 from app.api.saisons.schemas import FIRST_SAISON_RULES, FLSaisonRules
 from app.api.saisons.services import next_saison_id
-from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternal, FLSpielJoinedInternalListAdapter, has_taken_place
+from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielJoinedInternalListAdapter
 from app.api.spiele.services import build_spiele_pipeline
-from app.core.crud import aggregate_many_from_db, pull_one_from_db, pull_whole_from_db
-from app.core.exceptions import DocumentNotFoundError
+from app.core.crud import aggregate_many_from_db, pull_whole_from_db
 from app.core.readonly import ReadCollection
 from app.shared.saison import SAISON_NOT_ENDED_FILTER
 
@@ -58,14 +57,11 @@ async def pull_governing_saison_id(saisons_collection: ReadCollection, session: 
     `None` rather than a 404 where none runs, so the caller decides what that means.
     """
 
-    try:
-        running = await pull_one_from_db(collection=saisons_collection, db_filter=CURRENT_SAISON_FILTER, projection=["_id"], session=session)
-    except DocumentNotFoundError:
-        # Never the newest `past` season instead: after the first activation no route leaves the
-        # league without a running one, and a ban counted from a guessed season bars a person for the wrong five.
-        return None
+    running = await saisons_collection.find_one(CURRENT_SAISON_FILTER, projection=["_id"], session=session)
 
-    return str(running["_id"])
+    # Never the newest `past` season instead: after the first activation no route leaves the
+    # league without a running one, and a ban counted from a guessed season bars a person for the wrong five.
+    return None if running is None else str(running["_id"])
 
 
 class LandingWindows(NamedTuple):
@@ -108,31 +104,6 @@ async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str
             default=None,
         ),
     )
-
-
-async def saisons_with_a_spiel_taken_place(
-    *,
-    spiele_collection: ReadCollection,
-    saison_ids: Collection[str],
-    # Required, `None` included: a transactional caller that forgot it would read outside its
-    # snapshot in silence, so the omission has to be a TypeError at the call.
-    session: AsyncClientSession | None,
-) -> set[str]:
-    """The seasons among these holding a fixture that has taken place, which fixes a season's start (`saison_start_taken_place`).
-
-    Judged by `has_taken_place`, never by a filter restating it, in one read over every season asked about, whose cursor
-    stops once every one of them is found.
-    """
-
-    found: set[str] = set()
-    async with spiele_collection.find({"saison_id": {"$in": list(saison_ids)}}, ["saison_id", *TAKEN_PLACE_FIELDS], session=session) as spiele:
-        async for spiel in spiele:
-            if has_taken_place(spiel):
-                found.add(spiel["saison_id"])
-                if found.issuperset(saison_ids):
-                    break
-
-    return found
 
 
 async def pull_finale_by_saison(*, spiele_collection: ReadCollection, saison_ids: Collection[str]) -> dict[str, list[FLSpielJoinedInternal]]:
