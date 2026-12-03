@@ -66,6 +66,7 @@ from app.api.kontakte.crud import remove_the_seats_reasons
 from app.api.outbox.schemas import FLBewerbungObjectionData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.spielbestaetigungen.services import HeldSeats
+from app.api.teams.crud import find_taken_name_refusal
 from app.api.teams.services import kontakt_row_of
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
@@ -234,6 +235,16 @@ async def post_bewerbung(
         refuse_faults(
             find_submission_subject_refusal(team_id=bewerbung_data.team_id, schule=schule),
             find_repeated_contact_refusal(kontakte=bewerbung_data.kontakte.model_dump(mode="json")),
+            # Judged again at the acceptance, since a club may take the name in between.
+            None
+            if schule is None
+            else await find_taken_name_refusal(
+                saison_teams_collection=saison_teams_collection,
+                saison_id=bewerbung_data.saison_id,
+                name=schule.team_name,
+                path=("schule", "team_name"),
+                session=session,
+            ),
         )
 
         confirmation_deadline = confirmation_deadline_from(today=today)

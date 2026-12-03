@@ -40,7 +40,7 @@ from app.core.crud import (
     refuse,
     refuse_faults,
 )
-from app.core.exceptions import FieldFault
+from app.core.exceptions import FieldFault, FieldPath
 from app.core.readonly import ReadCollection
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
@@ -91,6 +91,21 @@ async def find_taken_shorthand_refusal(
         return None
 
     return FieldFault(path=("shorthand",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
+
+
+async def find_taken_name_refusal(
+    *, saison_teams_collection: AsyncCollection, saison_id: str, name: str, path: FieldPath, session: AsyncClientSession
+) -> FieldFault | None:
+    """`team_name_taken` on the box a new club's name was typed in: a club of the season plays under it, one that left included.
+
+    Two clubs of one season under one name leave every page naming them ambiguous, told apart by their Kürzel alone.
+    """
+
+    held = await saison_teams_collection.find_one({"saison_id": saison_id, "name": name}, projection={"_id": 1}, session=session)
+    if held is None:
+        return None
+
+    return FieldFault(path=path, code=Code.TEAM_NAME_TAKEN, status=HTTPStatus.CONFLICT)
 
 
 async def refuse_a_full_gruppe(
@@ -207,6 +222,12 @@ async def enter_a_team(
         None
         if new_team is None
         else await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=shorthand, own_id=None, session=session),
+        # A club the league holds plays the season under its own name, which this write does not choose.
+        None
+        if new_team is None
+        else await find_taken_name_refusal(
+            saison_teams_collection=saison_teams_collection, saison_id=saison_id, name=name, path=("name",), session=session
+        ),
     )
 
     if new_team is not None:

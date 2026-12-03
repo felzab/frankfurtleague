@@ -49,7 +49,7 @@ export const submitBewerbung = action({
   botCheck: true,
   name: "submitBewerbung",
   input: Application,
-  boxes: [...eachSeat("email"), ...eachSeat("phone"), "schule.website_url"],
+  boxes: [...eachSeat("email"), ...eachSeat("phone"), "schule.team_name", "schule.website_url"],
   // The squad's rule refuses its group as a whole, and its phrase stands under the count it bounds.
   paths: { kader: "kader.good_spieler" },
   examples: {

@@ -64,6 +64,7 @@ const PATTERNED = {
   kontakt_phone_taken: taken,
   bewerbung_kontakt_repeated: taken,
   trikot_farbe_taken: taken,
+  team_name_taken: taken,
   kader_rolle_taken: taken,
   spiel_double_booked: taken,
   address_change_taken: taken,
