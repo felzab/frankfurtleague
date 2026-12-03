@@ -97,6 +97,7 @@ select = [
     "D205",  # blank line required between summary line and description
     "D209",  # multi-line docstring closing quotes on their own line
     "D210",  # no surrounding whitespace in docstrings
+    "D212",  # multi-line docstring summary on the first line
     "D419",  # docstring is empty
     # A `noqa` that suppresses nothing still reads as a reason the line needs one, and the reason
     # written beside it is then untrue.
