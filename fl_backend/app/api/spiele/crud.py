@@ -126,11 +126,7 @@ async def _resolve_one_saison(
     spiele: Sequence[FLSpielCommon],
     session: AsyncClientSession | None = None,
 ) -> BracketResolution:
-    """One season's bracket resolved against its own standings.
-
-    Shared by the write path and the fault derivation, so no second implementation can answer
-    differently about who finished second.
-    """
+    """One season's bracket resolved against its own standings."""
 
     referenced_gruppen: set[FLGruppenNames] = {
         quelle.gruppe for spiel in spiele for quelle in (spiel.team1_quelle, spiel.team2_quelle) if isinstance(quelle, FLSpielQuelleGruppe)
@@ -242,10 +238,7 @@ async def pull_slot_holders(
     claims: Sequence[SlotClaim],
     session: AsyncClientSession | None = None,
 ) -> list[FLSpielSlotHolder]:
-    """Every fixture of any season that may hold one of `claims`' rows within the buffer.
-
-    One read for a save's refusal and for its report, so neither can name a clash the other misses.
-    """
+    """Every fixture of any season that may hold one of `claims`' rows within the buffer."""
 
     if not claims:
         return []
@@ -400,11 +393,7 @@ def referees_booked_again[Rewrite: (SlotAdvancement, SpieltagRelease)](
     season: Sequence[FLSpiel],
     rewrites: Sequence[Rewrite],
 ) -> list[CustomObjectId]:
-    """Every referee a rewrite books afresh by reopening their fixture.
-
-    Called by the release and the resolution alike, so neither anchors what the other leaves alone. A rewrite keeps the
-    booking it finds.
-    """
+    """Every referee a rewrite books afresh by reopening their fixture, a rewrite keeping the booking it finds."""
 
     by_id = {spiel.id: spiel for spiel in season}
     booked_again: list[CustomObjectId] = []
@@ -531,7 +520,7 @@ async def advance_bracket_winners(
 
 
 def report_rewrite(rewrite: SlotAdvancement | SpieltagRelease) -> FLSpielVoidedErgebnis:
-    """One advancement or released side as the save and the preview record it -- the one mapping, so both judge and number alike."""
+    """One advancement or released side as a voided result's report."""
 
     return FLSpielVoidedErgebnis(
         spiel_id=rewrite.spiel_id,
