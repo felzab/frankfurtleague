@@ -20,10 +20,6 @@ def _bouncing_mail(*, bewerbung_id: Any, seat: FLKontaktSeat, to: str) -> OwedMa
     )
 
 
-def _reported_undeliverable(now: datetime) -> dict[str, Any]:
-    return {"state": "sent", "delivery": {"state": "undeliverable", "reason": "NoEmail", "at": now}}
-
-
 async def a_mail_that_bounced(
     database: AsyncDatabase, client: AsyncMongoClient, *, bewerbung_id: Any, seat: FLKontaktSeat, to: str, now: datetime = MAIL_NOW
 ) -> None:
@@ -32,4 +28,4 @@ async def a_mail_that_bounced(
     mail = _bouncing_mail(bewerbung_id=bewerbung_id, seat=seat, to=to)
     async with client.start_session() as session:
         await enqueue_mails(outbox_collection=database[Collection.OUTBOX], session=session, mails=[mail], now=now)
-    await database[Collection.OUTBOX].update_one({"key": mail.key}, {"$set": _reported_undeliverable(now)})
+    await database[Collection.OUTBOX].update_one({"key": mail.key}, {"$set": {"state": "sent", "delivery": {"state": "undeliverable"}}})

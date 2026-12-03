@@ -681,8 +681,6 @@ export const FLOutboxDeliveryState = {
 } as const;
 
 export interface FLOutboxDelivery {
-  at: string;
-  reason: string | null;
   state: FLOutboxDeliveryState;
 }
 
@@ -2692,10 +2690,8 @@ export interface FLOpenRegistrierungenResponse {
  * One delivery event about a message the provider accepted, named by the row the message was sent from.
  */
 export interface FLOutboxEventPayload {
-  at: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  reason: string | null;
   state: FLOutboxDeliveryState;
 }
 

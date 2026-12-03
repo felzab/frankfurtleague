@@ -330,7 +330,7 @@ async def post_event(
             # Never back from a later state, so a redelivery or an event arriving after a later one changes nothing.
             "delivery.state": {"$in": list(FOLLOWS[event_data.state])},
         },
-        update={"$set": {"delivery": {"state": event_data.state, "reason": event_data.reason, "at": event_data.at}}},
+        update={"$set": {"delivery": {"state": event_data.state}}},
         session=None,
     )
 

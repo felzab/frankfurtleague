@@ -464,8 +464,6 @@ class FLOutboxTeam(BaseModel):
 
 class FLOutboxDelivery(BaseModel):
     state: FLOutboxDeliveryState
-    reason: str | None
-    at: datetime
 
 
 class FLOutboxStatus(BaseReadModel):
@@ -605,10 +603,8 @@ class FLOutboxEventPayload(BasePayload):
     # The row's own id, which the send carries as a tag and the provider echoes on every event, so an event arriving
     # before the send's report finds its row all the same.
     id: CustomObjectId
+    # The order of states decides which event stands, never the order of the provider's stamps.
     state: FLOutboxDeliveryState
-    reason: CustomDeliveryReason | None
-    # The provider's stamp, stored with the state; the order of states decides, never the order of stamps.
-    at: AwareDatetime
 
 
 class FLOutboxEventResponse(BaseReadModel):

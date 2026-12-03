@@ -507,7 +507,7 @@ class TestTheDeliveryEvent:
             answer = await claimed(database, client)
 
             async def event(state: FLOutboxDeliveryState, row: ObjectId = row_id) -> bool:
-                payload = FLOutboxEventPayload(id=row, state=state, reason=None, at=MAIL_NOW)
+                payload = FLOutboxEventPayload(id=row, state=state)
                 return (
                     await post_event(
                         event_data=payload,

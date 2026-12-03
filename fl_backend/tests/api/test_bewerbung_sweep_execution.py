@@ -549,7 +549,7 @@ class TestASeatNoMailReaches:
             notice = await database[Collection.OUTBOX].find_one({"kind": "bewerbung_objection"})
             assert notice is not None
             await post_event(
-                event_data=FLOutboxEventPayload(id=notice["_id"], state="delivered", reason=None, at=declined_at),
+                event_data=FLOutboxEventPayload(id=notice["_id"], state="delivered"),
                 outbox_collection=database[Collection.OUTBOX],
             )
             await sweep(database, client, today="2026-04-02", now=MAIL_NOW + timedelta(days=1))
