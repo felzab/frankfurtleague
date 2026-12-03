@@ -43,7 +43,7 @@ type FLBewerbungStatus = Literal["submitted", "accepted", "declined"]
 
 # Where one seat of an application stands, as its link and the triage both say it. `expired` is a spent link, its deadline
 # passed or its application decided, said one way.
-FLBewerbungSeatState = Literal["valid", "confirmed", "declined", "expired"]
+type FLBewerbungSeatState = Literal["valid", "confirmed", "declined", "expired"]
 
 
 class _FLBewerbungSeatState(BaseReadModel):
@@ -477,7 +477,7 @@ FLBewerbungSchuleOptionListAdapter = TypeAdapter(list[FLBewerbungSchuleOption])
 # `closed` folds a pause into a window past its end, which the submission's refusal tells no anonymous visitor apart,
 # and a pause names no day it lifts. `ended` serves nothing the rule withholds: `future` and
 # `active` answer alike, and a finished season reads as over whatever dates it stores.
-FLBewerbungWindowState = Literal["running", "upcoming", "closed", "ended"]
+type FLBewerbungWindowState = Literal["running", "upcoming", "closed", "ended"]
 
 
 class FLBewerbungFormWindow(BaseModel):
@@ -505,11 +505,11 @@ class FLBewerbungFormResponse(BaseReadModel):
 
 # What a reopened link shows: where its seat stands.
 # `saison_past`, a season row's alone, takes a Widerspruch and no consent (`kontakt_saison_past`).
-FLBewerbungEinwilligungState = Literal[FLBewerbungSeatState, "saison_past"]
+type FLBewerbungEinwilligungState = FLBewerbungSeatState | Literal["saison_past"]
 
 # Which record a link's seat sits on: an application, or a team's season row an administrator seated
 # the person on. The page picks its wording by it.
-FLEinwilligungRecordKind = Literal["bewerbung", "saison"]
+type FLEinwilligungRecordKind = Literal["bewerbung", "saison"]
 
 
 class _FLBewerbungEinwilligungSeatView(BaseReadModel):

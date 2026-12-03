@@ -31,7 +31,7 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 # One member, and never free text: the reason reaches the pupil's mail, and a team's own words about
 # a pupil would be personal data the league then holds about them.
-FLRegistrierungDecisionReason = Literal["other_person"]
+type FLRegistrierungDecisionReason = Literal["other_person"]
 
 
 class FLRegistrierungDecision(BaseModel):

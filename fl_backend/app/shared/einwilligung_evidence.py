@@ -25,7 +25,7 @@ GIVEN_BEFORE: Final = "given_before"
 VIA: Final = "via"
 MAIL: Final = "mail"
 
-FLEinwilligungChoice = Literal["scope", "media"]
+type FLEinwilligungChoice = Literal["scope", "media"]
 CHOICES: Final[tuple[FLEinwilligungChoice, ...]] = ("scope", "media")
 
 # The label of the wording each choice was given under, as a press's `text_versions` names them: the two choices of

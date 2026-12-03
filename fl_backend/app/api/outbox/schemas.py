@@ -365,7 +365,7 @@ FLOutboxData = Annotated[
 ]
 
 # Every member's `kind`, spelled again as one closed set for the row's own field, which outlives its data.
-FLOutboxKind = Literal[
+type FLOutboxKind = Literal[
     "sign_in_code",
     "passkey_added",
     "passkey_erased",
@@ -401,11 +401,11 @@ FLOutboxKind = Literal[
 
 
 _MEMBER_KINDS = {kind for member in get_args(get_args(FLOutboxData)[0]) for kind in get_args(member.model_fields["kind"].annotation)}
-if set(get_args(FLOutboxKind)) != _MEMBER_KINDS:
+if set(get_args(FLOutboxKind.__value__)) != _MEMBER_KINDS:
     raise RuntimeError("`FLOutboxKind` and the members of `FLOutboxData` name different kinds: add the kind to both.")
 
 # `open` until a hand-out's report or the deadline settles it; each other state is final.
-FLOutboxRowState = Literal["open", "sent", "held", "barred", "dropped", "abandoned"]
+type FLOutboxRowState = Literal["open", "sent", "held", "barred", "dropped", "abandoned"]
 
 # What the provider reports about a message it accepted. `sent` is the row's own state and no event's.
 type FLOutboxDeliveryState = Literal["delivered", "delayed", "undeliverable", "suppressed", "complaint"]
@@ -538,7 +538,7 @@ class FLOutboxHandoutResponse(BaseReadModel):
     abandoned: int = Field(ge=0)
 
 
-FLOutboxResultKind = Literal["sent", "retry", "abandon", "held"]
+type FLOutboxResultKind = Literal["sent", "retry", "abandon", "held"]
 
 
 class FLOutboxResultPayload(BasePayload):

@@ -24,8 +24,8 @@ import type { MailSender } from "./emailShell";
 import type {
   FLMailTimeoutMs,
   FLOutboxHandout,
+  FLOutboxResultKind,
   FLOutboxResultPayload,
-  FLOutboxResultPayloadResult,
   FLOutboxResultResponse,
 } from "./generated/client/types";
 
@@ -274,7 +274,7 @@ async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResult
  * A failed send's outcome. A refusal the provider names temporary, its quota among them, and a send that broke off are
  * tried again and never count toward giving up; any other refusal is one every send would meet.
  */
-function resultOf(error: unknown): Exclude<FLOutboxResultPayloadResult, "sent" | "held"> {
+function resultOf(error: unknown): Exclude<FLOutboxResultKind, "sent" | "held"> {
   if (error instanceof MailSendError) return error.isTransient ? "retry" : "abandon";
   if (error instanceof APINetworkError) return "retry";
 

@@ -1706,6 +1706,15 @@
         "title": "FLAddressChangeMovesResponse",
         "type": "object"
       },
+      "FLAddressChangeNewState": {
+        "enum": [
+          "valid",
+          "expired",
+          "not_confirmable",
+          "confirmed"
+        ],
+        "type": "string"
+      },
       "FLAddressChangeNoticeData": {
         "description": "The address on file's mail about an address change, its link minted at the hand-out into `stop.token_hashes`.\n\nOn the person's own `account` way the link confirms or declines the change before the new mailbox is asked, and once\nit confirmed, stops the change; on the lost-mailbox way it stops the change.",
         "properties": {
@@ -1759,6 +1768,15 @@
         ],
         "title": "FLAddressChangeOpenMove",
         "type": "object"
+      },
+      "FLAddressChangePreviousState": {
+        "enum": [
+          "release_open",
+          "release_expired",
+          "open",
+          "waiting_period"
+        ],
+        "type": "string"
       },
       "FLAddressChangeRetentionDays": {
         "const": 30,
@@ -1908,14 +1926,7 @@
             "type": "string"
           },
           "state": {
-            "enum": [
-              "valid",
-              "expired",
-              "not_confirmable",
-              "confirmed"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLAddressChangeNewState"
           },
           "way": {
             "$ref": "#/components/schemas/FLAddressChangeWay"
@@ -1976,14 +1987,7 @@
             "type": "string"
           },
           "state": {
-            "enum": [
-              "release_open",
-              "release_expired",
-              "open",
-              "waiting_period"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLAddressChangePreviousState"
           },
           "way": {
             "$ref": "#/components/schemas/FLAddressChangeWay"
@@ -3062,14 +3066,7 @@
             "title": "Sent At"
           },
           "state": {
-            "enum": [
-              "valid",
-              "confirmed",
-              "declined",
-              "expired"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLBewerbungSeatState"
           }
         },
         "required": [
@@ -3320,12 +3317,7 @@
             "type": "integer"
           },
           "record": {
-            "enum": [
-              "bewerbung",
-              "saison"
-            ],
-            "title": "Record",
-            "type": "string"
+            "$ref": "#/components/schemas/FLEinwilligungRecordKind"
           },
           "saison_id": {
             "title": "Saison Id",
@@ -3456,14 +3448,7 @@
             "type": "string"
           },
           "state": {
-            "enum": [
-              "running",
-              "upcoming",
-              "closed",
-              "ended"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLBewerbungWindowState"
           }
         },
         "required": [
@@ -4007,6 +3992,15 @@
         "title": "FLBewerbungSchulePayload",
         "type": "object"
       },
+      "FLBewerbungSeatState": {
+        "enum": [
+          "valid",
+          "confirmed",
+          "declined",
+          "expired"
+        ],
+        "type": "string"
+      },
       "FLBewerbungSingleResponse": {
         "description": "One application, with what an acceptance of it would meet.",
         "properties": {
@@ -4126,6 +4120,15 @@
         ],
         "title": "FLBewerbungWindow",
         "type": "object"
+      },
+      "FLBewerbungWindowState": {
+        "enum": [
+          "running",
+          "upcoming",
+          "closed",
+          "ended"
+        ],
+        "type": "string"
       },
       "FLBewerbungZusageData": {
         "description": "An acceptance, to one person of the application, naming the seats they were entered for.",
@@ -4485,6 +4488,13 @@
         ],
         "title": "FLEinwilligungReceipt",
         "type": "object"
+      },
+      "FLEinwilligungRecordKind": {
+        "enum": [
+          "bewerbung",
+          "saison"
+        ],
+        "type": "string"
       },
       "FLEinwilligungScope": {
         "enum": [
@@ -4905,6 +4915,15 @@
         "title": "FLGenerateSpielplanPayload",
         "type": "object"
       },
+      "FLGrantChange": {
+        "enum": [
+          "granted",
+          "revoked",
+          "handover",
+          "address"
+        ],
+        "type": "string"
+      },
       "FLGrantData": {
         "description": "One step of what changes who holds the administration, as every holder in effect and the person named are told it.",
         "properties": {
@@ -4920,14 +4939,7 @@
             "title": "Address"
           },
           "change": {
-            "enum": [
-              "granted",
-              "revoked",
-              "handover",
-              "address"
-            ],
-            "title": "Change",
-            "type": "string"
+            "$ref": "#/components/schemas/FLGrantChange"
           },
           "effective_from": {
             "anyOf": [
@@ -4958,13 +4970,7 @@
             "title": "New Address"
           },
           "stage": {
-            "enum": [
-              "started",
-              "withdrawn",
-              "completed"
-            ],
-            "title": "Stage",
-            "type": "string"
+            "$ref": "#/components/schemas/FLGrantNoticeStage"
           }
         },
         "required": [
@@ -4991,6 +4997,14 @@
         ],
         "title": "FLGrantHandoverPassResponse",
         "type": "object"
+      },
+      "FLGrantNoticeStage": {
+        "enum": [
+          "started",
+          "withdrawn",
+          "completed"
+        ],
+        "type": "string"
       },
       "FLGrantRemovedResponse": {
         "description": "The address a removal or a withdrawal took the grant from, as the sign-in folds it.",
@@ -6565,6 +6579,15 @@
         "title": "FLOutboxHandoutResponse",
         "type": "object"
       },
+      "FLOutboxResultKind": {
+        "enum": [
+          "sent",
+          "retry",
+          "abandon",
+          "held"
+        ],
+        "type": "string"
+      },
       "FLOutboxResultPayload": {
         "additionalProperties": false,
         "description": "The outcome of one handed-out mail's send, reported as the send returns.",
@@ -6593,14 +6616,7 @@
             "type": "string"
           },
           "result": {
-            "enum": [
-              "sent",
-              "retry",
-              "abandon",
-              "held"
-            ],
-            "title": "Result",
-            "type": "string"
+            "$ref": "#/components/schemas/FLOutboxResultKind"
           }
         },
         "required": [
@@ -6653,6 +6669,17 @@
       "FLOutboxRetentionDays": {
         "const": 30,
         "type": "integer"
+      },
+      "FLOutboxRowState": {
+        "enum": [
+          "open",
+          "sent",
+          "held",
+          "barred",
+          "dropped",
+          "abandoned"
+        ],
+        "type": "string"
       },
       "FLOutboxSignInPayload": {
         "additionalProperties": false,
@@ -6740,16 +6767,7 @@
             ]
           },
           "state": {
-            "enum": [
-              "open",
-              "sent",
-              "held",
-              "barred",
-              "dropped",
-              "abandoned"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLOutboxRowState"
           },
           "undeliverable": {
             "description": "Whether the mail did not arrive: given up, or refused, suppressed or marked as spam by its recipient.",
@@ -8456,14 +8474,12 @@
           "reason": {
             "anyOf": [
               {
-                "const": "other_person",
-                "type": "string"
+                "$ref": "#/components/schemas/FLRegistrierungDecisionReason"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Reason"
+            ]
           },
           "saison_id": {
             "title": "Saison Id",
@@ -8613,6 +8629,10 @@
         "title": "FLRegistrierungConfirmationViewValid",
         "type": "object"
       },
+      "FLRegistrierungDecisionReason": {
+        "const": "other_person",
+        "type": "string"
+      },
       "FLRegistrierungDeclinePayload": {
         "additionalProperties": false,
         "description": "Why the team declines, from a closed set or not at all.",
@@ -8620,14 +8640,12 @@
           "reason": {
             "anyOf": [
               {
-                "const": "other_person",
-                "type": "string"
+                "$ref": "#/components/schemas/FLRegistrierungDecisionReason"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Reason"
+            ]
           }
         },
         "required": [
@@ -10156,21 +10174,12 @@
           "state": {
             "anyOf": [
               {
-                "enum": [
-                  "valid",
-                  "agreed",
-                  "declined",
-                  "expired",
-                  "invalid",
-                  "cancelled"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/FLSpielbestaetigungSchiedsrichterState"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "State"
+            ]
           },
           "submitted_at": {
             "anyOf": [
@@ -12437,6 +12446,14 @@
         "title": "FLSpielberichtSides",
         "type": "object"
       },
+      "FLSpielberichtSonderereignis": {
+        "enum": [
+          "abgebrochen",
+          "nichtantreten_team1",
+          "nichtantreten_team2"
+        ],
+        "type": "string"
+      },
       "FLSpielberichtSpiel": {
         "description": "The fixture a report is about, as its form states it: no money, no booking, no result.",
         "properties": {
@@ -12665,18 +12682,12 @@
           "sonderereignis": {
             "anyOf": [
               {
-                "enum": [
-                  "abgebrochen",
-                  "nichtantreten_team1",
-                  "nichtantreten_team2"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/FLSpielberichtSonderereignis"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Sonderereignis"
+            ]
           },
           "team1_tore": {
             "anyOf": [
@@ -12729,18 +12740,12 @@
           "sonderereignis": {
             "anyOf": [
               {
-                "enum": [
-                  "abgebrochen",
-                  "nichtantreten_team1",
-                  "nichtantreten_team2"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/FLSpielberichtSonderereignis"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Sonderereignis"
+            ]
           }
         },
         "required": [
@@ -12952,17 +12957,7 @@
             "title": "Party"
           },
           "state": {
-            "enum": [
-              "valid",
-              "vorschlag",
-              "agreed",
-              "declined",
-              "expired",
-              "invalid",
-              "cancelled"
-            ],
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/FLSpielbestaetigungState"
           },
           "vorschlag_open": {
             "anyOf": [
@@ -13133,6 +13128,29 @@
         ],
         "title": "FLSpielbestaetigungSchiedsrichterAnswerPayload",
         "type": "object"
+      },
+      "FLSpielbestaetigungSchiedsrichterState": {
+        "enum": [
+          "valid",
+          "agreed",
+          "declined",
+          "expired",
+          "invalid",
+          "cancelled"
+        ],
+        "type": "string"
+      },
+      "FLSpielbestaetigungState": {
+        "enum": [
+          "valid",
+          "vorschlag",
+          "agreed",
+          "declined",
+          "expired",
+          "invalid",
+          "cancelled"
+        ],
+        "type": "string"
       },
       "FLSpielbestaetigungSweepResponse": {
         "description": "One season's pass, counted: what it closed, the rows it asked or reminded, and the mails it owed the Postausgang.",

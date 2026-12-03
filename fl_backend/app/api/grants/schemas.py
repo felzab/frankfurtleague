@@ -10,10 +10,10 @@ from app.shared.schemas.literals import FLAdminTier
 from app.shared.schemas.responses import BaseReadModel
 
 # What a notice is about: an addition, a removal, a handover, or a holder's own address change.
-FLGrantChange = Literal["granted", "revoked", "handover", "address"]
+type FLGrantChange = Literal["granted", "revoked", "handover", "address"]
 
 # Where that change stands. `granted` never reaches `completed`, as no pass runs when an addition's wait ends.
-FLGrantNoticeStage = Literal["started", "withdrawn", "completed"]
+type FLGrantNoticeStage = Literal["started", "withdrawn", "completed"]
 
 
 class FLGrantRecord(Anchored):

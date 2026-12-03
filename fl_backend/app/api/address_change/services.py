@@ -18,10 +18,10 @@ from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeW
 
 # What the address on file's link shows, one state per step the change waits on, and `release_expired` once the person's own
 # change's question to it lapsed: the page never offers a confirmation the press refuses `link_expired`.
-FLAddressChangePreviousState = Literal["release_open", "release_expired", "open", "waiting_period"]
+type FLAddressChangePreviousState = Literal["release_open", "release_expired", "open", "waiting_period"]
 
 # What the new mailbox's link shows while the change stands.
-FLAddressChangeNewState = Literal["valid", "expired", "not_confirmable", "confirmed"]
+type FLAddressChangeNewState = Literal["valid", "expired", "not_confirmable", "confirmed"]
 
 # The one filter every read of a live change carries: `uniq_address_change_address` indexes these rows alone.
 LIVE_TERMS: Final[Mapping[str, Any]] = {"ended": {"$type": "null"}}
