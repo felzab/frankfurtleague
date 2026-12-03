@@ -2,7 +2,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from http import HTTPStatus
-from typing import Any, Final, NamedTuple
+from typing import Any, Final, Literal, NamedTuple
 
 from app.api.invitations.services import confirmed_recipients
 from app.api.outbox.schemas import (
@@ -932,78 +932,109 @@ def cancelled_notice_of(*, appointment: FLSpielMailAppointment, sonderereignis: 
     return FLSpielNoticeData(kind="spiel_cancelled", appointment=appointment, sonderereignis=sonderereignis)
 
 
-def lifts_a_call_off(*, stored: Mapping[str, Any], changed: Mapping[str, Any], now: datetime) -> bool:
-    """Whether a save leaving the fixture `stored` as `changed` lifts a call-off: the event gone, and a whole slot to come."""
+# What a save tells each party told of the fixture's call-off: the call-off lifted, or the fixture called off again.
+type ToldOccasion = Literal["reinstated", "cancelled"]
 
-    # Its notice is the save's to owe, the call-off's rows being closed; a slot lacking its day, its hour or a side, or
-    # already kicked off, would tell nobody when to come.
+
+def _a_slot_to_come(spiel: Mapping[str, Any], *, now: datetime) -> bool:
+    """Whether a fixture holds its day, its hour and both sides, its kick-off after `now`: a slot a notice can name."""
+
     return (
-        stored.get("sonderereignis") is not None
-        and changed.get("sonderereignis") is None
-        and changed.get("date") is not None
-        and changed.get("time") is not None
-        and all(team_id_of(changed, side) is not None for side in SIDES)
-        and _to_come(changed, now=now)
+        spiel.get("date") is not None
+        and spiel.get("time") is not None
+        and all(team_id_of(spiel, side) is not None for side in SIDES)
+        and _to_come(spiel, now=now)
     )
 
 
-def rows_told_of_the_call_off(rows: Iterable[Mapping[str, Any]], *, spiel: Mapping[str, Any], now: datetime) -> list[Mapping[str, Any]]:
-    """Of a fixture's `rows`, each party's latest where the call-off closed it owing a notice and the party is still `spiel`'s."""
+def told_occasion_of(*, stored: Mapping[str, Any], changed: Mapping[str, Any], now: datetime) -> ToldOccasion | None:
+    """What a save leaving the fixture `stored` as `changed` tells each party told of its call-off, or `None`."""
 
-    # Judged off the rows rather than the call-off's mails, which an address change deletes once sent; the latest alone,
-    # so an earlier call-off of the fixture is never told again.
+    # The save's to tell, since the call-off's rows are closed and no close reads them again; each about a whole slot
+    # to come, as a slot lacking a day, an hour or a side, or kicked off, would tell nobody when to come.
+    if stored.get("sonderereignis") is not None and changed.get("sonderereignis") is None and _a_slot_to_come(changed, now=now):
+        return "reinstated"
+    # About the slot a lift since the call-off told the parties takes place, the fixture's as stored.
+    if stored.get("sonderereignis") is None and changed.get("sonderereignis") is not None and _a_slot_to_come(stored, now=now):
+        return "cancelled"
+
+    return None
+
+
+def rows_told_of_the_call_off(
+    rows: Iterable[Mapping[str, Any]], *, occasion: ToldOccasion, spiel: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime
+) -> list[Mapping[str, Any]]:
+    """Of a fixture's `rows`, each party's latest the call-off closed after its request, of a party `spiel` fields, that `occasion` reaches."""
+
+    # Off the rows rather than the call-off's mails, which an address change deletes once sent, and by no clock, which
+    # would find a replay's old slot past: a `cancelled` close owes its notice unless the event followed the row's
+    # kick-off, where a party then hears a true mail alone. The latest alone, so a party asked afresh is the close's.
     latest: dict[tuple[str, Any], Mapping[str, Any]] = {}
     for row in sorted(rows, key=lambda row: row["_id"]):
         latest[party_key(row["party"])] = row
     fielded = {party_key(party) for party in parties_of(spiel)}
-
-    return [
+    told = [
         row
         for key, row in latest.items()
-        if key in fielded
-        and (row.get("closed") or {}).get("reason") == "cancelled"
-        and notice_owed(row=row, reason="cancelled", spiel=spiel, now=now)
+        if key in fielded and (row.get("closed") or {}).get("reason") == "cancelled" and row.get("asked_at") is not None
     ]
+    if occasion == "reinstated":
+        return told
+
+    # The close's own rules, as for a row still asking: from the fixture's day a no-show decides the match, and a club
+    # out by the day is its exit's to tell.
+    return [row for row in told if reason_to_close(row=row, spiel=spiel, austritte=austritte, now=now) == "cancelled"]
 
 
 @dataclass(frozen=True)
-class LiftNotice:
-    """One mailbox a lifted call-off tells, and the party of the row it is about."""
+class ToldNotice:
+    """One mailbox a save tells of its fixture's call-off lifted or made again, and the party of the row it is about."""
 
     mailbox: RowMailbox
     party: Mapping[str, Any]
 
 
-def lift_notices_of(
-    *, told: Iterable[Mapping[str, Any]], kontakte: Mapping[Any, Any], schiedsrichter_addresses: Mapping[Any, str]
-) -> list[LiftNotice]:
-    """A notice per mailbox of each row in `told`, at its address as it stands, keyed by the row and its seat so nothing is told twice."""
+def told_notices_of(
+    *,
+    told: Iterable[Mapping[str, Any]],
+    kontakte: Mapping[Any, Any],
+    schiedsrichter_addresses: Mapping[Any, str],
+    occasion: ToldOccasion,
+    version: int,
+) -> list[ToldNotice]:
+    """A notice per mailbox of each row in `told`, at its address as it stands, keyed by the row, `occasion`, `version` and the seat."""
 
-    notices: list[LiftNotice] = []
+    # The fixture's `version` the save was made on, which no other save is: a replay of the save owes nothing again, and
+    # every later lift or call-off tells afresh. Mailboxes rather than mails, as the dry run holds no notice to send.
+    keyed = f"{occasion}/{version}"
+    notices: list[ToldNotice] = []
     for row in told:
         party = row["party"]
-        # Mailboxes rather than mails, since the dry run asking whom a lift tells holds no notice to send.
         if party["kind"] == "team":
-            mailboxes = team_mailboxes(spielbestaetigung_raw=row, kontakte=kontakte.get(party["team_id"]), occasion="reinstated")
-            notices += [LiftNotice(mailbox=mailbox, party=party) for mailbox in mailboxes]
+            mailboxes = team_mailboxes(spielbestaetigung_raw=row, kontakte=kontakte.get(party["team_id"]), occasion=keyed)
+            notices += [ToldNotice(mailbox=mailbox, party=party) for mailbox in mailboxes]
         elif (address := schiedsrichter_addresses.get(party["schiedsrichter_id"])) is not None:
             reference = reference_of(spielbestaetigung_id=row["_id"], seat=None)
             notices.append(
-                LiftNotice(mailbox=RowMailbox(key=f"spielbestaetigung/{row['_id']}/reinstated", to=address, reference=reference), party=party)
+                ToldNotice(mailbox=RowMailbox(key=f"spielbestaetigung/{row['_id']}/{keyed}", to=address, reference=reference), party=party)
             )
 
     return notices
 
 
-def reinstated_notice_of(spiel: Mapping[str, Any]) -> FLSpielReinstatedData:
-    """The notice's facts: the slot of a fixture `lifts_a_call_off` judged lifted, its sides named through the join."""
+def told_notice_data_of(*, occasion: ToldOccasion, stored: Mapping[str, Any], changed: Mapping[str, Any]) -> FLOutboxData:
+    """The facts a save's notice of `occasion` states, of fixtures named through the join: the slot lifted, or the one called off and why."""
 
+    spiel = changed if occasion == "reinstated" else stored
     ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
     if ansetzung is None:
-        raise ValueError("a lifted call-off's fixture holds its day, its hour and both sides")
+        raise ValueError("a save tells the parties of a slot holding its day, its hour and both sides")
 
     appointment = FLSpielMailAppointment(team1=ansetzung.team1, team2=ansetzung.team2, date=ansetzung.date, time=ansetzung.time)
-    return FLSpielReinstatedData(kind="spiel_reinstated", appointment=appointment)
+    if occasion == "reinstated":
+        return FLSpielReinstatedData(kind="spiel_reinstated", appointment=appointment)
+
+    return cancelled_notice_of(appointment=appointment, sonderereignis=changed["sonderereignis"])
 
 
 def moved_notice_of(*, appointment: FLSpielMailAppointment, moved_to: FLSpielMailAnsetzung | None, stays: bool) -> FLSpielMovedData:

@@ -2456,9 +2456,10 @@ export const getSpielePatchSpielUrl = (spielId: string, params?: SpielePatchSpie
  * Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
  *
  * A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
- * and refused where that stamp matches nothing, and a save lifting a call-off tells each mailbox the call-off told, of a
- * party still the fixture's, that the match takes place after all. A `dry_run` writes nothing and answers the same
- * report, with the parties the save would mail and the later results it would delete, which the save's
+ * and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
+ * fixture's, at its address as it stands, that the match takes place after all, and a save calling the fixture off
+ * again before any party is asked afresh tells each of them that it is off. A `dry_run` writes nothing and answers the
+ * same report, with the parties the save would mail and the later results it would delete, which the save's
  * `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */

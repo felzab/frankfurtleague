@@ -7,8 +7,9 @@ from app.api.grants.guard import ADMIN_TIER
 from app.api.spiele.crud import (
     SpielSaveHandles,
     preview_spiel_save,
+    pull_told_spiel,
     save_spiel_in_session,
-    tell_a_lifted_call_off,
+    tell_whom_the_call_off_told,
 )
 from app.api.spiele.editor import FLSpieleAdminSingleResponse, read_spiel_editor
 from app.api.spiele.schemas import (
@@ -124,7 +125,8 @@ async def patch_spiel(
     spiel_data: FLPatchSpielDataPayload,
     db: DBClient,
     collections: SpielSaveHandles,
-    # Read for whom the save mails: on a `dry_run`, and by a save lifting a call-off, for the rows its notices are about.
+    # Read for whom the save mails: on a `dry_run`, and by a save lifting a call-off or calling the fixture off again,
+    # for the rows its notices are about.
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     session: SnapshotSession,
     germany_now: GermanyNow,
@@ -137,9 +139,10 @@ async def patch_spiel(
     """Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
 
     A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
-    and refused where that stamp matches nothing, and a save lifting a call-off tells each mailbox the call-off told, of a
-    party still the fixture's, that the match takes place after all. A `dry_run` writes nothing and answers the same
-    report, with the parties the save would mail and the later results it would delete, which the save's
+    and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
+    fixture's, at its address as it stands, that the match takes place after all, and a save calling the fixture off
+    again before any party is asked afresh tells each of them that it is off. A `dry_run` writes nothing and answers the
+    same report, with the parties the save would mail and the later results it would delete, which the save's
     `voided_ergebnisse` must name back.
     """
 
@@ -154,15 +157,14 @@ async def patch_spiel(
         )
 
     async def write_and_resolve_the_bracket(session: AsyncClientSession) -> FLPatchSpielDataResponse:
-        # Ahead of the save, which writes over it: whether the fixture stood called off.
-        stored = await pull_one_from_db(
-            collection=collections.spiele_collection, db_filter={"_id": spiel_id}, projection=["sonderereignis"], session=session
-        )
+        # Ahead of the save, which writes over it: whether the fixture stood called off, and the slot it stood at.
+        stored = await pull_told_spiel(spiel_id=spiel_id, collections=collections, session=session)
         saved = await save_spiel_in_session(
             spiel_id=spiel_id, payload=spiel_data, collections=collections, adopts_bericht=adopts_bericht, now=germany_now, session=session
         )
-        if stored.get("sonderereignis") is not None:
-            await tell_a_lifted_call_off(
+        # A save lifting the call-off or making one, the fixture's event set or cleared.
+        if (stored.get("sonderereignis") is None) != (spiel_data.sonderereignis is None):
+            await tell_whom_the_call_off_told(
                 spiel_id=spiel_id,
                 stored=stored,
                 collections=collections,
