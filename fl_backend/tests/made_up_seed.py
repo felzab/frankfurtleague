@@ -549,10 +549,7 @@ class MadeUpLeague:
         spielplan = draw_spielplan(
             saison_id=saison_id,
             rules=FLSaisonRules.model_validate(rules),
-            entered=[
-                EnteredTeam(row_id=row["_id"], team_id=row["team_id"], gruppe=row["gruppe"], name=row["name"], shorthand=row["shorthand"])
-                for row in rows
-            ],
+            entered=[EnteredTeam(row_id=row["_id"], team_id=row["team_id"], gruppe=row["gruppe"]) for row in rows],
         )
         spieltage = [
             spieltag_document(

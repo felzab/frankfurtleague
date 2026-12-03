@@ -20,17 +20,11 @@ from app.shared.schemas.literals import FLGruppenNames, FLSaisonPhase
 
 @dataclass(frozen=True)
 class EnteredTeam:
-    """One club as its `saison_teams` row holds it.
-
-    `name` and `shorthand` come off the row, which is what the season is played under. `row_id` is
-    the entry order, and no edit to either name redraws it.
-    """
+    """One club as its `saison_teams` row holds it, `row_id` being the entry order."""
 
     row_id: ObjectId
     team_id: ObjectId
     gruppe: FLGruppenNames
-    name: str
-    shorthand: str
 
 
 @dataclass(frozen=True)
@@ -124,15 +118,7 @@ def _teams_by_gruppe(rules: FLSaisonRules, entered: Sequence[EnteredTeam]) -> di
 
     teams_by_gruppe: dict[FLGruppenNames, list[EnteredTeam]] = {gruppe: [] for gruppe in offered_gruppen(rules.number_of_gruppen)}
     for team in sorted(entered, key=lambda row: row.row_id):
-        if team.gruppe not in teams_by_gruppe:
-            raise ValueError(f"{team.name} stands in group {team.gruppe}, which a season of {rules.number_of_gruppen} group(s) does not offer")
         teams_by_gruppe[team.gruppe].append(team)
-
-    # Raised rather than drawn as it stands: a group off its size shortens one round robin while
-    # the rules go on implying the full one.
-    wrong = {gruppe: len(gruppe_teams) for gruppe, gruppe_teams in teams_by_gruppe.items() if len(gruppe_teams) != rules.teams_per_gruppe}
-    if wrong:
-        raise ValueError(f"this season plays groups of {rules.teams_per_gruppe}; these hold otherwise: {wrong}")
 
     return {gruppe: tuple(gruppe_teams) for gruppe, gruppe_teams in teams_by_gruppe.items()}
 

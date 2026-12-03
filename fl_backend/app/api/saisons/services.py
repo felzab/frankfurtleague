@@ -597,9 +597,7 @@ def find_spielplan_refusal(
     # group is still the size it owes.
     off_size = any(occupancy_by_gruppe.get(gruppe, 0) != rules.teams_per_gruppe for gruppe in offered)
 
-    # A key outside `offered` is clubs the draw would put in no round robin at all. `_teams_by_gruppe` raises
-    # on these states too, as its own contract against a caller that skipped this rule; the endpoint
-    # is where they become an answer an admin can act on.
+    # A key outside `offered` is clubs the draw would put in no round robin at all.
     off_size = off_size or any(held > 0 and gruppe not in offered for gruppe, held in occupancy_by_gruppe.items())
 
     if off_size:

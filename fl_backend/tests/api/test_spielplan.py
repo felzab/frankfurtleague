@@ -72,10 +72,8 @@ def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
             row_id=ObjectId(f"6890a1b2c3d4e5f6071{index:05d}"),
             team_id=ObjectId(f"6890a1b2c3d4e5f6072{index:05d}"),
             gruppe=gruppe,
-            name=f"{gruppe}{seat + 1}-Schule",
-            shorthand=f"T{chr(65 + index // 26)}{chr(65 + index % 26)}",
         )
-        for index, (seat, gruppe) in enumerate(product(range(teams), GRUPPEN[:groups]))
+        for index, (_, gruppe) in enumerate(product(range(teams), GRUPPEN[:groups]))
     )
 
 
@@ -465,24 +463,6 @@ class TestTheDrawFollowsTheEntryOrderAlone:
         entered = entered_for(groups, teams)
 
         assert signature(draw(groups, teams, qualifiers, entered=tuple(reversed(entered)))) == signature(draw(*shape))
-
-    @pytest.mark.parametrize("shape", SHAPES)
-    def test_renaming_every_team_leaves_the_pairing_untouched(self, shape: tuple[int, int, int]):
-        """Names and shorthands are editable, so a draw reading either would let a rename redraw a season already played."""
-
-        groups, teams, qualifiers = shape
-        renamed = tuple(
-            EnteredTeam(
-                row_id=team.row_id,
-                team_id=team.team_id,
-                gruppe=team.gruppe,
-                name=f"Z{index}",
-                shorthand=f"Z{chr(65 + index // 26)}{chr(65 + index % 26)}",
-            )
-            for index, team in enumerate(entered_for(groups, teams))
-        )
-
-        assert signature(draw(groups, teams, qualifiers, entered=renamed)) == signature(draw(*shape))
 
 
 RULES = FLSaisonRules(

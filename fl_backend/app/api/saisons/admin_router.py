@@ -841,9 +841,7 @@ async def post_spielplan(
         entered_rows = await pull_whole_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id},
-            # `name` and `shorthand` off the junction: that is the name the season is played under,
-            # and `teams` may since have been renamed.
-            projection=["team_id", "gruppe", "name", "shorthand"],
+            projection=["team_id", "gruppe"],
             session=session,
         )
 
@@ -889,16 +887,7 @@ async def post_spielplan(
         drawn = draw_spielplan(
             saison_id=saison_id,
             rules=rules,
-            entered=[
-                EnteredTeam(
-                    row_id=row["_id"],
-                    team_id=row["team_id"],
-                    gruppe=row["gruppe"],
-                    name=str(row["name"]),
-                    shorthand=str(row["shorthand"]),
-                )
-                for row in entered_rows
-            ],
+            entered=[EnteredTeam(row_id=row["_id"], team_id=row["team_id"], gruppe=row["gruppe"]) for row in entered_rows],
         )
 
         # Both collections together, fixtures first, the reverse of the draw's write order, as the undraw removes them.
