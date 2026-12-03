@@ -41,7 +41,6 @@ from app.api.grants.guard import ADMIN_TIER
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import address_change_viewable_denied, find_off_limits_refusal
 from app.api.outbox.schemas import FLOutboxStatus
-from app.api.spieler.crud import another_pupil_holds
 from app.core.crud import aggregate_many_from_db, patch_one_in_db, refuse, refuse_faults
 from app.core.dependencies import (
     AddressChangeCollection,
@@ -53,7 +52,6 @@ from app.core.dependencies import (
     OutboxCollection,
     OutboxReadCollection,
     SnapshotSession,
-    SpielerCollection,
 )
 from app.core.exceptions import DocumentNotFoundError, as_judged_on_stored_state
 from app.core.readonly import ReadCollection
@@ -155,7 +153,6 @@ async def post_address_change_admin(
     address_change_data: FLAddressChangeAdminPayload,
     address_changes_collection: AddressChangeCollection,
     records: SubjectLookup,
-    spieler_collection: SpielerCollection,
     grants_collection: GrantsCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
@@ -183,25 +180,14 @@ async def post_address_change_admin(
 
         grants = await read_grants(grants_collection=grants_collection, session=session)
         unchanged = find_unchanged_refusal(address=identifier, folded=sign_in_identifier(email))
-        # Taken only where the address is a new one: the address on file is always its own holder's.
-        taken = unchanged is None and (
-            (
-                holdings.spieler is not None
-                and await another_pupil_holds(
-                    spieler_collection=spieler_collection,
-                    identifier=sign_in_identifier(email),
-                    spieler_id=holdings.spieler["_id"],
-                    session=session,
-                )
-            )
-            # The entries judged here too, their reader trusted: a change its confirmation would refuse goes nowhere. A
-            # banned new address is refused nothing: its link stops at the hand-out.
-            or await address_taken(
-                email,
-                records=records,
-                occupancy=Occupancy(grants_collection=grants_collection, address_changes_collection=address_changes_collection),
-                session=session,
-            )
+        # Taken only where the address is a new one: the address on file is always its own holder's. The entries are
+        # judged as the confirmation judges them, so a change it would refuse goes nowhere. A banned new address is
+        # refused nothing: its link stops at the hand-out.
+        taken = unchanged is None and await address_taken(
+            email,
+            records=records,
+            occupancy=Occupancy(grants_collection=grants_collection, address_changes_collection=address_changes_collection),
+            session=session,
         )
         refuse_faults(
             find_off_limits_refusal(identifier=identifier, actor=operator, grants=grants, path=("address",)),
@@ -267,7 +253,6 @@ async def resend_confirmation(
     address_changes_collection: AddressChangeCollection,
     outbox_collection: OutboxCollection,
     records: SubjectLookup,
-    spieler_collection: SpielerCollection,
     grants_collection: GrantsCollection,
     db: DBClient,
     operator: ActorEmail,
@@ -287,16 +272,13 @@ async def resend_confirmation(
         await _refuse_an_address_off_limits(identifier, actor=operator, grants_collection=grants_collection, session=session)
         email = str(record["email"])
         holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)
-        taken = holdings.spieler is not None and await another_pupil_holds(
-            spieler_collection=spieler_collection, identifier=sign_in_identifier(email), spieler_id=holdings.spieler["_id"], session=session
-        )
-        occupied = await address_taken(
+        taken = await address_taken(
             email,
             records=records,
             occupancy=Occupancy(grants_collection=grants_collection, address_changes_collection=address_changes_collection),
             session=session,
         )
-        refuse(as_judged_on_stored_state(find_taken_refusal(taken=taken or occupied)))
+        refuse(as_judged_on_stored_state(find_taken_refusal(taken=taken)))
         # The filter is the judgement: a change confirmed is the 404 here. A lapsed link is no refusal while the change
         # stands, which is until the next hourly pass ends it.
         updated = await patch_one_in_db(
