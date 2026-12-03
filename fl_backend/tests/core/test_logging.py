@@ -8,9 +8,11 @@ from typing import Final
 
 import pytest
 import uvicorn.config
+from fastapi.testclient import TestClient
 
-from app.core.logging import JSONFormatter, TraceContextFilter, fl_logger, setup_logging, trace_id_var
+from app.core.logging import FL_LOGGER_NAME, SCRUBBED, JSONFormatter, TraceContextFilter, fl_logger, setup_logging, trace_id_var
 from app.core.middlewares import resolve_trace_id
+from app.main import create_shell
 
 TRACE = "a" * 32
 PARENT = "b" * 16
@@ -68,6 +70,20 @@ class TestResolveTraceId:
         # Nothing the header carried, an all-zero id included: a fresh mint shares no 32 characters with it.
         assert resolved not in (hostile or "")
         assert re.fullmatch(r"[a-f0-9]{32}", resolved)
+
+
+@pytest.mark.parametrize("query", ["q=a%2Bb%40example.com", "q=a+b@example.com"], ids=["percent-encoded", "a plus sent unencoded"])
+def test_the_access_line_keeps_no_part_of_an_address_its_query_carries(caplog: pytest.LogCaptureFixture, query: str):
+    """The access line is kept for 30 days, and nothing else would show an address written into it."""
+
+    with caplog.at_level(logging.INFO, logger=FL_LOGGER_NAME):
+        TestClient(create_shell()).get(f"/api/no-route?{query}")
+
+    [line] = [record for record in caplog.records if record.getMessage() == "http.answered"]
+    TraceContextFilter().filter(line)
+
+    # The address's characters take the path's `/`, `?` and `=` too, so the scrubber takes the whole path with it.
+    assert json.loads(JSONFormatter().format(line))["path"] == SCRUBBED
 
 
 @pytest.fixture

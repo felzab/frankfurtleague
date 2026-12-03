@@ -16,7 +16,6 @@ from app.core.codes import Code
 from app.core.exceptions import APIError, Bound, FieldLocation, FieldPath, is_bound
 from app.core.logging import fl_logger, trace_id_var
 from app.core.middlewares import record_error_code
-from app.core.routing import writes_nothing
 
 # FastAPI's error type for a body that is not JSON at all, reported before any field is read.
 UNDECODABLE_BODY = "json_invalid"
@@ -154,11 +153,9 @@ async def duplicate_key_exception_handler(request: Request, exc: DuplicateKeyErr
 
 
 async def db_exception_handler(request: Request, exc: PyMongoError):
-    # A write outside a transaction carries no label, so a deadline cutting any request but a safe one
-    # is answered unknown: it may have sent a write that landed, and unknown never sends a person to
-    # repeat one. The frontend judges its own lost answers the same way, by the method and the
-    # operation's `x-safe` or `x-safe-when`.
-    unknown = exc.has_error_label("UnknownTransactionCommitResult") or (exc.timeout and not writes_nothing(request))
+    # A write outside a transaction carries no label, so a deadline's cut may have sent a write that landed, and
+    # unknown never sends a person to repeat one.
+    unknown = exc.has_error_label("UnknownTransactionCommitResult") or exc.timeout
     error_code = Code.UNKNOWN_OUTCOME if unknown else Code.DATABASE_FAILED
 
     # Never `str(exc)`, which quotes the document the server refused -- the whole `op` and its

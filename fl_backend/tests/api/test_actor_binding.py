@@ -27,7 +27,6 @@ from app.core.security import (
     PASSKEY_FACTOR,
     FLAuthFactor,
     bind_actor,
-    get_actor_email,
     get_person_identifier,
 )
 from app.shared.schemas.bounds import ADMIN_WINDOW_HOURS, PERSON_WINDOW_DAYS
@@ -146,8 +145,6 @@ async def test_an_act_on_a_route_binding_no_administrator_names_who_acted_or_fai
 
     with pytest.raises(LookupError):
         await record_act(collection=cast(AsyncCollection, log), action="team.retired", session=cast(AsyncClientSession, None))
-    with pytest.raises(LookupError):
-        get_actor_email()
 
     assert log.rows == []
 

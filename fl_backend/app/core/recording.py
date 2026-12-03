@@ -167,7 +167,7 @@ async def record_act(
         document={
             # A BSON date, the key a TTL index expires on.
             "at": clock.now(),
-            "by": by if by is not None else _bound_administrator(),
+            "by": by if by is not None else bound_administrator(),
             "team": team,
             "action": action,
             "record_id": record_id,
@@ -182,9 +182,11 @@ async def record_act(
     )
 
 
-def _bound_administrator() -> str:
+def bound_administrator() -> str:
+    """The administrator this request acts for, read by the log and by every field storing who acted, so the two agree."""
+
     address = actor_var.get()
     if address is None:
-        raise LookupError("an act on a route binding no administrator states who acted")
+        raise LookupError("a route binding no administrator names who acted")
 
     return address

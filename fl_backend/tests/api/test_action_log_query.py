@@ -54,7 +54,7 @@ def test_a_filter_compiles_to_what_the_store_compares(filters: dict[str, Any], q
 
 
 def test_the_read_puts_nothing_in_a_query_string():
-    """`http.answered` logs a query string and the scrubber reads no `%40`, so a filter there keeps an address for 30 days."""
+    """`http.answered` keeps a query string for 30 days and scrubs only an address from it, so a filter there keeps what a search typed."""
 
     operation = application().openapi()["paths"]["/api/action_log/view"]["post"]
 
