@@ -52,10 +52,7 @@ async def pull_bericht_context(
     spiel_id: ObjectId,
     session: AsyncClientSession | None,
 ) -> BerichtContext:
-    """The fixture, its season's status and both clubs' squads, under `session`.
-
-    `document_not_found` for a fixture that does not exist.
-    """
+    """The fixture, its season's status and both clubs' squads, under `session`, or `document_not_found` for no fixture."""
 
     # Through the name join, which the form's heading reads.
     found = await aggregate_many_from_db(
@@ -238,9 +235,8 @@ async def stamp_the_adoption(
 ) -> bool:
     """Stamp the report adopted, matching it only while its document still stands at `version`, and answer whether it did.
 
-    A fan-out rather than `patch_one_in_db`, whose miss would raise: whether a miss refuses is the save's to decide. The
-    stamp raises the document's `version` as every write of it does, so the referee's form read before it saves stale
-    once.
+    A fan-out, since `patch_one_in_db`'s miss would raise and whether a miss refuses is the save's to decide; the stamp
+    raises `version`, so the referee's form read before it saves stale once.
     """
 
     stamped = await patch_many_in_db(
@@ -266,9 +262,8 @@ async def empty_pupil_entries_in_session(
     `version` and leaves `bericht.adopted` as it stands.
     """
 
-    # One update over both arrays, each through its own `$[<identifier>]` (the manual's
-    # "$[<identifier>]" page). The filter selects only the reports holding an entry to change, since
-    # an array-filtered update reaches `patch_many_in_db` unnarrowed.
+    # One update over both arrays, each through its own `$[<identifier>]`, narrowed to the reports holding an entry to
+    # change, since an array-filtered update reaches `patch_many_in_db` unnarrowed.
     await patch_many_in_db(
         collection=spielberichte_collection,
         db_filter={"$or": [{"bericht.scorers.spieler_id": spieler_id}, {"bericht.cards.spieler_id": spieler_id}]},
