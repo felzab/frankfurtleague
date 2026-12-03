@@ -47,10 +47,7 @@ async def find_address_barred_refusal(
     address: str,
     session: AsyncClientSession | None,
 ) -> FieldFault | None:
-    """`address_barred` on the ban's `email` box: a ban holds the address typed there.
-
-    Asked by the ban's own add, ahead of `uniq_ban_list_address`, which answers only a race.
-    """
+    """`address_barred` on the ban's `email` box: a ban holds the address typed there."""
 
     if not await address_is_barred(ban_list_collection=ban_list_collection, address=address, session=session):
         return None

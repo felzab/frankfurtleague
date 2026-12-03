@@ -37,17 +37,13 @@ class FLSubjectSeat(BaseModel):
 
 
 class FLSubjectSpieler(BaseModel):
-    """One pupil record the mailbox names.
-
-    The id alone: the caller composed the address it asked about, and anything else here hands a
-    machine read a fresh copy of somebody's own data for nothing.
-    """
+    """One pupil record the mailbox names, by its id alone."""
 
     spieler_id: CustomObjectId
 
 
 class FLSubjectSchiedsrichter(BaseModel):
-    """One referee record the mailbox names, by its id alone, so a machine read gets no fresh copy of somebody's own data."""
+    """One referee record the mailbox names, by its id alone."""
 
     schiedsrichter_id: CustomObjectId
 
@@ -55,7 +51,7 @@ class FLSubjectSchiedsrichter(BaseModel):
 class FLSubject(BaseModel):
     """Which confirmed, live records one mailbox matches: its panel-granting seats and referee records as lists, and its pupil record or null.
 
-    One person holds seats at two clubs, and the unique index `uniq_spieler_email` holds one pupil record per address.
+    One person may hold seats at two clubs, and an address holds one pupil record at most.
     """
 
     seats: list[FLSubjectSeat]
@@ -180,17 +176,12 @@ class FLReferencesResponse(BaseReadModel):
     unreferenced: list[str]
 
 
-# --- The administrator's erasure on a mailed request, and its counts.
-
-
 def _trimmed_as_the_page_trims(value: Any) -> Any:
     return trimmed(value) if isinstance(value, str) else value
 
 
-# A lookup asking no more than any payload stores, an `@` within the stored ceiling: a record stored under an older rule
-# stays erasable, a local part beyond ASCII among them. Its domain alone is held to ASCII, as every stored domain is, an
-# international one in punycode: one typed in Unicode is refused with the address rule's own refusal rather than answered
-# as holding nothing.
+# No more than any payload stores, so a record stored under an older rule stays erasable, while a domain typed in Unicode
+# is refused rather than answered as holding nothing.
 ErasureAddress = Annotated[
     str,
     # Never the payload base's strip, whose set adds U+0085, which the sign-in fold keeps: one spelling's records would be
@@ -235,9 +226,6 @@ class FLErasureViewResponse(BaseReadModel):
     # The address's own live change, and each other address's naming it that this administrator may see.
     address_change: int = Field(ge=0)
     grants: int = Field(ge=0)
-
-
-# --- The administrator's entry of a withdrawal asked for by mail.
 
 
 # The erasure's address, as both answer a mailed request for every record the address holds.

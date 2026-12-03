@@ -443,8 +443,8 @@ def build_spiele_pipeline(
     """Every match read runs this; each side's name and withdrawal join on the document's own `saison_id`.
 
     The fixture stores no name: a side's comes from its season row, so a past season keeps the name a club played it
-    under, and the venue's and the referee's from their current rows. Both spellings of a withdrawal are projected
-    and each read model declares the one it serves: the document is the data, the model the allow-list.
+    under, and the venue's and the referee's from their current rows. A side's `austritt` is projected whole, and each
+    read model declares what it serves: the document is the data, the model the allow-list.
     """
 
     pipeline = _ordered(db_filter, sort_by, limit)
@@ -504,10 +504,7 @@ def voided_no_show(sonderereignis: FLSonderereignis | None) -> FLSonderereignis 
 
 
 def reopens(stored: FLSpielCommon, *, ergebnis: str | None, sonderereignis: FLSonderereignis | None) -> bool:
-    """Whether a write leaving this fixture with `ergebnis` and `sonderereignis` puts it back among those still to be played.
-
-    One question for a save and a rewrite alike, so `booking_unknown_resource` and the reports over a rewrite cannot disagree.
-    """
+    """Whether a write leaving this fixture with `ergebnis` and `sonderereignis` puts it back among those still to be played."""
 
     return not is_unplayed(ergebnis=stored.ergebnis, sonderereignis=stored.sonderereignis) and is_unplayed(
         ergebnis=ergebnis, sonderereignis=sonderereignis
@@ -1281,10 +1278,7 @@ def find_slot_claims(spiel: BookedSpiel | FLPatchSpielDataPayload) -> list[SlotC
 
 
 def find_claims_made(stored: BookedSpiel, payload: FLPatchSpielDataPayload) -> list[SlotClaim]:
-    """Every claim this payload makes that the stored fixture did not already make.
-
-    The one set `spiel_double_booked` judges and the save anchors, so neither covers a claim the other misses.
-    """
+    """Every claim this payload makes that the stored fixture did not already make."""
 
     # A claim the fixture already made was in every rival's snapshot, or its maker anchored it. Judging
     # it again would refuse every save of a fixture a reopening left clashing, a note included, until
@@ -1637,8 +1631,7 @@ def find_advancement_occupancy_refusal(season: Sequence[FLSpielCommon], advancem
         for spiel in season
     ]
 
-    # `_fielded_twice` on both sides, never a second reading of it: what counts as one club standing
-    # twice is decided in one place, and the fault the report shows is the same one.
+    # `_fielded_twice` on both sides, so the fault refused here is the one the report shows.
     def keys(spiele: Sequence[FLSpielCommon]) -> set[tuple[CustomObjectId, CustomObjectId]]:
         return {(spiel.spieltag_id, getattr(spiel, side).team_id) for spiel, side in _fielded_twice(spiele)}
 
@@ -1784,7 +1777,7 @@ def find_wiring_refusal(
 
 
 def recipients_named(parties: Sequence[Mapping[str, Any]], *, names: Mapping[tuple[str, Any], str | None]) -> list[FLSpielRecipient]:
-    """Each party an act mails by the name its own record holds, the one shape every page naming whom an act mails reads.
+    """Each party an act mails by the name its own record holds.
 
     Every row's party holds a record: a club its season row, which nothing deletes, and a referee their own, which an
     erasure deletes in the transaction removing every row naming them. No row names nobody, since the pass mints no row

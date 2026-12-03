@@ -1,7 +1,4 @@
-"""The subject read's judgements, deciding from their arguments alone.
-
-A judgement left beside a collection handle is one that can grow a read of its own.
-"""
+"""The subject read's judgements, deciding from their arguments alone."""
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
@@ -25,10 +22,6 @@ from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeViewableDenied, FLKontaktSeat, FLSaisonStatus
 
-# --- The selections, each shared with its record's own person-tier reads rather than spelled again, and the gate's
-# shared with the references sweep, which asks them for a batch of addresses. Unnarrowed by retirement or withdrawal:
-# `_judged` narrows the Funktionen.
-
 
 def seat_saisons(rows: Iterable[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
     """Each row's season, by its id, as `SAISON_LOOKUP` joined it: its status and its span."""
@@ -42,10 +35,7 @@ def seat_saisons(rows: Iterable[Mapping[str, Any]]) -> dict[str, Mapping[str, An
 
 
 def build_seat_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
-    """Every junction row whose block names one of these addresses, a past season's and a withdrawn team's included.
-
-    Its season's status rides beside it.
-    """
+    """Every junction row whose block names one of these addresses, a past season's and a withdrawn team's included."""
 
     return [
         {"$match": rows_seating(*identifiers)},
@@ -64,7 +54,6 @@ def build_seat_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
         # Ordered in the read rather than by the reader: two clubs' seats held by one inbox are
         # otherwise answered in whatever order the collection was written in.
         {"$sort": {"saison_id": 1, "team_id": 1}},
-        # The read finding a seat answers its season too.
         SAISON_LOOKUP,
     ]
 
@@ -82,9 +71,6 @@ def build_referee_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
         {"$sort": {"_id": 1}},
     ]
 
-
-# --- The erasure's selections: every status, every retired row and every unconfirmed seat, so the
-# preview and the erasure name one set and the narrowing above takes nothing out of either.
 
 # What a seat is named by in the preview, beside the address the fold judges it on.
 ERASURE_SEAT_FIELDS: tuple[str, ...] = ("email", "first_name", "last_name")
@@ -166,9 +152,6 @@ def build_booked_spiele_pipeline(schiedsrichter_ids: Iterable[Any]) -> list[Mapp
     """The day and the hour of every fixture booking one of these referees, which the erasure judges played or still to come."""
 
     return [{"$match": build_assignment_filter({"$in": list(schiedsrichter_ids)})}, {"$project": {"_id": 0, "date": 1, "time": 1}}]
-
-
-# One entry per kind, for the person's own preview.
 
 
 def _pupil_entry(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -304,10 +287,6 @@ def seats_naming(rows: Sequence[Mapping[str, Any]], identifier: str) -> list[tup
     return [(row, seat) for row in rows for seat in KONTAKT_SEATS if folds_to(seat_address(row, seat), identifier)]
 
 
-# --- The own records: every record its own person confirmed, judged here alone for every reader. A
-# Funktion is an own record that is live besides (`_judged`), never a second judgement.
-
-
 def own_seats(row: Mapping[str, Any], identifier: str) -> list[str]:
     """The seats of one season row or application whose confirmed person is this address, in `KONTAKT_SEATS` order."""
 
@@ -395,7 +374,7 @@ def grants_a_panel(saison_status: FLSaisonStatus) -> bool:
 
 
 def seats_on(seats: Iterable[FLSubjectSeat], *, team_id: ObjectId, saison_id: str) -> list[FLKontaktSeat]:
-    """The seats these entries name on this team in this season, in `KONTAKT_SEATS` order: the one way to ask it."""
+    """The seats these entries name on this team in this season, in `KONTAKT_SEATS` order."""
 
     held = {entry.seat for entry in seats if entry.team_id == team_id and entry.saison_id == saison_id}
 
@@ -432,7 +411,7 @@ def find_role_refusal(*, seats: Iterable[FLSubjectSeat], team_id: ObjectId, sais
 def find_owner_erasure_refusal(*, identifier: str, grants: Sequence[Mapping[str, Any]]) -> APIError | None:
     """`owner_erasure`: the owner erases their address only after a handover, nobody else being able to name an owner.
 
-    Whatever the session's age: the owner's power alone decides, as `holds_an_owners_power` judges it.
+    Whatever the session's age: the owner's power alone decides.
     """
 
     if not holds_an_owners_power(actor=identifier, grants=grants):
@@ -456,10 +435,7 @@ _OFF_LIMITS_CODES: Final[Mapping[FLAddressChangeViewableDenied, FieldCode]] = {
 def find_off_limits_refusal(*, identifier: str, actor: str, grants: Sequence[Mapping[str, Any]], path: FieldPath) -> FieldFault | None:
     """An administrator's refusal of a mailbox they act on, on the box at `path`, both addresses folded; `None` where none holds.
 
-    Their own (`own_address`), and else a holder's but for the owner (`admin_address`): one fault, since an
-    administrator's own address holds a grant, and its phrase sends them to Konto, where it changes. Who asks decides
-    either, so 403. A route acting on an address a stored record names, which no box holds, asks it as a gate through
-    `as_judged_on_stored_state`.
+    Their own address (`own_address`), else a holder's unless they are the owner (`admin_address`): who asks decides, so 403.
     """
 
     denied = address_change_viewable_denied(identifier, actor=actor, grants=grants)
@@ -492,9 +468,6 @@ def address_change_viewable_denied(identifier: str, *, actor: str, grants: Seque
         return "admin_address"
 
     return None
-
-
-# --- The references: the sign-in gate's selections asked for a batch, with every grant and owed carry beside them.
 
 
 def referenced_addresses(
@@ -540,10 +513,6 @@ def find_no_owner_refusal(grant_rows: Sequence[Mapping[str, Any]]) -> APIError |
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.NO_OWNER)
-
-
-# --- The season-after rule, keyed on the stored statuses and never
-# on a next season's id, which a skipped year leaves naming no season at all.
 
 
 def statuses_of(saison_rows: Iterable[Mapping[str, Any]]) -> dict[str, FLSaisonStatus]:

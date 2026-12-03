@@ -76,7 +76,7 @@ async def pull_ansetzung_state(
     junction_projection: Mapping[str, Any],
     session: AsyncClientSession | None = None,
 ) -> AnsetzungState | None:
-    """`None` where the fixture is gone: an undraw or a replace removes it with its rows, so a row read outside a transaction can outlive it."""
+    """`None` where the fixture is gone: an undraw removes it with its rows, so a row read outside a transaction can outlive it."""
 
     # The stored fixture whole, which a judgement validates as `FLSpiel` and which names nothing.
     spiel = await spiele_collection.find_one({"_id": spielbestaetigung_raw["spiel_id"]}, session=session)
@@ -255,10 +255,7 @@ async def pull_party_names(
     schiedsrichter_collection: ReadCollection,
     session: AsyncClientSession,
 ) -> dict[tuple[str, Any], str | None]:
-    """The name each of `parties` holds on its own record: a club its season row's, read by the caller, a referee their own.
-
-    The one lookup a dry run's and an exit's recipients are named by, so `recipients_named` reads one map of one shape.
-    """
+    """The name each of `parties` holds on its own record: a club its season row's, read by the caller, a referee their own."""
 
     referee_ids = list({party["schiedsrichter_id"] for party in parties if party["kind"] == "schiedsrichter"})
     referees = (

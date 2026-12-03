@@ -85,8 +85,6 @@ async def get_account_erasure_view(
     since its records are not this address's until it takes effect.
     """
 
-    # A snapshot, so the preview names the records of one moment; never a transaction, a read
-    # writing nothing having no conflict to retry for.
     subject = await resolve_subject(
         identifier,
         records=records,

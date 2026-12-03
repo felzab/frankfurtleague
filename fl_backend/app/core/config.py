@@ -50,8 +50,6 @@ class EnvironmentValidationError(Exception):
     """
 
 
-# Parsed rather than imported by the check holding the compose files to these fields: a file named by
-# any shape but a string or a module constant refuses there.
 class _SecretFields(BaseModel):
     """The credentials, each read from its own file under `SECRETS_DIR`."""
 

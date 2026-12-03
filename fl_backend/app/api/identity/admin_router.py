@@ -67,8 +67,6 @@ async def get_erasure_view(
     """
 
     identifier = sign_in_identifier(view_data.email)
-    # Every read in the request's snapshot session, so the counts are of one moment; never a transaction,
-    # a read writing nothing having no conflict to retry for.
     grants = await read_grants(grants_collection=grants_collection, session=session)
     refuse_faults(find_off_limits_refusal(identifier=identifier, actor=operator, grants=grants, path=("email",)))
 
@@ -143,8 +141,8 @@ async def post_erasure(
             grants_collection=collections.grants_collection,
             session=session,
         )
-        # Ending a grant holder's change is a discard, which only the owner makes. Behind the address's own refusal: it
-        # names changes of addresses this administrator may not see, which an address off limits must not answer.
+        # Only the owner discards a grant holder's change, judged after the address's own refusal, since this one names
+        # changes an address off limits must not answer.
         refuse(
             find_foreign_address_change_refusal(
                 addresses=[str(row["address"]) for row in others_naming(subject.address_change, identifier)],
@@ -183,8 +181,8 @@ async def post_withdrawal(
     """
 
     identifier = sign_in_identifier(withdrawal_data.email)
-    # Refused as the erasure is, its `dry_run` too. In the snapshot and not the entry's transaction: the entry writes no
-    # row a grant's addition writes, and ends no grant, so judging inside it would close no race.
+    # In the snapshot, not the entry's transaction: the entry writes no row a grant's addition writes, so judging inside
+    # it would close no race.
     grants = await read_grants(grants_collection=grants_collection, session=session)
     refuse_faults(find_off_limits_refusal(identifier=identifier, actor=operator, grants=grants, path=("email",)))
 

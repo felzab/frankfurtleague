@@ -32,10 +32,8 @@ from app.shared.folding import sign_in_identifier
 # The rows one claim hands out.
 PAGE: Final = 10
 
-# How long one claim holds its rows: past a page at its worst, so a drain still sending is never overtaken. The frontend's
-# drain runs under no deadline but each call's own bound, so the worst is the claim's answer, then each of `PAGE` sends
-# and its report, at the frontend's `FETCH_TIMEOUT_MS` a call and `MAIL_TIMEOUT_MS` a send: (1 + 2 x 10) x 15 s, 315 s.
-# A drain a stopping container cuts leaves its rows to the next once this lapses.
+# How long one claim holds its rows: past a page of sends and their reports at the frontend's bounds, so a drain still
+# sending is never overtaken, while one a stopping container cuts leaves its rows to the next once this lapses.
 LEASE_DURATION: Final = timedelta(minutes=10)
 
 # How long a send that failed waits before a drain may hand it out again: a provider refusing for its own reasons (its

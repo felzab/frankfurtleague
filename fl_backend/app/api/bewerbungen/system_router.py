@@ -71,11 +71,9 @@ async def sweep_saison(
         # The walk's own read carries the status: this season's own end is a clock too.
         saison_status = saison_raw.get("status")
 
-        # Ahead of the guard below, so an id that is no year fails the running season's pass too.
-        ended_after = build_ended_after_filter(saison_id)
         # Read once, here: no planned season stands below one that has ended, as no season is made while a planned one
         # stands, so no activation can land between this read and the clock it gates.
-        ended_raw = None if saison_status == "active" else await saisons_collection.find_one(ended_after, {"status": 1})
+        ended_raw = None if saison_status == "active" else await saisons_collection.find_one(build_ended_after_filter(saison_id), {"status": 1})
         later_saison_status = ended_raw.get("status") if ended_raw is not None else None
 
         # The one row of a step the season takes whole, which a failure's line names.

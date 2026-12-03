@@ -5010,7 +5010,7 @@ export interface FLSpieltagAdminResponse {
 }
 
 /**
- * One referee record the mailbox names, by its id alone, so a machine read gets no fresh copy of somebody's own data.
+ * One referee record the mailbox names, by its id alone.
  */
 export interface FLSubjectSchiedsrichter {
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -5037,10 +5037,7 @@ export interface FLSubjectSeat {
 }
 
 /**
- * One pupil record the mailbox names.
- *
- * The id alone: the caller composed the address it asked about, and anything else here hands a
- * machine read a fresh copy of somebody's own data for nothing.
+ * One pupil record the mailbox names, by its id alone.
  */
 export interface FLSubjectSpieler {
   /** @pattern ^[0-9a-fA-F]{24}$ */

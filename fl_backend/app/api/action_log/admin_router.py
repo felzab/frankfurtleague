@@ -21,8 +21,7 @@ router = APIRouter(
 async def get_action_log(action_log_collection: ActionLogReadCollection, filters: FLActionLogFilterPayload) -> FLActionLogListResponse:
     """The newest 50 acts the filters keep, starting after `cursor` where one is given."""
 
-    # Paged by a range over `_id` rather than by a skip: no row repeats or drops at a seam, and no index is needed past
-    # `_id`. One past the page, so whether another follows costs no count.
+    # Paged by a range over `_id` rather than a skip, so no row repeats or drops at a seam, and one past the page costs no count.
     read = await pull_many_from_db(
         collection=action_log_collection,
         db_filter=build_action_log_query(filters),

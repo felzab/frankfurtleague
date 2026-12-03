@@ -1,8 +1,6 @@
 """One address's pending change, keyed by the address: its shape, steps, filters and refusals, decided without a read or a write.
 
-A change belongs to an address, never to one of the records the address holds, so whose records it moves is read from
-the address when it takes effect. Every instant is stored as a BSON date and compared as one; a filter on one always
-carries `$type: "date"`, so a null never compares.
+Every instant is stored as a BSON date, and a filter on one carries `$type: "date"`, so a null never compares.
 """
 
 from collections.abc import Mapping
@@ -59,7 +57,7 @@ def wait_after_confirmation(*, way: FLAddressChangeWay, admin_tier: FLAdminTier 
     """How long a change waits from the new mailbox's confirmation, `None` where it takes effect at that press.
 
     The lost-mailbox way and the owner's grant longest, nobody having proved the old mailbox or being able to take the role back; any
-    other grant a day, so every holder can read of it. `admin_tier` as `wait_tier` reads the row.
+    other grant a day, so every holder can read of it.
     """
 
     if way == "waiting_period":
@@ -94,10 +92,7 @@ def compose_record(
 
 
 def compose_link_update(*, now: datetime, released: bool) -> dict[str, Any]:
-    """A fresh deadline for the new mailbox's link, at the address on file's confirmation or a re-send; its own link stays.
-
-    The link itself is minted as its mail is handed out, replacing the one before (`owe_the_link_in_session`).
-    """
+    """A fresh deadline for the new mailbox's link, at the address on file's confirmation or a re-send; its own link stays."""
 
     set_fields: dict[str, Any] = {"valid_until": valid_until_from(now)}
     if released:
@@ -304,11 +299,8 @@ def find_ended_refusal(*, is_open: bool) -> APIError | None:
 def find_taken_refusal(*, taken: bool) -> FieldFault | None:
     """`address_change_taken` on the new address: it is someone's, and moving the person onto it would join two people's.
 
-    Another pupil signs in on it (one address is one pupil, `uniq_spieler_email`), an entry names it, or, judged at the
-    press alone, it holds a grant (one address holds one grant). One code for all three, so a link's holder learns no
-    more than that. The re-send judges the stored change's new address, which no box holds, through
-    `as_judged_on_stored_state`. Never judged at the person's own start, which would tell its holder which addresses
-    hold records.
+    One code for another pupil, an entry and, at the press alone, a grant, so a link's holder learns no more; never judged
+    at the person's own start, which would tell its holder which addresses hold records.
     """
 
     if not taken:
@@ -341,10 +333,7 @@ def find_restart_refusal(*, live_valid_until: Any, now: datetime) -> APIError | 
 
 
 def find_unchanged_refusal(*, address: str, folded: str) -> FieldFault | None:
-    """`address_change_unchanged` on the new address: it signs in as the one on file, so it would ask a mailbox already proved.
-
-    `folded` is the typed address's sign-in identifier, which the caller folds; `address` is one already.
-    """
+    """`address_change_unchanged` on the new address: it signs in as the one on file, so it would ask a mailbox already proved."""
 
     if folded != address:
         return None

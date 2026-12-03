@@ -62,7 +62,6 @@ from app.core.transactions import transact
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.kontakt import FLEmailPayload
 
-# Its one write is the address change, which crosses every record the address holds.
 router = APIRouter(
     prefix="/account",
     dependencies=PERSON_TIER,
@@ -81,9 +80,7 @@ async def get_einwilligungen(
     withdrawal stays open wherever a consent stands.
     """
 
-    # One read per kind of own record, each joined to what it names and sent at once, so the page waits one round trip.
-    # No snapshot: each press is judged against the `evidence_state` its entry served, so an entry read a moment apart
-    # from the others refuses a stale press rather than writing it.
+    # No snapshot: each press is judged against the `evidence_state` its own entry served, which refuses a stale press.
     pupils, referees, seat_rows, bewerbung_rows, registrierung_rows = await concurrently(
         aggregate_many_from_db(collection=records.spieler_collection, pipeline=build_account_pupil_pipeline(identifier)),
         aggregate_many_from_db(collection=records.schiedsrichter_collection, pipeline=build_account_referee_pipeline(identifier)),
@@ -169,8 +166,7 @@ async def post_address_change(
     email = address_change_data.email
 
     async def judge(session: AsyncClientSession) -> Holdings:
-        # Every refusal of the start, in its transaction or the dry run's snapshot alike. First: a press repeated inside
-        # the interval asks nothing of the records.
+        # First, so a press repeated inside the interval asks nothing of the records.
         live = await address_changes_collection.find_one(build_address_filter(identifier), {"valid_until": 1}, session=session)
         refuse(find_restart_refusal(live_valid_until=None if live is None else live["valid_until"], now=germany_now))
         holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)

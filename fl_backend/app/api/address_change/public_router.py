@@ -177,9 +177,8 @@ async def get_address_change_view(
 @router.post(
     "",
     summary="Confirm or decline a pending address",
-    # A press alone never reaches `uniq_spieler_email` or `uniq_grant_address`, whose rows `address_taken`'s in-session
-    # reads refuse first; two presses at once meet the pupil's index as a write conflict, which those reads refuse on
-    # the retry.
+    # A press never reaches `uniq_spieler_email` or `uniq_grant_address`, whose rows the effect's judgement refuses first,
+    # two presses at once meeting as a write conflict whose retry it refuses.
 )
 async def post_address_change_answer(
     answer_data: FLAddressChangeAnswerPayload,
@@ -368,8 +367,8 @@ async def post_address_change_stop(
         refuse(find_unknown_refusal(found=record is not None))
         assert record is not None
         refuse(find_ended_refusal(is_open=record.get("ended") is None))
-        # Answered as an unknown token: until the address on file confirmed the person's own change, its question's decline
-        # is the one way that link ends it, so one act keeps one ending. A stop hands nothing over, so no deadline refuses it.
+        # An unknown token until the address on file confirmed the person's own change, whose decline is then that link's one
+        # ending; a stop hands nothing over, so no deadline refuses it.
         refuse(find_unknown_refusal(found=not asks_the_address_on_file(record)))
 
         await end_the_change_in_session(
