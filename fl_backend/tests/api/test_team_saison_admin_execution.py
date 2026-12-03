@@ -5,8 +5,8 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.teams.admin_router import delete_team, get_team_saison_admin, get_teams_admin, patch_team_saison, post_team_entry
-from app.api.teams.schemas import FLPatchTeamSaisonPayload, FLPostTeamEntryPayload, FLTeamListState, FLTeamsAdminFilterParams
+from app.api.teams.admin_router import delete_team, get_team_saison_admin, get_teams_admin, post_team_entry
+from app.api.teams.schemas import FLPostTeamEntryPayload, FLTeamListState, FLTeamsAdminFilterParams
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -24,8 +24,10 @@ from tests.documents import (
     spielbestaetigung_document,
     team_document,
 )
+from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
+from tests.team_writes import save_the_team
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -100,19 +102,10 @@ def team_fields(**changed: Any) -> dict[str, Any]:
     }
 
 
-async def save(database: AsyncDatabase, *, version: int = 0, gruppe: str = "A", trikot_farbe: str | None = None, **team: Any) -> Any:
-    return await patch_team_saison(
-        team_id=ADLER,
-        saison_id=SAISON_ID,
-        team_data=FLPatchTeamSaisonPayload.model_validate(
-            {**team_fields(**team), "gruppe": gruppe, "trikot_farbe": trikot_farbe, "version": version}
-        ),
-        teams_collection=database[Collection.TEAMS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        spiele_collection=database[Collection.SPIELE],
-        db=database.client,
-    )
+async def save(database: AsyncDatabase, **changes: Any) -> Any:
+    """`ADLER`'s save in this season, changing nothing but `changes`."""
+
+    return await save_the_team(database, team_id=ADLER, saison_id=SAISON_ID, **changes)
 
 
 async def editor(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Any:
@@ -122,14 +115,7 @@ async def editor(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Any:
         return await get_team_saison_admin(
             team_id=team_id,
             saison_id=SAISON_ID,
-            teams_collection=database[Collection.TEAMS],
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            saisons_collection=database[Collection.SAISONS],
-            spiele_collection=database[Collection.SPIELE],
-            invitations_collection=database[Collection.INVITATIONS],
-            outbox_collection=database[Collection.OUTBOX],
-            spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-            schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
+            **wired(get_team_saison_admin, database),
             session=session,
             today=TODAY,
             germany_now=clock.german_instant(TODAY, "12:00:00"),
@@ -138,9 +124,7 @@ async def editor(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Any:
 
 async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = None, gruppe: str | None = None) -> Any:
     return await get_teams_admin(
-        teams_collection=database[Collection.TEAMS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
+        **wired(get_teams_admin, database),
         filters=FLTeamsAdminFilterParams.model_validate({"saison_id": SAISON_ID, "state": state, "gruppe": gruppe}),
     )
 
@@ -149,9 +133,7 @@ async def enter(database: AsyncDatabase, team: dict[str, Any], *, gruppe: str = 
     return await post_team_entry(
         saison_id=SAISON_ID,
         entry_data=FLPostTeamEntryPayload.model_validate({"team": team, "gruppe": gruppe, "trikot_farbe": trikot_farbe}),
-        teams_collection=database[Collection.TEAMS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
+        **wired(post_team_entry, database),
         db=database.client,
     )
 
@@ -274,16 +256,7 @@ class TestTheRetirement:
 
         async def body(database: AsyncDatabase) -> Any:
             return (
-                await refused_code(
-                    delete_team(
-                        team_id=ADLER,
-                        teams_collection=database[Collection.TEAMS],
-                        saison_teams_collection=database[Collection.SAISON_TEAMS],
-                        saisons_collection=database[Collection.SAISONS],
-                        db=database.client,
-                        today=TODAY,
-                    )
-                ),
+                await refused_code(delete_team(team_id=ADLER, **wired(delete_team, database), db=database.client, today=TODAY)),
                 (await team_now(database))["inactive_since"],
             )
 

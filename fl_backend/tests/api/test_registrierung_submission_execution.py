@@ -24,6 +24,7 @@ from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.config import BASE_AUTH
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.holds import HoldsAfterItsLookup
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW, drained
@@ -35,8 +36,6 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_registrierung_submission_test")
 
 SAISON_ID = "2026"
-# A century ahead of the real clock, every seeded day with it: the TTL monitor deletes a row whose delete date has passed,
-# under a case reading it back.
 TODAY = "2126-04-01"
 # A pupil's answer to their link, as the confirmation writes it.
 ANSWERED = compose_confirmation_update(
@@ -193,16 +192,11 @@ async def register(
 ) -> None:
     """A fresh key per call unless the case names one, so every other case here is a first press."""
 
+    replaced = {} if registrierungen is None else {"registrierungen_collection": registrierungen}
     await post_registrierung(
         registrierung_data=FLPostRegistrierungPayload.model_validate(payload(**overrides)),
         idempotency_key=key or uuid4(),
-        registrierungen_collection=registrierungen if registrierungen is not None else database[Collection.REGISTRIERUNGEN],
-        invitations_collection=database[Collection.INVITATIONS],
-        saisons_collection=database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saison_spieler_collection=database[Collection.SAISON_SPIELER],
-        outbox_collection=database[Collection.OUTBOX],
-        mailbox_anchors_collection=database[Collection.MAILBOX_ANCHORS],
+        **wired(post_registrierung, database, **replaced),
         db=client,
         today=TODAY,
         germany_now=MAIL_NOW,
@@ -214,15 +208,7 @@ async def owed_of(database: AsyncDatabase) -> list[Mapping[str, Any]]:
 
 
 async def view(database: AsyncDatabase, *, token: str = TOKEN) -> Any:
-    return await post_invitation_view(
-        view_data=FLTokenPayload(token=token),
-        invitations_collection=database[Collection.INVITATIONS],
-        saisons_collection=database[Collection.SAISONS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saison_spieler_collection=database[Collection.SAISON_SPIELER],
-        teams_collection=database[Collection.TEAMS],
-        today=TODAY,
-    )
+    return await post_invitation_view(view_data=FLTokenPayload(token=token), **wired(post_invitation_view, database), today=TODAY)
 
 
 async def rows_of(database: AsyncDatabase) -> list[Mapping[str, Any]]:
@@ -291,11 +277,7 @@ class TestWhatASubmissionStores:
             assert mail.token is not None
 
             return await get_confirmation_view(
-                view_data=FLTokenPayload(token=mail.token),
-                registrierungen_collection=database[Collection.REGISTRIERUNGEN],
-                saison_teams_collection=database[Collection.SAISON_TEAMS],
-                teams_collection=database[Collection.TEAMS],
-                today=TODAY,
+                view_data=FLTokenPayload(token=mail.token), **wired(get_confirmation_view, database), today=TODAY
             )
 
         assert (await on_a_league(mongo_replica_set_url, body)).state == "valid"

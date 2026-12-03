@@ -20,20 +20,18 @@ from app.api.spielberichte.crud import count_submitted_berichte, empty_pupil_ent
 from app.api.spielberichte.person_router import get_spielbericht_bericht, put_spielbericht_bericht
 from app.api.spielberichte.schemas import FLSpielberichtBericht, FLSpielberichtPayload
 from app.api.spielberichte.services import bericht_state_of, build_state_pipeline
-from app.api.spiele.admin_router import patch_spiel
-from app.api.spiele.schemas import (
-    FLPatchSpielDataPayload,
-)
+from app.api.spiele.schemas import FLPatchSpielDataPayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD, aggregate_many_from_db
 from tests import documents
 from tests.acts import acts_of
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.isolation import COMMITTED, InterleavedCollection, outcome_of
 from tests.payloads import spiel_patch_body
 from tests.records import record_collections
-from tests.spiel_saves import save_collections
+from tests.spiel_saves import call_patch, payload_for
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -188,17 +186,6 @@ def bericht(scorers: list[dict[str, Any]] | None = None, *, version: int | None 
     }
 
 
-def handles(database: AsyncDatabase, **replaced: Any) -> dict[str, Any]:
-    return {
-        "spiele_collection": database[Collection.SPIELE],
-        "saisons_collection": database[Collection.SAISONS],
-        "saison_spieler_collection": database[Collection.SAISON_SPIELER],
-        "spieler_collection": database[Collection.SPIELER],
-        "spielberichte_collection": database[Collection.SPIELBERICHTE],
-        **replaced,
-    }
-
-
 async def put(
     database: AsyncDatabase,
     client: AsyncMongoClient,
@@ -215,14 +202,19 @@ async def put(
         records=record_collections(database),
         db=client,
         germany_now=NOW,
-        **handles(database, **replaced),
+        **wired(put_spielbericht_bericht, database, **replaced),
     )
 
 
 async def form_read(database: AsyncDatabase, client: AsyncMongoClient, *, email: str = REFEREE_EMAIL) -> Any:
     async with client.start_session(snapshot=True) as session:
         return await get_spielbericht_bericht(
-            spiel_id=SPIEL, identifier=email, records=record_collections(database), session=session, germany_now=NOW, **handles(database)
+            spiel_id=SPIEL,
+            identifier=email,
+            records=record_collections(database),
+            session=session,
+            germany_now=NOW,
+            **wired(get_spielbericht_bericht, database),
         )
 
 
@@ -372,15 +364,8 @@ class TestAReportAndAFixtureSaveCrossing:
 
             # After the fixture save's reads and ahead of its write of the fixture.
             spiele = InterleavedCollection(database[Collection.SPIELE], the_referee_reports, before="find_one_and_update")
-            async with client.start_session(snapshot=True) as session:
-                outcome = await outcome_of(
-                    patch_spiel(
-                        spiel_id=SPIEL,
-                        spiel_data=FLPatchSpielDataPayload.model_validate(spiel_patch_body(loaded, note=MOVED_NOTE)),
-                        **save_handles(database, client, spiele_collection=spiele),
-                        session=session,
-                    )
-                )
+            payload = FLPatchSpielDataPayload.model_validate(spiel_patch_body(loaded, note=MOVED_NOTE))
+            outcome = await outcome_of(call_patch(database, client, SPIEL, payload, confirming=[], now=NOW, spiele=spiele))
             saved = await the_row(database, Collection.SPIELE, {"_id": SPIEL}, "the seed holds no fixture")
 
             return (
@@ -653,17 +638,10 @@ class TestTheAdministratorReadsTheStateAReportIsIn:
                 await database[Collection.SPIELE].update_one({"_id": SPIEL}, {"$inc": {"version": 1}})
             if bericht_moved:
                 await database[Collection.SPIELBERICHTE].update_one({"spiel_id": SPIEL}, {"$inc": {"version": 1}})
-            spiel_data = spiel_patch_body(read, team1={**side(TEAM1), "tore": 1}, team2={**side(TEAM2), "tore": 0})
-            async with client.start_session(snapshot=True) as session:
-                refused = await outcome_of(
-                    patch_spiel(
-                        spiel_id=SPIEL,
-                        spiel_data=FLPatchSpielDataPayload.model_validate(spiel_data),
-                        adopts_bericht=document["version"],
-                        **save_handles(database, client),
-                        session=session,
-                    )
-                )
+            payload = FLPatchSpielDataPayload.model_validate(
+                spiel_patch_body(read, team1={**side(TEAM1), "tore": 1}, team2={**side(TEAM2), "tore": 0})
+            )
+            refused = await outcome_of(call_patch(database, client, SPIEL, payload, adopts_bericht=document["version"], confirming=[], now=NOW))
 
             return refused, await season_states(database)
 
@@ -719,16 +697,7 @@ class TestTheOverviewFindsEveryReportAwaitingTheAdministrator:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             async def triage() -> tuple[set[ObjectId], list[tuple[ObjectId, str]]]:
-                overview = await get_saison_overview(
-                    saison_id=SAISON_ID,
-                    saisons_collection=database[Collection.SAISONS],
-                    spiele_collection=database[Collection.SPIELE],
-                    teams_collection=database[Collection.TEAMS],
-                    spielorte_collection=database[Collection.SPIELORTE],
-                    schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                    germany_now=NOW,
-                    today=TODAY,
-                )
+                overview = await get_saison_overview(saison_id=SAISON_ID, **wired(get_saison_overview, database), germany_now=NOW, today=TODAY)
                 reports = [row for card in overview.cards for row in card.rows if isinstance(row, FLOverviewSpielberichtRow)]
                 return {row.spiel.id for row in reports}, [(row.spiel.id, row.state) for row in reports]
 
@@ -757,34 +726,13 @@ class TestTheOverviewFindsEveryReportAwaitingTheAdministrator:
         assert [unreported[1], proposed[1], differing[1], adopted[1]] == [[], [(SPIEL, "proposed")], [(SPIEL, "differing")], []]
 
 
-def save_handles(database: AsyncDatabase, client: AsyncMongoClient, **replaced: Any) -> dict[str, Any]:
-    """What a fixture save takes besides its body, any of the save's collections replaced by name."""
-
-    return {
-        "db": client,
-        "collections": save_collections(database, **replaced),
-        "spielbestaetigungen_collection": database[Collection.SPIELBESTAETIGUNGEN],
-        # The save judges the fixture played or still to come by it.
-        "germany_now": NOW,
-    }
-
-
 async def correct_the_feeder(
     database: AsyncDatabase, client: AsyncMongoClient, team1: int, team2: int, *, adopts_bericht: int | None = None
 ) -> None:
     """The administrator's save of the round-of-16 result, whose winner the bracket resolves into the quarter-final's team 1."""
 
-    stored_spiel = await database[Collection.SPIELE].find_one({"_id": SPIEL})
-    assert stored_spiel is not None, "the seed holds no fixture"
-    spiel_data = spiel_patch_body(stored_spiel, team1={**side(TEAM1), "tore": team1}, team2={**side(TEAM2), "tore": team2})
-    async with client.start_session(snapshot=True) as session:
-        await patch_spiel(
-            spiel_id=SPIEL,
-            spiel_data=FLPatchSpielDataPayload.model_validate(spiel_data),
-            adopts_bericht=adopts_bericht,
-            **save_handles(database, client),
-            session=session,
-        )
+    payload = await payload_for(database, SPIEL, team1={**side(TEAM1), "tore": team1}, team2={**side(TEAM2), "tore": team2})
+    await call_patch(database, client, SPIEL, payload, adopts_bericht=adopts_bericht, confirming=[], now=NOW)
 
 
 async def a_reported_quarter_final(database: AsyncDatabase, client: AsyncMongoClient, scorer: ObjectId | None) -> None:
