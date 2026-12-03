@@ -192,9 +192,8 @@ async def sweep_saison(
             return await save_each(db=db, rows=the_season, save=erase_them, what="Season", clock=label)
 
         steps: list[Callable[[], Awaitable[Saved[Any]]]] = []
-        # The season's own end, undecided having served nothing. Ahead of the confirmation deadline's clock and the reminder,
-        # which read the collection after it: a season that has ended leaves nobody to chase, and a notice about an
-        # application this pass erased is a notice about nothing.
+        # The season's own end, undecided having served nothing, ahead of the deadline's clock and the reminder, since an
+        # ended season leaves nobody to chase.
         if saison_status == "past":
             steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's end"))
         # A declined application goes a confirmation deadline's days after the decision, that day included; the rule in the

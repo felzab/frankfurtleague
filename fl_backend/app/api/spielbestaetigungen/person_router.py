@@ -224,9 +224,8 @@ async def post_team_answer(
             )
             proposed = proposal_payload(stored, vorschlag)
 
-            # The fixture save's judges in its order, each read just ahead of its refusal and keeping its first fault's path,
-            # which picks the sentence naming the booked resource or the departed side and stands a matchday's bound on the
-            # club's day box, named `date` as the save names it.
+            # The fixture save's judges in its order, each keeping its first fault's path, which picks the sentence naming the
+            # booked resource or the departed side and stands a matchday's bound on the day box, named `date` as the save does.
             membership = await pull_saison_membership(
                 saison_teams_collection=saison_teams_collection, saison_id=stored.saison_id, session=session
             )

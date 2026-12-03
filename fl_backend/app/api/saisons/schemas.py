@@ -127,9 +127,8 @@ class _SaisonWritable(_SaisonSpan):
 
 
 class _SaisonSpanPayload(_SaisonSpan, BasePayload):
-    # Field validators, each at the end its rule judges, reading the start off `info.data`: a model validator's refusal sits at
-    # the model, a path no box answers. `start_date` is declared first, so it is validated first; where it failed it is absent
-    # from `info.data`, and its own refusal is the one answered.
+    # Field validators at the end each rule judges, since a model validator's refusal sits where no box answers, reading the
+    # start off `info.data`, where a start that failed is absent and its own refusal answers.
     @field_validator("end_date")
     @classmethod
     def the_season_ends_after_it_starts(cls, end_date: str, info: ValidationInfo) -> str:
@@ -147,10 +146,8 @@ class _SaisonPayload(_SaisonSpanPayload, _SaisonWritable):
 
 
 class _SaisonStored(_SaisonWritable):
-    # Its year in exactly `SAISON_ID_LENGTH` ASCII digits, as every `saison_id` referencing this one demands, and as the
-    # ban's bound and the retention sweep's successor add to it and compare the sums as strings. `[0-9]`, never `\d`,
-    # which matches Arabic-Indic and fullwidth digits too. The create mints the id, so no write takes one from a payload,
-    # and the read-back names one a hand-written file stored.
+    # Its year in exactly `SAISON_ID_LENGTH` ASCII digits, since sums of it are compared as strings, by `[0-9]` and never
+    # `\d`, which matches Arabic-Indic and fullwidth digits too.
     id: str = Field(validation_alias="_id", serialization_alias="id", pattern=f"^[0-9]{{{SAISON_ID_LENGTH}}}$")
 
     status: FLSaisonStatus
@@ -216,9 +213,8 @@ FIRST_SAISON_RULES: Final = FLSaisonRules(
 )
 
 
-# The season's two days alone: the create makes the next season, which the server names and gives the newest season's
-# rules, so no typed year can name one out of turn and no client restates the carry-over; its windows start closed,
-# each set in the season's own editor.
+# The season's two days alone, the server naming the next season and giving it the newest season's rules, so no typed
+# year names one out of turn.
 class FLPostSaisonPayload(_SaisonSpanPayload):
     pass
 

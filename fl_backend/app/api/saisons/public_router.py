@@ -205,9 +205,8 @@ async def _landing_saison(
 
     saison_id = str(saison_raw["_id"])
     in_saison = {"saison_id": saison_id}
-    # The start every start lock reads, so the countdown reaching zero and the season reading as running are one instant.
-    # Known before any match is read, so only the reads its state can serve are sent: the opening match before it, the
-    # two lists after. The Finale is read either way, a played one deciding the season over both.
+    # The start every start lock reads, so the countdown reaching zero and the season reading as running are one instant,
+    # known before any match is read so only the reads its state can serve are sent.
     started = has_started(start_date=saison_raw["start_date"], today=today)
     first_raw, recent_raw, upcoming_raw, finale_by_saison, teams = await concurrently(
         _no_rows() if started else aggregate_many_from_db(collection=spiele_collection, pipeline=_opening_spiel_pipeline(saison_id), limit=1),

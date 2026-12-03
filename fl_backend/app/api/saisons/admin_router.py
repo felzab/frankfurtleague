@@ -468,9 +468,8 @@ async def patch_saison(
         )
         largest_kader = int(largest_kader_rows[0]["held"]) if largest_kader_rows else 0
 
-        # Dated rows only, filtered in the query rather than after `str()`: a generated matchday carries
-        # no span until somebody sets one, and a null stringified to "None" sorts above every date and
-        # would be reported as falling outside the season.
+        # Dated rows only, filtered in the query, since an undated matchday's null stringified to "None" sorts above every
+        # date and would be reported as falling outside the season.
         spieltag_spans = [
             (str(row["start"]), str(row["end"]))
             for row in await pull_whole_from_db(
@@ -822,11 +821,8 @@ async def post_spielplan(
             )
         )
 
-        # `stored=None` is the create's reading, and the one this wants: every rule judging the numbers alone fires on
-        # the stored rules, which a save judged only against the rules it replaced, and every rule judging a standing
-        # fixture is skipped, each of those weighing a draw the season does not hold. On the status line alone: the draw
-        # has no body, so no rules box for a field to name. The span is not judged again: every create and every save judge it
-        # whole against the rules they store.
+        # `stored=None`, the create's reading, judges the stored rules' numbers afresh and skips every rule weighing a
+        # standing fixture, which a season not yet drawn holds none of, its refusal reaching the status line alone.
         refuse(find_shape_refusal(stored=None, proposed=rules))
         refuse(as_judged_on_stored_state(find_rules_refusal(stored=None, proposed=rules, occupancy_by_gruppe=occupancy)))
 

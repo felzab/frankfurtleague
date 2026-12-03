@@ -860,9 +860,8 @@ async def replace_saison_team(
             expected_version=None,
             return_document=ReturnDocument.AFTER,
         )
-        # Ausgetragen, not moved: the players did not transfer, and a row left standing would name a
-        # season its club now holds no junction row in, a squad row the squad's save refuses to create.
-        # Live rows alone, so an earlier exit keeps its own date.
+        # Ausgetragen, not moved, since the players did not transfer and a row left standing names a season its club holds
+        # no row in; live rows alone, so an earlier exit keeps its own date.
         await patch_many_in_db(
             collection=saison_spieler_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id, "inactive_since": None},

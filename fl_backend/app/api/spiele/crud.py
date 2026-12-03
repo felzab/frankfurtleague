@@ -637,9 +637,8 @@ async def _judge_spiel_save(
 
     refuse(find_wiring_refusal(spiel_id, payload, season, number_of_gruppen=rules.number_of_gruppen))
 
-    # Through the session, as every read here is: a fixture's save and a proposal's adoption judge inside their own
-    # transaction. Neither writes a club's season row, so a club's exit conflicts with them by anchoring the season's
-    # fixtures, which this save writes; the dry run reads outside a transaction.
+    # Through the session, as every read here is, a club's exit conflicting with this save by anchoring the season's
+    # fixtures, since neither a save nor an adoption writes a club's season row.
     membership = await pull_saison_membership(saison_teams_collection=collections.saison_teams_collection, saison_id=saison_id, session=session)
     refuse(find_team_not_in_saison_refusal(spiel_id, payload, season, membership))
 
@@ -1015,9 +1014,8 @@ async def save_spiel_in_session(
     voided_ergebnisse = voided_ergebnisse_of([*advanced_to, *released_sides])
     refuse(find_voided_ergebnisse_refusal(confirmed=payload.voided_ergebnisse, voided=voided_ergebnisse))
 
-    # The referee's erasure, their retirement and a rival save booking them at the same hour each judge fixtures and write
-    # none of this save's, so only a write to the referee's row puts what this save judged in their write sets. A venue
-    # takes no anchor: a retirement or a second booking landing beside the save leaves a fault the Übersicht names.
+    # A write to the referee's row, since their erasure, retirement or a rival booking writes none of this save's fixtures;
+    # a venue takes none, a fault landing beside the save being one the Übersicht names.
     for schiedsrichter_id in (judged.anchored_referee, *booked_again_by_the_release, *booked_again_by_the_resolution):
         if schiedsrichter_id is not None:
             await anchor_a_booked_referee(

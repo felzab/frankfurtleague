@@ -75,9 +75,8 @@ def compose_new_team(*, schule: Mapping[str, Any], shorthand: str | None) -> dic
     """The club document acceptance would create, left raw for `parse_new_team` to judge: a `str()` here names a club `'None'` for good."""
 
     return {
-        # Empty rather than composed from the application: `description` is the club's own public
-        # blurb, and a sentence the league wrote would stand on the team page as though the school
-        # had written it.
+        # Empty, since `description` is the club's own public blurb and a sentence the league wrote would stand on the
+        # team page as the school's.
         "description": "",
         "shorthand": shorthand,
         # A key the block has not got is left out rather than defaulted, so the guard names it
@@ -254,9 +253,8 @@ EINWILLIGUNG_VIEW_FIELDS: Mapping[str, int] = {
     "_id": 0,
 }
 
-# Narrower than the view's: the answer takes its wording from the payload and names no school. The
-# address and `sent_at` say whether a decline's notice has anybody to tell, and no answer carries them.
-# The kept confirmation day refuses a second answer on an accepted application's seat.
+# Narrower than the view's, the answer naming no school; the address and `sent_at` say whether a decline's notice has
+# anybody to tell, and the kept confirmation day refuses a second answer on an accepted application's seat.
 EINWILLIGUNG_ANSWER_FIELDS: Mapping[str, int] = {
     **_per_seat("confirmations", "token_hashes", "declined_at", "deadline", "sent_at", "confirmed_on"),
     # The choices and their evidence, so a withdrawal names the grant it ends.
@@ -300,9 +298,8 @@ def pressed_seat(seat: str) -> FLKontaktSeat:
 PressedSeat = Annotated[FLKontaktSeat, Depends(pressed_seat)]
 
 
-# The two null levels a seat has below its record, each read here alone. A whole block is null where the contact block's
-# clock cleared a season row; a seat's person where a Widerspruch emptied it; an entry where an erasure did. A projection
-# leaves out what it did not ask for, which reads as null too.
+# The null levels below a seat's record, each read here alone: a block a clock cleared, a person a Widerspruch emptied,
+# an entry an erasure emptied, and what a projection left out.
 def person_of(kontakte: Mapping[str, Any] | None, seat: str) -> Mapping[str, Any] | None:
     return None if kontakte is None else kontakte.get(seat)
 
@@ -806,9 +803,8 @@ def seat_reminder_is_due(
     if deadline_passed(deadline=entry.get("deadline"), today=today):
         return False
 
-    # A seat gets one reminder, and spending it on an address the provider has refused, or whose person reported the mail
-    # as spam, spends it on nobody. Judged from the seat's last mail on every pass, so a seat whose later mail arrives is
-    # due again.
+    # A seat's one reminder is never spent on an address the provider refused or whose person reported spam, judged from
+    # the seat's last mail on every pass, so a seat whose later mail arrives is due again.
     if unreachable:
         return False
 
@@ -1052,9 +1048,8 @@ def assigned_trikot_farben(*, stored: Sequence[Any]) -> list[FLTrikotFarbe]:
     return [colour for colour in get_args(FLTrikotFarbe.__value__) if colour in held]
 
 
-# What a season read takes on this tier: the window, and the status judging it, served only as whether it ended. A
-# `future` season is otherwise withheld from this tier, one taking applications included; its carve-out is this much,
-# for the form's page and the submission alike.
+# What a season read takes on this tier, a `future` one's included: the window, and the status served only as whether
+# it ended.
 FORM_WINDOW_FIELDS: Mapping[str, int] = {"bewerbung": 1, "status": 1}
 
 

@@ -446,9 +446,8 @@ async def sweep_spielbestaetigungen(
             austritte = austritte_of(junctions.values())
             junction_rows = list(junctions.values())
 
-            # Each row holding its party's question about an Ansetzung its fixture left, a discard as an agreement, the mint's
-            # to close where its party is asked about the new one now, oldest first, so the newest is the slot a request
-            # names as left. Any other waits for the close step, which shuts it and tells of it first.
+            # Each row asking about an Ansetzung its fixture left is the mint's to close, oldest first, where its party is
+            # asked about the new one now, so the newest is the slot a request names as left; any other waits for the close.
             moved: dict[tuple[Any, tuple[str, Any]], list[Mapping[str, Any]]] = {}
             waiting: set[Any] = set()
             for row in sorted(read, key=lambda row: row["_id"]):

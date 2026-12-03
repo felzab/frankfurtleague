@@ -294,9 +294,8 @@ async def admit(
                 session=session,
             )
         else:
-            # Read here, not by the address lookup, which serves no consent record: a choice the person moved after
-            # confirming the registration stands. A pending address change of theirs stands too, asked over the address
-            # this admission proves again.
+            # Read here, never by the address lookup, so a consent choice the person moved after confirming stands, as does a
+            # pending address change of theirs, asked over the address this admission proves again.
             saved = await spieler_collection.find_one({"_id": spieler_id}, projection={"einwilligung": 1}, session=session)
             await patch_one_in_db(
                 collection=spieler_collection,

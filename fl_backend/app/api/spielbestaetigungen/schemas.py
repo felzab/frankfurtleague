@@ -102,13 +102,11 @@ class FLSpielbestaetigungAnswer(BaseModel):
 
 class FLSpielbestaetigungClosedRecord(BaseModel):
     reason: FLSpielbestaetigungClosedReason
-    # True on a discard the pass closed again, `reason` then naming that end: ended for neither a move nor a call-off,
-    # the row reads as the agreement the public fixture counted where it answered the fixture at its end (`matched`),
-    # and as `reason` reads otherwise. Absent from a row no such close wrote.
+    # True on a discard the pass closed again, `reason` naming that end; ended for neither a move nor a call-off, the row
+    # reads as the counted agreement where `matched` holds, and as `reason` reads otherwise.
     discarded: bool = Field(default=False)
-    # Whether the row answered its fixture as the pass's close that ended it read the fixture, so a correction since
-    # re-judges nothing. Null where no such close wrote it: held, closed otherwise, or closed before the close stored
-    # it, each judged against the fixture as it stands.
+    # Whether the row answered its fixture as the closing pass read it, so a correction since re-judges nothing; null
+    # where no such close wrote it, the row then judged against the fixture as it stands.
     matched: bool | None = None
 
 

@@ -38,9 +38,8 @@ LEASE_DURATION: Final = timedelta(minutes=10)
 # daily quota, a moment's outage) is not asked again by every drain the next writes start.
 REPETITION_AFTER: Final = timedelta(minutes=1)
 
-# How old a mail may grow unsent before it is given up, the one bound on its retries: past the provider's daily quota
-# resetting once, so a busy day delays a mail rather than losing it. A sign-in mail's bound is its secret's lapse.
-# Published, since the privacy notice states how long a deletion's notice may wait.
+# How old a mail other than a sign-in's may grow unsent before it is given up, past one reset of the provider's daily
+# quota so a busy day delays a mail rather than losing it.
 type FLDeliveryDeadlineDays = Literal[2]
 DELIVERY_DEADLINE_DAYS: Final[FLDeliveryDeadlineDays] = 2
 DELIVERY_DEADLINE: Final = timedelta(days=DELIVERY_DEADLINE_DAYS)
@@ -178,9 +177,8 @@ def row_of(mail: OwedMail, *, now: datetime, secret: str | None, valid_until: da
     return {
         "key": mail.key,
         "kind": mail.data.kind,
-        # Folded here rather than trusted from each caller: a recipient read off a row the database holds unfolded, a grant
-        # pasted by hand among them, would store a `to` every lookup by address misses. The fold that never raises, so a
-        # mail to an address no rule takes today is still owed.
+        # Folded here, never trusted from a caller, since a recipient read off a row held unfolded would store a `to` every
+        # lookup by address misses, and by the fold that never raises, so the mail is still owed.
         "to": sign_in_identifier(mail.to),
         # JSON, so an instant keeps its offset and reads back as the aware value its member requires.
         "data": mail.data.model_dump(mode="json"),

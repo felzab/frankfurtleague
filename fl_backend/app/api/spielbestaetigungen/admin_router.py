@@ -149,9 +149,8 @@ async def discard_spielbestaetigung(
         )
         state = AnsetzungState(spiel=found[0], junctions=junctions)
         refuse(find_proposal_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
-        # A save moving the match writes the fixture, and a club's exit every fixture of its season, so either landing
-        # beside this write conflicts with it and the retry judges the fixture it left, rather than the club being told
-        # that a slot stands which the match has left.
+        # A save moving the match and a club's exit each write the fixture, so either landing beside this write conflicts
+        # and the retry judges the fixture it left, rather than the club being told of a slot the match has left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
 
         await patch_one_in_db(

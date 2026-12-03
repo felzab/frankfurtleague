@@ -75,17 +75,15 @@ from app.shared.tokens import hash_token
 router = APIRouter(prefix="/registrierungen", dependencies=BASE_TIER)
 
 
-# What a season read takes for this tier: the rules, whole so they validate as the season's model, of which the two a
-# form is bounded by reach the holder; the window, whose `end` reaches the holder as the Nachnominierung verdict alone;
-# and the status the page words a closed link with. No other field of a season reaches an invite's holder.
+# What a season read takes for this tier, the rules whole so they validate as the season's model, and the only fields
+# of a season that reach an invite's holder.
 SAISON_PROJECTION = ["registrierung", "rules", "status"]
 
 # What a season row serves this tier: the name the club plays the season under, and the Austritt that kills its link.
 JUNCTION_PROJECTION = {"name": 1, "austritt": 1}
 
-# `resolve_public_saison` is deliberately not called below, where every other base-tier season read
-# calls it: a link minted for a season that takes no registration today, a `future` one among them,
-# reads as closed rather than as a season nobody knows. The invite authorises instead.
+# No `resolve_public_saison` below, the invite authorising instead, so a link minted for a season taking no registration
+# today, a `future` one among them, reads as closed rather than as a season nobody knows.
 
 
 async def _team_departed(
@@ -200,9 +198,8 @@ async def post_registrierung(
     key = str(idempotency_key)
 
     async def store_or_replay(session: AsyncClientSession) -> None:
-        # Before every judgement: a replay answers what the first request did, even where the invite
-        # has been revoked or the window has closed since. The key goes with its registration: a press after an
-        # admission or a lapse is a new one, and after a decline it replays until the sweep erases the row.
+        # Before every judgement, so a replay answers what the first request did even past a revoked invite or a closed
+        # window, the key going with its registration and replaying after a decline until the sweep erases the row.
         stored = await registrierungen_collection.find_one(build_key_filter(key=key), ["_id"], session=session)
         if stored is not None:
             return

@@ -424,10 +424,8 @@ class FLOutboxLink(BaseModel):
     # The dotted path of each `token_hashes` array the link answers through: one per seat, a person holding two seats
     # being sent one link for both.
     paths: list[Annotated[str, StringConstraints(pattern=r"^([a-z_]+\.)*token_hashes$")]] = Field(min_length=1)
-    # The dotted paths holding the recipient's address on the record. The link is minted only while each still holds the
-    # row's `to`: a seat emptied, handed on or re-addressed since the mail was owed mints nothing, and the mail is dropped.
-    # Empty where the record holds no address to judge: a team's registration link, which is the team's and no person's
-    # credential, its recipients standing on another record.
+    # The paths of the recipient's address on the record, the link minting only while each still holds the row's `to` and
+    # the mail dropped otherwise; empty where the record holds none, as on a team's registration link.
     addresses: list[Annotated[str, StringConstraints(pattern=r"^[a-z_]+(\.[a-z_]+)*$")]]
     # Set where the fresh link supersedes every link the arrays held; clear where the earlier ones stay valid beside it.
     replaced: bool
@@ -511,9 +509,8 @@ class FLOutboxHandout(BaseReadModel):
     # The raw link token minted for this hand-out, whose hash alone the record keeps; null on a mail carrying no link.
     token: str | None
     secret: str | None
-    # This hand-out's number, the row's `attempts` after the claim. The send's idempotency key is
-    # `outbox/<id>/<attempt>`: one per hand-out, since each mints its own link and the provider refuses one key for
-    # two bodies.
+    # This hand-out's number, keying the send as `outbox/<id>/<attempt>`, since each hand-out mints its own link and the
+    # provider refuses one key for two bodies.
     attempt: int = Field(ge=1)
 
 

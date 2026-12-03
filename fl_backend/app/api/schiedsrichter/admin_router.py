@@ -393,9 +393,8 @@ async def reactivate_schiedsrichter(
 
         return email
 
-    # One transaction, so a row never comes back without the link it was owed. The address answered is the one read
-    # in-session above, never one the page read before the press: a save moving it in between would otherwise name the
-    # previous mailbox.
+    # One transaction, so a row never comes back without the link it was owed, answering the address read in-session above
+    # and never the page's, which a save in between would leave naming the previous mailbox.
     minted_for = await transact(db, reactivate_and_ask)
 
     return FLSchiedsrichterReactivateResponse(confirmation=None if minted_for is None else FLSchiedsrichterMint(email=minted_for))

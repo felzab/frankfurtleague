@@ -323,9 +323,8 @@ class FLBewerbungSchulePayload(FLBewerbungSchule, BasePayload):
 
     # The ceilings are here and not on the read model, which the triage reads a stored one through.
 
-    # `SINGLE_LINE_PATTERN` earns a second reason on these two: the decision mail renders them as
-    # `label: value` rows, so a name holding a CR or an LF forges a line the reader cannot tell from
-    # a stated fact.
+    # `SINGLE_LINE_PATTERN` here too, since the decision mail renders these as `label: value` rows, where a name holding a
+    # CR or an LF forges a line the reader cannot tell from a stated fact.
     team_name: Annotated[str, StringConstraints(min_length=1, max_length=TEAM_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
     full_name: Annotated[str, StringConstraints(min_length=1, max_length=TEAM_FULL_NAME_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
     # Required and non-null here alone: the form offers the real Schulformen and no "keine
@@ -348,9 +347,8 @@ class FLBewerbungTrikotPayload(FLBewerbungTrikot, BasePayload):
     existing_set: str = Field(max_length=BEWERBUNG_TRIKOT_SET_MAX_LENGTH)
 
 
-# The school's estimate of its squad, and the strong players inside it. A ceiling that is a squad
-# size, not `int32`: past this the number is a typo. Not the season's `max_kader_size`, which an
-# application is held true against nothing of.
+# The ceiling of the school's estimate of its squad and of the strong players inside it, past which the number is a typo,
+# never the season's `max_kader_size`, which an application is held true against nothing of.
 BEWERBUNG_KADER_SIZE_MAX: Final = 200
 
 
@@ -494,9 +492,8 @@ class FLBewerbungEinwilligungViewAnswered(BaseReadModel):
     answered_at: CustomDateString
 
 
-# One member per state: each state is served with exactly the fields its page reads, so an
-# answered link holding no day is a refused answer rather than a null the page must guess about, and no application's
-# link can be written as a closed row.
+# One member per state, each served with exactly the fields its page reads, so an answered link holding no day is a
+# refused answer rather than a null the page must guess about.
 FLBewerbungEinwilligungViewResponse = Annotated[
     FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired,
     Field(discriminator="state"),

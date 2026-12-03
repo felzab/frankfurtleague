@@ -300,9 +300,8 @@ async def accept_bewerbung(
             # By `_id` alone: a decision landing after the read above conflicts with this write, and the
             # retry's read refuses it, so no status term is reached.
             db_filter={"_id": bewerbung_id},
-            # `team_id` too: a new school's application named none until this write, and without it
-            # nothing joins the accepted application to the club it produced. The people leave with the
-            # season row's copy, so one copy of each stands.
+            # `team_id` too, the one join of a new school's accepted application to the club it produced, and the people
+            # leave with the season row's copy, so one copy of each stands.
             update={
                 "$set": {
                     "status": "accepted",
