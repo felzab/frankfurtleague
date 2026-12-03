@@ -58,6 +58,7 @@ from app.api.saisons.schemas import (
 )
 from app.api.saisons.services import (
     RECORDED_FACT_FIELDS,
+    WORKABLE_SHAPES,
     decided_podium,
     find_activation_refusal,
     find_berichte_refusal,
@@ -73,7 +74,6 @@ from app.api.saisons.services import (
     find_undraw_refusal,
     has_started,
     holds_a_recorded_fact,
-    workable_shapes,
 )
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
 from app.api.spielberichte.crud import count_submitted_berichte
@@ -318,7 +318,7 @@ async def get_saison_admin(
         saison=saison,
         teams=[FLSaisonAdminTeam.model_validate(row) for row in rows],
         incoming_teams=[FLSaisonAdminIncomingTeam.model_validate(team) for team in teams if team["_id"] not in entered],
-        shapes=workable_shapes(saison.rules),
+        shapes=list(WORKABLE_SHAPES),
         spielplan=spielplan,
         refusals=FLSaisonActRefusals(
             activate=_code_of(activation[1]),
