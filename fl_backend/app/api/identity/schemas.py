@@ -35,8 +35,8 @@ class FLSubjectSeat(BaseModel):
     # a club renamed since is still named here as its seats were held.
     team_name: str
     team_shorthand: str
-    # The one read this lookup makes of `saisons`. The current-season narrowing is the caller's, and
-    # the status is what lets it narrow from this answer rather than from a second round trip.
+    # The one read this lookup makes of `saisons`, so a caller takes the running season's seat from this answer rather
+    # than from a second round trip.
     saison_status: FLSaisonStatus
     # The season's span, which a frame names it by: a seat on a `future` season grants a panel, and no public read
     # serves that season.
@@ -61,7 +61,7 @@ class FLSubjectSchiedsrichter(BaseModel):
 
 
 class FLSubject(BaseModel):
-    """Which confirmed, live records one mailbox matches: its seats and referee records as lists, and its pupil record or null.
+    """Which confirmed, live records one mailbox matches: its panel-granting seats and referee records as lists, and its pupil record or null.
 
     One person holds seats at two clubs, and the unique index `uniq_spieler_email` holds one pupil record per address.
     """

@@ -995,7 +995,7 @@ export const IdentityGetSignInBody = zod
   .describe("Which mailbox is asking, folded to the one spelling the join, the header and the log agree on.");
 
 /**
- * Answer which confirmed, live contact seats, pupil records and referee records one mailbox holds, with its grant.
+ * Answer which confirmed, live records one mailbox holds, with its grant: a contact seat only on a season granting a panel.
  *
  * The address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with empty lists and no pupil
  * rather than a 404.

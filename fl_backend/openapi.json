@@ -18564,7 +18564,7 @@
     },
     "/api/identity/subject": {
       "post": {
-        "description": "Answer which confirmed, live contact seats, pupil records and referee records one mailbox holds, with its grant.\n\nThe address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with empty lists and no pupil\nrather than a 404.",
+        "description": "Answer which confirmed, live records one mailbox holds, with its grant: a contact seat only on a season granting a panel.\n\nThe address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with empty lists and no pupil\nrather than a 404.",
         "operationId": "identity_get_subject",
         "requestBody": {
           "content": {
