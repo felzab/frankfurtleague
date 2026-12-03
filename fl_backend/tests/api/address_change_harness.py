@@ -19,7 +19,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.account.person_router import delete_address_change as stop_on_the_account_page
 from app.api.account.person_router import get_address_change, post_address_change
-from app.api.account.schemas import FLAccountAddressChangePayload
 from app.api.address_change.admin_router import (
     delete_address_change,
     get_address_changes,
@@ -40,6 +39,7 @@ from app.core.collections import Collection
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
 from app.shared.schemas.confirmation import FLTokenPayload
+from app.shared.schemas.kontakt import FLEmailPayload
 from app.shared.schemas.literals import FLAdminTier
 from tests import documents
 from tests.acts import acting_as
@@ -346,7 +346,7 @@ async def start(database: AsyncDatabase, client: AsyncMongoClient, *, email: str
     """
 
     now = given.get("germany_now", NOW)
-    await call(post_address_change, database, client, address_change_data=FLAccountAddressChangePayload(email=email), **given)
+    await call(post_address_change, database, client, address_change_data=FLEmailPayload(email=email), **given)
     started = await handed_out(database, client, await the_live_change(database, given.get("identifier", EMAIL)), now=now)
     if not released:
         return started

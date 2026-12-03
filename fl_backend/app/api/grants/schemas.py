@@ -5,9 +5,9 @@ from pydantic import Field
 
 from app.core.crud import Anchored
 from app.shared.schemas.custom import CustomObjectId, FLUtcInstant
-from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
+from app.shared.schemas.kontakt import CustomStoredAddress
 from app.shared.schemas.literals import FLAdminTier
-from app.shared.schemas.responses import BasePayload, BaseReadModel
+from app.shared.schemas.responses import BaseReadModel
 
 # What a notice is about: an addition, a removal, a handover, or a holder's own address change.
 FLGrantChange = Literal["granted", "revoked", "handover", "address"]
@@ -54,11 +54,6 @@ class FLGrantRemovedResponse(BaseReadModel):
     """The address a removal or a withdrawal took the grant from, as the sign-in folds it."""
 
     address: str
-
-
-class FLPostGrantPayload(BasePayload):
-    # No tier on the payload: a grant is made as `administration`, and `owner` is reached only by a handover.
-    email: CustomEmail
 
 
 class FLGrantHandoverPassResponse(BaseReadModel):

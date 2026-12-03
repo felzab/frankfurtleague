@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, Field
 
 from app.api.spieler.schemas import KADER_NUMMER_MAX_LENGTH, KADER_NUMMER_PATTERN, FLEinwilligung
-from app.shared.schemas.confirmation import CustomToken, FLConfirmation
+from app.shared.schemas.confirmation import CustomToken, FLConfirmation, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
     CustomDateString,
     CustomNonEmptyString,
@@ -153,16 +153,10 @@ class FLRegistrierungConfirmationViewConfirmed(BaseReadModel):
     answered_at: CustomDateString
 
 
-class FLRegistrierungConfirmationViewExpired(BaseReadModel):
-    """A lapsed link, or one whose club left the season, which opens nothing more."""
-
-    state: Literal["expired"]
-
-
 # One member per state, as the landing's season is: each state is served with exactly the fields its page reads, so a
 # confirmed link holding no day is a refused answer rather than a null the page must guess about.
 FLRegistrierungConfirmationViewResponse = Annotated[
-    FLRegistrierungConfirmationViewValid | FLRegistrierungConfirmationViewConfirmed | FLRegistrierungConfirmationViewExpired,
+    FLRegistrierungConfirmationViewValid | FLRegistrierungConfirmationViewConfirmed | FLConfirmationViewExpired,
     Field(discriminator="state"),
 ]
 
@@ -180,13 +174,6 @@ class FLRegistrierungConfirmationPayload(BasePayload):
     media: bool
     # The wordings the page showed beside the two choices.
     text_versions: FLSpielerTextVersions
-
-
-class FLRegistrierungSweepResponse(BaseReadModel):
-    """One season's pass: the rows it passed over, which the next pass meets again."""
-
-    # One sum over every clock rather than a count per clock: the line logging each row names its clock.
-    failed: int
 
 
 # No model below declares `email`, `phone`, `birth_date` or `einwilligung`: a seat holder reads who

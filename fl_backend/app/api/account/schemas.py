@@ -4,7 +4,6 @@ from app.api.schiedsrichter.schemas import FLSchiedsrichterSelfPerson
 from app.api.spieler.schemas import FLSpielerSelfPerson
 from app.shared.schemas.custom import CustomObjectId, CustomOptionalDateString, FLUtcInstant
 from app.shared.schemas.einwilligung import FLEinwilligungState
-from app.shared.schemas.kontakt import CustomEmail
 from app.shared.schemas.literals import (
     FLAddressChangeWaitsOn,
     FLAddressChangeWay,
@@ -12,7 +11,7 @@ from app.shared.schemas.literals import (
     FLKontaktKenntnisnahmeScope,
     FLKontaktSeat,
 )
-from app.shared.schemas.responses import BasePayload, BaseReadModel
+from app.shared.schemas.responses import BaseReadModel
 
 
 class FLAccountEinwilligung(BaseModel):
@@ -128,10 +127,6 @@ class FLAccountAddressChangeResponse(BaseReadModel):
     """The change pending on the signed-in address."""
 
     open: FLAccountAddressChangeOpen | None
-
-
-class FLAccountAddressChangePayload(BasePayload):
-    email: CustomEmail
 
 
 class FLAccountEinwilligungenResponse(BaseReadModel):

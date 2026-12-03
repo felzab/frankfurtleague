@@ -13,9 +13,11 @@ import * as zod from "zod";
 export const accountPostAddressChangeBodyEmailMin = 1;
 export const accountPostAddressChangeBodyEmailMax = 254;
 
-export const AccountPostAddressChangeBody = zod.object({
-  email: zod.string().min(accountPostAddressChangeBodyEmailMin).max(accountPostAddressChangeBodyEmailMax),
-});
+export const AccountPostAddressChangeBody = zod
+  .object({
+    email: zod.string().min(accountPostAddressChangeBodyEmailMin).max(accountPostAddressChangeBodyEmailMax),
+  })
+  .describe("One mailbox, in the body: an address on a path or in a query reaches the edge's access line.");
 
 /**
  * The newest 50 acts the filters keep, starting after `cursor` where one is given.
@@ -882,9 +884,11 @@ export const BewerbungenResendKontaktConfirmationParams = zod.object({
 export const grantsPostGrantBodyEmailMin = 1;
 export const grantsPostGrantBodyEmailMax = 254;
 
-export const GrantsPostGrantBody = zod.object({
-  email: zod.string().min(grantsPostGrantBodyEmailMin).max(grantsPostGrantBodyEmailMax),
-});
+export const GrantsPostGrantBody = zod
+  .object({
+    email: zod.string().min(grantsPostGrantBodyEmailMin).max(grantsPostGrantBodyEmailMax),
+  })
+  .describe("One mailbox, in the body: an address on a path or in a query reaches the edge's access line.");
 
 /**
  * Remove a grant for good, its address losing access on its next request, or withdraw an addition still waiting.
@@ -992,7 +996,7 @@ export const IdentityGetSignInBody = zod
   .object({
     email: zod.string().min(identityGetSignInBodyEmailMin).max(identityGetSignInBodyEmailMax),
   })
-  .describe("Which mailbox is asking, folded to the one spelling the join, the header and the log agree on.");
+  .describe("One mailbox, in the body: an address on a path or in a query reaches the edge's access line.");
 
 /**
  * Answer which confirmed, live records one mailbox holds, with its grant: a contact seat only on a season granting a panel.
@@ -1008,7 +1012,7 @@ export const IdentityGetSubjectBody = zod
   .object({
     email: zod.string().min(identityGetSubjectBodyEmailMin).max(identityGetSubjectBodyEmailMax),
   })
-  .describe("Which mailbox is asking, folded to the one spelling the join, the header and the log agree on.");
+  .describe("One mailbox, in the body: an address on a path or in a query reaches the edge's access line.");
 
 /**
  * Withhold each named choice on every record the address holds that grants it, answering per kind what it ended.

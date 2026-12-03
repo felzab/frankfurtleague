@@ -14,6 +14,12 @@ from app.shared.schemas.responses import BasePayload
 CustomEmail = Annotated[str, StringConstraints(min_length=1, max_length=KONTAKT_EMAIL_MAX_LENGTH), AfterValidator(league_address)]
 
 
+class FLEmailPayload(BasePayload):
+    """One mailbox, in the body: an address on a path or in a query reaches the edge's access line."""
+
+    email: CustomEmail
+
+
 def _held_folded(address: str) -> str:
     if address != sign_in_identifier(address):
         raise ValueError("a stored address is held in its sign-in fold")

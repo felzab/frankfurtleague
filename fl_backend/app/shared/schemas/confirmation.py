@@ -1,4 +1,4 @@
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal
 
 from pydantic import AfterValidator, StringConstraints
 
@@ -23,6 +23,12 @@ class FLTokenPayload(BasePayload):
     """The token of the link a person opened, in the body: a token in a URL reaches the edge's access line."""
 
     token: CustomToken
+
+
+class FLConfirmationViewExpired(BaseReadModel):
+    """A spent link, which opens nothing more: its deadline passed, or its record was decided or left the season."""
+
+    state: Literal["expired"]
 
 
 # No token hash: it is a raw document key the confirmation query alone reads, so no read serves one.

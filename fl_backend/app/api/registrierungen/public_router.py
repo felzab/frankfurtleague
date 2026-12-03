@@ -14,7 +14,6 @@ from app.api.registrierungen.schemas import (
     FLPostRegistrierungPayload,
     FLRegistrierungConfirmationPayload,
     FLRegistrierungConfirmationViewConfirmed,
-    FLRegistrierungConfirmationViewExpired,
     FLRegistrierungConfirmationViewResponse,
     FLRegistrierungConfirmationViewValid,
 )
@@ -69,7 +68,7 @@ from app.shared.schemas.bounds import (
     BIRTH_DATE_MAX_AGE_YEARS,
     REGISTRIERUNG_MIN_AGE_YEARS,
 )
-from app.shared.schemas.confirmation import FLTokenPayload
+from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice
 from app.shared.tokens import hash_token
 
@@ -346,7 +345,7 @@ async def get_confirmation_view(
         # The stamp that makes the state, so the day is there.
         return FLRegistrierungConfirmationViewConfirmed(state=state, answered_at=raw["einwilligung"]["confirmed_at"])
     if state == "expired":
-        return FLRegistrierungConfirmationViewExpired(state=state)
+        return FLConfirmationViewExpired(state=state)
 
     # `find_one` rather than `pull_one_from_db`: no team is ever deleted, so a miss is a broken
     # invariant rather than a 404 this view could answer, and never an empty slot in the consent text.

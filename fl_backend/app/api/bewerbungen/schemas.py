@@ -12,7 +12,7 @@ from app.core.crud import Anchored
 from app.core.exceptions import rule_refusal
 from app.shared.schemas.addresses import FLAddress, FLAddressPayload
 from app.shared.schemas.bounds import ADDRESS_DISTRICT_MAX_LENGTH, SAISON_ID_LENGTH, TEAM_FULL_NAME_MAX_LENGTH, TEAM_NAME_MAX_LENGTH
-from app.shared.schemas.confirmation import CustomToken
+from app.shared.schemas.confirmation import CustomToken, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
     PARAGRAPH_PATTERN,
     SINGLE_LINE_PATTERN,
@@ -556,20 +556,11 @@ class FLBewerbungEinwilligungViewAnswered(BaseReadModel):
     answered_at: CustomDateString
 
 
-class FLBewerbungEinwilligungViewExpired(BaseReadModel):
-    """A spent link, its deadline passed or its application decided, which opens nothing more."""
-
-    state: Literal["expired"]
-
-
 # One member per state, as the landing's season is: each state is served with exactly the fields its page reads, so an
 # answered link holding no day is a refused answer rather than a null the page must guess about, and no application's
 # link can be written as a closed row.
 FLBewerbungEinwilligungViewResponse = Annotated[
-    FLBewerbungEinwilligungViewValid
-    | FLBewerbungEinwilligungViewSaisonPast
-    | FLBewerbungEinwilligungViewAnswered
-    | FLBewerbungEinwilligungViewExpired,
+    FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired,
     Field(discriminator="state"),
 ]
 
@@ -611,10 +602,3 @@ class FLBewerbungKontaktSeatResponse(BaseReadModel):
 
     # Answered rather than re-derived by the caller, so one function decides the form a message is sent to.
     email: str
-
-
-class FLBewerbungSweepResponse(BaseReadModel):
-    """One season's pass: the rows it passed over, which the next pass meets again."""
-
-    # One sum over every clock rather than a count a clock: the line logging each row names its clock.
-    failed: int

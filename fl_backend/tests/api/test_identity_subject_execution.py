@@ -5,9 +5,10 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.identity.schemas import FLSubjectPayload, FLSubjectResponse
+from app.api.identity.schemas import FLSubjectResponse
 from app.api.identity.system_router import get_subject
 from app.core.collections import Collection
+from app.shared.schemas.kontakt import FLEmailPayload
 from app.shared.schemas.literals import KONTAKT_SEATS
 from tests.app_client import app_client, app_under_test
 from tests.config import SYSTEM_AUTH
@@ -74,7 +75,7 @@ async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
 async def call_subject(database: AsyncDatabase, email: str) -> FLSubjectResponse:
     return await get_subject(
-        subject_data=FLSubjectPayload(email=email),
+        subject_data=FLEmailPayload(email=email),
         records=record_collections(database),
         grants_collection=database[Collection.GRANTS],
         germany_now=NOW,

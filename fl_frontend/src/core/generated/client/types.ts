@@ -236,14 +236,6 @@ export interface FLAccountAddressChangeOpen {
   way: FLAddressChangeWay;
 }
 
-export interface FLAccountAddressChangePayload {
-  /**
-   * @minLength 1
-   * @maxLength 254
-   */
-  email: string;
-}
-
 /**
  * The change pending on the signed-in address.
  */
@@ -1556,14 +1548,6 @@ export interface FLBewerbungEinwilligungViewAnswered {
   state: FLBewerbungEinwilligungViewAnsweredState;
 }
 
-/**
- * A spent link, its deadline passed or its application decided, which opens nothing more.
- */
-export const FLBewerbungEinwilligungViewExpiredValue = {
-  state: "expired",
-} as const;
-export type FLBewerbungEinwilligungViewExpired = typeof FLBewerbungEinwilligungViewExpiredValue;
-
 export type FLKontaktRow = (typeof FLKontaktRow)[keyof typeof FLKontaktRow];
 
 export const FLKontaktRow = {
@@ -1860,13 +1844,6 @@ export interface FLBewerbungSingleResponse {
   shorthand: string | null;
 }
 
-/**
- * One season's pass: the rows it passed over, which the next pass meets again.
- */
-export interface FLBewerbungSweepResponse {
-  failed: number;
-}
-
 export interface FLBewerbungTrikotPayload {
   /** @maxLength 500 */
   existing_set: string;
@@ -1951,6 +1928,14 @@ export const FLConfirmationState = {
   confirmed: "confirmed",
   expired: "expired",
 } as const;
+
+/**
+ * A spent link, which opens nothing more: its deadline passed, or its record was decided or left the season.
+ */
+export const FLConfirmationViewExpiredValue = {
+  state: "expired",
+} as const;
+export type FLConfirmationViewExpired = typeof FLConfirmationViewExpiredValue;
 
 /**
  * Why the application was declined.
@@ -2063,6 +2048,17 @@ export interface FLEinwilligungWithdrawalReport {
   registrierungen: FLWithdrawalChoice[];
   schiedsrichter: FLWithdrawalChoice[];
   spieler: FLWithdrawalChoice[];
+}
+
+/**
+ * One mailbox, in the body: an address on a path or in a query reaches the edge's access line.
+ */
+export interface FLEmailPayload {
+  /**
+   * @minLength 1
+   * @maxLength 254
+   */
+  email: string;
 }
 
 /**
@@ -3731,14 +3727,6 @@ export interface FLPostBewerbungPayload {
   wunschgegner?: string | null;
 }
 
-export interface FLPostGrantPayload {
-  /**
-   * @minLength 1
-   * @maxLength 254
-   */
-  email: string;
-}
-
 /**
  * One pupil registering through a team's link.
  *
@@ -3872,14 +3860,6 @@ export interface FLRegistrierungConfirmationViewConfirmed {
 }
 
 /**
- * A lapsed link, or one whose club left the season, which opens nothing more.
- */
-export const FLRegistrierungConfirmationViewExpiredValue = {
-  state: "expired",
-} as const;
-export type FLRegistrierungConfirmationViewExpired = typeof FLRegistrierungConfirmationViewExpiredValue;
-
-/**
  * A standing link: what the pupil registered for, until when, and the age bounds their answer is judged by.
  */
 export interface FLRegistrierungConfirmationViewValid {
@@ -3904,13 +3884,6 @@ export interface FLRegistrierungDeclinePayload {
 }
 
 export type FLRegistrierungMinAgeYears = 16;
-
-/**
- * One season's pass: the rows it passed over, which the next pass meets again.
- */
-export interface FLRegistrierungSweepResponse {
-  failed: number;
-}
 
 /**
  * Which club takes this season's row over. The path names the club going out.
@@ -4074,7 +4047,7 @@ export interface FLSaisonOverviewResponse {
 }
 
 /**
- * One season's pass over its season rows, fixture answers and match reports: the rows it passed over, which the next pass meets again.
+ * One season's retention pass: how many of its writes failed, each met again by the next pass.
  */
 export interface FLSaisonRetentionResponse {
   failed: number;
@@ -4217,14 +4190,6 @@ export interface FLSchiedsrichterConfirmationViewConfirmed {
   answered_at: string;
   state: "confirmed";
 }
-
-/**
- * A lapsed link, which opens nothing more.
- */
-export const FLSchiedsrichterConfirmationViewExpiredValue = {
-  state: "expired",
-} as const;
-export type FLSchiedsrichterConfirmationViewExpired = typeof FLSchiedsrichterConfirmationViewExpiredValue;
 
 /**
  * A standing link: the question's day and the age bounds its answer is judged by.
@@ -5121,17 +5086,6 @@ export interface FLSpieltagAdmin {
 export interface FLSpieltagAdminResponse {
   saison_status: FLSaisonStatus;
   spieltag: FLSpieltagAdmin;
-}
-
-/**
- * Which mailbox is asking, folded to the one spelling the join, the header and the log agree on.
- */
-export interface FLSubjectPayload {
-  /**
-   * @minLength 1
-   * @maxLength 254
-   */
-  email: string;
 }
 
 /**

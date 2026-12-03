@@ -7,7 +7,6 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.schemas import (
     FLAccountAddressChangeOpen,
-    FLAccountAddressChangePayload,
     FLAccountAddressChangeResponse,
     FLAccountEinwilligungenResponse,
 )
@@ -61,6 +60,7 @@ from app.core.routing import SAFE_WHEN, DryRun
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.folding import sign_in_identifier
+from app.shared.schemas.kontakt import FLEmailPayload
 
 # Its one write is the address change, which crosses every record the address holds.
 router = APIRouter(
@@ -150,7 +150,7 @@ async def get_address_change(
 )
 async def post_address_change(
     identifier: PersonIdentifier,
-    address_change_data: FLAccountAddressChangePayload,
+    address_change_data: FLEmailPayload,
     records: SubjectLookup,
     address_changes_collection: AddressChangeCollection,
     grants_collection: GrantsCollection,

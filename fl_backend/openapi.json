@@ -285,22 +285,6 @@
         "title": "FLAccountAddressChangeOpen",
         "type": "object"
       },
-      "FLAccountAddressChangePayload": {
-        "additionalProperties": false,
-        "properties": {
-          "email": {
-            "maxLength": 254,
-            "minLength": 1,
-            "title": "Email",
-            "type": "string"
-          }
-        },
-        "required": [
-          "email"
-        ],
-        "title": "FLAccountAddressChangePayload",
-        "type": "object"
-      },
       "FLAccountAddressChangeResponse": {
         "description": "The change pending on the signed-in address.",
         "properties": {
@@ -3259,21 +3243,6 @@
         "title": "FLBewerbungEinwilligungViewAnswered",
         "type": "object"
       },
-      "FLBewerbungEinwilligungViewExpired": {
-        "description": "A spent link, its deadline passed or its application decided, which opens nothing more.",
-        "properties": {
-          "state": {
-            "const": "expired",
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "FLBewerbungEinwilligungViewExpired",
-        "type": "object"
-      },
       "FLBewerbungEinwilligungViewSaisonPast": {
         "description": "A season row's link once its season ended or its club left: it takes a Widerspruch and no consent.",
         "properties": {
@@ -4101,20 +4070,6 @@
         ],
         "type": "string"
       },
-      "FLBewerbungSweepResponse": {
-        "description": "One season's pass: the rows it passed over, which the next pass meets again.",
-        "properties": {
-          "failed": {
-            "title": "Failed",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "failed"
-        ],
-        "title": "FLBewerbungSweepResponse",
-        "type": "object"
-      },
       "FLBewerbungTrikot": {
         "description": "What kit the school already owns, and the colour it would like; never copied onto the team.",
         "properties": {
@@ -4309,6 +4264,21 @@
           "expired"
         ],
         "type": "string"
+      },
+      "FLConfirmationViewExpired": {
+        "description": "A spent link, which opens nothing more: its deadline passed, or its record was decided or left the season.",
+        "properties": {
+          "state": {
+            "const": "expired",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "FLConfirmationViewExpired",
+        "type": "object"
       },
       "FLDeclineBewerbungPayload": {
         "additionalProperties": false,
@@ -4680,6 +4650,23 @@
           "registrierungen"
         ],
         "title": "FLEinwilligungWithdrawalReport",
+        "type": "object"
+      },
+      "FLEmailPayload": {
+        "additionalProperties": false,
+        "description": "One mailbox, in the body: an address on a path or in a query reaches the edge's access line.",
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "FLEmailPayload",
         "type": "object"
       },
       "FLEntryKnownTeam": {
@@ -8092,22 +8079,6 @@
         "title": "FLPostBewerbungPayload",
         "type": "object"
       },
-      "FLPostGrantPayload": {
-        "additionalProperties": false,
-        "properties": {
-          "email": {
-            "maxLength": 254,
-            "minLength": 1,
-            "title": "Email",
-            "type": "string"
-          }
-        },
-        "required": [
-          "email"
-        ],
-        "title": "FLPostGrantPayload",
-        "type": "object"
-      },
       "FLPostRegistrierungPayload": {
         "additionalProperties": false,
         "description": "One pupil registering through a team's link.\n\nThe team, the season, the state, the deadline and the confirmation link come from the invite and the clock, never from this body.",
@@ -8598,21 +8569,6 @@
         "title": "FLRegistrierungConfirmationViewConfirmed",
         "type": "object"
       },
-      "FLRegistrierungConfirmationViewExpired": {
-        "description": "A lapsed link, or one whose club left the season, which opens nothing more.",
-        "properties": {
-          "state": {
-            "const": "expired",
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "FLRegistrierungConfirmationViewExpired",
-        "type": "object"
-      },
       "FLRegistrierungConfirmationViewValid": {
         "description": "A standing link: what the pupil registered for, until when, and the age bounds their answer is judged by.",
         "properties": {
@@ -8756,20 +8712,6 @@
           "deviates_from"
         ],
         "title": "FLRegistrierungPerson",
-        "type": "object"
-      },
-      "FLRegistrierungSweepResponse": {
-        "description": "One season's pass: the rows it passed over, which the next pass meets again.",
-        "properties": {
-          "failed": {
-            "title": "Failed",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "failed"
-        ],
-        "title": "FLRegistrierungSweepResponse",
         "type": "object"
       },
       "FLReplaceSaisonTeamPayload": {
@@ -9329,7 +9271,7 @@
         "type": "object"
       },
       "FLSaisonRetentionResponse": {
-        "description": "One season's pass over its season rows, fixture answers and match reports: the rows it passed over, which the next pass meets again.",
+        "description": "One season's retention pass: how many of its writes failed, each met again by the next pass.",
         "properties": {
           "failed": {
             "title": "Failed",
@@ -9924,21 +9866,6 @@
           "answered_at"
         ],
         "title": "FLSchiedsrichterConfirmationViewConfirmed",
-        "type": "object"
-      },
-      "FLSchiedsrichterConfirmationViewExpired": {
-        "description": "A lapsed link, which opens nothing more.",
-        "properties": {
-          "state": {
-            "const": "expired",
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "FLSchiedsrichterConfirmationViewExpired",
         "type": "object"
       },
       "FLSchiedsrichterConfirmationViewValid": {
@@ -14661,23 +14588,6 @@
         "title": "FLSpieltagAdminResponse",
         "type": "object"
       },
-      "FLSubjectPayload": {
-        "additionalProperties": false,
-        "description": "Which mailbox is asking, folded to the one spelling the join, the header and the log agree on.",
-        "properties": {
-          "email": {
-            "maxLength": 254,
-            "minLength": 1,
-            "title": "Email",
-            "type": "string"
-          }
-        },
-        "required": [
-          "email"
-        ],
-        "title": "FLSubjectPayload",
-        "type": "object"
-      },
       "FLSubjectResponse": {
         "description": "Which confirmed, live records one mailbox matches, and the grant it holds.",
         "properties": {
@@ -16586,7 +16496,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLAccountAddressChangePayload"
+                "$ref": "#/components/schemas/FLEmailPayload"
               }
             }
           },
@@ -17648,7 +17558,7 @@
                     "mapping": {
                       "confirmed": "#/components/schemas/FLBewerbungEinwilligungViewAnswered",
                       "declined": "#/components/schemas/FLBewerbungEinwilligungViewAnswered",
-                      "expired": "#/components/schemas/FLBewerbungEinwilligungViewExpired",
+                      "expired": "#/components/schemas/FLConfirmationViewExpired",
                       "saison_past": "#/components/schemas/FLBewerbungEinwilligungViewSaisonPast",
                       "valid": "#/components/schemas/FLBewerbungEinwilligungViewValid"
                     },
@@ -17665,7 +17575,7 @@
                       "$ref": "#/components/schemas/FLBewerbungEinwilligungViewAnswered"
                     },
                     {
-                      "$ref": "#/components/schemas/FLBewerbungEinwilligungViewExpired"
+                      "$ref": "#/components/schemas/FLConfirmationViewExpired"
                     }
                   ],
                   "title": "Response Bewerbungen Get Confirmation View"
@@ -17753,7 +17663,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FLBewerbungSweepResponse"
+                  "$ref": "#/components/schemas/FLSaisonRetentionResponse"
                 }
               }
             },
@@ -18131,7 +18041,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLPostGrantPayload"
+                "$ref": "#/components/schemas/FLEmailPayload"
               }
             }
           },
@@ -18528,7 +18438,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLSubjectPayload"
+                "$ref": "#/components/schemas/FLEmailPayload"
               }
             }
           },
@@ -18570,7 +18480,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLSubjectPayload"
+                "$ref": "#/components/schemas/FLEmailPayload"
               }
             }
           },
@@ -18909,7 +18819,7 @@
                   "discriminator": {
                     "mapping": {
                       "confirmed": "#/components/schemas/FLRegistrierungConfirmationViewConfirmed",
-                      "expired": "#/components/schemas/FLRegistrierungConfirmationViewExpired",
+                      "expired": "#/components/schemas/FLConfirmationViewExpired",
                       "valid": "#/components/schemas/FLRegistrierungConfirmationViewValid"
                     },
                     "propertyName": "state"
@@ -18922,7 +18832,7 @@
                       "$ref": "#/components/schemas/FLRegistrierungConfirmationViewConfirmed"
                     },
                     {
-                      "$ref": "#/components/schemas/FLRegistrierungConfirmationViewExpired"
+                      "$ref": "#/components/schemas/FLConfirmationViewExpired"
                     }
                   ],
                   "title": "Response Registrierungen Get Confirmation View"
@@ -19010,7 +18920,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FLRegistrierungSweepResponse"
+                  "$ref": "#/components/schemas/FLSaisonRetentionResponse"
                 }
               }
             },
@@ -20221,7 +20131,7 @@
                   "discriminator": {
                     "mapping": {
                       "confirmed": "#/components/schemas/FLSchiedsrichterConfirmationViewConfirmed",
-                      "expired": "#/components/schemas/FLSchiedsrichterConfirmationViewExpired",
+                      "expired": "#/components/schemas/FLConfirmationViewExpired",
                       "valid": "#/components/schemas/FLSchiedsrichterConfirmationViewValid"
                     },
                     "propertyName": "state"
@@ -20234,7 +20144,7 @@
                       "$ref": "#/components/schemas/FLSchiedsrichterConfirmationViewConfirmed"
                     },
                     {
-                      "$ref": "#/components/schemas/FLSchiedsrichterConfirmationViewExpired"
+                      "$ref": "#/components/schemas/FLConfirmationViewExpired"
                     }
                   ],
                   "title": "Response Schiedsrichter Get Confirmation View"
