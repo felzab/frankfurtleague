@@ -45,7 +45,7 @@ type FLBewerbungStatus = Literal["submitted", "accepted", "declined"]
 type FLBewerbungSeatState = Literal["valid", "confirmed", "declined", "expired"]
 
 
-class _FLBewerbungSeatState(BaseReadModel):
+class _FLBewerbungConfirmationBase(BaseReadModel):
     """One seat's confirmation bookkeeping, as the record and the read share it."""
 
     # The day the link was last mailed; a re-send moves it. Null on a seat the submission owed no mail, its mailbox at its
@@ -59,7 +59,7 @@ class _FLBewerbungSeatState(BaseReadModel):
     declined_at: CustomOptionalDateString
 
 
-class FLBewerbungConfirmation(_FLBewerbungSeatState):
+class FLBewerbungConfirmation(_FLBewerbungConfirmationBase):
     """One seat's confirmation bookkeeping as the triage reads it, without its link's hashes."""
 
     # What became of the last mail owed this seat, as the read joins it from the Postausgang: no seat stores it, and null
@@ -144,7 +144,7 @@ class FLBewerbung(BaseReadModel):
     confirmations: FLBewerbungConfirmations
 
 
-class FLBewerbungConfirmationRecord(_FLBewerbungSeatState):
+class FLBewerbungConfirmationRecord(_FLBewerbungConfirmationBase):
     """One seat's bookkeeping as `bewerbungen` stores it: the hash of every link it was mailed, each live until a re-send."""
 
     token_hashes: list[str]
