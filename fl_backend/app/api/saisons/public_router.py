@@ -105,7 +105,7 @@ def _opening_spiel_pipeline(saison_id: str) -> list[Mapping[str, Any]]:
         {"$match": {"saison_id": saison_id, "saison_phase": "gruppenphase", "date": {"$type": "string"}}},
         # A null sorts ahead of every time, so an untimed fixture would otherwise hide the opening day's Anpfiff.
         {"$set": {"untimed": {"$ne": [{"$type": "$time"}, "string"]}}},
-        {"$sort": {"date": 1, "untimed": 1, "time": 1}},
+        {"$sort": {"date": 1, "untimed": 1, "time": 1, "spiel_nr": 1}},
         # Ahead of the lookups, so they join the one match served rather than every dated one.
         {"$limit": 1},
         SPIELTAG_POSITION_LOOKUP,
