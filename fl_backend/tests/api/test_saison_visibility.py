@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -20,9 +20,6 @@ PLANNED = "2026"
 SEEDED = [saison_document(ARCHIVED, "past"), saison_document(RUNNING, "active"), saison_document(PLANNED, "future")]
 
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
-
 # Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
 # from being left as a claim.
 @pytest.fixture(scope="module")
@@ -36,17 +33,14 @@ async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
         yield mongo_replica_set_url
 
 
-async def on_a_league(url: str, body: Body) -> Any:
-    return await body(shared_client(url)[DATABASE_NAME])
-
-
-async def frame_read(database: AsyncDatabase) -> Any:
+async def frame_read(url: str) -> Any:
+    database: AsyncDatabase = shared_client(url)[DATABASE_NAME]
     return await get_frame(saisons_collection=database[Collection.SAISONS])
 
 
 @pytest.mark.db
 class TestTheFrame:
     async def test_it_lists_the_readable_seasons_newest_first_beside_the_active_one(self, seeded_league: str):
-        response = await on_a_league(seeded_league, frame_read)
+        response = await frame_read(seeded_league)
 
         assert ([saison.id for saison in response.saisons], response.active_saison_id) == ([RUNNING, ARCHIVED], RUNNING)
