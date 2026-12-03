@@ -493,7 +493,7 @@ async def post_confirmation(
                     text_versions=by_choice(answer_data.text_versions),
                     whatsapp=answer_data.whatsapp,
                     media=answer_data.media,
-                    at=utc_stamp(germany_now),
+                    at=at,
                     # A season row carries no deletion notice.
                     takes_the_notice_back=False,
                 ),
@@ -586,7 +586,7 @@ async def post_confirmation(
                     text_versions=by_choice(answer_data.text_versions),
                     whatsapp=answer_data.whatsapp,
                     media=answer_data.media,
-                    at=utc_stamp(germany_now),
+                    at=at,
                     takes_the_notice_back=leaving_moves_the_deletion_day(kontakte=kontakte, confirmations=confirmations, seats=seats),
                 ),
                 session=session,
