@@ -112,7 +112,7 @@ class FLSchiedsrichterRecord(FLSchiedsrichter, Anchored):
     confirmation: FLSchiedsrichterConfirmationRecord
 
     @model_validator(mode="after")
-    def _cites_a_referees_wordings(self) -> Self:
+    def _cites_a_schiedsrichters_wordings(self) -> Self:
         if self.einwilligung is not None:
             cite_their_kind(self.einwilligung.evidence, FLSchiedsrichterTextVersions)
         return self

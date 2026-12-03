@@ -10,7 +10,7 @@ from app.api.identity.crud import refuse_without_a_seat
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_spieler
 from app.api.saisons.schemas import FLOwnSaisonsResponse, FLSaisonRules, FLSpielerSaisonSelfResponse
-from app.api.saisons.services import matchday_of
+from app.api.saisons.services import spieltag_of
 from app.api.spieler.crud import find_a_taken_rolle
 from app.api.spieler.schemas import (
     FLKaderResponse,
@@ -317,6 +317,6 @@ async def get_self_saison(
         )
     )
     kader = row["kader"][0] if row["kader"] else None
-    spiele = [] if kader is None else [{**spiel_raw, **matchday_of(spiel_raw)} for spiel_raw in kader["spiele"]]
+    spiele = [] if kader is None else [{**spiel_raw, **spieltag_of(spiel_raw)} for spiel_raw in kader["spiele"]]
 
     return FLSpielerSaisonSelfResponse.model_validate({"saison_id": saison_id, "kader": kader, "spiele": spiele})

@@ -72,11 +72,11 @@ def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
 
 
 def draw(groups: int, teams: int, qualifiers: int, entered: Sequence[EnteredTeam] | None = None) -> Spielplan:
-    season = rules(groups=groups, teams=teams, qualifiers=qualifiers)
-    return draw_spielplan(saison_id=SAISON_ID, rules=season, entered=entered_for(groups, teams) if entered is None else entered)
+    saison = rules(groups=groups, teams=teams, qualifiers=qualifiers)
+    return draw_spielplan(saison_id=SAISON_ID, rules=saison, entered=entered_for(groups, teams) if entered is None else entered)
 
 
-def matchday_phases(plan: Spielplan) -> dict[ObjectId, FLSaisonPhase]:
+def spieltag_phases(plan: Spielplan) -> dict[ObjectId, FLSaisonPhase]:
     return {spieltag["_id"]: spieltag["saison_phase"] for spieltag in plan.spieltage}
 
 
@@ -113,7 +113,7 @@ class TestTheCircleMethodPairsAGroup:
         assert len(circle_rounds(teams)) == group_spieltage(teams)
 
     @pytest.mark.parametrize("teams", GROUP_SIZES)
-    def test_every_round_holds_the_matches_a_matchday_expects(self, teams: int):
+    def test_every_round_holds_the_matches_a_spieltag_expects(self, teams: int):
         """One group's share of a group matchday's matches; an odd group pairs all but the club on its bye."""
 
         assert [len(pairs) for pairs in circle_rounds(teams)] == [group_spiele_per_spieltag(1, teams)] * group_spieltage(teams)
@@ -188,7 +188,7 @@ def best_possible(groups: int, qualifiers: int) -> Score:
 
 
 class TestTheTableCoversTheWritePath:
-    def test_the_construction_answers_every_combination_a_season_can_be_saved_in(self):
+    def test_the_construction_answers_every_combination_a_saison_can_be_saved_in(self):
         """Derived from the rules bounds and the refusal, so widening either cannot strand a legal season with nothing to draw from."""
 
         for groups, qualifiers in legal_combinations():
@@ -225,9 +225,9 @@ class TestTheConstructionScoresTheBestThereIs:
         assert score(bracket_seeding(number_of_gruppen=key[0], qualifiers_per_gruppe=key[1])) == best_possible(*key)
 
 
-class TestTheDrawIsTheSeasonTheRulesDescribe:
+class TestTheDrawIsTheSaisonTheRulesDescribe:
     @pytest.mark.parametrize("shape", SHAPES)
-    def test_each_phase_gets_the_matchdays_its_schedule_names(self, shape: tuple[int, int, int]):
+    def test_each_phase_gets_the_spieltage_its_schedule_names(self, shape: tuple[int, int, int]):
         groups, teams, qualifiers = shape
         plan = draw(*shape)
         drawn = [(spieltag["saison_phase"], spieltag["position"]) for spieltag in plan.spieltage]
@@ -239,19 +239,19 @@ class TestTheDrawIsTheSeasonTheRulesDescribe:
         ]
 
     @pytest.mark.parametrize("shape", SHAPES)
-    def test_every_matchday_holds_the_matches_its_phase_expects(self, shape: tuple[int, int, int]):
+    def test_every_spieltag_holds_the_matches_its_phase_expects(self, shape: tuple[int, int, int]):
         """A matchday off this count plays a season its rules do not describe."""
 
         groups, teams, qualifiers = shape
-        season = rules(groups=groups, teams=teams, qualifiers=qualifiers)
+        saison = rules(groups=groups, teams=teams, qualifiers=qualifiers)
         plan = draw(*shape)
-        phases = matchday_phases(plan)
+        phases = spieltag_phases(plan)
 
         held: dict[ObjectId, int] = {spieltag_id: 0 for spieltag_id in phases}
         for spiel in plan.spiele:
             held[spiel["spieltag_id"]] += 1
 
-        per_spieltag = {entry.phase: entry.spiele_per_spieltag for entry in schedule_for(season)}
+        per_spieltag = {entry.phase: entry.spiele_per_spieltag for entry in schedule_for(saison)}
 
         assert held == {spieltag_id: per_spieltag[phase] for spieltag_id, phase in phases.items()}
 
@@ -260,8 +260,8 @@ class TestTheDrawIsTheSeasonTheRulesDescribe:
         """And the Finale's matchday adds the match for third place wherever semi-finals precede it."""
 
         groups, teams, qualifiers = shape
-        season = rules(groups=groups, teams=teams, qualifiers=qualifiers)
-        remaining = qualifier_count(season)
+        saison = rules(groups=groups, teams=teams, qualifiers=qualifiers)
+        remaining = qualifier_count(saison)
         drawn: dict[FLSaisonPhase, int] = {}
         for spiel in draw(*shape).spiele:
             if spiel["saison_phase"] != "gruppenphase":
@@ -293,7 +293,7 @@ class TestTheDrawIsTheSeasonTheRulesDescribe:
         ]
 
     @pytest.mark.parametrize("shape", SHAPES)
-    def test_no_team_stands_twice_on_one_matchday(self, shape: tuple[int, int, int]):
+    def test_no_team_stands_twice_on_one_spieltag(self, shape: tuple[int, int, int]):
         """The rule `judge_spieltag_occupancy` enforces at the write path, held here by construction instead."""
 
         seen: set[tuple[ObjectId, ObjectId]] = set()
@@ -304,7 +304,7 @@ class TestTheDrawIsTheSeasonTheRulesDescribe:
                     seen.add((spiel["spieltag_id"], side["team_id"]))
 
 
-class TestSpielNrRunsOnceThroughTheSeason:
+class TestSpielNrRunsOnceThroughTheSaison:
     @pytest.mark.parametrize("shape", SHAPES)
     def test_it_runs_in_playing_order(self, shape: tuple[int, int, int]):
         """Phase, then matchday, then group -- so reading a season by number reads it in the order it is played."""
@@ -332,7 +332,7 @@ class TestTheEmittedDocumentsReadBack:
 
         # True of every shape, so asked of one holding group and knockout fixtures alike.
         plan = draw(2, 4, 2)
-        phases = matchday_phases(plan)
+        phases = spieltag_phases(plan)
 
         for spieltag in plan.spieltage:
             # `type(...) is int`, since `bson.Int64` fails the declared `"int"` and passes `isinstance`.
@@ -368,8 +368,8 @@ class TestASpielIsEitherDrawnOrWired:
         """The one round no earlier fixture can feed, so its sides name a group and a placing instead."""
 
         groups, teams, qualifiers = shape
-        season = rules(groups=groups, teams=teams, qualifiers=qualifiers)
-        opening = knockout_phases_for(qualifier_count(season))[0]
+        saison = rules(groups=groups, teams=teams, qualifiers=qualifiers)
+        opening = knockout_phases_for(qualifier_count(saison))[0]
         wired = [
             (quelle["gruppe"], quelle["platz"])
             for spiel in draw(*shape).spiele
@@ -384,8 +384,8 @@ class TestASpielIsEitherDrawnOrWired:
         """Left to right, winners only: the one `verlierer` pair is the match for third place, judged on its own below."""
 
         groups, teams, qualifiers = shape
-        season = rules(groups=groups, teams=teams, qualifiers=qualifiers)
-        rounds = knockout_phases_for(qualifier_count(season))
+        saison = rules(groups=groups, teams=teams, qualifiers=qualifiers)
+        rounds = knockout_phases_for(qualifier_count(saison))
         plan = draw(*shape)
         by_phase: dict[FLSaisonPhase, list[int]] = {}
         for spiel in plan.spiele:
@@ -410,7 +410,7 @@ class TestASpielIsEitherDrawnOrWired:
 
 class TestTheSemiFinalLosersPlayForThirdPlace:
     @pytest.mark.parametrize("shape", SHAPES)
-    def test_the_finale_matchday_opens_with_the_two_semi_finals_losers(self, shape: tuple[int, int, int]):
+    def test_the_finale_spieltag_opens_with_the_two_semi_finals_losers(self, shape: tuple[int, int, int]):
         """Before the final, so the matchday is played in the order its numbers read."""
 
         plan = draw(*shape)
@@ -453,10 +453,10 @@ def refusal_for(
     return find_spielplan_refusal(saison_status=saison_status, spiele_drawn=spiele_drawn, rules=rules, occupancy_by_gruppe=occupancy)
 
 
-class TestAFinishedSeason:
+class TestAFinishedSaison:
     """`saison_past`: a finished season's table is the record of what happened, and a draw would reopen it."""
 
-    def test_a_past_season_refuses_the_draw(self):
+    def test_a_past_saison_refuses_the_draw(self):
         refusal = refusal_for(saison_status="past")
 
         assert refusal is not None

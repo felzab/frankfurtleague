@@ -25,10 +25,10 @@ class CreateState(NamedTuple):
 def listed_create_state(saisons_raw: Iterable[Mapping[str, Any]]) -> tuple[str, bool]:
     """The id the next create mints and whether a `future` season stands, judged over every season already read."""
 
-    seasons = list(saisons_raw)
-    newest = max((str(raw["_id"]) for raw in seasons), default=None)
+    saisons = list(saisons_raw)
+    newest = max((str(raw["_id"]) for raw in saisons), default=None)
 
-    return next_saison_id(newest), any(raw["status"] == "future" for raw in seasons)
+    return next_saison_id(newest), any(raw["status"] == "future" for raw in saisons)
 
 
 async def pull_create_state(*, saisons_collection: ReadCollection, session: AsyncClientSession | None = None) -> CreateState:

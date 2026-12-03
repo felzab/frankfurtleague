@@ -146,7 +146,7 @@ def _tiers(
 ) -> list[list[FLTeam]]:
     """`teams` in descending bands; a band of one is a decided position.
 
-    `punkte` is an argument because `build_decided_standings` ranks these same teams under results
+    `punkte` is an argument because `build_decided_tabellen` ranks these same teams under results
     that have not happened yet.
     """
 
@@ -191,7 +191,7 @@ def _decided_on(spiele: Iterable[FLSpielCommon]) -> str | None:
     return max(days, default=None)
 
 
-def in_the_season_when_decided(austritt: FLAustritt | None, decided_on: str | None) -> bool:
+def in_the_saison_when_decided(austritt: FLAustritt | None, decided_on: str | None) -> bool:
     """Whether a club still stood in the season on the day a place was decided, so the place is its to keep.
 
     Strictly before the exit, its own day and a place not yet dated counting as after it, for either route out, since no
@@ -204,7 +204,7 @@ def in_the_season_when_decided(austritt: FLAustritt | None, decided_on: str | No
 def _may_hold_a_platz(team: FLTeam, still_to_play: int, decided_on: str | None) -> bool:
     """Whether a team can hold a placing: in the season when its group was decided, with a match that counts or still could."""
 
-    return in_the_season_when_decided(team.austritt, decided_on) and team.statistik.count_played_spiele + still_to_play > 0
+    return in_the_saison_when_decided(team.austritt, decided_on) and team.statistik.count_played_spiele + still_to_play > 0
 
 
 def build_tabelle(teams: Iterable[FLTeam], spiele: Iterable[FLSpielCommon], rules: FLSaisonRules) -> FLTabelle:
@@ -220,7 +220,7 @@ def build_tabelle(teams: Iterable[FLTeam], spiele: Iterable[FLSpielCommon], rule
     # The same day `_tiers` decides each group on, so the table and the bracket agree on who holds a place.
     by_gruppe = _spiele_by_gruppe(spiele, {team.id: team.gruppe for team in teams})
     decided_on = {gruppe: _decided_on(group_spiele) for gruppe, group_spiele in by_gruppe.items()}
-    still_in = frozenset(team.id for team in teams if in_the_season_when_decided(team.austritt, decided_on.get(team.gruppe)))
+    still_in = frozenset(team.id for team in teams if in_the_saison_when_decided(team.austritt, decided_on.get(team.gruppe)))
 
     tabelle: dict[FLGruppenNames, list[FLTabelleRow]] = {}
     for name, ranked in _ranked_bands(teams, by_gruppe, rules).items():
@@ -269,7 +269,7 @@ def _still_to_play(spiele: Iterable[FLSpielCommon]) -> Mapping[CustomObjectId, i
 
 
 @dataclass(frozen=True)
-class DecidedStanding:
+class DecidedTabelle:
     """Which placings in one group no remaining result can still change.
 
     An absent `by_platz` entry means "not yet" while `is_complete` is false, and a tie the chain
@@ -297,7 +297,7 @@ def _decide_one_gruppe(
     spiele: Sequence[FLSpielCommon],
     rules: FLSaisonRules,
     still_to_play: Mapping[CustomObjectId, int],
-) -> DecidedStanding:
+) -> DecidedTabelle:
     """One group's decided placings, by walking every ending of its open fixtures; none while more than `CERTAINTY_SPIEL_LIMIT` are open."""
 
     # `_spiele_by_gruppe` attributes only fixtures with both sides known, so the two side checks
@@ -317,7 +317,7 @@ def _decide_one_gruppe(
     is_complete = not open_pairs
 
     if len(open_pairs) > CERTAINTY_SPIEL_LIMIT:
-        return DecidedStanding(eligible=len(placeable), is_complete=is_complete, by_platz={})
+        return DecidedTabelle(eligible=len(placeable), is_complete=is_complete, by_platz={})
 
     # Every member, never `placeable` alone: filtering before the ranking drops a departed club's
     # results from the mini-table the displayed table computes with them, so the two surfaces order
@@ -372,7 +372,7 @@ def _decide_one_gruppe(
         if not decided:
             break
 
-    return DecidedStanding(eligible=len(placeable), is_complete=is_complete, by_platz=decided or {})
+    return DecidedTabelle(eligible=len(placeable), is_complete=is_complete, by_platz=decided or {})
 
 
 def _placings(
@@ -417,14 +417,14 @@ def _ranked_bands(
 
     return {
         name: [
-            [_standing_row(team) for team in band]
+            [_tabelle_row(team) for team in band]
             for band in _tiers(members, {team.id: team.statistik.punkte for team in members}, everyone, by_gruppe[name], rules)
         ]
         for name, members in grouped.items()
     }
 
 
-def _standing_row(team: FLTeam) -> FLGruppenTeam:
+def _tabelle_row(team: FLTeam) -> FLGruppenTeam:
     """One ranked team as the table publishes it."""
 
     return FLGruppenTeam(
@@ -436,12 +436,12 @@ def _standing_row(team: FLTeam) -> FLGruppenTeam:
     )
 
 
-def build_decided_standings(
+def build_decided_tabellen(
     teams: Iterable[FLTeam],
     spiele: Iterable[FLSpielCommon],
     rules: FLSaisonRules,
     gruppen: Set[FLGruppenNames] | None = None,
-) -> Mapping[FLGruppenNames, DecidedStanding]:
+) -> Mapping[FLGruppenNames, DecidedTabelle]:
     """Which placing in each group is beyond doubt, and which is still anybody's.
 
     Pass the season's group-phase matches. `gruppen` narrows to the groups worth deciding: the walk

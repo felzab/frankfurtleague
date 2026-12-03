@@ -80,7 +80,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
 
 @pytest.mark.db
-async def test_the_teams_page_lists_the_season_s_teams_by_name_each_departure_marked(seeded_url: str):
+async def test_the_teams_page_lists_the_saison_s_teams_by_name_each_departure_marked(seeded_url: str):
     response = await get_teams(saison_id=SAISON, **wired(get_teams, shared_client(seeded_url)[DATABASE_NAME]))
 
     assert [(team.name, team.austritt_type) for team in response.teams] == [("Alpha", None), ("Beta", "disqualifikation"), ("Delta", None)]

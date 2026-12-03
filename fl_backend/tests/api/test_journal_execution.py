@@ -54,22 +54,22 @@ V = "/api"
 # One person holding a pupil row, a referee row and two seats.
 PERSON = "ortrud.zwiebelmayer@schule.example.org"
 REGISTRANT = "jonas.jungspund@schule.example.org"
-OBJECTING_REFEREE = "kunigunde@schule.example.org"
+OBJECTING_SCHIEDSRICHTER = "kunigunde@schule.example.org"
 # `kontaktperson_document`'s address for a seat named so.
 DECLINER = "ida@example.com"
 
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607870001")
 ROW_OID = ObjectId("6890a1b2c3d4e5f607870002")
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607870011")
-REFEREE_OID = ObjectId("6890a1b2c3d4e5f607870021")
-OBJECTING_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607870023")
+SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607870021")
+OBJECTING_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607870023")
 APPLICATION_OID = ObjectId("6890a1b2c3d4e5f607870031")
 DECLINED_APPLICATION_OID = ObjectId("6890a1b2c3d4e5f607870032")
 REGISTRATION_OID = ObjectId("6890a1b2c3d4e5f607870041")
 
 ROW_LINK = "the-season-rows-link"
 APPLICATION_LINK = "the-applications-link"
-REFEREE_LINK = "the-referees-link"
+SCHIEDSRICHTER_LINK = "the-referees-link"
 
 
 def own(text_versions: TextVersions) -> dict[str, Any]:
@@ -140,7 +140,7 @@ async def seeded(database: AsyncDatabase) -> None:
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
             schiedsrichter_document(
-                REFEREE_OID,
+                SCHIEDSRICHTER_OID,
                 email=PERSON,
                 name="Ortrud Zwiebelmayer",
                 default_payment=20,
@@ -149,12 +149,12 @@ async def seeded(database: AsyncDatabase) -> None:
             ),
             # Entered and mailed earlier, and unanswered: the link the objection is pressed through.
             schiedsrichter_document(
-                OBJECTING_REFEREE_OID,
-                email=OBJECTING_REFEREE,
+                OBJECTING_SCHIEDSRICHTER_OID,
+                email=OBJECTING_SCHIEDSRICHTER,
                 name="Kunigunde Wackelstein",
                 default_payment=20,
                 einwilligung=None,
-                confirmation={**compose_confirmation(today="2126-10-01"), "token_hashes": [hash_token(REFEREE_LINK)]},
+                confirmation={**compose_confirmation(today="2126-10-01"), "token_hashes": [hash_token(SCHIEDSRICHTER_LINK)]},
             ),
         ]
     )
@@ -225,13 +225,13 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
     ),
     "a referee's withdrawal": (
         lambda http, _database: http.patch(
-            f"{V}/schiedsrichter/{REFEREE_OID}/einwilligung",
+            f"{V}/schiedsrichter/{SCHIEDSRICHTER_OID}/einwilligung",
             json=withdrawal(SCHIEDSRICHTER_TEXT_VERSIONS, own(SCHIEDSRICHTER_TEXT_VERSIONS), scope="kader_public", media=False),
             headers=as_person(PERSON),
         ),
         "withdrawal",
         Collection.SCHIEDSRICHTER,
-        REFEREE_OID,
+        SCHIEDSRICHTER_OID,
         [],
     ),
     "a season seat's withdrawal": (
@@ -272,10 +272,10 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
         ["stellvertretung"],
     ),
     "a referee's objection": (
-        lambda http, _database: http.post(f"{V}/schiedsrichter/confirmation/decline", json={"token": REFEREE_LINK}, headers=BASE_AUTH),
+        lambda http, _database: http.post(f"{V}/schiedsrichter/confirmation/decline", json={"token": SCHIEDSRICHTER_LINK}, headers=BASE_AUTH),
         "objection",
         Collection.SCHIEDSRICHTER,
-        OBJECTING_REFEREE_OID,
+        OBJECTING_SCHIEDSRICHTER_OID,
         [],
     ),
 }

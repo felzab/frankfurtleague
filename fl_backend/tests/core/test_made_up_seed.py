@@ -20,7 +20,7 @@ from app.core import clock
 from app.core.config import MONGODB_URI_FILE, SECRET_FILES
 from app.core.exceptions import APIError, FieldCheck, faults_of
 from tests.boot import BACKEND_ROOT, environment, secrets_folder
-from tests.made_up_seed import LANDING_STATES, MadeUpLeague, Season, is_local_server
+from tests.made_up_seed import LANDING_STATES, MadeUpLeague, Saison, is_local_server
 
 # Each a server, or a way of naming one, that is not the local stack's own; named, never the URI itself, since a case's
 # name is printed by every run.
@@ -102,28 +102,28 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
 
     # The rollover is the one write of a status, and it activates a season as it retires the one running: once a season
     # is `past`, one is `active`.
-    statuses = [season.saison["status"] for season in league.played] + [league.planned["status"]]
+    statuses = [seeded.saison["status"] for seeded in league.played] + [league.planned["status"]]
     if "past" in statuses and "active" not in statuses:
         found.append(f"a past season beside none active: {statuses}")
 
-    outgoing: Season | None = None
-    for season in league.played:
-        saison = season.saison
+    outgoing: Saison | None = None
+    for seeded in league.played:
+        saison = seeded.saison
         label = f"season {saison['_id']}"
         if saison["status"] != "future":
             # Each season as its own rollover judged it, its predecessor the season it retired.
             judge(
                 find_activation_refusal(
                     target_status="future",
-                    target_drawn=bool(season.spiele),
-                    spieltage_undated=any(row["start"] is None for row in season.spieltage),
+                    target_drawn=bool(seeded.spiele),
+                    spieltage_undated=any(row["start"] is None for row in seeded.spieltage),
                     outgoing_unplayed=outgoing is not None
                     and any(is_unplayed(ergebnis=row["ergebnis"], sonderereignis=row["sonderereignis"]) for row in outgoing.spiele),
                 ),
                 label,
             )
-        outgoing = season
-        dated = [row for row in season.spieltage if row["start"] is not None]
+        outgoing = seeded
+        dated = [row for row in seeded.spieltage if row["start"] is not None]
         judge(
             find_saison_span_refusal(
                 start_date=saison["start_date"],
@@ -144,7 +144,7 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
                     end=row["end"],
                     saison_start=saison["start_date"],
                     saison_end=saison["end_date"],
-                    spiel_dates=[spiel["date"] for spiel in season.spiele if spiel["spieltag_id"] == row["_id"] and spiel["date"] is not None],
+                    spiel_dates=[spiel["date"] for spiel in seeded.spiele if spiel["spieltag_id"] == row["_id"] and spiel["date"] is not None],
                 ),
                 what,
             )
@@ -158,25 +158,25 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
                 ),
                 what,
             )
-        spans = {row["_id"]: row for row in season.spieltage}
+        spans = {row["_id"]: row for row in seeded.spieltage}
         started = has_started(start_date=saison["start_date"], today=league.today)
-        for spiel in season.spiele:
+        for spiel in seeded.spiele:
             what = f"{label}, match {spiel['spiel_nr']}"
             span = spans[spiel["spieltag_id"]]
             judge(find_spiel_date_refusal(date=spiel["date"], spieltag_start=span["start"], spieltag_end=span["end"]), what)
             judge(find_ergebnis_before_start_refusal(drawn(spiel), FLSpiel.model_validate(spiel), started=started), what)
-        for row in season.rows:
+        for row in seeded.rows:
             if row["austritt"] is not None:
                 judge(find_austritt_refusal(start_date=saison["start_date"], started=started), f"{label}, {row['name']}'s exit")
 
-    fixtures = {spiel["_id"]: spiel for season in league.played for spiel in season.spiele}
+    spiele = {spiel["_id"]: spiel for seeded in league.played for spiel in seeded.spiele}
     for report in league.spielberichte:
-        spiel = fixtures[report["spiel_id"]]
+        spiel = spiele[report["spiel_id"]]
         what = f"the report on match {spiel['spiel_nr']} of season {spiel['saison_id']}"
         judge(find_not_played_refusal(date=spiel["date"], time=spiel["time"], now=league.now), what)
         judge(find_cancelled_refusal(sonderereignis=spiel["sonderereignis"]), what)
     for aufstellung in league.aufstellungen:
-        spiel = fixtures[aufstellung["spiel_id"]]
+        spiel = spiele[aufstellung["spiel_id"]]
         marks = aufstellung_marks(date=spiel["date"], time=spiel["time"], stored=True, now=league.now)
         judge(find_undated_refusal(marks), f"a line-up for match {spiel['spiel_nr']} of season {spiel['saison_id']}")
 

@@ -47,7 +47,7 @@ async def the_editor(database: AsyncDatabase, spieler_id: ObjectId, saison_id: s
 
 @pytest.mark.db
 class TestTheEditor:
-    async def test_it_stands_on_the_season_s_row(self, mongo_replica_set_url: str):
+    async def test_it_stands_on_the_saison_s_row(self, mongo_replica_set_url: str):
         """Anna holds a row in two seasons, each its own number."""
 
         async with on_a_league(mongo_replica_set_url) as database:

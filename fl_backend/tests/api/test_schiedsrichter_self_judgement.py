@@ -32,7 +32,7 @@ RESULT = {"ergebnis": "2:1", "team1_tore": 2, "team2_tore": 1}
         pytest.param(KICK_OFF, RESULT, True, True, id="a match played before an exit dated back over it"),
     ],
 )
-def test_a_past_fixture_is_refereed_and_reportable_and_owes_its_report_unless_a_team_left_by_its_day_and_it_was_never_played(
+def test_a_past_spiel_is_refereed_and_reportable_and_owes_its_report_unless_a_team_left_by_its_day_and_it_was_never_played(
     austritt: str | None, record: dict[str, Any], refereed: bool, owed: bool
 ):
     """Each kicked off with no report sent, in a running season: refereed, its report takes a write, owed unless a side did not turn up."""

@@ -14,7 +14,7 @@ from tests import documents
 from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import saison_document, spiel_document
 from tests.isolation import refused_code
-from tests.season_routes import call_activate
+from tests.saison_routes import call_activate
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -49,7 +49,7 @@ def spiel(saison_id: str, *, ergebnis: str | None) -> dict[str, Any]:
     )
 
 
-def matchday(saison_id: str, position: int, *, start: str | None) -> dict[str, Any]:
+def spieltag(saison_id: str, position: int, *, start: str | None) -> dict[str, Any]:
     """`end` moving with `start`: no write here produces a half-dated matchday."""
 
     return documents.spieltag_document(
@@ -91,7 +91,7 @@ async def statuses_now(database: AsyncDatabase) -> dict[str, str]:
     return {row["_id"]: row["status"] for row in rows}
 
 
-class TestTheRolloverLeavesExactlyOneActiveSeason:
+class TestTheRolloverLeavesExactlyOneActiveSaison:
     async def test_the_incumbent_is_demoted_and_the_target_promoted(self, mongo_replica_set_url: str):
         """A `past` season beside them, which the demotion's filter must leave where it is."""
 
@@ -137,10 +137,10 @@ class TestAMidFlightFailureTakesTheDemotionBack:
         assert statuses == {INCUMBENT: "active", TARGET: "future"}, "the league was left with no active season"
 
 
-class TestTheRolloverRefusesAnUndatedMatchday:
+class TestTheRolloverRefusesAnUndatedSpieltag:
     """`activate_spieltage_undated` through the route, the only thing proving the matchdays are counted."""
 
-    async def test_the_last_undated_matchday_refuses_the_rollover(self, mongo_replica_set_url: str):
+    async def test_the_last_undated_spieltag_refuses_the_rollover(self, mongo_replica_set_url: str):
         """One dated matchday beside it, so the count is what refuses rather than the collection being empty."""
 
         async with on_a_league(
@@ -148,8 +148,8 @@ class TestTheRolloverRefusesAnUndatedMatchday:
             saisons=[saison_document(INCUMBENT, "active"), saison_document(TARGET, "future")],
             spiele=[spiel(TARGET, ergebnis=None), spiel(INCUMBENT, ergebnis="2:1")],
             spieltage=[
-                matchday(TARGET, 1, start=f"{TARGET}-03-01"),
-                matchday(TARGET, 2, start=None),
+                spieltag(TARGET, 1, start=f"{TARGET}-03-01"),
+                spieltag(TARGET, 2, start=None),
             ],
         ) as (database, client):
             code = await refused_code(call_activate(database, client, TARGET))

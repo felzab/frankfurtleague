@@ -63,7 +63,7 @@ ALREADY_CLOSED_SAISON = "2029"
 # The colours `OPEN_SAISON` has assigned, in the palette's order rather than the junction's, and the
 # one another season holds -- which the answer for `OPEN_SAISON` may not carry.
 OPEN_SAISON_FARBEN = ["rot", "gruen", "blau"]
-OTHER_SEASON_FARBE = "magenta"
+OTHER_SAISON_FARBE = "magenta"
 
 
 # `future` by default, which the rule withholds from this tier, so the window has a read of its own; `past` alone
@@ -132,7 +132,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 # an administrator clears it, which is the set the admin sees too.
                 _junction(OPEN_SAISON, *RETIRED_TEAM, trikot_farbe="gruen", austritt=dict(AUSTRITT)),
                 # Another season's assignment, so an answer dropping the season term serves it too.
-                _junction(SHUT_SAISON, *TEAMS[0], trikot_farbe=OTHER_SEASON_FARBE),
+                _junction(SHUT_SAISON, *TEAMS[0], trikot_farbe=OTHER_SAISON_FARBE),
             ]
         )
 
@@ -190,12 +190,12 @@ class TestTheFormRead:
 class TestTheWindowReads:
     """What this tier learns about a `future` season the rule otherwise withholds: the window, and that it is there."""
 
-    async def test_the_open_window_is_the_season_whose_span_holds_today(self, seeded_url: str):
+    async def test_the_open_window_is_the_saison_whose_span_holds_today(self, seeded_url: str):
         """Two near-misses sort ahead of the answer, so a read judging less than the whole predicate picks one of them instead."""
 
         assert window_of(await answered(seeded_url, LANDING))["saison_id"] == OPEN_SAISON
 
-    async def test_of_two_windows_open_today_the_landing_offers_the_newer_seasons(self, mongo_replica_set_url: str):
+    async def test_of_two_windows_open_today_the_landing_offers_the_newer_saisons(self, mongo_replica_set_url: str):
         """Stored older first, so a read keeping the stored order, or sorting the other way, sends schools to the earlier season."""
 
         running = {"open": True, "start": "2026-03-01", "end": "2026-05-31"}
@@ -234,7 +234,7 @@ class TestTheWindowReads:
         assert body["window"]["state"] == "upcoming"
         assert (body["schulen"], body["taken"]) == ([], [])
 
-    async def test_the_body_for_a_season_recording_no_window_carries_no_field_of_the_season(self, seeded_url: str):
+    async def test_the_body_for_a_saison_recording_no_window_carries_no_field_of_the_saison(self, seeded_url: str):
         """Existence is the whole of the narrowing, so the undecoded body is searched."""
 
         response = await answered(seeded_url, f"{PREFIX}/saisons/{WINDOWLESS_SAISON}/form")
@@ -245,7 +245,7 @@ class TestTheWindowReads:
             assert withheld not in response.text
 
 
-class TestASeasonThatHasEndedTakesNoApplication:
+class TestASaisonThatHasEndedTakesNoApplication:
     """A `past` season whose stored window still runs: its dates say open, and the season is over for good."""
 
     async def test_the_landing_passes_over_it(self, mongo_replica_set_url: str):

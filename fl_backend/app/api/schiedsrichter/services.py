@@ -4,7 +4,7 @@ from http import HTTPStatus
 from typing import Any, Final
 
 from app.api.saisons.schemas import SAISON_FRAME_FIELDS, SAISON_FRAME_ORDER
-from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP, SPIELTAG_POSITION_LOOKUP, matchday_of
+from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP, SPIELTAG_POSITION_LOOKUP, spieltag_of
 from app.api.schiedsrichter.schemas import (
     FLSchiedsrichterConfirmationViewConfirmed,
     FLSchiedsrichterConfirmationViewValid,
@@ -40,7 +40,7 @@ def build_unplayed_assignment_filter(schiedsrichter_id: Any) -> Mapping[str, Any
     return {**build_assignment_filter(schiedsrichter_id), **unplayed_filter()}
 
 
-def find_referee_name_refusal(*, taken: bool) -> FieldFault | None:
+def find_schiedsrichter_name_refusal(*, taken: bool) -> FieldFault | None:
     """`duplicate_key` on the name: another referee, a retired one included, holds it.
 
     The unique index still answers a race between two writes, as `duplicate_key` with no field.
@@ -52,7 +52,7 @@ def find_referee_name_refusal(*, taken: bool) -> FieldFault | None:
     return FieldFault(path=("name",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
 
 
-def find_referee_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIError | None:
+def find_schiedsrichter_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIError | None:
     """Why retiring this referee must be refused, or `None`.
 
     `upcoming_spiel_nrs` are the fixtures still to be played that book them, named with their count on the path's id.
@@ -298,7 +298,7 @@ INVITE_FIELDS: Mapping[str, int] = {
 }
 
 
-def build_self_referee_filter(*identifiers: str, schiedsrichter_id: Any = None) -> Mapping[str, Any]:
+def build_self_schiedsrichter_filter(*identifiers: str, schiedsrichter_id: Any = None) -> Mapping[str, Any]:
     """The referee rows of these addresses, retired ones included: a withdrawal reaches them too."""
 
     return {
@@ -309,7 +309,7 @@ def build_self_referee_filter(*identifiers: str, schiedsrichter_id: Any = None) 
 
 
 # The order the account read ranks a person's referee rows in.
-SELF_REFEREE_ORDER: Final[Mapping[str, int]] = {"_id": 1}
+SELF_SCHIEDSRICHTER_ORDER: Final[Mapping[str, int]] = {"_id": 1}
 
 
 def build_self_saisons_pipeline(schiedsrichter_ids: Sequence[Any]) -> list[Mapping[str, Any]]:
@@ -418,7 +418,7 @@ def compose_self_spiel(spiel: Mapping[str, Any], *, now: datetime) -> FLSchiedsr
     return FLSchiedsrichterSpiel.model_validate(
         {
             **spiel,
-            **matchday_of(spiel),
+            **spieltag_of(spiel),
             "spielbestaetigung_id": None if row is None else row["_id"],
             "state": None
             if row is None

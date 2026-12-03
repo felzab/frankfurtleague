@@ -335,14 +335,14 @@ class TestAnEdit:
     async def test_the_four_fields_are_written_and_the_rest_of_the_row_stays(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await send(mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), ANSPRECH, {**PAYLOAD, "nummer": "07"})
-            seasons = await database[Collection.ACTION_LOG].distinct("saison_id", {"action": "spieler.changed"})
+            saisons = await database[Collection.ACTION_LOG].distinct("saison_id", {"action": "spieler.changed"})
             row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": SHARES_THE_SEVEN})
             acts = await acts_of(database)
 
         assert response.status_code == 204, response.text
         assert acts == [("spieler.changed", "kontakt", "Adler", SHARES_THE_SEVEN)]
         # A pupil's row is the season's, and the row names the pupil by id alone.
-        assert seasons == [ACTIVE_SAISON]
+        assert saisons == [ACTIVE_SAISON]
         assert (row["nummer"], row["position"], row["stufe"], row["rolle"]) == ("07", "Tor", "Q1", None)
         assert (row["team_id"], row["is_nachnominiert"], row["inactive_since"]) == (TEAM_A, False, None)
 
@@ -359,10 +359,10 @@ class TestAnEdit:
         assert (row["nummer"], row["version"]) == ("9", 1)
 
 
-class TestAStufeTheSeasonDoesNotOffer:
+class TestAStufeTheSaisonDoesNotOffer:
     """`kader_stufe_not_allowed`: a server refusal, the form's offer being no rule."""
 
-    async def test_a_stufe_outside_the_season_s_list_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str):
+    async def test_a_stufe_outside_the_saison_s_list_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str):
         answer, untouched = await refused_and_untouched(
             mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), ANSPRECH, {**PAYLOAD, "stufe": "E1"}
         )

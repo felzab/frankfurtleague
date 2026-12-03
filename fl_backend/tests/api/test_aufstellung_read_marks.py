@@ -73,7 +73,7 @@ def test_a_day_back_across_a_clock_change_keeps_the_kickoffs_clock_time(
 
 
 @pytest.mark.parametrize(("date", "time"), [(None, TIME), (DATE, None)])
-def test_a_fixture_without_a_day_or_an_hour_has_no_marks(date: str | None, time: str | None):
+def test_a_spiel_without_a_day_or_an_hour_has_no_marks(date: str | None, time: str | None):
     """A fixture holding no kick-off owes no line-up, so a read serves no phase and the pass mails nobody."""
 
     assert aufstellung_marks(date=date, time=time, stored=False, now=ANPFIFF) is None

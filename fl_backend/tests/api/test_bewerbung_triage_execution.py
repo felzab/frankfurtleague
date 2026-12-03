@@ -273,7 +273,7 @@ class TestAnAcceptanceEntersTheSchool:
         assert (row["trikot_farbe"], stored["trikot"]["wunschfarbe"]) == ("gruen", "rot"), "the wish stood in for the assigned colour"
 
 
-class TestTheSeasonsOwnEntryRulesReachTheAcceptance:
+class TestTheSaisonsOwnEntryRulesReachTheAcceptance:
     """The season's own entry rules, each case asserting the writes too, since a refusal stopping none leaves a club no season holds."""
 
     async def test_a_full_group_is_refused_and_no_team_is_created_for_the_new_school(self, mongo_replica_set_url: str):
@@ -303,7 +303,7 @@ class TestTheSeasonsOwnEntryRulesReachTheAcceptance:
         assert code == Code.TEAM_RETIRED
         assert (rows, status) == ([], "submitted")
 
-    async def test_an_active_season_is_refused(self, mongo_replica_set_url: str):
+    async def test_an_active_saison_is_refused(self, mongo_replica_set_url: str):
         """`entry_saison_not_future`, read in-session: `activate_saison` moves `status` in a transaction of its own."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="active") as (database, client):
@@ -317,7 +317,7 @@ class TestTheSeasonsOwnEntryRulesReachTheAcceptance:
         assert code == Code.ENTRY_SAISON_NOT_FUTURE
         assert (teams, rows, status) == (SEEDED_TEAMS, [], "submitted")
 
-    async def test_a_team_the_season_already_holds_is_refused_by_its_own_code(self, mongo_replica_set_url: str):
+    async def test_a_team_the_saison_already_holds_is_refused_by_its_own_code(self, mongo_replica_set_url: str):
         """Two open applications may name one club, and the index alone would answer the second a bare `duplicate_key`."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -506,7 +506,7 @@ def submission_bytes(stored: Mapping[str, Any]) -> bytes:
 class TestADeclineTouchesNothingElse:
     """What the school wrote stays the record the decision was taken against."""
 
-    async def test_it_moves_the_status_and_the_decision_alone_and_writes_no_season_row(self, mongo_replica_set_url: str):
+    async def test_it_moves_the_status_and_the_decision_alone_and_writes_no_saison_row(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             before = await stored_bewerbung(database, PICKED_BEWERBUNG)
             await decline(database, PICKED_BEWERBUNG)
@@ -1002,10 +1002,10 @@ class TestAResend:
         assert after == before
 
 
-class TestAFinishedSeasonTakesNoFreshLink:
+class TestAFinishedSaisonTakesNoFreshLink:
     """Its undecided applications go at the season's end, so a link mailed then would ask a person to answer for nothing."""
 
-    async def test_a_resend_on_a_finished_season_writes_and_mails_nobody(self, mongo_replica_set_url: str):
+    async def test_a_resend_on_a_finished_saison_writes_and_mails_nobody(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, saison_status="past") as (database, client):
             before = await seed_an_open_ansprechperson_seat(database)
             code = await refused_code(resend(database, "ansprechperson"))
@@ -1014,7 +1014,7 @@ class TestAFinishedSeasonTakesNoFreshLink:
         assert code == Code.SAISON_PAST
         assert (after, mails) == (before, [])
 
-    async def test_a_seat_write_on_a_finished_season_writes_and_mails_nobody(self, mongo_replica_set_url: str):
+    async def test_a_seat_write_on_a_finished_saison_writes_and_mails_nobody(self, mongo_replica_set_url: str):
         """The seat write mails its person a fresh link too, so it is refused as the re-send is, its person left unwritten."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="past") as (database, client):

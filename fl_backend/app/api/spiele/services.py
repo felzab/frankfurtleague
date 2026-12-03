@@ -54,7 +54,7 @@ from app.api.spiele.schemas import (
     records_an_absence,
 )
 from app.api.teams.services import offered_gruppen
-from app.api.teams.standings import DecidedStanding, in_the_season_when_decided
+from app.api.teams.tabelle import DecidedTabelle, in_the_saison_when_decided
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -238,7 +238,7 @@ NAME_IS_PUBLIC_KEY = "name_is_public"
 EINSATZ_CONFIRMED = "einsatz_confirmed"
 
 
-def _referee_lookup() -> Mapping[str, Any]:
+def _schiedsrichter_lookup() -> Mapping[str, Any]:
     """The booked referee's current name and consent verdict alone: no address, nothing the admin tier does not serve already."""
 
     return {
@@ -256,7 +256,7 @@ def _referee_lookup() -> Mapping[str, Any]:
     }
 
 
-def _venue_lookup() -> Mapping[str, Any]:
+def _spielort_lookup() -> Mapping[str, Any]:
     """The booked venue's current name and its Maps search, and nothing else of its row."""
 
     return {
@@ -271,7 +271,7 @@ def _venue_lookup() -> Mapping[str, Any]:
     }
 
 
-def _joined_venue() -> Mapping[str, Any]:
+def _joined_spielort() -> Mapping[str, Any]:
     """The venue block with its row's name and link folded in, a fixture with no venue staying null."""
 
     return {
@@ -326,7 +326,7 @@ def _einsatz_confirmed() -> Mapping[str, Any]:
     }
 
 
-def _joined_referee() -> Mapping[str, Any]:
+def _joined_schiedsrichter() -> Mapping[str, Any]:
     """The block with its row's name and both verdicts folded in, an empty slot staying null."""
 
     joined = {
@@ -398,12 +398,12 @@ def build_named_spiele_pipeline(
     return [
         *_ordered(db_filter, sort_by, limit),
         _junctions_lookup(),
-        _venue_lookup(),
+        _spielort_lookup(),
         {
             "$set": {
                 "team1": _joined_side("team1"),
                 "team2": _joined_side("team2"),
-                "spielort": _joined_venue(),
+                "spielort": _joined_spielort(),
             }
         },
         {"$project": dict(projection)},
@@ -423,9 +423,9 @@ def build_spiele_pipeline(
 
     pipeline.append(_confirmations_lookup())
 
-    pipeline.append(_referee_lookup())
+    pipeline.append(_schiedsrichter_lookup())
 
-    pipeline.append(_venue_lookup())
+    pipeline.append(_spielort_lookup())
 
     pipeline.extend(_third_place_stages())
 
@@ -435,8 +435,8 @@ def build_spiele_pipeline(
                 "team1": _joined_side("team1"),
                 "team2": _joined_side("team2"),
                 ANSETZUNG_CONFIRMED: _ansetzung_confirmed(),
-                "schiedsrichter": _joined_referee(),
-                "spielort": _joined_venue(),
+                "schiedsrichter": _joined_schiedsrichter(),
+                "spielort": _joined_spielort(),
             }
         }
     )
@@ -513,7 +513,7 @@ class _BracketWalk:
     """One resolution pass: the season's facts, and the memo and faults it fills so a fixture reached twice resolves once."""
 
     by_nr: Mapping[int, FLSpielCommon]
-    standings: Mapping[FLGruppenNames, DecidedStanding]
+    tabellen: Mapping[FLGruppenNames, DecidedTabelle]
     opening_round_rank: int | None
     shared_sources: frozenset[tuple[Any, ...]]
     memo: dict[int, ResolvedSides]
@@ -557,7 +557,7 @@ def _is_followed(spiel: FLSpielCommon, quelle: FLSpielQuelle, walk: _BracketWalk
     if isinstance(quelle, FLSpielQuelleGruppe):
         # A group the season does not run is handed no standing, and only the round the bracket opens
         # on is fed by a placing.
-        return quelle.gruppe in walk.standings and walk.opening_round_rank == PHASE_RANK[spiel.saison_phase]
+        return quelle.gruppe in walk.tabellen and walk.opening_round_rank == PHASE_RANK[spiel.saison_phase]
 
     source = walk.by_nr.get(quelle.spiel_nr)
 
@@ -569,13 +569,13 @@ def _is_followed(spiel: FLSpielCommon, quelle: FLSpielQuelle, walk: _BracketWalk
 def _seed_from_gruppe(
     spiel: FLSpielCommon,
     quelle: FLSpielQuelleGruppe,
-    standing: DecidedStanding,
+    tabelle: DecidedTabelle,
     walk: _BracketWalk,
 ) -> tuple[FLSpielTeamField | None, bool]:
     """The team a group placing seeds in and whether that maintains the slot, an undecided placing emptying it."""
 
     # A placing this group can never produce reads as a typo, so the slot keeps what it holds.
-    if quelle.platz > standing.eligible:
+    if quelle.platz > tabelle.eligible:
         walk.faults.append(
             FLBracketFaultGruppe(
                 reason="gruppe_too_small", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr, gruppe=quelle.gruppe, platz=quelle.platz
@@ -583,13 +583,13 @@ def _seed_from_gruppe(
         )
         return None, False
 
-    team = standing.by_platz.get(quelle.platz)
+    team = tabelle.by_platz.get(quelle.platz)
     if team is not None:
         return FLSpielTeamField(team_id=team.id, tore=None), True
 
     # Played out and still level on every criterion: naming either team would be a guess, so the
     # slot is emptied and the way past it is to clear the `quelle` by hand.
-    if standing.is_complete:
+    if tabelle.is_complete:
         walk.faults.append(
             FLBracketFaultGruppe(reason="tie_unresolved", spiel_id=spiel.id, spiel_nr=spiel.spiel_nr, gruppe=quelle.gruppe, platz=quelle.platz)
         )
@@ -616,7 +616,7 @@ def _occupant_of(
         return stored, False
 
     if isinstance(quelle, FLSpielQuelleGruppe):
-        return _seed_from_gruppe(spiel, quelle, walk.standings[quelle.gruppe], walk)
+        return _seed_from_gruppe(spiel, quelle, walk.tabellen[quelle.gruppe], walk)
 
     return _outcome_of(quelle.spiel_nr, quelle.ausgang, walk), True
 
@@ -711,7 +711,7 @@ def podium_of(finale: Sequence[FLSpielJoinedInternal]) -> list[tuple[int, FLSpie
         decided = winner_and_loser(spiel.team1, spiel.team2, spiel.elfmeterschiessen)
         if decided is not None:
             places.extend(
-                (platz, side if in_the_season_when_decided(side.austritt, spiel.date) else None)
+                (platz, side if in_the_saison_when_decided(side.austritt, spiel.date) else None)
                 for platz, side in ((first, decided[0]), (first + 1, decided[1]))
             )
 
@@ -727,13 +727,13 @@ def _fault_order(fault: FLBracketFault) -> tuple[int, str, str, int]:
     return (fault.spiel_nr, fault.reason, "", 0)
 
 
-def resolve_bracket(spiele: Iterable[FLSpielCommon], standings: Mapping[FLGruppenNames, DecidedStanding]) -> BracketResolution:
+def resolve_bracket(spiele: Iterable[FLSpielCommon], tabellen: Mapping[FLGruppenNames, DecidedTabelle]) -> BracketResolution:
     """Every fixture of one season whose slots disagree with its wiring, given a standing for each group it runs that a slot names."""
 
     by_nr = {spiel.spiel_nr: spiel for spiel in spiele}
     walk = _BracketWalk(
         by_nr=by_nr,
-        standings=standings,
+        tabellen=tabellen,
         opening_round_rank=_opening_round_rank(by_nr.values()),
         shared_sources=_sources_feeding_two_spiele(by_nr.values()),
         memo={},
@@ -777,14 +777,14 @@ class SaisonMembership:
 
 
 @dataclass(frozen=True)
-class BookedVenue:
+class BookedSpielort:
     """The `spielorte` row a fixture's venue reference names, as it stands now."""
 
     inactive_since: str | None
 
 
 @dataclass(frozen=True)
-class BookedReferee:
+class BookedSchiedsrichter:
     """The `schiedsrichter` row a fixture's referee reference names."""
 
     inactive_since: str | None
@@ -797,8 +797,8 @@ class ResolvedReferences:
     """The venue and the referee this payload's references name, read by the caller to keep this module synchronous."""
 
     #: `None` where the payload names none, and where the id names no row at all.
-    spielort: BookedVenue | None = None
-    schiedsrichter: BookedReferee | None = None
+    spielort: BookedSpielort | None = None
+    schiedsrichter: BookedSchiedsrichter | None = None
 
 
 def _composed_side(submitted: FLSpielTeamFieldPayload | None, tore: int | None) -> FLSpielTeamField | None:
@@ -889,10 +889,10 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
     )
 
 
-def stored_in_slice(spiel_id: CustomObjectId, season: Sequence[FLSpiel]) -> FLSpiel:
+def stored_in_slice(spiel_id: CustomObjectId, saison: Sequence[FLSpiel]) -> FLSpiel:
     """The fixture under edit from the caller's slice, raising where a truncated or wrong-season slice lacks it."""
 
-    stored = next((spiel for spiel in season if spiel.id == spiel_id), None)
+    stored = next((spiel for spiel in saison if spiel.id == spiel_id), None)
     if stored is None:
         raise ValueError(f"the season slice does not hold spiel {spiel_id}, so no refusal over it can be trusted")
 
@@ -946,12 +946,12 @@ def find_ergebnis_before_start_refusal(stored: FLSpiel, patched: FLSpiel, *, sta
 def find_team_not_in_saison_refusal(
     spiel_id: CustomObjectId,
     payload: FLPatchSpielDataPayload,
-    season: Sequence[FLSpiel],
+    saison: Sequence[FLSpiel],
     membership: Mapping[CustomObjectId, SaisonMembership],
 ) -> APIError | None:
     """`eligibility_team_not_in_saison`: a side newly fielding a club the season holds no row for, so a stored one stays correctable."""
 
-    stored = stored_in_slice(spiel_id, season)
+    stored = stored_in_slice(spiel_id, saison)
 
     for submitted, stored_side in ((payload.team1, stored.team1), (payload.team2, stored.team2)):
         if submitted is None or (stored_side is not None and stored_side.team_id == submitted.team_id):
@@ -966,12 +966,12 @@ def find_team_not_in_saison_refusal(
 def find_eligibility_refusal(
     spiel_id: CustomObjectId,
     payload: FLPatchSpielDataPayload,
-    season: Sequence[FLSpiel],
+    saison: Sequence[FLSpiel],
     membership: Mapping[CustomObjectId, SaisonMembership],
 ) -> tuple[FieldFault, ...]:
     """Each side whose club this patch fields past its exit, keyed on the payload's `date`, so an undated fixture is refused."""
 
-    stored = stored_in_slice(spiel_id, season)
+    stored = stored_in_slice(spiel_id, saison)
     faults: list[FieldFault] = []
 
     for label, submitted, stored_side in (("team1", payload.team1, stored.team1), ("team2", payload.team2, stored.team2)):
@@ -1089,22 +1089,22 @@ RESOURCE_PATHS: Final[Mapping[Literal["Spielort", "Schiedsrichter"], FieldPath]]
 def find_booking_refusal(
     spiel_id: CustomObjectId,
     payload: FLPatchSpielDataPayload,
-    season: Sequence[FLSpiel],
+    saison: Sequence[FLSpiel],
     resolved: ResolvedReferences,
     rules: FLSaisonRules,
 ) -> tuple[FieldFault, ...]:
     """Why this patch's venue and referee must be refused, each on its own box, judging only a reference `find_new_bookings` names."""
 
-    stored = stored_in_slice(spiel_id, season)
+    stored = stored_in_slice(spiel_id, saison)
     new = find_new_bookings(stored, payload, rules)
 
-    def unknown(path: FieldPath, chosen: CustomObjectId | None, row: BookedVenue | BookedReferee | None) -> FieldFault | None:
+    def unknown(path: FieldPath, chosen: CustomObjectId | None, row: BookedSpielort | BookedSchiedsrichter | None) -> FieldFault | None:
         if chosen is None or (row is not None and row.inactive_since is None):
             return None
 
         return FieldFault(path=path, code=Code.BOOKING_UNKNOWN_RESOURCE, status=HTTPStatus.CONFLICT)
 
-    def referee() -> FieldFault | None:
+    def schiedsrichter() -> FieldFault | None:
         path = RESOURCE_PATHS["Schiedsrichter"]
         # A booking naming nobody is kept where the fixture stores one, and never made: only an erasure makes one.
         if (
@@ -1123,7 +1123,7 @@ def find_booking_refusal(
 
         return None
 
-    return faults_of((unknown(RESOURCE_PATHS["Spielort"], new.spielort_id, resolved.spielort), referee()))
+    return faults_of((unknown(RESOURCE_PATHS["Spielort"], new.spielort_id, resolved.spielort), schiedsrichter()))
 
 
 @dataclass(frozen=True)
@@ -1215,7 +1215,7 @@ def slots_booked_against(claim: SlotClaim, holders: Sequence[FLSpielSlotHolder],
     ]
 
 
-def find_referee_to_anchor(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> CustomObjectId | None:
+def find_schiedsrichter_to_anchor(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> CustomObjectId | None:
     """The referee the save anchors, read off the functions the booking and clash rules read, so it misses none a rule judged."""
 
     new = find_new_bookings(stored, payload, rules)
@@ -1248,10 +1248,10 @@ def _first_clash(*, date: str, time: str, booked: Sequence[BookedSlot]) -> Booke
     return None
 
 
-def find_result_removal_refusal(spiel_id: CustomObjectId, payload: FLPatchSpielDataPayload, season: Sequence[FLSpiel]) -> APIError | None:
+def find_result_removal_refusal(spiel_id: CustomObjectId, payload: FLPatchSpielDataPayload, saison: Sequence[FLSpiel]) -> APIError | None:
     """Why emptying a side that holds stored goals must be refused."""
 
-    stored = stored_in_slice(spiel_id, season)
+    stored = stored_in_slice(spiel_id, saison)
 
     for submitted, stored_side in ((payload.team1, stored.team1), (payload.team2, stored.team2)):
         if submitted is not None or stored_side is None or stored_side.tore is None:
@@ -1339,8 +1339,8 @@ def find_double_entries(spiele: Sequence[FLSpielJoinedInternal]) -> list[FLBrack
 def find_retired_bookings(
     spiele: Sequence[FLSpielJoinedAdmin],
     *,
-    retired_venues: Mapping[CustomObjectId, str],
-    retired_referees: Mapping[CustomObjectId, str],
+    retired_spielorte: Mapping[CustomObjectId, str],
+    retired_schiedsrichter: Mapping[CustomObjectId, str],
 ) -> list[FLBracketFaultBooking]:
     """`booking_unknown_resource`'s state on a fixture still to be played, wherever it got stored."""
 
@@ -1351,7 +1351,7 @@ def find_retired_bookings(
         if not is_unplayed(ergebnis=spiel.ergebnis, sonderereignis=spiel.sonderereignis):
             continue
 
-        if spiel.spielort is not None and (retired_on := retired_venues.get(spiel.spielort.spielort_id)) is not None:
+        if spiel.spielort is not None and (retired_on := retired_spielorte.get(spiel.spielort.spielort_id)) is not None:
             faults.append(
                 FLBracketFaultBooking(
                     reason="retired_booking",
@@ -1365,12 +1365,12 @@ def find_retired_bookings(
             )
 
         # A booking naming nobody joins no row, so neither a name nor a retirement.
-        referee = spiel.schiedsrichter
+        schiedsrichter = spiel.schiedsrichter
         if (
-            referee is not None
-            and referee.schiedsrichter_id is not None
-            and referee.name is not None
-            and (retired_on := retired_referees.get(referee.schiedsrichter_id)) is not None
+            schiedsrichter is not None
+            and schiedsrichter.schiedsrichter_id is not None
+            and schiedsrichter.name is not None
+            and (retired_on := retired_schiedsrichter.get(schiedsrichter.schiedsrichter_id)) is not None
         ):
             faults.append(
                 FLBracketFaultBooking(
@@ -1378,8 +1378,8 @@ def find_retired_bookings(
                     spiel_id=spiel.id,
                     spiel_nr=spiel.spiel_nr,
                     booking="schiedsrichter",
-                    booking_id=referee.schiedsrichter_id,
-                    name=referee.name,
+                    booking_id=schiedsrichter.schiedsrichter_id,
+                    name=schiedsrichter.name,
                     inactive_since=retired_on,
                 )
             )
@@ -1448,11 +1448,11 @@ class SpieltagVerdict:
 def judge_spieltag_occupancy(
     spiel_id: CustomObjectId,
     payload: FLPatchSpielDataPayload,
-    season: Sequence[FLSpiel],
+    saison: Sequence[FLSpiel],
 ) -> SpieltagVerdict:
     """Where this payload's teams already stand on the same Spieltag."""
 
-    stored = stored_in_slice(spiel_id, season)
+    stored = stored_in_slice(spiel_id, saison)
 
     if payload.team1 is not None and payload.team2 is not None and payload.team1.team_id == payload.team2.team_id:
         return SpieltagVerdict(
@@ -1463,7 +1463,7 @@ def judge_spieltag_occupancy(
     fielded = {side.team_id for side in (payload.team1, payload.team2) if side is not None}
     releases: list[SpieltagRelease] = []
 
-    same_spieltag = (spiel for spiel in season if spiel.id != spiel_id and spiel.spieltag_id == stored.spieltag_id)
+    same_spieltag = (spiel for spiel in saison if spiel.id != spiel_id and spiel.spieltag_id == stored.spieltag_id)
 
     # Sorted, so a refusal names the earliest offending fixture and two runs plan the same releases.
     for other in sorted(same_spieltag, key=lambda spiel: spiel.spiel_nr):
@@ -1499,13 +1499,13 @@ def judge_spieltag_occupancy(
     return SpieltagVerdict(refusal=None, releases=releases)
 
 
-def find_advancement_occupancy_refusal(season: Sequence[FLSpielCommon], advancements: Sequence[SlotAdvancement]) -> APIError | None:
+def find_advancement_occupancy_refusal(saison: Sequence[FLSpielCommon], advancements: Sequence[SlotAdvancement]) -> APIError | None:
     """Why resolving the bracket must be refused, or `None`: the sides it fills from the wiring reach no request's occupancy rule."""
 
     moved = {advancement.spiel_id: advancement for advancement in advancements}
     resolved = [
         spiel.model_copy(update={"team1": moved[spiel.id].team1, "team2": moved[spiel.id].team2}) if spiel.id in moved else spiel
-        for spiel in season
+        for spiel in saison
     ]
 
     # `_fielded_twice` on both sides, so the fault refused here is the one the report shows.
@@ -1513,7 +1513,7 @@ def find_advancement_occupancy_refusal(season: Sequence[FLSpielCommon], advancem
         return {(spiel.spieltag_id, getattr(spiel, side).team_id) for spiel, side in _fielded_twice(spiele)}
 
     # A pair already stored is skipped: refusing over a standing fault would block every edit that could repair it.
-    if not keys(resolved) - keys(season):
+    if not keys(resolved) - keys(saison):
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.SPIELTAG_OCCUPIED_BY_THE_RESOLUTION)
@@ -1563,14 +1563,14 @@ def _wiring_refusal() -> APIError:
 def find_wiring_refusal(
     spiel_id: CustomObjectId,
     payload: FLPatchSpielDataPayload,
-    season: Sequence[FLSpiel],
+    saison: Sequence[FLSpiel],
     *,
     # No default: a caller that forgot it would accept a slot wired to a group the season does not run.
     number_of_gruppen: int,
 ) -> APIError | None:
     """Why this patch's bracket wiring must be refused -- the write path only."""
 
-    stored = stored_in_slice(spiel_id, season)
+    stored = stored_in_slice(spiel_id, saison)
 
     # A group fixture's clubs are the draw's, sent back as stored: another club, or none, would file the fixture under
     # another group or under none, and the table reads a fixture only where both its clubs share a group.
@@ -1580,10 +1580,10 @@ def find_wiring_refusal(
     ):
         return _wiring_refusal()
 
-    by_nr = {spiel.spiel_nr: spiel for spiel in season}
+    by_nr = {spiel.spiel_nr: spiel for spiel in saison}
     used = {
         _quelle_key(quelle)
-        for spiel in season
+        for spiel in saison
         if spiel.id != spiel_id
         for quelle in (spiel.team1_quelle, spiel.team2_quelle)
         if quelle is not None
@@ -1598,7 +1598,7 @@ def find_wiring_refusal(
     # does not depend on which side the admin moved.
     used |= {_quelle_key(quelle) for _, _, quelle, stored_quelle in sides if quelle is not None and quelle == stored_quelle}
 
-    opening_round_rank = _opening_round_rank(season)
+    opening_round_rank = _opening_round_rank(saison)
 
     for _, _, quelle, stored_quelle in sides:
         # The payload replaces the fixture wholesale, so a rule reading it alone would latch every

@@ -27,13 +27,13 @@ from app.api.identity.services import (
     build_erasure_due_page_pipeline,
     build_erasure_grant_pipeline,
     build_erasure_pupil_pipeline,
-    build_erasure_referee_pipeline,
     build_erasure_registrierung_pipeline,
+    build_erasure_schiedsrichter_pipeline,
     build_erasure_seat_pipeline,
     build_open_registrierungen_pipeline,
     build_pupil_pipeline,
-    build_referee_pipeline,
     build_registrierung_pipeline,
+    build_schiedsrichter_pipeline,
     build_seat_pipeline,
     erasure_due,
     find_no_owner_refusal,
@@ -48,8 +48,8 @@ from app.api.identity.services import (
     open_addresses,
     own_entries,
     own_seats,
-    referee_address,
     referenced_addresses,
+    schiedsrichter_address,
     seat_saisons,
     seats_naming,
     statuses_of,
@@ -59,7 +59,7 @@ from app.api.kontakte.crud import erase_kontaktperson_in_session
 from app.api.outbox.services import ERASURE_SPARED_KINDS
 from app.api.registrierungen.crud import erase_registrierungen_in_session
 from app.api.registrierungen.services import build_own_registrierung_filter
-from app.api.schiedsrichter.crud import erase_referee_in_session
+from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
 from app.api.spieler.crud import erase_person_in_session
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
@@ -78,18 +78,18 @@ def _reads(identifier: str, records: RecordCollections) -> tuple[tuple[ReadColle
 
     return (
         (records.saison_teams_collection, build_seat_pipeline(identifier)),
-        (records.schiedsrichter_collection, build_referee_pipeline(identifier)),
+        (records.schiedsrichter_collection, build_schiedsrichter_pipeline(identifier)),
         (records.spieler_collection, build_pupil_pipeline(identifier)),
     )
 
 
-def _judged(identifier: str, seat_rows: Rows, referee_rows: Rows, pupil_rows: Rows) -> FLSubject:
+def _judged(identifier: str, seat_rows: Rows, schiedsrichter_rows: Rows, pupil_rows: Rows) -> FLSubject:
     """The subject the three reads give, each list the live part of the address's own records."""
 
     # Live rows alone, here and in the flag: a retired referee and a withdrawn team grant nothing, and
     # confirming one would open nothing.
     live_seat_rows = [row for row in seat_rows if not_exited(row)]
-    live_schiedsrichter = [row for row in referee_rows if is_live(row) and folds_to(referee_address(row), identifier)]
+    live_schiedsrichter = [row for row in schiedsrichter_rows if is_live(row) and folds_to(schiedsrichter_address(row), identifier)]
 
     # Every live seat naming the address and not only its confirmed ones: the flag below reads an
     # unconfirmed seat's season too, so a seat whose season has no row stays loud whichever list counts it.
@@ -138,28 +138,28 @@ def _judged(identifier: str, seat_rows: Rows, referee_rows: Rows, pupil_rows: Ro
 async def find_subject(identifier: str, records: RecordCollections) -> FLSubject:
     """Every confirmed, live record this folded identifier matches, and whether its granting records are all unconfirmed."""
 
-    seat_rows, referee_rows, pupil_rows = await concurrently(
+    seat_rows, schiedsrichter_rows, pupil_rows = await concurrently(
         *(aggregate_many_from_db(collection=collection, pipeline=pipeline) for collection, pipeline in _reads(identifier, records))
     )
 
-    return _judged(identifier, seat_rows, referee_rows, pupil_rows)
+    return _judged(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
 
 
 async def find_own_entries(identifier: str, records: RecordCollections) -> tuple[FLSubject, frozenset[tuple[EntryKind, Any]]]:
     """The gate's five reads, judged twice: the subject's answer, and every own record of the address."""
 
-    seat_rows, referee_rows, pupil_rows, bewerbung_rows, registrierung_rows = await concurrently(
+    seat_rows, schiedsrichter_rows, pupil_rows, bewerbung_rows, registrierung_rows = await concurrently(
         *(aggregate_many_from_db(collection=collection, pipeline=pipeline) for collection, pipeline in _reads(identifier, records)),
         aggregate_many_from_db(collection=records.bewerbungen_collection, pipeline=build_bewerbung_pipeline(identifier)),
         aggregate_many_from_db(collection=records.registrierungen_collection, pipeline=build_registrierung_pipeline(identifier)),
     )
 
-    subject = _judged(identifier, seat_rows, referee_rows, pupil_rows)
+    subject = _judged(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
 
     return subject, own_entries(
         identifier,
         seat_rows=seat_rows,
-        referee_rows=referee_rows,
+        schiedsrichter_rows=schiedsrichter_rows,
         pupil_rows=pupil_rows,
         bewerbung_rows=bewerbung_rows,
         registrierung_rows=registrierung_rows,
@@ -189,21 +189,21 @@ async def roles_of(
     folded = sign_in_identifier(identifier)
 
     # One read at a time: a session runs one operation at a time, which PyMongo documents and never refuses.
-    seat_rows, referee_rows, pupil_rows = [
+    seat_rows, schiedsrichter_rows, pupil_rows = [
         await aggregate_many_from_db(collection=collection, pipeline=pipeline, session=session)
         for collection, pipeline in _reads(folded, records)
     ]
 
-    return _judged(folded, seat_rows, referee_rows, pupil_rows)
+    return _judged(folded, seat_rows, schiedsrichter_rows, pupil_rows)
 
 
-def roles_from(identifier: str, *, seat_rows: Rows, referee_rows: Rows, pupil_rows: Rows) -> FLSubject:
+def roles_from(identifier: str, *, seat_rows: Rows, schiedsrichter_rows: Rows, pupil_rows: Rows) -> FLSubject:
     """`roles_of`'s answer over rows a caller already read through the subject's own selections.
 
     Each seat row carries `austritt`, `name`, `shorthand`, its seats and its season, and each person row its stamp and retirement.
     """
 
-    return _judged(identifier, seat_rows, referee_rows, pupil_rows)
+    return _judged(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
 
 
 async def refuse_without_a_seat(
@@ -287,7 +287,7 @@ async def resolve_subject(
         identifier=identifier,
         saison_teams=await read(records.saison_teams_collection, build_erasure_seat_pipeline(identifier)),
         bewerbungen=await read(records.bewerbungen_collection, build_erasure_seat_pipeline(identifier)),
-        schiedsrichter=await read(records.schiedsrichter_collection, build_erasure_referee_pipeline(identifier)),
+        schiedsrichter=await read(records.schiedsrichter_collection, build_erasure_schiedsrichter_pipeline(identifier)),
         spieler=next(iter(await read(records.spieler_collection, build_erasure_pupil_pipeline(identifier))), None),
         registrierungen=await read(records.registrierungen_collection, build_erasure_registrierung_pipeline(identifier)),
         address_change=await read(address_changes_collection, build_erasure_address_change_pipeline(identifier)),
@@ -433,7 +433,7 @@ async def erase_everything(
     )
 
     for row in subject.schiedsrichter:
-        await erase_referee_in_session(
+        await erase_schiedsrichter_in_session(
             schiedsrichter_collection=collections.schiedsrichter_collection,
             spiele_collection=collections.spiele_collection,
             spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
@@ -484,11 +484,11 @@ async def unreferenced_of(
         return []
 
     # No ban read beside these: a ban keeps no account, a barred address's going once no record holds it.
-    (seat_rows, bewerbung_rows, referee_rows, pupil_rows, registrierung_rows, grant_rows, carry_rows) = await concurrently(
+    (seat_rows, bewerbung_rows, schiedsrichter_rows, pupil_rows, registrierung_rows, grant_rows, carry_rows) = await concurrently(
         # The sign-in gate's selections, asked for the batch: an address the gate admits is one the sweep keeps.
         aggregate_many_from_db(collection=records.saison_teams_collection, pipeline=build_seat_pipeline(*folded)),
         aggregate_many_from_db(collection=records.bewerbungen_collection, pipeline=build_bewerbung_pipeline(*folded)),
-        aggregate_many_from_db(collection=records.schiedsrichter_collection, pipeline=build_referee_pipeline(*folded)),
+        aggregate_many_from_db(collection=records.schiedsrichter_collection, pipeline=build_schiedsrichter_pipeline(*folded)),
         aggregate_many_from_db(collection=records.spieler_collection, pipeline=build_pupil_pipeline(*folded)),
         aggregate_many_from_db(collection=records.registrierungen_collection, pipeline=build_registrierung_pipeline(*folded)),
         # Every row as stored, never `read_admin_tier_of`: a waiting grant's account stands too.
@@ -506,7 +506,7 @@ async def unreferenced_of(
     referenced = referenced_addresses(
         seat_rows=seat_rows,
         bewerbung_rows=bewerbung_rows,
-        referee_rows=referee_rows,
+        schiedsrichter_rows=schiedsrichter_rows,
         pupil_rows=pupil_rows,
         registrierung_rows=registrierung_rows,
         grant_rows=grant_rows,

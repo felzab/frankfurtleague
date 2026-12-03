@@ -59,7 +59,7 @@ def row(party: dict[str, Any], **overrides: Any) -> dict[str, Any]:
 
 
 TEAM = {"kind": "team", "team_id": ALPHA}
-REFEREE = {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}
+SCHIEDSRICHTER_PARTY = {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}
 
 
 class TestTheDeadline:
@@ -128,16 +128,20 @@ class TestWhyARowCloses:
                     "austritt",
                     id=f"the {kind} told of an exit, ahead of a no-show before the day",
                 )
-                for kind, party in (("club", TEAM), ("referee", REFEREE))
+                for kind, party in (("club", TEAM), ("referee", SCHIEDSRICHTER_PARTY))
             ),
-            pytest.param(REFEREE, {"schiedsrichter": None}, {}, "schiedsrichter_switched", id="the referee taken off"),
+            pytest.param(SCHIEDSRICHTER_PARTY, {"schiedsrichter": None}, {}, "schiedsrichter_switched", id="the referee taken off"),
             pytest.param(
-                REFEREE, {"schiedsrichter": None, "time": "19:00:00"}, {}, "schiedsrichter_switched", id="taken off, ahead of the move"
+                SCHIEDSRICHTER_PARTY,
+                {"schiedsrichter": None, "time": "19:00:00"},
+                {},
+                "schiedsrichter_switched",
+                id="taken off, ahead of the move",
             ),
             pytest.param(TEAM, {"schiedsrichter": None}, {}, None, id="a club's row keeps its referee change"),
             # A party taken off is told so, never of a call-off of a match it no longer plays or officiates.
             pytest.param(
-                REFEREE,
+                SCHIEDSRICHTER_PARTY,
                 {"schiedsrichter": None, "sonderereignis": "ausgefallen"},
                 {},
                 "schiedsrichter_switched",
@@ -152,7 +156,7 @@ class TestWhyARowCloses:
             ),
             # Told it no longer plays or officiates the match, never that it was decided, which reaches nobody.
             pytest.param(
-                REFEREE,
+                SCHIEDSRICHTER_PARTY,
                 {"schiedsrichter": None, "team1": {"team_id": ALPHA, "tore": 2}, "team2": {"team_id": BETA, "tore": 1}},
                 {},
                 "schiedsrichter_switched",
@@ -167,7 +171,7 @@ class TestWhyARowCloses:
             ),
             # Nor of the call-off an early no-show records.
             pytest.param(
-                REFEREE,
+                SCHIEDSRICHTER_PARTY,
                 {"schiedsrichter": None, "sonderereignis": "nichtantreten_team1"},
                 {},
                 "schiedsrichter_switched",
@@ -245,7 +249,7 @@ class TestANoticeIsAboutASlotStillToCome:
     def test_a_closing_other_than_a_move_is_about_the_slot_its_row_asked(self):
         """The referee change ranks ahead of the move, so its notice would be about a slot gone by: the referee is told nothing."""
 
-        asked = row(REFEREE, asked_at=TODAY)
+        asked = row(SCHIEDSRICHTER_PARTY, asked_at=TODAY)
         moved_and_taken_off = spiel(schiedsrichter=None, date=days_after(day=spiel()["date"], days=7))
 
         # The premise: the close shuts the row for the referee change, not the move.

@@ -55,7 +55,7 @@ REMIND_OID = ObjectId("6890a1b2c3d4e5f607960001")
 DELETE_OID = ObjectId("6890a1b2c3d4e5f607960002")
 DECLINED_OID = ObjectId("6890a1b2c3d4e5f607960003")
 ACCEPTED_OID = ObjectId("6890a1b2c3d4e5f607960004")
-OTHER_SEASON_OID = ObjectId("6890a1b2c3d4e5f607960005")
+OTHER_SAISON_OID = ObjectId("6890a1b2c3d4e5f607960005")
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607960011")
 JUNCTION_OID = ObjectId("6890a1b2c3d4e5f607960021")
 
@@ -118,7 +118,7 @@ def the_corpus() -> list[dict[str, Any]]:
             decision={"made_at": "2026-03-01", "reason": None},
         ),
         application(
-            OTHER_SEASON_OID,
+            OTHER_SAISON_OID,
             saison_id=OTHER_SAISON_ID,
             status="declined",
             decision={"made_at": "2025-01-15", "reason": "kein Platz"},
@@ -126,7 +126,7 @@ def the_corpus() -> list[dict[str, Any]]:
     ]
 
 
-def season(saison_id: str, status: str) -> dict[str, Any]:
+def saison(saison_id: str, status: str) -> dict[str, Any]:
     return saison_document(saison_id, status, rules=rules_document(number_of_gruppen=2, teams_per_gruppe=2))
 
 
@@ -156,10 +156,10 @@ async def on_a_league(
     async with a_clean_database(
         url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema, stores_a_refused_shape=stores_a_refused_shape
     ) as (client, database):
-        seasons = [season(SAISON_ID, status), season(OTHER_SAISON_ID, "past")]
+        saisons = [saison(SAISON_ID, status), saison(OTHER_SAISON_ID, "past")]
         if next_status is not None:
-            seasons.append(season(NEXT_SAISON_ID, next_status))
-        await database[Collection.SAISONS].insert_many(seasons)
+            saisons.append(saison(NEXT_SAISON_ID, next_status))
+        await database[Collection.SAISONS].insert_many(saisons)
         await database[Collection.TEAMS].insert_one(team_document(TEAM_OID, TEAM_NAME, "ADX", website_url=None, schulform="gymnasium_g9"))
         await database[Collection.SAISON_TEAMS].insert_one(junction_row())
         await database[Collection.BEWERBUNGEN].insert_many(the_corpus())
@@ -171,9 +171,9 @@ async def sweep(database: AsyncDatabase, client: AsyncMongoClient, today: str = 
     """The two passes in the scheduler's order, the applications' and then the season rows', answering the rows both passed over."""
 
     applications = await sweep_saison(**wired(sweep_saison, database), db=client, today=today, germany_now=now)
-    season_rows = await sweep_saison_retention(**wired(sweep_saison_retention, database), db=client, today=today)
+    saison_rows = await sweep_saison_retention(**wired(sweep_saison_retention, database), db=client, today=today)
 
-    return applications.failed + season_rows.failed
+    return applications.failed + saison_rows.failed
 
 
 async def view(database: AsyncDatabase, token: str) -> Any:
@@ -184,7 +184,7 @@ async def stored(database: AsyncDatabase, bewerbung_id: ObjectId) -> Mapping[str
     return await database[Collection.BEWERBUNGEN].find_one({"_id": bewerbung_id})
 
 
-async def taken_with_the_season(database: AsyncDatabase) -> tuple[bool, bool]:
+async def taken_with_the_saison(database: AsyncDatabase) -> tuple[bool, bool]:
     """Whether the accepted application is gone, and whether its season row's contact block is emptied, as stored."""
 
     row = await database[Collection.SAISON_TEAMS].find_one({"_id": JUNCTION_OID})
@@ -286,7 +286,7 @@ class TestTheReminderClock:
                 await owed(database, "bewerbung_reminder"),
                 await stored(database, REMIND_OID),
                 await stored(database, DELETE_OID),
-                await stored(database, OTHER_SEASON_OID),
+                await stored(database, OTHER_SAISON_OID),
                 await retention_rows(database),
             )
 
@@ -666,7 +666,7 @@ class TestTheDeclineClock:
         assert gone is erased
 
 
-class TestTheSeasonsOwnEndClock:
+class TestTheSaisonsOwnEndClock:
     """The bound on an application nobody decided, which the fourteen-day clock drops as soon as every seat confirms."""
 
     async def test_an_application_every_seat_confirmed_and_nobody_decided_is_erased_and_its_people_told(self, mongo_replica_set_url: str):
@@ -688,7 +688,7 @@ class TestTheSeasonsOwnEndClock:
         # An application undecided at its season's end has not served: only the one confirmed row owes anybody the notice.
         assert [notice["to"] for notice in notices] == ["wraxlington@example.com", "bramblewick@example.com"]
 
-    async def test_nothing_goes_while_the_season_still_runs(self, mongo_replica_set_url: str):
+    async def test_nothing_goes_while_the_saison_still_runs(self, mongo_replica_set_url: str):
         """The row every other clock leaves standing: confirmed by all three and decided by nobody."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -711,14 +711,14 @@ class TestTheSeasonsOwnEndClock:
                 await stored(database, REMIND_OID),
                 await stored(database, DELETE_OID),
                 await database[Collection.OUTBOX].count_documents({}),
-                await taken_with_the_season(database),
+                await taken_with_the_saison(database),
             )
 
         assert after_the_pass == (set(), None, None, 0, (False, False))
 
 
-class TestTheSeasonAndOneClock:
-    async def test_the_application_goes_and_the_contact_block_empties_once_the_next_season_is_past(self, mongo_replica_set_url: str):
+class TestTheSaisonAndOneClock:
+    async def test_the_application_goes_and_the_contact_block_empties_once_the_next_saison_is_past(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, status="past", next_status="past") as (database, client):
             await sweep(database, client)
             document, row = (
@@ -757,10 +757,10 @@ class TestTheSeasonAndOneClock:
 
         assert row is not None and (row["kontakte"], row["confirmations"]) == (None, None)
 
-    async def test_a_season_with_no_successor_yet_keeps_everything(self, mongo_replica_set_url: str):
+    async def test_a_saison_with_no_successor_yet_keeps_everything(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, status="past", next_status=None) as (database, client):
             await sweep(database, client)
-            taken = await taken_with_the_season(database)
+            taken = await taken_with_the_saison(database)
 
         assert taken == (False, False)
 
@@ -861,7 +861,7 @@ class TestOneRowHoldsBackNoOther:
                 database, Collection.ACTION_LOG, {"properties": {"action": {"not": {"enum": ["retention.bewerbungen"]}}}}
             )
             answer = await sweep(database, client, now=MAIL_NOW)
-            left = [await stored(database, row) is not None for row in (OTHER_SEASON_OID, DECLINED_OID, DELETE_OID)]
+            left = [await stored(database, row) is not None for row in (OTHER_SAISON_OID, DECLINED_OID, DELETE_OID)]
             notices, chased = await owed(database, "deletion_notice"), await reminded(database)
 
         # The older season's decline clock, then this season's and its deadline clock's.
@@ -871,8 +871,8 @@ class TestOneRowHoldsBackNoOther:
         assert chased == {REMIND_OID}
 
 
-class TestTheSeasonsWalked:
-    async def test_every_season_is_swept_oldest_first_whatever_its_status(self, mongo_replica_set_url: str):
+class TestTheSaisonsWalked:
+    async def test_every_saison_is_swept_oldest_first_whatever_its_status(self, mongo_replica_set_url: str):
         """A `future` season holds every open application, so a pass walking the running season alone would erase none of them."""
 
         async with on_a_league(mongo_replica_set_url, next_status="future") as (database, client):
@@ -882,7 +882,7 @@ class TestTheSeasonsWalked:
             await sweep(database, client)
             walked, erased = (
                 [row["saison_id"] for row in await retention_rows(database) if row["saison_id"] != SAISON_ID],
-                [await stored(database, row) is None for row in (OTHER_SEASON_OID, SECOND_OID)],
+                [await stored(database, row) is None for row in (OTHER_SAISON_OID, SECOND_OID)],
             )
 
         assert walked == [OTHER_SAISON_ID, NEXT_SAISON_ID]
@@ -936,7 +936,7 @@ def lapsed_row(position: int, seats: tuple[str, ...]) -> dict[str, Any]:
     }
 
 
-class TestTheSeasonRowSeatClock:
+class TestTheSaisonRowSeatClock:
     """A season row's seat its person never confirmed: the mail and the page promise it goes on its day."""
 
     @staticmethod
@@ -979,7 +979,7 @@ class TestTheSeasonRowSeatClock:
 
         assert confirmation["answer"]["reason"] is None
 
-    async def test_a_past_seasons_seat_goes_on_its_day_and_a_confirmed_one_stays(self, mongo_replica_set_url: str):
+    async def test_a_past_saisons_seat_goes_on_its_day_and_a_confirmed_one_stays(self, mongo_replica_set_url: str):
         """The mail's promise holds for a link minted shortly before a rollover: only a confirmed seat is the season's record."""
 
         async with on_a_league(mongo_replica_set_url, status="past", next_status="active") as (database, client):
@@ -1022,7 +1022,7 @@ def a_declined_confirmation(team_id: ObjectId, saison_id: str) -> dict[str, Any]
 
 
 class TestTheReportStripStandsApart:
-    async def test_a_strip_failing_holds_back_neither_the_confirmations_nor_a_block_and_is_passed_over_under_the_season(
+    async def test_a_strip_failing_holds_back_neither_the_confirmations_nor_a_block_and_is_passed_over_under_the_saison(
         self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture
     ):
         """A report the installed validator refuses once stripped: the report strip alone meets it, in its own transaction."""
@@ -1053,8 +1053,8 @@ class TestTheReportStripStandsApart:
         ]
 
 
-class TestTheSeasonsEndStripsItsConfirmations:
-    async def test_its_team_rows_keep_the_answer_alone_and_another_season_keeps_everything(self, mongo_replica_set_url: str):
+class TestTheSaisonsEndStripsItsConfirmations:
+    async def test_its_team_rows_keep_the_answer_alone_and_another_saison_keeps_everything(self, mongo_replica_set_url: str):
         """The club's own row, a replaced club's no clearing names, and the next season's row as the control."""
 
         rows = {
@@ -1083,7 +1083,7 @@ class TestTheSeasonsEndStripsItsConfirmations:
             assert stored[name]["answer"] == stripped, name
         assert stored["next season"]["answer"] == rows["next season"]["answer"]
 
-    async def test_a_season_with_no_block_left_to_clear_is_stripped_all_the_same(self, mongo_replica_set_url: str):
+    async def test_a_saison_with_no_block_left_to_clear_is_stripped_all_the_same(self, mongo_replica_set_url: str):
         """The club entered no contacts, as a replacement's incoming side holds none: no pass clears a block of the season."""
 
         row = a_declined_confirmation(TEAM_OID, SAISON_ID)
@@ -1100,7 +1100,7 @@ class TestTheSeasonsEndStripsItsConfirmations:
         assert (blocks, response) == ([], 0)
         assert stripped["answer"]["reason"] is None
 
-    async def test_a_strip_failing_holds_back_no_block_and_is_passed_over_under_the_season(
+    async def test_a_strip_failing_holds_back_no_block_and_is_passed_over_under_the_saison(
         self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture
     ):
         """A replaced club's row the installed validator refuses, which no block clearing writes: the strip alone meets it."""
@@ -1134,10 +1134,10 @@ class TestTheSeasonsEndStripsItsConfirmations:
 
         assert stripped["answer"] == {**settled["answer"], "reason": None}
 
-    async def test_a_referee_rows_reason_goes_and_its_answer_stays(self, mongo_replica_set_url: str):
+    async def test_a_schiedsrichter_rows_reason_goes_and_its_answer_stays(self, mongo_replica_set_url: str):
         """Settled for the referee with a reason, the next season's twin the control."""
 
-        def referee_row(saison_id: str) -> dict[str, Any]:
+        def schiedsrichter_row(saison_id: str) -> dict[str, Any]:
             return {
                 **a_declined_confirmation(TEAM_OID, saison_id),
                 "party": {"kind": "schiedsrichter", "schiedsrichter_id": ObjectId()},
@@ -1150,7 +1150,7 @@ class TestTheSeasonsEndStripsItsConfirmations:
                 },
             }
 
-        rows = {"this season": referee_row(SAISON_ID), "next season": referee_row(NEXT_SAISON_ID)}
+        rows = {"this season": schiedsrichter_row(SAISON_ID), "next season": schiedsrichter_row(NEXT_SAISON_ID)}
 
         async with on_a_league(mongo_replica_set_url, status="past", next_status="past") as (database, client):
             confirmations = database[Collection.SPIELBESTAETIGUNGEN]
@@ -1168,8 +1168,8 @@ def a_report(saison_id: str, *, remarks: str | None = "Starker Regen ab der Paus
     return documents.spielbericht_document({"_id": ObjectId(), "saison_id": saison_id}, bericht=documents.bericht_document(remarks=remarks))
 
 
-class TestTheSeasonsEndStripsItsReports:
-    async def test_the_remarks_go_and_another_season_keeps_them(self, mongo_replica_set_url: str):
+class TestTheSaisonsEndStripsItsReports:
+    async def test_the_remarks_go_and_another_saison_keeps_them(self, mongo_replica_set_url: str):
         """The scorers, the cards and the proposed result stay: the record of the match."""
 
         reports = {

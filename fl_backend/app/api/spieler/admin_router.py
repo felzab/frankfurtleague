@@ -254,7 +254,7 @@ async def delete_saison_spieler(
     season's squad is its record and is refused.
     """
 
-    async def take_the_player_out(session: AsyncClientSession) -> None:
+    async def take_the_spieler_out(session: AsyncClientSession) -> None:
         # The row first, so an id no squad of the season holds answers 404 rather than a refusal about its season.
         await pull_one_from_db(
             collection=saison_spieler_collection,
@@ -274,7 +274,7 @@ async def delete_saison_spieler(
                 collection=saison_spieler_collection, action="spieler.deregistered", record_id=spieler_id, saison_id=saison_id, session=session
             )
 
-    await transact(db, take_the_player_out)
+    await transact(db, take_the_spieler_out)
 
 
 @router.post(
@@ -295,7 +295,7 @@ async def reactivate_saison_spieler(
     A finished season's squad is its record and is refused.
     """
 
-    async def bring_the_player_back(session: AsyncClientSession) -> None:
+    async def bring_the_spieler_back(session: AsyncClientSession) -> None:
         # Read for the squad the row returns to and the role it comes back holding, which the payload carries neither of.
         stored_raw = await pull_one_from_db(
             collection=saison_spieler_collection,
@@ -356,4 +356,4 @@ async def reactivate_saison_spieler(
                 collection=saison_spieler_collection, action="spieler.reactivated", record_id=spieler_id, saison_id=saison_id, session=session
             )
 
-    await transact(db, bring_the_player_back)
+    await transact(db, bring_the_spieler_back)

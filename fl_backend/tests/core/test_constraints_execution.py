@@ -374,8 +374,8 @@ async def test_the_startup_apply_fails_rather_than_skipping_a_broken_ttl_index(m
 OTHER_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607200010")
 
 
-class TestTwoRefereesOpenRowsOnOneAnsetzung:
-    async def test_each_referee_holds_an_open_row_of_their_own(self, mongo_replica_set_url: str):
+class TestTwoSchiedsrichterOpenRowsOnOneAnsetzung:
+    async def test_each_schiedsrichter_holds_an_open_row_of_their_own(self, mongo_replica_set_url: str):
         """The mint inserts a new referee's row while the old one's is still open, which an index without the referee key refuses."""
 
         async with on_the_shipped_schema(mongo_replica_set_url) as database:

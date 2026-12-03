@@ -9,7 +9,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import PyMongoError
 
-from app.api.aufstellungen.crud import remove_the_seasons_aufstellungen
+from app.api.aufstellungen.crud import remove_the_saisons_aufstellungen
 from app.api.grants.guard import ADMIN_TIER
 from app.api.invitations.schemas import (
     FLInvitation,
@@ -349,12 +349,12 @@ async def get_saison_overview(
     if not read:
         raise DocumentNotFoundError()
 
-    (season,) = read
+    (saison,) = read
     # The internal fixture, which the fault walk needs; every row serves it in the admin shape.
-    spiele = FLSpielJoinedInternalListAdapter.validate_python(season[SPIELE_AS])
+    spiele = FLSpielJoinedInternalListAdapter.validate_python(saison[SPIELE_AS])
     faults = await bracket_faults_of(
         spiele=spiele,
-        rules=FLSaisonRules.model_validate(season["rules"]),
+        rules=FLSaisonRules.model_validate(saison["rules"]),
         saison_id=saison_id,
         spiele_collection=spiele_collection,
         teams_collection=teams_collection,
@@ -362,7 +362,7 @@ async def get_saison_overview(
         schiedsrichter_collection=schiedsrichter_collection,
     )
 
-    return overview_of(read=season, spiele=spiele, faults=faults, now=germany_now)
+    return overview_of(read=saison, spiele=spiele, faults=faults, now=germany_now)
 
 
 @router.post(
@@ -381,7 +381,7 @@ async def post_saison(
     holds at most one planned season.
     """
 
-    async def enter_the_season(session: AsyncClientSession) -> None:
+    async def enter_the_saison(session: AsyncClientSession) -> None:
         state = await pull_create_state(saisons_collection=saisons_collection, session=session)
         refuse(find_saison_create_refusal(future_stands=state.future_stands))
         refuse(find_shape_refusal(stored=None, proposed=state.rules))
@@ -410,7 +410,7 @@ async def post_saison(
         )
         await record_act(collection=saisons_collection, action="saison.created", saison_id=state.saison_id, session=session)
 
-    await transact(db, enter_the_season)
+    await transact(db, enter_the_saison)
 
 
 @router.patch(
@@ -797,7 +797,7 @@ async def post_spielplan(
     A drawn season is drawn again after its undraw.
     """
 
-    async def draw_the_whole_season(session: AsyncClientSession) -> None:
+    async def draw_the_whole_saison(session: AsyncClientSession) -> None:
         # A season id naming nothing raises the 404 here, ahead of any refusal about what it does not hold.
         saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
         rules = FLSaisonRules.model_validate(saison_raw["rules"])
@@ -856,7 +856,7 @@ async def post_spielplan(
 
     # `transact`, not a bare `start_transaction`, and a retry is safe because the draw
     # generates its own ids and wires by `spiel_nr`, never by one.
-    await transact(db, draw_the_whole_season)
+    await transact(db, draw_the_whole_saison)
 
 
 @router.delete(
@@ -879,7 +879,7 @@ async def delete_spielplan(
     Undoing the draw reopens the shape rules to an edit and the groups to an entry.
     """
 
-    async def undraw_the_whole_season(session: AsyncClientSession) -> None:
+    async def undraw_the_whole_saison(session: AsyncClientSession) -> None:
         # A season id naming nothing raises the 404 here.
         saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
 
@@ -902,7 +902,7 @@ async def delete_spielplan(
         # all, each naming the fixture it is about.
         await delete_many_from_db(collection=spielbestaetigungen_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spielberichte_collection, db_filter={"saison_id": saison_id}, session=session)
-        await remove_the_seasons_aufstellungen(aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, session=session)
+        await remove_the_saisons_aufstellungen(aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, session=session)
         await delete_many_from_db(collection=spiele_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spieltage_collection, db_filter={"saison_id": saison_id}, session=session)
 
@@ -921,7 +921,7 @@ async def delete_spielplan(
 
     # `transact`, not a bare `start_transaction`, and a retry is safe because the undraw
     # removes a set by filter rather than by any id it read.
-    await transact(db, undraw_the_whole_season)
+    await transact(db, undraw_the_whole_saison)
 
 
 async def _entered_teams(*, saison_teams_collection: ReadCollection, saison_id: str) -> list[Mapping[str, Any]]:

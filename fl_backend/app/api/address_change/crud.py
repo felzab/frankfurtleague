@@ -46,7 +46,7 @@ from app.api.registrierungen.services import (
     link_is_over,
     registrierung_reference,
 )
-from app.api.schiedsrichter.services import build_self_referee_filter
+from app.api.schiedsrichter.services import build_self_schiedsrichter_filter
 from app.api.spieler.crud import another_pupil_holds
 from app.api.spieler.services import build_self_pupil_filter
 from app.core.clock import german_day
@@ -112,10 +112,10 @@ async def read_the_holdings(
 
     identifier = sign_in_identifier(identifier)
     spieler = await records.spieler_collection.find_one(build_self_pupil_filter(identifier), projection=dict(_SPIELER_FIELDS), session=session)
-    referees = await aggregate_many_from_db(
+    schiedsrichter = await aggregate_many_from_db(
         collection=records.schiedsrichter_collection,
         pipeline=[
-            {"$match": build_self_referee_filter(identifier)},
+            {"$match": build_self_schiedsrichter_filter(identifier)},
             {"$project": dict(_SCHIEDSRICHTER_FIELDS)},
             {"$sort": {"_id": 1}},
         ],
@@ -146,7 +146,7 @@ async def read_the_holdings(
     return Holdings(
         identifier=identifier,
         spieler=spieler,
-        schiedsrichter=[row for row in referees if is_own_schiedsrichter(row, identifier)],
+        schiedsrichter=[row for row in schiedsrichter if is_own_schiedsrichter(row, identifier)],
         seats=[(row, tuple(seats)) for row in seat_rows if (seats := own_seats(row, identifier))],
         bewerbung_seats=[(row, tuple(seats)) for row in bewerbung_rows if (seats := own_seats(row, identifier))],
         registrierungen=registrierungen,
@@ -171,7 +171,7 @@ async def address_taken(email: str, *, records: RecordCollections, occupancy: Oc
     folded = sign_in_identifier(email)
     reads: list[tuple[ReadCollection, Mapping[str, Any]]] = [
         (records.spieler_collection, build_self_pupil_filter(folded)),
-        (records.schiedsrichter_collection, build_self_referee_filter(folded)),
+        (records.schiedsrichter_collection, build_self_schiedsrichter_filter(folded)),
         (records.saison_teams_collection, rows_seating(folded)),
         (records.bewerbungen_collection, rows_seating(folded)),
         (records.registrierungen_collection, build_erasure_registrierung_filter(folded)),

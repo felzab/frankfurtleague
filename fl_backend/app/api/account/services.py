@@ -18,7 +18,7 @@ from app.api.identity.services import holds_a_seat, is_own_registrierung, own_se
 from app.api.kontakte.services import rows_seating
 from app.api.registrierungen.services import build_erasure_registrierung_filter, build_own_registrierung_filter
 from app.api.saisons.services import SAISON_LOOKUP
-from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_REFEREE_ORDER, build_self_referee_filter
+from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_SCHIEDSRICHTER_ORDER, build_self_schiedsrichter_filter
 from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter
 from app.core.clock import utc_stamp
 from app.core.codes import Code
@@ -366,7 +366,7 @@ _KINDS: Final = (
     _Kind(
         report="schiedsrichter",
         collection=DbCollection.SCHIEDSRICHTER,
-        select=build_self_referee_filter,
+        select=build_self_schiedsrichter_filter,
         projection={EINWILLIGUNG_FIELD: 1},
         held_of=_held_by_the_record,
         withheld=WITHHELD_BY_A_PERSON,
@@ -592,11 +592,11 @@ def _compose_schiedsrichter_person(row: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_account_referee_pipeline(identifier: str) -> list[Mapping[str, Any]]:
+def build_account_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     """This address's referee rows as their account entries and the Funktionen the page judges a grant by read them."""
 
     return [
-        {"$match": build_self_referee_filter(identifier)},
+        {"$match": build_self_schiedsrichter_filter(identifier)},
         {
             "$project": {
                 "name": 1,
@@ -608,7 +608,7 @@ def build_account_referee_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 EINWILLIGUNG_FIELD: 1,
             }
         },
-        {"$sort": SELF_REFEREE_ORDER},
+        {"$sort": SELF_SCHIEDSRICHTER_ORDER},
     ]
 
 

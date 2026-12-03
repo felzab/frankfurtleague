@@ -125,13 +125,13 @@ async def get_form(saison_id: str, saisons_collection: SaisonsReadCollection, to
     """
 
     # The whole read under the league's collation, its one name-ordered list being the clubs of the `$lookup`.
-    seasons = await aggregate_many_from_db(
+    saisons = await aggregate_many_from_db(
         collection=saisons_collection, pipeline=build_form_pipeline(saison_id=saison_id), collation=GERMAN_COLLATION
     )
-    if not seasons:
+    if not saisons:
         raise DocumentNotFoundError()
 
-    saison_raw = seasons[0]
+    saison_raw = saisons[0]
     stored = saison_raw.get("bewerbung")
     window = (
         None
@@ -434,7 +434,7 @@ async def post_confirmation(
     at = utc_stamp(germany_now)
     journal = Journal()
 
-    async def answer_on_the_season_row(session: AsyncClientSession) -> None:
+    async def answer_on_the_saison_row(session: AsyncClientSession) -> None:
         """The application's judgement in its order, on the season row holding the token; a miss there is the unknown-token refusal."""
 
         row = await saison_teams_collection.find_one(
@@ -523,7 +523,7 @@ async def post_confirmation(
             build_token_filter(token_hash=token_hash), projection=EINWILLIGUNG_ANSWER_FIELDS, session=session
         )
         if bewerbung_raw is None:
-            await answer_on_the_season_row(session)
+            await answer_on_the_saison_row(session)
             return
 
         seat = seat_holding(bewerbung_raw=bewerbung_raw, token_hash=token_hash)

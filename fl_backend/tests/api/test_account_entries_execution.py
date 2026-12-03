@@ -58,11 +58,11 @@ NOBODY = "niemand@schule.example.org"
 TEAMS = [ObjectId(f"6890a1b2c3d4e5f6078600{n:02d}") for n in range(1, 7)]
 
 PUPIL = ObjectId("6890a1b2c3d4e5f607860101")
-REFEREE_LIVE = ObjectId("6890a1b2c3d4e5f607860111")
-REFEREE_RETIRED = ObjectId("6890a1b2c3d4e5f607860112")
-REFEREE_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860113")
-REFEREE_KAETHE = ObjectId("6890a1b2c3d4e5f607860114")
-REFEREE_RETIRED_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860115")
+SCHIEDSRICHTER_LIVE = ObjectId("6890a1b2c3d4e5f607860111")
+SCHIEDSRICHTER_RETIRED = ObjectId("6890a1b2c3d4e5f607860112")
+SCHIEDSRICHTER_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860113")
+SCHIEDSRICHTER_KAETHE = ObjectId("6890a1b2c3d4e5f607860114")
+SCHIEDSRICHTER_RETIRED_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860115")
 
 BEWERBUNG_PENDING = ObjectId("6890a1b2c3d4e5f607860121")
 BEWERBUNG_DECIDED = ObjectId("6890a1b2c3d4e5f607860122")
@@ -76,15 +76,15 @@ REGISTRIERUNG_KAETHE = ObjectId("6890a1b2c3d4e5f607860135")
 EXPECTED: dict[str, set[tuple[str, str]]] = {
     WILTRUDIS: {
         ("spieler", str(PUPIL)),
-        ("schiedsrichter", str(REFEREE_LIVE)),
-        ("schiedsrichter", str(REFEREE_RETIRED)),
+        ("schiedsrichter", str(SCHIEDSRICHTER_LIVE)),
+        ("schiedsrichter", str(SCHIEDSRICHTER_RETIRED)),
         ("seats", f"{TEAMS[0]}/{PAST}"),
         ("seats", f"{TEAMS[1]}/{ACTIVE}"),
         ("seats", f"{TEAMS[2]}/{ACTIVE}"),
         ("bewerbungen", str(BEWERBUNG_PENDING)),
         ("registrierungen", str(REGISTRIERUNG_NEW)),
     },
-    KAETHE: {("schiedsrichter", str(REFEREE_KAETHE)), ("registrierungen", str(REGISTRIERUNG_KAETHE))},
+    KAETHE: {("schiedsrichter", str(SCHIEDSRICHTER_KAETHE)), ("registrierungen", str(REGISTRIERUNG_KAETHE))},
     ELSEWHERE: set(),
     NOBODY: set(),
 }
@@ -98,9 +98,9 @@ def _einwilligung(text_versions: TextVersions = SPIELER_TEXT_VERSIONS) -> dict[s
     return own_einwilligung_document(text_versions=text_versions, confirmed_at="2026-09-02")
 
 
-def _referee(referee_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
+def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
     return schiedsrichter_document(
-        referee_id,
+        schiedsrichter_id,
         email=email,
         name=name,
         default_payment=20,
@@ -169,11 +169,11 @@ async def _seed(database: AsyncDatabase) -> None:
     )
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
-            _referee(REFEREE_LIVE, WILTRUDIS, "Wiltrudis Ehrenpreis"),
-            _referee(REFEREE_RETIRED, WILTRUDIS, "Wiltrudis E.", inactive_since="2026-07-01"),
-            _referee(REFEREE_UNCONFIRMED, WILTRUDIS, "W. Ehrenpreis", einwilligung=None),
-            _referee(REFEREE_RETIRED_UNCONFIRMED, WILTRUDIS, "W. E. Ehrenpreis", inactive_since="2026-07-01", einwilligung=None),
-            _referee(REFEREE_KAETHE, "kaethe@xn--mller-kva.example.org", "Käthe Müller"),
+            _schiedsrichter(SCHIEDSRICHTER_LIVE, WILTRUDIS, "Wiltrudis Ehrenpreis"),
+            _schiedsrichter(SCHIEDSRICHTER_RETIRED, WILTRUDIS, "Wiltrudis E.", inactive_since="2026-07-01"),
+            _schiedsrichter(SCHIEDSRICHTER_UNCONFIRMED, WILTRUDIS, "W. Ehrenpreis", einwilligung=None),
+            _schiedsrichter(SCHIEDSRICHTER_RETIRED_UNCONFIRMED, WILTRUDIS, "W. E. Ehrenpreis", inactive_since="2026-07-01", einwilligung=None),
+            _schiedsrichter(SCHIEDSRICHTER_KAETHE, "kaethe@xn--mller-kva.example.org", "Käthe Müller"),
         ]
     )
     await database[Collection.SAISON_TEAMS].insert_many(

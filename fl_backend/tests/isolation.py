@@ -83,7 +83,7 @@ class InterleavedCollection:
             await rival()
 
 
-class SeasonsRunningARivalAfterTheSessionRead(InterleavedCollection):
+class SaisonsRunningARivalAfterTheSessionRead(InterleavedCollection):
     """A `saisons` stand-in running its rival once inside a transaction: just after a `find_one`, or just before a read-and-anchor."""
 
     async def find_one(self, *args: Any, **kwargs: Any) -> Any:

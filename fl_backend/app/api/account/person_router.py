@@ -12,7 +12,7 @@ from app.api.account.schemas import (
 )
 from app.api.account.services import (
     build_account_pupil_pipeline,
-    build_account_referee_pipeline,
+    build_account_schiedsrichter_pipeline,
     build_self_bewerbung_pipeline,
     build_self_registrierung_pipeline,
     build_self_seat_pipeline,
@@ -81,16 +81,16 @@ async def get_einwilligungen(
     """
 
     # No snapshot: each press is judged against the `evidence_state` its own entry served, which refuses a stale press.
-    pupils, referees, seat_rows, bewerbung_rows, registrierung_rows = await concurrently(
+    pupils, schiedsrichter, seat_rows, bewerbung_rows, registrierung_rows = await concurrently(
         aggregate_many_from_db(collection=records.spieler_collection, pipeline=build_account_pupil_pipeline(identifier)),
-        aggregate_many_from_db(collection=records.schiedsrichter_collection, pipeline=build_account_referee_pipeline(identifier)),
+        aggregate_many_from_db(collection=records.schiedsrichter_collection, pipeline=build_account_schiedsrichter_pipeline(identifier)),
         aggregate_many_from_db(collection=records.saison_teams_collection, pipeline=build_self_seat_pipeline(identifier)),
         aggregate_many_from_db(collection=records.bewerbungen_collection, pipeline=build_self_bewerbung_pipeline(identifier)),
         aggregate_many_from_db(collection=records.registrierungen_collection, pipeline=build_self_registrierung_pipeline(identifier)),
     )
 
     # From the rows read above, which the subject's own selections choose: a second read would answer the same.
-    subject = roles_from(identifier, seat_rows=seat_rows, referee_rows=referees, pupil_rows=pupils)
+    subject = roles_from(identifier, seat_rows=seat_rows, schiedsrichter_rows=schiedsrichter, pupil_rows=pupils)
     teams = {team["_id"]: team for row in registrierung_rows for team in row["teams"]}
 
     pupil = next((row for row in pupils if is_own_spieler(row)), None)
@@ -100,7 +100,7 @@ async def get_einwilligungen(
             "spieler": None if pupil is None else compose_spieler_account(pupil, today=today),
             "schiedsrichter": [
                 compose_schiedsrichter_account(row, givable=may_grant_on_schiedsrichter(subject, row["_id"]), today=today)
-                for row in referees
+                for row in schiedsrichter
                 if is_own_schiedsrichter(row, identifier)
             ],
             "seats": compose_seats_self(seat_rows, identifier, seats_with_panel=subject.seats, today=today),

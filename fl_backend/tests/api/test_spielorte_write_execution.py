@@ -60,7 +60,7 @@ async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
         yield database
 
 
-class TestASecondRetireKeepsTheDayTheVenueLeft:
+class TestASecondRetireKeepsTheDayTheSpielortLeft:
     """`inactive_since` is the day the record left, so a retire repeated from a second open tab moves nothing."""
 
     async def test_the_stamp_stays_and_the_retire_answers_success(self, mongo_replica_set_url: str):
@@ -73,7 +73,7 @@ class TestASecondRetireKeepsTheDayTheVenueLeft:
         assert stored is not None and stored["inactive_since"] == RETIRED_SINCE
 
 
-def venue_payload(name: str, **fields: Any) -> dict[str, Any]:
+def spielort_payload(name: str, **fields: Any) -> dict[str, Any]:
     return {"name": name, "address": dict(ADDRESS), "default_mietpreis": 120, **fields}
 
 
@@ -99,13 +99,13 @@ def refusal_of(response: Response) -> tuple[int, str]:
     return response.status_code, response.json()["error_code"]
 
 
-class TestAVenuesWrites:
-    async def test_a_new_venue_stores_the_link_it_builds_and_records_its_act(self, mongo_replica_set_url: str):
+class TestASpielortsWrites:
+    async def test_a_new_spielort_stores_the_link_it_builds_and_records_its_act(self, mongo_replica_set_url: str):
         """The client never sends `maps_query`, which every fixture at this ground publishes as the address."""
 
         async with on_a_league(mongo_replica_set_url) as database:
-            refused = await sent(mongo_replica_set_url, "POST", SPIELORTE, venue_payload(RETIRED_NAME))
-            created = await sent(mongo_replica_set_url, "POST", SPIELORTE, venue_payload(f"  {NEW_NAME} "))
+            refused = await sent(mongo_replica_set_url, "POST", SPIELORTE, spielort_payload(RETIRED_NAME))
+            created = await sent(mongo_replica_set_url, "POST", SPIELORTE, spielort_payload(f"  {NEW_NAME} "))
 
             # By the name as stored, trimmed, which no two venues share.
             stored, acts = await stored_with_its_acts(database, {"name": NEW_NAME})
@@ -126,11 +126,11 @@ class TestAVenuesWrites:
         path = f"{SPIELORTE}/{RETIRED_OID}"
 
         async with on_a_league(mongo_replica_set_url) as database:
-            await sent(mongo_replica_set_url, "POST", SPIELORTE, venue_payload(NEW_NAME))
-            taken = await sent(mongo_replica_set_url, "PATCH", path, venue_payload(NEW_NAME, version=0))
-            kept = await sent(mongo_replica_set_url, "PATCH", path, venue_payload(RETIRED_NAME, version=0))
-            moved = await sent(mongo_replica_set_url, "PATCH", path, venue_payload("Halle Süd", version=1))
-            stale = await sent(mongo_replica_set_url, "PATCH", path, venue_payload("Halle West", version=1))
+            await sent(mongo_replica_set_url, "POST", SPIELORTE, spielort_payload(NEW_NAME))
+            taken = await sent(mongo_replica_set_url, "PATCH", path, spielort_payload(NEW_NAME, version=0))
+            kept = await sent(mongo_replica_set_url, "PATCH", path, spielort_payload(RETIRED_NAME, version=0))
+            moved = await sent(mongo_replica_set_url, "PATCH", path, spielort_payload("Halle Süd", version=1))
+            stale = await sent(mongo_replica_set_url, "PATCH", path, spielort_payload("Halle West", version=1))
 
             stored, acts = await stored_with_its_acts(database, RETIRED_OID)
 

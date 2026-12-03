@@ -12,7 +12,7 @@ from app.api.schiedsrichter.admin_router import get_schiedsrichter, get_schiedsr
 from app.api.schiedsrichter.services import state_of
 from app.core.collections import Collection
 from tests.database import a_clean_database
-from tests.documents import confirmed_referee_document, schiedsrichter_document
+from tests.documents import confirmed_schiedsrichter_document, schiedsrichter_document
 from tests.handles import wired
 from tests.worker import worker_database
 
@@ -54,7 +54,7 @@ async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
         await database[Collection.SCHIEDSRICHTER].insert_many(
             [
-                confirmed_referee_document(
+                confirmed_schiedsrichter_document(
                     ANNA_OID, "anna@example.org", "Anna Arndt", confirmed_at="2026-11-03", confirmation=link(YESTERDAY), birth_date="2008-05-17"
                 ),
                 schiedsrichter_document(
@@ -81,7 +81,7 @@ def keys_anywhere(served: Any) -> set[str]:
 
 @pytest.mark.db
 class TestTheAdministrationsReads:
-    async def test_the_list_serves_each_referee_where_their_entry_stands(self, mongo_replica_set_url: str):
+    async def test_the_list_serves_each_schiedsrichter_where_their_entry_stands(self, mongo_replica_set_url: str):
         """Its read is projected, so a state judged on a field the projection drops misreads every referee."""
 
         async with on_a_league(mongo_replica_set_url) as database:

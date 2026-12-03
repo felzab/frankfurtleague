@@ -74,7 +74,7 @@ SPIELTAG_POSITION_LOOKUP: Mapping[str, Any] = {
 }
 
 
-def matchday_of(spiel_raw: Mapping[str, Any]) -> dict[str, int]:
+def spieltag_of(spiel_raw: Mapping[str, Any]) -> dict[str, int]:
     """A match's matchday as `SPIELTAG_POSITION_LOOKUP` joined it: its `position` and its phase's count of matchdays."""
 
     joined = spiel_raw[SPIELTAG_ROWS_AS][0]
@@ -424,13 +424,13 @@ def find_saison_span_refusal(
 
     # `start` and `end` are the span the dated matchdays need, named on each side the season falls short of.
     first, last = min((span[0] for span in spieltag_spans), default=start_date), max((span[1] for span in spieltag_spans), default=end_date)
-    matchdays = tuple(
+    spieltage = tuple(
         FieldFault(path=path, code=Code.SAISON_SPAN_BELOW_SPIELTAGE, status=HTTPStatus.CONFLICT, bounds={"start": first, "end": last})
         for path, falls_short in ((("start_date",), first < start_date), (("end_date",), last > end_date))
         if falls_short
     )
 
-    return faults_of((length, matchdays))
+    return faults_of((length, spieltage))
 
 
 def find_registrierung_window_refusal(*, start_date: str, registrierung: FLSaisonRegistrierung | None) -> FieldFault | None:

@@ -63,8 +63,8 @@ OWNER, ADMIN, SECOND_ADMIN, THIRD_ADMIN = ADMINISTRATORS
 
 SPIELER_OID = ObjectId("6890a1b2c3d4e5f607850001")
 OTHER_OID = ObjectId("6890a1b2c3d4e5f607850002")
-REFEREE_OID = ObjectId("6890a1b2c3d4e5f607850011")
-UNCONFIRMED_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607850012")
+SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607850011")
+UNCONFIRMED_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607850012")
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607850021")
 SECOND_TEAM_OID = ObjectId("6890a1b2c3d4e5f607850022")
 ROW_OID = ObjectId("6890a1b2c3d4e5f607850031")
@@ -122,7 +122,7 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
             documents.schiedsrichter_document(
-                REFEREE_OID,
+                SCHIEDSRICHTER_OID,
                 email=EMAIL,
                 name="Lenore Quastenbach",
                 default_payment=20,
@@ -132,7 +132,9 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
                 confirmation={"token_hashes": ["c" * 64], "sent_at": "2126-03-01", "deadline": "2126-03-15"},
             ),
             # Entered by an administrator under the same address and never confirmed: not this person's record yet.
-            documents.schiedsrichter_document(UNCONFIRMED_REFEREE_OID, email=EMAIL, name="Lenore Q.", default_payment=20, einwilligung=None),
+            documents.schiedsrichter_document(
+                UNCONFIRMED_SCHIEDSRICHTER_OID, email=EMAIL, name="Lenore Q.", default_payment=20, einwilligung=None
+            ),
         ]
     )
     await database[Collection.SAISON_TEAMS].insert_one(
@@ -412,8 +414,8 @@ async def everything(database: AsyncDatabase) -> dict[str, Mapping[str, Any]]:
 
     return {
         "pupil": await the_row(database, Collection.SPIELER, SPIELER_OID),
-        "referee": await the_row(database, Collection.SCHIEDSRICHTER, REFEREE_OID),
-        "unconfirmed referee": await the_row(database, Collection.SCHIEDSRICHTER, UNCONFIRMED_REFEREE_OID),
+        "referee": await the_row(database, Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID),
+        "unconfirmed referee": await the_row(database, Collection.SCHIEDSRICHTER, UNCONFIRMED_SCHIEDSRICHTER_OID),
         "season row": await the_row(database, Collection.SAISON_TEAMS, ROW_OID),
         "confirmation": await the_row(database, Collection.SPIELBESTAETIGUNGEN, CONFIRMATION_OID),
         "pending application": await the_row(database, Collection.BEWERBUNGEN, PENDING_OID),

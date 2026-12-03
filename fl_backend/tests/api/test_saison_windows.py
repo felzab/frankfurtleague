@@ -40,10 +40,10 @@ class TestTheApplicationWindow:
 
         assert self.runs(bewerbung={**self.WINDOW, "open": False}) is False
 
-    def test_a_season_recording_no_window_takes_none(self):
+    def test_a_saison_recording_no_window_takes_none(self):
         assert self.runs(bewerbung=None) is False
 
-    def test_a_season_that_has_ended_takes_none_while_its_dates_still_run(self):
+    def test_a_saison_that_has_ended_takes_none_while_its_dates_still_run(self):
         """The payload names the season, so a `past` one whose stored span holds today is reachable by the form's own request."""
 
         assert self.runs(saison_status="past") is False
@@ -57,12 +57,12 @@ class TestTheRegistrationWindow:
     def runs(self, *, registrierung: Any = WINDOW, saison_status: str = "active") -> bool:
         return saison_takes_registrierungen(saison_status=saison_status, registrierung=registrierung)
 
-    def test_a_season_not_yet_activated_takes_none(self):
+    def test_a_saison_not_yet_activated_takes_none(self):
         """The window opens at the activation: a link minted while the season is `future` opens nothing before it."""
 
         assert self.runs(saison_status="future") is False
 
-    def test_a_season_that_has_ended_takes_none(self):
+    def test_a_saison_that_has_ended_takes_none(self):
         """A link minted while the season ran outlives it, and its stored dates alone would still admit."""
 
         assert self.runs(saison_status="past") is False
@@ -72,7 +72,7 @@ class TestTheRegistrationWindow:
 
         assert self.runs(registrierung={**self.WINDOW, "open": False}) is False
 
-    def test_a_season_recording_no_window_takes_none(self):
+    def test_a_saison_recording_no_window_takes_none(self):
         assert self.runs(registrierung=None) is False
 
     @pytest.mark.parametrize(
@@ -108,11 +108,11 @@ class TestTheNominee:
     def test_the_day_after_it_is_a_nominee(self):
         assert entry_is_a_nominee(registrierung=self.WINDOW, day="2026-05-01") is True
 
-    def test_a_season_storing_no_window_never_closes_it(self):
+    def test_a_saison_storing_no_window_never_closes_it(self):
         assert entry_is_a_nominee(registrierung=None, day="2026-05-01") is False
 
 
-class TestTheSeasonsSpans:
+class TestTheSaisonsSpans:
     """`refuse_reversed_span` under every caller, each naming its span by a kind of its own."""
 
     @staticmethod
@@ -157,11 +157,11 @@ class TestTheSeasonsSpans:
         assert [(error["type"], error["loc"], error.get("ctx")) for error in failure.value.errors()] == [refused]
 
 
-class TestTheSeasonsWindowsAreRequiredWithNoDefault:
+class TestTheSaisonsWindowsAreRequiredWithNoDefault:
     """Parametrised over both windows: a default added to either would leave the other's case green."""
 
     @pytest.mark.parametrize("field", ["bewerbung", "registrierung"])
     def test_a_payload_omitting_a_window_is_refused_rather_than_closing_it(self, saison, field, assert_rejects):
-        body = {key: value for key, value in TestTheSeasonsSpans.payload(saison).items() if key != field}
+        body = {key: value for key, value in TestTheSaisonsSpans.payload(saison).items() if key != field}
 
         assert_rejects(FLPatchSaisonPayload, body, field)

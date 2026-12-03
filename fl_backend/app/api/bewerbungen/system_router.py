@@ -76,7 +76,7 @@ async def sweep_saison(
         later_saison_status = ended_raw.get("status") if ended_raw is not None else None
 
         # The one row of a step the season takes whole, which a failure's line names.
-        the_season = [{"_id": saison_id}]
+        the_saison = [{"_id": saison_id}]
 
         async def erase(ids: list[Any], session: AsyncClientSession) -> int:
             """Applications gone with their one row, in their own transaction, so no deletion stands without its row."""
@@ -189,7 +189,7 @@ async def sweep_saison(
 
                 return await erase(ids, session) if ids else 0
 
-            return await save_each(db=db, rows=the_season, save=erase_them, what="Season", clock=label)
+            return await save_each(db=db, rows=the_saison, save=erase_them, what="Season", clock=label)
 
         steps: list[Callable[[], Awaitable[Saved[Any]]]] = []
         # The season's own end, undecided having served nothing, ahead of the deadline's clock and the reminder, since an
@@ -222,9 +222,9 @@ async def sweep_saison(
         return swept
 
     # Every status: a `future` season holds every open application.
-    seasons = await pull_many_from_db(
+    saisons = await pull_many_from_db(
         collection=saisons_collection, db_filter={}, projection=["status"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
     )
-    walked = await pass_each(rows=seasons, run=sweep_one, what="Season", clock="application")
+    walked = await pass_each(rows=saisons, run=sweep_one, what="Season", clock="application")
 
     return FLSaisonRetentionResponse(failed=walked.failed)

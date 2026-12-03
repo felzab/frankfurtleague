@@ -24,13 +24,13 @@ from tests.worker import worker_database
 RULES = FLSaisonRules.model_validate(rules_document(number_of_gruppen=2, max_kader_size=50))
 
 
-class TestEnteringASeason:
-    def test_a_past_season_is_refused(self):
+class TestEnteringASaison:
+    def test_a_past_saison_is_refused(self):
         refusal = find_entry_saison_refusal(saison_status="past")
         assert refusal is not None
         assert refusal.error_code == Code.ENTRY_SAISON_NOT_FUTURE
 
-    def test_a_group_the_season_does_not_run_is_refused(self):
+    def test_a_group_the_saison_does_not_run_is_refused(self):
         refusal = find_entry_refusal(gruppe="C", rules=RULES, occupied=0)
         assert refusal is not None
         assert refusal.error_code == Code.ENTRY_GRUPPE_NOT_OFFERED
@@ -103,7 +103,7 @@ class TestEnteringATeamThroughTheEndpoint:
 
         assert rows == []
 
-    async def test_a_running_season_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
+    async def test_a_running_saison_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         """The status gate is the entry's own call, so a route that skipped it would enter a club into a season under way."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="active") as database:

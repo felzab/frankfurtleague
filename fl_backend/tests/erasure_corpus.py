@@ -52,7 +52,7 @@ FIRST_NAME, LAST_NAME = "Zorbanax", "Quillfeather"
 PHONE = "+49 69 90009777"
 BIRTH_DATE = "2008-07-14"
 # The one their referee row holds, which they typed otherwise.
-REFEREE_BIRTH_DATE = "1990-02-03"
+SCHIEDSRICHTER_BIRTH_DATE = "1990-02-03"
 
 # Why they declined to officiate, in their own words.
 THEIR_REASON = "Knieverletzung beim Hallenturnier"
@@ -64,7 +64,7 @@ THEIR_VALUES = (
     IDENTIFIER,
     "90009777",
     BIRTH_DATE,
-    REFEREE_BIRTH_DATE,
+    SCHIEDSRICHTER_BIRTH_DATE,
     THEIR_REASON,
 )
 
@@ -73,8 +73,8 @@ OTHER_TEAM_OID = ObjectId("6890a1b2c3d4e5f607b00002")
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607b00011")
 THEIR_KADER_ROW_OID = ObjectId("6890a1b2c3d4e5f607b00013")
 OTHER_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607b00012")
-REFEREE_OID = ObjectId("6890a1b2c3d4e5f607b00021")
-OTHER_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607b00022")
+SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00021")
+OTHER_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00022")
 BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607b00031")
 BLOCKLESS_BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607b00032")
 PENDING_OID = ObjectId("6890a1b2c3d4e5f607b00041")
@@ -92,15 +92,15 @@ READDRESSED_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607b00082")
 # after each read alone keeps them. Lower case, so no exact scan for the person's names finds it.
 ELSEWHERE = IDENTIFIER.replace("@example.org", "@anderswo.example.net")
 ELSEWHERE_REGISTRATION_OID = ObjectId("6890a1b2c3d4e5f607b00091")
-ELSEWHERE_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607b00092")
+ELSEWHERE_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00092")
 ELSEWHERE_GRANT_OID = ObjectId("6890a1b2c3d4e5f607b00093")
-REFEREE_MOVING_ELSEWHERE_OID = ObjectId("6890a1b2c3d4e5f607b00094")
+SCHIEDSRICHTER_MOVING_ELSEWHERE_OID = ObjectId("6890a1b2c3d4e5f607b00094")
 PUPIL_MOVING_ELSEWHERE_OID = ObjectId("6890a1b2c3d4e5f607b00095")
 ELSEWHERE_SEAT_ROW_OID = ObjectId("6890a1b2c3d4e5f607b00096")
 # The pending changes naming the person's address, or the one sharing its local part, as their new one.
-OTHER_REFEREE_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c1")
+OTHER_SCHIEDSRICHTER_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c1")
 MOVING_PUPIL_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c2")
-REFEREE_MOVING_ELSEWHERE_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c3")
+SCHIEDSRICHTER_MOVING_ELSEWHERE_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c3")
 PUPIL_MOVING_ELSEWHERE_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c4")
 
 # Their referee row's confirmation, and another referee's.
@@ -110,7 +110,7 @@ OTHER_CONFIRMATION_OID = ObjectId("6890a1b2c3d4e5f607b000a3")
 TEAM_CONFIRMATION_OID = ObjectId("6890a1b2c3d4e5f607b000a4")
 OTHER_REASON = "Dienstreise nach Hamburg"
 
-REFEREE_NAME = f"{FIRST_NAME} {LAST_NAME}"
+SCHIEDSRICHTER_NAME = f"{FIRST_NAME} {LAST_NAME}"
 PAYMENT = 25
 
 
@@ -118,7 +118,7 @@ def their_seat() -> dict[str, Any]:
     return kontaktperson_document(FIRST_NAME, confirmed_at="2126-03-21", last_name=LAST_NAME, email=IDENTIFIER, phone=PHONE)
 
 
-def referee(schiedsrichter_id: ObjectId, *, email: str, name: str, **fields: Any) -> dict[str, Any]:
+def schiedsrichter(schiedsrichter_id: ObjectId, *, email: str, name: str, **fields: Any) -> dict[str, Any]:
     return schiedsrichter_document(
         schiedsrichter_id,
         email=email,
@@ -181,7 +181,7 @@ def a_confirmation(row_id: ObjectId, party: dict[str, Any], *, spiel_id: ObjectI
     return spielbestaetigung_document(spiel, party=party, _id=row_id, deadline="2126-03-08", asked_at="2126-03-01")
 
 
-def a_referee(schiedsrichter_id: ObjectId) -> dict[str, Any]:
+def a_schiedsrichter(schiedsrichter_id: ObjectId) -> dict[str, Any]:
     return {"kind": "schiedsrichter", "schiedsrichter_id": schiedsrichter_id}
 
 
@@ -195,12 +195,12 @@ async def their_confirmations(database: AsyncDatabase) -> None:
     await database[Collection.SPIELBESTAETIGUNGEN].insert_many(
         [
             {
-                **a_confirmation(THEIR_CONFIRMATION_OID, a_referee(REFEREE_OID), spiel_id=THEIR_SPIEL_OID),
+                **a_confirmation(THEIR_CONFIRMATION_OID, a_schiedsrichter(SCHIEDSRICHTER_OID), spiel_id=THEIR_SPIEL_OID),
                 "answer": declined(THEIR_REASON),
                 "closed": {"reason": "schiedsrichter_switched"},
             },
             {
-                **a_confirmation(OTHER_CONFIRMATION_OID, a_referee(OTHER_REFEREE_OID), spiel_id=OTHER_SPIEL_OID),
+                **a_confirmation(OTHER_CONFIRMATION_OID, a_schiedsrichter(OTHER_SCHIEDSRICHTER_OID), spiel_id=OTHER_SPIEL_OID),
                 "answer": declined(OTHER_REASON),
             },
             a_confirmation(TEAM_CONFIRMATION_OID, {"kind": "team", "team_id": HOME_TEAM_OID}, spiel_id=THEIR_SPIEL_OID),
@@ -268,14 +268,14 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
     )
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
-            referee(
-                REFEREE_OID,
+            schiedsrichter(
+                SCHIEDSRICHTER_OID,
                 email=IDENTIFIER,
-                name=REFEREE_NAME,
-                birth_date=REFEREE_BIRTH_DATE,
+                name=SCHIEDSRICHTER_NAME,
+                birth_date=SCHIEDSRICHTER_BIRTH_DATE,
                 kontakt={"phone": PHONE, "email": IDENTIFIER},
             ),
-            referee(OTHER_REFEREE_OID, email="kraus.bernd@example.com", name="Bernd Kraus"),
+            schiedsrichter(OTHER_SCHIEDSRICHTER_OID, email="kraus.bernd@example.com", name="Bernd Kraus"),
         ]
     )
     await database[Collection.SPIELE].insert_many(
@@ -288,10 +288,12 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
                 date="2126-03-15",
                 time="14:00:00",
                 # As a fixture stores its referee, naming nobody: the name is joined from the referee's row.
-                schiedsrichter={"schiedsrichter_id": referee_id, "payment": PAYMENT},
+                schiedsrichter={"schiedsrichter_id": schiedsrichter_id, "payment": PAYMENT},
                 ergebnis="2:1",
             )
-            for spiel_nr, (spiel_id, referee_id) in enumerate(((THEIR_SPIEL_OID, REFEREE_OID), (OTHER_SPIEL_OID, OTHER_REFEREE_OID)), start=1)
+            for spiel_nr, (spiel_id, schiedsrichter_id) in enumerate(
+                ((THEIR_SPIEL_OID, SCHIEDSRICHTER_OID), (OTHER_SPIEL_OID, OTHER_SCHIEDSRICHTER_OID)), start=1
+            )
         ]
     )
     # The pupil fielded in a match kicked off before `NOW`, so the pupil step has a line-up entry to repoint.
@@ -313,7 +315,7 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
     )
     await pending_changes(
         database,
-        (OTHER_REFEREE_CHANGE_OID, "kraus.bernd@example.com", IDENTIFIER, "their-new-address", "2126-03-28"),
+        (OTHER_SCHIEDSRICHTER_CHANGE_OID, "kraus.bernd@example.com", IDENTIFIER, "their-new-address", "2126-03-28"),
         (MOVING_PUPIL_CHANGE_OID, "gwendolyn@example.com", IDENTIFIER, "her-new-address", "2126-03-29"),
     )
     # An account's carry still owed to them by an earlier change of theirs, ended, its record keeping the two addresses.
@@ -384,8 +386,8 @@ async def a_mailbox_sharing_their_local_part(database: AsyncDatabase) -> None:
     )
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
-            referee(ELSEWHERE_REFEREE_OID, email=ELSEWHERE, name="Quendolin Anderswo"),
-            referee(REFEREE_MOVING_ELSEWHERE_OID, email="umzug.dritter@example.com", name="Udo Dritter"),
+            schiedsrichter(ELSEWHERE_SCHIEDSRICHTER_OID, email=ELSEWHERE, name="Quendolin Anderswo"),
+            schiedsrichter(SCHIEDSRICHTER_MOVING_ELSEWHERE_OID, email="umzug.dritter@example.com", name="Udo Dritter"),
         ]
     )
     await database[Collection.SPIELER].insert_one(
@@ -399,7 +401,7 @@ async def a_mailbox_sharing_their_local_part(database: AsyncDatabase) -> None:
     )
     await pending_changes(
         database,
-        (REFEREE_MOVING_ELSEWHERE_CHANGE_OID, "umzug.dritter@example.com", ELSEWHERE, "to-anderswo", "2126-03-28"),
+        (SCHIEDSRICHTER_MOVING_ELSEWHERE_CHANGE_OID, "umzug.dritter@example.com", ELSEWHERE, "to-anderswo", "2126-03-28"),
         (PUPIL_MOVING_ELSEWHERE_CHANGE_OID, "ulla@example.com", ELSEWHERE, "ulla-to-anderswo", "2126-03-29"),
     )
     await a_grant(database, ELSEWHERE_GRANT_OID, ELSEWHERE, "administration")

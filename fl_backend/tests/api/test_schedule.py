@@ -11,8 +11,8 @@ def rules(*, groups: int = 4, per_group: int = 4, qualifiers: int = 2) -> FLSais
     )
 
 
-class TestTheWholeSeason:
-    def test_it_reproduces_the_season_the_league_is_playing(self):
+class TestTheWholeSaison:
+    def test_it_reproduces_the_saison_the_league_is_playing(self):
         """The one case with an independent answer: every number below is one the league's own matchdays carry by hand."""
 
         schedule = schedule_for(rules())

@@ -358,12 +358,12 @@ class TestTheRefusalsTheWritePathAnswers:
 
         assert (await refused(mongo_replica_set_url, bewerbung=outside)).error_code == Code.BEWERBUNG_WINDOW_CLOSED
 
-    async def test_a_season_that_has_ended_refuses_while_its_window_still_runs(self, mongo_replica_set_url: str):
+    async def test_a_saison_that_has_ended_refuses_while_its_window_still_runs(self, mongo_replica_set_url: str):
         """The payload names the season, so a `past` one whose stored window still runs is reachable by the form's own request."""
 
         assert (await refused(mongo_replica_set_url, saison_status="past")).error_code == Code.BEWERBUNG_WINDOW_CLOSED
 
-    async def test_a_season_no_document_names_is_a_404(self, mongo_replica_set_url: str):
+    async def test_a_saison_no_document_names_is_a_404(self, mongo_replica_set_url: str):
         """A 404 rather than `bewerbung_window_closed`: nothing was refused, the season the body names does not exist."""
 
         async with on_a_league(mongo_replica_set_url) as database:
@@ -387,10 +387,10 @@ class TestTheRefusalsTheWritePathAnswers:
 
         assert (await refused(mongo_replica_set_url, team_id=team_id)).error_code == Code.BEWERBUNG_PICKED_TEAM_UNUSABLE
 
-    async def test_a_team_already_playing_the_season_refuses(self, mongo_replica_set_url: str):
+    async def test_a_team_already_playing_the_saison_refuses(self, mongo_replica_set_url: str):
         assert (await refused(mongo_replica_set_url, team_id=str(ENTERED_OID))).error_code == Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED
 
-    async def test_a_team_already_playing_the_season_refuses_ahead_of_a_seat_fault(self, mongo_replica_set_url: str):
+    async def test_a_team_already_playing_the_saison_refuses_ahead_of_a_seat_fault(self, mongo_replica_set_url: str):
         """The gate first: a club that may not apply makes the seats' faults meaningless, so mending them earns nothing."""
 
         repeating = {**KONTAKTE, "stellvertretung": {**KONTAKTE["stellvertretung"], "email": KONTAKTE["trainer"]["email"]}}
@@ -404,7 +404,7 @@ class TestTheRefusalsTheWritePathAnswers:
 
         assert (await refused(mongo_replica_set_url, kontakte=repeating)).error_code == Code.BEWERBUNG_KONTAKT_REPEATED
 
-    async def test_a_new_school_named_as_a_club_of_the_season_refuses_beside_a_seat_fault(self, mongo_replica_set_url: str):
+    async def test_a_new_school_named_as_a_club_of_the_saison_refuses_beside_a_seat_fault(self, mongo_replica_set_url: str):
         """Taken in silence, two clubs of one season share a name every page shows; the one answer names both boxes."""
 
         repeating = {**KONTAKTE, "stellvertretung": {**KONTAKTE["stellvertretung"], "email": KONTAKTE["trainer"]["email"]}}
@@ -614,7 +614,7 @@ class TestAMailboxPastTheBound:
         "moved",
         [pytest.param({"status": "declined"}, id="an application decided"), pytest.param({"saison_id": "2025"}, id="another season's")],
     )
-    async def test_only_the_seasons_open_applications_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
+    async def test_only_the_saisons_open_applications_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
         """A school turned down applies again, and a person keeps their address from one season to the next."""
 
         async with on_a_league(mongo_replica_set_url) as database:

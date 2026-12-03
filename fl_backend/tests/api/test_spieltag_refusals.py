@@ -6,7 +6,7 @@ from app.api.spieltage.services import find_spieltag_order_refusal
 from app.core.codes import Code
 
 
-class TestAMatchdayNeverBeginsBeforeItsPredecessor:
+class TestASpieltagNeverBeginsBeforeItsPredecessor:
     """`spieltag_start_out_of_order`: `position` and `start` order a phase independently, and this is what holds the two together."""
 
     def order(
@@ -37,10 +37,10 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
         assert away_from_the_follower == (Code.SPIELTAG_START_OUT_OF_ORDER, ("start",), {"latest": "2026-05-05"})
 
 
-class TestTheMatchdaysSpan:
+class TestTheSpieltagsSpan:
     """`refuse_reversed_span` under the matchday payload, which names the span by its kind."""
 
-    def test_refuses_a_matchday_ending_before_it_begins(self):
+    def test_refuses_a_spieltag_ending_before_it_begins(self):
         with pytest.raises(ValidationError) as failure:
             FLPatchSpieltagPayload.model_validate({"start": "2026-09-05", "end": "2026-09-04", "version": 0})
 

@@ -222,7 +222,7 @@ def joined_spiel_document(spiel: Mapping[str, Any]) -> dict[str, Any]:
     def ground(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None if stored is None else {"name": "Sportplatz Ost", "maps_query": "Sportplatz Ost, Frankfurt", **stored}
 
-    def referee(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    def schiedsrichter(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None if stored is None else {"name": "A. Referee", **stored}
 
     return {
@@ -230,7 +230,7 @@ def joined_spiel_document(spiel: Mapping[str, Any]) -> dict[str, Any]:
         "team1": side(spiel.get("team1")),
         "team2": side(spiel.get("team2")),
         "spielort": ground(spiel.get("spielort")),
-        "schiedsrichter": referee(spiel.get("schiedsrichter")),
+        "schiedsrichter": schiedsrichter(spiel.get("schiedsrichter")),
         "ansetzung_confirmed": None,
         "for_third_place": False,
     }
@@ -686,7 +686,7 @@ def schiedsrichter_document(
     )
 
 
-def confirmed_referee_document(schiedsrichter_id: Any, email: str, name: str, *, confirmed_at: str, **fields: Any) -> dict[str, Any]:
+def confirmed_schiedsrichter_document(schiedsrichter_id: Any, email: str, name: str, *, confirmed_at: str, **fields: Any) -> dict[str, Any]:
     """A referee who confirmed their own record at `confirmed_at`; `einwilligung=None` is one who never did."""
 
     return schiedsrichter_document(

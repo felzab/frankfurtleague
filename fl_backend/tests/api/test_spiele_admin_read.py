@@ -238,7 +238,7 @@ def _editor_path(spiel_id: ObjectId) -> str:
 
 
 @pytest.mark.db
-async def test_the_report_panel_shows_this_fixtures_report_by_its_stored_version_and_its_named_scorers(seeded_url: str):
+async def test_the_report_panel_shows_this_spiels_report_by_its_stored_version_and_its_named_scorers(seeded_url: str):
     """The version is the one an adoption names, and scorers alone are named by their record, never a pupil a card alone names."""
 
     response = await answered(seeded_url, _editor_path(BERICHT_SPIEL_ID), ADMIN_AUTH)
@@ -261,7 +261,7 @@ async def test_the_report_panel_shows_this_fixtures_report_by_its_stored_version
 
 
 @pytest.mark.db
-async def test_the_editor_lists_this_fixtures_confirmation_rows_alone(seeded_url: str):
+async def test_the_editor_lists_this_spiels_confirmation_rows_alone(seeded_url: str):
     """Another fixture of the season holds a row too, stored first."""
 
     answer = (await answered(seeded_url, _editor_path(BERICHT_SPIEL_ID), ADMIN_AUTH)).json()
@@ -270,7 +270,7 @@ async def test_the_editor_lists_this_fixtures_confirmation_rows_alone(seeded_url
 
 
 @pytest.mark.db
-async def test_a_fixture_booking_nobody_opens_with_its_fee(seeded_url: str):
+async def test_a_spiel_booking_nobody_opens_with_its_fee(seeded_url: str):
     """Every fixture an erased referee officiated opens this way: the editor keeps the fee by sending the booking back."""
 
     response = await answered(seeded_url, _editor_path(NAMELESS_SPIEL_ID), ADMIN_AUTH)

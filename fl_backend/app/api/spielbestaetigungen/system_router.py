@@ -28,7 +28,7 @@ from app.api.outbox.schemas import (
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.spielbestaetigungen.crud import (
     JUDGED_SPIEL_FIELDS,
-    anchor_the_referees_told,
+    anchor_the_schiedsrichter_told,
     anchor_the_spiele_acted_on,
     pull_named_spiele,
 )
@@ -172,7 +172,7 @@ async def _junctions(
     )
 
 
-async def _referee_addresses(
+async def _schiedsrichter_addresses(
     *, schiedsrichter_collection: AsyncCollection, ids: Iterable[Any], session: AsyncClientSession | None
 ) -> dict[Any, str]:
     """The referees' addresses, by id: every record holds one, and an erasure takes a referee's rows with the record."""
@@ -181,7 +181,7 @@ async def _referee_addresses(
     if not wanted:
         return {}
 
-    referees = await pull_many_from_db(
+    schiedsrichter = await pull_many_from_db(
         collection=schiedsrichter_collection,
         db_filter={"_id": {"$in": wanted}},
         projection=["kontakt.email"],
@@ -189,7 +189,7 @@ async def _referee_addresses(
         session=session,
     )
 
-    return {referee["_id"]: referee["kontakt"]["email"] for referee in referees}
+    return {record["_id"]: record["kontakt"]["email"] for record in schiedsrichter}
 
 
 def _request(
@@ -357,7 +357,7 @@ async def sweep_spielbestaetigungen(
                     data = notice_data_of(reason=reason, party_kind=party["kind"], appointment=appointment)
 
                 if party["kind"] == "schiedsrichter":
-                    addresses = await _referee_addresses(
+                    addresses = await _schiedsrichter_addresses(
                         schiedsrichter_collection=schiedsrichter_collection, ids=[party["schiedsrichter_id"]], session=session
                     )
                     mails.append(
@@ -370,7 +370,7 @@ async def sweep_spielbestaetigungen(
                     )
                     # Ahead of the writes: the referee whose address was read, so an address moved or an erasure beside this
                     # step conflicts with it rather than leaving the replaced address told.
-                    await anchor_the_referees_told(
+                    await anchor_the_schiedsrichter_told(
                         schiedsrichter_collection=schiedsrichter_collection, schiedsrichter_ids=[party["schiedsrichter_id"]], session=session
                     )
                 # Read off the season row's seats as they stand now, a mailbox per message with no name in it; a replaced
@@ -459,7 +459,7 @@ async def sweep_spielbestaetigungen(
                 else:
                     waiting.add(spiel["_id"])
 
-            referees = await _referee_addresses(
+            schiedsrichter = await _schiedsrichter_addresses(
                 schiedsrichter_collection=schiedsrichter_collection,
                 ids=[party["schiedsrichter_id"] for spiel in spiele for party in parties_of(spiel) if party["kind"] == "schiedsrichter"],
                 session=session,
@@ -510,7 +510,7 @@ async def sweep_spielbestaetigungen(
                             plan.mails.append(
                                 OwedMail(
                                     key=f"spielbestaetigung/{row['_id']}/einteilung",
-                                    to=referees[party["schiedsrichter_id"]],
+                                    to=schiedsrichter[party["schiedsrichter_id"]],
                                     data=FLSpielEinteilungData(
                                         kind="spiel_einteilung",
                                         ansetzung=spiel_mail_ansetzung_of(view_ansetzung_of(spiel)),
@@ -556,11 +556,11 @@ async def sweep_spielbestaetigungen(
 
             return plan_of
 
-        async def mint_one(session: AsyncClientSession, fixture: Mapping[str, Any]) -> _Minted:
+        async def mint_one(session: AsyncClientSession, spiel: Mapping[str, Any]) -> _Minted:
             """Write one fixture's rows whole, owing their mails: a club is never asked while its opponent waits."""
 
             spiele = await mint_window(
-                {"_id": fixture["_id"], **build_request_filter(saison_id=saison_id, today=today, asked_ids=[fixture["_id"]])}, session
+                {"_id": spiel["_id"], **build_request_filter(saison_id=saison_id, today=today, asked_ids=[spiel["_id"]])}, session
             )
             if not spiele:
                 return _Minted(written=0, asked=0, closed=0, mails=0)
@@ -568,7 +568,7 @@ async def sweep_spielbestaetigungen(
             # Whole: a cut read would mint a second row for a party that already answered.
             read = await pull_whole_from_db(
                 collection=spielbestaetigungen_collection,
-                db_filter=build_held_filter(saison_id=saison_id, spiel_ids=[fixture["_id"]]),
+                db_filter=build_held_filter(saison_id=saison_id, spiel_ids=[spiel["_id"]]),
                 session=session,
             )
             plan = (await planner(spiele, read, session))(spiele[0])
@@ -577,9 +577,9 @@ async def sweep_spielbestaetigungen(
 
             # Ahead of the writes, so the fixture moved, or a referee erased or re-addressed, since this attempt read is a
             # conflict before any work rather than a mail about the slot or to the mailbox it left.
-            await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[fixture["_id"]], session=session)
+            await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[spiel["_id"]], session=session)
             if plan.refereed:
-                await anchor_the_referees_told(
+                await anchor_the_schiedsrichter_told(
                     schiedsrichter_collection=schiedsrichter_collection, schiedsrichter_ids=sorted(plan.refereed, key=str), session=session
                 )
 
@@ -689,12 +689,12 @@ async def sweep_spielbestaetigungen(
 
             return await save_each(db=db, rows=_due_or_refused(rows, reminder_of), save=remind_one, what=WHAT, clock="reminder")
 
-        async def remind_one_fixture(session: AsyncClientSession, fixture: Mapping[str, Any]) -> int:
+        async def remind_one_spiel(session: AsyncClientSession, listed: Mapping[str, Any]) -> int:
             """Owe each club of one fixture its one line-up reminder, answering the mails owed."""
 
             spiele = await pull_named_spiele(
                 spiele_collection=spiele_collection,
-                db_filter={"_id": fixture["_id"], **build_aufstellung_reminder_filter(saison_id=saison_id, today=today)},
+                db_filter={"_id": listed["_id"], **build_aufstellung_reminder_filter(saison_id=saison_id, today=today)},
                 projection=JUDGED_SPIEL_FIELDS,
                 session=session,
             )
@@ -794,12 +794,12 @@ async def sweep_spielbestaetigungen(
             )
             due = [spiel for spiel in spiele if aufstellung_reminder_owed(date=spiel.get("date"), time=spiel.get("time"), now=germany_now)]
 
-            return await save_each(db=db, rows=due, save=remind_one_fixture, what=WHAT, clock="aufstellung")
+            return await save_each(db=db, rows=due, save=remind_one_spiel, what=WHAT, clock="aufstellung")
 
         closes = await step(close)
         mints = await step(mint)
         reminders = await step(remind)
-        lineups = await step(remind_aufstellungen)
+        aufstellungen = await step(remind_aufstellungen)
 
         counted = FLSpielbestaetigungSweepResponse(
             closed=sum(answered.closed for answered in closes.answers) + sum(answered.closed for answered in mints.answers),
@@ -808,25 +808,25 @@ async def sweep_spielbestaetigungen(
             mails=sum(answered.mails for answered in closes.answers)
             + sum(answered.mails for answered in mints.answers)
             + sum(reminders.answers)
-            + sum(lineups.answers),
-            failed=closes.failed + mints.failed + reminders.failed + lineups.failed,
+            + sum(aufstellungen.answers),
+            failed=closes.failed + mints.failed + reminders.failed + aufstellungen.failed,
         )
 
         return Saved(answers=[counted], cut=cut)
 
-    seasons = await pull_many_from_db(
+    saisons = await pull_many_from_db(
         collection=saisons_collection,
         db_filter={"status": "active"},
         projection=["status"],
         sort_by=[("_id", ASCENDING)],
         limit=LIST_LIMIT_DEFAULT,
     )
-    walked = await pass_each(rows=seasons, run=sweep_one, what="Season", clock="confirmation")
+    walked = await pass_each(rows=saisons, run=sweep_one, what="Season", clock="confirmation")
 
     return FLSpielbestaetigungSweepResponse(
-        closed=sum(season.closed for season in walked.answers),
-        asked=sum(season.asked for season in walked.answers),
-        reminded=sum(season.reminded for season in walked.answers),
-        mails=sum(season.mails for season in walked.answers),
-        failed=sum(season.failed for season in walked.answers),
+        closed=sum(saison.closed for saison in walked.answers),
+        asked=sum(saison.asked for saison in walked.answers),
+        reminded=sum(saison.reminded for saison in walked.answers),
+        mails=sum(saison.mails for saison in walked.answers),
+        failed=sum(saison.failed for saison in walked.answers),
     )

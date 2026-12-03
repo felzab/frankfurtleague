@@ -49,7 +49,7 @@ async def call_activate(database: AsyncDatabase, client: AsyncMongoClient, saiso
     await activate_saison(saison_id=saison_id, **wired(activate_saison, database, **replaced), db=client)
 
 
-async def call_season_save(
+async def call_saison_save(
     database: AsyncDatabase,
     *,
     saison_id: str,
@@ -190,13 +190,13 @@ def a_report(saison_id: str) -> dict[str, Any]:
     return documents.spielbericht_document({"_id": ObjectId(), "saison_id": saison_id})
 
 
-def a_line_up(saison_id: str) -> dict[str, Any]:
+def an_aufstellung(saison_id: str) -> dict[str, Any]:
     """A line-up on no fixture, naming one pupil: the removal's filter reads the season alone."""
 
     return documents.aufstellung_document({"_id": ObjectId(), "saison_id": saison_id}, ObjectId(), starters=[ObjectId()])
 
 
-async def the_season_now(database: AsyncDatabase, *, saison_id: str = SAISON_ID) -> dict[str, Any]:
+async def the_saison_now(database: AsyncDatabase, *, saison_id: str = SAISON_ID) -> dict[str, Any]:
     """One season's draw, its records and its watermark, read outside any transaction, each collection counted on its own."""
 
     spieltage, spiele = await counts_now(database, saison_id=saison_id)
@@ -210,10 +210,10 @@ async def the_season_now(database: AsyncDatabase, *, saison_id: str = SAISON_ID)
     }
 
 
-async def a_record_of_each_kind_on_both_seasons(database: AsyncDatabase) -> None:
+async def a_record_of_each_kind_on_both_saisons(database: AsyncDatabase) -> None:
     """A confirmation, a report and a line-up on the season under test and on its neighbour."""
 
     for saison_id in (SAISON_ID, NEIGHBOUR_SAISON_ID):
         await database[Collection.SPIELBESTAETIGUNGEN].insert_one(a_confirmation(saison_id))
         await database[Collection.SPIELBERICHTE].insert_one(a_report(saison_id))
-        await database[Collection.AUFSTELLUNGEN].insert_one(a_line_up(saison_id))
+        await database[Collection.AUFSTELLUNGEN].insert_one(an_aufstellung(saison_id))

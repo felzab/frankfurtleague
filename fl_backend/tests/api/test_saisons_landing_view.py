@@ -67,7 +67,7 @@ async def landing_over(url: str, collections: dict[str, list[dict[str, Any]]]) -
 
 
 @pytest.mark.db
-async def test_a_place_decided_after_its_team_left_is_served_vacant_and_the_season_decided(mongo_replica_set_url: str):
+async def test_a_place_decided_after_its_team_left_is_served_vacant_and_the_saison_decided(mongo_replica_set_url: str):
     """Cara left the season the day before the match for third place, which it lost: fourth is in, and nobody's."""
 
     cara = ObjectId("6890a1b2c3d4e5f607440004")
@@ -129,7 +129,7 @@ GROUP_DAY = ObjectId("6890a1b2c3d4e5f607440011")
         ),
     ],
 )
-async def test_a_running_season_serves_two_matches_the_nearest_first(
+async def test_a_running_saison_serves_two_matches_the_nearest_first(
     mongo_replica_set_url: str, spiele: list[dict[str, Any]], recent: list[int], upcoming: list[int]
 ):
     landed = await landing_over(
@@ -167,7 +167,7 @@ def counted(saison_id: str, spiel_nr: int, sides: tuple[ObjectId, ObjectId], tor
 
 
 @pytest.mark.db
-async def test_the_figures_count_the_seasons_the_public_reads_and_the_teams_their_pages_list(mongo_replica_set_url: str):
+async def test_the_figures_count_the_saisons_the_public_reads_and_the_teams_their_pages_list(mongo_replica_set_url: str):
     """Every figure an over-count or an under-count would leave plausible on the landing, so each is asked by value."""
 
     landed = await landing_over(

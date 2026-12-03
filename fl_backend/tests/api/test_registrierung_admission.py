@@ -390,7 +390,7 @@ class TestTheLateEntry:
 
 
 class TestTheStufe:
-    async def test_a_stufe_the_season_no_longer_offers_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
+    async def test_a_stufe_the_saison_no_longer_offers_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         """Seeded past the submission's own refusal, which is how a season narrowed after the pupil registered reaches the admission."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -426,10 +426,10 @@ class TestTheKaderCap:
             async def the_rival_takes_the_place() -> None:
                 await admit(database, client, second)
 
-            seasons = InterleavedCollection(database[Collection.SAISONS], the_rival_takes_the_place, before="update_many")
-            outcome = await outcome_of(admit(database, client, first, saisons=seasons))
+            saisons = InterleavedCollection(database[Collection.SAISONS], the_rival_takes_the_place, before="update_many")
+            outcome = await outcome_of(admit(database, client, first, saisons=saisons))
             # Serially the refused admission reaches the anchor once; landing inside, its retry reaches it again.
-            seasons.assert_landed_inside(serially=1)
+            saisons.assert_landed_inside(serially=1)
 
             live = await database[Collection.SAISON_SPIELER].count_documents({"team_id": TEAM_OID, "inactive_since": None})
 
@@ -693,7 +693,7 @@ class TestThePersonAnAdmissionNames:
 
 class TestARetiredRow:
     @pytest.mark.parametrize("team_id", [TEAM_OID, OTHER_TEAM_OID], ids=("on this team", "on another team"))
-    async def test_their_retired_row_of_the_season_is_rewritten_rather_than_a_second_written(
+    async def test_their_retired_row_of_the_saison_is_rewritten_rather_than_a_second_written(
         self, mongo_replica_set_url: str, team_id: ObjectId
     ):
         """`uniq_spieler_id_saison_id` keeps one row per player per season, a retired one included."""
@@ -720,7 +720,7 @@ class TestARetiredRow:
 
 class TestAPersonAlreadyInAKader:
     @pytest.mark.parametrize("team_id", [TEAM_OID, OTHER_TEAM_OID], ids=("this team", "another team"))
-    async def test_a_live_row_this_season_refuses_the_admission(self, mongo_replica_set_url: str, team_id: ObjectId):
+    async def test_a_live_row_this_saison_refuses_the_admission(self, mongo_replica_set_url: str, team_id: ObjectId):
         stored_id = ObjectId()
 
         async with on_a_league(mongo_replica_set_url) as (database, client):

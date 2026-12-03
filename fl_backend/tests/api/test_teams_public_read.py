@@ -218,7 +218,7 @@ class TestTheBaseTierReadsWithholdTheJunctionsContactRecords:
             assert "kontakte" not in row
             assert KONTAKT_PHONE not in repr(row)
 
-    async def test_the_season_s_team_list_serves_none_of_it(self, corpus: AsyncDatabase):
+    async def test_the_saison_s_team_list_serves_none_of_it(self, corpus: AsyncDatabase):
         response = await read_saison_teams(corpus)
 
         assert response.teams

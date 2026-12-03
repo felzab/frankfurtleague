@@ -11,7 +11,7 @@ def compose_maps_query(name: str, address: FLAddress) -> str:
     return f"{name}, {address.one_line}, Deutschland"
 
 
-def find_venue_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIError | None:
+def find_spielort_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIError | None:
     """Why retiring this venue must be refused, naming the fixtures still to be played at it, or `None`."""
 
     if not upcoming_spiel_nrs:
@@ -26,7 +26,7 @@ def find_venue_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIError 
     )
 
 
-def find_venue_name_refusal(*, taken: bool) -> FieldFault | None:
+def find_spielort_name_refusal(*, taken: bool) -> FieldFault | None:
     """`duplicate_key` on the name: another venue, a retired one included, holds it.
 
     The unique index still answers a race between two creates, as `duplicate_key` with no field.

@@ -77,7 +77,7 @@ def junction(team_id: ObjectId) -> dict[str, Any]:
 
 
 def saison_document() -> dict[str, Any]:
-    """`rules` is all this path reads a season for: the points and the tiebreak decide the placings `bracket_season` resolves."""
+    """`rules` is all this path reads a season for: the points and the tiebreak decide the placings `bracket_saison` resolves."""
 
     rules = documents.rules_document(win_points=3, draw_points=1, qualifiers_per_gruppe=2, tiebreak_order="tordifferenz")
 
@@ -124,7 +124,7 @@ def spiel_document(
     )
 
 
-def bracket_season() -> list[dict[str, Any]]:
+def bracket_saison() -> list[dict[str, Any]]:
     """A quarter-final Beta won and the semi-final its winner feeds, consistent as seeded, so any advancement is the save's."""
 
     return [
@@ -159,24 +159,24 @@ SCHIEDSRICHTER_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f6072200c3")
 
 RETIRED_ON = "2026-02-01"
 
-VENUES = {SPIELORT: ("Sportplatz Ost", None), SPIELORT_RETIRED: ("Bezirkssportanlage West", RETIRED_ON)}
-REFEREES = {
+SPIELORT_RECORDS = {SPIELORT: ("Sportplatz Ost", None), SPIELORT_RETIRED: ("Bezirkssportanlage West", RETIRED_ON)}
+SCHIEDSRICHTER_RECORDS = {
     SCHIEDSRICHTER: ("A. Referee", None),
     SCHIEDSRICHTER_RETIRED: ("B. Whistle", RETIRED_ON),
     SCHIEDSRICHTER_UNCONFIRMED: ("C. Pfiff", None),
 }
 
 
-def venue_documents() -> list[dict[str, Any]]:
+def spielort_documents() -> list[dict[str, Any]]:
     """One live ground and one retired, so a refusal about retirement cannot pass because the id resolved to nothing."""
 
     return [
         documents.spielort_document(spielort_id, name, default_mietpreis=DEFAULT_MIETPREIS, inactive_since=inactive_since)
-        for spielort_id, (name, inactive_since) in VENUES.items()
+        for spielort_id, (name, inactive_since) in SPIELORT_RECORDS.items()
     ]
 
 
-def referee_documents() -> list[dict[str, Any]]:
+def schiedsrichter_documents() -> list[dict[str, Any]]:
     return [
         documents.schiedsrichter_document(
             schiedsrichter_id,
@@ -192,11 +192,11 @@ def referee_documents() -> list[dict[str, Any]]:
             ),
             inactive_since=inactive_since,
         )
-        for schiedsrichter_id, (name, inactive_since) in REFEREES.items()
+        for schiedsrichter_id, (name, inactive_since) in SCHIEDSRICHTER_RECORDS.items()
     ]
 
 
-async def the_season(database: AsyncDatabase, spiele: list[dict[str, Any]]) -> None:
+async def the_saison(database: AsyncDatabase, spiele: list[dict[str, Any]]) -> None:
     """The season, its clubs, matchdays, venues and referees, and `spiele` on it."""
 
     await database[Collection.SAISONS].insert_one(saison_document())
@@ -205,8 +205,8 @@ async def the_season(database: AsyncDatabase, spiele: list[dict[str, Any]]) -> N
     await database[Collection.SAISON_TEAMS].insert_many([junction(team_id) for team_id in NAMES])
     await database[Collection.SPIELTAGE].insert_many(spieltag_documents())
     # Always, not per scenario: every save composes its stored names from these rows.
-    await database[Collection.SPIELORTE].insert_many(venue_documents())
-    await database[Collection.SCHIEDSRICHTER].insert_many(referee_documents())
+    await database[Collection.SPIELORTE].insert_many(spielort_documents())
+    await database[Collection.SCHIEDSRICHTER].insert_many(schiedsrichter_documents())
     await database[Collection.SPIELE].insert_many(spiele)
 
 
@@ -298,7 +298,7 @@ async def with_reports(database: AsyncDatabase, reports: list[dict[str, Any]]) -
 def a_bracket_with_reports(*, quarter_final_at: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The bracket season, its quarter-final's report at `quarter_final_at` and the semi-final's at the seeded version."""
 
-    spiele = bracket_season()
+    spiele = bracket_saison()
     quarter, semi = spiele
 
     return spiele, [a_report_on(quarter, version=quarter_final_at), a_report_on(semi, version=SEEDED_VERSION)]

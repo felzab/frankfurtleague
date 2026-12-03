@@ -130,7 +130,7 @@ async def test_the_pages_neither_repeat_nor_drop_a_row_across_a_cursor(mongo_rep
     assert [row for page in pages for row in page] == newest_first
 
 
-async def test_a_fixture_s_number_and_its_season_find_its_rows_alone(mongo_replica_set_url: str):
+async def test_a_spiel_s_number_and_its_saison_find_its_rows_alone(mongo_replica_set_url: str):
     """A row names its fixture „Spiel 1“, a number the search's text never reaches, and every season numbers from 1 again."""
 
     def act(saison_id: str | None, spiel_nr: int | None) -> dict[str, Any]:
@@ -192,7 +192,7 @@ async def _revive_team(database: AsyncDatabase, client: AsyncMongoClient) -> Non
     await reactivate_team(team_id=TEAM_OID, **wired(reactivate_team, database), db=client)
 
 
-async def _retire_venue(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _retire_spielort(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await delete_spielort(
         spielort_id=SPIELORT_OID,
         **wired(delete_spielort, database),
@@ -201,11 +201,11 @@ async def _retire_venue(database: AsyncDatabase, client: AsyncMongoClient) -> No
     )
 
 
-async def _revive_venue(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _revive_spielort(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await reactivate_spielort(spielort_id=SPIELORT_OID, **wired(reactivate_spielort, database), db=client)
 
 
-async def _retire_referee(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _retire_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await delete_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
         **wired(delete_schiedsrichter, database),
@@ -214,7 +214,7 @@ async def _retire_referee(database: AsyncDatabase, client: AsyncMongoClient) -> 
     )
 
 
-async def _revive_referee(database: AsyncDatabase, client: AsyncMongoClient) -> object:
+async def _revive_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> object:
     return await reactivate_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
         **wired(reactivate_schiedsrichter, database),
@@ -252,8 +252,8 @@ RETIRE_AND_REVIVE = {
     ),
     "spielort": RetireAndRevive(
         seeds={Collection.SPIELORTE: [spielort_document(SPIELORT_OID, "Halle")]},
-        retire=_retire_venue,
-        revive=_revive_venue,
+        retire=_retire_spielort,
+        revive=_revive_spielort,
         acts=("spielort.retired", "spielort.reactivated"),
     ),
     "schiedsrichter": RetireAndRevive(
@@ -262,8 +262,8 @@ RETIRE_AND_REVIVE = {
                 schiedsrichter_document(SCHIEDSRICHTER_OID, email=OTHER_ADDRESS, name=SEEDED_NAME, default_payment=0, einwilligung=None)
             ]
         },
-        retire=_retire_referee,
-        revive=_revive_referee,
+        retire=_retire_schiedsrichter,
+        revive=_revive_schiedsrichter,
         acts=("schiedsrichter.retired", "schiedsrichter.reactivated"),
     ),
     "spieler": RetireAndRevive(

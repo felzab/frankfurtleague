@@ -222,7 +222,7 @@ class TestEveryBoxAtFaultIsNamedOnce:
         assert [fault.path for fault in refusal.faults] == named
 
 
-class TestAStartedSeasonFreezes:
+class TestAStartedSaisonFreezes:
     @pytest.mark.parametrize(("field", "changed"), FROZEN_CASES, ids=[field for field, _ in FROZEN_CASES])
     def test_refuses_a_change_to_any_frozen_field(self, field: str, changed: dict[str, Any]):
         """The league table is derived, so editing a running season's scoring rewrites the standings on the next read."""
@@ -232,7 +232,7 @@ class TestAStartedSeasonFreezes:
         assert refusal is not None
         assert refusal.error_code == Code.RULES_SAISON_STARTED
 
-    def test_a_finished_season_stays_frozen_whatever_its_dates(self):
+    def test_a_finished_saison_stays_frozen_whatever_its_dates(self):
         """`past` freezes too, so a finished season none of whose group fixtures carries a date is not reopened."""
 
         # One field, since the status is judged once ahead of the field comparison the case above walks.
@@ -243,7 +243,7 @@ class TestAStartedSeasonFreezes:
         assert refusal.error_code == Code.RULES_SAISON_STARTED
 
 
-class TestADrawnSeasonKeepsTheShapeItWasDrawnFrom:
+class TestADrawnSaisonKeepsTheShapeItWasDrawnFrom:
     """The three numbers a season's fixture list is generated from."""
 
     @pytest.mark.parametrize(

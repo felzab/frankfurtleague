@@ -46,8 +46,8 @@ from tests.erasure_corpus import (
     DECLINED_OID,
     ELSEWHERE,
     ELSEWHERE_GRANT_OID,
-    ELSEWHERE_REFEREE_OID,
     ELSEWHERE_REGISTRATION_OID,
+    ELSEWHERE_SCHIEDSRICHTER_OID,
     ELSEWHERE_SEAT_ROW_OID,
     FIRST_NAME,
     HOME_TEAM_OID,
@@ -56,17 +56,17 @@ from tests.erasure_corpus import (
     MOVING_PUPIL_CHANGE_OID,
     NOW,
     OTHER_CONFIRMATION_OID,
-    OTHER_REFEREE_CHANGE_OID,
     OTHER_REPORT_OID,
+    OTHER_SCHIEDSRICHTER_CHANGE_OID,
     PATH,
     PAYMENT,
     PENDING_OID,
     PHONE,
     PUPIL_MOVING_ELSEWHERE_CHANGE_OID,
     PUPIL_OID,
-    REFEREE_MOVING_ELSEWHERE_CHANGE_OID,
-    REFEREE_OID,
     SAISON_ID,
+    SCHIEDSRICHTER_MOVING_ELSEWHERE_CHANGE_OID,
+    SCHIEDSRICHTER_OID,
     SPIELTAG_OID,
     TEAM_CONFIRMATION_OID,
     THEIR_CONFIRMATION_OID,
@@ -85,7 +85,7 @@ from tests.erasure_corpus import (
     as_person,
     erased_by_the_handler,
     pending_changes,
-    referee,
+    schiedsrichter,
     their_seat,
 )
 from tests.handles import wired
@@ -110,7 +110,7 @@ TO_COME_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607b00064")
 THEIR_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c5")
 # Every record of their own the erasure removes, each id looked for in the whole database afterwards: a reference left
 # naming one names nobody.
-THEIR_RECORDS = (PUPIL_OID, THEIR_KADER_ROW_OID, REFEREE_OID, PENDING_OID, DECLINED_OID, THEIR_CONFIRMATION_OID)
+THEIR_RECORDS = (PUPIL_OID, THEIR_KADER_ROW_OID, SCHIEDSRICHTER_OID, PENDING_OID, DECLINED_OID, THEIR_CONFIRMATION_OID)
 
 
 async def what_elsewhere_holds(database: AsyncDatabase) -> dict[str, int]:
@@ -120,7 +120,7 @@ async def what_elsewhere_holds(database: AsyncDatabase) -> dict[str, int]:
 
     return {
         "registration": await database[Collection.REGISTRIERUNGEN].count_documents({"_id": ELSEWHERE_REGISTRATION_OID, "email": ELSEWHERE}),
-        "referee": await database[Collection.SCHIEDSRICHTER].count_documents({"_id": ELSEWHERE_REFEREE_OID, "kontakt.email": ELSEWHERE}),
+        "referee": await database[Collection.SCHIEDSRICHTER].count_documents({"_id": ELSEWHERE_SCHIEDSRICHTER_OID, "kontakt.email": ELSEWHERE}),
         "seat": await database[Collection.SAISON_TEAMS].count_documents(
             {
                 "_id": ELSEWHERE_SEAT_ROW_OID,
@@ -130,7 +130,7 @@ async def what_elsewhere_holds(database: AsyncDatabase) -> dict[str, int]:
         ),
         "grant": await database[Collection.GRANTS].count_documents({"_id": ELSEWHERE_GRANT_OID, "address": ELSEWHERE}),
         "notices": await database[Collection.OUTBOX].count_documents({"key": {"$regex": f"^grant/{ELSEWHERE_GRANT_OID}/"}}),
-        "referee_change": await changes.count_documents({"_id": REFEREE_MOVING_ELSEWHERE_CHANGE_OID, "email": ELSEWHERE}),
+        "referee_change": await changes.count_documents({"_id": SCHIEDSRICHTER_MOVING_ELSEWHERE_CHANGE_OID, "email": ELSEWHERE}),
         "pupil_change": await changes.count_documents({"_id": PUPIL_MOVING_ELSEWHERE_CHANGE_OID, "email": ELSEWHERE}),
     }
 
@@ -247,7 +247,7 @@ class TestNothingOfTheirsIsLeftAnywhere:
 class TestWhatStandsBesideThem:
     """What the erasure must not take: each a row or a value somebody else holds."""
 
-    async def test_their_confirmations_go_and_another_referees_stands(self, mongo_replica_set_url: str):
+    async def test_their_confirmations_go_and_another_schiedsrichters_stands(self, mongo_replica_set_url: str):
         """Catches a member keyed on the party's kind alone, taking another referee's row and reason with theirs."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -257,7 +257,7 @@ class TestWhatStandsBesideThem:
 
         assert found == [OTHER_CONFIRMATION_OID, TEAM_CONFIRMATION_OID]
 
-    async def test_the_reports_on_their_fixtures_stand(self, mongo_replica_set_url: str):
+    async def test_the_reports_on_their_spiele_stand(self, mongo_replica_set_url: str):
         """The report is the league's record of the match: it stays, its remarks with it, and it names no referee to take off it."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -297,7 +297,7 @@ class TestOneTransaction:
                     spieltag_id=SPIELTAG_OID,
                     date="2126-04-22",
                     time="14:00:00",
-                    schiedsrichter={"schiedsrichter_id": REFEREE_OID, "payment": PAYMENT},
+                    schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER_OID, "payment": PAYMENT},
                 )
             )
             await database[Collection.AUFSTELLUNGEN].insert_one(
@@ -308,7 +308,7 @@ class TestOneTransaction:
             with pytest.raises(OperationFailure) as failure:
                 await erased_by_the_handler(database, client)
 
-            code, booking, line_up = (
+            code, booking, aufstellung = (
                 failure.value.code,
                 (await the_row(database, Collection.SPIELE, {"_id": TO_COME_SPIEL_OID}))["schiedsrichter"],
                 [
@@ -318,8 +318,8 @@ class TestOneTransaction:
             )
 
         assert code == DOCUMENT_VALIDATION_FAILED
-        assert booking == {"schiedsrichter_id": REFEREE_OID, "payment": PAYMENT}
-        assert line_up == [PUPIL_OID]
+        assert booking == {"schiedsrichter_id": SCHIEDSRICHTER_OID, "payment": PAYMENT}
+        assert aufstellung == [PUPIL_OID]
 
 
 class TestTheMail:
@@ -363,7 +363,7 @@ class TestTheJournal:
         [record] = journal_records(caplog)
         line = vars(record)
         records = {
-            f"{Collection.SCHIEDSRICHTER}/{REFEREE_OID}",
+            f"{Collection.SCHIEDSRICHTER}/{SCHIEDSRICHTER_OID}",
             f"{Collection.SPIELER}/{PUPIL_OID}",
             f"{Collection.REGISTRIERUNGEN}/{PENDING_OID}",
             f"{Collection.REGISTRIERUNGEN}/{DECLINED_OID}",
@@ -378,7 +378,7 @@ class TestTheJournal:
         }
         # Another address's change stands here, never in `records`: read there, its `address` is that other person's.
         rows = {
-            f"{Collection.ADDRESS_CHANGES}/{OTHER_REFEREE_CHANGE_OID}/email",
+            f"{Collection.ADDRESS_CHANGES}/{OTHER_SCHIEDSRICHTER_CHANGE_OID}/email",
             f"{Collection.ADDRESS_CHANGES}/{MOVING_PUPIL_CHANGE_OID}/email",
             f"{Collection.OUTBOX}/{mail_id}/to",
         }
@@ -445,8 +445,8 @@ class TestTheScope:
                 await database[Collection.SPIELER].count_documents({"_id": PUPIL_OID}),
                 await database[Collection.REGISTRIERUNGEN].count_documents({"_id": {"$in": [PENDING_OID, DECLINED_OID]}}),
                 (await the_row(database, Collection.SAISON_TEAMS, {}))["kontakte"]["ansprechperson"]["email"],
-                await database[Collection.SCHIEDSRICHTER].count_documents({"_id": REFEREE_OID}),
-                (await the_row(database, Collection.ADDRESS_CHANGES, {"_id": OTHER_REFEREE_CHANGE_OID}))["ended"] is None,
+                await database[Collection.SCHIEDSRICHTER].count_documents({"_id": SCHIEDSRICHTER_OID}),
+                (await the_row(database, Collection.ADDRESS_CHANGES, {"_id": OTHER_SCHIEDSRICHTER_CHANGE_OID}))["ended"] is None,
                 await database[Collection.GRANTS].count_documents({"address": IDENTIFIER}),
                 (await the_row(database, Collection.ADDRESS_CHANGES, {"_id": MOVING_PUPIL_CHANGE_OID}))["ended"] is None,
             )
@@ -455,29 +455,31 @@ class TestTheScope:
 
 
 # A second referee record at their address, booked on a fixture of its own: the address may hold several.
-SECOND_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607b00023")
-SECOND_REFEREE_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607b00063")
+SECOND_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00023")
+SECOND_SCHIEDSRICHTER_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607b00063")
 
 
 class TestEveryRecordOfAnArm:
     """An address may hold several records of one kind, and the erasure takes each."""
 
-    async def test_a_person_holding_two_referee_records_loses_both_and_neither_names_them_on_a_fixture(self, mongo_replica_set_url: str):
+    async def test_a_person_holding_two_schiedsrichter_records_loses_both_and_neither_names_them_on_a_spiel(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
             await database[Collection.SCHIEDSRICHTER].insert_one(
-                referee(SECOND_REFEREE_OID, email=IDENTIFIER, name="Zorbanax Quillfeather II", kontakt={"phone": PHONE, "email": IDENTIFIER})
+                schiedsrichter(
+                    SECOND_SCHIEDSRICHTER_OID, email=IDENTIFIER, name="Zorbanax Quillfeather II", kontakt={"phone": PHONE, "email": IDENTIFIER}
+                )
             )
             await database[Collection.SPIELE].insert_one(
                 spiel_document(
-                    spiel_id=SECOND_REFEREE_SPIEL_OID,
+                    spiel_id=SECOND_SCHIEDSRICHTER_SPIEL_OID,
                     saison_id=SAISON_ID,
                     spiel_nr=3,
                     spieltag_id=SPIELTAG_OID,
                     # Still to come at `NOW`, where the first record's fixture was played.
                     date="2126-04-22",
                     time="14:00:00",
-                    schiedsrichter={"schiedsrichter_id": SECOND_REFEREE_OID, "payment": PAYMENT},
+                    schiedsrichter={"schiedsrichter_id": SECOND_SCHIEDSRICHTER_OID, "payment": PAYMENT},
                 )
             )
             before = await everything_in(database)

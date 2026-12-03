@@ -303,7 +303,7 @@ async def _teams_of(
     """Every club holding a row for the fixture's season, in the German order of their names, each judged by the write's own rules."""
 
     # Whole, as the save reads its season and its clubs.
-    season_raw, rows = await concurrently(
+    spiele_raw, rows = await concurrently(
         pull_whole_from_db(collection=spiele_collection, db_filter={"saison_id": spiel.saison_id}),
         pull_whole_from_db(
             collection=saison_teams_collection,
@@ -313,20 +313,20 @@ async def _teams_of(
             collation=GERMAN_COLLATION,
         ),
     )
-    season = FLSpielListAdapter.validate_python(season_raw)
-    stored = stored_in_slice(spiel.id, season)
+    saison = FLSpielListAdapter.validate_python(spiele_raw)
+    stored = stored_in_slice(spiel.id, saison)
     membership = {row["team_id"]: membership_of(row) for row in rows}
 
     def judged(row: Mapping[str, Any]) -> FLSpielEditorTeam:
         team_id = row["team_id"]
         payload = _fielding(stored, team_id)
-        verdict = judge_spieltag_occupancy(spiel.id, payload, season)
+        verdict = judge_spieltag_occupancy(spiel.id, payload, saison)
         return FLSpielEditorTeam(
             id=team_id,
             name=membership[team_id].name,
             shorthand=row["shorthand"],
             on_spieltag=verdict.refusal is not None or len(verdict.releases) > 0,
-            fieldable=verdict.refusal is None and not find_eligibility_refusal(spiel.id, payload, season, membership),
+            fieldable=verdict.refusal is None and not find_eligibility_refusal(spiel.id, payload, saison, membership),
         )
 
     return [judged(row) for row in rows]

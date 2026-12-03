@@ -65,7 +65,7 @@ def saison_document() -> dict[str, Any]:
     return documents.saison_document(SAISON_ID, "active", start_date=SAISON_START, end_date=SAISON_END, rules=dict(RULES))
 
 
-def matchday() -> dict[str, Any]:
+def spieltag() -> dict[str, Any]:
     return documents.spieltag_document(SPIELTAG_OID, SAISON_ID, 1, start=SPIELTAG_START, end=SPIELTAG_END)
 
 
@@ -79,7 +79,7 @@ def spiel_document(*, spiel_nr: int, **overrides: Any) -> dict[str, Any]:
 async def on_a_database(url: str) -> AsyncGenerator[AsyncDatabase]:
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database.saisons.insert_one(saison_document())
-        await database.spieltage.insert_one(matchday())
+        await database.spieltage.insert_one(spieltag())
         yield database
 
 
@@ -101,7 +101,7 @@ async def re_date(database: AsyncDatabase, spieltag_id: ObjectId, *, start: str,
     return saved
 
 
-class TestAMatchdayKeepsCoveringItsSpiele:
+class TestASpieltagKeepsCoveringItsSpiele:
     """`spieltag_span_below_spiele` through the endpoint: only a database proves the dates it judges are read out of `spiele` at all."""
 
     async def test_a_shrink_past_a_dated_spiel_is_refused(self, mongo_replica_set_url: str):
@@ -115,10 +115,10 @@ class TestAMatchdayKeepsCoveringItsSpiele:
         assert excinfo.value.error_code == Code.SPIELTAG_SPAN_BELOW_SPIELE
 
 
-class TestAMatchdayNeverBeginsBeforeItsPredecessor:
+class TestASpieltagNeverBeginsBeforeItsPredecessor:
     """`spieltag_start_out_of_order` through the endpoint: only a database proves the neighbours it judges are read from `spieltage`."""
 
-    async def _with_a_matchday(
+    async def _with_a_spieltag(
         self,
         database: AsyncDatabase,
         *,
@@ -135,7 +135,7 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
 
     async def test_a_move_past_the_next_position_is_refused(self, mongo_replica_set_url: str):
         async with on_a_database(mongo_replica_set_url) as database:
-            await self._with_a_matchday(database, oid=SECOND_OID, position=2, start=NEIGHBOUR_START)
+            await self._with_a_spieltag(database, oid=SECOND_OID, position=2, start=NEIGHBOUR_START)
 
             with pytest.raises(APIError) as excinfo:
                 await re_date(database, SPIELTAG_OID, start=AFTER_THE_NEIGHBOUR, end=PAST_THE_NEIGHBOUR)
@@ -146,11 +146,11 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
         # The refusal runs ahead of the write, so the matchday still holds the span it was seeded with.
         assert stored is not None and stored["start"] == SPIELTAG_START
 
-    async def test_another_phases_matchday_is_no_neighbour(self, mongo_replica_set_url: str):
+    async def test_another_phases_spieltag_is_no_neighbour(self, mongo_replica_set_url: str):
         """Positions restart in every phase, so only a query keyed on the phase keeps a Finale's row from standing in for the neighbour."""
 
         async with on_a_database(mongo_replica_set_url) as database:
-            await self._with_a_matchday(database, oid=FINALE_OID, position=2, start=NEIGHBOUR_START, phase="finale")
+            await self._with_a_spieltag(database, oid=FINALE_OID, position=2, start=NEIGHBOUR_START, phase="finale")
 
             response = await re_date(database, SPIELTAG_OID, start=AFTER_THE_NEIGHBOUR, end=PAST_THE_NEIGHBOUR)
 
@@ -160,8 +160,8 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
         """A drawn matchday is undated, so stopping at the adjacent position would go blind for most of a phase being dated."""
 
         async with on_a_database(mongo_replica_set_url) as database:
-            await self._with_a_matchday(database, oid=SECOND_OID, position=2, start=None)
-            await self._with_a_matchday(database, oid=THIRD_OID, position=3, start=NEIGHBOUR_START)
+            await self._with_a_spieltag(database, oid=SECOND_OID, position=2, start=None)
+            await self._with_a_spieltag(database, oid=THIRD_OID, position=3, start=NEIGHBOUR_START)
 
             with pytest.raises(APIError) as excinfo:
                 await re_date(database, SPIELTAG_OID, start=AFTER_THE_NEIGHBOUR, end=PAST_THE_NEIGHBOUR)
@@ -172,8 +172,8 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
         """The other side of the same gap: a phase is dated in whatever order somebody works it, so undated rows sit on both sides."""
 
         async with on_a_database(mongo_replica_set_url) as database:
-            await self._with_a_matchday(database, oid=SECOND_OID, position=2, start=None)
-            await self._with_a_matchday(database, oid=THIRD_OID, position=3, start=NEIGHBOUR_START)
+            await self._with_a_spieltag(database, oid=SECOND_OID, position=2, start=None)
+            await self._with_a_spieltag(database, oid=THIRD_OID, position=3, start=NEIGHBOUR_START)
 
             with pytest.raises(APIError) as excinfo:
                 await re_date(database, THIRD_OID, start=BEFORE_THE_FIRST_START, end=BEFORE_THE_FIRST_END)
@@ -184,8 +184,8 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
         """Two dated rows below the subject at different days: the phase's earliest one would let this step through."""
 
         async with on_a_database(mongo_replica_set_url) as database:
-            await self._with_a_matchday(database, oid=SECOND_OID, position=2, start=MIDDLE_START)
-            await self._with_a_matchday(database, oid=THIRD_OID, position=3, start=NEIGHBOUR_START)
+            await self._with_a_spieltag(database, oid=SECOND_OID, position=2, start=MIDDLE_START)
+            await self._with_a_spieltag(database, oid=THIRD_OID, position=3, start=NEIGHBOUR_START)
 
             with pytest.raises(APIError) as excinfo:
                 await re_date(database, THIRD_OID, start=BEFORE_THE_MIDDLE, end=MIDDLE_START)
@@ -196,8 +196,8 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
         """Two dated rows above the subject at different days: the phase's latest one would let this step through."""
 
         async with on_a_database(mongo_replica_set_url) as database:
-            await self._with_a_matchday(database, oid=SECOND_OID, position=2, start=MIDDLE_START)
-            await self._with_a_matchday(database, oid=THIRD_OID, position=3, start=NEIGHBOUR_START)
+            await self._with_a_spieltag(database, oid=SECOND_OID, position=2, start=MIDDLE_START)
+            await self._with_a_spieltag(database, oid=THIRD_OID, position=3, start=NEIGHBOUR_START)
 
             # Past the middle matchday's start and short of the last one's.
             with pytest.raises(APIError) as excinfo:
@@ -205,11 +205,11 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
 
         assert excinfo.value.error_code == Code.SPIELTAG_START_OUT_OF_ORDER
 
-    async def test_another_seasons_matchday_is_no_neighbour(self, mongo_replica_set_url: str):
+    async def test_another_saisons_spieltag_is_no_neighbour(self, mongo_replica_set_url: str):
         """Every season numbers its own phases from 1, so a query missing the season key reads a stranger's dates as this phase's order."""
 
         async with on_a_database(mongo_replica_set_url) as database:
-            await self._with_a_matchday(
+            await self._with_a_spieltag(
                 database,
                 oid=OTHER_SAISON_OID,
                 position=2,
@@ -223,7 +223,7 @@ class TestAMatchdayNeverBeginsBeforeItsPredecessor:
         assert response["start"] == AFTER_THE_NEIGHBOUR
 
 
-class TestAFinishedSeasonsMatchdayIsClosed:
+class TestAFinishedSaisonsSpieltagIsClosed:
     """`saison_past` through the endpoint, as a finished season's fixtures refuse their saves."""
 
     async def test_a_re_dating_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):

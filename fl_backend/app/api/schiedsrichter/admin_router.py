@@ -33,9 +33,9 @@ from app.api.schiedsrichter.services import (
     find_already_answered_refusal,
     find_confirmed_address_refusal,
     find_missing_address_refusal,
-    find_referee_name_refusal,
-    find_referee_retire_refusal,
     find_retired_refusal,
+    find_schiedsrichter_name_refusal,
+    find_schiedsrichter_retire_refusal,
     owes_reactivation_mint,
 )
 from app.core.collections import Collection
@@ -157,7 +157,7 @@ async def post_schiedsrichter(
         taken = await is_held_elsewhere(
             collection=schiedsrichter_collection, key="name", value=schiedsrichter_data.name, own_id=None, session=session
         )
-        refuse_faults(find_referee_name_refusal(taken=taken))
+        refuse_faults(find_schiedsrichter_name_refusal(taken=taken))
 
     if dry_run:
         await judge(session)
@@ -236,7 +236,7 @@ async def patch_schiedsrichter(
         taken = await is_held_elsewhere(
             collection=schiedsrichter_collection, key="name", value=schiedsrichter_data.name, own_id=schiedsrichter_id, session=session
         )
-        refuse_faults(find_referee_name_refusal(taken=taken))
+        refuse_faults(find_schiedsrichter_name_refusal(taken=taken))
         return stored
 
     if dry_run:
@@ -301,7 +301,7 @@ async def delete_schiedsrichter(
     Refused while a fixture still to be played books them.
     """
 
-    async def retire_the_referee(session: AsyncClientSession) -> None:
+    async def retire_the_schiedsrichter(session: AsyncClientSession) -> None:
         # The row first: judging the fixtures of an id no row holds would answer 409 for a row the API says is not
         # there.
         await pull_one_from_db(
@@ -317,7 +317,7 @@ async def delete_schiedsrichter(
             projection={"spiel_nr": 1},
             session=session,
         )
-        refuse(find_referee_retire_refusal(upcoming_spiel_nrs=sorted(int(row["spiel_nr"]) for row in assigned)))
+        refuse(find_schiedsrichter_retire_refusal(upcoming_spiel_nrs=sorted(int(row["spiel_nr"]) for row in assigned)))
 
         retired = await set_inactive_since(
             collection=schiedsrichter_collection,
@@ -333,7 +333,7 @@ async def delete_schiedsrichter(
 
     # The stamp inside the judgement's transaction, so a booking committing after the read of the
     # fixtures conflicts on the referee it anchors rather than landing unseen.
-    await transact(db, retire_the_referee)
+    await transact(db, retire_the_schiedsrichter)
 
 
 @router.post(

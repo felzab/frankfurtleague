@@ -241,7 +241,7 @@ def is_empty(answer: FLSubject) -> bool:
 
 
 @pytest.mark.db
-class TestTheSeasonNarrowing:
+class TestTheSaisonNarrowing:
     async def test_a_past_seat_is_answered_nothing_while_the_future_one_is_answered(self, seeded_league: str):
         """One mailbox holding both, so a narrowing dropped answers the past seat beside the future one rather than passing."""
 
@@ -272,7 +272,7 @@ class TestTheConfirmationNarrowing:
         assert [seat.seat for seat in (await answered(seeded_league, ALSO)).seats] == ["trainer"]
 
     @pytest.mark.parametrize("email", [SCHIEDSRICHTER_WITHOUT_RECORD, SCHIEDSRICHTER_NULL_RECORD], ids=["no record", "null record"])
-    async def test_an_unconfirmed_referee_grants_nothing(self, seeded_league: str, email: str):
+    async def test_an_unconfirmed_schiedsrichter_grants_nothing(self, seeded_league: str, email: str):
         """The shapes a referee row holds before its person answers, each read as unconfirmed rather than raising."""
 
         answer = await answered(seeded_league, email)
@@ -327,7 +327,7 @@ class TestTheConfirmationNarrowing:
 
 @pytest.mark.db
 class TestTheWithdrawalNarrowing:
-    async def test_a_seat_on_the_season_its_team_withdrew_from_grants_nothing_while_the_next_season_s_does(self, seeded_league: str):
+    async def test_a_seat_on_the_saison_its_team_withdrew_from_grants_nothing_while_the_next_saison_s_does(self, seeded_league: str):
         """Both seats confirmed, so the withdrawal alone parts them; the future row is the same team's, which a per-team test would drop too."""
 
         assert seats(await answered(seeded_league, EXITED)) == [(FUTURE_SAISON, TEAM_E_OID, "trainer", ROW_NAME_E, "future")]
@@ -335,7 +335,7 @@ class TestTheWithdrawalNarrowing:
 
 @pytest.mark.db
 class TestTheRetirementNarrowing:
-    async def test_a_retired_referee_grants_nothing(self, seeded_league: str):
+    async def test_a_retired_schiedsrichter_grants_nothing(self, seeded_league: str):
         """Confirmed, so only the retirement keeps it out."""
 
         answer = await answered(seeded_league, RETIREMENT_SCHIEDSRICHTER)

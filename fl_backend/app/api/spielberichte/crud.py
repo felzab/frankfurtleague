@@ -16,7 +16,7 @@ from app.api.spielberichte.services import (
     BerichtContext,
     bericht_unchanged,
     build_bericht_kader_pipeline,
-    build_season_report_texts_filter,
+    build_saison_report_texts_filter,
     build_submitted_pipeline,
     compose_bericht_update,
     compose_new_bericht,
@@ -194,7 +194,7 @@ async def count_submitted_berichte(*, spielberichte_collection: ReadCollection, 
     return counted[0]["berichte"] if counted else 0
 
 
-async def strip_the_seasons_reports(
+async def strip_the_saisons_reports(
     *,
     spielberichte_collection: AsyncCollection,
     saison_id: str,
@@ -205,7 +205,7 @@ async def strip_the_seasons_reports(
 
     stripped = await patch_many_in_db(
         collection=spielberichte_collection,
-        db_filter=build_season_report_texts_filter(saison_id),
+        db_filter=build_saison_report_texts_filter(saison_id),
         update={"$set": {"bericht.remarks": None}},
         session=session,
     )

@@ -14,7 +14,7 @@ class TestRetiringATeam:
         assert refusal is not None
         assert refusal.error_code == Code.RETIRE_BLOCKED
 
-    def test_a_team_of_past_seasons_alone_is_named_blocked_by_none(self):
+    def test_a_team_of_past_saisons_alone_is_named_blocked_by_none(self):
         """The editor names the season a retirement waits on, so a finished one named would lock a club nobody holds back."""
 
         assert saison_blocking_retirement([{"_id": "2024", "status": "past"}, {"_id": "2025", "status": "past"}]) is None

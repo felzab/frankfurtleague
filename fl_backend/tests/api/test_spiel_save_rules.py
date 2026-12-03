@@ -25,9 +25,9 @@ from app.api.spiele.schemas import (
     FLSpielTeamField,
 )
 from app.api.spiele.services import (
-    BookedReferee,
+    BookedSchiedsrichter,
     BookedSlot,
-    BookedVenue,
+    BookedSpielort,
     ResolvedReferences,
     SaisonMembership,
     SlotAdvancement,
@@ -43,9 +43,9 @@ from app.api.spiele.services import (
     find_double_bookings,
     find_double_entries,
     find_eligibility_refusal,
-    find_referee_to_anchor,
     find_result_removal_refusal,
     find_retired_bookings,
+    find_schiedsrichter_to_anchor,
     find_slot_claims,
     find_state_refusal,
     find_team_not_in_saison_refusal,
@@ -212,12 +212,12 @@ ANOTHER_SCHIEDSRICHTER = "6890a1b2c3d4e5f607230002"
 A_DIFFERENT_SPIELORT = {"spielort_id": ANOTHER_SPIELORT, "mietpreis": 95}
 A_DIFFERENT_SCHIEDSRICHTER = {"schiedsrichter_id": ANOTHER_SCHIEDSRICHTER, "payment": 35}
 
-LIVE_SPIELORT = BookedVenue(inactive_since=None)
-RETIRED_SPIELORT = BookedVenue(inactive_since="2026-02-01")
-LIVE_SCHIEDSRICHTER = BookedReferee(inactive_since=None, confirmed=True)
-RETIRED_SCHIEDSRICHTER = BookedReferee(inactive_since="2026-02-01", confirmed=True)
+LIVE_SPIELORT = BookedSpielort(inactive_since=None)
+RETIRED_SPIELORT = BookedSpielort(inactive_since="2026-02-01")
+LIVE_SCHIEDSRICHTER = BookedSchiedsrichter(inactive_since=None, confirmed=True)
+RETIRED_SCHIEDSRICHTER = BookedSchiedsrichter(inactive_since="2026-02-01", confirmed=True)
 # A referee an administrator entered whose own confirmation has not come in.
-UNCONFIRMED_SCHIEDSRICHTER = BookedReferee(inactive_since=None, confirmed=False)
+UNCONFIRMED_SCHIEDSRICHTER = BookedSchiedsrichter(inactive_since=None, confirmed=False)
 
 # An hour after the season's fixtures kick off, at 18:00 in Berlin.
 AFTER_KICK_OFF = datetime(2026, 3, 15, 19, tzinfo=clock.GERMANY)
@@ -324,7 +324,7 @@ class TestComposingAForfeit:
         assert patched.team1 is not None and patched.team1.tore == 3
         assert patched.team2 is not None and patched.team2.tore == 0
 
-    def test_a_season_regulating_a_different_award_gets_a_different_score(self, saison):
+    def test_a_saison_regulating_a_different_award_gets_a_different_score(self, saison):
         """The reason `rules` is an argument at all: a constant here would freeze one competition's regulation into every season."""
 
         unusual = RULES.model_copy(update={"forfeit_ergebnis": UNUSUAL_FORFEIT})
@@ -376,14 +376,14 @@ class TestComposingAForfeit:
 class TestComposingTheBookings:
     """A saved booking is the payload's reference and its money: what this fixture pays rather than the row's current default."""
 
-    def test_a_moved_venue_stores_the_payloads_rent(self, saison):
+    def test_a_moved_spielort_stores_the_payloads_rent(self, saison):
         moved = {"spielort_id": ANOTHER_SPIELORT, "mietpreis": 95}
         patched = patched_spiel(saison, 1, spielort=moved)
 
         assert patched.spielort is not None
         assert (str(patched.spielort.spielort_id), patched.spielort.mietpreis) == (ANOTHER_SPIELORT, 95)
 
-    def test_an_unchanged_referee_keeps_the_fee_the_payload_states(self, saison):
+    def test_an_unchanged_schiedsrichter_keeps_the_fee_the_payload_states(self, saison):
         """Without the carry-through an edited Honorar dies in a save reporting success."""
 
         booked = {"schiedsrichter_id": stored_spiel(saison, 1)["schiedsrichter"]["schiedsrichter_id"], "payment": 45}
@@ -430,10 +430,10 @@ SCHIEDSRICHTER_PATH: FieldPath = ("schiedsrichter", "schiedsrichter_id")
 class TestTheBookingRefusal:
     """A fixture is booked into a venue and a referee the league still has, and only a moved reference is judged."""
 
-    def test_a_newly_assigned_venue_that_resolves_to_no_row_is_refused(self, saison):
+    def test_a_newly_assigned_spielort_that_resolves_to_no_row_is_refused(self, saison):
         assert booking_refusal_for(saison, 1, references(), spielort=A_DIFFERENT_SPIELORT) == (Code.BOOKING_UNKNOWN_RESOURCE, (SPIELORT_PATH,))
 
-    def test_a_newly_assigned_retired_venue_is_refused(self, saison):
+    def test_a_newly_assigned_retired_spielort_is_refused(self, saison):
         """Distinct from the case above, and it must not pass because the id resolved: retirement is the other half of the rule."""
 
         assert booking_refusal_for(saison, 1, references(spielort=RETIRED_SPIELORT), spielort=A_DIFFERENT_SPIELORT) == (
@@ -445,7 +445,7 @@ class TestTheBookingRefusal:
         "resolved_schiedsrichter",
         [pytest.param(None, id="a referee no row answers to"), pytest.param(RETIRED_SCHIEDSRICHTER, id="a retired referee")],
     )
-    def test_the_referee_is_judged_by_the_same_rule(self, saison, resolved_schiedsrichter):
+    def test_the_schiedsrichter_is_judged_by_the_same_rule(self, saison, resolved_schiedsrichter):
         """Not redundant with the venue cases: a rule reading one reference only would pass that one and miss this."""
 
         resolved = references(schiedsrichter=resolved_schiedsrichter)
@@ -497,8 +497,8 @@ class TestASpielReopenedBooksWhatItKeeps:
         )
 
 
-class TestTheVenueAndTheRefereeAreJudgedApart:
-    def test_a_retired_venue_and_an_unconfirmed_referee_are_refused_in_one_answer(self, saison):
+class TestTheSpielortAndTheSchiedsrichterAreJudgedApart:
+    def test_a_retired_spielort_and_an_unconfirmed_schiedsrichter_are_refused_in_one_answer(self, saison):
         """Each booking on its own box: an answer naming the venue alone leaves the referee for a later press."""
 
         resolved = references(spielort=RETIRED_SPIELORT, schiedsrichter=UNCONFIRMED_SCHIEDSRICHTER)
@@ -510,10 +510,10 @@ class TestTheVenueAndTheRefereeAreJudgedApart:
         ]
 
 
-class TestAnUnconfirmedRefereeIsNeverBooked:
+class TestAnUnconfirmedSchiedsrichterIsNeverBooked:
     """A referee is booked only once confirmed, judged on the same moves and reopenings as a retired one."""
 
-    def test_a_newly_assigned_unconfirmed_referee_is_refused(self, saison):
+    def test_a_newly_assigned_unconfirmed_schiedsrichter_is_refused(self, saison):
         resolved = references(schiedsrichter=UNCONFIRMED_SCHIEDSRICHTER)
 
         assert booking_refusal_for(saison, 1, resolved, schiedsrichter=A_DIFFERENT_SCHIEDSRICHTER) == (
@@ -521,7 +521,7 @@ class TestAnUnconfirmedRefereeIsNeverBooked:
             (SCHIEDSRICHTER_PATH,),
         )
 
-    def test_lifting_a_call_off_books_the_unconfirmed_referee_it_kept(self, saison):
+    def test_lifting_a_call_off_books_the_unconfirmed_schiedsrichter_it_kept(self, saison):
         resolved = references(spielort=LIVE_SPIELORT, schiedsrichter=UNCONFIRMED_SCHIEDSRICHTER)
 
         assert booking_refusal_for(called_off_first(saison), 1, resolved, sonderereignis=None) == (
@@ -546,7 +546,7 @@ class TestABookingNamingNobody:
     @pytest.mark.parametrize(
         "stored", [pytest.param(None, id="no-referee-booked"), pytest.param(A_DIFFERENT_SCHIEDSRICHTER, id="a-referee-booked")]
     )
-    def test_a_save_making_one_is_refused_at_the_referee(self, saison, stored):
+    def test_a_save_making_one_is_refused_at_the_schiedsrichter(self, saison, stored):
         """A booking naming nobody that a save could make would stand on a match no erasure touched, its fee owed to nobody."""
 
         seasoned = [{**doc, "schiedsrichter": stored} if doc["spiel_nr"] == 1 else doc for doc in saison]
@@ -566,16 +566,18 @@ class TestABookingNamingNobody:
 
 
 def anchored_for(saison_docs: list[dict[str, Any]], nr: int, **overrides: Any) -> ObjectId | None:
-    return find_referee_to_anchor(FLSpiel.model_validate(stored_spiel(saison_docs, nr)), payload_for(saison_docs, nr, **overrides), RULES)
+    return find_schiedsrichter_to_anchor(
+        FLSpiel.model_validate(stored_spiel(saison_docs, nr)), payload_for(saison_docs, nr, **overrides), RULES
+    )
 
 
-def referee_of(saison_docs: list[dict[str, Any]], nr: int) -> ObjectId | None:
+def schiedsrichter_of(saison_docs: list[dict[str, Any]], nr: int) -> ObjectId | None:
     stored = FLSpiel.model_validate(stored_spiel(saison_docs, nr))
 
     return stored.schiedsrichter.schiedsrichter_id if stored.schiedsrichter is not None else None
 
 
-class TestTheRefereeASaveAnchors:
+class TestTheSchiedsrichterASaveAnchors:
     """A referee either booking rule judges blind is anchored, and a save moving no claim serialises with nobody."""
 
     @pytest.mark.parametrize(
@@ -587,16 +589,16 @@ class TestTheRefereeASaveAnchors:
             *REOPENING_SAVES,
         ],
     )
-    def test_a_save_claiming_or_booking_the_referee_anew_anchors_them(self, saison, seasoned, nr, overrides):
+    def test_a_save_claiming_or_booking_the_schiedsrichter_anew_anchors_them(self, saison, seasoned, nr, overrides):
         """Lifting a call-off claims the slot and books anew, and clearing a result books anew alone, so either anchors the referee."""
 
         docs = seasoned(saison)
-        booked = referee_of(docs, nr)
+        booked = schiedsrichter_of(docs, nr)
 
         assert booked is not None, "the premise: the fixture books a referee"
         assert anchored_for(docs, nr, **overrides) == booked
 
-    def test_a_referee_swapped_at_the_same_hour_is_anchored(self, saison):
+    def test_a_schiedsrichter_swapped_at_the_same_hour_is_anchored(self, saison):
         assert anchored_for(saison, 1, schiedsrichter=A_DIFFERENT_SCHIEDSRICHTER) == ObjectId(ANOTHER_SCHIEDSRICHTER)
 
 
@@ -1206,7 +1208,7 @@ class TestTheClashComparesRealTime:
             ),
         ],
     )
-    def test_a_spiel_claims_its_venue_and_its_referee_while_it_keeps_a_slot_at_an_hour(self, saison, overrides, claimed):
+    def test_a_spiel_claims_its_spielort_and_its_schiedsrichter_while_it_keeps_a_slot_at_an_hour(self, saison, overrides, claimed):
         assert [claim.resource for claim in find_slot_claims(payload_for(saison, 1, **overrides))] == claimed
 
     @pytest.mark.parametrize(
@@ -1391,10 +1393,10 @@ class TestARetiredBookingOnAReopenedSpiel:
         retired = {ObjectId(RETIRED_GROUND): GROUND_RETIRED_ON}
 
         assert reopens(played, ergebnis=reopened.ergebnis, sonderereignis=reopened.sonderereignis)
-        assert find_retired_bookings([played], retired_venues=retired, retired_referees={}) == []
+        assert find_retired_bookings([played], retired_spielorte=retired, retired_schiedsrichter={}) == []
         assert [
             (fault.spiel_nr, fault.booking, fault.inactive_since)
-            for fault in find_retired_bookings([reopened], retired_venues=retired, retired_referees={})
+            for fault in find_retired_bookings([reopened], retired_spielorte=retired, retired_schiedsrichter={})
         ] == [(SLOT_NR, "spielort", GROUND_RETIRED_ON)]
 
     def test_a_save_keeping_it_passes_and_a_save_newly_booking_it_is_refused(self, a_semi_final_played_at_a_retired_ground):
@@ -1403,7 +1405,7 @@ class TestARetiredBookingOnAReopenedSpiel:
         (document,) = a_semi_final_played_at_a_retired_ground
         reopened_document = {**document, "team1": document["team2"], "team2": None, "ergebnis": None}
         unbooked_document = {**reopened_document, "spielort": None}
-        resolved = ResolvedReferences(spielort=BookedVenue(inactive_since=GROUND_RETIRED_ON))
+        resolved = ResolvedReferences(spielort=BookedSpielort(inactive_since=GROUND_RETIRED_ON))
 
         kept = find_booking_refusal(
             ObjectId(MATCH_ID.format(SLOT_NR)),
@@ -1505,8 +1507,8 @@ A_SECOND_GROUND = {"spielort_id": "6890a1b2c3d4e5f607240002", "name": "Sportplat
 AT_THE_FIRST_GROUND_NR, AN_HOUR_LATER_AT_THE_SECOND_NR = 32, 33
 
 
-class TestARefereeDoubleBookedAtTwoGrounds:
-    def test_the_referee_clash_is_reported_beside_a_free_ground(self, spiel: PayloadFactory):
+class TestASchiedsrichterDoubleBookedAtTwoGrounds:
+    def test_the_schiedsrichter_clash_is_reported_beside_a_free_ground(self, spiel: PayloadFactory):
         """A fixture's ground is judged before its referee, so a walk stopping at a free ground would never report the referee."""
 
         spiele = JOINED_ADMIN_LIST.validate_python(
