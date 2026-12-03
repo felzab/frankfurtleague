@@ -14,7 +14,7 @@ from app.api.grants.guard import ADMIN_TIER
 from app.api.outbox.schemas import FLBanData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.saisons.crud import pull_governing_saison_id
-from app.core.crud import anchor_in_db, delete_many_from_db, post_one_to_db, refuse, refuse_faults
+from app.core.crud import delete_many_from_db, post_one_to_db, refuse, refuse_faults
 from app.core.dependencies import (
     AddressChangeReadCollection,
     BanListCollection,
@@ -110,9 +110,6 @@ async def post_ban_list_entry(
         # Through the grants' anchor: a grant of this address committing beside this ban writes the
         # same rows, so one of the two retries and meets the other's refusal.
         running_saison_id = await judge(await pull_the_list_to_judge(grants_collection=grants_collection, session=session), session)
-        # The rollover demotes this season, and its sweep cannot see a row inserted after its snapshot:
-        # without this write both commit, and a bound the sweep never judged stands past its season.
-        await anchor_in_db(collection=saisons_collection, db_filter={"_id": running_saison_id}, session=session)
         barred_until_saison_id = compose_barred_until_saison_id(running_saison_id=running_saison_id)
 
         document: dict[str, Any] = {
