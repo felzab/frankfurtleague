@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 
 import { COPY } from "@/core/copy/shared";
 import { IDEMPOTENCY_KEY_FIELD } from "@/core/idempotencyKey";
@@ -65,6 +65,11 @@ const AnsweredEnd = createContext<((end: EndState) => void) | null>(null);
  */
 export function OneShotEnd({ children }: { children: ReactNode }) {
   const [end, setEnd] = useState<EndState | null>(null);
+  // The end opens at the page's top, before it is painted: the long form it replaces leaves the window scrolled to its
+  // foot, and the title's focus scrolls only as far as the title needs, leaving the card's top under the site header.
+  useLayoutEffect(() => {
+    if (end !== null) window.scrollTo(0, 0);
+  }, [end]);
   if (end !== null) {
     const { title, ...card } = end;
     return (
