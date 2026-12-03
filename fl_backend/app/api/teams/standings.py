@@ -178,11 +178,8 @@ def _tiers(
 def _decided_on(spiele: Iterable[FLSpielCommon]) -> str | None:
     """The day one group's placings are decided: its last fixture's; `None` while any fixture is undated.
 
-    Dates alone, never a result: a fixture's ending is what the walk hypothesises, so a day read off one would move
-    under the walk and let a later call-off hand a departed club back a place already seeded without it. A fixture
-    called off or played without a date leaves the group undecided as one still to play does: nothing then says the
-    group was decided before a club's exit, so a club that left keeps no place on the strength of a fixture nobody
-    dated.
+    Dates alone, since a day read off a result would move under the walk and let a later call-off hand a departed club back
+    a place seeded without it; a fixture without a date leaves the group undecided, so it keeps no departed club a place.
     """
 
     days: list[str] = []
@@ -197,19 +194,15 @@ def _decided_on(spiele: Iterable[FLSpielCommon]) -> str | None:
 def in_the_season_when_decided(austritt: FLAustritt | None, decided_on: str | None) -> bool:
     """Whether a club still stood in the season on the day a place was decided, so the place is its to keep.
 
-    Strictly before the exit, as `eligibility_disqualified` and `find_departed_occupants` order a day against it: the exit's
-    own day counts as after it, and so does a place not yet dated. One rule for a group's placings and the podium's places,
-    and for either route out, since no rule keyed on a club having left reads `type`.
+    Strictly before the exit, its own day and a place not yet dated counting as after it, for either route out, since no
+    rule keyed on a club having left reads `type`.
     """
 
     return austritt is None or (decided_on is not None and decided_on < austritt.date)
 
 
 def _may_hold_a_platz(team: FLTeam, still_to_play: int, decided_on: str | None) -> bool:
-    """Whether a team can hold a placing a bracket slot could name.
-
-    In the season when its group was decided, with a match that counts or still could.
-    """
+    """Whether a team can hold a placing: in the season when its group was decided, with a match that counts or still could."""
 
     return in_the_season_when_decided(team.austritt, decided_on) and team.statistik.count_played_spiele + still_to_play > 0
 
@@ -217,14 +210,8 @@ def _may_hold_a_platz(team: FLTeam, still_to_play: int, decided_on: str | None) 
 def build_tabelle(teams: Iterable[FLTeam], spiele: Iterable[FLSpielCommon], rules: FLSaisonRules) -> FLTabelle:
     """Each group's standing as the Tabelle shows it, every row numbered as a `Platz` is.
 
-    A club that has played no match reads null and sorts below every club that has, whatever its zeroes would rank.
-    The rest are numbered as the bracket counts its placings (`_placings`), a club advancing the number only while it
-    stood in the season when its group was decided (`in_the_season_when_decided`), so a club that left before then reads
-    null and hides none, one that left after keeps its number, and clubs the chain leaves level share the
-    number their band starts at, where the bracket seeds none of them. The bracket also counts a club with no match
-    that has one still to play, so a club ranked below it prints a lower number than the bracket counts it at; the
-    bracket decides no such placing, since the club yet to play can still finish level with it on points at any goal
-    margin.
+    A club with no match reads null and sorts last; a club gone before its group was decided reads null and hides none, a
+    level band shares its first number, and a club below one yet to play prints a lower number than the bracket counts.
     """
 
     teams = list(teams)
@@ -253,7 +240,7 @@ def _spiele_by_gruppe(
     spiele: Iterable[FLSpielCommon],
     gruppe_of: Mapping[CustomObjectId, FLGruppenNames],
 ) -> dict[FLGruppenNames, list[FLSpielCommon]]:
-    """Each group's own fixtures: those whose BOTH sides are teams of it, which the draw makes every group fixture."""
+    """Each group's own fixtures: those whose both sides are teams of it, which the draw makes every group fixture."""
 
     by_gruppe: dict[FLGruppenNames, list[FLSpielCommon]] = {name: [] for name in GRUPPEN_NAMES}
 
@@ -295,10 +282,7 @@ class DecidedStanding:
 
 
 def _endings(rules: FLSaisonRules) -> tuple[tuple[int, int, bool], ...]:
-    """The fourth ending is the call-off, which alone awards nothing to both sides and alone leaves neither club it to play.
-
-    `SONDEREREIGNIS_WITHOUT_A_RESULT` is the state a save records for it.
-    """
+    """The fourth ending is the call-off, which alone awards nothing to both sides and alone leaves neither club it to play."""
 
     return (
         (rules.win_points, rules.loss_points, True),
@@ -420,9 +404,8 @@ def _ranked_bands(
 ) -> dict[FLGruppenNames, list[list[FLGruppenTeam]]]:
     """Every group the season offers as its standing's bands, a band of several being clubs the chain leaves level.
 
-    `by_gruppe` is `_spiele_by_gruppe`'s split of the season's fixtures, which the caller has already made. Seeded from
-    the count of groups rather than the teams present: a group nobody stands in keeps its key, and the closed set here
-    would answer a smaller season groups it never ran.
+    Seeded from the count of groups rather than the teams present, so a group nobody stands in keeps its key, and a
+    smaller season answers no group it never ran.
     """
 
     grouped: dict[FLGruppenNames, list[FLTeam]] = {name: [] for name in offered_gruppen(rules.number_of_gruppen)}

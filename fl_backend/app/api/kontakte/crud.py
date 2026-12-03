@@ -43,13 +43,13 @@ async def clear_seats(
 async def remove_the_seats_reasons(
     *,
     spielbestaetigungen_collection: AsyncCollection,
-    # The seats whose holder an erasure or a Widerspruch takes, each with its team and season.
+    # The seats a departing holder leaves, each with its team and season.
     held: Sequence[HeldSeats],
     session: AsyncClientSession,
 ) -> None:
     """Every reason typed from these seats out of the confirmation rows, matched by team, season and seat.
 
-    An answer records the seat and never its holder, so this is the one way a seat holder's erasure reaches a reason.
+    An answer records the seat and never its holder, so the seat is all a reason is found by.
     """
 
     held = [seats for seats in held if seats.seats]
@@ -83,7 +83,7 @@ async def erase_kontaktperson_in_session(
     await clear_seats(saison_teams_collection, saison_team_rows, {identifier}, session)
     await clear_seats(bewerbungen_collection, bewerbung_rows, {identifier}, session)
 
-    # Off the rows read in this transaction, as `clear_seats` judged them, once for the whole erasure.
+    # Off the rows read in this transaction, once for the whole erasure.
     held = [(row, seats) for row in saison_team_rows if (seats := departing_seats(row, {identifier}))]
     # The seats they hold now: a reason typed from a seat they have left goes with its season's end.
     await remove_the_seats_reasons(

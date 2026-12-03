@@ -1,8 +1,4 @@
-"""What a team's own pages read, its Übersicht and its matches, and what the team editor reads.
-
-Apart from `schemas.py`, which the fixture's models import: these read models are built from a fixture's and a
-confirmation's, so they stand above both.
-"""
+"""What a team's own pages read, its Übersicht and its matches, and what the team editor reads."""
 
 from typing import Literal
 

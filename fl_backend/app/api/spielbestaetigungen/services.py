@@ -56,9 +56,8 @@ from app.shared.schemas.bounds import (
 )
 from app.shared.schemas.literals import SIDES, FLKontaktSeat, FLSpielSide
 
-# Each stored `ansetzung` key and its fixture path: the one list the snapshot, the pass's comparison, the unique index
-# and the public verdict's `$lookup` read, a key one lacks giving two answers to which Ansetzung a row is about. The
-# ground on purpose: a confirmation binds it too.
+# Each stored `ansetzung` key and its fixture path, so no reader lacks a key and gives a second answer to which Ansetzung
+# a row is about; the ground on purpose, as a confirmation binds it too.
 ANSETZUNG_QUELLEN: Final[Mapping[str, str]] = {
     "date": "date",
     "time": "time",

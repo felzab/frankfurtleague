@@ -46,15 +46,10 @@ async def refuse_a_full_kader(
     # TypeError at the call rather than a silent reopening of it.
     session: AsyncClientSession,
 ) -> None:
-    """Refuse `kader_full` when this team's squad for this season is already at the season's cap.
+    """Refuse `kader_full` when this team's squad for this season is already at the season's cap."""
 
-    Shared by every writer that grows a squad: the cap is a property of the destination squad, not of the verb.
-    """
-
-    # A count is a read, which a snapshot re-validates nowhere, so two writers pass one figure
-    # unless something puts them in one write set. A nominee's write anchors too: it still contends
-    # with a window moved under the verdict that made them one.
-
+    # A count is a read no snapshot re-validates, so two writers pass one figure unless this anchor puts them in one
+    # write set; a nominee's write anchors too, contending with a window moved under the verdict that made them one.
     await anchor_in_db(
         collection=saisons_collection,
         db_filter={"_id": saison_id},
@@ -85,7 +80,7 @@ async def pull_kader_room(
     excluding_spieler_id: CustomObjectId | None,
     session: AsyncClientSession | None,
 ) -> KaderRoom:
-    """How many capped rows the squad holds and the season's cap on them: the one read every judgement of the cap takes."""
+    """How many capped rows the squad holds and the season's cap on them."""
 
     # Under the squad index's collation, without which the count walks every squad row of every kept season.
     size = await saison_spieler_collection.count_documents(
@@ -110,8 +105,8 @@ async def refuse_a_closed_kader(
     belong to no season and stay open.
     """
 
-    # Anchored, so the status belongs to this write set: `activate_saison` writes this document, so a rollover landing
-    # under the write conflicts and the retry reads `past`.
+    # Anchored, so the status belongs to this write set: a rollover landing under the write conflicts and the retry
+    # reads `past`.
     saison_raw = await pull_and_anchor_one_in_db(
         collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session
     )
@@ -130,10 +125,7 @@ async def find_a_taken_rolle(
     # Required: the anchor below closes the race.
     session: AsyncClientSession,
 ) -> FieldFault | None:
-    """`kader_rolle_taken` when another live row in this squad already holds `rolle`, for the caller's one collecting call.
-
-    Shared by every squad write: the role belongs to the destination squad, never to the verb.
-    """
+    """`kader_rolle_taken` when another live row in this squad already holds `rolle`, for the caller's one collecting call."""
 
     # Before the anchor: a row holding no role competes with nobody, so there is no count to protect.
     if rolle is None:
@@ -152,7 +144,7 @@ async def find_a_taken_rolle(
             build_live_rolle_filter(saison_id=saison_id, team_id=team_id, rolle=rolle, excluding_spieler_id=spieler_id),
             projection={"_id": 1},
             session=session,
-            # The squad index's, as in `pull_kader_room`.
+            # The squad index's, without which the match walks every squad row of every kept season.
             collation=GERMAN_COLLATION,
         )
     ) is not None
@@ -169,7 +161,7 @@ async def another_pupil_holds(
     # The writing transaction's, so the judgement is read where the write lands; `None` for the link's view alone.
     session: AsyncClientSession | None,
 ) -> bool:
-    """Whether a pupil other than this one signs in on the address, which `address_change_taken` refuses and the view reads alike."""
+    """Whether a pupil other than this one signs in on the address."""
 
     # One holder at most, `uniq_spieler_email` being unique, so the one read is compared rather than
     # narrowed by an `_id` term the composed filter would part from the address under `$and`.
