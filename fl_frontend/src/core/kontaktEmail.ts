@@ -13,9 +13,8 @@ const PAGE = SERVER_COPY.kontaktConfirmation;
 const DEADLINE = SERVER_COPY.schiedsrichterConfirmation.deadline;
 
 /**
- * What one person an administrator seated on a team's season row is asked, from the facts the Postausgang row holds and
- * the link its hand-out minted: to answer by the seat's own day. One person a mail: an address is one person, so `seats`
- * are every seat that one person holds. `token` is a bearer credential and is never taken apart here.
+ * What one person an administrator seated on a team's season row is asked to answer by the seat's own day, in one mail
+ * naming every seat that address holds, since an address is one person.
  */
 export function buildKontaktConfirmationEmail(
   { seats, schule, saison_id: saison, deadline }: FLKontaktLinkData,

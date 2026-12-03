@@ -219,9 +219,8 @@ describe("the notice of a match that will not be played", () => {
   );
 });
 
-/* The one mail telling a party told of a call-off that the match is played after all. Worded as the call-off's own
-   notice, a party stays away from a match that takes place; promising a request, it is false on the match's own day,
-   when nobody is asked. */
+/* The one mail telling a party told of a call-off that the match is played after all promises no request, which would
+   be false on the match's own day, when nobody is asked. */
 describe("the notice of a lifted call-off", () => {
   it("says the match takes place at its slot, and promises nothing", () => {
     const appointment = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };

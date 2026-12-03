@@ -192,8 +192,8 @@ export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData
 
   const { appointment, moved_to: movedTo, stays } = data;
 
-  // Taken off the fixture by the move: the void notice, naming the slot left alone. Only a club meets it: a referee no
-  // longer the fixture's is told by the lifted Einteilung.
+  // Taken off the fixture by the move, only a club gets the void notice naming the slot left alone, since a referee
+  // taken off is told by the lifted Einteilung.
   if (movedTo === null && !stays) {
     return noticeEmail(WORDS.voidSubject(dayOf(appointment.date)), origin, [WORDS.void(paarung(appointment), moment(appointment))]);
   }
@@ -225,8 +225,7 @@ export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData
 
 /**
  * The word that a fixture whose call-off a party was told of takes place after all, around the slot it holds now, as
- * the call-off's own notice names its slot. No later mail is promised or denied: a request follows only where the
- * fixture's day is still ahead.
+ * the call-off's own notice names its slot.
  */
 export function buildSpielReinstatedEmail({ appointment }: FLSpielReinstatedData, { origin }: MailOrigin): Mail {
   return onNoun(

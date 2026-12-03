@@ -268,8 +268,8 @@ describe("the one scheduler", () => {
     ]);
   });
 
-  /* A job making several calls answers their failures as one error. Logged as that error alone, the line carries no
-     request, and nothing joins it to the backend's line naming the season each call stopped at. */
+  /* A job making several calls answers their failures as one error, which logged alone carries no request and nothing
+     joining it to the backend's line naming the season each call stopped at. */
   it("names each failed call of a job on a line of its own, with its request", async () => {
     answers.set("POST /bewerbungen/sweep", () => refusal(undefined, { status: 503 }));
     answers.set("POST /saisons/sweep", () => refusal(undefined, { status: 500 }));
