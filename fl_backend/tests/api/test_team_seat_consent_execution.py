@@ -16,15 +16,15 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.teams.admin_router import put_kontakt_seat
 from app.api.teams.person_router import patch_einwilligung
-from app.api.teams.schemas import FLKontaktSeatPayload
 from app.core.collections import Collection
 from app.shared.einwilligung_evidence import evidence_state_of
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload
 from tests import documents
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.records import record_collections
+from tests.team_writes import write_the_seat
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -78,7 +78,7 @@ async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) 
             }
         ),
         identifier=THEO["email"],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
+        **wired(patch_einwilligung, database),
         records=record_collections(database),
         db=client,
         today=TODAY,
@@ -87,20 +87,7 @@ async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) 
     pressed = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM})
     assert pressed is not None
 
-    async with client.start_session(snapshot=True) as session:
-        await put_kontakt_seat(
-            team_id=TEAM,
-            saison_id=SAISON_ID,
-            seat="trainer",
-            seat_data=FLKontaktSeatPayload.model_validate({**person(THEO), "version": opened_on}),
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            saisons_collection=database[Collection.SAISONS],
-            outbox_collection=database[Collection.OUTBOX],
-            db=client,
-            today=TODAY,
-            germany_now=NOW,
-            session=session,
-        )
+    await write_the_seat(database, "trainer", person(THEO), team_id=TEAM, saison_id=SAISON_ID, version=opened_on, today=TODAY, germany_now=NOW)
     saved = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM})
     assert saved is not None
 

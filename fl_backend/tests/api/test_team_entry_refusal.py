@@ -7,8 +7,6 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.teams.admin_router import post_team_entry
-from app.api.teams.schemas import FLPostTeamEntryPayload
 from app.api.teams.services import (
     find_entry_refusal,
     find_entry_saison_refusal,
@@ -20,6 +18,7 @@ from app.core.exceptions import DocumentNotFoundError
 from tests.database import a_clean_database
 from tests.documents import rules_document, saison_document, team_document
 from tests.isolation import refused_code
+from tests.team_writes import enter_the_team
 from tests.worker import worker_database
 
 RULES = FLSaisonRules.model_validate(rules_document(number_of_gruppen=2, max_kader_size=50))
@@ -74,15 +73,8 @@ async def on_a_league(url: str, *, saison_status: str = "future") -> AsyncGenera
         yield database
 
 
-async def enter(database: AsyncDatabase, team_id: ObjectId) -> Any:
-    return await post_team_entry(
-        saison_id=SAISON_ID,
-        entry_data=FLPostTeamEntryPayload.model_validate({"team": {"kind": "known", "team_id": team_id}, "gruppe": "A", "trikot_farbe": None}),
-        teams_collection=database[Collection.TEAMS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        db=database.client,
-    )
+async def enter(database: AsyncDatabase, team_id: ObjectId) -> None:
+    await enter_the_team(database, saison_id=SAISON_ID, team={"kind": "known", "team_id": team_id}, gruppe="A", trikot_farbe=None)
 
 
 async def junction_rows(database: AsyncDatabase) -> list[dict[str, Any]]:

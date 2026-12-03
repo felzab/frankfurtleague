@@ -28,8 +28,6 @@ from pymongo.errors import PyMongoError
 
 from app.api.action_log.schemas import FLActionLogRecord
 from app.api.identity.crud import roles_of
-from app.api.teams.admin_router import put_austritt
-from app.api.teams.schemas import FLAustrittPayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.db import CLIENT_OPTIONS
@@ -67,6 +65,7 @@ from tests.session_headers import StampedHeaders
 from tests.stored import the_row
 from tests.subject_corpus import IDENTIFIER as SUBJECTS_SEAT_HOLDER
 from tests.subject_corpus import the_subjects_corpus
+from tests.team_writes import record_the_exit
 from tests.whole_database import everything_in, where_held
 from tests.worker import worker_database
 
@@ -578,18 +577,14 @@ EXIT_REFUSALS = [
 ]
 
 
-async def _exit_through(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _exit_through(database: AsyncDatabase) -> None:
     """The exit as its route's own function records it, the day before it takes effect."""
 
-    await put_austritt(
+    await record_the_exit(
+        database,
+        {"type": "rueckzug", "reason": "Schulwechsel", "date": austritt.EXIT_DAY},
         team_id=austritt.DEPARTED,
         saison_id=austritt.SAISON_ID,
-        austritt_data=FLAustrittPayload.model_validate({"type": "rueckzug", "reason": "Schulwechsel", "date": austritt.EXIT_DAY}),
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        spiele_collection=database[Collection.SPIELE],
-        outbox_collection=database[Collection.OUTBOX],
-        db=client,
         today=austritt.DAY_BEFORE,
         germany_now=MAIL_NOW,
     )
@@ -611,9 +606,9 @@ class TestAnExitRefusedAtItsWrite:
         async with on_a_league(mongo_replica_set_url, lambda database: austritt.the_league(database, spiele=spiele)) as (database, client):
             async with failing_client(client, mongo_replica_set_url, refusal, mode={"times": 1}) as refusing:
                 with pytest.raises(PyMongoError):
-                    await _exit_through(refusing[database.name], refusing)
+                    await _exit_through(refusing[database.name])
             refused = await austritt.told(database, client)
-            await _exit_through(database, client)
+            await _exit_through(database)
 
             notices = await austritt.told(database, client)
 

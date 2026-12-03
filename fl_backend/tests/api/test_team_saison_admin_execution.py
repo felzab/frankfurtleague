@@ -6,8 +6,8 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.teams.admin_router import delete_team, get_team_saison_admin, get_teams_admin, post_team_entry
-from app.api.teams.schemas import FLPostTeamEntryPayload, FLTeamListState, FLTeamsAdminFilterParams
+from app.api.teams.admin_router import delete_team, get_team_saison_admin, get_teams_admin
+from app.api.teams.schemas import FLTeamListState, FLTeamsAdminFilterParams
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -28,7 +28,7 @@ from tests.documents import (
 from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
-from tests.team_writes import save_the_team
+from tests.team_writes import enter_the_team, save_the_team
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -128,13 +128,8 @@ async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = No
     )
 
 
-async def enter(database: AsyncDatabase, team: dict[str, Any], *, gruppe: str = "A", trikot_farbe: str | None = "rot") -> Any:
-    return await post_team_entry(
-        saison_id=SAISON_ID,
-        entry_data=FLPostTeamEntryPayload.model_validate({"team": team, "gruppe": gruppe, "trikot_farbe": trikot_farbe}),
-        **wired(post_team_entry, database),
-        db=database.client,
-    )
+async def enter(database: AsyncDatabase, team: dict[str, Any], *, gruppe: str = "A", trikot_farbe: str | None = "rot") -> None:
+    await enter_the_team(database, saison_id=SAISON_ID, team=team, gruppe=gruppe, trikot_farbe=trikot_farbe)
 
 
 async def team_now(database: AsyncDatabase) -> Mapping[str, Any]:

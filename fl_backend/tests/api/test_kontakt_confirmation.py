@@ -20,8 +20,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.services import SEAT_MIN_AGE_YEARS
 from app.api.identity.crud import roles_of
-from app.api.teams.admin_router import put_kontakt_seat, replace_saison_team, resend_kontakt_confirmation
-from app.api.teams.schemas import FLKontaktSeatPayload, FLKontaktSeatResponse, FLReplaceSaisonTeamPayload
+from app.api.teams.admin_router import resend_kontakt_confirmation
 from app.api.teams.services import (
     compose_kontakt_confirmation,
 )
@@ -34,11 +33,12 @@ from tests import documents
 from tests.bewerbung_routes import answered, viewed
 from tests.database import a_clean_database
 from tests.erasure import erased
+from tests.handles import wired
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW, drained
 from tests.records import record_collections
 from tests.stored import the_row
-from tests.team_writes import write_the_block
+from tests.team_writes import replace_the_team, write_the_block, write_the_seat
 from tests.whole_database import where_held
 from tests.worker import worker_database
 
@@ -220,22 +220,9 @@ async def write_seat(database: AsyncDatabase, seat: FLKontaktSeat, sent: Mapping
     """`PUT .../kontakte/{seat}` on the row's `version` as stored, and the link it owed."""
 
     row = await row_now(database)
-    async with database.client.start_session(snapshot=True) as session:
-        answer = await put_kontakt_seat(
-            team_id=TEAM_OID,
-            saison_id=SAISON_ID,
-            seat=seat,
-            seat_data=FLKontaktSeatPayload.model_validate({**sent, "version": row["version"]}),
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            saisons_collection=database[Collection.SAISONS],
-            outbox_collection=database[Collection.OUTBOX],
-            db=database.client,
-            today=TODAY,
-            germany_now=MAIL_NOW,
-            session=session,
-        )
-    # Only a dry run answers the bare 204, and this call asks none.
-    assert isinstance(answer, FLKontaktSeatResponse)
+    answer = await write_the_seat(
+        database, seat, sent, team_id=TEAM_OID, saison_id=SAISON_ID, version=row["version"], today=TODAY, germany_now=MAIL_NOW
+    )
 
     return await mailed(database, answer, None)
 
@@ -245,9 +232,7 @@ async def resend(database: AsyncDatabase, seat: FLKontaktSeat, *, today: str = T
         team_id=TEAM_OID,
         saison_id=SAISON_ID,
         seat=seat,
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        outbox_collection=database[Collection.OUTBOX],
+        **wired(resend_kontakt_confirmation, database),
         db=database.client,
         today=today,
         germany_now=MAIL_NOW,
@@ -256,22 +241,10 @@ async def resend(database: AsyncDatabase, seat: FLKontaktSeat, *, today: str = T
     return await mailed(database, None, None)
 
 
-async def replace(database: AsyncDatabase) -> Any:
+async def replace(database: AsyncDatabase) -> None:
     """Another club takes this team's place in the season."""
 
-    return await replace_saison_team(
-        team_id=TEAM_OID,
-        saison_id=SAISON_ID,
-        replacement_data=FLReplaceSaisonTeamPayload(incoming_team_id=INCOMING_TEAM_OID),
-        teams_collection=database[Collection.TEAMS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        spiele_collection=database[Collection.SPIELE],
-        saison_spieler_collection=database[Collection.SAISON_SPIELER],
-        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
-        db=database.client,
-        today=TODAY,
-    )
+    await replace_the_team(database, team_id=TEAM_OID, saison_id=SAISON_ID, incoming_team_id=INCOMING_TEAM_OID, today=TODAY)
 
 
 async def read_view(database: AsyncDatabase, token: str, *, today: str = TODAY) -> Any:

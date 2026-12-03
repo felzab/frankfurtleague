@@ -27,8 +27,6 @@ from app.api.spielbestaetigungen.services import (
 )
 from app.api.spiele.schemas import FLPatchSpielDataResponse
 from app.api.spiele.services import ANSETZUNG_CONFIRMED, build_spiele_pipeline
-from app.api.teams.admin_router import replace_saison_team
-from app.api.teams.schemas import FLReplaceSaisonTeamPayload
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -73,6 +71,7 @@ from tests.spielbestaetigung_corpus import (
     sweep,
     the_league,
 )
+from tests.team_writes import replace_the_team
 from tests.worker import worker_database
 
 # Module level, as the other execution suites mark theirs: every test below reaches a real mongod.
@@ -688,14 +687,7 @@ class TestAReplacedTeamsRowsClose:
             await sweep(database, client)
             # A replacement runs only before the season's start, so it starts the day after `TODAY`.
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": "2126-04-02"}})
-            await replace_saison_team(
-                team_id=ALPHA,
-                saison_id=SAISON_ID,
-                replacement_data=FLReplaceSaisonTeamPayload(incoming_team_id=GAMMA),
-                **wired(replace_saison_team, database),
-                db=client,
-                today=TODAY,
-            )
+            await replace_the_team(database, team_id=ALPHA, saison_id=SAISON_ID, incoming_team_id=GAMMA, today=TODAY)
             second, stored = await sweep(database, client), await rows(database)
 
         assert second.closed == 3

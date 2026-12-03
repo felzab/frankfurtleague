@@ -26,6 +26,7 @@ from tests.austritt_corpus import (
     told,
 )
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.worker import worker_database
 
@@ -48,9 +49,7 @@ async def save_the_exit(database: AsyncDatabase, client: AsyncMongoClient) -> No
 
     async def owe(session: AsyncClientSession) -> None:
         await owe_the_austritt_notices_in_session(
-            spiele_collection=database[Collection.SPIELE],
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            outbox_collection=database[Collection.OUTBOX],
+            **wired(owe_the_austritt_notices_in_session, database),
             saison_id=SAISON_ID,
             team_id=DEPARTED,
             exit_day=EXIT_DAY,

@@ -6,8 +6,6 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.teams.admin_router import put_austritt
-from app.api.teams.schemas import FLAustrittPayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
@@ -16,7 +14,7 @@ from tests.documents import confirmed_kenntnisnahme, rules_document, saison_docu
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW
 from tests.stored import the_row
-from tests.team_writes import save_the_team
+from tests.team_writes import record_the_exit, save_the_team
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -91,18 +89,7 @@ async def on_a_season(
 
 
 async def call_put(database: AsyncDatabase, austritt: dict[str, Any], *, today: str = TODAY) -> None:
-    await put_austritt(
-        team_id=ADLER,
-        saison_id=SAISON_ID,
-        austritt_data=FLAustrittPayload.model_validate(austritt),
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        spiele_collection=database[Collection.SPIELE],
-        outbox_collection=database[Collection.OUTBOX],
-        db=database.client,
-        today=today,
-        germany_now=MAIL_NOW,
-    )
+    await record_the_exit(database, austritt, team_id=ADLER, saison_id=SAISON_ID, today=today, germany_now=MAIL_NOW)
 
 
 async def stored_row(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Mapping[str, Any]:

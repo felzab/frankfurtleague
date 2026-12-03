@@ -8,8 +8,7 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.teams.admin_router import put_kontakt_seat
-from app.api.teams.schemas import FLKontaktSeatPayload, FLKontaktSeatResponse
+from app.api.teams.schemas import FLKontaktSeatResponse
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
@@ -22,6 +21,7 @@ from tests.erasure import erased, seats_cleared
 from tests.isolation import InterleavedCollection
 from tests.outbox import MAIL_NOW, drained
 from tests.stored import the_row
+from tests.team_writes import write_the_seat
 from tests.worker import worker_database
 
 # Module level: what a seat write leaves is a stored block and an owed mail, in one transaction.
@@ -92,27 +92,13 @@ async def on_a_row(
 
 
 async def write_seat(
-    database: AsyncDatabase, seat: FLKontaktSeat, sent: dict[str, Any], *, version: int = 0, saison_teams_collection: Any = None
+    database: AsyncDatabase, seat: FLKontaktSeat, sent: dict[str, Any], *, version: int = 0, **replaced: Any
 ) -> FLKontaktSeatResponse:
-    """`PUT .../kontakte/{seat}` on the row's `version` it read; `saison_teams_collection` a stand-in for the rows where given."""
+    """`PUT .../kontakte/{seat}` on the row's `version` it read, any collection a stand-in by name."""
 
-    async with database.client.start_session(snapshot=True) as session:
-        written = await put_kontakt_seat(
-            team_id=TEAM_OID,
-            saison_id=SAISON_ID,
-            seat=seat,
-            seat_data=FLKontaktSeatPayload.model_validate({**sent, "version": version}),
-            saison_teams_collection=database[Collection.SAISON_TEAMS] if saison_teams_collection is None else saison_teams_collection,
-            saisons_collection=database[Collection.SAISONS],
-            outbox_collection=database[Collection.OUTBOX],
-            db=database.client,
-            today=TODAY,
-            germany_now=MAIL_NOW,
-            session=session,
-        )
-    # Only a dry run answers the bare 204, and this call asks none.
-    assert isinstance(written, FLKontaktSeatResponse)
-    return written
+    return await write_the_seat(
+        database, seat, sent, team_id=TEAM_OID, saison_id=SAISON_ID, version=version, today=TODAY, germany_now=MAIL_NOW, **replaced
+    )
 
 
 async def row_now(database: AsyncDatabase) -> Mapping[str, Any]:

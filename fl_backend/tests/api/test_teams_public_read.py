@@ -13,6 +13,7 @@ from app.core.collections import Collection
 from tests import documents
 from tests.database import a_clean_database, held_corpus
 from tests.documents import confirmed_kenntnisnahme
+from tests.handles import wired
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -100,9 +101,7 @@ async def corpus(mongo_replica_set_url: str) -> AsyncIterator[AsyncDatabase]:
 
 
 async def read_saison_teams(database: AsyncDatabase, saison_id: str = SAISON) -> Any:
-    return await get_saison_teams(
-        saison_id=saison_id, saisons_collection=database[Collection.SAISONS], teams_collection=database[Collection.TEAMS]
-    )
+    return await get_saison_teams(saison_id=saison_id, **wired(get_saison_teams, database))
 
 
 GRUPPENPHASE_SPIELTAG = ObjectId("6890a1b2c3d4e5f607420101")
@@ -188,8 +187,7 @@ class TestTheBracketPlacesTheTeamsTheTableRanks:
 
                 async def resolve(transaction: Any) -> Any:
                     return await advance_bracket_winners(
-                        spiele_collection=database[Collection.SPIELE],
-                        teams_collection=database[Collection.TEAMS],
+                        **wired(advance_bracket_winners, database),
                         saison_id=saison_id,
                         rules=rules,
                         session=transaction,
