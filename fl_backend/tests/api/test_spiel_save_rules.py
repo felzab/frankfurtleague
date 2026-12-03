@@ -914,7 +914,7 @@ def joined_side(team_id: str, name: str, disqualified_from: str | None = None, *
     # the same branch with a different word in it.
     record = None if disqualified_from is None else {"type": "disqualifikation", "reason": "Nicht angetreten", "date": disqualified_from}
 
-    return {**team(team_id, name), "austritt": record, "austritt_type": None if record is None else record["type"], **fields}
+    return {**team(team_id, name), "austritt": record, **fields}
 
 
 def joined(

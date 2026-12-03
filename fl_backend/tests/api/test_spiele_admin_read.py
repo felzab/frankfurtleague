@@ -67,9 +67,7 @@ def spiel_document() -> dict[str, Any]:
 def junction_rows() -> list[dict[str, Any]]:
     return [
         documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALX"),
-        # Joined onto `team2`, which is how a response proves it came through `build_spiele_pipeline` rather
-        # than through a plain `find`.
-        documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BEX", austritt=dict(documents.AUSTRITT)),
+        documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BEX"),
     ]
 
 
@@ -218,10 +216,8 @@ async def test_the_admin_key_gets_the_spiel_with_the_rent_and_the_payment(seeded
     assert spiel["id"] == str(SPIEL_ID)
     assert spiel["spielort"]["mietpreis"] == MIETPREIS
     assert spiel["schiedsrichter"]["payment"] == PAYMENT
-    # The joined field, which only `build_spiele_pipeline` produces. The route out and not the
-    # record: the reason is free text about a school, and only a club's own page renders it.
-    assert spiel["team2"]["austritt_type"] == documents.AUSTRITT["type"]
-    assert spiel["team1"]["austritt_type"] is None
+    # The season row's name, which only `build_spiele_pipeline` joins: a stored side holds none.
+    assert (spiel["team1"]["name"], spiel["team2"]["name"]) == ("Alpha", "Beta")
     # The season's status, read off the fixture's own season, which closes the editor once past.
     assert response.json()["saison_status"] == "past"
 

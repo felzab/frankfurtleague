@@ -191,27 +191,21 @@ class FLSpielTeamField(FLSpielTeamFieldPayload):
 # listing a fixture carries this side, and only a club's own page renders the free text a withdrawal
 # names.
 class FLSpielTeamFieldJoined(FLSpielTeamField):
-    """One side as a read serves it: its club's name and shorthand in the season, and the way it left, null while it has not."""
+    """One side as a read serves it: its club's name and shorthand in the season."""
 
     # The season's own row, never the club's record: a past season keeps the name a club played it under.
     name: str = Field(min_length=1)
     shorthand: CustomShorthand
 
-    # The type alone, as a league table row narrows it: a card says which way a club left, its own
-    # page publishes the reason and the date.
-    # Every fielded club holds its season's row, which every write requires of a newly fielded side.
-    austritt_type: FLAustrittType | None
-
 
 class FLSpielTeamFieldJoinedInternal(FLSpielTeamFieldJoined):
-    """The same side with the record behind the type.
+    """The same side with its club's way out of the season, null while it has not left.
 
     On no endpoint, so no response carries a reason: the walk orders a fault, and the podium a place,
-    on the day a club left, which the type cannot answer.
+    on the day a club left.
     """
 
-    # Beside the inherited type, and never a second answer to it: one `$let` in `_joined_side`
-    # produces both out of one junction row.
+    # Every fielded club holds its season's row, which every write requires of a newly fielded side.
     austritt: FLAustritt | None
 
 
