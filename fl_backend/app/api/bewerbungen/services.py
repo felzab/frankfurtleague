@@ -967,19 +967,14 @@ def compose_kontakt_seat_update(
 # container. Dates, never instants: an instant would move the boundary with the hour a pass happens to run.
 
 
-def next_saison_id(saison_id: str) -> str:
-    """The lowest id the next season can hold, a year being four ASCII digits as the season's record model holds it."""
-
-    return str(int(saison_id) + 1)
-
-
 def build_ended_after_filter(saison_id: str) -> Mapping[str, Any]:
     """Every season later than this one that has ended, which the accepted clock and the season rows' contact blocks wait on.
 
     Any later one rather than the next year's, as a squad row's pupil goes.
     """
 
-    return {"_id": {"$gte": next_saison_id(saison_id)}, "status": "past"}
+    # An id is four ASCII digits, so its string order is its year order.
+    return {"_id": {"$gt": saison_id}, "status": "past"}
 
 
 # The age at which one seat's link is due its single reminder, counted from the mint and set more
