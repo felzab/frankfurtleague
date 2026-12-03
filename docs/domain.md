@@ -208,7 +208,7 @@ closed.
   (`rules_niederlage_outvalues_unentschieden`).
 - **A season runs a prefix of a closed group set**, whose members are [`glossary.md`](glossary.md)'s
   `Gruppe` entry. The count and the size are the season's
-  (`fl_backend/app/api/saisons/schemas.py :: NumberOfGroups`, `:: TeamsPerGroup`), and each is
+  (`fl_backend/app/api/saisons/schemas.py :: NumberOfGruppen`, `:: TeamsPerGruppe`), and each is
   bounded as one field.
 - **Every group plays one round robin, and the groups play in step.** Round _k_ of every group is
   matchday _k_, which is what keeps a club from standing twice on one matchday and makes every group
