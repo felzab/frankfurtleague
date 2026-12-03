@@ -314,7 +314,9 @@ async def sweep_spielbestaetigungen(
 
             return spiele, junctions, austritte_of(junctions.values())
 
-        def reason_of(row: Mapping[str, Any], spiel: Mapping[str, Any], austritte: Mapping[Any, str]) -> FLSpielbestaetigungClosedReason | None:
+        def close_reason_of(
+            row: Mapping[str, Any], spiel: Mapping[str, Any], austritte: Mapping[Any, str]
+        ) -> FLSpielbestaetigungClosedReason | None:
             """Why the close shuts this row now, `None` where it stands."""
 
             reason = reason_to_close(row=row, spiel=spiel, austritte=austritte, now=germany_now)
@@ -335,7 +337,7 @@ async def sweep_spielbestaetigungen(
 
             spiele, junctions, austritte = await close_reads([stored], session)
             spiel = spiele[stored["spiel_id"]]
-            reason = reason_of(stored, spiel, austritte)
+            reason = close_reason_of(stored, spiel, austritte)
             if reason is None:
                 return _Closed(closed=0, mails=0)
 
@@ -422,7 +424,7 @@ async def sweep_spielbestaetigungen(
 
             return await save_each(
                 db=db,
-                rows=_due_or_refused(rows, lambda row: reason_of(row, spiele[row["spiel_id"]], austritte)),
+                rows=_due_or_refused(rows, lambda row: close_reason_of(row, spiele[row["spiel_id"]], austritte)),
                 save=close_one,
                 what=WHAT,
                 clock="close",
