@@ -146,9 +146,8 @@ async def post_schiedsrichter(
 ) -> FLPostSchiedsrichterResponse | Response:
     """Create a referee and owe them their confirmation link, answering the address it goes to.
 
-    Entering a referee is the invitation, with no second press deciding whether they are asked, since a referee nobody
-    asked is a name nobody consented to publish. A `dry_run` is refused as the create would be, and answers 204 and
-    writes nothing where it would land.
+    Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would
+    be, and answers 204 and writes nothing where it would land.
     """
 
     email = schiedsrichter_data.kontakt.email
@@ -214,7 +213,7 @@ async def patch_schiedsrichter(
     """Update a referee on the `version` the editor was served, answering the version stored.
 
     A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
-    confirmed referee's address moves only through an address change. A `dry_run` is refused as the update would be, and
+    confirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and
     answers 204 and writes nothing where it would land.
     """
 

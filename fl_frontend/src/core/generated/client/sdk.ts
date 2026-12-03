@@ -1946,9 +1946,8 @@ export const getSchiedsrichterPostSchiedsrichterUrl = (params?: SchiedsrichterPo
 /**
  * Create a referee and owe them their confirmation link, answering the address it goes to.
  *
- * Entering a referee is the invitation, with no second press deciding whether they are asked, since a referee nobody
- * asked is a name nobody consented to publish. A `dry_run` is refused as the create would be, and answers 204 and
- * writes nothing where it would land.
+ * Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would
+ * be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
 export const schiedsrichterPostSchiedsrichter = async (
@@ -1992,9 +1991,9 @@ export const getSchiedsrichterPostDeclineUrl = () => {
 };
 
 /**
- * Erase the entry the referee's link opens, on their objection, as a contact seat's objection empties the seat.
+ * Erase the entry the referee's link opens, on their objection.
  *
- * The entry goes as the hourly pass erases one: its coming bookings removed, a played fixture's kept naming nobody.
+ * Its coming bookings are removed, and a played fixture's booking is kept naming nobody.
  * @summary Decline one Schiedsrichter's entry
  */
 export const schiedsrichterPostDecline = async (
@@ -2142,7 +2141,7 @@ export const getSchiedsrichterPatchSchiedsrichterUrl = (schiedsrichterId: string
  * Update a referee on the `version` the editor was served, answering the version stored.
  *
  * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
- * confirmed referee's address moves only through an address change. A `dry_run` is refused as the update would be, and
+ * confirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and
  * answers 204 and writes nothing where it would land.
  * @summary Update a Schiedsrichter
  */

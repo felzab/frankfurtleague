@@ -4139,8 +4139,7 @@ export const FLSpielbestaetigungSchiedsrichterState = {
 /**
  * One fixture booked to the signed-in referee, as their one list shows it.
  *
- * The fixture as the public reads serve it, with its matchday, as a club's own list serves its matches; and the booking
- * they were asked about and the report they owe.
+ * The fixture as the public reads serve it, with its matchday, the booking they were asked about and the report they owe.
  */
 export interface FLSchiedsrichterSpiel {
   ansetzung_confirmed: boolean | null;
@@ -4444,7 +4443,7 @@ export interface FLSpielPageResponse {
 /**
  * One card: who was shown it, when, and its colour.
  *
- * A null `spieler_id` names nobody, as a scorer's does: a side whose club holds no squad still takes cards.
+ * A null `spieler_id` names nobody: a side whose club holds no squad still takes cards.
  */
 export interface FLSpielberichtCard {
   colour: FLCardColour;

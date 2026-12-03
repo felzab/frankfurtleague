@@ -9733,7 +9733,7 @@
         "type": "object"
       },
       "FLSchiedsrichterSpiel": {
-        "description": "One fixture booked to the signed-in referee, as their one list shows it.\n\nThe fixture as the public reads serve it, with its matchday, as a club's own list serves its matches; and the booking\nthey were asked about and the report they owe.",
+        "description": "One fixture booked to the signed-in referee, as their one list shows it.\n\nThe fixture as the public reads serve it, with its matchday, the booking they were asked about and the report they owe.",
         "properties": {
           "ansetzung_confirmed": {
             "anyOf": [
@@ -11750,7 +11750,7 @@
         "type": "object"
       },
       "FLSpielberichtCard": {
-        "description": "One card: who was shown it, when, and its colour.\n\nA null `spieler_id` names nobody, as a scorer's does: a side whose club holds no squad still takes cards.",
+        "description": "One card: who was shown it, when, and its colour.\n\nA null `spieler_id` names nobody: a side whose club holds no squad still takes cards.",
         "properties": {
           "colour": {
             "$ref": "#/components/schemas/FLCardColour"
@@ -19644,7 +19644,7 @@
         ]
       },
       "post": {
-        "description": "Create a referee and owe them their confirmation link, answering the address it goes to.\n\nEntering a referee is the invitation, with no second press deciding whether they are asked, since a referee nobody\nasked is a name nobody consented to publish. A `dry_run` is refused as the create would be, and answers 204 and\nwrites nothing where it would land.",
+        "description": "Create a referee and owe them their confirmation link, answering the address it goes to.\n\nEntering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would\nbe, and answers 204 and writes nothing where it would land.",
         "operationId": "schiedsrichter_post_schiedsrichter",
         "parameters": [
           {
@@ -19737,7 +19737,7 @@
     },
     "/api/schiedsrichter/confirmation/decline": {
       "post": {
-        "description": "Erase the entry the referee's link opens, on their objection, as a contact seat's objection empties the seat.\n\nThe entry goes as the hourly pass erases one: its coming bookings removed, a played fixture's kept naming nobody.",
+        "description": "Erase the entry the referee's link opens, on their objection.\n\nIts coming bookings are removed, and a played fixture's booking is kept naming nobody.",
         "operationId": "schiedsrichter_post_decline",
         "requestBody": {
           "content": {
@@ -20012,7 +20012,7 @@
         ]
       },
       "patch": {
-        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change. A `dry_run` is refused as the update would be, and\nanswers 204 and writes nothing where it would land.",
+        "description": "Update a referee on the `version` the editor was served, answering the version stored.\n\nA corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a\nconfirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and\nanswers 204 and writes nothing where it would land.",
         "operationId": "schiedsrichter_patch_schiedsrichter",
         "parameters": [
           {

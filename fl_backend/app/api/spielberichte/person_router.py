@@ -44,8 +44,6 @@ from app.core.transactions import transact
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.responses import FLVersionResponse
 
-# The referee's own router: the person's identifier is bound at router level, and each handler judges their referee
-# records in its own session.
 router = APIRouter(
     prefix="/spielberichte",
     dependencies=PERSON_TIER,
@@ -171,9 +169,8 @@ async def put_spielbericht_bericht(
                 spiel_nr=context.spiel["spiel_nr"],
                 session=session,
             )
-            # On every write, after the report's own, so a rival first write meets it there rather than on the season. A
-            # draw's removal and the activation ending the season each write the season's row, so they conflict with the
-            # report, and the activation then meets the season's status judged here.
+            # On every write, after the report's own, so a rival first write meets it there; a draw's removal and the
+            # season-ending activation write the season's row, so they conflict with any report write judged here.
             await anchor_in_db(collection=saisons_collection, db_filter={"_id": context.spiel["saison_id"]}, session=session)
             # What else the write judged, so a fixture re-dated, called off or given another referee under it conflicts
             # with it, and the retry judges what that write left.
