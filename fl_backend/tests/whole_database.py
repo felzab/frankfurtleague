@@ -14,6 +14,12 @@ _ABOUT: Mapping[str, tuple[str, ...]] = {
 }
 
 
+async def everything_in(database: AsyncDatabase) -> dict[str, list[Any]]:
+    """Every document of every collection, in a fixed order, so two reads compare equal only where nothing was written."""
+
+    return {name: await database[name].find().sort("_id", 1).to_list(length=None) for name in sorted(await database.list_collection_names())}
+
+
 async def where_held(database: AsyncDatabase, *values: str, folded: bool = False, beside: Sequence[str] = ()) -> dict[str, list[str]]:
     """Per value, the collections holding it, looked for where nobody thought to put it.
 

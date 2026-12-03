@@ -41,7 +41,7 @@ from tests.isolation import COMMITTED, InterleavedCollection, outcome_of, refuse
 from tests.outbox import MAIL_NOW, drained
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders
-from tests.whole_database import where_held
+from tests.whole_database import everything_in, where_held
 from tests.worker import worker_database
 
 # Module level: every case below reaches a real mongod, each write being one transaction.
@@ -269,12 +269,6 @@ async def refused(call: Awaitable[Any]) -> str:
     return await refused_code(call)
 
 
-async def snapshot(database: AsyncDatabase) -> dict[str, list[Any]]:
-    """Every collection as it stands, the action log and the season's anchor included, so "wrote nothing" means nothing."""
-
-    return {name: await database[name].find().sort("_id", 1).to_list(length=None) for name in sorted(await database.list_collection_names())}
-
-
 async def persons(database: AsyncDatabase) -> list[Mapping[str, Any]]:
     return await database[Collection.SPIELER].find().sort("_id", 1).to_list(length=None)
 
@@ -378,10 +372,10 @@ class TestWhatAnAdmissionWrites:
     async def test_it_writes_nothing_beyond_the_person_the_kader_row_the_anchor_and_the_log(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             registrierung_id = await seed(database, registrierung_document())
-            before = await snapshot(database)
+            before = await everything_in(database)
             await admit(database, client, registrierung_id)
 
-            return before, await snapshot(database)
+            return before, await everything_in(database)
 
         before, after = await on_a_league(mongo_replica_set_url, body)
 
@@ -428,10 +422,10 @@ class TestTheStufe:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             registrierung_id = await seed(database, registrierung_document(stufe="Q4"))
-            before = await snapshot(database)
+            before = await everything_in(database)
             code = await refused(admit(database, client, registrierung_id))
 
-            return code, before, await snapshot(database)
+            return code, before, await everything_in(database)
 
         code, before, after = await on_a_league(mongo_replica_set_url, body)
 
@@ -443,10 +437,10 @@ class TestTheKaderCap:
     async def test_the_registration_past_the_cap_is_refused_and_every_collection_stays(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             registrierung_id = await seed(database, registrierung_document())
-            before = await snapshot(database)
+            before = await everything_in(database)
             code = await refused(admit(database, client, registrierung_id))
 
-            return code, before, await snapshot(database)
+            return code, before, await everything_in(database)
 
         code, before, after = await on_a_league(mongo_replica_set_url, body, kader_size=3)
 
@@ -529,10 +523,10 @@ class TestAnUnconfirmedRegistration:
     async def test_the_admission_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str):
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             registrierung_id = await seed(database, registrierung_document(confirmed=False))
-            before = await snapshot(database)
+            before = await everything_in(database)
             code = await refused(admit(database, client, registrierung_id))
 
-            return code, before, await snapshot(database)
+            return code, before, await everything_in(database)
 
         code, before, after = await on_a_league(mongo_replica_set_url, body)
 
@@ -555,9 +549,9 @@ class TestThePersonAnAdmissionNames:
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, **differs))
             registrierung_id = await seed(database, registrierung_document())
             listed = await read(database, client)
-            before = await snapshot(database)
+            before = await everything_in(database)
             code = await refused(admit(database, client, registrierung_id))
-            untouched = await snapshot(database) == before
+            untouched = await everything_in(database) == before
             await admit(database, client, registrierung_id, spieler_id=stored_id)
 
             return listed.registrierungen[0].person, code, untouched, await kader_rows(database, spieler_id=stored_id), await persons(database)
@@ -741,10 +735,10 @@ class TestThePersonAnAdmissionNames:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await database[Collection.SPIELER].insert_one(dict(named))
             registrierung_id = await seed(database, registrierung_document())
-            before = await snapshot(database)
+            before = await everything_in(database)
             code = await refused(admit(database, client, registrierung_id, spieler_id=named["_id"]))
 
-            return code, before, await snapshot(database)
+            return code, before, await everything_in(database)
 
         code, before, after = await on_a_league(mongo_replica_set_url, body)
 
@@ -790,10 +784,10 @@ class TestAPersonAlreadyInAKader:
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id))
             await database[Collection.SAISON_SPIELER].insert_one(documents.saison_spieler_document(stored_id, SAISON_ID, team_id, nummer="9"))
             registrierung_id = await seed(database, registrierung_document())
-            before = await snapshot(database)
+            before = await everything_in(database)
             code = await refused(admit(database, client, registrierung_id))
 
-            return code, before, await snapshot(database)
+            return code, before, await everything_in(database)
 
         code, before, after = await on_a_league(mongo_replica_set_url, body)
 
@@ -885,10 +879,10 @@ class TestASeatGrantingNothingHereIsRefused:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await seed(database, registrierung_document())
-            before = await snapshot(database)
+            before = await everything_in(database)
             code = await refused(admit(database, client, ObjectId(), identifier=ANNA))
 
-            return code, before, await snapshot(database)
+            return code, before, await everything_in(database)
 
         code, before, after = await on_a_league(mongo_replica_set_url, body)
 
@@ -907,7 +901,7 @@ class TestASeatGrantingNothingHereIsRefused:
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             registrierung_id = await seed(database, registrierung_document())
-            before = await snapshot(database)
+            before = await everything_in(database)
             call = {
                 "read": lambda: read(database, client, identifier=identifier),
                 "admit": lambda: admit(database, client, registrierung_id, identifier=identifier),
@@ -915,7 +909,7 @@ class TestASeatGrantingNothingHereIsRefused:
             }[operation]
             code = await refused(call())
 
-            return code, before, await snapshot(database)
+            return code, before, await everything_in(database)
 
         code, before, after = await on_a_league(mongo_replica_set_url, body)
 
@@ -967,12 +961,12 @@ class TestTheDecline:
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             registrierung_id = await seed(database, registrierung_document())
             await decline(database, client, registrierung_id)
-            before = await snapshot(database)
+            before = await everything_in(database)
             for press in (decline, admit):
                 with pytest.raises(DocumentNotFoundError):
                     await press(database, client, registrierung_id)
 
-            return before, await snapshot(database)
+            return before, await everything_in(database)
 
         before, after = await on_a_league(mongo_replica_set_url, body)
 

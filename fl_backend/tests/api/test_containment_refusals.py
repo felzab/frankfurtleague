@@ -25,6 +25,7 @@ from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault, Subject
 from tests.database import a_clean_database
 from tests.documents import schiedsrichter_document, spiel_document, spielort_document
+from tests.whole_database import everything_in
 from tests.worker import worker_database
 
 SPAN = {"saison_start": "2026-03-01", "saison_end": "2026-09-30"}
@@ -236,12 +237,6 @@ def booked_on(spiel_nr: int, **fields: Any) -> dict[str, Any]:
     )
 
 
-async def everything_written(database: AsyncDatabase) -> dict[str, list[Any]]:
-    """Each collection's documents in `_id` order, so a stamp or a log row the refusal left behind shows."""
-
-    return {name: await database[name].find({}, sort=[("_id", 1)]).to_list() for name in await database.list_collection_names()}
-
-
 async def refusal_of(call: Awaitable[None]) -> tuple[str, Mapping[str, Any]]:
     """The code and the bounds a refused route answers; a retirement taken is a failure here."""
 
@@ -287,7 +282,7 @@ class TestRetiringAVenueOrAReferee:
             await database[Collection.SPIELE].insert_many(
                 [booked_on(spiel_nr, **fields) for spiel_nr, fields in ((8, {}), (3, ABANDONED), (5, PLAYED), (6, CALLED_OFF))]
             )
-            before = await everything_written(database)
+            before = await everything_in(database)
             refusals = [
                 await refusal_of(
                     delete_spielort(
@@ -309,7 +304,7 @@ class TestRetiringAVenueOrAReferee:
                 ),
             ]
 
-            return refusals, before, await everything_written(database)
+            return refusals, before, await everything_in(database)
 
         async def seeded() -> Any:
             async with a_clean_database(mongo_replica_set_url, RETIRE_DATABASE) as (client, database):

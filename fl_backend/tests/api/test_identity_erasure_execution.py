@@ -88,7 +88,6 @@ from tests.erasure_corpus import (
     action_log_row,
     as_person,
     erased_by_the_handler,
-    everything_in,
     pending_changes,
     referee,
     their_seat,
@@ -97,7 +96,7 @@ from tests.isolation import InterleavedCollection, outcome_of
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders, actor_headers
 from tests.stored import the_row
-from tests.whole_database import where_folded_to, where_held, where_referenced
+from tests.whole_database import everything_in, where_folded_to, where_held, where_referenced
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
