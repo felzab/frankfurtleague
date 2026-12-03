@@ -317,7 +317,7 @@ async def test_two_ended_changes_of_one_address_are_both_kept(mongo_replica_set_
     assert kept == 2
 
 
-async def test_only_an_open_confirmation_meets_the_rule(mongo_replica_set_url: str):
+async def test_only_an_open_spielbestaetigung_meets_the_rule(mongo_replica_set_url: str):
     """An answered row, a closed one and the other club's open one stand beside a party's open row, as a reinstated fixture needs."""
 
     answer = {"kind": "agreed", "at": "2026-03-01", "by": {"kind": "kontakt", "seat": "trainer"}, "vorschlag": None, "reason": None}

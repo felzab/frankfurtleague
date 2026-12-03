@@ -241,7 +241,7 @@ def one_spielort_twice() -> list[dict[str, Any]]:
     return [{**held, "spielort": spielort, "sonderereignis": "abgebrochen"}, {**filling, "spielort": spielort}]
 
 
-# What only one of the two answers carries: the save's count of writes, and the preview's parties the confirmation
+# What only one of the two answers carries: the save's count of writes, and the preview's parties the Spielbestätigung
 # pass would mail.
 SAVE_ONLY = frozenset({"version", "recipients"})
 
@@ -643,8 +643,8 @@ class TestTheEligibilityRefusalIsReachedThroughTheRoute:
 BEFORE_THE_GRUPPE_DAY = datetime(2026, 3, 5, 12, tzinfo=clock.GERMANY)
 
 
-class ConfirmationsThenARival(InterleavedCollection):
-    """The confirmation rows, a rival committing once just after their first read: before whatever the caller reads next."""
+class SpielbestaetigungenThenARival(InterleavedCollection):
+    """The Spielbestätigungen, a rival committing once just after their first read: before whatever the caller reads next."""
 
     def find(self, *args: Any, **kwargs: Any) -> RowsThenTheRival:
         return RowsThenTheRival(self._collection.find(*args, **kwargs), self.run_the_rival)
@@ -706,7 +706,7 @@ class TestTheDryRunNamesWhomThePassWouldMail:
                 async with transaction_session(client) as session:
                     await session.with_transaction(delete_both)
 
-            rows = ConfirmationsThenARival(database[Collection.SPIELBESTAETIGUNGEN], erase_the_schiedsrichter)
+            rows = SpielbestaetigungenThenARival(database[Collection.SPIELBESTAETIGUNGEN], erase_the_schiedsrichter)
             preview = await call_patch(database, client, FILLING, spiel_data, dry_run=True, now=BEFORE_THE_GRUPPE_DAY, spielbestaetigungen=rows)
             left = await database[Collection.SCHIEDSRICHTER].count_documents({"_id": SCHIEDSRICHTER})
 

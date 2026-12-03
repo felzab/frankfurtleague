@@ -30,7 +30,7 @@ from app.api.spiele.services import ANSETZUNG_CONFIRMED, build_spiele_pipeline
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.shared.schemas.bounds import SPIEL_CONFIRMATION_DEADLINE_DAYS
+from app.shared.schemas.bounds import SPIELBESTAETIGUNG_DEADLINE_DAYS
 from app.shared.schemas.literals import KONTAKT_SEATS
 from tests import documents
 from tests.database import a_clean_database
@@ -592,7 +592,7 @@ class TestAMovePastTheWindowIsAskedAtOnce:
         standing = [row for row in stored if row["closed"] is None]
         assert {(row["ansetzung"]["date"], row["asked_at"]) for row in standing} == {(self.MOVED_TO, TODAY)}
         assert {row["deadline"] for row in standing if row["party"]["kind"] == "team"} == {
-            days_after(day=self.MOVED_TO, days=-SPIEL_CONFIRMATION_DEADLINE_DAYS)
+            days_after(day=self.MOVED_TO, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS)
         }
         # The request and the Einteilung are the mails telling of the move: no notice beside them.
         assert (moved.new_ansetzungen, moved.schiedsrichter_new_ansetzungen) == ([], [])
@@ -880,7 +880,7 @@ class TestASchiedsrichterErasedBesideTheMintIsToldNothing:
 
 
 class TestAnErasedKontaktIsNotToldTheirSpielMoved:
-    """The erasure writes the season row the close read its mailboxes off, and nothing of the confirmation it closes."""
+    """The erasure writes the season row the close read its mailboxes off, and nothing of the Spielbestätigung it closes."""
 
     async def test_the_close_runs_again_and_leaves_the_erased_trainer_out(self, mongo_replica_set_url: str):
         """The erasure lands inside the close, whose anchor alone makes it run again rather than store a mail to the erased address."""

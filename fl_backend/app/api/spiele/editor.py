@@ -189,7 +189,7 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     teams: list[FLSpielEditorTeam] | None
     # Null where the fixture holds no report.
     spielbericht: FLSpielEditorBericht | None
-    # The fixture's confirmation rows, newest first, as an administrator reads them.
+    # The fixture's Spielbestätigungen, newest first, as an administrator reads them.
     spielbestaetigungen: list[FLSpielbestaetigungEditorRow]
     aufstellungen: FLSpielEditorAufstellungen
     aufstellung_marks: FLSpielEditorAufstellungMarks
@@ -198,7 +198,7 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
 async def _junctions_of(
     rows: Sequence[Mapping[str, Any]], *, saison_id: str, saison_teams_collection: ReadCollection
 ) -> list[Mapping[str, Any]]:
-    """The season rows of every club the confirmation rows' Ansetzungen name, as `state_of` judges a row against them."""
+    """The season rows of every club the Spielbestätigungen's Ansetzungen name, as `state_of` judges a row against them."""
 
     team_ids = {team_id for row in rows for team_id in (row["ansetzung"]["team1_id"], row["ansetzung"]["team2_id"])}
     if not team_ids:
@@ -440,7 +440,7 @@ async def read_spiel_editor(
     booked_schiedsrichter = None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id
 
     # The rest named by the fixture alone, so read beside one another.
-    saison_raw, spielorte_raw, schiedsrichter_raw, teams, spielbericht, confirmations, (aufstellungen, marks) = await concurrently(
+    saison_raw, spielorte_raw, schiedsrichter_raw, teams, spielbericht, spielbestaetigungen_raw, (aufstellungen, marks) = await concurrently(
         # Read as the save's judgement reads it, so the editor opens read-only on exactly the season the write refuses.
         pull_one_from_db(collection=saisons_collection, db_filter={"_id": spiel.saison_id}, projection=["status", "start_date"]),
         pull_many_from_db(
@@ -463,18 +463,18 @@ async def read_spiel_editor(
         if spiel.saison_phase == "gruppenphase"
         else _teams_of(spiel=spiel, spiele_collection=spiele_collection, saison_teams_collection=saison_teams_collection),
         _spielbericht_of(spiel_raw=spiele_raw[0], spieler_collection=spieler_collection, spielberichte_collection=spielberichte_collection),
-        # The administrator's read of confirmation rows, so no seat's address reaches the editor.
+        # The administrator's read of Spielbestätigungen, so no seat's address reaches the editor.
         pull_admin_rows(
             spielbestaetigungen_collection=spielbestaetigungen_collection,
             db_filter={"saison_id": spiel.saison_id, "spiel_id": spiel_id},
         ),
         _aufstellungen_of(spiel=spiel, aufstellungen_collection=aufstellungen_collection, now=now),
     )
-    junctions = await _junctions_of(confirmations, saison_id=spiel.saison_id, saison_teams_collection=saison_teams_collection)
+    junctions = await _junctions_of(spielbestaetigungen_raw, saison_id=spiel.saison_id, saison_teams_collection=saison_teams_collection)
     ansetzung_state = AnsetzungState(spiel=spiele_raw[0], junctions=junctions)
     austritte = austritte_of(ansetzung_state.junctions)
     vorschlaege = await _vorschlaege_of(
-        confirmations,
+        spielbestaetigungen_raw,
         spiel_id=spiel_id,
         saison_id=spiel.saison_id,
         ansetzung_state=ansetzung_state,
@@ -508,7 +508,7 @@ async def read_spiel_editor(
         ],
         teams=teams,
         spielbericht=spielbericht,
-        spielbestaetigungen=[editor_row(row) for row in confirmations],
+        spielbestaetigungen=[editor_row(row) for row in spielbestaetigungen_raw],
         aufstellungen=aufstellungen,
         aufstellung_marks=marks,
     )

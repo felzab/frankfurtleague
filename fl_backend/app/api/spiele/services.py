@@ -106,7 +106,7 @@ _CURRENT = "current"
 _TEAM_AGREED = "team_agreed"
 
 
-def _confirmations_lookup() -> Mapping[str, Any]:
+def _spielbestaetigungen_lookup() -> Mapping[str, Any]:
     """Every unclosed row and every referee's answer, marked against the fixture's own values, so an answer stops counting at a move."""
 
     current = {"$and": [{"$eq": [f"$ansetzung.{key}", f"$${key}"]} for key in ANSETZUNG_QUELLEN]}
@@ -421,7 +421,7 @@ def build_spiele_pipeline(
 
     pipeline.append(_junctions_lookup())
 
-    pipeline.append(_confirmations_lookup())
+    pipeline.append(_spielbestaetigungen_lookup())
 
     pipeline.append(_schiedsrichter_lookup())
 

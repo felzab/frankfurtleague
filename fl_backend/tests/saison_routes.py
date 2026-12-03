@@ -166,7 +166,7 @@ async def watermark_now(database: AsyncDatabase, *, saison_id: str = SAISON_ID) 
     return (stored or {}).get("spielplan")
 
 
-def a_confirmation(saison_id: str) -> dict[str, Any]:
+def a_spielbestaetigung(saison_id: str) -> dict[str, Any]:
     """An open team row of one season's fixture, as the sweep mints it; the fixture itself need not exist for the removal's filter."""
 
     home = ObjectId()
@@ -211,9 +211,9 @@ async def the_saison_now(database: AsyncDatabase, *, saison_id: str = SAISON_ID)
 
 
 async def a_record_of_each_kind_on_both_saisons(database: AsyncDatabase) -> None:
-    """A confirmation, a report and a line-up on the season under test and on its neighbour."""
+    """A Spielbestätigung, a report and a line-up on the season under test and on its neighbour."""
 
     for saison_id in (SAISON_ID, NEIGHBOUR_SAISON_ID):
-        await database[Collection.SPIELBESTAETIGUNGEN].insert_one(a_confirmation(saison_id))
+        await database[Collection.SPIELBESTAETIGUNGEN].insert_one(a_spielbestaetigung(saison_id))
         await database[Collection.SPIELBERICHTE].insert_one(a_spielbericht(saison_id))
         await database[Collection.AUFSTELLUNGEN].insert_one(an_aufstellung(saison_id))

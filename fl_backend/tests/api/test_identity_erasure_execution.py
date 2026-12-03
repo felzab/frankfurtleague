@@ -55,9 +55,9 @@ from tests.erasure_corpus import (
     LAST_NAME,
     MOVING_PUPIL_CHANGE_OID,
     NOW,
-    OTHER_CONFIRMATION_OID,
     OTHER_SCHIEDSRICHTER_CHANGE_OID,
     OTHER_SPIELBERICHT_OID,
+    OTHER_SPIELBESTAETIGUNG_OID,
     PATH,
     PAYMENT,
     PENDING_OID,
@@ -68,12 +68,12 @@ from tests.erasure_corpus import (
     SCHIEDSRICHTER_MOVING_ELSEWHERE_CHANGE_OID,
     SCHIEDSRICHTER_OID,
     SPIELTAG_OID,
-    TEAM_CONFIRMATION_OID,
-    THEIR_CONFIRMATION_OID,
+    TEAM_SPIELBESTAETIGUNG_OID,
     THEIR_GRANT_OID,
     THEIR_KADER_ROW_OID,
     THEIR_REMARKS,
     THEIR_SPIELBERICHT_OID,
+    THEIR_SPIELBESTAETIGUNG_OID,
     THEIR_VALUES,
     TYPED,
     YESTERDAY,
@@ -110,7 +110,7 @@ TO_COME_SPIEL_OID = ObjectId("6890a1b2c3d4e5f607b00064")
 THEIR_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c5")
 # Every record of their own the erasure removes, each id looked for in the whole database afterwards: a reference left
 # naming one names nobody.
-THEIR_RECORDS = (PUPIL_OID, THEIR_KADER_ROW_OID, SCHIEDSRICHTER_OID, PENDING_OID, DECLINED_OID, THEIR_CONFIRMATION_OID)
+THEIR_RECORDS = (PUPIL_OID, THEIR_KADER_ROW_OID, SCHIEDSRICHTER_OID, PENDING_OID, DECLINED_OID, THEIR_SPIELBESTAETIGUNG_OID)
 
 
 async def what_elsewhere_holds(database: AsyncDatabase) -> dict[str, int]:
@@ -247,7 +247,7 @@ class TestNothingOfTheirsIsLeftAnywhere:
 class TestWhatStandsBesideThem:
     """What the erasure must not take: each a row or a value somebody else holds."""
 
-    async def test_their_confirmations_go_and_another_schiedsrichters_stands(self, mongo_replica_set_url: str):
+    async def test_their_spielbestaetigungen_go_and_another_schiedsrichters_stands(self, mongo_replica_set_url: str):
         """Catches a member keyed on the party's kind alone, taking another referee's row and reason with theirs."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -255,7 +255,7 @@ class TestWhatStandsBesideThem:
 
             found = [row["_id"] for row in await database[Collection.SPIELBESTAETIGUNGEN].find().sort("_id", 1).to_list(length=None)]
 
-        assert found == [OTHER_CONFIRMATION_OID, TEAM_CONFIRMATION_OID]
+        assert found == [OTHER_SPIELBESTAETIGUNG_OID, TEAM_SPIELBESTAETIGUNG_OID]
 
     async def test_the_spielberichte_on_their_spiele_stand(self, mongo_replica_set_url: str):
         """The report is the league's record of the match: it stays, its remarks with it, and it names no referee to take off it."""

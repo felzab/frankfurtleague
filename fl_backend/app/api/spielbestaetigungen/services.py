@@ -50,14 +50,14 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldCheck, FieldFault, Subject, faults_of
 from app.shared.schemas.bounds import (
-    SPIEL_CONFIRMATION_DEADLINE_DAYS,
     SPIEL_REMINDER_DAYS,
     SPIEL_REQUEST_LEAD_TIME_DAYS,
+    SPIELBESTAETIGUNG_DEADLINE_DAYS,
 )
 from app.shared.schemas.literals import SIDES, FLKontaktSeat, FLSpielSide
 
 # Each stored `ansetzung` key and its fixture path, so no reader lacks a key and gives a second answer to which Ansetzung
-# a row is about; the ground on purpose, as a confirmation binds it too.
+# a row is about; the ground on purpose, as a Spielbestätigung binds it too.
 ANSETZUNG_QUELLEN: Final[Mapping[str, str]] = {
     "date": "date",
     "time": "time",
@@ -110,7 +110,7 @@ REASONS_INVALID: Final = frozenset({"ansetzung_changed", "schiedsrichter_switche
 
 
 def decision_of(*, spiel: Mapping[str, Any], austritte: Iterable[str], tag: Any) -> FLSpielbestaetigungClosedReason | None:
-    """Why a fixture takes no confirmation whatever its Ansetzung: decided, called off, or a club out by `tag`."""
+    """Why a fixture takes no Spielbestätigung whatever its Ansetzung: decided, called off, or a club out by `tag`."""
 
     if has_taken_place(spiel):
         return "spiel_decided"
@@ -341,7 +341,7 @@ def state_of(
     if answer is not None and answer["kind"] == "declined":
         return "declined"
 
-    # An agreement binds the Ansetzung it answered, as the fixture's confirmation reads it: a row closed before the
+    # An agreement binds the Ansetzung it answered, as the fixture's Spielbestätigung reads it: a row closed before the
     # fixture moved agrees to a day nobody asked about, until the pass asks about the new one.
     if answer is not None:
         return "agreed" if _answers_the_spiel(spielbestaetigung_raw, ansetzung_state=ansetzung_state, reason=reason) else "invalid"
@@ -675,13 +675,13 @@ def compose_schiedsrichter_answer_update(*, answer: FLSpielbestaetigungAnswerKin
 def deadline_of(*, date: str, today: str) -> str:
     """The deadline a row minted today is given: a fixture already inside the notice period is due today."""
 
-    return max(today, days_after(day=date, days=-SPIEL_CONFIRMATION_DEADLINE_DAYS))
+    return max(today, days_after(day=date, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS))
 
 
 def last_request_day(*, today: str) -> str:
     """The latest fixture day a pass run today asks about: the request goes out once its deadline is the answer window away."""
 
-    return days_after(day=today, days=SPIEL_CONFIRMATION_DEADLINE_DAYS + SPIEL_REQUEST_LEAD_TIME_DAYS)
+    return days_after(day=today, days=SPIELBESTAETIGUNG_DEADLINE_DAYS + SPIEL_REQUEST_LEAD_TIME_DAYS)
 
 
 def build_request_filter(*, saison_id: str, today: str, asked_ids: Sequence[Any]) -> dict[str, Any]:

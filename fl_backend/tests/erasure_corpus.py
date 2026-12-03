@@ -103,11 +103,11 @@ MOVING_PUPIL_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c2")
 SCHIEDSRICHTER_MOVING_ELSEWHERE_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c3")
 PUPIL_MOVING_ELSEWHERE_CHANGE_OID = ObjectId("6890a1b2c3d4e5f607b000c4")
 
-# Their referee row's confirmation, and another referee's.
-THEIR_CONFIRMATION_OID = ObjectId("6890a1b2c3d4e5f607b000a1")
-OTHER_CONFIRMATION_OID = ObjectId("6890a1b2c3d4e5f607b000a3")
+# Their referee row's Spielbestätigung, and another referee's.
+THEIR_SPIELBESTAETIGUNG_OID = ObjectId("6890a1b2c3d4e5f607b000a1")
+OTHER_SPIELBESTAETIGUNG_OID = ObjectId("6890a1b2c3d4e5f607b000a3")
 # Their team's open row, which stands: a team's row names its seats by role and never by person.
-TEAM_CONFIRMATION_OID = ObjectId("6890a1b2c3d4e5f607b000a4")
+TEAM_SPIELBESTAETIGUNG_OID = ObjectId("6890a1b2c3d4e5f607b000a4")
 OTHER_REASON = "Dienstreise nach Hamburg"
 
 SCHIEDSRICHTER_NAME = f"{FIRST_NAME} {LAST_NAME}"
@@ -166,7 +166,7 @@ async def their_spielberichte(database: AsyncDatabase) -> None:
     )
 
 
-def a_confirmation(row_id: ObjectId, party: dict[str, Any], *, spiel_id: ObjectId) -> dict[str, Any]:
+def a_spielbestaetigung(row_id: ObjectId, party: dict[str, Any], *, spiel_id: ObjectId) -> dict[str, Any]:
     """An open, unanswered row, as the sweep mints one; a referee's holds no seats."""
 
     spiel = spiel_document(
@@ -191,21 +191,21 @@ def declined(reason: str) -> dict[str, Any]:
     return {"kind": "declined", "at": "2126-03-03", "by": {"kind": "schiedsrichter"}, "vorschlag": None, "reason": reason}
 
 
-async def their_confirmations(database: AsyncDatabase) -> None:
+async def their_spielbestaetigungen(database: AsyncDatabase) -> None:
     """Their answered row, another referee's, and their team's row."""
 
     await database[Collection.SPIELBESTAETIGUNGEN].insert_many(
         [
             {
-                **a_confirmation(THEIR_CONFIRMATION_OID, a_schiedsrichter(SCHIEDSRICHTER_OID), spiel_id=THEIR_SPIEL_OID),
+                **a_spielbestaetigung(THEIR_SPIELBESTAETIGUNG_OID, a_schiedsrichter(SCHIEDSRICHTER_OID), spiel_id=THEIR_SPIEL_OID),
                 "answer": declined(THEIR_REASON),
                 "closed": {"reason": "schiedsrichter_switched"},
             },
             {
-                **a_confirmation(OTHER_CONFIRMATION_OID, a_schiedsrichter(OTHER_SCHIEDSRICHTER_OID), spiel_id=OTHER_SPIEL_OID),
+                **a_spielbestaetigung(OTHER_SPIELBESTAETIGUNG_OID, a_schiedsrichter(OTHER_SCHIEDSRICHTER_OID), spiel_id=OTHER_SPIEL_OID),
                 "answer": declined(OTHER_REASON),
             },
-            a_confirmation(TEAM_CONFIRMATION_OID, {"kind": "team", "team_id": HOME_TEAM_OID}, spiel_id=THEIR_SPIEL_OID),
+            a_spielbestaetigung(TEAM_SPIELBESTAETIGUNG_OID, {"kind": "team", "team_id": HOME_TEAM_OID}, spiel_id=THEIR_SPIEL_OID),
         ]
     )
 
@@ -333,7 +333,7 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
     )
 
     await database[Collection.OUTBOX].insert_one(a_mail("spiel_request", to=IDENTIFIER))
-    await their_confirmations(database)
+    await their_spielbestaetigungen(database)
     await their_spielberichte(database)
     await a_mailbox_sharing_their_local_part(database)
 
