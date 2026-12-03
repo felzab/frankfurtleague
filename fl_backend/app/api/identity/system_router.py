@@ -31,7 +31,6 @@ from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.routing import SAFE
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import save_each
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.kontakt import FLEmailPayload
 
@@ -60,7 +59,7 @@ async def get_subject(
     rather than a 404.
     """
 
-    identifier = sign_in_identifier(str(subject_data.email))
+    identifier = subject_data.email
 
     # Concurrently, every page a signed-in person or an administrator renders waiting on this answer: the records and
     # the grant cost the longer of the two rather than their sum.
@@ -90,7 +89,7 @@ async def get_sign_in(
     The address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with both flags false.
     """
 
-    identifier = sign_in_identifier(str(sign_in_data.email))
+    identifier = sign_in_data.email
 
     sign_in, barred, grant = await concurrently(
         find_sign_in(identifier, records),

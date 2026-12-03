@@ -39,7 +39,6 @@ from app.core.exceptions import DocumentNotFoundError, as_judged_on_stored_state
 from app.core.routing import SAFE_WHEN, DryRun, by_id
 from app.core.security import ActorEmail, SessionActor, verify_admin_actor
 from app.core.transactions import transact
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.kontakt import FLEmailPayload
 
@@ -87,8 +86,8 @@ async def post_grant(
     addition would be, and writes nothing.
     """
 
-    # The spelling every admin-tier request is judged by.
-    address = sign_in_identifier(str(payload.email))
+    # Folded by the payload: the spelling every admin-tier request is judged by.
+    address = payload.email
 
     async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> None:
         refuse(find_only_owner_refusal(actor=operator, auth_time=signed_in.auth_time, grants=grants))
