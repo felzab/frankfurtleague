@@ -10,7 +10,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import remove_the_seasons_aufstellungen
-from app.api.bewerbungen.services import assigned_trikot_farben, seat_named
+from app.api.bewerbungen.services import PressedSeat, assigned_trikot_farben
 from app.api.grants.guard import ADMIN_TIER
 from app.api.invitations.schemas import (
     FLInvitation,
@@ -127,7 +127,7 @@ from app.core.dependencies import (
     TeamsCollection,
     TeamsReadCollection,
 )
-from app.core.exceptions import APIError, DocumentNotFoundError
+from app.core.exceptions import APIError
 from app.core.readonly import ReadCollection
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
@@ -694,7 +694,7 @@ async def put_austritt(
 async def put_kontakt_seat(
     team_id: CustomObjectId,
     saison_id: str,
-    seat: str,
+    seat: PressedSeat,
     seat_data: FLKontaktSeatPayload,
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
@@ -712,11 +712,6 @@ async def put_kontakt_seat(
     writes nothing where it would land.
     """
 
-    # A 404 rather than a 422, as a malformed path id answers: the segment names no seat any row has.
-    pressed = seat_named(seat)
-    if pressed is None:
-        raise DocumentNotFoundError()
-
     # Unset fields left out, so an omitted claim stands rather than reading as the null that ends it.
     sent = seat_data.model_dump(mode="json", exclude={"version"}, exclude_unset=True)
     # Outside the callback, so a retried transaction owes this save's mail once and a second save its own.
@@ -733,7 +728,7 @@ async def put_kontakt_seat(
         # Read as well as filtered on: a dry run patches nothing for the version to refuse, and the patch's filter still
         # refuses a write racing past this read.
         refuse(find_stale_save_refusal(stored, version=seat_data.version))
-        kontakte, seats = compose_seat_block(stored=stored.get("kontakte"), seat=pressed, sent=sent, today=today)
+        kontakte, seats = compose_seat_block(stored=stored.get("kontakte"), seat=seat, sent=sent, today=today)
         refuse_faults(find_kontakt_taken_refusal(kontakte=kontakte, seats=seats))
         return stored, kontakte
 
@@ -897,7 +892,7 @@ async def replace_saison_team(
 async def resend_kontakt_confirmation(
     team_id: CustomObjectId,
     saison_id: str,
-    seat: str,
+    seat: PressedSeat,
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
     outbox_collection: OutboxCollection,
@@ -911,11 +906,6 @@ async def resend_kontakt_confirmation(
     """
 
     db_filter = {"team_id": team_id, "saison_id": saison_id}
-
-    # A 404 rather than a 422, as a malformed path id answers: the segment names no seat any row has.
-    pressed = seat_named(seat)
-    if pressed is None:
-        raise DocumentNotFoundError()
 
     # Outside the callback, so a retried transaction owes this press's mail once and a second press its own.
     nonce = secrets.token_hex(8)
@@ -931,11 +921,11 @@ async def resend_kontakt_confirmation(
         refuse(find_kontakt_row_refusal(saison_status=saison_raw.get("status"), austritt=stored.get("austritt")))
 
         kontakte = stored.get("kontakte")
-        refuse(find_kontakt_seat_refusal(kontakte=kontakte, seat=pressed))
+        refuse(find_kontakt_seat_refusal(kontakte=kontakte, seat=seat))
         # The refusal answered a null block, so this only narrows the type.
         assert kontakte is not None
 
-        seats = seats_one_link_answers(kontakte=kontakte, seat=pressed)
+        seats = seats_one_link_answers(kontakte=kontakte, seat=seat)
 
         entry = compose_kontakt_confirmation(today=today)
         await patch_one_in_db(

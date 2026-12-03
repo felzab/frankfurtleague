@@ -20,7 +20,7 @@ from app.core.collections import Collection
 from app.core.crud import patch_one_in_db
 from app.core.exceptions import DocumentNotFoundError
 from app.core.logging import FL_LOGGER_NAME
-from app.shared.schemas.literals import KONTAKT_SEATS
+from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.acts import deletions_of
@@ -286,7 +286,7 @@ async def confirm_every_seat(database: AsyncDatabase, bewerbung_id: ObjectId) ->
     )
 
 
-async def resend(database: AsyncDatabase, seat: str) -> Any:
+async def resend(database: AsyncDatabase, seat: FLKontaktSeat) -> Any:
     return await resent(database, REMIND_OID, seat, today=TODAY, germany_now=MAIL_NOW)
 
 

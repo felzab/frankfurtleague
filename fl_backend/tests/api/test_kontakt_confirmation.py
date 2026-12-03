@@ -26,6 +26,7 @@ from app.api.teams.services import (
 )
 from app.core.codes import Code
 from app.core.collections import Collection
+from app.shared.schemas.literals import FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.bewerbung_routes import answered, viewed
@@ -217,7 +218,7 @@ async def save(database: AsyncDatabase, kontakte: Any) -> Mailed:
     return await mailed(database, answer, answer.confirmations)
 
 
-async def resend(database: AsyncDatabase, seat: str, *, today: str = TODAY) -> Mailed:
+async def resend(database: AsyncDatabase, seat: FLKontaktSeat, *, today: str = TODAY) -> Mailed:
     await resend_kontakt_confirmation(
         team_id=TEAM_OID,
         saison_id=SAISON_ID,

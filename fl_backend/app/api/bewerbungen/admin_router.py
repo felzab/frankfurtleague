@@ -23,6 +23,7 @@ from app.api.bewerbungen.schemas import (
 from app.api.bewerbungen.services import (
     BEWERBUNG_LIST_FIELDS,
     WITHOUT_TOKEN_HASHES,
+    PressedSeat,
     assigned_trikot_farben,
     bewerbung_list_row,
     build_bewerbungen_sort,
@@ -51,7 +52,6 @@ from app.api.bewerbungen.services import (
     people_with_address,
     pull_schule_name,
     schule_name,
-    seat_named,
     seats_confirmed_of,
     with_delivery,
 )
@@ -500,7 +500,7 @@ async def decline_bewerbung(
 )
 async def resend_kontakt_confirmation(
     bewerbung_id: CustomObjectId,
-    seat: str,
+    seat: PressedSeat,
     bewerbungen_collection: BewerbungenCollection,
     saisons_collection: SaisonsCollection,
     outbox_collection: OutboxCollection,
@@ -514,28 +514,22 @@ async def resend_kontakt_confirmation(
     no fresh link.
     """
 
-    # A 404 rather than a 422, as a malformed path id answers: the segment names no seat any
-    # application has, which is a miss and not a body fault.
-    pressed = seat_named(seat)
-    if pressed is None:
-        raise DocumentNotFoundError()
-
     def seats_judged_on(stored: Mapping[str, Any]) -> tuple[FLKontaktSeat, ...]:
         """Refuse, or answer every seat the fresh link will open: the pressed one and the mirror the confirmation also answers."""
 
         kontakte, confirmations = stored.get("kontakte"), stored.get("confirmations")
         refuse(find_triage_refusal(status=str(stored["status"])))
-        refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=pressed))
+        refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=seat))
 
         # One entry left standing would keep the replaced address's link alive. The mirror is judged
         # too: `paired_seat` adds a seat that merely stands.
-        other = paired_seat(kontakte=kontakte, confirmations=confirmations, seat=pressed)
+        other = paired_seat(kontakte=kontakte, confirmations=confirmations, seat=seat)
         if other is None:
-            return (pressed,)
+            return (seat,)
 
         refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=other))
 
-        return (pressed, other)
+        return (seat, other)
 
     confirmation_deadline = confirmation_deadline_from(today=today)
     # Outside the callback, so a retried transaction owes the press's one mail and a second press its own.
@@ -598,7 +592,7 @@ async def resend_kontakt_confirmation(
 )
 async def post_kontakt_seat(
     bewerbung_id: CustomObjectId,
-    seat: str,
+    seat: PressedSeat,
     seat_data: FLBewerbungKontaktSeatPayload,
     bewerbungen_collection: BewerbungenCollection,
     teams_collection: TeamsCollection,
@@ -630,11 +624,6 @@ async def post_kontakt_seat(
             session=session,
         )
 
-        # A 404 rather than a 422, as the re-send's is: the segment names no seat any application has.
-        pressed = seat_named(seat)
-        if pressed is None:
-            raise DocumentNotFoundError()
-
         kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
         refuse(find_triage_refusal(status=str(bewerbung_raw["status"])))
 
@@ -647,8 +636,8 @@ async def post_kontakt_seat(
 
         # The pair is claimed rather than read off the seats, so it holds on the emptied seats too, and it is judged
         # with the pressed seat: `claimed_pair_seat` adds a mirror in any state at all.
-        other = claimed_pair_seat(kontakte=kontakte, seat=pressed)
-        seats = (pressed,) if other is None else (pressed, other)
+        other = claimed_pair_seat(kontakte=kontakte, seat=seat)
+        seats = (seat,) if other is None else (seat, other)
 
         refuse(find_seat_write_refusal(confirmations=confirmations, seats=seats))
         # Read as well as filtered on: a dry run patches nothing for the version to refuse, and the patch's filter still

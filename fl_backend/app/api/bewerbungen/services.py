@@ -1,7 +1,8 @@
 from collections.abc import Container, Iterable, Mapping, Sequence
 from http import HTTPStatus
-from typing import Any, Final, Literal, TypeIs, get_args
+from typing import Annotated, Any, Final, Literal, TypeIs, get_args
 
+from fastapi import Depends
 from pydantic import ValidationError
 from pymongo.asynchronous.client_session import AsyncClientSession
 
@@ -28,7 +29,7 @@ from app.api.teams.schemas import FLPostTeamPayload
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, FieldFault, FieldPath, link_expired, link_invalid
+from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_expired, link_invalid
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_choices
@@ -351,6 +352,21 @@ def seat_named(value: Any) -> FLKontaktSeat | None:
     """The seat this value names, or `None`."""
 
     return value if is_seat(value) else None
+
+
+def pressed_seat(seat: str) -> FLKontaktSeat:
+    """The seat a route's `{seat}` segment names; one naming no seat is a miss, a 404 as a malformed path id answers."""
+
+    pressed = seat_named(seat)
+    if pressed is None:
+        raise DocumentNotFoundError()
+
+    return pressed
+
+
+# The segment stays a plain string in the published path: typed as the seat, a miss would meet the request's validation
+# rather than this 404.
+PressedSeat = Annotated[FLKontaktSeat, Depends(pressed_seat)]
 
 
 # The two null levels a seat has below its record, each read here alone. A whole block is null where the contact block's

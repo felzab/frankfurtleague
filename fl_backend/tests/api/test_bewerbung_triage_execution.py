@@ -29,8 +29,9 @@ from app.api.teams.schemas import FLPostTeamPayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.db import new_client
-from app.core.exceptions import APIError, DocumentNotFoundError
+from app.core.exceptions import APIError
 from app.core.transactions import transaction_session
+from app.shared.schemas.literals import FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.app_client import app_client, app_under_test
@@ -956,7 +957,7 @@ CORRECTED_EMAIL = "sekretariat@zorbanax.example.net"
 async def write_seat(
     database: AsyncDatabase,
     client: AsyncMongoClient,
-    seat: str,
+    seat: FLKontaktSeat,
     person: Mapping[str, Any],
     *,
     bewerbung_id: ObjectId,
@@ -985,7 +986,7 @@ async def write_seat(
 async def correct(
     database: AsyncDatabase,
     client: AsyncMongoClient,
-    seat: str,
+    seat: FLKontaktSeat,
     *,
     email: str = CORRECTED_EMAIL,
     bewerbung_id: ObjectId = CORRECTION_BEWERBUNG,
@@ -1192,7 +1193,7 @@ async def seed_an_open_ansprechperson_seat(database: AsyncDatabase, *, mirrored:
     return await stored_bewerbung(database, RESEND_BEWERBUNG)
 
 
-async def resend(database: AsyncDatabase, seat: str, *, bewerbungen: Any = None) -> Any:
+async def resend(database: AsyncDatabase, seat: FLKontaktSeat, *, bewerbungen: Any = None) -> Any:
     collection = database[Collection.BEWERBUNGEN] if bewerbungen is None else bewerbungen
 
     return await resent(database, RESEND_BEWERBUNG, seat, today=TODAY, germany_now=MAIL_NOW, bewerbungen_collection=collection)
@@ -1239,7 +1240,7 @@ class TestAResend:
         assert (await on_a_league(mongo_replica_set_url, body))["erasure_announced_at"] is None
 
     @pytest.mark.parametrize("pressed", ["ansprechperson", "trainer"])
-    async def test_a_person_holding_two_seats_is_answered_for_both(self, mongo_replica_set_url: str, pressed: str):
+    async def test_a_person_holding_two_seats_is_answered_for_both(self, mongo_replica_set_url: str, pressed: FLKontaktSeat):
         """The mail words its role text from `seats`, so one seat named would cover half the link."""
 
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
@@ -1314,7 +1315,7 @@ RESEAT_PERSON: Mapping[str, Any] = {
 async def reseat(
     database: AsyncDatabase,
     client: AsyncMongoClient,
-    seat: str,
+    seat: FLKontaktSeat,
     *,
     email: str = RESEAT_PERSON["email"],
     version: int | None = None,
@@ -1480,12 +1481,21 @@ class TestSeatingAnotherPersonInAnEmptiedSeat:
         assert after == before
 
     async def test_a_path_naming_no_seat_is_a_404(self, mongo_replica_set_url: str):
+        """Posted over the wire, since the route's dependency judges the segment before the handler runs."""
+
         async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
             await seed_an_application_a_seat_was_declined_on(database, client)
+            before = await stored_bewerbung(database, RESEAT_BEWERBUNG)
+            async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
+                response = await http.post(
+                    f"/api/bewerbungen/{RESEAT_BEWERBUNG}/kontakte/hausmeister",
+                    json={**RESEAT_PERSON, "version": before["version"]},
+                    headers=StampedHeaders(ADMIN_EMAIL, ADMIN_KEY),
+                )
 
-            with pytest.raises(DocumentNotFoundError) as missing:
-                await reseat(database, client, "hausmeister")
+            return (response.status_code, response.json()["error_code"]), before, await stored_bewerbung(database, RESEAT_BEWERBUNG)
 
-            return missing.value.status_code
+        answer, before, after = await on_a_league(mongo_replica_set_url, body)
 
-        assert await on_a_league(mongo_replica_set_url, body) == 404
+        assert answer == (404, Code.DOCUMENT_NOT_FOUND)
+        assert after == before
