@@ -517,7 +517,7 @@ bound's conditions follow the table.
   (`fl_frontend/src/core/serverCopy.ts`).
 - **A seat an erasure emptied holds no day**, so it takes nobody else: its application goes once no
   seat's link runs (`fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`).
-- **Only a person who confirmed hears of an application's deletion**
+- **Only a person who confirmed is told once an application is deleted**
   (`fl_backend/app/api/bewerbungen/services.py :: owed_deletion_notices`). A seat never confirmed
   may be a stranger's. A Widerspruch's mail names the deletion day to the Ansprechperson, who, where
   they confirmed, is told again when the deletion happens. An Absage names the deletion, and no

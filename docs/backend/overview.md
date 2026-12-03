@@ -183,10 +183,10 @@ credential from its own file under `SECRETS_DIR`; a required one missing refuses
 Docker; `fl_backend/pyproject.toml :: addopts` deselects that marker by default. Both need uv and
 the Python `fl_backend/pyproject.toml :: requires-python` names, and the database tier a running
 Docker daemon; `uv run pytest -m db <file>` runs one file of it. The folders under `tests/` mirror
-`app/`'s, save that `tests/api/` is flat, its suites split by concern rather than by entity, and
-`tests/core/` also holds the tests of `app/`'s top-level modules, and each support module's
-docstring says what it provides. The frontend's suite reads the JSON tables in `tests/shared/` as
-well, so both sides are held to one set of cases.
+`app/`'s, save that `tests/api/` is flat, its suites split by concern rather than by entity.
+`tests/core/` also holds the tests of `app/`'s top-level modules and of the suite's own support
+modules. Each support module's docstring says what it provides. The frontend's suite reads the JSON
+tables in `tests/shared/` as well, so both sides are held to one set of cases.
 
 ## Read next
 
