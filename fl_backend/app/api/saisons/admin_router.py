@@ -171,6 +171,10 @@ async def _rewrite_gruppenphase_sides(
         )
 
 
+def _code_of(refusal: APIError | None) -> Code | None:
+    return None if refusal is None else refusal.error_code
+
+
 @router.get("", summary="Every Saison for the admin surfaces")
 async def get_saisons_admin(
     saisons_collection: SaisonsReadCollection,
@@ -210,7 +214,7 @@ async def get_saisons_admin(
         {
             "saisons": saisons,
             "next_saison_id": next_saison_id,
-            "refusals": FLSaisonsAdminRefusals(create=None if create_refusal is None else create_refusal.error_code),
+            "refusals": FLSaisonsAdminRefusals(create=_code_of(create_refusal)),
         }
     )
 
@@ -287,9 +291,6 @@ async def get_saison_admin(
         )
     )
 
-    def code_of(refusal: APIError | None) -> Code | None:
-        return None if refusal is None else refusal.error_code
-
     entered = {row["team_id"] for row in rows}
     saison = FLSaisonAdmin.model_validate(
         {
@@ -322,11 +323,11 @@ async def get_saison_admin(
         shapes=workable_shapes(saison.rules),
         spielplan=spielplan,
         refusals=FLSaisonActRefusals(
-            activate=code_of(activation[1]),
+            activate=_code_of(activation[1]),
             # The draw's own judgement of the stored rules, the ones both presses draw, over the clubs entered.
-            create=code_of(draw_refusal(replace=False)),
-            recreate=code_of(draw_refusal(replace=True) or find_berichte_refusal(berichte=berichte)),
-            undraw=code_of(_find_undraw_refusal_of(saison_status=saison_status, recorded_spiele=recorded_spiele, berichte=berichte)),
+            create=_code_of(draw_refusal(replace=False)),
+            recreate=_code_of(draw_refusal(replace=True) or find_berichte_refusal(berichte=berichte)),
+            undraw=_code_of(_find_undraw_refusal_of(saison_status=saison_status, recorded_spiele=recorded_spiele, berichte=berichte)),
         ),
         invitations=[
             FLInvitationLinkRow(
