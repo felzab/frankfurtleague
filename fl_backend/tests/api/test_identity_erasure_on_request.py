@@ -264,7 +264,7 @@ class TestAGrantHoldersPendingChange:
         assert ended is not None and ended["ended"]["kind"] == "discarded"
 
     async def test_the_counts_refuse_the_administrators_own_change_as_the_erasure_does(self, mongo_replica_set_url: str):
-        """The tool answers `own_address` first for this change, which the erasure's refusal does not, so the two could part."""
+        """The address tool answers `own_address` first for this change, where the erasure and the view answer `foreign_address_change`."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             # The administrator's own address moving to the one erased, confirmed by the new mailbox.

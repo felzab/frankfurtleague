@@ -239,7 +239,7 @@ def one_spielort_twice() -> list[dict[str, Any]]:
     return [{**held, "spielort": spielort, "sonderereignis": "abgebrochen"}, {**filling, "spielort": spielort}]
 
 
-# The save's own bookkeeping, which neither a pure model nor a preview carries: the count of writes it raises.
+# The count of writes the save raises, which the pure model and the preview hold as the fixture was read.
 SAVE_ONLY = frozenset({"version"})
 
 

@@ -21,7 +21,7 @@ export function titleIn(box: HTMLElement): HTMLElement | null {
 
 /**
  * An end replacing the form or the step whose press reached it, such as a one-shot form's done card, whose title takes
- * the focus as it arrives by the owner's decision: no control of the form stays to take it, as a saved form's do.
+ * the focus as it arrives, since no control of the form stays to take it, as a saved form's do.
  */
 export function FocusOnArrival({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
