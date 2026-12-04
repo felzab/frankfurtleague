@@ -187,9 +187,7 @@ function NameCell({ row }: { row: TableStandingRow }) {
   const name = textOf(row.name);
   const held = nameWithChips({ led: true });
   return (
-    <td
-      role="cell"
-      className={s.name()}>
+    <td className={s.name()}>
       <span className="flex min-w-32 items-center gap-2 @max-2xl:min-w-0 @max-2xl:flex-wrap">
         <TeamPlaque
           plaque={row.plaque}
@@ -220,8 +218,7 @@ function NameCell({ row }: { row: TableStandingRow }) {
 
 /**
  * A group's standing, the Tabelle's: its place, its club and its figures, every row opening its club, inside the
- * group's card, whose box holds it. The table, its rows, its heads and its cells carry their table roles in writing, as
- * `Table`'s do.
+ * group's card, whose box holds it.
  */
 export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empty }: TableStandingProps) {
   const s = standing();
@@ -246,21 +243,16 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
         <>
           <TargetMark />
           <table
-            role="table"
             aria-label={label}
             className={s.sheet()}>
             <thead>
-              <tr
-                role="row"
-                className={s.headRow()}>
+              <tr className={s.headRow()}>
                 <th
-                  role="columnheader"
                   scope="col"
                   className={head.head({ align: "rank" })}>
                   {rankLabel}
                 </th>
                 <th
-                  role="columnheader"
                   scope="col"
                   className={head.head({ align: "start" })}>
                   {nameLabel}
@@ -268,17 +260,13 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                 {columns.map((column) => (
                   <th
                     key={column.key}
-                    role="columnheader"
                     scope="col"
                     className={head.head(columnLook(column))}>
                     {column.label}
                   </th>
                 ))}
                 {/* The chevrons' column names nothing, so its head is no header cell. */}
-                <td
-                  role="cell"
-                  className={s.head({ phone: "hidden" })}
-                />
+                <td className={s.head({ phone: "hidden" })} />
               </tr>
             </thead>
             <tbody>
@@ -287,13 +275,10 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                   key={row.id}
                   id={row.id}
                   data-kit-row
-                  role="row"
                   className={s.row({ muted: row.muted === true })}>
                   {/* The row the club's link stretches over: the cut name under the pointer is its tooltip (`CutRow`). */}
                   <CutRow>
-                    <td
-                      role="cell"
-                      className={s.cell({ align: "rank", qualifies: row.qualifies })}>
+                    <td className={s.cell({ align: "rank", qualifies: row.qualifies })}>
                       {row.place === null ? COPY.shared.noValue : formatOrdinal(row.place)}
                       {/* The edge is a colour alone, which a screen reader hears as these words; the space before them
                           stands in the read text, never beside the centred place. */}
@@ -303,7 +288,6 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                     {columns.map((column) => (
                       <td
                         key={column.key}
-                        role="cell"
                         className={s.cell({ ...columnLook(column), strong: column.strong === true })}>
                         <Cell
                           cell={row.cells[column.key]}
@@ -311,9 +295,7 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                         />
                       </td>
                     ))}
-                    <td
-                      role="cell"
-                      className={s.end()}>
+                    <td className={s.end()}>
                       <RowEnd />
                     </td>
                   </CutRow>
