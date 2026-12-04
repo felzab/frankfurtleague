@@ -3,9 +3,9 @@ import { defineConfig } from "vitest/config";
 import { TEST_ENVIRONMENT } from "./src/test-support/testEnvironment.mts";
 
 /**
- * The suites of code taking a production build's branch, which run under the `NODE_ENV` `next build` inlines and
- * nowhere else. A project setting none runs under the shell's `NODE_ENV`, or under `test`, which Vitest sets where
- * the shell sets none. A file's `.production.test.ts` infix selects this project.
+ * Suites run under the `NODE_ENV` `next build` inlines, though no branch of ours reads it. A project setting none runs
+ * under the shell's `NODE_ENV`, or under `test`, which Vitest sets where the shell sets none. A file's
+ * `.production.test.ts` infix selects this project.
  */
 const PRODUCTION_BUILD = ["src/**/*.production.test.ts"];
 

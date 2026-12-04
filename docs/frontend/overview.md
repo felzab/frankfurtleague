@@ -297,8 +297,7 @@ stub of the global `fetch` that sends nothing, the sign-in store is the library'
 adapter, and Next's request-time functions are faked too. The lint
 (`fl_frontend/eslint-rules/no-own-module-double.mjs`) refuses a test's stand-in of any other module
 of ours, save the few that are nothing but their edge and a server function as a client calls it. A
-`*.production.test.ts` file runs under the `NODE_ENV` that `next build` inlines, so its cases run
-the branches a production build takes, such as the scheduler's start.
+`*.production.test.ts` file runs under the `NODE_ENV` that `next build` inlines.
 
 ## Read next
 
