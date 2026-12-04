@@ -31,9 +31,8 @@ import type { Route } from "next";
 import type { ReactElement, ReactNode } from "react";
 
 /**
- * A link in a menu; `isCurrent` marks the one in force as every list marks its chosen entry, in a list that has
- * one. Its words are catalogue text, or a record's own name such as a season's, with a second line under them
- * saying more of what the entry leads to, as the seats a person holds on a team under the team's name.
+ * A link in a menu, `isCurrent` marking the one in force, with a second line saying more of where it leads, as the
+ * seats a person holds on a team under the team's name.
  */
 export type MenuLink = {
   href: Route;
@@ -44,30 +43,19 @@ export type MenuLink = {
   replace?: boolean;
 };
 
-/**
- * One entry of a menu: a link, an action, an action that cannot run now, or a second list of links. An entry is its
- * words alone in every menu, no glyph before them: a menu holds a few entries, read by their words, as Carbon's menu
- * draws them; Primer keeps a leading glyph for scanning a long list of a system's sections, which the rail is. A glyph
- * after the words marks what the entry leads to, a submenu, or the entry chosen.
- */
+/** One entry of a menu, its words alone with no glyph before them, since a menu holds a few entries read by their words. */
 export type MenuEntry =
   | ({ kind: "link" } & MenuLink)
   | {
       kind: "action";
       label: Copy;
-      /**
-       * An action that destroys: its words in the danger hue, as every destroying act's button words them
-       * (`dangerOutline`), so the entry reads as what it does before it is pressed. It stands after
-       * the menu's other entries.
-       */
+      /** An action that destroys, worded in the danger hue as its button would be, standing after the other entries. */
       tone?: "danger";
       onAction: () => void;
     }
   /**
-   * An action that cannot run on the record as it stands, as a button's `locked` (`Button`): muted but reached by the
-   * keys as every entry is, its reason the line under its label and its description to a screen reader. A press does
-   * nothing and leaves the menu open, the reason still to read. Never React Aria's disabled entry, which the keys pass
-   * over, so nobody would hear why.
+   * An action that cannot run on the record as it stands, reached by the keys with its reason as its description, never
+   * React Aria's disabled entry, which the keys pass over, so nobody would hear why.
    */
   | { kind: "locked"; label: Copy; reason: Copy }
   /** A second list, beside the menu on desktop and as a second sheet with „Zurück“ on a phone. */
@@ -77,19 +65,15 @@ type MenuProps = {
   label: Copy;
   /** The kit control that opens it. */
   trigger: ReactElement;
-  /**
-   * Plain text above the entries, such as a person's name over their address, or the address alone where no name is
-   * stored: data, not catalogue text. The detail is shown whole, wrapping where the menu is narrower than it.
-   */
+  /** Plain text above the entries, such as a person's name over their address, the detail shown whole and wrapping. */
   head?: { name?: RecordText; detail: RecordText };
   /** The entries, a separator between two groups. */
   groups: ReadonlyArray<ReadonlyArray<MenuEntry>>;
   /** Where the menu opens on desktop: under its trigger, or above it for a trigger at the rail's foot. */
   placement: "below" | "above";
   /**
-   * Which of its trigger's edges the menu lines up with on desktop: its start, or its end for a trigger standing at the
-   * end of a row, such as a row's „⋯“, so the menu opens from the trigger into the row's box rather than past the
-   * viewport's edge, where it would be pushed back by however much the row's end leaves.
+   * The trigger's edge the menu lines up with on desktop, the end for a trigger at a row's end, so the menu opens into
+   * the row rather than past the viewport's edge.
    */
   align?: "start" | "end";
   /**
@@ -193,10 +177,7 @@ function Entry({
   );
 }
 
-/**
- * The current link of a list, which its section selects; `null` where the list marks none. A list that marks one marks,
- * from the press of a link of its own, the one the navigation goes to.
- */
+/** The current link of a list, or `null` where it marks none; a list that marks one marks a pressed link at once. */
 function useCurrent(links: ReadonlyArray<MenuLink>) {
   const pressed = usePressed(links.map((link) => link.href));
   const marks = links.some((link) => link.isCurrent !== undefined);
@@ -204,8 +185,8 @@ function useCurrent(links: ReadonlyArray<MenuLink>) {
 }
 
 /**
- * A link, marked as chosen where its section selects it: its words in the link green, its check at the end. Its text
- * value, which typeahead matches, carries the detail too: two entries can share a label, as two teams of one name do.
+ * A link marked as chosen where its section selects it, whose typeahead text carries its detail too, since two entries
+ * can share a label, as two teams of one name do.
  */
 function LinkItem({ link, size }: { link: MenuLink; size: Size }) {
   const detail = link.detail === undefined ? undefined : textOf(link.detail);
@@ -423,11 +404,7 @@ function Foot({ foot: row, size }: { foot: NonNullable<MenuProps["foot"]>; size:
   );
 }
 
-/**
- * Choosing among actions, a separator between groups. On desktop it opens on the
- * page, a submenu beside it; on a phone, below the rail's breakpoint, as a bottom sheet, a submenu as a
- * second sheet led by „Zurück“.
- */
+/** Choosing among actions: on desktop a submenu opens beside it, and on a phone a second sheet led by „Zurück“. */
 export function Menu({ label, trigger, head, groups, placement, align = "start", beside = false, width = "content", foot: row }: MenuProps) {
   const [isOpen, setOpen] = useOpenUntilHidden();
   // The submenu last opened stays mounted while its sheet leaves, so its exit can run.
