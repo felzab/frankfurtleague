@@ -113,11 +113,10 @@ export const ADMIN_COPY = catalogue({
   },
   retirement: RETIREMENT,
   /**
-   * A danger box's consequence of retiring a record and of bringing it back, by the record as a noun phrase with its
-   * article („Der Spielort“), and for retiring the records it is no longer picked for.
+   * A danger box's consequence of retiring a record, by the record as a noun phrase with its article („Der Spielort“),
+   * and the records it is no longer picked for. Bringing it back says none: its question already says it.
    */
   retireConsequence: (subject: Copy, what: Copy) => `${subject} steht für neue ${what} nicht mehr zur Auswahl.`,
-  reactivateConsequence: (subject: Copy) => `${subject} steht wieder zur Auswahl.`,
 
   /**
    * What the club's own page shows to every visitor once saved: a team's description in its editor, and a new school's
@@ -232,7 +231,6 @@ export const ADMIN_COPY = catalogue({
     /** The activation's subject, and the season the site shows from then on. */
     onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
     activateConsequence: (saison: string) => `Die Website zeigt ab sofort die ${saisonNameBound(saison)}.`,
-    activateQuestion: "Die Website wechselt die Saison.",
 
     /**
      * Why a season's act is locked, as its tooltip says it, by the refusal its write would answer, which the read serves:
@@ -334,8 +332,6 @@ export const ADMIN_COPY = catalogue({
     dangerBox: (austritt: boolean, retirement: boolean) =>
       austritt && retirement ? `Austritt und ${RETIREMENT}` : austritt ? "Austritt" : RETIREMENT,
     austrittAct: "Austritt eintragen",
-    /** What the exit row is for; what the exit ends, `austrittLine` says under the dialog's date. */
-    austrittRowLine: "Das Team scheidet aus der Saison aus.",
     austrittReasonDescription: "Steht ohne Namen auf der Website",
     /**
      * Under the exit's date: the write calls no fixture off, so the line says only what it ends, the club's requests,
@@ -363,7 +359,6 @@ export const ADMIN_COPY = catalogue({
     einwilligung: "Einwilligung",
     confirmedOn: labelOnDay(COPY.shared.state.confirmed),
     kaderEntry: "Kadereintrag",
-    reactivateConsequence: "Die Person steht wieder im Kader.",
   },
 
   administrators: {

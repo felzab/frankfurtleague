@@ -173,13 +173,14 @@ kit places an answer, its module's docstring says.
   one record named by a masculine or neuter noun, a team's „Kader“, says `empty.noneOne` with that
   noun, or `empty.unrecordedOne` where its record is closed, and a list of open work with nothing
   waiting, such as an Übersicht card, says `empty.nothingOpen`, naming no plural.
-- **A confirmation** asks `question` with the verb, says one short sentence of consequence, carries
-  that verb on its button and `back` as the way back; never „Ja“. `back` stays where a way back
-  opened the question, as the discard question an editor's or a dialog's „Zurück“ raises over
-  unsaved changes: there „Zurück“ keeps the person where they are, beside „Verwerfen“, so a
-  question's way back is one word on every screen. What the sentence rests on stands under it as
-  facts rows, never inside it: a move's old and new slot, the season a switch leaves and takes, the
-  counts an act removes, and whom the act mails.
+- **A confirmation** asks `question` with the verb, says one short sentence of consequence where the
+  question does not already say it, carries that verb on its button and `back` as the way back;
+  never „Ja“. `back` stays where a way back opened the question, as the discard question an editor's
+  or a dialog's „Zurück“ raises over unsaved changes: there „Zurück“ keeps the person where they
+  are, beside „Verwerfen“, so a question's way back is one word on every screen. What the act rests
+  on stands under the sentence, or under the question where it has none, as facts rows, never inside
+  it: a move's old and new slot, the season a switch leaves and takes, the counts an act removes,
+  and whom the act mails. A danger row's line under its name follows the same rule.
 - **A status card** is a mark, a title and its way on, with no sentence save the one the next bullet
   names: a not-found, an error, a state with nothing to show yet, and every end of a page a mail
   opens. An error card's way on is `verb.retry`; where no frame stands around the card, `end.toHome`

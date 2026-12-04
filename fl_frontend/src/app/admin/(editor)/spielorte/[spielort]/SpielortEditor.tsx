@@ -19,7 +19,6 @@ import type { SpielortValues } from "./spielortValues";
 
 const WORDS = ADMIN_COPY.spielort;
 const RETIRE_CONSEQUENCE = ADMIN_COPY.retireConsequence(WORDS.withArticle, COPY.page.spiele);
-const REACTIVATE_CONSEQUENCE = ADMIN_COPY.reactivateConsequence(WORDS.withArticle);
 
 /**
  * The venue editor: its name and its price, then its address, saved together from the editor's bar, and the danger
@@ -43,11 +42,9 @@ export function SpielortEditor({
   const danger: DangerAct = retired
     ? {
         name: COPY.shared.withObject(WORDS.object, "reactivate"),
-        consequence: REACTIVATE_CONSEQUENCE,
         confirm: {
           verb: "reactivate",
           subject: WORDS.object,
-          consequence: REACTIVATE_CONSEQUENCE,
           tone: "primary",
           onConfirm: () => reactivateSpielort({ id: record.id }),
         },

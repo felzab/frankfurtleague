@@ -16,11 +16,10 @@ import type { Fact } from "./Facts";
 /**
  * The act ending the record a dialog edits, such as a squad row's „Austragen“: a part of its own after the dialog's
  * inputs and above its footer, between two hairlines, as a row of an editor's danger box stands, its name over its
- * consequence and its outlined button at the end, which asks before it acts.
+ * question's consequence and its outlined button at the end, which asks before it acts.
  */
 export type DialogDanger = {
   name: Copy;
-  consequence: Copy;
   /**
    * The question its button opens, over the dialog; the button carries the question's verb and tone. The question
    * shows its act's refusal and stays open with it, as every question does, and a done act closes it and the dialog.

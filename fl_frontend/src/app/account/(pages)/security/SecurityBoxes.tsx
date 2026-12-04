@@ -126,7 +126,6 @@ export function SecurityBoxes({
             confirm: {
               verb: "signOut",
               subject: ACCOUNT_COPY.devices.allOthers,
-              consequence: ACCOUNT_COPY.devices.consequence,
               tone: "primary",
             },
           },

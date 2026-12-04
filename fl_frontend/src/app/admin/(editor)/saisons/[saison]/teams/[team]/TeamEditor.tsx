@@ -40,7 +40,6 @@ import type { TeamValues } from "./teamValues";
 const WORDS = ADMIN_COPY.team;
 const TEAM = COPY.shared.facts.team;
 const RETIRE_CONSEQUENCE = ADMIN_COPY.retireConsequence(WORDS.withArticle, COPY.page.adminSaisons);
-const REACTIVATE_CONSEQUENCE = ADMIN_COPY.reactivateConsequence(WORDS.withArticle);
 
 /** The boxes of the club's row of the season, which a retired club holding none leaves out. */
 export type TeamRow = {
@@ -280,7 +279,6 @@ export function TeamEditor({
       ? null
       : {
           name: WORDS.austrittAct,
-          consequence: WORDS.austrittRowLine,
           ...(exit.locked === undefined ? {} : { locked: exit.locked }),
           dialog: {
             title: WORDS.austrittAct,
@@ -317,11 +315,9 @@ export function TeamEditor({
     retirement.kind === "reactivate"
       ? {
           name: COPY.shared.withObject(TEAM, "reactivate"),
-          consequence: REACTIVATE_CONSEQUENCE,
           confirm: {
             verb: "reactivate",
             subject: TEAM,
-            consequence: REACTIVATE_CONSEQUENCE,
             tone: "primary",
             onConfirm: () => reactivateTeam({ id: team }),
           },

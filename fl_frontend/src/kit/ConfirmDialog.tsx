@@ -35,8 +35,11 @@ export type ConfirmWords<V extends Verb = Verb> = {
   verb: V;
   /** The record the act touches: „Passkey“ asks „Passkey löschen?“. */
   subject: Copy;
-  /** One sentence built from the data: what the act does and to how much. */
-  consequence: Copy;
+  /**
+   * One sentence built from the data: what the act does and to how much, where the question does not already say it.
+   * A question without one draws no description, so React Aria names none for the alert dialog.
+   */
+  consequence?: Copy;
   /**
    * What the sentence is about, as label and value rows under it: a move's old and new slot and whom it mails, or the
    * counts an act removes. A question whose sentence says it all takes none.
@@ -157,12 +160,12 @@ export type ConfirmQuestion = ConfirmWords<DoneVerb> & Confirming & Touch;
 type ConfirmDialogProps<T extends Tone> = Confirming & DoneWord & Touch & Opening<T>;
 
 /**
- * The question before an act that cannot be undone: the act and its record, one short sentence of consequence over
- * the facts it rests on, as the „Spiel verlegt“ mail sets a move's slots as rows, „Zurück“ and the act's verb, the
- * status line beside them as every form's stands beside its acts. It has no close mark; Escape and „Zurück“ are the
- * way out, both closed while the act runs, whose answer is the question's to show. A refusal stands until the next
- * press or until the dialog closes; the line is empty while the act runs, the last refusal being none to the press
- * still running. A refusal marked `warn` is an act that partly happened: its line reads in the warn tone, and its
+ * The question before an act that cannot be undone: the act and its record, one short sentence of consequence where
+ * the question does not already say it, over the facts it rests on, as the „Spiel verlegt“ mail sets a move's slots as
+ * rows, „Zurück“ and the act's verb, the status line beside them as every form's stands beside its acts. It has no
+ * close mark; Escape and „Zurück“ are the way out, both closed while the act runs, whose answer is the question's to
+ * show. A refusal stands until the next press or until the dialog closes; the line is empty while the act runs, the
+ * last refusal being none to the press still running. A refusal marked `warn` is an act that partly happened: its line reads in the warn tone, and its
  * button stays, since a second press finishes what the first left. A done act closes the question, which leaves
  * nothing in it to read, and says itself in a toast: the answer's note, else the holder's own word (`done`), else its
  * verb's done word (`COPY.shared.toast.done`).
@@ -239,12 +242,14 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
           {COPY.shared.question(words.subject, words.verb)}
         </Heading>
         {/* The description slot, which the alert dialog names as its `aria-describedby`, so it is read with the title. */}
-        <Text
-          slot="description"
-          elementType="p"
-          className="text-sm text-fg-muted">
-          {words.consequence}
-        </Text>
+        {words.consequence !== undefined && (
+          <Text
+            slot="description"
+            elementType="p"
+            className="text-sm text-fg-muted">
+            {words.consequence}
+          </Text>
+        )}
         {words.facts !== undefined && words.facts.length > 0 && <Facts facts={words.facts} />}
         <FormFooter status={refusal}>
           <Button

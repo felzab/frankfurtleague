@@ -583,7 +583,6 @@ export function SaisonEditor({
             confirm: {
               verb: "activate",
               subject: WORDS.onto(saison),
-              consequence: WORDS.activateQuestion,
               facts: [
                 {
                   label: COPY.shared.facts.before,

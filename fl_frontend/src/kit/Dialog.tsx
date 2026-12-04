@@ -144,7 +144,7 @@ function DangerRow({ danger, isClosed, onDone }: { danger: DialogDanger; isClose
     <div className={dialogDangerPart()}>
       <div className="grid min-w-0 flex-1 text-sm">
         <span className="font-semibold">{danger.name}</span>
-        <p className={dangerConsequence()}>{danger.consequence}</p>
+        {question.consequence !== undefined && <p className={dangerConsequence()}>{question.consequence}</p>}
       </div>
       {/* Its button says the verb alone, as an editor's danger row's does, so the part's name says what it acts on. */}
       <ConfirmDialog

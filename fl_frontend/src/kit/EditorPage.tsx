@@ -51,7 +51,8 @@ export type EditorPart = EditorSection | EditorBlock;
  */
 export type DangerAct = {
   name: Copy;
-  consequence: Copy;
+  /** One line under the name: what the act does, where the name does not already say it. */
+  consequence?: Copy;
   /** Why the act cannot run on the record as it stands, which the page read, the button saying why. */
   locked?: Copy;
 } & (
@@ -96,7 +97,7 @@ function DangerRow({ act }: { act: DangerAct }) {
     <div className={dangerRow()}>
       <div className="grid min-w-0 flex-1 text-sm">
         <span className="font-semibold">{act.name}</span>
-        <p className={dangerConsequence()}>{act.consequence}</p>
+        {act.consequence !== undefined && <p className={dangerConsequence()}>{act.consequence}</p>}
       </div>
       {button}
     </div>
