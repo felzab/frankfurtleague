@@ -13,7 +13,7 @@ const WORDS = SERVER_COPY.mail.grant;
 function subjectOf({ change, stage }: FLGrantData): Copy {
   if (change === "revoked") return WORDS.subject.revoked;
   if (stage === "withdrawn") return WORDS.subject.withdrawn;
-  // An addition holds from its start, so the backend never completes one: its lead keeps the start's words too.
+  // No pass runs when an addition's wait ends, so the backend never completes one: its lead keeps the start's words too.
   if (stage === "started" || change === "granted") return WORDS.subject[change];
 
   return WORDS.subject.completed[change];
@@ -41,10 +41,10 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
 }
 
 /**
- * **The body depends on the change alone**, never on when it is sent or to whom: every holder is owed the same notice.
- * An addition's start is a first contact for the address it names alone, that address having come from the owner and
- * perhaps been mistyped, so that copy carries the Art. 21 line and its „Nicht du?“. No holder in office shares the
- * address, which the grants hold once each.
+ * **Every holder reads the same body**, whenever it is sent: every holder is owed the same notice. An addition's start
+ * is a first contact for the address it names alone, that address having come from the owner and perhaps been
+ * mistyped, so that copy alone ends without the holders' warning and carries the Art. 21 line and its „Nicht du?“.
+ * No holder in office shares the address, which the grants hold once each.
  */
 export function buildGrantEmail(data: FLGrantData, { origin, to }: MailRecipient): Mail {
   const { effective_from: effectiveFrom } = data;
@@ -55,7 +55,8 @@ export function buildGrantEmail(data: FLGrantData, { origin, to }: MailRecipient
     audience: firstContact ? "firstContact" : "notice",
     subjectLine: subjectOf(data),
     origin,
-    paragraphs: [[leadOf(data)], ...takesEffect, [WORDS.warn]],
+    // One instruction a copy: the named address's footer already tells it what to do if the addition is wrong.
+    paragraphs: [[leadOf(data)], ...takesEffect, ...(firstContact ? [] : [[WORDS.warn] as const])],
     ...(data.stage === "started" ? { button: { label: WORDS.button, href: `${origin}${ROUTES.adminAdministrators.path()}` } } : {}),
   };
 }

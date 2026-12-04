@@ -5,46 +5,20 @@ import { formatInstant } from "./format";
 import { ROUTES } from "./routes";
 import { SERVER_COPY } from "./serverCopy";
 
-import type { Copy } from "./copy";
-import type { Mail, Paragraph } from "./emailShell";
+import type { Mail } from "./emailShell";
+import type { FLPasskeyData } from "./generated/client/types";
+import type { MailOrigin } from "./mailKinds";
 
-const { passkeyAdded, passkeyRemoved } = SERVER_COPY.mail;
+/** A passkey set up or deleted, by its kind, around the moment; nothing here names a row or a device. */
+export function buildPasskeyEmail({ kind, instant }: FLPasskeyData, { origin }: MailOrigin): Mail {
+  const words = kind === "passkey_added" ? SERVER_COPY.mail.passkeyAdded : SERVER_COPY.mail.passkeyRemoved;
 
-/** The subject and the sentences of one event; nothing here names a row or a device. */
-interface PasskeyEvent {
-  readonly subject: Copy;
-  readonly paragraph: (time: string) => Paragraph;
-}
-
-const ADDED: PasskeyEvent = {
-  subject: passkeyAdded.subject,
-  paragraph: (time) => [passkeyAdded.lead(time)],
-};
-
-const ERASED: PasskeyEvent = {
-  subject: passkeyRemoved.subject,
-  // Only the devices that passkey signed in: a removal ends the sessions carrying its credential and
-  // leaves every other standing.
-  paragraph: (time) => [passkeyRemoved.lead(time), passkeyRemoved.devices],
-};
-
-type Occasion = { instant: Date; origin: string };
-
-function build(event: PasskeyEvent, { instant, origin }: Occasion): Mail {
   return {
     audience: "security",
-    subjectLine: event.subject,
+    subjectLine: words.subject,
     origin,
-    paragraphs: [event.paragraph(formatInstant(instant))],
+    paragraphs: [[words.lead(formatInstant(instant))]],
     // The one place either event can be acted on.
     button: { label: COPY.shared.end.toAccount, href: `${origin}${ROUTES.accountSecurity.path()}` },
   };
-}
-
-export function buildPasskeyAddedEmail(occasion: Occasion): Mail {
-  return build(ADDED, occasion);
-}
-
-export function buildPasskeyErasedEmail(occasion: Occasion): Mail {
-  return build(ERASED, occasion);
 }

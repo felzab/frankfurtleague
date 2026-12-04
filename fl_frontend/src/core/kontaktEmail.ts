@@ -10,7 +10,7 @@ import type { FLKontaktLinkData } from "./generated/client/types";
 import type { MailLink } from "./mailKinds";
 
 const PAGE = SERVER_COPY.kontaktConfirmation;
-const DEADLINE = SERVER_COPY.schiedsrichterConfirmation.deadline;
+const ENTRY = SERVER_COPY.entryConfirmation;
 
 /**
  * What one person an administrator seated on a team's season row is asked to answer by the seat's own day, in one mail
@@ -25,8 +25,8 @@ export function buildKontaktConfirmationEmail(
     origin,
     subjectLine: SERVER_COPY.mail.kontakt.subject(schule),
     paragraphs: [
-      [PAGE.opening.seasonRow({ record: schule }, saison, COPY.team.seatsHeld(seats)), SERVER_COPY.mail.bewerbung.confirmOrOppose],
-      [DEADLINE(formatDateLong(dayOf(deadline)))],
+      [PAGE.opening.seasonRow({ record: schule }, saison, COPY.team.seatsHeld(seats)), ENTRY.confirmOrOppose],
+      [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))],
     ],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },
   };
