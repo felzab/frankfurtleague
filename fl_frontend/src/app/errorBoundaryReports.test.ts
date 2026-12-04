@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -64,6 +64,18 @@ describe.each(BOUNDARIES)("the error boundary $shown", ({ file }) => {
     const route = path.join(APP_DIR, ...(reports[0]?.address ?? "").split("/"), "route.ts");
     expect(existsSync(route), `reports to ${String(reports[0]?.address)}, where the app serves no route`).toBe(true);
   });
+
+  /* A boundary that leaves the `retry` Next hands it unread draws a card whose one press does nothing, and nobody
+     presses it before a page fails in earnest. */
+  it("retries through the `retry` Next hands it", async () => {
+    const Boundary = await boundaryOf(file);
+    const retry = vi.fn<() => void>();
+
+    renderUnderNext(h(Boundary, { error: new Error("gepflanzt"), retry }), ROUTED);
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retry }));
+
+    expect(retry, "the card's press reaches Next's retry").toHaveBeenCalledOnce();
+  });
 });
 
 /* Every boundary hands Next's throw, which need be no `Error`, to the hook unread, so the root's case holds for all, and
@@ -77,24 +89,6 @@ describe("the root error boundary", () => {
     await act(answered);
 
     expect(sent.length, `reports one thrown null ${String(sent.length)} times`).toBe(1);
-  });
-});
-
-/* Classic boundaries alone, since `RailError` requires `retry`, so the type checker holds the rail boundaries' press,
-   while the classic card's `next` takes a way on as readily as a retry. */
-const CLASSIC = BOUNDARIES.filter(({ file }) => readFileSync(file, "utf8").includes("ClassicStatusPage"));
-
-describe.each(CLASSIC)("the classic error boundary $shown", ({ file, shown }) => {
-  /* A boundary that leaves the `retry` Next hands it unread draws a card whose one press does nothing, and nobody
-     presses it before a page fails in earnest. */
-  it("retries through the `retry` Next hands it", async () => {
-    const Boundary = await boundaryOf(file);
-    const retry = vi.fn<() => void>();
-
-    renderUnderNext(h(Boundary, { error: new Error("gepflanzt"), retry }), ROUTED);
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retry }));
-
-    expect(retry, `${shown}: the card's press reaches Next's retry`).toHaveBeenCalledOnce();
   });
 });
 
