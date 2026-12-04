@@ -16,10 +16,6 @@ export const metadata = pageMetadata(ROUTES.signInPasskey);
 
 /** The passkey step the session on the request owes. */
 export default async function PasskeyPage({ searchParams }: Props) {
-  return await readView(searchParams);
-}
-
-async function readView(searchParams: Props["searchParams"]) {
   // Which control stands here is the guard's answer and never this page's: the requirement it
   // enforces is judged per request, beside the session lifetimes.
   const step = await getPasskeyStep();
