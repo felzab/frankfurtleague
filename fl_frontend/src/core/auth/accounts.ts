@@ -151,10 +151,7 @@ export async function deleteAccountFor(identifier: string): Promise<boolean> {
     if (held === adapter) throw new RemovalOutsideTransaction();
 
     const account = await held.findOne<{ id: string }>({ model: "user", where: [{ field: "email", value: folded }] });
-    if (account !== null) {
-      await held.deleteMany({ model: "session", where: [{ field: "userId", value: account.id }] });
-      await held.deleteMany({ model: "account", where: [{ field: "userId", value: account.id }] });
-    }
+    if (account !== null) await held.deleteMany({ model: "session", where: [{ field: "userId", value: account.id }] });
     await deleteSignInRowsOf(held, secret, folded, account?.id ?? null);
     if (account !== null) await held.delete({ model: "user", where: [{ field: "id", value: account.id }] });
 
