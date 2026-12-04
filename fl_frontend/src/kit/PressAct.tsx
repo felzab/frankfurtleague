@@ -7,7 +7,6 @@ import { COPY } from "@/core/copy/shared";
 
 import { Button } from "./Button";
 import { actLabel } from "./dialogAct";
-import { FocusOnLeave } from "./FocusOnLeave";
 import { toastAnswer } from "./Toast";
 import { answering } from "./useFormAction";
 
@@ -48,14 +47,11 @@ export function PressAct<Payload, Value>({
 }) {
   const { isBusy, press } = usePressAct(COPY.shared.toast.done[act.verb]);
   return (
-    // The answer can drop the act's row, the focus with it (`FocusOnLeave`).
-    <FocusOnLeave>
-      <Button
-        variant="primary"
-        label={actLabel(act)}
-        isBusy={isBusy}
-        onPress={() => press(() => run(payload))}
-      />
-    </FocusOnLeave>
+    <Button
+      variant="primary"
+      label={actLabel(act)}
+      isBusy={isBusy}
+      onPress={() => press(() => run(payload))}
+    />
   );
 }

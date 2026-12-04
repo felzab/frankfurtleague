@@ -4,7 +4,6 @@ import { COPY } from "@/core/copy/shared";
 
 import { Button } from "./Button";
 import { askingLook } from "./buttonStyles";
-import { FocusOnLeave } from "./FocusOnLeave";
 import { Menu } from "./Menu";
 
 import type { Copy } from "@/core/copy";
@@ -86,8 +85,7 @@ export function SideActs({
     />
   );
   return (
-    // An act can end the row it stands on, while its button, its „⋯“ or the question it opened holds the focus.
-    <FocusOnLeave>
+    <>
       <span className={WIDE_CLASSES[stacks]}>
         {acts.map((act) => (
           <Button
@@ -102,6 +100,6 @@ export function SideActs({
       </span>
       <span className={NARROW_CLASSES[stacks]}>{menu}</span>
       {children}
-    </FocusOnLeave>
+    </>
   );
 }

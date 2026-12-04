@@ -16,7 +16,6 @@ import { DialogOverlay } from "./DialogOverlay";
 import { Facts } from "./Facts";
 import { FieldStack } from "./FieldStack";
 import { dangerConsequence } from "./fieldStyles";
-import { FocusOnLeave } from "./FocusOnLeave";
 import { FormFooter } from "./FormFooter";
 import { HeldForm } from "./HeldForm";
 import { toastAnswer } from "./Toast";
@@ -376,17 +375,14 @@ export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening
       />
     );
   return (
-    // A done act can drop the row its trigger stands on, which leaves React Aria no trigger to give the focus back to.
-    <FocusOnLeave>
-      <DialogTrigger
-        isOpen={isOpen}
-        onOpenChange={setOpen}>
-        <TriggerButton
-          trigger={trigger}
-          tone={form.tone ?? "primary"}
-        />
-        {overlay}
-      </DialogTrigger>
-    </FocusOnLeave>
+    <DialogTrigger
+      isOpen={isOpen}
+      onOpenChange={setOpen}>
+      <TriggerButton
+        trigger={trigger}
+        tone={form.tone ?? "primary"}
+      />
+      {overlay}
+    </DialogTrigger>
   );
 }

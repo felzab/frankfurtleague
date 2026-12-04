@@ -12,7 +12,6 @@ import { Button } from "./Button";
 import { askingLook } from "./buttonStyles";
 import { DialogOverlay } from "./DialogOverlay";
 import { Facts } from "./Facts";
-import { FocusOnLeave } from "./FocusOnLeave";
 import { FormFooter } from "./FormFooter";
 import { toastAnswer } from "./Toast";
 import { answering, answerLine } from "./useFormAction";
@@ -252,19 +251,16 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
       />
     );
   return (
-    // A done act can drop the row its trigger stands on, which leaves React Aria no trigger to give the focus back to.
-    <FocusOnLeave>
-      <DialogTrigger
-        isOpen={isOpen}
-        onOpenChange={setOpen}>
-        {words !== null && (
-          <TriggerButton
-            trigger={trigger}
-            tone={words.tone}
-          />
-        )}
-        {overlay}
-      </DialogTrigger>
-    </FocusOnLeave>
+    <DialogTrigger
+      isOpen={isOpen}
+      onOpenChange={setOpen}>
+      {words !== null && (
+        <TriggerButton
+          trigger={trigger}
+          tone={words.tone}
+        />
+      )}
+      {overlay}
+    </DialogTrigger>
   );
 }

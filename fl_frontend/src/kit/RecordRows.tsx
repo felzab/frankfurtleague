@@ -6,7 +6,6 @@ import { Button } from "./Button";
 import { smallCaps, stacked } from "./cardStyles";
 import { EmptyState } from "./EmptyState";
 import { messageLine, toggleBox, toggleField, toggleRow } from "./fieldStyles";
-import { FocusOnLeave } from "./FocusOnLeave";
 import { FormClosed } from "./formClosed";
 import { useFieldFaults } from "./HeldForm";
 import { tv } from "./tv";
@@ -163,14 +162,11 @@ function RecordRow<Row extends EditorRow>({
       {cells.below !== undefined && <div className={slots.below()}>{control(cells.below)}</div>}
       {removal !== undefined && (
         <div className={slots.remove()}>
-          {/* The press drops this row, so its button leaves with the focus. */}
-          <FocusOnLeave>
-            <Button
-              icon="close"
-              label={removal.label}
-              onPress={removal.act}
-            />
-          </FocusOnLeave>
+          <Button
+            icon="close"
+            label={removal.label}
+            onPress={removal.act}
+          />
         </div>
       )}
     </div>
