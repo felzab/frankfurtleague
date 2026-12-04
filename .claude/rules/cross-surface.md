@@ -22,10 +22,10 @@ Each fails silently. The ratified decisions for the seams are in `docs/decisions
   asked, so it is a refusal and never joins `NOT_A_REFUSAL`, whose shared failure line would send
   the person to repeat an act the standing end refuses. An end is an answer, a decision or an
   erasure the record keeps. A page a mail opens has its action catch every such code and reach one
-  of the page's end states, as `fl_frontend/src/kit/MailedPage.tsx :: MailedState` says. On every
-  other page the catalogue words such a code, the end asked or another, in one sentence true on
-  every screen whose write answers it; where none is, the backend splits the code, since an action's
-  catch would word it outside the catalogue. On such a page the writer may leave the code to the
+  of the page's end states, as `docs/frontend/overview.md` says under "Data flow". On every other
+  page the catalogue words such a code, the end asked or another, in one sentence true on every
+  screen whose write answers it; where none is, the backend splits the code, since an action's catch
+  would word it outside the catalogue. On such a page the writer may leave the code to the
   stale-page line only where three hold: the page reads that end outside every `"use cache"` scope
   or a save writes it, as an end a clock or a background pass brings leaves a cached page offering
   the act for the cache's lifetime (`fl_frontend/src/core/siteCache.ts :: SITE_CACHE_TAG`); no page

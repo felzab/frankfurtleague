@@ -59,6 +59,27 @@ tree where it is stale. A value list is the generated value, never a copy.
 ESLint holds. Each box's rule is read off the input its action's lane declares and handed to the
 form as plain data (`fl_frontend/src/core/boxRules.ts`), so no schema reaches a client bundle.
 
+**A page a mail opens answers a refusal naming an end with one of its end states, never
+`failure.stale`** (`fl_frontend/src/kit/MailedPage.tsx :: MailedState`). Where an answer stands, the
+first press forgot the link in that browser, so the page read again would show the link no longer
+valid rather than the end. Its action catches each such code, and what the code says decides the
+end:
+
+- the link spent or lapsed: the link no longer valid, whatever stands behind it, since the code is
+  about the link;
+- the end the press asked already holds: that end's done page, a confirmation's adding that the
+  earlier choices stand, since the record keeps the first press's choices;
+- another end stands: the link opened again, naming that end;
+- some end stands, without naming which: the link's view, read after the refusal, decides, as the
+  end asked where it shows that end, as another end where it shows another, and as the link no
+  longer valid where it shows none.
+
+The address change's answer reaches the link no longer valid on every refusal, so its link tells its
+holder nothing of who holds an address. A press reaching its own act's end, or the link opened
+again, forgets the link in that browser, as the privacy notice says of a link once used; one
+reaching any other end leaves the link's cookie to lapse within its hour, since that press used
+nothing the link holds.
+
 ## Rendering
 
 **Every read waits for a real request with `await connection()` in the few functions the reads
