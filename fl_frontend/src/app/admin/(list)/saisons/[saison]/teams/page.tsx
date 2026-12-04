@@ -120,7 +120,7 @@ async function readFilters(list: Promise<FLTeamsAdminListResponse>, searchParams
       all: ADMIN_COPY.team.ofSaison,
       options: [
         { id: FLTeamListState.active, label: COPY.shared.state.active },
-        { id: FLTeamListState.departed, label: ADMIN_COPY.spiel.departed },
+        { id: FLTeamListState.departed, label: ADMIN_COPY.departed },
         { id: FLTeamListState.retired, label: COPY.shared.retired },
       ],
       value: state,
@@ -145,7 +145,7 @@ async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props
         colours={trikotOptions(entry.taken)}
       />
     ),
-    ...(entry.closed ? { locked: WORDS.onlyPlanned } : {}),
+    ...(entry.closed ? { locked: ADMIN_COPY.onlyPlanned } : {}),
   };
 }
 

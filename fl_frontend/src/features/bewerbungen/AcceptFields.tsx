@@ -73,11 +73,12 @@ export function AcceptFields({
         description={ADMIN_COPY.bewerbung.wish(trikotFarbeLabel(wish))}
       />
       {shorthand === null ? (
-        <FieldGroup name={ADMIN_COPY.bewerbung.newSchool}>
+        <FieldGroup name={ADMIN_COPY.newSchool}>
           {fields}
           <Callout
             tone="info"
-            text={ADMIN_COPY.bewerbung.addressPublic}
+            title={COPY.shared.address.title}
+            text={ADMIN_COPY.publicOnTeamPage}
           />
         </FieldGroup>
       ) : (

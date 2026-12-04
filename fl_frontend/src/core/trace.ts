@@ -22,11 +22,7 @@ export function mintTraceId(): string {
 }
 
 /**
- * The header for one outbound call. The parent field is random, since W3C requires one and no line names it: the
- * trace id alone joins the hops. The sampled flag always, so a collector never drops a trace a reader follows.
+ * The header for one outbound call: the edge's constant parent, since W3C requires one and the trace id alone joins the
+ * hops, and the sampled flag always, so a collector never drops a trace a reader follows.
  */
-export function formatTraceparent(traceId: string): string {
-  // Web Crypto rather than `node:crypto`: this module is reachable from the Edge bundle.
-  const parentId = Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `00-${traceId}-${parentId}-01`;
-}
+export const formatTraceparent = (traceId: string): string => `00-${traceId}-0000000000000001-01`;

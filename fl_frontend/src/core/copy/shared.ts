@@ -600,7 +600,6 @@ export const COPY = catalogue({
     proposed: (when: Copy) => `Vorschlag ${when}`,
     /** The administrator's note on a Zusage they enter for a party, how it reached the league; a decline's is `shared.reason`. */
     answerNote: "Begründung",
-    enteredByLeague: "Von der Verwaltung eingetragen",
   },
 
   /** A squad row's fields, one word each wherever a person meets them. */

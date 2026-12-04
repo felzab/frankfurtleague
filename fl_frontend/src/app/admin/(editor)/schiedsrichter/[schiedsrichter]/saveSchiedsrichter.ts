@@ -77,8 +77,6 @@ export const saveSchiedsrichter = action({
     // editor's touch reads past the answer to the save.
     if (!written) return { ok: true, value: version };
     const value = written.version;
-    return written.confirmation === null
-      ? { ok: true, value }
-      : { ok: true, value, note: ADMIN_COPY.schiedsrichter.sentTo(written.confirmation.email) };
+    return written.confirmation === null ? { ok: true, value } : { ok: true, value, note: ADMIN_COPY.sentTo(written.confirmation.email) };
   },
 });

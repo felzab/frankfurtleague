@@ -84,6 +84,18 @@ export function RouteDialog({ children }: { children: ReactNode }) {
   const router = useRouter();
   // An intercepting route catches a client navigation alone, so the tab's history always holds the page beneath it.
   const close = () => router.back();
+  const dialog = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const box = dialog.current;
+    return () => {
+      // Next hides a departed intercepted route rather than unmounting it, and the browser moves focus off a hidden
+      // element only later, so the focus is released here as an unmount releases it, and React Aria gives it back to
+      // the element that opened the dialog, which held it while the pop-up's page was read, the page beneath staying
+      // live for that navigation (`PageContent`).
+      const focused = box?.ownerDocument.activeElement;
+      if (focused instanceof HTMLElement && box?.contains(focused)) focused.blur();
+    };
+  }, []);
   return (
     <DialogOverlay
       width="form"
@@ -93,6 +105,7 @@ export function RouteDialog({ children }: { children: ReactNode }) {
         if (!open) close();
       }}>
       <AriaDialog
+        ref={dialog}
         data-kit-focus
         className="relative grid gap-6">
         {/* In the box's corner, over whatever the first block draws there: Primer's dialog requires the close button

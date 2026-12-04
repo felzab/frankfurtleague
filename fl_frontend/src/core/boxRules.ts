@@ -91,7 +91,7 @@ export function boxesOf(input: z.core.$ZodType): Boxes {
 }
 
 /** One side of a value's shape as JSON Schema states it, the keywords a box's rule reads. */
-type Shape = {
+export type Shape = {
   type?: string;
   anyOf?: readonly Shape[];
   oneOf?: readonly Shape[];
@@ -115,6 +115,15 @@ const shapesOf = (shape: Shape): readonly Shape[] =>
 /** A figure's bound a person types at: one an integer's own range sets, which no rule sets, stands for none. */
 const typed = (bound: number | undefined): number | undefined =>
   bound !== undefined && Math.abs(bound) < Number.MAX_SAFE_INTEGER ? bound : undefined;
+
+/**
+ * The least and the greatest figure a person can type at one shape: an exclusive bound moves one step inward, every
+ * exclusive bound the API publishes being an integer's.
+ */
+export const figureBounds = (shape: Shape): { readonly min: number | undefined; readonly max: number | undefined } => ({
+  min: typed(shape.exclusiveMinimum === undefined ? shape.minimum : shape.exclusiveMinimum + 1),
+  max: typed(shape.exclusiveMaximum === undefined ? shape.maximum : shape.exclusiveMaximum - 1),
+});
 
 /** The bound every shape sets, the loosest of them, or none where one shape sets none. */
 function loosest(bounds: readonly (number | undefined)[], pick: (...values: number[]) => number): number | undefined {
@@ -143,10 +152,15 @@ function shapeRules(shapes: readonly Shape[]): Omit<BoxRule, "required" | "examp
     };
   }
   if (shapes.every(({ type }) => type === "integer" || type === "number")) {
-    const lower = shapes.map((shape) => typed(shape.exclusiveMinimum === undefined ? shape.minimum : shape.exclusiveMinimum + 1));
-    const upper = shapes.map((shape) => typed(shape.exclusiveMaximum === undefined ? shape.maximum : shape.exclusiveMaximum - 1));
-    const min = loosest(lower, Math.min);
-    const max = loosest(upper, Math.max);
+    const bounds = shapes.map(figureBounds);
+    const min = loosest(
+      bounds.map(({ min }) => min),
+      Math.min,
+    );
+    const max = loosest(
+      bounds.map(({ max }) => max),
+      Math.max,
+    );
     return { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
   }
   return {};

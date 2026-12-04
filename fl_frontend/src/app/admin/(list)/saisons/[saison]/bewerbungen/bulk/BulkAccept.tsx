@@ -9,7 +9,7 @@ import { dayOf, formatDate, formatNumber } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { acceptBewerbung } from "@/features/bewerbungen/acceptBewerbung";
 import { AcceptFields } from "@/features/bewerbungen/AcceptFields";
-import { STANDING_CHIP, standingOf } from "@/features/bewerbungen/standing";
+import { STANDING_CHIP, standingChipOf } from "@/features/bewerbungen/standing";
 import { trikotFarbeLabel } from "@/features/teams/constants";
 import { ConfirmDialog } from "@/kit/ConfirmDialog";
 import { EmptyBox } from "@/kit/EmptyState";
@@ -56,10 +56,10 @@ function formOf(row: FLBewerbungListRow, draft: Draft): FormData {
 
 /**
  * A row of the check page, its state in its „Stand“ column whatever the run did: entered, „Angenommen“; turned away for
- * its Kürzel, that chip; else the application's own standing, with why it was turned away where it was and its way back
- * to its card. An entered row opens nothing, so on a phone every row's line says the colour and the Kürzel its columns
- * would, and the group where the box leaves its column out too, a colour left open left out as the squad's line leaves
- * an empty fact.
+ * its Kürzel, that chip; else the application's own chip as the list draws it, with why it was turned away where it was
+ * and its way back to its card. An entered row opens nothing, so on a phone every row's line says the colour and the
+ * Kürzel its columns would, and the group where the box leaves its column out too, a colour left open left out as the
+ * squad's line leaves an empty fact.
  */
 function checkRow(row: FLBewerbungListRow, run: Run, outcome: Outcome | undefined, open: (id: string) => void): TableRow {
   const draft = run.drafts[row.id];
@@ -77,7 +77,7 @@ function checkRow(row: FLBewerbungListRow, run: Run, outcome: Outcome | undefine
   return {
     ...base,
     onOpen: () => open(row.id),
-    chip: refused?.taken === true ? { tone: "danger", label: WORDS.shorthandTaken } : STANDING_CHIP[standingOf(row)],
+    chip: refused?.taken === true ? { tone: "danger", label: WORDS.shorthandTaken } : standingChipOf(row),
     ...(line === undefined ? {} : { refusal: line }),
   };
 }
