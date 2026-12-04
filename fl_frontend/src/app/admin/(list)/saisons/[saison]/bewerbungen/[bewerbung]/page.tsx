@@ -50,10 +50,8 @@ async function findBewerbung(params: Props["params"]) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return metadataFor(findBewerbung(params), ({ bewerbung }) =>
-    pageMetadata(ROUTES.adminBewerbung, ROUTES.adminBewerbung.path(bewerbung.saison_id, bewerbung.id), {
-      title: COPY.page.bewerbung(bewerbung.saison_id),
-    }),
+  return metadataFor(findBewerbung(params), ({ bewerbung, name }) =>
+    pageMetadata(ROUTES.adminBewerbung, ROUTES.adminBewerbung.path(bewerbung.saison_id, bewerbung.id), { title: { record: name } }),
   );
 }
 
