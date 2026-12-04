@@ -7,7 +7,7 @@ import { SITE_CACHE_TAG } from "@/core/siteCache";
 import { flatSpielRowOf, sonderereignisChipOf } from "@/features/spiele/blocks";
 
 import type { FLLandingResponse, FLLandingSide } from "@/core/generated/client/types";
-import type { Place } from "@/kit/Podium";
+import type { Platz } from "@/kit/Podium";
 import type { SaisonBlock } from "@/kit/SaisonBlock";
 import type { ComponentProps } from "react";
 
@@ -28,7 +28,7 @@ export async function readLanding(): Promise<FLLandingResponse> {
 const plaqueOf = (side: FLLandingSide | null) => (side === null ? null : { record: side.shorthand });
 
 /** A podium place is `null` where its club has left the season. */
-const teamOf = (side: FLLandingSide | null): Place =>
+const teamOf = (side: FLLandingSide | null): Platz =>
   side === null ? null : { name: { record: side.name }, plaque: { record: side.shorthand } };
 
 export function stateOf(saison: LandingSaison): SaisonState {
@@ -61,7 +61,7 @@ export function stateOf(saison: LandingSaison): SaisonState {
       };
     case "decided": {
       const [first, second, third, fourth] = saison.podium;
-      return { kind: "decided", places: [teamOf(first), teamOf(second), teamOf(third), teamOf(fourth)] };
+      return { kind: "decided", plaetze: [teamOf(first), teamOf(second), teamOf(third), teamOf(fourth)] };
     }
   }
 }

@@ -36,7 +36,7 @@ export function SaisonSection() {
         items={[
           { title: COPY.shared.phase.gruppenphase, text: words.saisonCourse.gruppenphase },
           { title: COPY.shared.kORunde, text: words.saisonCourse.kORunde },
-          { title: SERVER_COPY.saison.thirdPlace, text: words.saisonCourse.platz3 },
+          { title: SERVER_COPY.saison.platz3, text: words.saisonCourse.platz3 },
           { title: COPY.shared.phase.finale, text: words.saisonCourse.finale },
         ]}
       />

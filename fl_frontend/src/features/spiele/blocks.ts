@@ -42,7 +42,7 @@ type Spieltag = Pick<FLSpielPageResponse, "spieltag_position" | "count_spieltage
  * spread over several matchdays numbered among them, and the third-place match by its own name.
  */
 export function spieltagOf(spiel: Pick<FLSpielJoined, "saison_phase" | "for_third_place">, spieltag: Spieltag): Copy {
-  if (spiel.for_third_place) return SERVER_COPY.saison.thirdPlace;
+  if (spiel.for_third_place) return SERVER_COPY.saison.platz3;
   return spieltagLabel({ phase: spiel.saison_phase, ordinal: spieltag.spieltag_position, countInPhase: spieltag.count_spieltage_in_phase });
 }
 
@@ -192,7 +192,7 @@ function rowOf(spiel: Listed, when: Copy, linked = true): SpielRowProps & { id: 
  */
 export function spielRowOf(spiel: Listed): SpielRowProps & { id: string } {
   const when = whenOf(spiel);
-  return rowOf(spiel, spiel.for_third_place ? SERVER_COPY.saison.labelled(SERVER_COPY.saison.thirdPlace, when) : when);
+  return rowOf(spiel, spiel.for_third_place ? SERVER_COPY.saison.labelled(SERVER_COPY.saison.platz3, when) : when);
 }
 
 /**
@@ -202,7 +202,7 @@ export function spielRowOf(spiel: Listed): SpielRowProps & { id: string } {
 export function flatSpielRowOf(spiel: Listed & Pick<FLSpielJoined, "saison_phase">): SpielRowProps & { id: string } {
   const when = whenOf(spiel);
   const round = spiel.for_third_place
-    ? SERVER_COPY.saison.thirdPlace
+    ? SERVER_COPY.saison.platz3
     : spiel.saison_phase === "gruppenphase"
       ? null
       : COPY.shared.phase[spiel.saison_phase];

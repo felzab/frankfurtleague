@@ -134,7 +134,7 @@ function Feeds({ into, width }: { into: number; width: Width }) {
  * The row for third place between the semi-finals and the Finale, whose solid lines run down past it while its own
  * dashed lines meet on a bus just above its card.
  */
-function ThirdPlace({ children }: { children: ReactNode }) {
+function Platz3({ children }: { children: ReactNode }) {
   const style = tree();
   return (
     <div className="relative">
@@ -181,14 +181,14 @@ export function BracketTree({ rounds, third }: { rounds: readonly [BracketRound,
           <div key={round.id}>
             {index > 0 &&
               (third !== undefined && index === finale ? (
-                <ThirdPlace>
+                <Platz3>
                   <Row
-                    label={SERVER_COPY.saison.thirdPlace}
+                    label={SERVER_COPY.saison.platz3}
                     spiele={[third]}
                     width={width}
                     fed
                   />
-                </ThirdPlace>
+                </Platz3>
               ) : (
                 <Feeds
                   into={round.spiele.length}

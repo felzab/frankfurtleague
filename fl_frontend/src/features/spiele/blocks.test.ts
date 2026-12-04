@@ -64,11 +64,11 @@ describe("a match as a row", () => {
   // third-place match named as the final misleads with nothing failing.
   it("names a knockout match's round before its date in a flat list, the third-place match by its own name", () => {
     const when = whenOf(spiel(null));
-    const { labelled, thirdPlace } = SERVER_COPY.saison;
+    const { labelled, platz3 } = SERVER_COPY.saison;
     expect(flatSpielRowOf(spiel(null)).when).toBe(when);
     expect(flatSpielRowOf({ ...spiel(null), saison_phase: "halbfinale" }).when).toBe(labelled(COPY.shared.phase.halbfinale, when));
     expect(flatSpielRowOf({ ...spiel(null), saison_phase: "finale" }).when).toBe(labelled(COPY.shared.phase.finale, when));
-    expect(flatSpielRowOf({ ...spiel(null), saison_phase: "finale", for_third_place: true }).when).toBe(labelled(thirdPlace, when));
+    expect(flatSpielRowOf({ ...spiel(null), saison_phase: "finale", for_third_place: true }).when).toBe(labelled(platz3, when));
   });
 });
 
