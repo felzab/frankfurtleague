@@ -162,13 +162,14 @@ migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md
 once at the boot, it arms no pass and makes a write's drain send nothing
 (`fl_frontend/src/core/afterResponse.ts :: drainSoon`), the mail waiting in the Postausgang.
 
-Production declares no replicas, so one process arms one timer with no lease, and an hour finding
-the previous pass still running is skipped with one line. Nothing refuses a `deploy.replicas`. Every
-job selects on dates, lapses or season statuses and is idempotent, so a redeploy, a restart and a
-missed hour each cost nothing, and a job that throws stops none of the others. The deletion notice
-is idempotent to one floor: a crash between a delivery and its stamp repeats that one notice once.
-The backend judges each pupil of a deletion again in a transaction of their own, and the account
-sweep counts an account already gone as such.
+Production declares no replicas, so one process arms one timer with no lease. Each hour runs its
+pass whether or not the previous one has finished, save the drain: one runs at a time, and a later
+pass's waits until it settles (`fl_frontend/src/core/mail.ts :: drainOutbox`). Nothing refuses a
+`deploy.replicas`. Every job selects on dates, lapses or season statuses and is idempotent, so a
+redeploy, a restart, a missed hour and a pass beside a slow one each cost nothing, and a job that
+throws stops none of the others. The deletion notice is idempotent to one floor: a crash between a
+delivery and its stamp repeats that one notice once. The backend judges each pupil of a deletion
+again in a transaction of their own, and the account sweep counts an account already gone as such.
 
 **After every pass the scheduler pings Better Stack's heartbeat**, at the address
 `secrets/betterstack_heartbeat_url` holds. It appends `/fail` and names each job where a job threw,

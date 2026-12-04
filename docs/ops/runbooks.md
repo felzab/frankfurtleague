@@ -906,9 +906,9 @@ held the name, so it is the one reaching back past a deploy.
 `/fail` where a job threw, left owed deletions or erasures, or the drain gave a mail up, its output
 naming each: `account failed`, `erasure left 3`, `outbox gave up 2`. The monitor alerts on a failing
 ping and on a missing one. **A missing ping means no pass finished**: the frontend process holds the
-timer, so the container can be up while the timer inside it is not, and a `scheduler.pass_skipped`
-line in every hour says a pass is stuck. Recreating the frontend arms a fresh timer, and the pass
-that follows does whatever the missed hours owed, every job selecting on dates, lapses and season
+timer, so the container can be up while the timer inside it is not; or a drain is stuck, and the
+drain of every later pass waits on it. Recreating the frontend arms a fresh timer, and the pass that
+follows does whatever the missed hours owed, every job selecting on dates, lapses and season
 statuses rather than on the hour.
 
 **The monitor is made by hand in Better Stack, and production's frontend refuses to boot without its
@@ -929,13 +929,13 @@ that did anything writes one `scheduler.pass` line carrying every job's counts, 
 writes `scheduler.job_failed` naming it:
 
 ```bash
-docker compose logs --since 2h frontend | grep -E 'scheduler\.(pass|job_failed|pass_skipped)|address_change\.(account_not_moved|carry_failed)|account\.(references_failed|passkeys_failed|delete_failed)|grants\.passkeys_not_deleted'
+docker compose logs --since 2h frontend | grep -E 'scheduler\.(pass|job_failed)|address_change\.(account_not_moved|carry_failed)|account\.(references_failed|passkeys_failed|delete_failed)|grants\.passkeys_not_deleted'
 docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over|pass_cut)'
 ```
 
 | Line or count                                                      | What it means                                                                                 | What to do                                                                                                                           |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| No ping, or `scheduler.pass_skipped` every hour                    | The timer is stuck                                                                            | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`                                                       |
+| No ping                                                            | The timer or a drain is stuck                                                                 | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`                                                       |
 | `scheduler.job_failed`                                             | That job, or each of its calls that failed, one line apiece; every other job ran              | Read the backend's lines under the line's trace id                                                                                   |
 | A `_failed` count above zero, or `<job> left <n>`                  | Rows passed over; the pass itself finished                                                    | Find each in `transactions.row_passed_over` and repair its record                                                                    |
 | `transactions.row_passed_over`                                     | One row the pass could not write, or a season it passed over whole, named by id; it stays due | Repair the record its error names; the next pass takes it                                                                            |
