@@ -219,6 +219,8 @@ const strip = tv({
     // A control after the title is never shorter than the title's line, so one line of the head is the control's.
     controls: {
       true: { chips: "h-8 pointer-coarse:h-10" },
+      // A link alone shares the title's line from `lg` only; below it the link stands on its own row.
+      link: { chips: "lg:h-8 lg:pointer-coarse:h-10" },
     },
   },
   compoundVariants: [
@@ -259,7 +261,16 @@ export function RailPage({
   bar?: ReactElement;
   children: ReactNode;
 }) {
-  const { head, heading, first, chips, link: linkSlot } = strip({ scope, controls: action !== undefined || link !== undefined });
+  const {
+    head,
+    heading,
+    first,
+    chips,
+    link: linkSlot,
+  } = strip({
+    scope,
+    controls: action !== undefined ? true : link !== undefined ? "link" : false,
+  });
   return (
     <>
       {/* Beside the page's fade, never in it: the fade writes a name of its own over the name of whatever stands at its
