@@ -11,13 +11,8 @@ import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
 
 /**
- * A throw the frontend answered is worded with the stale-page line, and the page is read again: an action that threw
- * on the server, whose error carries Next's `digest`, may have written first, and only the fresh page shows whether it
- * did; an action Next does not recognise means a newer build serves the page. Any other throw is a press no answer of
- * the frontend's reached, such as the edge's 502 or a failed fetch, and is the unexpected failure with nothing read
- * again: Next turns a read the frontend cannot answer into a document load, which puts the edge's error page over the
- * form and every typed answer. Next's redirect and not-found pass through, and the edge's own rate refusal, which
- * reached nothing behind the edge, says so and when to retry, reading nothing again.
+ * Words a throw: one the frontend answered with the stale-page line and a fresh read, since the action may have written
+ * first, and any other as the unexpected failure, reading nothing again.
  */
 export function answering<Payload, Value>(
   action: (payload: Payload) => Promise<ActionAnswer<Value>>,
@@ -30,9 +25,11 @@ export function answering<Payload, Value>(
       // A redirect or a not-found is how the action leads on; React hands it to Next's boundary.
       unstable_rethrow(thrown);
       if (isEdgeRefusal(thrown)) return { ok: false, reason: COPY.shared.failure.tooManyAttempts };
-      // React's Flight client sets `digest` only on an error the server's own answer carried.
+      // React's Flight client sets `digest` only on an error the server's own answer carried, and an action Next does
+      // not recognise means a newer build serves the page.
       const frontendAnswered =
         unstable_isUnrecognizedActionError(thrown) || (thrown instanceof Error && "digest" in thrown && typeof thrown.digest === "string");
+      // Next turns a read the frontend cannot answer into a document load, putting the edge's error page over the form.
       if (!frontendAnswered) return { ok: false, reason: COPY.shared.failure.unexpected };
       refresh();
       return { ok: false, reason: COPY.shared.failure.stale };
@@ -44,10 +41,8 @@ export function answering<Payload, Value>(
 export type AnswerTone = "success" | "warn" | "danger";
 
 /**
- * An act's answer as the line saying it: `done` or the note a done answer brings, else the refusal's reason, each in
- * the warn tone where the act partly happened. The one rule from an answer to its tone and words, so a form's status
- * line, a question's line and a toast never word one answer two ways. `done` is a form's „Gespeichert“ unless the act
- * names its own word, and a done answer naming the act it did instead (`done`) brings that word.
+ * An act's answer as the line saying it, the one rule from an answer to its tone and words, so a form's status line, a
+ * question's line and a toast never word one answer two ways.
  */
 export function answerLine(answer: ActionAnswer<unknown>, done: Copy = COPY.shared.saved): { tone: AnswerTone; text: Copy } {
   if (answer.ok) return { tone: answer.warn === true ? "warn" : "success", text: answer.note ?? answer.done ?? done };
@@ -61,11 +56,8 @@ export function answerLine(answer: ActionAnswer<unknown>, done: Copy = COPY.shar
 export type FormStatus = { tone: "changes" | AnswerTone; text: Copy } | null;
 
 /**
- * The status line of a send. One the browser kept back for a field's own rule points at the fields, as does
- * a server refusal its fields carry, since the fields say what; a refusal with a reason no box says says that
- * reason, the boxes saying theirs beside it, and any other the shared failure line.
- * Nothing for no answer, for a done one, which its toast or an editor's save bar says, for a save held back for the
- * question its answer asks, nor while a send is on its way: the last answer is none to the press still running.
+ * The status line of a send: nothing for a done answer, which its toast or an editor's save bar says, nor while a send
+ * is on its way, the last answer being none to the press still running.
  */
 export function statusOf(answer: ActionAnswer<unknown> | null, isBlocked: boolean, isPending: boolean): FormStatus {
   if (isBlocked) return { tone: "danger", text: COPY.template.checkFields };
@@ -84,13 +76,8 @@ export function statusOf(answer: ActionAnswer<unknown> | null, isBlocked: boolea
 type Step<Payload> = { kind: "send"; payload: Payload } | { kind: "reset" };
 
 /**
- * The one way a browser form posts: a server action through React's `useActionState`, whose rejection would
- * otherwise reach the nearest error boundary with nothing to say, so every throw answers in the form's own
- * status line, as `answering` words it.
- *
- * Next keeps a page the person left in a hidden `Activity`. With `resetOnLeave`, an answer already shown is
- * cleared as the page hides, so a „Gespeichert“ never greets a later visit; a draft not yet sent stays, which
- * is the documented reset for a status message. The one-shot submit keeps its answer, which replaced the form.
+ * The one way a browser form posts, every throw answering in the form's own status line, since `useActionState`'s
+ * rejection would reach the nearest error boundary with nothing to say.
  */
 export function useFormAction<Payload, Value = undefined>(
   action: (payload: Payload) => Promise<ActionAnswer<Value>>,
@@ -110,6 +97,7 @@ export function useFormAction<Payload, Value = undefined>(
     shown.current = answer !== null;
   });
 
+  // Next keeps a page the person left in a hidden `Activity`, so a „Gespeichert“ shown would greet a later visit.
   useLayoutEffect(
     () => () => {
       if (resetOnLeave && shown.current) startTransition(() => dispatch({ kind: "reset" }));

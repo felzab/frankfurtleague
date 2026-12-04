@@ -11,7 +11,7 @@ const plaqueLook = tv({
       // The text colour at 12 % over whatever it stands on, so it rises one step off the page, a card and a
       // card's head alike, in both themes.
       true: "bg-fg/12 font-semibold text-fg",
-      // A side the draw has not settled: dashed and muted, its source in place of a club.
+      // A side the draw has not settled, its source standing in place of a club.
       false: "border border-dashed border-border-control bg-transparent font-medium text-fg-muted",
     },
     muted: {
@@ -31,9 +31,6 @@ const plaqueLook = tv({
  */
 export type Plaque = RecordText | { quelle: Copy | null };
 
-/**
- * The plaque before a club's name, holding its three-letter Kürzel; one size for every place.
- */
 export function TeamPlaque({ plaque: held, muted = false, struck = false }: { plaque: Plaque; muted?: boolean; struck?: boolean }) {
   return "record" in held ? (
     <span className={plaqueLook({ known: true, muted, struck })}>{held.record}</span>

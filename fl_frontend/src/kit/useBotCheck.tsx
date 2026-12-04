@@ -12,8 +12,8 @@ import { postClientError } from "@/shared/utils/clientError";
 import type { Copy } from "@/core/copy";
 import type { ReactNode } from "react";
 
-// Explicit rendering, Cloudflare's way for a page whose forms mount after it loads; fetched from this exact
-// URL, never proxied (https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/).
+// Explicit rendering, for a page whose forms mount after it loads; fetched from this exact URL, never proxied, as
+// Cloudflare's client-side rendering guide asks.
 const TURNSTILE_API = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
 /**

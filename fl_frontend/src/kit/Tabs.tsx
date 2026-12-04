@@ -10,10 +10,7 @@ import { NavigationLink, usePressed } from "./WholePage";
 import type { Copy } from "@/core/copy";
 import type { ReactNode } from "react";
 
-/**
- * The tab row's look: the row's 1-px line is its background's bottom edge, so the chosen tab's 2-px mark, painted over
- * the background, covers it where the tab stands; each tab as tall as every control.
- */
+/** The row's 1-px line is its background's bottom edge, so the chosen tab's 2-px mark, painted over it, covers it. */
 const tabs = tv({
   slots: {
     // A grid item is as wide as its content unless told otherwise, so without `min-w-0` the row would widen the page
@@ -24,16 +21,8 @@ const tabs = tv({
 });
 
 /**
- * Switching what a page shows, such as its matchday: a row of links in a `nav`, as GitHub Primer's
- * UnderlineNav builds navigation tabs, the chosen one marked `aria-current="page"`, and under the row the
- * chosen tab's content, the page's own. Each link is the tab alone, `?tab=<id>`, which the browser and
- * Next's router alike resolve against the page's own address, so Back, a reload and a shared link keep the
- * view; the chosen tab is the one the server read from the address (`chosenTab`), or from a tab's press the one the
- * navigation goes to. Plain links, because React Aria's tabs replace their server-rendered links when they hydrate
- * and drop a link click whose press they did not see begin: a press held across hydration did nothing
- * (adobe/react-spectrum#8239). On a phone the row scrolls sideways, and where the browser drives
- * animations from a scroll, the edge with more to read fades through the `kit-scroll-fade` keyframes in the
- * token file.
+ * Switching what a page shows by plain links, `?tab=<id>`, so Back, a reload and a shared link keep the view, since
+ * React Aria's tabs replace the server's links on hydration and drop a press held across it (adobe/react-spectrum#8239).
  */
 export function Tabs({
   label,
@@ -42,9 +31,8 @@ export function Tabs({
   children,
 }: {
   label: Copy;
-  /** The tab the address names, or the one most likely wanted, chosen on the server by `chosenTab`. */
+  /** The tab the address names, or the one most likely wanted, chosen on the server. */
   selectedKey: string;
-  /** Each tab's label, a matchday's name. */
   tabs: ReadonlyArray<{ id: string; label: Copy }>;
   /** The chosen tab's content, alone: the other tabs' content never reaches the page. */
   children: ReactNode;
@@ -54,9 +42,8 @@ export function Tabs({
   const pressed = usePressed(entries.map((entry) => hrefOf(entry.id)));
   const chosen = entries.find((entry) => hrefOf(entry.id) === pressed)?.id ?? selectedKey;
   const scroller = useRef<HTMLUListElement>(null);
-  // On a phone the chosen tab, a season's late matchday, can stand past the row's end: the row alone scrolls it in, by
-  // as little as clears the edges' fade, the scroller's `scroll-padding`. `scrollIntoView` would scroll the page as
-  // well wherever the row stands out of view, as on a reload scrolled down. At once, never animated.
+  // The row alone scrolls the chosen tab clear of the edges' fade, since `scrollIntoView` would scroll the page as well
+  // wherever the row stands out of view, as on a reload scrolled down.
   useEffect(() => {
     const list = scroller.current;
     const shown = list?.querySelector('[aria-current="page"]');

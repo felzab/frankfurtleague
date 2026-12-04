@@ -17,9 +17,8 @@ export function filterValue<Id extends string>(named: string | string[] | undefi
 export const TAB_PARAM = "tab";
 
 /**
- * The tab a page renders chosen: the one its address names where that is one of `ids`, else `fallback`. Read
- * on the server, so a tab pressed before the page hydrates, which loads the address as a whole document,
- * opens on the tab it named.
+ * The tab a page renders chosen, read on the server, so a tab pressed before the page hydrates, which loads the
+ * address as a whole document, opens on the tab it named.
  */
 export function chosenTab(
   searchParams: Readonly<Record<string, string | string[] | undefined>>,

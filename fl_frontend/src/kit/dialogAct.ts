@@ -8,23 +8,16 @@ import type { ConfirmQuestion, Tone } from "./ConfirmDialog";
 import type { Fact } from "./Facts";
 
 /**
- * What a dialog's act is, read by the dialog and by the list page drawing its trigger on the
- * server: kept apart from the client module, whose every export the server would receive as a reference it
- * cannot call.
+ * A dialog's act, kept apart from the client dialog, whose every export a server page drawing the trigger would receive
+ * as a reference it cannot call.
  */
 
-/**
- * The act ending the record a dialog edits, such as a squad row's „Austragen“: a part of its own after the dialog's
- * inputs and above its footer, between two hairlines, as a row of an editor's danger box stands, its name over its
- * question's consequence and its outlined button at the end, which asks before it acts.
- */
+/** The act ending the record a dialog edits, such as a squad row's „Austragen“, in a part of its own above the footer. */
 export type DialogDanger = {
   name: Copy;
   /**
-   * The question its button opens, over the dialog; the button carries the question's verb and tone. The question
-   * shows its act's refusal and stays open with it, as every question does, and a done act closes it and the dialog.
-   * It asks no passkey touch: the question closes before the prompt, but the dialog's own modal under it would stand
-   * and make the prompt inert.
+   * The question its button opens over the dialog, which asks no passkey touch, since the dialog's own modal under it
+   * would stand and make the prompt inert.
    */
   confirm: Omit<ConfirmQuestion, "onConfirm" | "touch"> & {
     /** Does the act, answering whether it was done, which closes the dialog under the question. */
@@ -34,8 +27,8 @@ export type DialogDanger = {
 };
 
 /**
- * A verb an act answering in a toast may carry: one the catalogue words the act's toast for, as done
- * (`COPY.shared.toast.done`), since the act's question or dialog has closed when it answers.
+ * A verb the catalogue words an act's toast for, as done, since the act's question or dialog has closed when it
+ * answers.
  */
 export type DoneVerb = keyof typeof COPY.shared.toast.done;
 
@@ -43,11 +36,8 @@ export type DoneVerb = keyof typeof COPY.shared.toast.done;
 export type ActWords<V extends Verb> = { verb: V; object?: Copy };
 
 /**
- * The server action doing a dialog's act, reading the form's fields by their `name`s, and the passkey touch it asks,
- * for an act on the touch's fixed list an administrator presses: the address the page was drawn for, which the form
- * posts as `holder` (`usePasskeyTouch`). A touched act's `run` is one whose lane declares its dry run, which the press
- * sends first with the dialog standing, each refusal on its field or its line; only a passing dry run closes the dialog,
- * for good, before the browser asks, and the act answers in a toast.
+ * The server action doing a dialog's act and, behind the passkey touch, the address the page was drawn for; a touched
+ * act's dry run goes first with the dialog standing, which closes only once it passes.
  */
 type DialogRun =
   { run: (formData: FormData) => Promise<ActionAnswer>; touch?: never } | { run: DryRunAction<FormData>; touch: { holder: string } };
@@ -58,9 +48,8 @@ export type DialogAct<T extends Tone = Tone> = DialogRun & {
   title: Words;
   /** The act, whose verb names the dialog's button and words its toast once done. */
   act: ActWords<DoneVerb>;
-  /** The act's inputs: the kit's fields. */
   children: ReactNode;
-  /** What the browser's pass holds the inputs to: the act's lane's rules, read on the server (`boxRulesOf`). */
+  /** What the browser's pass holds the inputs to: the act's lane's rules, read on the server. */
   rules: BoxRules;
   /** The record the act is about, posted beside the inputs under these names, as a mailed form carries its key. */
   carry?: Readonly<Record<string, string>>;
@@ -72,10 +61,7 @@ export type DialogAct<T extends Tone = Tone> = DialogRun & {
   facts?: ReadonlyArray<Fact>;
   /** `danger` for an act taking a record out of something, as a danger box's question names its verb's tone. */
   tone?: T;
-  /**
-   * Why the act cannot run on the record as it stands, which the dialog's facts show: its button answers a press with
-   * the reason, as every locked act of the kit does (`Button`'s `locked`), and the form sends nothing.
-   */
+  /** Why the act cannot run on the record as it stands: its button answers a press with it, and the form sends nothing. */
   locked?: Copy;
   /**
    * The act ending the record the dialog's inputs edit, beside the dialog's own: a client page's, since its question's

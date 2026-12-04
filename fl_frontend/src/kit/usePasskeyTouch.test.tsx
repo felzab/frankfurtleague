@@ -313,10 +313,8 @@ describe("a touched dialog opened by a control holding its open state", () => {
 });
 
 /**
- * What a password manager draws its passkey prompt in: an element of its own under the body, standing from the page's
- * load, or added as the prompt opens, as the prompt's own button is here. React Aria's modal marks every element outside
- * it, and every one added later, `inert` (`aria-hidden` here, jsdom having no `inert`), and an inert prompt takes no press
- * and no Escape; its focus trap pulls a press outside back into the dialog.
+ * A password manager's prompt, an element of its own under the body, standing from the load or added as it opens, which
+ * React Aria's modal marks inert, `aria-hidden` under jsdom, which has no `inert`.
  */
 function extensionPrompt() {
   const standing = document.body.appendChild(document.createElement("div"));

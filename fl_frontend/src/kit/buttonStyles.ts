@@ -1,11 +1,7 @@
 import { hoverLook } from "./hoverStyles";
 import { tv } from "./tv";
 
-/**
- * The look of everything that acts or leads on as a button: the kit's `Button`, and the kit's `Link` drawn
- * as a primary or a secondary button or as a glyph alone. Kept apart from both so a server-rendered link and
- * a client button read the same recipe.
- */
+/** The look of a button, kept apart from `Button` and `Link` so a server-rendered link and a client button read one recipe. */
 export const buttonLook = tv({
   // The border colour is named on every variant: a border naming none takes its element's text colour.
   base: "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-medium whitespace-nowrap transition-colors duration-(--motion-state) data-disabled:cursor-default data-disabled:opacity-50 pointer-coarse:h-10",
@@ -16,12 +12,10 @@ export const buttonLook = tv({
       secondary: "border-border-control bg-transparent px-3.5 text-fg",
       // The press that destroys, a question's own button: the red fill.
       danger: "border-transparent bg-danger-solid px-3.5 text-on-brand",
-      // An act that destroys, where its button opens the question asking first: in an editor's danger box, a dialog's
-      // part ending its record, a Konto box and a section's footer alike, the control edge with words in the danger
-      // hue, as GitHub Primer draws a danger zone's button, the red fill kept for the press that destroys.
+      // An act that destroys whose button opens the question asking first: the control edge with words in the danger
+      // hue, the red fill kept for the press that destroys.
       dangerOutline: "border-border-control bg-transparent px-3.5 text-danger",
-      // The quiet act beside or beneath a primary one, such as the sign-in's „Andere E-Mail-Adresse verwenden“ and a
-      // mailed page's refusal (`OneShotForm`): words alone.
+      // The quiet act beside or beneath a primary one: words alone.
       quiet: "border-transparent bg-transparent px-3.5 text-fg-muted",
       icon: "w-8 border-transparent bg-transparent text-fg pointer-coarse:w-10",
     },
@@ -30,21 +24,20 @@ export const buttonLook = tv({
       aria: "",
       link: "",
     },
-    // A locked act (`Button`'s `locked`) dims as a disabled one does, takes no layer and shows the arrow, as a read-only
-    // field does, since a press runs nothing; its reason still opens on the hover, the focus and a press. Read from the
-    // recipe rather than `aria-disabled:`, which React Aria sets on a busy button too.
+    // A locked act dims and shows the arrow, as a read-only field does, since a press runs nothing; read from the recipe
+    // rather than `aria-disabled:`, which React Aria sets on a busy button too.
     locked: {
       true: "cursor-default opacity-50",
       false: "",
     },
   },
-  // Under the pointer every look but the quiet one lays the one hover layer over its fill (`hoverLook`), so the step
-  // shows on the page, a card, a card's head and an overlay alike, and over a row's own layer.
+  // Under the pointer every look but the quiet one lays the one hover layer over its fill, so the step shows on the
+  // page, a card, a card's head and an overlay alike, and over a row's own layer.
   compoundVariants: [
     { look: ["primary", "secondary", "danger", "dangerOutline", "icon"], host: "aria", locked: false, class: hoverLook({ host: "aria" }) },
     { look: ["primary", "secondary", "icon"], host: "link", class: hoverLook({ host: "link" }) },
-    // A quiet act is a button, so it takes no underline, which marks a link alone, and its words alone answer: they
-    // take their full colour, as a plain button and a text button do (Apple's HIG, Material).
+    // A quiet act is a button, so it takes no underline, which marks a link alone, and its words alone answer, taking
+    // their full colour.
     { look: "quiet", host: "aria", locked: false, class: hoverLook({ host: "aria", answer: "words" }) },
     { look: "quiet", host: "link", class: hoverLook({ host: "link", answer: "words" }) },
   ],
@@ -52,11 +45,8 @@ export const buttonLook = tv({
 });
 
 /**
- * The look of a button opening the question an act asks first, by the question's tone: an act that destroys takes the
- * outlined danger look, any other the secondary one, since the fill belongs to the question's own button that does the
- * act. Every question's and dialog's trigger is drawn by it (`TriggerButton`), and so is the locked button standing
- * in a trigger's place and the question form's press, so one destroying act looks the same wherever it stands but on a
- * mailed page, whose acts take the main act's fill and the quiet look, never the outlined one (`OneShotForm`).
+ * The look of a button opening the question an act asks first: outlined danger for an act that destroys, since the
+ * fill belongs to the question's own button that does the act.
  */
 export function askingLook(tone: "danger" | "primary") {
   return tone === "danger" ? "dangerOutline" : "secondary";

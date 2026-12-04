@@ -19,26 +19,22 @@ import type { Copy, Words } from "@/core/copy";
 import type { Constraints } from "./FieldParts";
 
 type Shared = {
-  /** The catalogue's words, or a record's own, such as a score field named by its club. */
   label: Words;
   /**
-   * Held fixed by its record, such as a season's points once it has begun: read-only, its label marked with the lock
-   * (`useFieldLock`), while the editor's lock line says why.
+   * Held fixed by its record, such as a season's points once it has begun: read-only, its label marked with the lock,
+   * while the editor's lock line says why.
    */
   isLocked?: boolean;
-  /** The box the field posts under, by which its form hands it the rules its lane holds it to (`useBoxRule`). */
+  /** The box the field posts under, by which its form hands it the rules its lane holds it to. */
   name?: string;
   value?: string;
   defaultValue?: string;
   onChange?: (value: string) => void;
-  /**
-   * Whether the label names the field to a screen reader alone, the place around it naming it on the screen: a
-   * section holding this one field, whose title the label is, or a score's column head. A required mark goes with it.
-   */
+  /** Whether the label names the field to a screen reader alone, where a section's title or a column head names it. */
   labelHidden?: boolean;
   /** The line under the field when nothing is wrong: what to type, where the label alone does not say it. */
   description?: Copy;
-  /** What changing this value sets off beyond the record, said in the warn colour in the message line. */
+  /** What changing this value sets off beyond the record. */
   consequence?: Copy;
 };
 
@@ -49,17 +45,11 @@ type Shared = {
 type Autofill = "name" | "given-name" | "family-name" | "organization" | "street-address" | "postal-code" | "address-level2";
 
 /**
- * What an address field is filled as, only where the person types their own: their address, or, where the address
- * signs in, the account's name, under which a password manager files what it keeps for the site. Every other address
- * field is filled with nothing, since an address typed for somebody else would stay in the browser and be offered to
- * the next form.
+ * Only where the person types their own address, `username` where it signs in: an address typed for somebody else
+ * would stay in the browser and be offered to the next form.
  */
 type EmailAutofill = "email" | "username";
 
-/**
- * A single line's keyboard, set by `kind`. What the value must meet is its lane's, by the field's `name`
- * (`useBoxRule`), and the field judges it (`judgeOf`).
- */
 type Kind =
   | { kind: "text"; autofill?: Autofill }
   | { kind: "digits"; autofill?: Autofill }
@@ -69,15 +59,11 @@ type Kind =
   /** A played minute, stoppage time after a plus, „90+3“. */
   | { kind: "minute"; autofill?: never };
 
-/*
- * A field's width follows from what it holds, so no caller sets one: a value of a known length is short, a paragraph
- * takes its box's whole width, and every other value the one standard width (`fieldFrame`).
- */
+// A field's width follows from what it holds, so no caller sets one.
 
 /**
- * A value of a known length, as wide as it is: `holds` counts its characters, 2 for a score or a count, 5 for a
- * shirt number, a minute, a price, a postcode or a house number. `unit` stands after the value inside the field, as
- * „€“ after a price.
+ * A value of a known length, `holds` counting its characters: 2 for a score or a count, 5 for a shirt number, a
+ * minute, a price, a postcode or a house number.
  */
 type Short = { holds: 2 | 5; unit?: Copy } & Kind;
 
@@ -90,16 +76,13 @@ type Paragraph = { kind: "paragraph"; holds?: never; autofill?: never; unit?: ne
 type TextFieldProps = Shared & (Short | Standard | Paragraph);
 
 /**
- * What each kind sets on the input: its type, the keyboard a phone opens, what the browser offers to fill.
- * A text, digits or address field is filled only where its `autofill` names what it asks for. A phone number and a
- * website take `off`, which asks the browser for none of the person's own values and none of its past entries: every
- * one the site asks for is somebody else's, a seat holder's, a referee's or a school's. `off` is a hint, which a
- * browser's address profile may still pass over and offer the person's own number.
+ * A phone number and a website take `off`, since every one the site asks for is somebody else's, though a browser's
+ * address profile may still pass over the hint and offer the person's own number.
  */
 const KINDS = {
   text: { type: "text", inputMode: undefined, autoComplete: undefined },
   paragraph: { type: "text", inputMode: undefined, autoComplete: undefined },
-  // A count or a figure: a plain field opening the digits keyboard, with no stepper, taking digits alone (`DIGITS`).
+  // A plain field opening the digits keyboard, with no stepper.
   digits: { type: "text", inputMode: "numeric", autoComplete: undefined },
   // The phone pad, which carries the plus beside the digits where `numeric`'s pad carries none; a plain text field
   // under it, so a keyboard whose pad lacks the plus still types one. The pattern is the caller's.
@@ -128,25 +111,17 @@ function boundsLine({ min, max }: BoxRule): Copy | undefined {
 }
 
 /**
- * What the browser's own check passes and the server refuses, judged on the press so a slip costs no round trip: a
- * required box holding only spaces, which the server trims to nothing; an address outside the API's rule, such as a
- * host with no dot, which `type=email` takes; a value meeting none of its lane's patterns; and a figure outside its
- * lane's bounds. Each in the phrase the server's refusal puts on the box. React Aria shows it once the value is
- * committed or the form pressed, as every field message, and the press goes nowhere while it stands. The sign-in
- * library's own rule and every rule reading a record stay the server's, as does a pattern whose message names no
- * example, which only a pasted control character breaks.
- *
- * A pattern is judged here rather than by the input's `pattern` attribute, which HTML compiles under the `v` flag and
- * anchors whole: the contract's phone pattern is a SyntaxError there, its class holding an unescaped bracket, a browser
- * drops a pattern it cannot compile in silence, and JSON Schema's pattern matches anywhere in the value, as the erasure
- * address's `@` does. Each compiles under `u`, which the name's `\p{L}` needs, and JSON Schema reads it so. The value
- * judged is trimmed, as the action strips what it sends.
+ * What the browser's own check passes and the server refuses, judged on the press so a slip costs no round trip, in the
+ * phrase the server's refusal puts on the box.
  */
 function judgeOf(kind: TextFieldProps["kind"], isRequired: boolean, rule: BoxRule) {
   const example = rule.example ?? EXAMPLE[kind];
+  // Not the `pattern` attribute, which HTML compiles under `v`, where the contract's phone pattern is a SyntaxError a
+  // browser drops in silence, and anchors whole, where JSON Schema matches anywhere; the name's `\p{L}` needs `u`.
   const patterns = example === undefined ? [] : (rule.patterns ?? []).map((source) => new RegExp(source, "u"));
   const bounds = boundsLine(rule);
   return (value: string): Copy | null => {
+    // Trimmed, as the action strips what it sends.
     const trimmed = value.trim();
     if (trimmed === "") return isRequired && value !== "" ? COPY.shared.field.required : null;
     // Past the ceiling the browser's `maxLength`, or the server's, names the length rather than the shape.
@@ -176,7 +151,7 @@ export function TextField(props: TextFieldProps) {
   const constraints: Constraints = {
     maxLength,
     minLength,
-    // The two kinds whose `type` the browser judges itself; every pattern words its own message (`judgeOf`).
+    // The two kinds whose `type` the browser judges itself; a pattern words its own message.
     example: kind === "url" || kind === "email" ? EXAMPLE[kind] : undefined,
   };
   const frame = fieldFrame({ width, holds: props.holds, inset: "full", figures: kind === "digits" || kind === "minute" });
@@ -190,7 +165,7 @@ export function TextField(props: TextFieldProps) {
     ) : (
       <Input
         data-kit-focus="field"
-        // Names a short field to the pair around it (`FieldPair`), which leaves it its width.
+        // Names a short field to a pair around it, which leaves it its width.
         data-kit-short={width === "short" || undefined}
         className={frame}
       />
@@ -227,9 +202,8 @@ export function TextField(props: TextFieldProps) {
       {props.unit === undefined ? (
         field
       ) : (
-        // The frame is the group, as a date's or a combo box's is, and rings as a whole while its input is focused. React
-        // Aria's, so its hover covers the unit too; presentational, as the text field's own context sets it, since the
-        // figure and its unit are one control.
+        // React Aria's group is the frame, so it rings and hovers as a whole; presentational, since the figure and its
+        // unit are one control.
         <Group
           role="presentation"
           data-kit-focus="field"
@@ -259,12 +233,8 @@ export function TextField(props: TextFieldProps) {
 }
 
 /**
- * A select its record holds fixed or its form closed (`Select`), drawn as the answer it shows. React Aria's select takes
- * no read-only state, its props omitting `isReadOnly`, and its closed trigger changes the value by the arrow keys and
- * by typing, so it stands as a read-only text field holding the chosen answer's words: in the trigger's own frame, in
- * every field's read-only look, its arrow a read-only signifier (`fieldSignifier`), reachable by the keys and heard
- * as read-only as every other locked field is. It posts nothing, as a disabled select does, and takes no edit before
- * hydration, its input standing `readOnly` in the server's markup too.
+ * A select its record holds fixed or its form closed, drawn as a read-only text field, since React Aria's select takes
+ * no read-only state and its closed trigger changes the value by the arrow keys and by typing.
  */
 export function ChosenField({
   label,
@@ -280,7 +250,7 @@ export function ChosenField({
   labelHidden: boolean;
   /** The chosen answer's words, or nothing where none is chosen, as the select shows them. */
   words: string;
-  /** The select's own answer (`useFieldLock`), which a lock or a closed form never asks. */
+  /** The select's own answer, which a lock or a closed form never asks. */
   isRequired: boolean;
   isMarked: boolean;
   /** The select trigger's frame, so the field stands at the trigger's size. */
@@ -301,9 +271,8 @@ export function ChosenField({
           isLocked={isMarked}
         />
       )}
-      {/* React Aria's group, as the unit frame is, so the frame carries `data-focus-visible` while the keys hold its
-          input: a read-only field rings by that mark alone (`app/focus.css`). Presentational, as the text field's own
-          context sets it, since the answer and its arrow are one control. */}
+      {/* React Aria's group, so the frame carries `data-focus-visible`, the one mark a read-only field rings by, while
+          the keys hold its input; presentational, since the answer and its arrow are one control. */}
       <Group
         role="presentation"
         data-kit-focus="field"

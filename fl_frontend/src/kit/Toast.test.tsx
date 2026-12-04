@@ -53,8 +53,7 @@ describe("an act's answer as its toast", () => {
   });
 
   // The harm: a refusal, a partial outcome or a done act's note gone before its person read it, the toast being the one
-  // place it is said, such as an erasure whose sign-in account stands; or a done word standing over the page, as a
-  // decline answered from an admission's dialog would where the same decline from its own row leaves by itself.
+  // place it is said; or a done word standing over the page.
   it.each([
     ["done", { ok: true, value: undefined }, COPY.shared.state.agreed, COPY.shared.state.agreed, false],
     ["done with a note", { ok: true, value: undefined, note: COPY.aufstellung.lockedLine }, SET, COPY.aufstellung.lockedLine, true],

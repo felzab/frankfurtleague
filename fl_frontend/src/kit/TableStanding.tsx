@@ -20,50 +20,35 @@ import type { EmptyStateProps } from "./EmptyState";
 import type { Counts } from "./RecordFigures";
 import type { Plaque } from "./TeamPlaque";
 
-/** A column after the club: its head, and how its figures set, centred under their head as the place is. */
 type StandingColumn = {
   key: string;
   label: Copy;
-  /** The column that decides, the points: its figures in the strong weight. */
   strong?: true;
-  /**
-   * What the column holds, which sets the least it takes: a count two figures, a pair „12:10“ or „3-1-0“, a count with
-   * its mark's slots. Its edges then stand at one place whatever the rows hold.
-   */
+  /** What the column holds, which sets its least width, so its edges stand at one place whatever the rows hold. */
   width?: "count" | "pair" | "marked";
   /** Left out on a phone, a box narrower than 42 rem, or drawn there alone, as „S-U-N“ stands for S, U and N. */
   phone?: "hidden" | "only";
 };
 
 /**
- * A cell's value: its figure; a figure some of the club's fixtures left short, such as its count of matches while some
- * were called off, carrying the mark that says how many, which its name tells a screen reader; or a club's won, drawn
- * and lost counts in one cell, „3-1-0“, each in its own colour.
+ * A figure; a figure with the count of the club's fixtures that ended without a result, which its mark shows; or a
+ * club's won, drawn and lost counts in one cell, „3-1-0“.
  */
 type StandingCell = Words | { value: Words; cancelled: number } | { counts: Counts };
 
 export type TableStandingRow = {
-  /** The club's id, and the row's fragment, so a link elsewhere, such as a club's line in a match head, opens it. */
+  /** The club's id, and the row's fragment, so a link elsewhere can open the row. */
   id: string;
   name: Words;
-  /** The club's plaque, which on a phone stands for the club, the name read but not drawn. */
   plaque: Plaque;
-  /** The club's page, which the whole row opens. */
   href: Route;
-  /**
-   * Its place, as the record holds it: level clubs share one, and a club that has played no match holds none and
-   * shows a dash.
-   */
+  /** Level clubs share a place, and a club that has played no match holds none and shows a dash. */
   place: number | null;
-  /**
-   * A place that qualifies, the 2-px bar at the row's left edge, in the rank cell: in the brand's green where the place
-   * is the club's alone, `settled`, and in the control grey where level clubs share it, `level`, since until the tie
-   * resolves the bracket seeds none of them. A screen reader hears each tone in words after the place.
-   */
+  /** `level` where level clubs share a qualifying place, which the bracket seeds for none of them until the tie resolves. */
   qualifies?: "settled" | "level";
-  /** A club that no longer counts, such as a disqualified one: its text and its plaque muted. */
+  /** A club that no longer counts, such as a disqualified one. */
   muted?: boolean;
-  /** Where the club stands in the season, such as its exit, directly after its name. */
+  /** Where the club stands in the season, such as its exit. */
   chip?: ChipProps;
   /** The row's figures, by column key. */
   cells: Readonly<Record<string, StandingCell>>;
@@ -75,19 +60,13 @@ export type TableStandingProps = {
   nameLabel: Copy;
   columns: ReadonlyArray<StandingColumn>;
   rows: ReadonlyArray<TableStandingRow>;
-  /** What stands in the rows' place when there are none. */
   empty: EmptyStateProps;
 };
 
 /** The standing's heads and columns, which a page states once, beside each group's rows. */
 export type TableStandingHead = Pick<TableStandingProps, "rankLabel" | "nameLabel" | "columns">;
 
-/**
- * The standing's look. Its rows are one line at every width: it holds more figures than a phone's width holds at a
- * list's padding, so on a phone every column keeps its place by compact cells, 6 px a side, and a club is its plaque
- * alone. The whole row opens the club's page, its chevron at the row's end left out on a phone: the owner's ruling for
- * this table, not a matter of room. Its heads and cells are a list's (`tableBase`), narrowed on a phone.
- */
+/** Each row stays one line at every width, since a phone holds its figures only at 6 px a side, narrower than a list's padding. */
 const standing = tv({
   extend: tableBase,
   slots: {
@@ -104,16 +83,15 @@ const standing = tv({
     align: {
       rank: { head: "w-11 text-center @max-2xl:w-7", cell: "w-11 text-center font-numeric text-fg-muted @max-2xl:w-7" },
       start: { head: "text-start" },
-      // A figure stands centred under its head: a head wider than its figures, „Pkt.“ over „4“, reads as one column
-      // with them only centred over them, and the tabular figures keep each digit's width, so a column's values still
-      // line up.
+      // Centred, since a head wider than its figures, „Pkt.“ over „4“, reads as their column only centred over them;
+      // the tabular figures still line up the digits.
       figure: { head: "text-center", cell: "text-center font-numeric" },
     },
     phone: {
       hidden: { head: "@max-2xl:hidden", cell: "@max-2xl:hidden" },
       only: { head: "@2xl:hidden", cell: "@2xl:hidden" },
     },
-    // A column's least width, on its head cell (`Table`'s `width`).
+    // A column's least width, on its head cell, which sets it for the whole column.
     width: {
       count: { head: "min-w-12" },
       pair: { head: "min-w-16 @max-2xl:min-w-13" },
@@ -133,15 +111,11 @@ const standing = tv({
   },
 });
 
-/** How a column sets, for its head and its cells alike. */
 const columnLook = (column: StandingColumn) => ({ align: "figure", phone: column.phone, width: column.width }) as const;
 
 /**
- * A cell's figure. In a column where some row's figure is short of fixtures called off, every row keeps the mark's
- * slot at the figure's end, so the digits stand under each other whether a row carries the mark or not, and as much
- * room at its start, so the figure stays centred under its head; the mark, a small red „+N“, stands over the figure's
- * top-right corner, three quarters of it right of the corner, over the slot and clear of the digits, and its name tells
- * a screen reader what the mark says.
+ * Where a row in the column carries the mark of fixtures that ended without a result, every row keeps the mark's slot
+ * at the figure's end and as much room at its start, so the digits line up and stay centred under the head.
  */
 function Cell({ cell, slot }: { cell: StandingCell | undefined; slot: boolean }) {
   if (cell === undefined) return null;
@@ -166,13 +140,8 @@ function Cell({ cell, slot }: { cell: StandingCell | undefined; slot: boolean })
 }
 
 /**
- * The club: its plaque, then its name, cut with „…“ where its column is too narrow and whole in its `title` while it
- * is cut, and its chip directly after it (`nameWithChips`). The column is never narrower than the plaque, the name's
- * 5 rem and their gap, so the cut name's words count nothing towards it. On a phone the plaque stands for the club, the
- * name read but not drawn: the line and the name's group give way to their parts, so a chip stands in the plaque's own
- * row, as far from it as from a name, and takes the next line where the column cannot hold it beside the plaque, so the
- * column's least is the wider of the two and never their sum. The plaque stands outside the link, whose stretched box
- * still covers it, so a press on it opens the club, which the link names by the club's full name.
+ * The cut name's words count nothing towards the column's least width, so the column keeps a floor of its own: the
+ * plaque, the name's 5 rem and their gap.
  */
 function NameCell({ row }: { row: TableStandingRow }) {
   const s = standing();
@@ -185,6 +154,8 @@ function NameCell({ row }: { row: TableStandingRow }) {
           plaque={row.plaque}
           muted={row.muted === true}
         />
+        {/* On a phone the line gives way to its parts, so a chip wraps beside the plaque and the column's least width is
+            the wider of the two, never their sum. */}
         <span className={held.line({ class: "@max-2xl:contents" })}>
           <span className={held.head({ class: "@max-2xl:contents" })}>
             <CutText
@@ -208,13 +179,10 @@ function NameCell({ row }: { row: TableStandingRow }) {
   );
 }
 
-/**
- * A group's standing, the Tabelle's: its place, its club and its figures, every row opening its club, inside the
- * group's card, whose box holds it.
- */
+/** A group's standing in the Tabelle, every row opening its club. */
 export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empty }: TableStandingProps) {
   const s = standing();
-  // The columns where some row carries the mark of fixtures called off, whose every row keeps its slot.
+  // The columns where some row carries the mark of fixtures that ended without a result.
   const marked = new Set(
     columns
       .filter((column) =>
@@ -226,7 +194,6 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
       .map((column) => column.key),
   );
   return (
-    // `w-full`: a Section's grid starts its children, which would shrink the table and cut its cells.
     <div className="@container w-full overflow-x-auto">
       {rows.length === 0 ? (
         <EmptyState {...empty} />
@@ -266,7 +233,7 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                   key={row.id}
                   id={row.id}
                   className={s.row({ muted: row.muted === true })}>
-                  {/* The row the club's link stretches over: the cut name under the pointer is its tooltip (`CutRow`). */}
+                  {/* The club's link stretches over the row, so the pointer never reaches the cut name, and the row gives its tooltip. */}
                   <CutRow>
                     <td className={s.cell({ align: "rank", qualifies: row.qualifies })}>
                       {row.place === null ? COPY.shared.noValue : formatOrdinal(row.place)}
