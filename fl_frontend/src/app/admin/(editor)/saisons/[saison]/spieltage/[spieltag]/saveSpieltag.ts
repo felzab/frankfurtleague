@@ -22,9 +22,8 @@ const SaveSpieltag = z.object({
 });
 
 /**
- * Saves the matchday editor's dates on the version the editor was read at, answering the version stored, which the
- * editor takes as its own. The write takes both dates, so a date left alone is sent as it is stored, read again here;
- * a matchday re-dated since is refused as stale (`version_stale`) rather than written over.
+ * The write takes both dates, so a date left alone is sent as it is stored, read again here, and a matchday re-dated
+ * since the editor's version is refused as stale rather than written over.
  */
 export const saveSpieltag = action({
   lane: "admin",
