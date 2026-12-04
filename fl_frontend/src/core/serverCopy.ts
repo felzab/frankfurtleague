@@ -999,9 +999,9 @@ export const SERVER_COPY = catalogue({
           // The sign-in stores the plain address of anyone typed into the form, up to the mail cap.
           {
             name: "Anmeldung",
-            content: "Adresse, Code; Zahl der Codes je Adresse, pseudonymisiert",
+            content: "Adresse, Code; Zahl der E-Mails je Adresse, pseudonymisiert",
             period: (bound: RetentionBounds) =>
-              `Code ${boundBy(formatNumber(bound.code.minutes), "Minuten")}; Codes ${boundBy(formatNumber(bound.code.mailHours), "Stunde")}`,
+              `Code ${boundBy(formatNumber(bound.code.minutes), "Minuten")}; E-Mails ${boundBy(formatNumber(bound.code.mailHours), "Stunde")}`,
           },
           {
             name: "Sitzungen",

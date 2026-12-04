@@ -208,8 +208,9 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     among them; a ban's barred address, in plain, its free-text reason and the last season it
     covers.
   - Recipients: administrators, of a grant's and a ban's rows. Every holder in effect and the person
-    named, by mail, of each change of access. That mail names the address it concerns and nobody who
-    acted (`fl_frontend/src/core/mail/grantEmail.ts :: buildGrantEmail`).
+    named, by mail, of each change of access. That mail names the address it concerns, save an
+    erasure's, which names none, and it names nobody who acted
+    (`fl_frontend/src/core/mail/grantEmail.ts :: buildGrantEmail`).
 - **The action log and the privacy lines** (`action_log`; the `journal.act` lines).
   - Purpose and basis: who did what, and repeating what a restore would undo; Art. 6(1)(f).
   - Data:
@@ -324,7 +325,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   only the owner, who hands over first. Anyone else asks by mail, and an administrator runs
   `fl_backend/app/api/identity/admin_router.py :: post_erasure`. Both run
   `fl_backend/app/api/identity/crud.py :: erase_everything`, and each lists the records it reaches
-  for confirmation first, read through the erasure's own selection.
+  for confirmation first, read through the erasure's own selection. That confirmation names every
+  administrator as a recipient wherever the erasure tells the holders, in the two cases the list
+  below gives: a grant the address holds, and a change it ends that tells them
+  (`fl_backend/app/api/address_change/crud.py :: an_erasure_tells_the_holders`).
 - **One address is one person: enforced among pupils, and assumed across the collections.** Every
   record stored under a folded address (`fl_backend/app/shared/folding.py :: sign_in_identifier`) is
   that one person's, and so is the account the sign-in store keys on it
@@ -353,10 +357,12 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     telling them of it, and every access notice still owed about them
     (`fl_backend/app/api/identity/crud.py :: erase_the_mails_in_session`);
   - a pending address change of theirs, and another address's change naming theirs as its new one;
-    the holders are told where that other address's holder had confirmed one
-    (`fl_backend/app/api/address_change/crud.py :: end_the_address_changes_in_session`);
-  - every grant the address holds
-    (`fl_backend/app/api/grants/erasure.py :: erase_grants_in_session`);
+    the holders are told of such a change where the new mailbox had confirmed it and the other
+    address holds a grant
+    (`fl_backend/app/api/address_change/crud.py :: end_the_address_changes_in_session`,
+    `:: its_end_tells_the_holders`);
+  - every grant the address holds, every holder who remains told that a grant ended in a mail naming
+    no address (`fl_backend/app/api/grants/erasure.py :: erase_grants_in_session`);
   - the sign-in account at the address. An account at an earlier address goes with the account sweep
     (section 6).
 - **What outlives an erasure:**
