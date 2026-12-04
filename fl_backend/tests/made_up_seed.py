@@ -121,7 +121,7 @@ from tests.documents import (
 )
 
 # The seasons, people, clubs, fixtures and links the journeys type, read by them too.
-# Its `team` and `kaderPupil` keys are the journeys' option names, so they follow the frontend's names.
+# Its `team` and `kaderPupil` keys are the names the journeys read, so they follow the frontend's.
 PEOPLE: Final[Mapping[str, Any]] = json.loads(Path(__file__).with_name("made_up_people.json").read_text(encoding="utf-8"))
 PROJECTS: Final[Sequence[Mapping[str, Any]]] = (PEOPLE["projects"]["desktop"], PEOPLE["projects"]["phone"])
 # The desktop project's people, among them those only the journeys it alone runs read.
@@ -237,7 +237,7 @@ AHORN_KADER: Final = (
 )
 
 # Ulme's squad at the cap, the phone's contact seat's line-up to enter, and Kastanie's beside Lena for match 10; no name
-# holds a `kaderPupil` pupil's, whom the administration's journey opens by a link whose name holds theirs.
+# holds the desktop's `kaderPupil`, whom the administration's journey opens by a link whose name holds theirs.
 ULME_KADER: Final = (
     ("Anton", "Umbach"),
     ("Clara", "Unger"),
@@ -266,6 +266,7 @@ KASTANIE_KADER: Final = (
     ("Frida", "Kiefer"),
     ("Mats", "Kordes"),
 )
+LENA: Final = ("Lena", "Kastner")
 
 
 @dataclass
@@ -658,14 +659,14 @@ class MadeUpLeague:
         for project, played, coming in zip(PROJECTS, (2, 5), (9, 10), strict=True):
             self.expect_spiel(project["booked"]["played"], played)
             self.expect_spiel(project["booked"]["coming"], coming)
-            self.expect_spiel(project["contact"]["fixture"], coming)
+            self.expect_spiel(project["contact"]["spiel"], coming)
         # The Austritt's departing fixture still to play on a later day: a notice lists only a fixture before its kick-off,
         # so one dated today would drop off it once the seed is loaded past that hour.
-        departing = self.running.number_of(DESKTOP["departing"]["fixture"])
+        departing = self.running.number_of(DESKTOP["departing"]["spiel"])
         spiel = None if departing is None else self.running.spiel(departing)
         if spiel is None or spiel["ergebnis"] is not None or (spiel["date"] is not None and spiel["date"] <= self.today):
             raise ValueError(
-                f"the journeys' departing fixture {DESKTOP['departing']['fixture']} is no fixture of the running season, is played,"
+                f"the journeys' departing fixture {DESKTOP['departing']['spiel']} is no fixture of the running season, is played,"
                 " or is dated today or earlier"
             )
         # The Spielplan's journey reads match 1's result, the match editor moves today's match alone at its venue, and the
@@ -918,10 +919,10 @@ class MadeUpLeague:
         )
 
     def _kader_rows(self) -> None:
-        mia, desktop, phone = PEOPLE["others"]["pupil"], *(project["kaderPupil"] for project in PROJECTS)
+        mia, kader_pupil = PEOPLE["others"]["pupil"], DESKTOP["kaderPupil"]
         self.mia = self.pupil(mia["first_name"], mia["last_name"], email=mia["address"])
-        self.jonas = self.pupil(desktop, "Ahornberg")
-        self.lena = self.pupil(phone, "Kastner")
+        self.jonas = self.pupil(kader_pupil, "Ahornberg")
+        self.lena = self.pupil(*LENA)
         self.ahorn = [self.pupil(*name) for name in AHORN_KADER]
         nominee = self.pupil("Karl", "Quast")
         retired_nominee = self.pupil("Rosa", "Reiter")
@@ -931,8 +932,8 @@ class MadeUpLeague:
         self.kastanie = [self.pupil(*name) for name in KASTANIE_KADER]
         ulme = [self.pupil(*name) for name in ULME_KADER]
         for kader in (AHORN_KADER, KASTANIE_KADER, ULME_KADER):
-            if any(pupil in f"{first} {last}" for first, last in kader for pupil in (desktop, phone)):
-                raise ValueError(f"a squad name holds {desktop} or {phone}, whom the administration's journey opens by a name holding theirs")
+            if any(kader_pupil in f"{first} {last}" for first, last in kader):
+                raise ValueError(f"a squad name holds {kader_pupil}, whom the administration's journey opens by a name holding theirs")
         self.spieler = [self.mia, self.jonas, self.lena, *self.ahorn, nominee, retired_nominee, saison_after, *self.kastanie, *ulme]
 
         def positioned(people: Sequence[Mapping[str, Any]], team_name: str, first: int) -> list[dict[str, Any]]:

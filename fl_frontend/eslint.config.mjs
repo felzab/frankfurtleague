@@ -126,6 +126,8 @@ const ban = (rule, entry, reach, { only, allow = [] } = {}) => ({ rule, entry, r
 /** A syntax ban's entry, which carries its selector and message alone. */
 const syntax = (selector, message) => ({ selector, message });
 
+const syntaxBan = (entry, reach, options) => ban("no-restricted-syntax", entry, reach, options);
+
 // ---------------------------------------------------------------------------------------------------
 // Import bans.
 // ---------------------------------------------------------------------------------------------------
@@ -336,6 +338,8 @@ const IMPORT_BANS = [
     ],
   }),
   importBan(NETWORK_BESIDE_FETCH, PRODUCTION),
+  // An `import()` too, which the import rule never reads, matched as that rule matches, ignoring case.
+  syntaxBan(syntax(`ImportExpression > Literal.source[value=/${NETWORK_BESIDE_FETCH.regex}/iu]`, FETCH_ALONE), PRODUCTION),
 ];
 
 // ---------------------------------------------------------------------------------------------------
@@ -467,14 +471,11 @@ const TRANSITION_REWRAP = syntax(
 /** Every read of `name` off a module's namespace: a member, or a destructured key. */
 const readsOff = (name) => [`MemberExpression[property.name=${name}]`, `ObjectPattern > Property[key.name=${name}]`].join(", ");
 
-const syntaxBan = (entry, reach, options) => ban("no-restricted-syntax", entry, reach, options);
-
 const SOURCE_BANS = [
   syntaxBan(ENVIRONMENT_READ, SOURCE, { allow: ["src/core/config.ts"] }),
   syntaxBan(ACTION_STATE_BAN, SOURCE, { allow: ["src/kit/useFormAction.ts"] }),
   syntaxBan(
-    // A wrapper of a file's own is the copy the helpers replace. A tree React's own server renderers draw keeps
-    // `underNext`.
+    // A tree React's own server renderers draw keeps `underNext`.
     syntax(
       [
         ':matches(CallExpression[callee.name="render"], CallExpression[callee.name="rerender"]) > CallExpression.arguments[callee.name="underNext"]',
@@ -722,8 +723,6 @@ const DESIGN_BANS = [
       allow,
     }),
   ),
-  // Next's own boundaries are the same thing by other names: a route's loading file, and a component loaded apart,
-  // whose import waits in one.
   importBan(
     {
       regex: packageUnder("react"),
@@ -1055,7 +1054,7 @@ const DESIGN_BANS = [
       "Text a reader sees comes from the catalogue: a property named for words holds an entry of an audience's catalogue or `SERVER_COPY`, or a record's own data as `{ record }`.",
     ),
     PRODUCTION,
-    // The league's own constants, which name it and its organisers and sponsors as data (`core/league.ts`);
+    // The league's own constants, which name it and its organisers and sponsors as data;
     // the boot's refusal, a line for an operator; the consent wordings, the catalogue's legal sibling, whose frozen words
     // the catalogue's punctuation rules never judge.
     {
@@ -1419,8 +1418,6 @@ const eslintConfig = defineConfig([
     },
   },
 
-  // A test runs our real code and fakes only what it does not own: a stand-in of a module of ours is refused unless that
-  // module is an edge, a server function as a client calls it, or no script.
   {
     files: TEST_FILES,
     plugins: { fl: OWN_RULES },

@@ -43,11 +43,7 @@ const nextConfig: NextConfig = {
     ];
   },
   turbopack: {
-    rules: {
-      // The plugin's `LocalesPlugin.d.ts` types `locales` as `readonly string[]`, which Next's
-      // `TurbopackLoaderOptions` refuses; remove the assertion once the plugin's types accept Next's.
-      ...(localeOptimization.rules as NonNullable<NextConfig["turbopack"]>["rules"]),
-    },
+    rules: { ...localeOptimization.rules },
   },
   experimental: {
     // Off, or every `next build` checks for advisories and reminds of an upgrade: in a terminal the
