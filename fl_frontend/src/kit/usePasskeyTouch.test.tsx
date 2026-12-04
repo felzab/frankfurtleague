@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { useState, useTransition } from "react";
+
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -6,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
+import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { TextField } from "./TextField";
@@ -108,69 +111,65 @@ function heldPrompt() {
   return answer;
 }
 
-// The harm: a touch ahead of a question spends the minute its session lasts on the question; a touched act answering
-// where nobody stands to read it leaves the person guessing whether it ran; and a refusal said away from the question
-// leaves its press to be found and asked again.
+// The harm: a touch ahead of a question spends the minute its session lasts on the question; and a touched act
+// answering where nobody stands to read it leaves the person guessing whether it ran.
 describe("a question behind the passkey touch", () => {
-  it("steps aside at its final press while the prompt stands, then stands again busy until the act closes it", async () => {
+  it("closes at its final press, then asks the touch and runs the act, its trigger busy until the toast says done", async () => {
     const answer = heldPrompt();
-    const onConfirm = vi.fn<() => Promise<ActionAnswer>>(async () => DONE);
+    const onConfirm = vi.fn(async () => DONE);
     renderWithToasts(question(onConfirm, { holder: HOLDER }));
 
-    await userEvent.click(screen.getByRole("button", { name: VERB }));
+    const trigger = screen.getByRole("button", { name: VERB });
+    await userEvent.click(trigger);
     const asked = await screen.findByRole("alertdialog", { name: QUESTION });
     expect(passkey.prompt).not.toHaveBeenCalled();
 
     await pressIn(asked, VERB);
     await waitFor(() => expect(passkey.prompt).toHaveBeenCalledTimes(1));
-    expect([onConfirm.mock.calls.length, screen.queryByRole("alertdialog", { name: QUESTION })]).toStrictEqual([0, null]);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect([screen.queryByRole("alertdialog", { name: QUESTION }), isBusy(trigger)]).toStrictEqual([null, true]);
 
-    const held = Promise.withResolvers<ActionAnswer>();
-    onTestFinished(() => held.resolve(DONE));
-    onConfirm.mockReturnValueOnce(held.promise);
     await act(async () => answer.resolve(SIGNED_IN));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
-    const standing = screen.getByRole("alertdialog", { name: QUESTION });
-    expect(isBusy(within(standing).getByRole("button", { name: VERB }))).toBe(true);
-
-    await act(async () => held.resolve(DONE));
-    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: QUESTION })).toBeNull());
+    await waitFor(() => expect(isBusy(trigger)).toBe(false));
     expect(await toasted(COPY.shared.toast.done.delete)).toBe("done");
   });
 
   it.each([
     ["a refused touch", REFUSED, COPY.shared.touchMissing],
     ["the edge's limit on the touch", RATE_REFUSED, COPY.shared.failure.tooManyAttempts],
-  ])("shows %s on its line, the act not run, and its next press asks again", async (_refusal, refused, line) => {
+  ])("toasts %s, the act not run, its trigger standing for a new question that asks again", async (_refusal, refused, line) => {
     passkey.prompt.mockResolvedValueOnce(refused).mockResolvedValueOnce(SIGNED_IN);
     const onConfirm = vi.fn(async () => DONE);
     renderWithToasts(question(onConfirm, { holder: HOLDER }));
 
-    await userEvent.click(screen.getByRole("button", { name: VERB }));
-    const asked = await screen.findByRole("alertdialog", { name: QUESTION });
-    await pressIn(asked, VERB);
+    const trigger = screen.getByRole("button", { name: VERB });
+    await userEvent.click(trigger);
+    await pressIn(await screen.findByRole("alertdialog", { name: QUESTION }), VERB);
 
-    expect(await within(asked).findByText(line)).toBeTruthy();
-    expect(onConfirm).not.toHaveBeenCalled();
+    expect(await toasted(line)).toBe("refused");
+    // The toast queue commits outside the act's transition, so the toast stands a render before the trigger leaves busy.
+    await waitFor(() => expect(isBusy(trigger)).toBe(false));
+    expect([onConfirm.mock.calls.length, screen.queryByRole("alertdialog", { name: QUESTION })]).toStrictEqual([0, null]);
 
-    await pressIn(asked, VERB);
+    await userEvent.click(trigger);
+    await pressIn(await screen.findByRole("alertdialog", { name: QUESTION }), VERB);
     await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
     expect(passkey.prompt).toHaveBeenCalledTimes(2);
   });
 
-  it("stands again saying nothing where the person closed the sheet, the act not run", async () => {
+  it("says nothing where the person closed the sheet, the act not run", async () => {
     passkey.prompt.mockResolvedValueOnce(CLOSED_SHEET);
     const onConfirm = vi.fn(async () => DONE);
     renderWithToasts(question(onConfirm, { holder: HOLDER }));
 
-    await userEvent.click(screen.getByRole("button", { name: VERB }));
+    const trigger = screen.getByRole("button", { name: VERB });
+    await userEvent.click(trigger);
     await pressIn(await screen.findByRole("alertdialog", { name: QUESTION }), VERB);
 
-    const back = await screen.findByRole("button", { name: COPY.shared.back });
-    await waitFor(() => expect(back.hasAttribute("disabled")).toBe(false));
-    const standing = screen.getByRole("alertdialog", { name: QUESTION });
-    const lines = [COPY.shared.touchMissing, COPY.shared.failure.unexpected].filter((line) => standing.textContent.includes(line));
-    expect([onConfirm.mock.calls.length, lines]).toStrictEqual([0, []]);
+    await waitFor(() => expect(passkey.prompt).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(isBusy(trigger)).toBe(false));
+    expect([onConfirm.mock.calls.length, screen.queryAllByRole("alertdialog")]).toStrictEqual([0, []]);
   });
 });
 
@@ -195,8 +194,8 @@ function judgedRun(judged: ActionAnswer, done: ActionAnswer = DONE) {
   return { run, order };
 }
 
-// The harm: what was typed lost with a dialog that closed on a refusal, a fault shown nowhere near its field, and a
-// touch spent on an input the server refuses.
+// The harm: what was typed lost with a dialog that closed on a field's refusal, a fault shown nowhere near its field, a
+// touch spent on an input the server refuses, and an answer after the close that nobody reads.
 describe("a dialog of inputs behind the passkey touch", () => {
   it("sends its dry run first, asks the touch once it passed, then posts with the holder and closes as the toast says done", async () => {
     const { run, order } = judgedRun(DONE);
@@ -226,46 +225,97 @@ describe("a dialog of inputs behind the passkey touch", () => {
     expect(within(dialog).getByRole<HTMLInputElement>("textbox").value).toBe("Anna");
   });
 
-  it("stands again with its input and a refused touch on its line, the act not run, and its next press asks again", async () => {
+  it("toasts a refused touch, the act not run, and posts what the next opening's press sends", async () => {
     passkey.prompt.mockResolvedValueOnce(REFUSED).mockResolvedValueOnce(SIGNED_IN);
     const { run } = judgedRun(DONE);
     renderWithToasts(inputs(run));
 
-    const dialog = await typeIntoTheDialog("Anna");
-    await pressIn(dialog, ENTER);
-    expect(await within(dialog).findByText(COPY.shared.touchMissing)).toBeTruthy();
-    expect([writes(run).length, within(dialog).getByRole<HTMLInputElement>("textbox").value]).toStrictEqual([0, "Anna"]);
+    const trigger = screen.getByRole("button", { name: VERB });
+    await pressIn(await typeIntoTheDialog("Anna"), ENTER);
+    expect(await toasted(COPY.shared.touchMissing)).toBe("refused");
+    // As the question's: the toast stands a render before the trigger leaves busy.
+    await waitFor(() => expect(isBusy(trigger)).toBe(false));
+    expect([writes(run).length, screen.queryByRole("dialog")]).toStrictEqual([0, null]);
 
-    await pressIn(dialog, ENTER);
+    await pressIn(await typeIntoTheDialog("Berta"), ENTER);
     await waitFor(() => expect(writes(run)).toHaveLength(1));
-    expect((writes(run)[0]?.[0] as FormData).get("name")).toBe("Anna");
+    expect((writes(run)[0]?.[0] as FormData).get("name")).toBe("Berta");
   });
 
-  it("stands again with its input and the act's refusal under its field, where a record changed under the touch", async () => {
+  it("toasts the act's refusal, where a record changed under the touch", async () => {
     passkey.prompt.mockResolvedValueOnce(SIGNED_IN);
-    const { run } = judgedRun(DONE, { ok: false, fieldErrors: { name: COPY.shared.field.taken } });
+    const { run } = judgedRun(DONE, { ok: false, reason: COPY.shared.failure.stale });
     renderWithToasts(inputs(run));
 
-    const dialog = await typeIntoTheDialog("Anna");
-    await pressIn(dialog, ENTER);
-    expect(await within(dialog).findByText(COPY.shared.field.taken)).toBeTruthy();
-    expect(within(dialog).getByRole<HTMLInputElement>("textbox").value).toBe("Anna");
+    await pressIn(await typeIntoTheDialog("Anna"), ENTER);
+    expect(await toasted(COPY.shared.failure.stale)).toBe("refused");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("stands again with its input and no line where the person closed the sheet, the act not run", async () => {
-    passkey.prompt.mockResolvedValueOnce(CLOSED_SHEET);
+  it("stays busy on its trigger while the prompt stands, and says nothing where the person closed the sheet", async () => {
+    const answer = Promise.withResolvers<typeof CLOSED_SHEET>();
+    onTestFinished(() => answer.resolve(CLOSED_SHEET));
+    passkey.prompt.mockReturnValueOnce(answer.promise);
     const { run } = judgedRun(DONE);
     renderWithToasts(inputs(run));
 
-    const dialog = await typeIntoTheDialog("Anna");
-    await pressIn(dialog, ENTER);
-    const save = within(dialog).getByRole("button", { name: ENTER });
-    await waitFor(() => expect(isBusy(save)).toBe(false));
-    expect([writes(run).length, within(dialog).getByRole<HTMLInputElement>("textbox").value, screen.queryByRole("dialog")]).toStrictEqual([
-      0,
-      "Anna",
-      dialog,
-    ]);
+    const trigger = screen.getByRole("button", { name: VERB });
+    await pressIn(await typeIntoTheDialog("Anna"), ENTER);
+    await waitFor(() => expect(passkey.prompt).toHaveBeenCalledTimes(1));
+    expect([screen.queryByRole("dialog"), isBusy(trigger)]).toStrictEqual([null, true]);
+
+    await act(async () => answer.resolve(CLOSED_SHEET));
+    await waitFor(() => expect(isBusy(trigger)).toBe(false));
+    expect([writes(run).length, screen.queryByRole("dialog"), screen.queryAllByRole("alertdialog")]).toStrictEqual([0, null, []]);
+  });
+});
+
+/** A row's side act opening a touched dialog through its open state, busy on the transition it hands the dialog. */
+function SideActDialog({ run }: { run: Run }) {
+  const [isOpen, setOpen] = useState(false);
+  const writing = useTransition();
+  return (
+    <>
+      <Button
+        variant="secondary"
+        label={VERB}
+        isBusy={writing[0]}
+        onPress={() => setOpen(true)}
+      />
+      <Dialog
+        rules={{}}
+        title={COPY.shared.help}
+        act={{ verb: "enter" }}
+        run={run as DryRunAction<FormData>}
+        touch={{ holder: HOLDER }}
+        open={{ isOpen, onOpenChange: setOpen }}
+        transition={writing}>
+        <TextField
+          label={COPY.shared.name}
+          name="name"
+          kind="text"
+        />
+      </Dialog>
+    </>
+  );
+}
+
+// The harm: a touched write opened from a side act, such as a seat's, runs for the length of a passkey prompt and a
+// request after its dialog closed, nothing on the row showing it, and a second press starts it again.
+describe("a touched dialog opened by a control holding its open state", () => {
+  it("runs its act in the control's transition, the control busy until the act answers", async () => {
+    const answer = heldPrompt();
+    const { run } = judgedRun(DONE);
+    renderWithToasts(<SideActDialog run={run} />);
+
+    const edit = screen.getByRole("button", { name: VERB });
+    await pressIn(await typeIntoTheDialog("Anna"), ENTER);
+    await waitFor(() => expect(passkey.prompt).toHaveBeenCalledTimes(1));
+    expect([screen.queryByRole("dialog"), isBusy(edit)]).toStrictEqual([null, true]);
+
+    await act(async () => answer.resolve(SIGNED_IN));
+    expect(await toasted(COPY.shared.toast.done.enter)).toBe("done");
+    await waitFor(() => expect(isBusy(edit)).toBe(false));
   });
 });
 
@@ -288,13 +338,13 @@ function extensionPrompt() {
 const isBlocked = (element: Element) => element.closest('[inert], [aria-hidden="true"]') !== null;
 
 // The harm: the prompt drawn under a dialog's modal takes no press and cannot be dismissed, and the page hangs.
-describe("the browser's passkey prompt over a dialog", () => {
+describe("the browser's passkey prompt after a dialog", () => {
   const cases = [
     { name: "a question", draw: (act: () => Promise<ActionAnswer>) => question(act, { holder: HOLDER }), role: "alertdialog", press: VERB },
     { name: "a dialog of inputs", draw: inputs, role: "dialog", press: ENTER },
   ] as const;
 
-  it.each(cases)("is asked once the dialog stands aside and nothing is inert, from $name", async ({ draw, role, press }) => {
+  it.each(cases)("is asked once the dialog closed and nothing is inert, from $name", async ({ draw, role, press }) => {
     const { standing, drawn } = extensionPrompt();
     const answer = Promise.withResolvers<typeof SIGNED_IN>();
     onTestFinished(() => answer.resolve(SIGNED_IN));

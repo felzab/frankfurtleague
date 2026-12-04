@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { COPY } from "@/core/copy/shared";
 
@@ -260,7 +260,10 @@ const rowLook = tv({
   },
 });
 
-/** A box's records as rows, each with its own acts: a done act says itself in a toast, and a refusal stands in the act's own dialog. */
+/**
+ * A box's records as rows, each with its own acts: a done act says itself in a toast, and a refusal stands in the act's
+ * own dialog, or, for an act behind the passkey touch, in its toast too.
+ */
 export function AccountRows({ rows: records }: { rows: ReadonlyArray<AccountRow> }) {
   const slots = rowLook();
   return (
@@ -285,11 +288,15 @@ function Row({ record }: { record: AccountRow }) {
   const { rename, remove } = record;
   const [isRenaming, setRenaming] = useState(false);
   const [isAsking, setAsking] = useState(false);
+  // A touched removal runs after its question closed, so its button or its „⋯“ shows it running.
+  const removing = useTransition();
+  const [isRemoving] = removing;
   const acts: SideAct[] = [
     ...(rename === undefined ? [] : [{ label: COPY.shared.verb.rename, onPress: () => setRenaming(true) }]),
     {
       label: COPY.shared.verb[remove.verb],
       tone: "danger",
+      isBusy: isRemoving,
       ...(remove.locked === undefined ? {} : { locked: remove.locked }),
       onPress: () => setAsking(true),
     },
@@ -319,6 +326,7 @@ function Row({ record }: { record: AccountRow }) {
           {...(remove.touch === undefined ? {} : { touch: remove.touch })}
           onConfirm={remove.run}
           open={{ isOpen: isAsking, onOpenChange: setAsking }}
+          transition={removing}
         />
       </SideActs>
     </div>

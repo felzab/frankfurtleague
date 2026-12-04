@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useState } from "react";
+import { startTransition, useState, useTransition } from "react";
 
 import { COPY } from "@/core/copy/shared";
 
@@ -47,9 +47,10 @@ type QuestionRun<Input> =
  * A form that is a page's one act: its fields in a box, the act and its status line under them, no title but the page's.
  * The press sends the fields to `read`, whose answer is the question, worded from what it read, so the act is confirmed
  * over what it will reach: a question standing on data the form holds until the press. `read`'s refusal stands in the
- * form's line, no question asked. The question's final press asks the touch, for an act on its list, and calls `run`,
- * a refusal standing in the question's line (`ConfirmDialog`). A done act empties the boxes and names itself in the
- * question's toast, its answer's `note`.
+ * form's line, no question asked. For an act on the touch's list, the question's final press closes it, asks the touch
+ * and calls `run`, the form's press busy until it answers, a refusal in a toast (`ConfirmDialog`); an act off the list
+ * runs inside the question instead, a refusal standing in the question's line. A done act empties the boxes and names
+ * itself in the question's toast, its answer's `note`.
  */
 export function QuestionForm<Input>(
   props: {
@@ -67,6 +68,9 @@ export function QuestionForm<Input>(
   const { verb, tone, read, rules, children } = props;
   const [asked, setAsked] = useState<AskedInput<Input> | null>(null);
   const [isAsking, setAsking] = useState(false);
+  // A touched act runs after its question closed, so the form's press shows it running and sends nothing while it does.
+  const acting = useTransition();
+  const [isActing] = acting;
   // Raised to draw the boxes anew, as `HeldForm` refuses a form's reset.
   const [emptied, setEmptied] = useState(0);
 
@@ -94,7 +98,7 @@ export function QuestionForm<Input>(
         fieldErrors={refused?.fieldErrors}
         rules={rules}
         onBlock={block}
-        isBusy={isPending}
+        isBusy={isPending || isActing}
         onSend={submit}
         className={questionBox()}>
         <div className={boxHead().content()}>
@@ -108,7 +112,7 @@ export function QuestionForm<Input>(
             variant={tone === "danger" ? askingLook(tone) : tone}
             type="submit"
             label={COPY.shared.verb[verb]}
-            isBusy={isPending}
+            isBusy={isPending || isActing}
           />
         </FormFooter>
       </HeldForm>
@@ -127,6 +131,7 @@ export function QuestionForm<Input>(
               }
         }
         open={open}
+        transition={acting}
         {...(props.touch === undefined ? {} : { touch: props.touch })}
         onConfirm={
           // Unasked, the question shows no button to press.

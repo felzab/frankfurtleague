@@ -161,8 +161,9 @@ kit places an answer, its module's docstring says.
 - **A refusal** keeps its line beside what it names: the question's, the dialog's, the box's or the
   section's, never a toast, since only a done act closes its question or its dialog. An act holding
   no line of its own, such as one done at once on a press, answers a refusal or a failure in a
-  toast. A dialog behind the passkey touch stands aside for the browser's prompt alone and stands
-  again for the answer, so a field's refusal takes its box's phrase there as anywhere.
+  toast. A question or a dialog behind the passkey touch closes before the browser's prompt, a
+  dialog with fields once its check before the touch held each field's refusal on its box, so the
+  touch's answer and the act's, a refusal too, is a toast.
 - **A busy button** keeps its label and shows a spinner named `loading`; no „Speichert …“.
 - **An empty list** says `empty.search`, `empty.filter`, `empty.none`, `empty.skipped` or
   `empty.unrecorded` with its own plural; `empty.filter` only where the list keeps a filter,
