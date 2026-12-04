@@ -19,7 +19,6 @@ const { auth } = await import("@/core/auth/library");
 const { cookies } = await import("next/headers");
 const { frontend_config, internalApiKeyAdmin } = await import("@/core/config");
 
-/** Asks the sign-in library to mail `email` a code, as the sign-in page's send does. */
 const sendCode = (email: string) => auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: new Headers(ORIGIN) });
 
 const { failsNaming } = caseFailures();

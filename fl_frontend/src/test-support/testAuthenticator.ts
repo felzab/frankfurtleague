@@ -52,8 +52,8 @@ function registrationAuthenticatorData(userVerified: boolean, rawId: Buffer): Bu
   ]);
 }
 
-/* CBOR by hand, because no encoder is installed and the shape is fixed. The two-byte length header
-   is legal at any size, so the one branch a hand-rolled writer gets wrong is not written. */
+// CBOR by hand, because no encoder is installed and the shape is fixed, with the two-byte length header, legal at any
+// size, so that the one branch a hand-rolled writer gets wrong is not written.
 function attestationObject(userVerified: boolean, rawId: Buffer): Buffer {
   const authData = registrationAuthenticatorData(userVerified, rawId);
   const length = Buffer.alloc(2);

@@ -14,9 +14,8 @@ export class StoreRelay {
   private refusing = false;
   private readonly sockets = new Set<Socket>();
   /**
-   * Connections holding a request the relay will never answer, ended with their scenario: the
-   * monitor's awaitable hello waits 13 s on one, and its timeout interrupts whatever then runs, a
-   * later case's commit included.
+   * Connections holding a request the relay will never answer, ended with their scenario, since the monitor's awaitable
+   * hello waits 13 s on one and its timeout interrupts whatever then runs, a later case's commit included.
    */
   private readonly stranded = new Set<Socket>();
   private readonly server = createServer((inbound) => {
@@ -71,8 +70,8 @@ export class StoreRelay {
   }
 
   /**
-   * Runs `body` while the store is gone: every socket open through the relay closed and every new one
-   * refused. A hang is no outage to the client's monitor, whose streamed heartbeats keep arriving.
+   * Runs `body` while the store is gone, every socket closed and every new one refused, since a hang is no outage to the
+   * client's monitor, whose streamed heartbeats keep arriving.
    */
   async sever<T>(body: () => Promise<T>): Promise<T> {
     this.refusing = true;
@@ -89,7 +88,6 @@ export class StoreRelay {
     this.endStranded();
   }
 
-  /** Closes every connection a scenario left waiting on an answer, its outbound half with it. */
   private endStranded(): void {
     for (const socket of this.stranded) socket.destroy();
     this.stranded.clear();

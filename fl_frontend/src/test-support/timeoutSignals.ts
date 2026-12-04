@@ -1,8 +1,8 @@
 import { vi } from "vitest";
 
 /**
- * `AbortSignal.timeout` on the global `setTimeout`, so Vitest's fake timers drive it: Node's own runs on an internal timer
- * the fakes never reach. Called after `vi.useFakeTimers`, and taken back by `vi.restoreAllMocks`.
+ * `AbortSignal.timeout` on the global `setTimeout`, so Vitest's fake timers drive it where Node's own runs on an internal
+ * timer the fakes never reach, called after `vi.useFakeTimers` and taken back by `vi.restoreAllMocks`.
  */
 export function timeoutSignalsOnFakeTimers(): void {
   vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {

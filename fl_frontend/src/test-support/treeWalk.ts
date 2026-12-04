@@ -1,12 +1,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-/**
- * Every file under `root` whose name `accepts` takes, absolute, recursively.
- *
- * `floor` is positional and undefaulted so no sweep can exist without naming one;
- * a default would be a floor nobody chose.
- */
+/** Every file under `root` whose name `accepts` takes, `floor` undefaulted since a default would be a floor nobody chose. */
 export function filesUnder(root: string, accepts: (name: string) => boolean, floor: number): string[] {
   const found = readdirSync(root, { recursive: true, withFileTypes: true })
     // A name, never the path: a predicate handed a path can read the file, and a population filtered

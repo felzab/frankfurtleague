@@ -2,10 +2,8 @@
 export type ThrownRedirect = { readonly address: string; readonly type: string; readonly status: number };
 
 /**
- * The redirect `pending` throws, read off the error's digest, `NEXT_REDIRECT;<type>;<address>;<status>;`, which Next
- * documents nowhere: its own reader is in a private build path, so the one parse of it stands here. An address may hold
- * a semicolon of its own. Anything else `pending` throws is thrown on, and an answer fails the case, so a crash never
- * reads as a redirect to nowhere.
+ * The redirect `pending` throws, parsed here off the digest `NEXT_REDIRECT;<type>;<address>;<status>;`, whose one reader
+ * Next keeps in a private build path and whose address may hold a semicolon, anything else thrown on rather than read.
  */
 export async function thrownRedirect(pending: Promise<unknown>): Promise<ThrownRedirect> {
   const thrown: unknown = await pending.then(
