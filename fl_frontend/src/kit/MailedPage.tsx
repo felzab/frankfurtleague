@@ -17,35 +17,8 @@ import type { EndState, OneShotActs, OneShotRun } from "./OneShot";
 export type { EndState } from "./OneShot";
 
 /**
- * What a mailed page shows once its link is read, the question or an end:
- *
- * - `question`: the question, opening on its act: a title, the facts the answer rests on, one sentence, the
- *   fields where the answer needs any, and the acts, sent once with the token the page carries, the main one
- *   behind the passkey touch where the act takes it; the answer replaces the page by the status template (the
- *   done state, worded by the server), or leads to a done page of its own where it forgets the link;
- * - `end`: an end the page names before any answer, drawn by the status template: the link opened again, its title
- *   saying what the person did and when, with the one place to change it where there is one, on the danger tint
- *   where what they did was to decline; a link no longer valid (`linkInvalid`), with the one sensible way on and no
- *   resend; or an end of the page's own, as a deletion link opened signed out.
- *
- * A press refused with a code naming an end, the record's or the link's, reaches an `end` state, never the stale-page
- * line: where an answer stands, the first one forgot the link in that browser, so the page read again there would show
- * the link no longer valid rather than the end. A code saying the link is spent or lapsed is about the link, so
- * whatever stands behind it the press reaches the link no longer valid. A code saying that some end stands, without
- * naming which, is classed by the link's view, read after the refusal: as the end the press asked where the view shows
- * it, as another end where the view shows another, and as the link no longer valid where it shows none. A code saying
- * the end the press asked already holds reaches that end's done page, which names the answer's kind; a confirmation's
- * adds that the earlier choices stand (`SERVER_COPY.entryConfirmation.choicesKept`), since the record keeps the first
- * press's choices rather than this one's, so the page stays true whichever press's choices are stored, as the contact
- * person's, the referee's and the pupil's answers reach it. A code saying another end stands reaches the link opened
- * again naming that end, read off the link's view where the code names neither and worded by the catalogue's `doneOn`.
- * The contact person's answer meets all three on `bewerbung_seat_already_answered`: the done page where the view shows
- * the answer pressed, the link opened again where it shows the other, and the link no longer valid where it shows none. The address change's answer reaches the link no
- * longer valid on every refusal, so its link tells its holder nothing of who holds an address.
- *
- * A press reaching its own act's end, or the link opened again, forgets the link in that browser (`forgetMailedLink`),
- * as the privacy notice says of a link once used. One reaching the link no longer valid, or any other end, leaves the
- * cookie to lapse within its hour, since that press used nothing the link holds.
+ * What a mailed page shows once its link is read: its question, whose acts send the token the page carries, or an end
+ * the page names before any answer, a refusal naming an end reaching one of these rather than the stale-page line.
  */
 export type MailedState =
   | {

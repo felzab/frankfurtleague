@@ -25,8 +25,8 @@ export type ScopeWording = {
 const PRIVACY_NOTICE = ROUTES.privacyNotice.path();
 
 /**
- * Every consent wording a stored record can name, each spelled out whole under the label its evidence stamps, since a
- * record proves what its person was shown only while its words stand: new words are a new label, dated the month they go live.
+ * Every consent wording a stored record can name, spelled out whole under the label its evidence stamps, since a record
+ * proves what its person was shown only while its words stand.
  */
 export const EINWILLIGUNG_WORDINGS = {
   "2026-11-whatsapp-1": {
@@ -69,8 +69,8 @@ export const EINWILLIGUNG_WORDINGS = {
       ".",
     ],
   },
-  // Every label `FLEinwilligungTextVersion` admits and no other, where a rewording keeps the old label, as in the set
-  // `cite_their_kind` reads, or every record stamped under the old words is refused.
+  // A rewording takes a new label, dated the month it goes live, beside the old one, since every record stamped under a
+  // label that is gone is refused.
 } as const satisfies Readonly<Record<FLEinwilligungTextVersion, SwitchWording | ScopeWording>>;
 
 // Each choice's current label, the one the backend's request schema admits, so a press from a page drawn before a

@@ -13,29 +13,8 @@ const CLOSED: ActionAnswer<never> = { ok: false, closed: true };
 const refusedWith = (reason: Copy): ActionAnswer<never> => ({ ok: false, reason });
 
 /**
- * The passkey touch's browser half, the last step of an act on its fixed list: the person presses the act, answers any
- * dialog, presses the final button, and that press runs the act's dry run where it is given one, asks the touch once
- * the dry run passed, and then runs the act. So every input is typed, and every fault the server can name stands on
- * its field with the input kept, before the touch, whose session the action's lane admits for `PASSKEY_TOUCH_SECONDS`
- * alone (the lane's `passkey` slot). The prompt comes from the press, never an effect, which would ask a prompt nobody
- * pressed for. WebKit before Safari 17.4, on whichever macOS runs it, and before iOS and iPadOS 17.4 asked WebAuthn for
- * the press's user activation, which a dry run's round trip may spend; the owner supports none of those versions.
- *
- * Mounted with the page rather than with a dialog, so the client's chunk is here before the press. `asked` is whether
- * the page is an administrator's, which the page read; a person is asked nothing, as the lane admits them, and their
- * act runs once, with no dry run. It answers the wrapper an act's own press runs, given `{ dryRunFirst: true }` for an
- * act whose lane declares its dry run: a refused dry run answers its refusal, the touch never asked; the wrapped act
- * answers as the act does, or, where the passkey did not answer, with the refusal, the act never having run, which the
- * caller shows as any refusal: a box or a one-shot form on its line, with what the person typed, and a closed dialog
- * in its toast; a sheet the person closed answers `closed`, which says nothing. The
- * caller's pending state holds through the browser's prompt, the act's button busy. Whose passkey answered is the
- * server's to judge: a page whose own session ended asks a prompt naming nobody, which any account's passkey answers,
- * and the act's lane refuses one signing in another account than the `holder` the act posts. The prompt itself cannot
- * be narrowed to the holder's passkeys there: the library lists a session's own alone, and none stands.
- *
- * A dialog asking its act closes for good before the touch is asked (`ConfirmDialog`, `Dialog`), a dialog of inputs
- * once its dry run passed, as an identity check is asked with no modal standing: a React Aria modal makes every element
- * outside it inert, a password manager's prompt drawn while it stands included, which then takes no press and no Escape.
+ * Wraps an administrator's act so that its own press asks the passkey touch before the act runs, a person's running as
+ * it stands, mounted with the page so that the sign-in client has loaded by that press.
  */
 export function usePasskeyTouch(asked: boolean) {
   usePreloadedAuthClient(asked);

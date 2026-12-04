@@ -89,6 +89,8 @@ function Entries({ entries, current }: { entries: readonly ContentsEntry[]; curr
  * and by a ref rather than a click handler, which would mark the disclosure as a control.
  */
 function closeOnEntry(details: HTMLDetailsElement) {
+  // Opening the fold from the address instead would move every page opened at a section by the list's height once the
+  // script ran.
   const close = (event: MouseEvent) => {
     if (event.target instanceof Element && event.target.closest("a") !== null) details.open = false;
   };

@@ -61,7 +61,8 @@ type Said = {
 /** A save the server holds back until the person confirms what it would set off beyond the record, such as later results. */
 export type SaveQuestion = {
   subject: Copy;
-  consequence: Copy;
+  /** None where the question, its verb and its subject, already says what the save sets off. */
+  consequence?: Copy;
   facts?: ReadonlyArray<{ readonly label: Copy; readonly value: CatalogueWords }>;
   /** Names what was confirmed, so a save that would now set off something else is asked about again. */
   confirm: string;
@@ -138,8 +139,8 @@ export type Faulted = { ok: false; faults: readonly (Fault | FLRefusedField)[]; 
 type Run<Schema extends z.ZodType, Context, Value> = (input: z.output<Schema>, context: Context) => Promise<LaneAnswer<Value>>;
 
 /**
- * The address the page was drawn for, which every act of the account and every touched act posts, since a page whose
- * session ended would act as whichever account the browser holds now, a touch's own sign-in included.
+ * The address the page was drawn for, since a page whose session ended would act as whichever account the browser
+ * holds now, a touch's own sign-in included.
  */
 export const PAGE_HOLDER = { holder: z.string().min(1).max(KONTAKT_EMAIL_MAX_LENGTH) };
 

@@ -16,7 +16,7 @@ export const AUFSTELLUNG_WORDS: AufstellungWords = {
   nummer: SERVER_COPY.saison.column.nummer,
   position: COPY.kader.position,
   starts: COPY.shared.startelf,
-  pick: COPY.shared.verb.aufstellung,
+  pick: COPY.shared.verb.lineUp,
   remove: COPY.shared.verb.remove,
   none: { kind: "none", plural: SERVER_COPY.saison.spiel.aufstellung },
   noKader: { kind: "none", plural: COPY.shared.kader, one: true },

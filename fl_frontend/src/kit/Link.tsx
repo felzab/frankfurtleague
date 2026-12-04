@@ -151,11 +151,8 @@ export function Link<T extends string>(
      * route catches every client navigation to its address.
      */
     fullPage?: boolean;
-    /**
-     * Next's own `prefetch`: `false` for a link of a page of many, sparing what no click uses, and `true` for the one
-     * likely next page of cached reads every visitor shares, at a server render per link in view.
-     */
-    prefetch?: boolean;
+    /** Next's own `prefetch`: `false` for a link of a page of many, sparing what no click uses. */
+    prefetch?: false;
   } & (({ placement: "text" | "standalone" | "struck" | "detail" } & Worded) | Row | Footer | Button | Card | Frame | Contents | IconOnly),
 ) {
   const { href, sponsored = false, fullPage = false, prefetch } = props;

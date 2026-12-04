@@ -151,12 +151,9 @@ interface DrainState {
   after: Promise<void> | undefined;
 }
 
-const DRAIN_STATE = Symbol.for("frankfurtleague.mail.drain");
+const DRAIN_STATE = Symbol.for("fl.mailDrain");
 
-/**
- * Held on `globalThis` under a registered symbol, as Next's `after` reference holds its request context: the build gives
- * the instrumentation hook's scheduler and the writes each a copy of this module, and the state is one for the process.
- */
+/** Registered globally, since the bundler may evaluate this module more than once. */
 const state: DrainState = ((globalThis as { [DRAIN_STATE]?: DrainState })[DRAIN_STATE] ??= {
   sinceLastPass: no(),
   running: undefined,

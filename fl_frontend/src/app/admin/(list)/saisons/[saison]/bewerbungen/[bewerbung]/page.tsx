@@ -14,6 +14,7 @@ import { SeatActs } from "@/features/teams/SeatActs";
 import { seatRow } from "@/features/teams/seatRow";
 import { trikotFarbeLabel } from "@/features/teams/team";
 import { Button } from "@/kit/Button";
+import { ActScope } from "@/kit/DialogOverlay";
 import { Link } from "@/kit/Link";
 import { ReadPage } from "@/kit/ReadPage";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
@@ -30,6 +31,7 @@ import type { Fact } from "@/kit/Facts";
 import type { ReadRecord } from "@/kit/ReadPage";
 import type { SeatRow } from "@/kit/SeatRows";
 import type { Metadata } from "next";
+import type { ReactElement } from "react";
 
 type Props = PageProps<"/admin/saisons/[saison]/bewerbungen/[bewerbung]">;
 
@@ -156,6 +158,11 @@ function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
   ];
 }
 
+/** The acts in one scope, which an acceptance leaves holding „Zum Team“, where the focus goes once it is done. */
+function scoped(acts: ReadonlyArray<ReactElement>) {
+  return acts.length === 0 ? acts : [<ActScope key="acts">{acts}</ActScope>];
+}
+
 /** A finished season's application takes no seat write and mails no link, so its rows offer no act. */
 function seatRowsOf(bewerbung: FLBewerbung, finished: boolean, holder: string): SeatRow[] {
   return seatsOf(bewerbung, finished).map(({ seat, seats, person, state, chips, day }) => {
@@ -203,7 +210,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
           ]),
       ...(bewerbung.schule === null ? [] : [{ title: FACTS.school, kind: "facts" as const, facts: schoolFacts(bewerbung.schule) }]),
     ],
-    acts: actsOf(read, standing),
+    acts: scoped(actsOf(read, standing)),
   };
 }
 

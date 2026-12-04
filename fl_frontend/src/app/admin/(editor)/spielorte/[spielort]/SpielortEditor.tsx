@@ -28,7 +28,6 @@ export function SpielortEditor({
 }: {
   title: PageTitle;
   record: EditorRecord<SpielortValues>;
-  /** What the save's lane asks of its boxes, read on the server. */
   rules: BoxRules;
   retired: boolean;
 }) {

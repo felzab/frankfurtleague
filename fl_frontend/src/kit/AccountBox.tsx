@@ -9,6 +9,7 @@ import { cardSurface, rowHeight, stacked } from "./cardStyles";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CutText } from "./CutText";
 import { Dialog } from "./Dialog";
+import { ActScope } from "./DialogOverlay";
 import { useLocked } from "./draftUnsaved";
 import { FieldStack } from "./FieldStack";
 import { FormFooter } from "./FormFooter";
@@ -130,26 +131,28 @@ export function AccountBox(props: { title: Words; description: Copy; act: Accoun
     </>
   );
 
-  if (props.act === undefined) {
-    const held = boxHead({ ruled: props.children !== undefined });
-    return (
-      <section className={slots.root()}>
-        <div className={held.head()}>{words}</div>
-        {props.children !== undefined && (
-          <div className={held.content()}>
-            <FieldStack>{props.children}</FieldStack>
-          </div>
-        )}
-      </section>
-    );
-  }
+  const held = boxHead({ ruled: props.children !== undefined });
   return (
-    <ActBox
-      act={props.act}
-      words={words}
-      danger={danger}>
-      {props.children}
-    </ActBox>
+    // A row's act that removes its row leaves the focus on the box's first control.
+    <ActScope>
+      {props.act === undefined ? (
+        <section className={slots.root()}>
+          <div className={held.head()}>{words}</div>
+          {props.children !== undefined && (
+            <div className={held.content()}>
+              <FieldStack>{props.children}</FieldStack>
+            </div>
+          )}
+        </section>
+      ) : (
+        <ActBox
+          act={props.act}
+          words={words}
+          danger={danger}>
+          {props.children}
+        </ActBox>
+      )}
+    </ActScope>
   );
 }
 

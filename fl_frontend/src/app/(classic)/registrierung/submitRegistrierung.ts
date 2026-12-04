@@ -62,7 +62,6 @@ export const submitRegistrierung = action({
       return end === null ? { ok: false, reason: COPY.shared.failure.stale } : { ok: true, value: end };
     }
     await forgetMailedLink(ROUTES.registrierung.path());
-    // The form's page, rendered again on the forgotten link, would title the tab and a reload as a link no longer valid.
     redirect(ROUTES.registrierungDone.path());
   },
 });

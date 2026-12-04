@@ -1,5 +1,7 @@
 "use client";
 
+// A card whose body folds is a module of its own, so a page placing only plain cards ships none of the fold's client
+// code.
 import { Button, Disclosure, DisclosurePanel, Heading } from "react-aria-components/Disclosure";
 
 import { textOf } from "@/core/copy";

@@ -1,17 +1,28 @@
 // @vitest-environment jsdom
+import { useState } from "react";
+
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
+import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
+import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ActScope } from "./DialogOverlay";
 
 import type { ActionAnswer } from "@/core/action";
 
+const passkey = vi.hoisted(() => ({ prompt: vi.fn() }));
+
+vi.mock("@/core/auth/browserClient", () => browserClientDouble(passkey.prompt));
+
 const NAME = COPY.page.adminSpielorte;
 const DONE: ActionAnswer = { ok: true, value: undefined };
+/** The control beside the question's button, which its act leaves standing. */
+const STAYS = COPY.shared.verb.create;
 
 describe("the kit's confirmation", () => {
   // The harm: a refused retirement closing its question, the reason it was refused shown nowhere.
@@ -57,6 +68,70 @@ describe("the kit's confirmation", () => {
     expect(described === null ? null : document.getElementById(described)?.textContent).toBe(COPY.kader.deregisterConsequence);
   });
 });
+
+// The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
+describe("the focus once a question's act is done", () => {
+  it("goes to the first control of the part around it where the act removed the question's button", async () => {
+    renderUnderNext(<LeavingQuestion />);
+    await retireThroughTheQuestion();
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: STAYS })));
+  });
+
+  it("goes there too where a touched act removed the button after its question closed", async () => {
+    const touch = Promise.withResolvers<{ data: null; error: null }>();
+    onTestFinished(() => touch.resolve({ data: null, error: null }));
+    passkey.prompt.mockImplementationOnce(() => touch.promise);
+    renderUnderNext(<LeavingQuestion touch />);
+    await retireThroughTheQuestion();
+    // The question closed before the touch, so React Aria gave the focus back to the button, which still stands.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.retire })));
+
+    await act(async () => touch.resolve({ data: null, error: null }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: STAYS })));
+  });
+
+  it("goes back to the question's button on „Zurück“", async () => {
+    renderUnderNext(<LeavingQuestion />);
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.back }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.retire })));
+  });
+
+  it("stays on the question's button as its act locks it", async () => {
+    const { rerender } = renderUnderNext(<LeavingQuestion />);
+    const button = screen.getByRole("button", { name: COPY.shared.verb.retire });
+    act(() => button.focus());
+
+    rerender(<LeavingQuestion locked />);
+    expect(document.activeElement).toBe(button);
+  });
+});
+
+/** A retirement's question in a part holding one more control, the act taking the question's button away. */
+function LeavingQuestion({ touch = false, locked = false }: { touch?: boolean; locked?: boolean }) {
+  const [shown, setShown] = useState(true);
+  return (
+    <ActScope>
+      <Button
+        variant="secondary"
+        label={STAYS}
+      />
+      {shown && (
+        <ConfirmDialog
+          question={{ verb: "retire", subject: NAME, consequence: COPY.kader.deregisterConsequence, tone: "danger" }}
+          trigger={{ label: COPY.shared.verb.retire, ...(locked ? { locked: true } : {}) }}
+          {...(touch ? { touch: true } : {})}
+          onConfirm={async () => {
+            setShown(false);
+            return DONE;
+          }}
+        />
+      )}
+    </ActScope>
+  );
+}
 
 /** A retirement's question, opened by its own button. */
 function RetireQuestion({ onConfirm }: { onConfirm: () => Promise<ActionAnswer> }) {
