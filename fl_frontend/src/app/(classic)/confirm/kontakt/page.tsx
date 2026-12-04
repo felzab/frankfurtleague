@@ -16,7 +16,7 @@ import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 
 import { ConfirmationFields } from "../ConfirmationFields";
-import { END, LINK_INVALID } from "../ends";
+import { END, LINK_INVALID_PAGE } from "../ends";
 import { alreadyDone, linkViewOf } from "../linkView";
 import { answerKontakt, objectKontakt } from "./answerKontakt";
 
@@ -32,8 +32,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const WORDS = SERVER_COPY.kontaktConfirmation;
-
-const INVALID: MailedState = { state: "end", ...LINK_INVALID };
 
 /**
  * `/confirm/kontakt`, the link a contact seat's mail carries, an application's or a team's season row's, on the
@@ -130,14 +128,14 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
 
 async function readState(): Promise<MailedState> {
   const token = await mailedLinkToken();
-  if (token === null) return INVALID;
+  if (token === null) return LINK_INVALID_PAGE;
 
   const view = await readView(token);
-  if (view === null) return INVALID;
+  if (view === null) return LINK_INVALID_PAGE;
 
   switch (view.state) {
     case "expired":
-      return INVALID;
+      return LINK_INVALID_PAGE;
     case "confirmed":
       return alreadyDone(view.answered_at, "confirmed", END.confirmed);
     case "declined":

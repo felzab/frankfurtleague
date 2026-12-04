@@ -15,7 +15,7 @@ import { TO_SIGN_IN } from "../ends";
 
 import type { CalendarDay } from "@/core/format";
 import type { FLAddressChangeWay } from "@/core/generated/client/types";
-import type { EndState } from "@/kit/MailedPage";
+import type { EndState, MailedState } from "@/kit/MailedPage";
 import type { DoneQuery } from "../ends";
 
 const WORDS = SERVER_COPY.addressChange;
@@ -25,6 +25,9 @@ export type Side = "previous" | "new";
 
 /** A link that holds no more at the press: answered, ended or refused since the page opened. */
 export const LINK_INVALID: EndState = linkInvalid(TO_ACCOUNT);
+
+/** The link no longer valid as its page opens on it. */
+export const LINK_INVALID_PAGE: MailedState = { state: "end", ...LINK_INVALID };
 
 /** What the person did through either link, as its done state says it and an opened-again link names it. */
 const DONE = {

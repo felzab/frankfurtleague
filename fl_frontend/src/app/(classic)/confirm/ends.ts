@@ -10,11 +10,14 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { linkInvalid } from "@/kit/mailedLinkState";
 import { TO_HOME } from "@/kit/StatusCard";
 
-import type { EndState } from "@/kit/MailedPage";
+import type { EndState, MailedState } from "@/kit/MailedPage";
 
 const WORDS = SERVER_COPY.entryConfirmation;
 
 export const LINK_INVALID: EndState = linkInvalid(TO_HOME);
+
+/** The link no longer valid as its page opens on it. */
+export const LINK_INVALID_PAGE: MailedState = { state: "end", ...LINK_INVALID };
 
 /** The way on to signing in, which a confirmed entry and a confirmed new address both lead to. */
 export const TO_SIGN_IN = { label: COPY.shared.verb.signIn, href: ROUTES.signIn.path() };

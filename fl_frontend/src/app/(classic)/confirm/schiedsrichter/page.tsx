@@ -16,7 +16,7 @@ import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 
 import { ConfirmationFields } from "../ConfirmationFields";
-import { END, LINK_INVALID } from "../ends";
+import { END, LINK_INVALID_PAGE } from "../ends";
 import { alreadyDone, linkViewOf } from "../linkView";
 import { answerSchiedsrichter } from "./answerSchiedsrichter";
 
@@ -28,8 +28,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const WORDS = SERVER_COPY.schiedsrichterConfirmation;
-
-const INVALID: MailedState = { state: "end", ...LINK_INVALID };
 
 /**
  * `/confirm/schiedsrichter`, the link a referee's entry mails them, on the mailed-page template: the question, with
@@ -46,15 +44,15 @@ const readView = cache(async (token: string) => runWithIncomingTrace(() => linkV
 
 async function readState(): Promise<MailedState> {
   const token = await mailedLinkToken();
-  if (token === null) return INVALID;
+  if (token === null) return LINK_INVALID_PAGE;
 
   const view = await readView(token);
-  if (view === null) return INVALID;
+  if (view === null) return LINK_INVALID_PAGE;
 
   switch (view.state) {
     // The entry goes when its link lapses, so an expired one stands only until the hourly pass next erases.
     case "expired":
-      return INVALID;
+      return LINK_INVALID_PAGE;
     case "confirmed":
       return alreadyDone(view.answered_at, "confirmed", END.confirmed);
     case "valid": {

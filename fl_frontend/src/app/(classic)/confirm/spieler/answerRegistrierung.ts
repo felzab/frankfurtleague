@@ -12,8 +12,8 @@ import { forgetMailedLink } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 
 import { entryDoneAt, LINK_INVALID } from "../ends";
+import { CONFIRMED, SPENT } from "../linkView";
 
-import type { Code } from "@/core/generated/client/types";
 import type { EndState } from "@/kit/MailedPage";
 import type { RegistrierungEnd } from "../ends";
 
@@ -30,12 +30,6 @@ const Answer = z.preprocess(
     text_versions: shape.text_versions,
   }),
 );
-
-/** The refusals that say the link holds no more since the page opened: lapsed or mistyped. */
-const SPENT: ReadonlySet<Code> = new Set<Code>(["link_invalid", "link_expired"]);
-
-/** The refusal saying the pupil confirmed already, in another tab or on another device: the one answer the link takes. */
-const CONFIRMED: ReadonlySet<Code> = new Set<Code>(["confirmation_exists"]);
 
 /**
  * A pupil's answer through their link: the birthdate, what of their name the site may show and the media consent,

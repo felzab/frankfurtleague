@@ -16,7 +16,7 @@ import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 
 import { ConfirmationFields } from "../ConfirmationFields";
-import { LINK_INVALID, REGISTRIERUNG_CONFIRMED } from "../ends";
+import { LINK_INVALID_PAGE, REGISTRIERUNG_CONFIRMED } from "../ends";
 import { alreadyDone, linkViewOf } from "../linkView";
 import { answerRegistrierung } from "./answerRegistrierung";
 
@@ -29,8 +29,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const WORDS = SERVER_COPY.registrierungConfirmation;
-
-const INVALID: MailedState = { state: "end", ...LINK_INVALID };
 
 /**
  * `/confirm/spieler`, the link a pupil's registration mails them, on the mailed-page template: the question, with
@@ -82,15 +80,15 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
 
 async function readState(): Promise<MailedState> {
   const token = await mailedLinkToken();
-  if (token === null) return INVALID;
+  if (token === null) return LINK_INVALID_PAGE;
 
   const view = await readView(token);
-  if (view === null) return INVALID;
+  if (view === null) return LINK_INVALID_PAGE;
 
   switch (view.state) {
     // The view reads a lapsed link and one whose club left the season alike.
     case "expired":
-      return INVALID;
+      return LINK_INVALID_PAGE;
     case "confirmed":
       return alreadyDone(view.answered_at, "confirmed", REGISTRIERUNG_CONFIRMED);
     case "valid":
