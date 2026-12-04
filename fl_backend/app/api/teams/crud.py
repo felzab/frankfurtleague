@@ -138,12 +138,15 @@ async def pull_a_team_to_enter(
     team_id: Any,
     # Required: the anchor below closes the race, so forgetting the session has to be a TypeError at the call.
     session: AsyncClientSession,
+    # Off for a dry run, whose snapshot takes no write and which has no race to close.
+    anchored: bool = True,
 ) -> Mapping[str, Any]:
     """The club a junction row is about to name, read for `team_retired` and for the identity the row copies."""
 
     # Anchored: a retirement judges junction rows and writes only the club, so only a write to the club puts an entry in
     # its write set.
-    return await pull_and_anchor_one_in_db(
+    read = pull_and_anchor_one_in_db if anchored else pull_one_from_db
+    return await read(
         collection=teams_collection, db_filter={"_id": team_id}, projection=["name", "shorthand", "inactive_since"], session=session
     )
 

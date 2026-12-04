@@ -19,6 +19,7 @@ from app.api.spielbestaetigungen.services import (
     build_held_filter,
     build_saison_reasons_filter,
     junction_names_of,
+    party_key,
     told_notice_data_of,
     told_notices_of,
     told_of_the_change,
@@ -314,6 +315,53 @@ async def owe_the_told_notices_in_session(
         for notice in notices
     ]
     await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
+
+
+async def pull_told_recipients(
+    *,
+    changes: Sequence[SpielChange],
+    saison_id: str,
+    spielbestaetigungen_collection: ReadCollection,
+    saison_teams_collection: ReadCollection,
+    schiedsrichter_collection: ReadCollection,
+    now: datetime,
+    session: AsyncClientSession,
+    # The clubs the write leaves holding no row of the season, whose seats its own read after the write finds empty.
+    seatless: Iterable[Any] = (),
+) -> list[FLSpielRecipient]:
+    """Each party `owe_the_told_notices_in_session` would mail for a write making `changes`, once and named, as a dry run answers it."""
+
+    left = set(seatless)
+    notices = await pull_told_notices(
+        changes=changes,
+        saison_id=saison_id,
+        spielbestaetigungen_collection=spielbestaetigungen_collection,
+        saison_teams_collection=saison_teams_collection,
+        schiedsrichter_collection=schiedsrichter_collection,
+        now=now,
+        session=session,
+    )
+    told = {party_key(notice.party): notice.party for notice in notices if notice.party.get("team_id") not in left}
+    parties = list(told.values())
+    team_ids = [party["team_id"] for party in parties if party["kind"] == "team"]
+    junctions = (
+        await pull_whole_from_db(
+            collection=saison_teams_collection,
+            db_filter={"saison_id": saison_id, "team_id": {"$in": team_ids}},
+            projection=["team_id", "name"],
+            session=session,
+        )
+        if team_ids
+        else []
+    )
+    names = await pull_party_names(
+        parties=parties,
+        team_names={row["team_id"]: row.get("name") for row in junctions},
+        schiedsrichter_collection=schiedsrichter_collection,
+        session=session,
+    )
+
+    return recipients_named(parties, names=names)
 
 
 async def owe_the_austritt_notices_in_session(

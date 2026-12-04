@@ -19,10 +19,11 @@ from app.api.address_change.services import (
     build_address_filter,
 )
 from app.api.address_change.system_router import get_address_change_address
-from app.api.identity.admin_router import post_erasure
+from app.api.identity.admin_router import get_erasure_view, post_erasure
 from app.api.identity.crud import find_sign_in, find_subject, unreferenced_of
 from app.api.identity.lookup import MoveCollections
-from app.api.identity.schemas import FLErasurePayload
+from app.api.identity.person_router import get_account_erasure_view
+from app.api.identity.schemas import FLErasureAddressPayload, FLErasurePayload
 from app.api.outbox.schemas import FLBanData, FLOutboxLink, FLOutboxReference, FLPasskeyData, FLRegistrierungLinkData
 from app.api.outbox.services import OwedMail, final_update, row_of
 from app.api.outbox.system_router import post_handout
@@ -914,6 +915,33 @@ class TestAHoldersOwnChange:
             found = [notice for notice in await told(database) if notice[0] == "withdrawn"]
 
         assert found == [("withdrawn", address, named, None, None) for address in sorted(recipients)]
+
+    @pytest.mark.parametrize(
+        ("held", "confirmed", "operator", "tells"),
+        [
+            pytest.param(True, True, OWNER, True, id="a holder's confirmed change"),
+            pytest.param(True, False, OWNER, False, id="a holder's change its new mailbox has not confirmed"),
+            pytest.param(False, True, OWNER, False, id="a confirmed change of an address holding no grant"),
+            pytest.param(True, True, ADMIN, False, id="a holder's change the administrator may not see, whose erasure is refused"),
+        ],
+    )
+    async def test_both_erasure_questions_are_told_whether_the_erasure_tells_every_holder(
+        self, mongo_replica_set_url: str, held: bool, confirmed: bool, operator: str, tells: bool
+    ):
+        """A question naming nobody the erasure mails lets a person confirm a mail to every administrator unawares."""
+
+        async with on_a_person(mongo_replica_set_url) as (database, client):
+            if held:
+                await granted(database)
+            minted = await (start(database, client) if held else administrator_starts(database, client))
+            if confirmed:
+                await answer(database, client, minted.token)
+            asked = FLErasureAddressPayload(email=NEW_EMAIL)
+            administrators = await call(get_erasure_view, database, client, view_data=asked, operator=operator)
+            persons = await call(get_account_erasure_view, database, client, identifier=NEW_EMAIL)
+
+        # The person's own question has no administrator to withhold a change from.
+        assert (administrators.tells_the_holders, persons.tells_the_holders) == (tells, held and confirmed)
 
     async def test_a_row_a_handover_names_waits_the_owner_s_week_and_its_mails_say_so(self, mongo_replica_set_url: str):
         """A day's wait would land after the role did, and the mailbox holding the owner's role would have moved in a day."""

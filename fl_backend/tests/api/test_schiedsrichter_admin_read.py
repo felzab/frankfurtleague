@@ -63,7 +63,7 @@ def unanswered(*, email: str = "dora@example.org", **fields: Any) -> dict[str, A
             False,
             id="retired, answered",
         ),
-        # Stored before the address rule moved: the rule refuses it, and every record still holds one.
+        # A stored record may hold an address the rule refuses.
         pytest.param(unanswered(email="no-address", **RETIRED), False, id="retired, never answered, a stored address the rule refuses"),
     ],
 )

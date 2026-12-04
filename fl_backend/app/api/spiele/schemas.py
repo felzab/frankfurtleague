@@ -655,6 +655,12 @@ FLSpielRecipient = Annotated[FLSpielRecipientTeam | FLSpielRecipientSchiedsricht
 FLSpielRecipientListAdapter: TypeAdapter[list[FLSpielRecipient]] = TypeAdapter(list[FLSpielRecipient])
 
 
+class FLSpielRecipientsResponse(BaseReadModel):
+    """Every party a write's `dry_run` finds it would mail about the fixtures it rewrites, each once and named."""
+
+    recipients: list[FLSpielRecipient]
+
+
 class FLPatchSpielDataResponse(BaseReadModel):
     """The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.
 

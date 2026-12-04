@@ -490,6 +490,7 @@ export interface FLAccountErasureViewResponse {
   schiedsrichter: FLAccountErasureSchiedsrichter[];
   seats: FLAccountErasureSeat[];
   spieler: FLAccountErasureSpieler | null;
+  tells_the_holders: boolean;
 }
 
 export type FLAction = (typeof FLAction)[keyof typeof FLAction];
@@ -2080,6 +2081,7 @@ export interface FLErasureViewResponse {
   spiele: number;
   /** @minimum 0 */
   spieler: number;
+  tells_the_holders: boolean;
 }
 
 export type FLRefusedFieldIn = (typeof FLRefusedFieldIn)[keyof typeof FLRefusedFieldIn];
@@ -4433,6 +4435,13 @@ export interface FLSpielPageResponse {
 }
 
 /**
+ * Every party a write's `dry_run` finds it would mail about the fixtures it rewrites, each once and named.
+ */
+export interface FLSpielRecipientsResponse {
+  recipients: (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[];
+}
+
+/**
  * One card: who was shown it, when, and its colour.
  *
  * A null `spieler_id` names nobody: a side whose club holds no squad still takes cards.
@@ -5582,6 +5591,11 @@ export type IdentityPostWithdrawalParams = {
   dry_run?: boolean;
 };
 
+export type SaisonsSwapGruppenParams = {
+  /** Report whom this exchange would mail, and write nothing */
+  dry_run?: boolean;
+};
+
 export type SchiedsrichterPostSchiedsrichterParams = {
   /** Judge this write as it would be judged, and write nothing */
   dry_run?: boolean;
@@ -5616,5 +5630,10 @@ export type TeamsGetTeamsAdminParams = {
 
 export type TeamsPutKontaktSeatParams = {
   /** Judge this write as it would be judged, and write nothing */
+  dry_run?: boolean;
+};
+
+export type TeamsReplaceSaisonTeamParams = {
+  /** Report whom this replacement would mail, and write nothing */
   dry_run?: boolean;
 };

@@ -92,8 +92,8 @@ class FLSchiedsrichterConfirmationRecord(FLConfirmation):
 class FLSchiedsrichterKontakt(FLKontakt):
     """A referee's channel as the administration reads it."""
 
-    # Required as the record requires it, and with no rule: a row stored before the address rule moved still reads,
-    # rather than answering 500 for the whole list.
+    # Required as the record requires it, and with no rule: a stored row may hold an address the rule refuses, and it
+    # reads rather than answering 500 for the whole list.
     email: str
 
 
@@ -153,8 +153,7 @@ class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
     confirmation: FLConfirmation
     # Null until the referee confirms.
     einwilligung: FLSchiedsrichterAnswer | None
-    # Whether bringing the referee back mails them a fresh link, judged by the rule the press itself judges by, so the
-    # question before the press names the mail it sends; false for a referee who is not retired.
+    # Whether bringing the referee back mails them a fresh link; false for a referee who is not retired.
     reactivation_mails_link: bool
 
 

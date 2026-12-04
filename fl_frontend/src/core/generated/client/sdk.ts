@@ -138,6 +138,7 @@ import type {
   FLSpielorteSingleResponse,
   FLSpielPageResponse,
   FLSpielplanResponse,
+  FLSpielRecipientsResponse,
   FLSpieltagAdminResponse,
   FLSubjectResponse,
   FLSwapGruppenPayload,
@@ -152,6 +153,7 @@ import type {
   GrantsPostGrantParams,
   GrantsPostHandoverParams,
   IdentityPostWithdrawalParams,
+  SaisonsSwapGruppenParams,
   SchiedsrichterPatchSchiedsrichterParams,
   SchiedsrichterPostSchiedsrichterParams,
   SpieleGetSpieleSpielplanParams,
@@ -159,6 +161,7 @@ import type {
   SpielerGetSpielerAdminParams,
   TeamsGetTeamsAdminParams,
   TeamsPutKontaktSeatParams,
+  TeamsReplaceSaisonTeamParams,
 } from "./types.ts";
 
 const getHeaders = (
@@ -1555,7 +1558,7 @@ export const getSaisonsGetSaisonsAdminUrl = () => {
 };
 
 /**
- * Every season, the `future` ones included, each with its start, play and decision states and its counts.
+ * Every season, the newest first and the `future` ones included, each with its start, play and decision states and its counts.
  *
  * `next_saison_id` is the id the next create mints, and `refusals.create` the code that create would be refused with
  * now, or null.
@@ -1705,23 +1708,29 @@ export const saisonsActivateSaison = async (saisonId: string, options?: Paramete
   });
 };
 
-export const getSaisonsSwapGruppenUrl = (saisonId: string) => {
-  return `/api/saisons/${encodeURIComponent(String(saisonId))}/gruppen/swap`;
+export const getSaisonsSwapGruppenUrl = (saisonId: string, params?: SaisonsSwapGruppenParams) => {
+  const stringifiedParams = serializeQuery(params);
+
+  return stringifiedParams.length > 0
+    ? `/api/saisons/${encodeURIComponent(String(saisonId))}/gruppen/swap?${stringifiedParams}`
+    : `/api/saisons/${encodeURIComponent(String(saisonId))}/gruppen/swap`;
 };
 
 /**
- * Exchange the groups of two clubs entered in this season, as one write.
+ * Exchange the groups of two clubs entered in this season, as one write, answering 204.
  *
  * Every group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither
  * `tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.
+ * A `dry_run` is refused as the exchange would be, writes nothing, and answers every party the exchange would mail.
  * @summary Exchange two teams' groups
  */
 export const saisonsSwapGruppen = async (
   saisonId: string,
   fLSwapGruppenPayload: FLSwapGruppenPayload,
-  options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<void> => {
-  return adminKeyTransport<void>(getSaisonsSwapGruppenUrl(saisonId), {
+  params?: SaisonsSwapGruppenParams,
+  options?: Parameters<typeof adminKeyDryRunTransport>[1],
+): Promise<FLSpielRecipientsResponse | void> => {
+  return adminKeyDryRunTransport<FLSpielRecipientsResponse | void>(getSaisonsSwapGruppenUrl(saisonId, params), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -3193,24 +3202,30 @@ export const teamsGetTeamOverview = async (
   });
 };
 
-export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string) => {
-  return `/api/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}/replace`;
+export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string, params?: TeamsReplaceSaisonTeamParams) => {
+  const stringifiedParams = serializeQuery(params);
+
+  return stringifiedParams.length > 0
+    ? `/api/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}/replace?${stringifiedParams}`
+    : `/api/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}/replace`;
 };
 
 /**
- * Hand this season's row, and every fixture on it, to another club, keeping the schedule.
+ * Hand this season's row, and every fixture on it, to another club, keeping the schedule, answering 204.
  *
  * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
- * still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
+ * still on a fixture that a lifted call-off told it is on is told what the change of club means for it. A `dry_run`
+ * is refused as the replacement would be, writes nothing, and answers every party the replacement would mail.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeam = async (
   teamId: string,
   saisonId: string,
   fLReplaceSaisonTeamPayload: FLReplaceSaisonTeamPayload,
-  options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<void> => {
-  return adminKeyTransport<void>(getTeamsReplaceSaisonTeamUrl(teamId, saisonId), {
+  params?: TeamsReplaceSaisonTeamParams,
+  options?: Parameters<typeof adminKeyDryRunTransport>[1],
+): Promise<FLSpielRecipientsResponse | void> => {
+  return adminKeyDryRunTransport<FLSpielRecipientsResponse | void>(getTeamsReplaceSaisonTeamUrl(teamId, saisonId, params), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),

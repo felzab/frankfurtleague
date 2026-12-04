@@ -152,6 +152,8 @@ class FLAccountErasureView(BaseModel):
 class FLAccountErasureViewResponse(FLAccountErasureView, BaseReadModel):
     # The tier of the live grant the address holds, read in the preview's snapshot as the press reads it.
     admin_tier: FLAdminTier | None
+    # Whether ending a change of another address naming this one mails every holder, as the erasure itself judges it.
+    tells_the_holders: bool
 
 
 # The most addresses one references call judges, each costing about a millisecond, so one call stays far inside the
@@ -223,6 +225,8 @@ class FLErasureViewResponse(BaseReadModel):
     # The address's own live change, and each other address's naming it that this administrator may see.
     address_change: int = Field(ge=0)
     grants: int = Field(ge=0)
+    # Whether ending a change of another address naming this one mails every holder, as the erasure itself judges it.
+    tells_the_holders: bool
 
 
 # The erasure's address, as both answer a mailed request for every record the address holds.

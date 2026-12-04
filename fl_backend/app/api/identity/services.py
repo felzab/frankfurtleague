@@ -212,6 +212,7 @@ def compose_erasure_view(
     address_change_rows: Sequence[Mapping[str, Any]],
     grant_rows: Sequence[Mapping[str, Any]],
     spiele: int,
+    tells_the_holders: bool,
 ) -> FLErasureViewResponse:
     """The administrator's counts, from the rows the erasure's own subject read holds, a contact counted per seat."""
 
@@ -224,6 +225,7 @@ def compose_erasure_view(
         spiele=spiele,
         address_change=len(address_change_rows),
         grants=len(grant_rows),
+        tells_the_holders=tells_the_holders,
     )
 
 

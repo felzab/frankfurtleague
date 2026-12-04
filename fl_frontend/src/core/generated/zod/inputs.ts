@@ -1439,10 +1439,11 @@ export const SaisonsActivateSaisonParams = zod.object({
 });
 
 /**
- * Exchange the groups of two clubs entered in this season, as one write.
+ * Exchange the groups of two clubs entered in this season, as one write, answering 204.
  *
  * Every group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither
  * `tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.
+ * A `dry_run` is refused as the exchange would be, writes nothing, and answers every party the exchange would mail.
  * @summary Exchange two teams' groups
  */
 export const SaisonsSwapGruppenParams = zod.object({
@@ -3047,10 +3048,11 @@ export const TeamsGetTeamOverviewParams = zod.object({
 });
 
 /**
- * Hand this season's row, and every fixture on it, to another club, keeping the schedule.
+ * Hand this season's row, and every fixture on it, to another club, keeping the schedule, answering 204.
  *
  * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
- * still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
+ * still on a fixture that a lifted call-off told it is on is told what the change of club means for it. A `dry_run`
+ * is refused as the replacement would be, writes nothing, and answers every party the replacement would mail.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeamPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

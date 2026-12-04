@@ -21,6 +21,7 @@ const NO_RECORDS: FLErasureViewResponse = {
   spiele: 0,
   address_change: 0,
   grants: 0,
+  tells_the_holders: false,
 };
 
 /** What the backend holds for the case, and whether the erased address's account stood when the records went. */

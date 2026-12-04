@@ -401,6 +401,17 @@ async def tell_the_holders_in_session(
     )
 
 
+async def its_end_tells_the_holders(
+    record: Mapping[str, Any], *, grants_collection: ReadCollection, session: AsyncClientSession | None
+) -> bool:
+    """Whether ending this change in its wait tells the holders: one the new mailbox confirmed, of an address holding a grant."""
+
+    if record.get("confirmed_at") is None:
+        return False
+
+    return await live_grant_of(str(record["address"]), grants_collection=grants_collection, session=session) is not None
+
+
 async def tell_the_holders_of_the_end_in_session(
     record: Mapping[str, Any],
     *,
@@ -412,9 +423,7 @@ async def tell_the_holders_of_the_end_in_session(
 ) -> None:
     """The withdrawal's notice of a holder's change ended in its wait, `record` as it stood: one not yet started told nobody."""
 
-    if record.get("confirmed_at") is None:
-        return
-    if await live_grant_of(str(record["address"]), grants_collection=grants_collection, session=session) is None:
+    if not await its_end_tells_the_holders(record, grants_collection=grants_collection, session=session):
         return
 
     await tell_the_holders_in_session(
@@ -748,6 +757,18 @@ def others_naming(rows: Sequence[Mapping[str, Any]], identifier: str) -> list[Ma
     """The changes of other addresses naming this one as their new address."""
 
     return [row for row in rows if row.get("address") != identifier]
+
+
+async def an_erasure_tells_the_holders(
+    rows: Sequence[Mapping[str, Any]], identifier: str, *, grants_collection: ReadCollection, session: AsyncClientSession | None
+) -> bool:
+    """Whether erasing this address tells the holders of a change it ends, `rows` the changes `end_the_address_changes_in_session` is handed."""
+
+    for row in others_naming(rows, identifier):
+        if await its_end_tells_the_holders(row, grants_collection=grants_collection, session=session):
+            return True
+
+    return False
 
 
 def known_to_the_new_mailbox(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
