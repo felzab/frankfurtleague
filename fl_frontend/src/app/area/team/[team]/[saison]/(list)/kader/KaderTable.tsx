@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { KONTAKT_EMAIL, KONTAKT_MAILTO } from "@/core/brand";
+import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { byShirtNumber, kaderName, rolleMarkOf } from "@/features/spieler/constants";
@@ -14,7 +14,6 @@ import { KaderRowDialog } from "./KaderRowDialog";
 import type { BoxRules } from "@/core/boxRules";
 import type { FLKaderResponse, FLKaderRow } from "@/core/generated/client/types";
 import type { TableHead, TableRow } from "@/kit/Table";
-import type { Route } from "next";
 
 /**
  * The squad in shirt-number order, rows wearing none last, each group in the read's own order: a live row opens its
@@ -52,7 +51,7 @@ const EMPTY = {
   one: true,
   searchPlural: COPY.shared.spieler,
   glyph: "teams",
-  line: AREA_COPY.team.registrierung.linkFromLeague({ href: KONTAKT_MAILTO as Route, label: { record: KONTAKT_EMAIL } }),
+  line: AREA_COPY.team.registrierung.linkFromLeague(KONTAKT_LINK),
 } as const;
 
 /**
