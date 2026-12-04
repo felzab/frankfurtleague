@@ -37,15 +37,22 @@ const options = {
   // has no effect in this driver. A store answering all but commits holds a sign-in that long.
 };
 
-let client: MongoClient | undefined;
+/**
+ * Where the process holds its one client, under a key from the runtime-wide symbol registry: the server's bundles may
+ * each evaluate their own copy of this module, the instrumentation hook's among them, and the boot's repair below must
+ * repair the client every copy reads.
+ */
+const CLIENT = Symbol.for("fl.signInStore");
+
+const holder = globalThis as { [CLIENT]?: MongoClient };
 
 /**
  * The one client this process opens, built on the first call rather than at import: `next build` and
  * the unit tier import this module holding no URI, and the driver connects on first use either way.
  */
 export function signInStore(): MongoClient {
-  client ??= new MongoClient(mongodbUri(), options);
-  return client;
+  holder[CLIENT] ??= new MongoClient(mongodbUri(), options);
+  return holder[CLIENT];
 }
 
 /**
