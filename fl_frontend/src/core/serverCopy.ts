@@ -481,25 +481,16 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * A ban's notice, the one record this reader ever gets, whose sign-in the ban ends: Art. 13 asks its basis and
-     * rights here, and the shell's objection closes it.
+     * A ban's notice, the one record its reader ever gets: Art. 13 asks the rights here, the transparency guidelines
+     * what would surprise the reader, and the shell's objection closes it.
      */
     ban: {
       subject: "Deine E-Mail-Adresse ist gesperrt",
       lead: "Die Verwaltung hat deine E-Mail-Adresse gesperrt.",
       effect: "Mit ihr kannst du dich nicht anmelden und bekommst keine E-Mails der Liga.",
       ends: (saison: string) => `Die Sperre endet nach der ${COPY.shared.saisonNameBound(saison)} von selbst.`,
-      stored: "In der Sperrliste stehen deine Adresse, der Grund und das Datum.",
-      account:
-        "Dein Konto bleibt, solange unter dieser Adresse ein Eintrag bei uns besteht. Die Sperre bleibt auch nach einer Löschung bis zu ihrem Ende.",
-      basis:
-        "Wir speichern das auf Grundlage unseres berechtigten Interesses, den Spielbetrieb vor Störungen zu schützen (Art.\u00A06 Abs.\u00A01 lit.\u00A0f DSGVO).",
-      rights: (address: string) =>
-        [
-          "Für eine Kopie deiner Daten, ihre Löschung, den Widerruf einer Einwilligung oder Fragen zur Sperre schreib uns an ",
-          { address },
-          ".",
-        ] as const,
+      afterErasure: "Die Sperre bleibt bis zu ihrem Ende, auch wenn wir deine übrigen Daten löschen.",
+      rights: (address: string) => ["Für eine Kopie oder die Löschung deiner Daten schreib uns an ", { address }, "."] as const,
     },
 
     /** The notice to every holder and the person named, one body for every reader, by what changed. */
