@@ -42,15 +42,16 @@ const entryOf = ({ label, tone, locked, onPress }: SideAct): MenuEntry =>
 /**
  * The two forms a list's box picks between, by its own width as the table's rows are (`Table`'s `stacks`): each form
  * is drawn and one shows, as a table's chips are drawn on the name's line and in the status column. A form's wrapper
- * gives way to its parts, so the buttons stand in the row's line of acts as its own items would.
+ * gives way to its parts, so the buttons stand in the row's line of acts as its own items would. A `wide` list's
+ * forms part at 62 rem, where its rows do.
  */
-const WIDE_CLASSES = "contents @max-2xl:hidden";
-const NARROW_CLASSES = "contents @2xl:hidden";
+const WIDE_CLASSES = { list: "contents @max-2xl:hidden", wide: "contents @max-[62rem]:hidden" } as const;
+const NARROW_CLASSES = { list: "contents @2xl:hidden", wide: "contents @min-[62rem]:hidden" } as const;
 
 /**
  * A row's side acts, the ones beside what the row is for, such as a running change's fresh link and its ending or a
  * seat's link and its edit. The list decides their form, never the row, so the rows of one list stand alike. In a box
- * of 42 rem or more, a table's, each act is its labelled button, a destroying one in the outlined danger look and a
+ * of 42 rem or more, 62 in a `wide` list, a table's, each act is its labelled button, a destroying one in the outlined danger look and a
  * locked one dimmed, saying why on hover, focus and press (`Button`'s `locked`). In a narrower box, a phone's, every
  * row's acts fold into one „⋯“ at the row's end, which opens the kit's menu on the acts in their order, a destroying
  * one after the others, each entry its words alone, and a locked one dimmed with its reason as the line under it. A
@@ -58,7 +59,17 @@ const NARROW_CLASSES = "contents @2xl:hidden";
  *
  * `children` are the questions and dialogs the acts open, each on the open state its act's press sets.
  */
-export function SideActs({ acts, children }: { acts: ReadonlyArray<SideAct>; children?: ReactNode }) {
+export function SideActs({
+  acts,
+  wide = false,
+  children,
+}: {
+  acts: ReadonlyArray<SideAct>;
+  /** The acts of a `wide` list's rows (`Table`'s `wide`), whose forms part where its rows stack. */
+  wide?: boolean;
+  children?: ReactNode;
+}) {
+  const stacks = wide ? "wide" : "list";
   const menu = (
     <Menu
       label={COPY.template.more}
@@ -77,7 +88,7 @@ export function SideActs({ acts, children }: { acts: ReadonlyArray<SideAct>; chi
   return (
     // An act can end the row it stands on, while its button, its „⋯“ or the question it opened holds the focus.
     <FocusOnLeave>
-      <span className={WIDE_CLASSES}>
+      <span className={WIDE_CLASSES[stacks]}>
         {acts.map((act) => (
           <Button
             key={act.label}
@@ -89,7 +100,7 @@ export function SideActs({ acts, children }: { acts: ReadonlyArray<SideAct>; chi
           />
         ))}
       </span>
-      <span className={NARROW_CLASSES}>{menu}</span>
+      <span className={NARROW_CLASSES[stacks]}>{menu}</span>
       {children}
     </FocusOnLeave>
   );
