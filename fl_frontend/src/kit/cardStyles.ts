@@ -70,6 +70,24 @@ export const columnHead = tv({
 });
 
 /**
+ * The base every kit table extends, a list's, the Tabelle's standing and a line-up's, so each reads as every other list
+ * of the kit and a ruling on a table's cells reaches all three from here.
+ */
+export const tableBase = tv({
+  slots: {
+    sheet: "w-full border-collapse text-sm",
+    headRow: columnHead().rule(),
+    // The column head's look, which every subhead inside a card shares, so the heads never compete with the card's band.
+    head: columnHead().text(),
+    cell: "px-3 whitespace-nowrap",
+    // The name takes the room the other columns leave.
+    name: "w-full px-3 py-2",
+    // A row's last cell, as narrow as what it holds: a chevron, or a line-up's act.
+    end: "w-0 pe-3",
+  },
+});
+
+/**
  * How a row holds its name and its chips, wherever the chips stand on the name's line: a list's stacked row, a card's,
  * a seat's, a party's and a line-up's alike. The chips stand directly after the name, to its right, and the name gives
  * way to them: the line is a wrapping flex row, which breaks by its items' hypothetical sizes (CSS Flexible Box Layout

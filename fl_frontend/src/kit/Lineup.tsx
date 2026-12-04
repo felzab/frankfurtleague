@@ -6,7 +6,7 @@ import { textOf } from "@/core/copy";
 import { formatNumber } from "@/core/format";
 
 import { Button } from "./Button";
-import { card, columnHead, nameWithChips, rowHeight, stacked } from "./cardStyles";
+import { card, nameWithChips, rowHeight, stacked, tableBase } from "./cardStyles";
 import { Tick } from "./Checkbox";
 import { Chip } from "./Chip";
 import { CutText } from "./CutText";
@@ -24,10 +24,11 @@ import type { RolleMarkProps } from "./RolleMark";
 /**
  * The block's look, which `Lineup` draws from: two cards, each a table of one row a pupil at every
  * width, its tick and its act in the row, a phone's included, where the kit's `Table` stacks a row's acts under its
- * words. The cards, the column heads and the hairlines are the shared recipes', and the cells set as `Table`'s do, so a
- * line-up reads as every other list of the kit. Each table's box is the container its rows read, at a list's width.
+ * words. The cards, the hairlines and the tables' heads and cells are the shared recipes' (`tableBase`), so a line-up
+ * reads as every other list of the kit. Each table's box is the container its rows read, at a list's width.
  */
 const lineup = tv({
+  extend: tableBase,
   slots: {
     card: card().root(),
     // A block among an editor's boxes, so its head stands in the 16 px every box of the editor pads its head with.
@@ -36,15 +37,11 @@ const lineup = tv({
     count: card().count(),
     // `w-full`: the name's column takes the room the others leave; `overflow-x-auto` as every kit table's box.
     box: card().body({ class: "@container w-full overflow-x-auto" }),
-    sheet: "w-full border-collapse text-sm",
-    headRow: columnHead().rule(),
-    head: columnHead().text(),
     row: `relative ${rowHeight({ form: "fixed" })} ${stacked()}`,
-    // The name takes the room the facts leave and is cut with „…“ where it is longer. A phone's line holds a name's
-    // least width and „Nachnominiert“ only one over the other: a name over its chip is 42 px, which 6 px of padding
-    // keep inside the row's 56 on a touch screen and 4 inside its 52 with a mouse, so such a row stands as tall as one
-    // without a chip.
-    name: "w-full px-3 py-2 @max-2xl:py-1 pointer-coarse:@max-2xl:py-1.5",
+    // A phone's line holds a name's least width and „Nachnominiert“ only one over the other: a name over its chip is
+    // 42 px, which 6 px of padding keep inside the row's 56 on a touch screen and 4 inside its 52 with a mouse, so such a
+    // row stands as tall as one without a chip.
+    name: "@max-2xl:py-1 pointer-coarse:@max-2xl:py-1.5",
     // The line's least width is the name's, 5 rem, so the facts beside it narrow the column to no less. No status
     // column: a row's tick and act stand taller than its name's line, which a row of several lines cannot centre
     // against them.
@@ -52,8 +49,6 @@ const lineup = tv({
     // The row's own line under its name, inside the row's height while it is one line. It wraps rather than being cut,
     // since a touch reaches no tooltip, and a word breaks anywhere, so the line never widens the name's column.
     line: "block text-xs wrap-anywhere",
-    cell: "px-3 whitespace-nowrap",
-    end: "w-0 pe-3",
     acts: "flex items-center justify-end",
   },
   variants: {

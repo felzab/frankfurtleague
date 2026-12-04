@@ -4,7 +4,7 @@ import { boundBy, LINE_SEPARATOR, lineOf, textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 
 import { AddressWords, addressWords, isAddress } from "./AddressWords";
-import { cardHover, cardSurface, columnHead, nameWithChips, rowHeight, stacked } from "./cardStyles";
+import { cardHover, cardSurface, nameWithChips, rowHeight, stacked, tableBase } from "./cardStyles";
 import { Chip } from "./Chip";
 import { CutRow, CutText } from "./CutText";
 import { EmptyState } from "./EmptyState";
@@ -188,21 +188,11 @@ const PHONE_WRAPS_CLASSES = "@max-2xl:wrap-anywhere @max-2xl:whitespace-normal";
  * stand after its name.
  */
 const table = tv({
+  extend: tableBase,
   slots: {
-    // The column head's look, which every subhead inside a card shares, so the column heads never compete
-    // with the card's head band.
-    head: columnHead().text(),
-    sheet: "w-full border-collapse text-sm",
-    headRow: columnHead().rule(),
     // `thead` and `tbody`, whose rows a stacked list sets in the table's own tracks.
     part: "",
     row: `relative ${rowHeight({ form: "table" })} ${stacked()}`,
-    cell: "px-3 whitespace-nowrap",
-    // The name takes the room the facts leave, which it shares with a column that gives way (`shares`), and is cut with
-    // „…“ where it is longer (`nameLine`).
-    name: "w-full px-3 py-2",
-    // A linked row's last cell, as narrow as the chevron that says the row leads on.
-    end: "w-0 pe-3",
     // A prose or a stack table's cell's column label on a stacked row, drawn for the eye alone: the read head names the
     // column.
     label: "",
