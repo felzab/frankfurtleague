@@ -368,7 +368,6 @@ export const SERVER_COPY = catalogue({
       /** Around its day, as `entryConfirmation.mailDeadline`. */
       deadline: (day: string) => bewerbungDeadline(day),
       registeredAs: "Eingetragen als",
-      status: "Stand der Bewerbung",
       /**
        * A seat's link mail, and the fresh link „Sitz bearbeiten“ mails: each seat holds its own days, so it says one day
        * alone. It opens on its page's opening, `kontaktConfirmation.opening.named`, as every confirmation mail does.
@@ -462,7 +461,7 @@ export const SERVER_COPY = catalogue({
         noticeSubject: "Deine E-Mail-Adresse soll sich ändern",
         noticeLead: "Die Verwaltung hat eine neue E-Mail-Adresse für dich eingetragen.",
         /** Its wait, to the address on file and on the administration's question alike, neither of whom confirms. */
-        waits: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem sie die Änderung bestätigt hat.`,
+        waits: (wait: Wait) => `Die Änderung gilt erst ${waitWords(wait).span}, nachdem die neue Adresse sie bestätigt hat.`,
         noticeStop: "Bis dahin kannst du die Änderung stoppen.",
       },
     },
@@ -592,6 +591,8 @@ export const SERVER_COPY = catalogue({
   },
   accountErasure: {
     question: "Alles oben wird endgültig gelöscht.",
+    mailTo: ADMIN_COPY.facts.mailTo,
+    toldHolders: ADMIN_COPY.mailTo.holders,
   },
 
   /**
@@ -846,12 +847,12 @@ export const SERVER_COPY = catalogue({
       },
       bewerbung: {
         heading: "Bewerbung einer Schule",
-        form: "Das Bewerbungsformular fragt Angaben zur Schule und zu ihrem Team ab, darunter die Anschrift der Schule. Für jede Rolle fragt es Name, E-Mail-Adresse und Telefonnummer einer Person ab. Die Rollen sind Trainerin oder Trainer, Ansprechperson und Stellvertretung. Eine Person kann zwei Rollen haben. Freiwillig sind nur die Website der Schule, der Trikotsatz und der Wunschgegner. Die Angaben zu den Kontaktpersonen erhalten wir von der Person, die die Bewerbung einreicht.",
+        form: "Das Bewerbungsformular fragt Angaben zur Schule und zu ihrem Team ab, darunter die Anschrift der Schule. Für jeden Sitz fragt es Name, E-Mail-Adresse und Telefonnummer einer Person ab. Die Sitze sind Trainerin oder Trainer, Ansprechperson und Stellvertretung. Eine Person kann 2 Sitze haben. Freiwillig sind nur die Website der Schule, der Trikotsatz und der Wunschgegner. Die Angaben zu den Kontaktpersonen erhalten wir von der Person, die die Bewerbung einreicht.",
         confirmation: (days: number, trainerAge: number, otherAge: number) =>
-          `Jede Kontaktperson bestätigt ihren Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} über einen eigenen Link mit ihrem Geburtsdatum, oder sie widerspricht ihm. Das gilt auch, wenn wir sie selbst eintragen. Liegen an einer E-Mail-Adresse schon mehrere offene Links der Saison, bekommt sie keinen weiteren, außer die Liga sendet ihn. Das Mindestalter ist ${boundBy(formatNumber(otherAge), "Jahre")}. Für eine Trainerin oder einen Trainer ohne zweite Rolle ist es ${boundBy(formatNumber(trainerAge), "Jahre")}.`,
+          `Jede Kontaktperson bestätigt ihren Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} über einen eigenen Link mit ihrem Geburtsdatum, oder sie widerspricht ihm. Das gilt auch, wenn wir sie selbst eintragen. Liegen an einer E-Mail-Adresse schon mehrere offene Links der Saison, bekommt sie keinen weiteren, außer die Liga sendet ihn. Das Mindestalter ist ${boundBy(formatNumber(otherAge), "Jahre")}. Für eine Trainerin oder einen Trainer ohne zweiten Sitz ist es ${boundBy(formatNumber(trainerAge), "Jahre")}.`,
         // An objection's mail names the seat it emptied, never its holder.
         visibility:
-          "Widerspricht eine Kontaktperson, erfährt die Ansprechperson ihre Rolle, nicht ihren Namen. Die Kontaktpersonen eines Teams sehen in dessen Übersicht die Namen und Rollen der anderen und wer bestätigt hat. E-Mail-Adresse, Telefonnummer und Geburtsdatum der anderen sehen sie nicht.",
+          "Widerspricht eine Kontaktperson, erfährt die Ansprechperson ihren Sitz, nicht ihren Namen. Die Kontaktpersonen eines Teams sehen in dessen Übersicht die Namen und Sitze der anderen und wer bestätigt hat. E-Mail-Adresse, Telefonnummer und Geburtsdatum der anderen sehen sie nicht.",
         outcome:
           "Widerspricht eine Kontaktperson, entfernen wir ihre Angaben aus der Bewerbung. Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung und schreiben das allen, die ihren Eintrag bestätigt haben. Haben wir sie direkt bei einem Team eingetragen, löschen wir nur ihren Eintrag.",
       },

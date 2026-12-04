@@ -71,19 +71,19 @@ export function requiredOf(values: RequiredValues, saisonPhase: FLSaisonPhase): 
   return needed.flatMap(([box, empty]) => (empty ? [box] : []));
 }
 
-/** The referee's proposal as „Übernehmen“ carries it into the result's fields, and the report's version it stamps. */
-export type Proposal = { version: number; values: Partial<SpielValues> };
+/** The report's proposed result as „Übernehmen“ carries it into the fields, and the report's version it stamps. */
+export type ErgebnisVorschlag = { version: number; values: Partial<SpielValues> };
 
-/** Whether these values still hold the proposal, every field it sets at the value it sets. */
-const holdsProposal = (proposal: Proposal | null, values: SpielValues) =>
-  proposal !== null && Object.entries(proposal.values).every(([key, value]) => values[key as keyof SpielValues] === value);
+/** Whether these values still hold the proposed result, every field it sets at the value it sets. */
+const holdsErgebnisVorschlag = (ergebnisVorschlag: ErgebnisVorschlag | null, values: SpielValues) =>
+  ergebnisVorschlag !== null && Object.entries(ergebnisVorschlag.values).every(([key, value]) => values[key as keyof SpielValues] === value);
 
 /**
  * The report's version a save stamps adopted: only once „Übernehmen“ was pressed, and only while the values the save
- * stores still hold its proposal, so a result changed after it is never recorded as the report's; else none.
+ * stores still hold its proposed result, so a result changed after it is never recorded as the report's; else none.
  */
-export const adoptsBerichtOf = (proposal: Proposal | null, pressed: boolean, saved: SpielValues): number | null =>
-  pressed && proposal !== null && holdsProposal(proposal, saved) ? proposal.version : null;
+export const adoptsBerichtOf = (ergebnisVorschlag: ErgebnisVorschlag | null, pressed: boolean, saved: SpielValues): number | null =>
+  pressed && ergebnisVorschlag !== null && holdsErgebnisVorschlag(ergebnisVorschlag, saved) ? ergebnisVorschlag.version : null;
 
 const figure = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
 

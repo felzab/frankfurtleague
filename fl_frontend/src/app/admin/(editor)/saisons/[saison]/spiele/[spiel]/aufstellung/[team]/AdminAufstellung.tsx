@@ -27,7 +27,6 @@ export function AdminAufstellung({
   title: PageTitle;
   chip?: ChipProps;
   lead: Copy;
-  /** Its season has finished, and the write refuses every change to it. */
   closed?: Copy;
 }) {
   const { editor, barText, block } = useAufstellungEditor({

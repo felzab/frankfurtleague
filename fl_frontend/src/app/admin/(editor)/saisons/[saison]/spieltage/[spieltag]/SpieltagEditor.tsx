@@ -28,7 +28,6 @@ export function SpieltagEditor({
   record: EditorRecord<SpieltagValues>;
   /** Read on the server, where the save's lane is. */
   rules: BoxRules;
-  /** Its season has finished, and the write refuses every change to it. */
   closed?: Copy;
 }) {
   const editor = useEditor(record, saveSpieltag);

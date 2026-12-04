@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { adoptsBerichtOf } from "./spielValues";
 
-import type { Proposal, SpielValues } from "./spielValues";
+import type { ErgebnisVorschlag, SpielValues } from "./spielValues";
 
 const STORED: SpielValues = {
   team1: "64b000000000000000000003",
@@ -23,7 +23,7 @@ const STORED: SpielValues = {
 };
 
 /** The referee's report proposing 3:1, at its second version. */
-const PROPOSAL: Proposal = { version: 2, values: { sonderereignis: "", hasErgebnis: true, tore1: "3", tore2: "1" } };
+const ERGEBNIS_VORSCHLAG: ErgebnisVorschlag = { version: 2, values: { sonderereignis: "", hasErgebnis: true, tore1: "3", tore2: "1" } };
 
 const ADOPTED = { ...STORED, hasErgebnis: true, tore1: "3", tore2: "1" };
 
@@ -31,10 +31,10 @@ const ADOPTED = { ...STORED, hasErgebnis: true, tore1: "3", tore2: "1" };
 // nobody took over, and nothing on the screen says so.
 describe("the report a match save stamps adopted", () => {
   it("is none where a goal changed after „Übernehmen“", () => {
-    expect(adoptsBerichtOf(PROPOSAL, true, { ...ADOPTED, tore2: "2" })).toBeNull();
+    expect(adoptsBerichtOf(ERGEBNIS_VORSCHLAG, true, { ...ADOPTED, tore2: "2" })).toBeNull();
   });
 
   it("is none where the result matches the proposal but „Übernehmen“ was never pressed", () => {
-    expect(adoptsBerichtOf(PROPOSAL, false, ADOPTED)).toBeNull();
+    expect(adoptsBerichtOf(ERGEBNIS_VORSCHLAG, false, ADOPTED)).toBeNull();
   });
 });

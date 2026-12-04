@@ -63,7 +63,15 @@ export interface Mail {
    * The one facts block: a column of rows under the title naming them, the sign-in code, or a link a reader passes
    * on, standing alone in its box.
    */
-  readonly block?: { readonly title: Copy; readonly facts: readonly Fact[] } | { readonly code: string } | { readonly link: string };
+  readonly block?:
+    | {
+        readonly title: Copy;
+        readonly facts: readonly Fact[];
+        /** Labels that are dates, which wrap on a phone, where every other label keeps its one line. */
+        readonly labelsWrap?: true;
+      }
+    | { readonly code: string }
+    | { readonly link: string };
   readonly afterBlock?: readonly Paragraph[];
   readonly button?: Button;
 }
@@ -211,7 +219,11 @@ function notYou(audience: MailAudience): string | undefined {
 /** One block of the card and the gap under it; the last block of the card takes none. */
 type Block = { readonly html: string; readonly gap: number };
 
-const p = (inner: string, grade = BODY_TEXT): string => `<p style="margin:0;${grade}">${inner}</p>`;
+/**
+ * A word wider than the line, such as an address a lead names, breaks rather than widen the card past a phone's screen,
+ * which `overflow-wrap` either leaves a table free to do or goes unread by most mail clients.
+ */
+const p = (inner: string, grade = BODY_TEXT): string => `<p style="margin:0;word-break:break-word;${grade}">${inner}</p>`;
 
 function paragraphBlocks(paragraphs: readonly Paragraph[], firstSmall = false): Block[] {
   return paragraphs.map((paragraph, index) => ({
@@ -240,10 +252,11 @@ function blockHtml(block: NonNullable<Mail["block"]>): Block {
   }
 
   const title = `<p style="margin:0 0 ${String(GAP.factsTitle)}px;font-size:14px;line-height:20px;font-weight:700;color:${HEADING_COLOR};">${escapeHtml(singleLine(block.title))}</p>`;
+  const labelWrap = block.labelsWrap === true ? "" : "white-space:nowrap;";
   const rows = block.facts
     .map(
       ({ label, value }) =>
-        `<tr><td style="padding:4px 16px 4px 0;font-family:${FONT_STACK};${SMALL_TEXT}vertical-align:top;">${escapeHtml(singleLine(label))}</td><td style="padding:4px 0;font-family:${FONT_STACK};font-size:14px;line-height:20px;color:${HEADING_COLOR};vertical-align:top;">${valueHtml(value)}</td></tr>`,
+        `<tr><td style="padding:4px 16px 4px 0;font-family:${FONT_STACK};${SMALL_TEXT}${labelWrap}vertical-align:top;">${escapeHtml(singleLine(label))}</td><td style="padding:4px 0;font-family:${FONT_STACK};font-size:14px;line-height:20px;color:${HEADING_COLOR};vertical-align:top;">${valueHtml(value)}</td></tr>`,
     )
     .join("");
 

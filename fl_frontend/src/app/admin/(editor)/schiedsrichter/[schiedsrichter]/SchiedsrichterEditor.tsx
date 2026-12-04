@@ -49,7 +49,6 @@ export function SchiedsrichterEditor({
   /** What the last confirmation mail met, after the state's chip where one stands. */
   flag?: ChipProps;
   record: EditorRecord<SchiedsrichterValues>;
-  /** What the save's lane asks of its boxes, read on the server. */
   rules: BoxRules;
   address: Address;
   confirmation: readonly Fact[];

@@ -277,5 +277,6 @@ export function buildAustrittNoticeEmail({ team, saison_id: saison, spiele }: FL
       label: words.when(dayOf(spiel.date), timeOf(spiel.time)),
       value: paarung(spiel),
     })),
+    labelsWrap: true,
   });
 }

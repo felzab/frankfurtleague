@@ -35,6 +35,7 @@ export const getTeamSaisonAdmin = cache(async (teamId: string, saisonId: string)
   runAdminRead(() => orMissing(teamsGetTeamSaisonAdmin(teamId, saisonId))),
 );
 
+/** Keyed on the seat's two ids rather than the seat, since `cache` compares its arguments by identity. */
 export const getTeamOverview = cache(async (teamId: string, saisonId: string): Promise<FLTeamOverviewResponse> =>
   runPersonRead(() => teamsGetTeamOverview(teamId, saisonId)),
 );

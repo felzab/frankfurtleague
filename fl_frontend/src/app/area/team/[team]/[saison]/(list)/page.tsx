@@ -47,7 +47,6 @@ const TITLES = {
 
 const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.teamOverview.path(team, saison);
 
-/** Keyed on the seat's two ids rather than the seat, since `cache` compares its arguments by identity. */
 const overviewOf = (seat: TeamSeat) => getTeamOverview(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
