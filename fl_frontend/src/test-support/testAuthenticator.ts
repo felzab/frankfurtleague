@@ -1,5 +1,7 @@
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 
+import { TEST_ENVIRONMENT } from "@/test-support/testEnvironment.mts";
+
 /*
  * The P-256 authenticator every suite driving a real passkey ceremony posts as: the user-verified flag
  * is the authenticator's alone to set, so no double standing in for the library would carry it.
@@ -7,8 +9,8 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const jwk = publicKey.export({ format: "jwk" });
 
-/** The page's origin, which the ceremony's client data names and the plugin checks. */
-const LOCAL_ORIGIN = "http://localhost:3000";
+/** The page's origin, which the ceremony's client data names and the plugin checks, and its host, the relying party. */
+const { origin: LOCAL_ORIGIN, hostname: RELYING_PARTY } = new URL(TEST_ENVIRONMENT.AUTH_URL);
 
 /** A COSE_Key for ES256 over P-256, the form the plugin stores a passkey's key in. */
 export const COSE_KEY = Buffer.concat([
@@ -30,7 +32,7 @@ const flags = (userVerified: boolean): number => (userVerified ? FLAG_PRESENT | 
 
 /** `rpIdHash ‖ flags ‖ signCount`, the 37 bytes an assertion is signed over. */
 function authenticatorData(userVerified: boolean): Buffer {
-  return Buffer.concat([createHash("sha256").update("localhost").digest(), Buffer.from([flags(userVerified)]), Buffer.alloc(4)]);
+  return Buffer.concat([createHash("sha256").update(RELYING_PARTY).digest(), Buffer.from([flags(userVerified)]), Buffer.alloc(4)]);
 }
 
 /** The same 37 bytes with the attested credential data a registration appends: AAGUID, the id and the key. */
@@ -39,7 +41,7 @@ function registrationAuthenticatorData(userVerified: boolean, rawId: Buffer): Bu
   length.writeUInt16BE(rawId.length);
 
   return Buffer.concat([
-    createHash("sha256").update("localhost").digest(),
+    createHash("sha256").update(RELYING_PARTY).digest(),
     Buffer.from([FLAG_ATTESTED | flags(userVerified)]),
     Buffer.alloc(4),
     // All zeroes, which is what a privacy-preserving platform reports and what the plugin stores.

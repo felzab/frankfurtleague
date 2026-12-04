@@ -5,7 +5,7 @@ import { assert, beforeEach, onTestFinished, vi } from "vitest";
 
 import { answerInEveryCase, answerWhereUnanswered, BACKEND_ORIGIN, caseRunning, networkFailure } from "@/test-support/backend";
 import { answerAt, deepFrozen, NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
-import { TEST_SECRETS } from "@/test-support/testEnvironment.mts";
+import { TEST_ENVIRONMENT, TEST_SECRETS } from "@/test-support/testEnvironment.mts";
 
 import type { auth as AuthInstance } from "@/core/auth/library";
 import type { MailSender } from "@/core/emailShell";
@@ -32,8 +32,10 @@ export const overriding =
 
 export const ADMIN_EMAIL = "vorstand@example.org";
 
-/** What a request arriving at the served origin carries, matched to the config double's `AUTH_URL`. */
-export const ORIGIN = { host: "localhost:3000", "x-forwarded-proto": "http" } as const;
+const SERVED = new URL(TEST_ENVIRONMENT.AUTH_URL);
+
+/** What a request arriving at the served origin carries. */
+export const ORIGIN = { host: SERVED.host, "x-forwarded-proto": SERVED.protocol.slice(0, -1) };
 
 /** A secret's reader in the config, by its exported name, as a double answers it. */
 type SecretReaders = Readonly<Record<string, () => string | undefined>>;
@@ -51,7 +53,7 @@ export function configDouble(overrides: Readonly<Record<string, unknown>> = {}, 
   // Typed as the overrides are: a spread drops their index signature, and with it the `undefined` they may carry.
   const config: Readonly<Record<string, unknown>> = {
     ...GATE_BACKEND_CONFIG,
-    AUTH_URL: `http://${ORIGIN.host}`,
+    AUTH_URL: TEST_ENVIRONMENT.AUTH_URL,
     ...overrides,
   };
   // An override of `undefined` takes the name out, as an unset variable is absent from the real config.

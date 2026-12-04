@@ -31,7 +31,6 @@ export const TEST_ENVIRONMENT = {
   SECRETS_DIR,
   // Where `fl_frontend/src/test-support/backend.ts` serves the backend.
   API_URL: "http://backend.test",
-  // The origin a test request arrives at (`fl_frontend/src/test-support/authDoubles.ts :: ORIGIN`).
   AUTH_URL: "http://localhost:3000",
   // The local stack's, under which no mail reaches the provider.
   APP_ENV: "local",

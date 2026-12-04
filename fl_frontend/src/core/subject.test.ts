@@ -2,7 +2,6 @@ import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ADMIN_EMAIL,
-  configDouble,
   madeByPasskey,
   memoryAdapterDouble,
   memoryStore,
@@ -39,7 +38,6 @@ let headerReadCount = 0;
 
 doubleNextRequest();
 registerAuthDoubles({
-  core: { config: configDouble() },
   specifiers: {
     "next/headers": {
       ...NEXT_HEADERS_DOUBLE,

@@ -13,7 +13,6 @@ import "next/dist/server/node-environment-baseline.js";
 import { MINUTE_MS } from "@/core/timeUnits";
 import {
   ADMIN_EMAIL,
-  configDouble,
   cookiePair,
   deleteRow,
   madeByPasskey,
@@ -38,7 +37,6 @@ seatEveryAddress();
 // The landing reads the request off `headers()`, where the proxy is handed its own `NextRequest`.
 doubleNextRequest();
 registerAuthDoubles({
-  core: { config: configDouble() },
   specifiers: {
     // This file's subject is the SHAPE of a turn-away rather than the store behind it.
     "@better-auth/mongo-adapter": memoryAdapterDouble(STORE),
