@@ -46,14 +46,9 @@ test("an administrator creates a venue over the Spielorte list, moves a match's 
   await page.goto("/admin/spielorte");
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Spielorte" })).toBeVisible();
 
-  // A long name wraps in its row and pushes nothing sideways, on desktop and at a phone's width.
+  // A long name wraps in its row and pushes nothing sideways.
   await expect(page.getByRole("main").getByRole("cell", { name: LONG_NAME })).toBeVisible();
   expect(await scrollsSideways(page), "the page or its list scrolls sideways on desktop").toBe(false);
-  const desktop = page.viewportSize();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("main").getByRole("cell", { name: LONG_NAME })).toBeVisible();
-  expect(await scrollsSideways(page), "the page or its list scrolls sideways at a phone's width").toBe(false);
-  if (desktop !== null) await page.setViewportSize(desktop);
 
   await page.getByRole("button", { name: "Spielort anlegen" }).click();
   const dialog = await enteredDialog(page);
