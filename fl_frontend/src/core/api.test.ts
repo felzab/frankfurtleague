@@ -37,8 +37,7 @@ it("refuses an endpoint the URL parser rewrote, sending nothing", async () => {
   expect(backend.sent).toStrictEqual([]);
 });
 
-/* `isPathAsSpelled` cannot see an id carrying a plain `/`: it survives parsing untouched and reads as a nested endpoint,
-   so the generated path builder percent-encodes every parameter before the client sees it. */
+/* An id carrying a plain `/` reads as a nested endpoint, which the client's own path check cannot see. */
 it("keeps an id carrying a slash one path segment, by the generator's `urlEncodeParameters`", async () => {
   await saisonsGetTabelle("2027/teams");
 

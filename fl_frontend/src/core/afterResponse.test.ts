@@ -72,9 +72,8 @@ it("schedules no drain under the hold, and one without it", () => {
   expect(afterTasks.length, "the case proves nothing: an unheld drain was not scheduled either").toBe(1);
 });
 
-/* A page of ten sends and reports runs far past a request's 30 seconds at the provider's worst; under that cut every
-   send after it would be refused unsent and the page left to the hourly pass. Scheduled from inside a request, as a
-   write's drain is, so a drain run in the request's scope would inherit its cut. */
+/* A page of ten sends runs far past a request's 30 seconds at the provider's worst, so a drain inheriting the cut of the
+   request it is scheduled from would leave the rest of the page to the hourly pass. */
 it("drains behind the response under no request's cut, so a drain past 30 seconds still sends", async () => {
   await runWithRequestScope({ traceId: "0".repeat(32) }, async () => {
     drainSoon();
