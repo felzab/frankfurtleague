@@ -146,7 +146,7 @@ describe("an editor's list of records", () => {
     ["added", [...GOALS, { side: "team1", minute: "", eigentor: false }]],
     ["changed", [OPENER, { ...EQUALISER, minute: "46" }]],
     ["removed", [OPENER]],
-  ])("is unsaved once a row is %s, sends the list whole, and is clean again typed back or reset", async (_edit, edited) => {
+  ])("is unsaved once a row is %s, sends the list whole, and is clean again typed back", async (_edit, edited) => {
     const save = vi.fn(async (_change: EditorSave<Bericht>): Promise<ActionAnswer<number>> => ({
       ok: false,
       reason: COPY.shared.failure.stale,
@@ -159,11 +159,6 @@ describe("an editor's list of records", () => {
     expect(save).toHaveBeenCalledWith({ id: "bericht-1", version: 1, changes: { scorers: edited } });
 
     act(() => result.current.set("scorers", typedBack()));
-    expect(result.current.count).toBe(0);
-
-    act(() => result.current.set("scorers", edited));
-    act(() => result.current.discard());
-    expect(result.current.draft.scorers).toBe(GOALS);
     expect(result.current.count).toBe(0);
   });
 });

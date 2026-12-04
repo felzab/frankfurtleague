@@ -188,7 +188,7 @@ function ToolbarActs({ children }: { children: ReactNode }) {
  * A page acting on the list as a whole, such as the Sammel-Zusage: a secondary link at the toolbar row's end, its words
  * stated with the list and its address read with it, `null` where the list holds nothing it could act on.
  */
-export type ListLink = { label: Copy; href: Promise<Route | null> };
+type ListLink = { label: Copy; href: Promise<Route | null> };
 
 async function LinkOnceRead({ link }: { link: ListLink }) {
   const href = await link.href;

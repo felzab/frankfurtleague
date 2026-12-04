@@ -227,8 +227,6 @@ export function useEditor<Values extends Record<string, EditorValue>, Version ex
     draft,
     set: <Key extends keyof Values & string>(key: Key, value: Values[Key]) =>
       setHeld((state) => ({ ...state, edits: { ...state.edits, [key]: value }, editCount: state.editCount + 1 })),
-    /** The fields that differ from the stored record, with their draft values. */
-    changes,
     /** How many changes the draft holds: the fields differing from the stored record, or what `countOf` counts. */
     count,
     status,
@@ -247,8 +245,6 @@ export function useEditor<Values extends Record<string, EditorValue>, Version ex
     /** The browser kept the save back for a field's own rule: the status line points at the fields. */
     block: () => setHeld((state) => ({ ...state, blockedEditCount: state.editCount })),
     isPending: form.isPending,
-    /** Drops every unsaved change, as the discard dialog does. */
-    discard,
   };
 }
 

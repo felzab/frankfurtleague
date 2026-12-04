@@ -17,7 +17,7 @@ import type { Copy } from "@/core/copy";
 import type { FormStatus } from "./useFormAction";
 
 /** The question the server held a save back for, and the person's two answers to it. */
-export type BarQuestion = { asked: SaveQuestion | null; confirm: () => void; decline: () => void };
+type BarQuestion = { asked: SaveQuestion | null; confirm: () => void; decline: () => void };
 
 const pageLine = tv({
   slots: {

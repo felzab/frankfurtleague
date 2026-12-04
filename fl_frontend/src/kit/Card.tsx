@@ -14,7 +14,7 @@ import type { Route } from "next";
 import type { ReactElement, ReactNode } from "react";
 import type { ChipProps } from "./Chip";
 
-export type CardProps = {
+type CardProps = {
   /** Catalogue text such as the kind of open work, or a record's own name, such as a club's. */
   title: Words;
   body?: "rows" | "fields";
@@ -123,7 +123,7 @@ export function Card({ title, count, chip, href, body = "rows", children, line, 
  * One choice of a chooser: its title, a record's own name such as a club's or the catalogue's for a place that is
  * no record's, the line under it where the choice has one to name, and where it leads.
  */
-export type CardLinkProps = { href: Route; title: Words; line?: Words };
+type CardLinkProps = { href: Route; title: Words; line?: Words };
 
 export function CardLink({ href, title, line }: CardLinkProps) {
   return (

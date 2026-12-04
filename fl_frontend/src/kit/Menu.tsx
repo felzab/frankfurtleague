@@ -73,7 +73,7 @@ export type MenuEntry =
   /** A second list, beside the menu on desktop and as a second sheet with „Zurück“ on a phone. */
   | { kind: "submenu"; label: Copy; links: ReadonlyArray<MenuLink> };
 
-export type MenuProps = {
+type MenuProps = {
   label: Copy;
   /** The kit control that opens it. */
   trigger: ReactElement;

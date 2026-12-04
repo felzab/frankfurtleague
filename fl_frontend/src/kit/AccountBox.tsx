@@ -37,7 +37,7 @@ type Run = (formData: FormData, dryRun?: boolean) => Promise<ActionAnswer<unknow
 type Question = ConfirmWords;
 
 /** The one act a box's footer holds, beside its status line. */
-export type AccountAct = (
+type AccountAct = (
   | { run: Run; dryRun?: never }
   | {
       /**
