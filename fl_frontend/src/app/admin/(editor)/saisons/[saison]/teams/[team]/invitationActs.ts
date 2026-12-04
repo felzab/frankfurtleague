@@ -12,9 +12,8 @@ import { mailedLinkTo, ROUTES } from "@/core/routes";
 const Key = z.object(TeamsPostInvitationParams.shape);
 
 /**
- * Voids any live link in the same transaction. The raw link is answered once and stored nowhere, so the box showing it
- * holds the only copy anybody will ever see. Spelled here and never in the box: `frontend_config.AUTH_URL` is
- * server-only, and a link built in the browser would carry whichever host the page was opened on.
+ * Voids any live link too. The link is spelled here, never in the box, since `frontend_config.AUTH_URL` is server-only
+ * and a link built in the browser would carry whichever host the page was opened on.
  */
 export const mintInvitation = action({
   lane: "admin",
@@ -27,9 +26,8 @@ export const mintInvitation = action({
 });
 
 /**
- * Owes the team's live link to its confirmed seats. Each mail mints a link of its own when it leaves, so a copied one
- * stays valid beside them. A link replaced or withdrawn since the page was read is the stale page it is, and a press
- * reaching nobody says so, having sent nothing.
+ * Each mail mints a link of its own when it leaves, so a copied one stays valid beside them; a press reaching no
+ * confirmed seat sends nothing and says so.
  */
 export const mailInvitation = action({
   lane: "admin",
@@ -41,7 +39,6 @@ export const mailInvitation = action({
   },
 });
 
-/** Closes the team's live link. Nothing reverses it: the next link is a fresh mint with a fresh value. */
 export const revokeInvitation = action({
   lane: "admin",
   name: "revokeInvitation",

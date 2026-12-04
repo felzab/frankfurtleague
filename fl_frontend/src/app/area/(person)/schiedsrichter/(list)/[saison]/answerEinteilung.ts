@@ -11,11 +11,7 @@ import {
 
 const ID = SpielbestaetigungenPostSchiedsrichterAnswerParams.shape.spielbestaetigung_id;
 
-/**
- * The referee's „Zusagen“ on a game's row of their Übersicht, done at once: the first answer binds. The backend
- * judges the row as the referee's own in its transaction; a row answered, closed or moved since the page was read is
- * refused as the stale page it is.
- */
+/** The first answer binds, and a row answered, closed or moved since the page was read is refused as a stale page. */
 export const agreeEinteilung = action({
   lane: "person",
   claim: "record",
@@ -28,8 +24,8 @@ export const agreeEinteilung = action({
 });
 
 /**
- * The referee's „Ablehnen“ from its dialog, with the reason the administrator reads: the text branch of a reason the
- * body types nullable for an agreement, so the box is required in the browser as the backend requires it of a decline.
+ * The reason's text branch alone, which the body types nullable for an agreement, so the box is required in the browser
+ * as the backend requires it of a decline.
  */
 export const declineEinteilung = action({
   lane: "person",

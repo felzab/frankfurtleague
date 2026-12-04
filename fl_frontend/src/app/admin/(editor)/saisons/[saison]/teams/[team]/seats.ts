@@ -20,7 +20,6 @@ import type { SeatRow } from "@/kit/SeatRows";
 
 const CONSENT = ADMIN_COPY.einwilligung;
 
-/** What a seat's acts read: which seat, whether it waits on an answer, and the person the dialog starts from. */
 export type SeatTarget = {
   seat: FLKontaktSeat;
   /** Every seat the row's person holds. */
@@ -53,7 +52,6 @@ function standingOf(
     : { chip: UNCONFIRMED_CHIP, day: COPY.shared.answerBy(dayOf(link.deadline)), asks: true };
 }
 
-/** A confirmed person's two answers, WhatsApp's and the photographs', each as yes or no; none before they confirm. */
 function answersOf(person: FLKontaktpersonAdmin | null): Fact[] {
   if (person === null || person.einwilligung.confirmed_at === null) return [];
   const { scope, media } = person.einwilligung;

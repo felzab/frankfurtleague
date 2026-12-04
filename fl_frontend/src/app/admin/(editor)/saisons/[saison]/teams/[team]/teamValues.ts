@@ -1,9 +1,6 @@
 import type { FLTeamMembership, FLTeamRecord } from "@/core/generated/client/types";
 
-/**
- * What the team editor's boxes hold, each as the text typed or the choice's id, an absent value an empty box: the club
- * and its address, and its group and colour in the season the page stands under.
- */
+/** Each box's text or choice id, an absent value an empty string. */
 export type TeamValues = {
   name: string;
   shorthand: string;

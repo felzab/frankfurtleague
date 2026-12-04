@@ -21,10 +21,6 @@ const ENTER = COPY.shared.withObject(COPY.shared.ban, "enter");
 
 export const metadata = pageMetadata(ROUTES.adminBanList);
 
-/**
- * The table's head. Every column is secondary, and a row opens nothing, so on a phone the row's line says what the
- * columns would.
- */
 const HEAD: TableHead = {
   nameLabel: COPY.shared.emailAddress,
   columns: [
@@ -34,10 +30,6 @@ const HEAD: TableHead = {
   ],
 };
 
-/**
- * One ban's row, opening nothing: its address, the Grund cut at its column, the last season it covers, the day it was
- * entered, and its lift; on a phone the three facts stand on the row's line.
- */
 const rowOf = (ban: FLBanListRow, holder: string): TableRow => {
   const until = COPY.shared.saisonNameBound(ban.barred_until_saison_id);
   return {
@@ -77,7 +69,6 @@ async function readBans(holder: Promise<string>) {
   };
 }
 
-/** The bans the league holds: searched over the address and the Grund on the page, a new one entered in the dialog over the list. */
 export default function BanListPage() {
   const holder = getAdminHolder();
   const bans = readBans(holder);

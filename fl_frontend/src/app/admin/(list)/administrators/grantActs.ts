@@ -32,9 +32,8 @@ export const addAdministrator = action({
 });
 
 /**
- * Removes an administrator at once, or withdraws an addition still waiting, by the same press, then deletes the
- * address's passkeys and the sessions they made. A failed deletion is logged and still answers done: the grant is
- * gone, so a second press meets no row, and the hourly account sweep deletes the passkeys of an address holding none.
+ * A failed passkey deletion is logged and still answers done: the grant is gone, so a second press meets no row, and the
+ * hourly account sweep deletes the passkeys of an address holding none.
  */
 export const removeAdministrator = action({
   lane: "admin",

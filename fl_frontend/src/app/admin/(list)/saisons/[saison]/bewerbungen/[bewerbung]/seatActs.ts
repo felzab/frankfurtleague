@@ -15,10 +15,8 @@ import {
 const { shape } = BewerbungenPostKontaktSeatBody;
 
 /**
- * „Sitz bearbeiten“, behind its dry run and the passkey touch: writes the person into the seat on the version the page
- * read, whatever its state but an erased one, and owes them a fresh link with that seat's own 14 days, the toast naming
- * the address the write stored. An address or a number another person of the application holds is refused on its box,
- * and a finished season's application, which takes no write, on the line, each by the dry run before the touch.
+ * The dry run refuses an address or a number another person of the application holds on its box, and a finished
+ * season's application on the line, before the touch.
  */
 export const writeBewerbungSeat = action({
   lane: "admin",
@@ -51,10 +49,7 @@ export const writeBewerbungSeat = action({
   },
 });
 
-/**
- * Sends one seat a fresh link, its old one opening nothing, for a mail that went astray or a link that lapsed. A
- * finished season's application takes none, which the status line says.
- */
+/** A finished season's application takes no link, which the backend's refusal says on the status line. */
 export const sendBewerbungSeatLink = action({
   lane: "admin",
   name: "sendBewerbungSeatLink",

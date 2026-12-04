@@ -18,9 +18,8 @@ const WORDS = ADMIN_COPY.withdrawal;
 export const metadata = pageMetadata(ROUTES.adminWithdrawals);
 
 /**
- * The entry of a withdrawal a person asked for by mail, for the address the mail came from. Each choice is a box of its
- * own name rather than one group's, since a posted form keeps one value per name. No passkey touch: a withdrawal is not
- * on the touch's list. No league read stands on this page, so the session's own judgement turns a refused one away.
+ * Each choice is a box of its own name rather than one group's, since a posted form keeps one value per name; no league
+ * read stands on this page, so the session's own judgement turns a refused reader away.
  */
 export default function WithdrawalsPage() {
   return (

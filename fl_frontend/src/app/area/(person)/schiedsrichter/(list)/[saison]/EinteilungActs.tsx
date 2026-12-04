@@ -11,19 +11,8 @@ import type { Words } from "@/core/copy";
 
 const TITLE = COPY.shared.withObject(AREA_COPY.schiedsrichter.einsatz, "decline");
 
-/**
- * A booking still to answer, on its row in the card „Termine“: „Zusagen“ at once, its answer a toast as the row
- * leaves the card, and „Ablehnen“ in the dialog asking for the reason, the game named under its title. Neither takes
- * the passkey touch. Both name the row's own confirmation, which is all either posts of the row.
- */
-export function EinteilungActs({
-  id,
-  spiel,
-}: {
-  /** The confirmation row both answers name. */
-  id: string;
-  spiel: Words;
-}) {
+/** Neither answer takes the passkey touch. */
+export function EinteilungActs({ id, spiel }: { id: string; spiel: Words }) {
   return (
     <>
       <PressAct
@@ -43,7 +32,6 @@ export function EinteilungActs({
         trigger={{ label: COPY.shared.verb.decline }}>
         <TextField
           label={COPY.shared.reason}
-          // The name `declineEinteilung` reads the reason by.
           name="reason"
           kind="paragraph"
           description={COPY.shared.noNames}

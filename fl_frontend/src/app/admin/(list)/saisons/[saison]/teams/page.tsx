@@ -54,10 +54,6 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return metadataFor(read({ params, searchParams }), () => pageMetadata(ROUTES.adminTeams, ROUTES.adminTeams.path(saison)));
 }
 
-/**
- * One club's row, opening its editor in this season: its Kürzel, its name with its state, „Aktiv“ while it plays on
- * and muted once out, its group and its colour.
- */
 function rowOf(saison: string, team: FLTeamsAdminRow): TableRow {
   return {
     id: team.id,
@@ -82,11 +78,7 @@ const HEAD: TableHead = {
   ],
 };
 
-/**
- * A season's Teams: its clubs, searched on the page and narrowed by group and by state, the state „Stillgelegt“ the one
- * way to a retired club, which reads past the season's rows; a club entered from the dialog over the list while the
- * season is planned, one the league knows or a new one.
- */
+/** The state „Stillgelegt“ is the one way to a retired club, which the read finds past the season's rows. */
 export default function AdminTeamsPage({ params, searchParams }: Props) {
   const list = readOrNotFound({ params, searchParams });
   return (
@@ -128,7 +120,6 @@ async function readFilters(list: Promise<FLTeamsAdminListResponse>, searchParams
   ];
 }
 
-/** The entry's act, closed while the read says the season takes none. */
 async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props["params"]): Promise<ListCreate> {
   const [{ entry }, { saison }] = await Promise.all([list, params]);
   return {

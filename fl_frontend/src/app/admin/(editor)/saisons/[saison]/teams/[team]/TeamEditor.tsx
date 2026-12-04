@@ -41,23 +41,18 @@ const WORDS = ADMIN_COPY.team;
 const TEAM = COPY.shared.facts.team;
 const RETIRE_CONSEQUENCE = ADMIN_COPY.retireConsequence(WORDS.withArticle, COPY.page.adminSaisons);
 
-/** The boxes of the club's row of the season, which a retired club holding none leaves out. */
 export type TeamRow = {
   saisonTitle: Copy;
   gruppen: readonly Option[];
-  /** Why the group is fixed, where it is: the club left, or a draw stands. */
   gruppeLocked: LockReason | null;
   /** The colours open to the club: every one but those another row of the season holds. */
   colours: readonly Option[];
-  /** Why the colour is fixed, where it is: the club left. */
   colourLocked: LockReason | null;
-  /** The exit's facts, once the club left. */
   austritt: readonly Fact[] | null;
-  /** The row's own count, which a seat's write sends. */
   version: number;
   seats: ReadonlyArray<Omit<SeatRow, "acts"> & { target: SeatTarget }>;
   invitation: InvitationView;
-  /** The club left the season, which no write undoes: its link acts are left out, as a closed page's are. */
+  /** The club left the season, which no write undoes. */
   departed?: true;
   /** The exit's act, which a club already out of the season no longer offers, with whom an exit would mail by day. */
   exit: { earliest: CalendarDay; today: CalendarDay; locked?: Copy; recipients: readonly FLAustrittRecipients[] } | null;
@@ -81,11 +76,7 @@ function ExitDay({ exit }: { exit: NonNullable<TeamRow["exit"]> }) {
   );
 }
 
-/**
- * The team editor, the record of one club in one season: the club, its address and its row of the season, saved together
- * from the bar on one version; its three seats, each written by its own dialog; its registration link, each act of its
- * own; and the danger box taking it out of the season or out of the league.
- */
+/** The record of one club in one season, whose club, address and row of the season save together on one version. */
 export function TeamEditor({
   team,
   saison,
@@ -258,7 +249,6 @@ export function TeamEditor({
           {
             id: "registrierungLink",
             title: WORDS.registrierungLink,
-            // A closed page's link and a departed club's stand as facts: neither takes an act again.
             fields:
               isClosed || departed ? (
                 <Facts facts={row.invitation.facts} />
@@ -334,7 +324,6 @@ export function TeamEditor({
           },
         };
 
-  // The line says each reason once, an exit's once for the group and the colour it fixes alike.
   const locks = row === null ? [] : [row.gruppeLocked, row.colourLocked].filter((reason) => reason !== null);
 
   return (

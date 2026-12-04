@@ -25,12 +25,11 @@ const SIGNING_HEADERS = [
 ] as const;
 
 /**
- * What the provider is told, and it is the status that carries the meaning: anything but 200 starts
- * a retry schedule of about thirty-two hours, after which Resend disables the endpoint and notifies
- * the account.
+ * The status carries the meaning: anything but 200 starts a retry schedule of about thirty-two hours, after which Resend
+ * disables the endpoint and notifies the account.
  */
-// Built per call and never held at module scope: a `Response` carries a body stream that is consumed
-// once, so a shared instance answers the second request of its kind with an unusable body.
+// Built per call and never held at module scope: a `Response` carries a body stream that is consumed once, so a shared
+// instance answers the second request of its kind with an unusable body.
 const APPLIED = (applied: boolean) => NextResponse.json({ applied }, { status: 200 });
 const NO_SIGNATURE = () => NextResponse.json({ error: "signature" }, { status: 400 });
 const NO_BACKEND = () => NextResponse.json({ error: "backend" }, { status: 503 });
@@ -95,8 +94,8 @@ function readOutboxEvent(raw: unknown): FLOutboxEventPayload | null {
 
 function signedByProvider(raw: string, headers: Record<string, string>): boolean {
   const secret = resendWebhookSecret();
-  // Held by production alone, the one deployment the provider sends to, so a call anywhere else
-  // carries nothing this deployment can verify.
+  // Held by production alone, the one deployment the provider sends to, so a call anywhere else carries nothing this
+  // deployment can verify.
   if (secret === undefined) return false;
 
   try {
@@ -110,19 +109,19 @@ function signedByProvider(raw: string, headers: Record<string, string>): boolean
 }
 
 /**
- * Resend's delivery events, each answered by the status its outcome takes: a handler answering every
- * request 200 would tell a caller that retries on non-200 that a forgery was accepted.
+ * Resend's delivery events, each answered by the status its outcome takes: a handler answering every request 200 would
+ * tell a caller that retries on non-200 that a forgery was accepted.
  */
 export async function POST(request: NextRequest) {
-  // The exact bytes, because the signature is over them: parsing first and re-serialising changes
-  // key order and whitespace, and every event would then verify as a forgery.
+  // The exact bytes, because the signature is over them: parsing first and re-serialising changes key order and
+  // whitespace, and every event would then verify as a forgery.
   const raw = await request.text();
 
   const headers = Object.fromEntries(SIGNING_HEADERS.map(([sent, read]) => [read, request.headers.get(sent) ?? ""]));
 
   if (!signedByProvider(raw, headers)) {
-    // 400 rather than 503: a forgery is not worth the provider's retries, and neither is a
-    // timestamp outside the verifier's tolerance. Nothing of the body reaches the line.
+    // 400 rather than 503: neither a forgery nor a timestamp outside the verifier's tolerance is worth the provider's
+    // retries. Nothing of the body reaches the line.
     logger.warn("mail.delivery_unsigned");
     return NO_SIGNATURE();
   }
@@ -137,7 +136,6 @@ export async function POST(request: NextRequest) {
       return APPLIED(false);
     }
 
-    // Found by the row's own id among the send's tags, whatever else they hold.
     const outbox = readOutboxEvent(event);
     if (outbox === null) return APPLIED(false);
 
@@ -151,9 +149,8 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * What the provider is told where the API did not take an event: the line, then a retry. The endpoint answers every
- * event it takes, a row gone or a state it may not follow among them, with `applied`, so any failure is a route
- * mid-deploy or a write that never landed, which the provider's later send repairs.
+ * The endpoint answers every event it takes with `applied`, a row gone among them, so any failure is a route mid-deploy
+ * or a write that never landed, which the provider's retry repairs.
  */
 function unanswered(error: unknown): NextResponse {
   // Never the tag block, the address or the provider's prose.

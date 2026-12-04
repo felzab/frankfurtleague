@@ -8,7 +8,6 @@ import { BewerbungenDeclineBewerbungBody, BewerbungenDeclineBewerbungParams } fr
 
 const declined = BewerbungenDeclineBewerbungBody.shape;
 
-/** Declines the application on the version its page read, and owes every person the reason as it was typed. */
 export const declineBewerbung = action({
   lane: "admin",
   name: "declineBewerbung",

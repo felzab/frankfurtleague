@@ -31,12 +31,7 @@ const OBJECT = COPY.shared.schiedsrichter;
  */
 type Address = "fixed" | "asks";
 
-/**
- * The referee editor: the person and their fee, and how to reach them, saved together from the editor's bar behind
- * the passkey touch; where
- * their confirmation stands and the day their last link went, and the act mailing a fresh link while they have not
- * answered; and the danger box retiring them, or bringing a retired one back.
- */
+/** The person, their fee and how to reach them save together from the editor's bar, behind the passkey touch. */
 export function SchiedsrichterEditor({
   title,
   chip,
@@ -57,7 +52,6 @@ export function SchiedsrichterEditor({
   /** What the save's lane asks of its boxes, read on the server. */
   rules: BoxRules;
   address: Address;
-  /** The Bestätigung's facts: where it stands, and the day the last link went. */
   confirmation: readonly Fact[];
   /** The person's entry waits on their answer, which offers the act mailing a fresh link. */
   asking: boolean;
@@ -67,9 +61,8 @@ export function SchiedsrichterEditor({
   holder: string;
 }) {
   const touched = usePasskeyTouch(true);
-  // The save bar's press is the save's final one, so its dry run and then the touch are asked inside it, and not for a
-  // save of nothing, which the editor answers without calling the save. The save posts the page's holder beside the
-  // changes.
+  // The save bar's press is the save's final one, so the dry run and then the touch are asked inside it, never for a
+  // save of nothing, which the editor answers without calling the save.
   const editor = useEditor(
     record,
     touched((change: EditorSave<SchiedsrichterValues>, dryRun?: boolean) => saveSchiedsrichter({ ...change, holder }, dryRun), {
@@ -131,7 +124,6 @@ export function SchiedsrichterEditor({
                 value={draft.schule}
                 onChange={(schule) => set("schule", schule)}
               />
-              {/* The fee is the person's own, as their name is, so it stands in their box. */}
               <TextField
                 label={COPY.shared.payment}
                 name="default_payment"
@@ -186,7 +178,6 @@ export function SchiedsrichterEditor({
                 fields: (
                   <>
                     {confirmation.length > 0 && <Facts facts={confirmation} />}
-                    {/* An act of its box, as the season editor's are: its toast says the link went, the line under it why not. */}
                     {asking && (
                       <SectionAct
                         acts={[

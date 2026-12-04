@@ -65,7 +65,6 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
     version: membership.version,
     seats: seatsOf(membership),
     invitation: { facts: linkFactsOf(link, saison), live: link.invitation?.id ?? null },
-    // An exit is never lifted, so its link acts are left out, the lock line naming the exit once.
     ...(austritt === null ? {} : { departed: true }),
     exit:
       austritt !== null
@@ -86,7 +85,6 @@ export default async function TeamEditorPage({ params }: Props) {
   const { team, saison, membership, link, retire_blocked_by: blocked } = read;
   const retired = team.inactive_since !== null;
   const row = membership === null || link === null ? null : rowOf(read, membership, link);
-  // A finished season's rows are its table's and its podium's, and a retired club's page exists for its return.
   const closed = retired ? SERVER_COPY.refusalLine.team_retired : saison.status === "past" ? SERVER_COPY.refusalLine.saison_past : undefined;
   const chip = adminTeamChip(team.inactive_since, membership?.austritt?.type ?? null);
 

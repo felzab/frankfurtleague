@@ -29,10 +29,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(getAdminSpielplan(saison), () => pageMetadata(ROUTES.adminSpiele, ROUTES.adminSpiele.path(saison)));
 }
 
-/**
- * One match's card, opening its editor: as the Spielplan shows it, the pairing with each side's goals, and beside
- * when it is played its chip. A side the draw has not settled shows where it comes from.
- */
 function cardOf(saison: string, spiel: FLSpielJoinedAdmin): SpielRowProps & { id: string } {
   const chip = adminSpielChipOf(spiel);
   return {
@@ -42,11 +38,7 @@ function cardOf(saison: string, spiel: FLSpielJoinedAdmin): SpielRowProps & { id
   };
 }
 
-/**
- * The season's one „Spiele“ list: its matchdays as tabs, one at a time, opening on the matchday the address names
- * (`?tab=<phase>-<position>`, as the Spielplan's), else on the one still to be played; over each matchday's matches its
- * dates and its „Bearbeiten“, leading to the matchday's editor.
- */
+/** Opens on the matchday the address names (`?tab=<phase>-<position>`, as the Spielplan's), else on the one to be played. */
 export default function SpielePage({ params, searchParams }: Props) {
   return (
     <ListPage

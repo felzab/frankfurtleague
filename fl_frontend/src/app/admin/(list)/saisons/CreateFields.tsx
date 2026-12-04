@@ -11,7 +11,6 @@ import type { NextSaison } from "@/features/saisons/nextSaison";
 
 const WORDS = ADMIN_COPY.dates;
 
-/** The create dialog's boxes, starting from the days the newest season suggests. */
 export function CreateFields({ next }: { next: NextSaison }) {
   // The boxes post themselves with the dialog's form: the start is held only as the floor the end's calendar offers.
   const [start, setStart] = useState<CalendarDay | null>(next.start);

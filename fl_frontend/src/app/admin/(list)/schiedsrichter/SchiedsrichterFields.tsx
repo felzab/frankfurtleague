@@ -5,12 +5,7 @@ import { TextField } from "@/kit/TextField";
 
 const FACTS = COPY.shared.facts;
 
-/**
- * A new referee's inputs in the create dialog over the list, in the order of the editor's boxes, as a new venue's
- * follow its editor's: the person's own, the name, the school and the fee, then how to reach them under
- * „Kontaktdaten“, a group of the dialog, the address the confirmation link goes to and the phone. Each posts under the
- * name `createSchiedsrichter` reads, held to the create's own rules.
- */
+/** The fields stand in the order of the editor's boxes, as a new venue's follow its editor's. */
 export function SchiedsrichterFields() {
   return (
     <>

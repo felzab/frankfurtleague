@@ -25,10 +25,7 @@ const KINDS = [
   [COPY.page.registrierungen, "registrierungen"],
 ] as const satisfies ReadonlyArray<readonly [Copy, keyof FLEinwilligungWithdrawalReport]>;
 
-/**
- * The form as it posts: the address and a box per choice, each under its own name, since a repeated name keeps its last
- * value. The question reads it by the list that names the page's boxes, so a choice missing here fails to type.
- */
+/** A choice missing here fails to type, since the question reads the form by the list that names the page's boxes. */
 const WithdrawalForm = z.object({
   email: IdentityPostWithdrawalBody.shape.email,
   name: ticked,
@@ -46,11 +43,7 @@ const factsOf = (report: FLEinwilligungWithdrawalReport): Fact[] =>
     return kinds.length === 0 ? [] : [{ label: WORDS.choice[choice], value: WORDS.ended(kinds) }];
   });
 
-/**
- * What the entry would end at the address, by choice and kind and never by name, read from its dry run at the form's
- * press. No box ticked refuses before anything is read, and an address granting none of the ticked choices refuses with
- * no question.
- */
+/** Read from the entry's dry run, by choice and kind and never by name. */
 export const readWithdrawal = action({
   lane: "admin",
   name: "readWithdrawal",
@@ -69,10 +62,7 @@ export const readWithdrawal = action({
   },
 });
 
-/**
- * Enters the withdrawal on every record the address holds, as the question asked. No passkey touch: a withdrawal only
- * withholds, and the touch guards a fixed list of acts it is not on.
- */
+/** No passkey touch, since a withdrawal only withholds and the touch guards a fixed list of acts it is not on. */
 export const enterWithdrawal = action({
   lane: "admin",
   name: "enterWithdrawal",

@@ -13,10 +13,7 @@ const CreateSaisonForm = z.object({
   end_date: shape.end_date,
 });
 
-/**
- * Always planned; the backend names it, carries on the newest season's rules and starts its windows closed, each set in
- * the season's own editor.
- */
+/** The backend names the season and carries on the newest one's rules, so the form sends its two days alone. */
 export const createSaison = action({
   lane: "admin",
   name: "createSaison",

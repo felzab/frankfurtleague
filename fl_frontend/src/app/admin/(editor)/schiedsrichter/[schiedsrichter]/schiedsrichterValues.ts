@@ -1,9 +1,6 @@
 import type { FLSchiedsrichterAdmin } from "@/core/generated/client/types";
 
-/**
- * What the referee editor's fields hold: the name and the school, the address and the phone, and the fee, each as
- * the text typed, an absent value an empty box, which the save reads as the write's own types.
- */
+/** Each box's text, an absent value an empty string, which the save reads back as the write's own types. */
 export type SchiedsrichterValues = {
   name: string;
   schule: string;

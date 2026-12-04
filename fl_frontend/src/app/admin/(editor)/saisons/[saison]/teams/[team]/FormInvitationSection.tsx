@@ -19,7 +19,6 @@ import type { SectionActItem } from "@/kit/SectionAct";
 const WORDS = ADMIN_COPY.team;
 const LINK = COPY.shared.link;
 
-/** The box as the read leaves it: where the link stands, and the live link's id. */
 export type InvitationView = {
   facts: readonly Fact[];
   /** The live link's id, `null` for a team holding none. */
@@ -30,9 +29,8 @@ const TAKEN_BACK = { verb: "withdraw", subject: LINK, consequence: WORDS.linkVoi
 const REPLACED = { verb: "replace", subject: LINK, consequence: WORDS.linkVoidConsequence, tone: "danger" } as const;
 
 /**
- * The team's registration link: where it stands and until when it holds, a first link minted or a live one mailed,
- * replaced or withdrawn, each an act of its own. The minted link is held here alone, in the page's state, since the
- * store keeps its hash: it shows once, with its one copy button, and goes when the page is left.
+ * The minted link is held in the page's state alone, since the store keeps only its hash: it shows once and goes when
+ * the page is left.
  */
 export function FormInvitationSection({ team, saison, view }: { team: string; saison: string; view: InvitationView }) {
   const [fresh, setFresh] = useState<string | null>(null);
@@ -69,7 +67,6 @@ export function FormInvitationSection({ team, saison, view }: { team: string; sa
       {live === null ? (
         <SectionAct acts={[...copying, { act: { verb: "create", object: LINK }, run: mint }]} />
       ) : (
-        // The live link's three acts share the box's one footer and its one line, after the minted link's copy.
         <SectionAct
           acts={[
             ...copying,

@@ -7,7 +7,6 @@ const { NextRequest } = await import("next/server");
 
 const TRACE = "a".repeat(32);
 
-/** Every line the route writes for one post, each without its `timestamp`, and the route's answer. */
 async function posted(contentType: string, body: string): Promise<{ status: number; lines: Record<string, unknown>[] }> {
   let status = 0;
   const written = await documentsWrittenByAsync(async () => {
@@ -118,9 +117,8 @@ describe("POST /api/csp-report", () => {
     expect(lines).toStrictEqual([{ ...IMAGE_LINE, blocked: `https://${"a".repeat(292)}`, count: 1 }]);
   });
 
-  // A forged batch of distinct violations would otherwise write a line for each, and a directive raised only past the
-  // tenth would read as never violated if the closing line did not name it. A name outside CSP's grammar, of characters
-  // several bytes each, would let ninety of them push that line past Docker's 16 KiB split.
+  // A forged batch would otherwise write a line per distinct violation, a directive raised only past the tenth would read
+  // as never violated, and ninety names of multibyte characters would push the closing line past Docker's 16 KiB split.
   it("writes ten distinct violations of a post and one line counting the reports left and naming their directives", async () => {
     const onPage = (page: number, effectiveDirective = "script-src-attr") => ({
       type: "csp-violation",

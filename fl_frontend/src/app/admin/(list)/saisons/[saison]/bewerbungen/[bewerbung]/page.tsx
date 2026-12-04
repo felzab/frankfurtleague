@@ -55,7 +55,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/** The decision's facts: an accepted club's place in the season, a declined application's reason. */
 function decisionFacts({ bewerbung: { status, decision }, entry }: FLBewerbungSingleResponse): readonly Fact[] {
   if (decision === null) return [];
   const day = { record: formatDate(dayOf(decision.made_at)) };
@@ -73,7 +72,6 @@ function decisionFacts({ bewerbung: { status, decision }, entry }: FLBewerbungSi
   ];
 }
 
-/** The group the decision reads, first as a read page's first group is. */
 function applicationFacts(read: FLBewerbungSingleResponse): readonly Fact[] {
   const { bewerbung, name } = read;
   return [
@@ -109,12 +107,10 @@ function schoolFacts({ team_name, full_name, schulform, address, website_url }: 
  * acceptance enters its club, which the write does in a planned season alone.
  */
 function lockedReason(status: FLBewerbungSingleResponse["saison"]["status"], standing: Standing): Copy | undefined {
-  // A running season and a finished one alike, as „Team eintragen“ is locked on the Teams page.
   if (status !== "future") return ADMIN_COPY.onlyPlanned;
   return standing === "complete" ? undefined : COPY.shared.afterConfirmation;
 }
 
-/** The decision's verbs under the facts they decide on, while the application stands undecided, and an accepted one's way to its team. */
 function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
   const { bewerbung, shorthand, saison } = read;
   const { id, version, status, saison_id: saisonId, team_id: teamId } = bewerbung;
@@ -160,10 +156,7 @@ function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
   ];
 }
 
-/**
- * A person's row: nobody's on an emptied seat, and its acts while the application stands undecided, its season not yet
- * finished, and the seat can take them. A finished season's application takes no seat write and mails no link.
- */
+/** A finished season's application takes no seat write and mails no link, so its rows offer no act. */
 function seatRowsOf(bewerbung: FLBewerbung, finished: boolean, holder: string): SeatRow[] {
   return seatsOf(bewerbung, finished).map(({ seat, seats, person, state, chips, day }) => {
     const row = { id: seat, ...seatRow(seats, person, day), chips };
@@ -214,11 +207,6 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   };
 }
 
-/**
- * One application: what the decision reads, its two verbs under those facts, its seats until its acceptance moves them to
- * its team, each edited in its dialog, and a new school's own details. Nothing here waits on a save bar: each act
- * writes on its own press.
- */
 export default function BewerbungPage({ params }: Props) {
   return (
     <ReadPage
