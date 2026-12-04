@@ -60,22 +60,14 @@ test("a list's row shows its whole address at a phone's width", async ({ page })
 test("the Protokoll's filter sheet narrows to one who", async ({ page }) => {
   const main = page.getByRole("main");
   const rows = main.getByRole("row");
-  // A row of each kind of who the seed wrote, and the one the sheet chooses.
+  // A row the seed wrote for the who the sheet chooses.
   const chosen = {
     option: "Kontaktperson",
     what: `Termin beantwortet · Saison ${FINISHED}`,
     who: `Kontaktperson · ${PEOPLE.access.loggedTeam}`,
   };
-  const others = [
-    `Administrator eingetragen · ${PEOPLE.administrators.waiting}`,
-    `Spielbericht eingetragen · Saison ${FINISHED} · Spiel 1`,
-    "Nach Frist gelöscht · Kontaktpersonen: 2",
-    "Konto gelöscht",
-  ];
 
   await page.goto("/admin/log");
-  // Each other row stands before the filter, so its absence after it is the filter's work and no wording's.
-  for (const other of others) await expect(rows.filter({ hasText: other }).first()).toBeVisible();
   await main.getByRole("button", { name: "Filter" }).click();
   // A phone's selects stand in a sheet, which stays open over the list until „Fertig“.
   const sheet = await enteredDialog(page, "Filter");
@@ -85,6 +77,8 @@ test("the Protokoll's filter sheet narrows to one who", async ({ page }) => {
 
   await expect(rows.filter({ hasText: chosen.what }).filter({ hasText: chosen.who }).first()).toBeVisible();
 
-  // Every other who's row is left out: unfiltered, the page would hold them all among its newest 50.
-  for (const other of others) await expect(rows.filter({ hasText: other })).toHaveCount(0);
+  // Every listed row's „Wer“ names a contact person, by their team or alone where the act had none: the head row aside,
+  // whatever the newest 50 rows hold unfiltered.
+  const listed = rows.filter({ hasNot: page.getByRole("columnheader") });
+  await expect(listed.filter({ hasNot: page.getByRole("cell", { name: /^Kontaktperson( · |$)/ }) })).toHaveCount(0);
 });
