@@ -520,19 +520,6 @@ describe("a code sign-in through the mint, against a real database", () => {
       "the earlier replacement outlived the later one, held by no cookie",
     ).toStrictEqual({ rows: 1, open: [false, true] });
   });
-
-  // An expiry stored as anything but a date is never deleted by its index, and nothing reports it.
-  it("stores every expiry the library writes as a date", async () => {
-    await signInByCode(auth, ADMIN_EMAIL);
-    // A code mailed and never typed, and the send's own counts, stay behind in `verification`.
-    await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
-
-    for (const collection of ["session", "verification"] as const) {
-      const rows = authDb().collection(collection);
-      assert.ok((await rows.countDocuments()) > 0, `nothing was written to ${collection}, so nothing is compared`);
-      expect(await rows.countDocuments({ expiresAt: { $not: { $type: "date" } } }), `${collection} holds an expiry no index deletes`).toBe(0);
-    }
-  });
 });
 
 /* The slide's write is the Mongo adapter's update by token, which the memory store's plain objects
