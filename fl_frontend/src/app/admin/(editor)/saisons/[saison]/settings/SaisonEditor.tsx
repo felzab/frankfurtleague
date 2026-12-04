@@ -79,9 +79,6 @@ export type SaisonActs = {
   sendLinks: (input: { saison_id: string }) => Promise<ActionAnswer>;
 };
 
-/** An act's closing, where its read names a reason. */
-const lockedBy = (reason: Copy | undefined) => (reason === undefined ? {} : { locked: reason });
-
 /** A club as a picker lists it, „Lessing · Gruppe A“. */
 const optionOf = (team: SaisonTeam): Option => ({
   id: team.id,
@@ -555,7 +552,7 @@ export function SaisonEditor({
                 {
                   act: { verb: "send", object: WORDS.invitations },
                   // The press's own plan reaches nobody: every team is passed over or already mailed.
-                  ...lockedBy(links.mailed === 0 ? WORDS.dispatchLocked : undefined),
+                  locked: links.mailed === 0 ? WORDS.dispatchLocked : undefined,
                   confirm: {
                     verb: "send",
                     subject: WORDS.invitations,
@@ -578,7 +575,7 @@ export function SaisonEditor({
           {
             name: COPY.shared.withObject(SPIELPLAN, "delete"),
             consequence: WORDS.deleteConsequence,
-            ...lockedBy(facts.locked.undraw),
+            locked: facts.locked.undraw,
             confirm: {
               verb: "delete",
               subject: SPIELPLAN,
@@ -599,7 +596,7 @@ export function SaisonEditor({
             // The act and its season, as the draw's row names its own, so the row never repeats the box's title.
             name: COPY.shared.withObject(WORDS.onto(saison), "activate"),
             consequence: WORDS.activateConsequence(saison),
-            ...lockedBy(facts.locked.activate),
+            locked: facts.locked.activate,
             confirm: {
               verb: "activate",
               subject: WORDS.onto(saison),
