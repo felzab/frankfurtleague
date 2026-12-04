@@ -15,7 +15,7 @@ import {
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
 import { admitsShootOut } from "@/features/spiele/result";
 
-import { counted, requiredOf, UNKNOWN_PLAYER, valuesOf } from "./berichtValues";
+import { counted, requiredOf, UNKNOWN_SPIELER, valuesOf } from "./berichtValues";
 
 import type { Fault, LaneAnswer } from "@/core/action";
 import type { FLSpielberichtBerichtPayload, FLSpielberichtSchiedsrichterResponse } from "@/core/generated/client/types";
@@ -33,14 +33,14 @@ const Event = blankIsNull(vorschlag.shape.sonderereignis);
 /** „Anonym“ stands for the null player the write takes as a scorer nobody named, so a row's own `null` is no choice yet. */
 const Goal = z.object({
   side: blankIsNull(scorer.side),
-  spieler_id: blankIsNull(z.union([namedScorer, z.literal(UNKNOWN_PLAYER)])),
+  spieler_id: blankIsNull(z.union([namedScorer, z.literal(UNKNOWN_SPIELER)])),
   minute: scorer.minute,
   eigentor: scorer.eigentor,
 });
 
 const Card = z.object({
   side: blankIsNull(card.side),
-  spieler_id: blankIsNull(z.union([namedCarded, z.literal(UNKNOWN_PLAYER)])),
+  spieler_id: blankIsNull(z.union([namedCarded, z.literal(UNKNOWN_SPIELER)])),
   minute: card.minute,
   colour: blankIsNull(card.colour),
 });
@@ -108,8 +108,8 @@ function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes)
       elfmeterschiessen: takesShootOut && shootOut1 !== null && shootOut2 !== null ? { team1: shootOut1, team2: shootOut2 } : null,
     },
     // „Anonym“ is the null player the write reads as a player nobody named.
-    scorers: goals.map((goal) => ({ ...goal, spieler_id: goal.spieler_id === UNKNOWN_PLAYER ? null : goal.spieler_id })),
-    cards: cardRows.map((card) => ({ ...card, spieler_id: card.spieler_id === UNKNOWN_PLAYER ? null : card.spieler_id })),
+    scorers: goals.map((goal) => ({ ...goal, spieler_id: goal.spieler_id === UNKNOWN_SPIELER ? null : goal.spieler_id })),
+    cards: cardRows.map((card) => ({ ...card, spieler_id: card.spieler_id === UNKNOWN_SPIELER ? null : card.spieler_id })),
     remarks: changes.remarks === undefined ? (stored?.remarks ?? null) : changes.remarks,
   };
 }

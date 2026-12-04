@@ -8,7 +8,7 @@ import type { FLCardColour, FLKontaktSeat, FLSonderereignis } from "../generated
 /** The words a client component under `/area` reads, for a team's contact seats, a pupil and a referee. */
 export const AREA_COPY = catalogue({
   spieler: {
-    lineupPlace: { starts: "In der Startelf", bench: "Auf der Bank" },
+    aufstellungPlace: { starts: "In der Startelf", bench: "Auf der Bank" },
   },
 
   team: {

@@ -6,8 +6,8 @@ import { ContractBreakError } from "@/core/errors";
 import { dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { CLOSED_LINEUP_WORDS, LINEUP_WORDS, playersOf } from "@/features/aufstellungen/players";
 import { getAufstellung } from "@/features/aufstellungen/queries";
+import { AUFSTELLUNG_WORDS, CLOSED_AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
 import { eventChipOf, matchName, spieltagOf } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
@@ -89,8 +89,8 @@ export default async function AdminAufstellungPage({ params }: Props) {
         : { chip: eventChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
       lead={leadOf(found)}
       aufstellung={{ id: found.spiel.spiel_id, version: found.version, spieler: found.spieler }}
-      players={playersOf(found)}
-      words={closed === undefined ? LINEUP_WORDS : CLOSED_LINEUP_WORDS}
+      spieler={spielerOf(found)}
+      words={closed === undefined ? AUFSTELLUNG_WORDS : CLOSED_AUFSTELLUNG_WORDS}
       // A finished season's line-up takes no write again, so its acts are left out, the lock line saying why.
       {...(closed === undefined ? {} : { closed, acts: "out" })}
     />

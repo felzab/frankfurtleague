@@ -8,17 +8,17 @@ import { describe, expect, it, vi } from "vitest";
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
+import { Aufstellung, aufstellungValue } from "./Aufstellung";
 import { HeldForm } from "./HeldForm";
-import { Lineup, lineupValue } from "./Lineup";
 
 import type { Copy } from "@/core/copy";
 import type { NextContexts } from "@/test-support/nextContexts";
-import type { LineupPlayer, LineupValue, LineupWords, NamelessEntry } from "./Lineup";
+import type { AufstellungSpieler, AufstellungValue, AufstellungWords, NamelessEntry } from "./Aufstellung";
 
 const AT_ADDRESS: NextContexts = { pathname: "/area/team/aho/2027/spiele/spiel-1", params: {} };
 
 const MAX = 11;
-const WORDS: LineupWords = {
+const WORDS: AufstellungWords = {
   picked: COPY.shared.spieler,
   rest: COPY.shared.kader,
   name: COPY.shared.name,
@@ -40,12 +40,12 @@ const boxOf = (id: string) => `picked.${id}`;
 const nameOf = (nummer: number) => `Spieler ${String(nummer)}`;
 
 /** `count` regular pupils numbered from 1, each id sorting the other way round, so the lists' order is the numbers' alone. */
-const kader = (count: number): LineupPlayer[] =>
+const kader = (count: number): AufstellungSpieler[] =>
   Array.from({ length: count }, (_, index) => ({ id: `p${String(99 - index)}`, name: { record: nameOf(index + 1) }, nummer: index + 1 }));
 
 const idOf = (nummer: number) => `p${String(100 - nummer)}`;
 
-const nominee = (nummer: number): LineupPlayer => ({
+const nominee = (nummer: number): AufstellungSpieler => ({
   id: `n${String(nummer)}`,
   name: { record: nameOf(nummer) },
   nummer,
@@ -55,15 +55,15 @@ const nominee = (nummer: number): LineupPlayer => ({
 
 /** The block over a value held as its page's editor holds it, `seen` taking each value it raises. */
 function Held({
-  players,
-  start = lineupValue([], []),
+  spieler,
+  start = aufstellungValue([], []),
   seen,
   refusals,
   nameless = [],
 }: {
-  players: LineupPlayer[];
-  start?: LineupValue;
-  seen?: (value: LineupValue) => void;
+  spieler: AufstellungSpieler[];
+  start?: AufstellungValue;
+  seen?: (value: AufstellungValue) => void;
   refusals?: Record<string, Copy>;
   nameless?: ReadonlyArray<NamelessEntry>;
 }) {
@@ -77,9 +77,9 @@ function Held({
       }
       isBusy={false}
       onSend={() => undefined}>
-      <Lineup
+      <Aufstellung
         boxOf={boxOf}
-        players={players}
+        spieler={spieler}
         value={value}
         nameless={nameless}
         onChange={(next) => {
@@ -119,7 +119,7 @@ describe("a line-up", () => {
     const seen = vi.fn();
     renderUnderNext(
       <Held
-        players={kader(13)}
+        spieler={kader(13)}
         seen={seen}
       />,
       AT_ADDRESS,
@@ -162,11 +162,11 @@ describe("a line-up", () => {
 describe("a line-up's states", () => {
   // The harm: a pupil the squad lost offered again once taken out, or a refused entry with no row saying which.
   it("says a refused pupil's reason and a departed pupil's state on their own rows, and offers a departed one no more", async () => {
-    const gone: LineupPlayer = { id: "g1", name: { record: nameOf(40) }, nummer: 40, gone: COPY.kader.deregistered };
+    const gone: AufstellungSpieler = { id: "g1", name: { record: nameOf(40) }, nummer: 40, gone: COPY.kader.deregistered };
     renderUnderNext(
       <Held
-        players={[...kader(2), gone]}
-        start={lineupValue([idOf(1), "g1"], [])}
+        spieler={[...kader(2), gone]}
+        start={aufstellungValue([idOf(1), "g1"], [])}
         refusals={{ [idOf(1)]: COPY.shared.failure.stale }}
       />,
       AT_ADDRESS,
@@ -182,10 +182,10 @@ describe("a line-up's states", () => {
 
   // The harm: a screen reader left where the save's press left it, finding the refused pupil by itself.
   it("marks a refused pupil's tick and hands it the focus once the refusal commits", () => {
-    const start = lineupValue([idOf(1), idOf(2)], []);
+    const start = aufstellungValue([idOf(1), idOf(2)], []);
     const { rerender } = renderUnderNext(
       <Held
-        players={kader(2)}
+        spieler={kader(2)}
         start={start}
       />,
       AT_ADDRESS,
@@ -193,7 +193,7 @@ describe("a line-up's states", () => {
 
     rerender(
       <Held
-        players={kader(2)}
+        spieler={kader(2)}
         start={start}
         refusals={{ [idOf(2)]: COPY.shared.failure.stale }}
       />,
@@ -215,8 +215,8 @@ describe("a line-up keeping entries naming nobody", () => {
     const seen = vi.fn();
     renderUnderNext(
       <Held
-        players={[...kader(11), nominee(20)]}
-        start={lineupValue(ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10))}
+        spieler={[...kader(11), nominee(20)]}
+        start={aufstellungValue(ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10))}
         nameless={[{ starts: true }]}
         seen={seen}
       />,
@@ -237,6 +237,8 @@ describe("a line-up keeping entries naming nobody", () => {
     expect(within(rowOf(20)).getByRole("button", { name: WORDS.pick }).getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(tickOf(11));
     expect(tickOf(11).checked).toBe(false);
-    expect(seen.mock.calls.at(-1)?.[0]).toStrictEqual(lineupValue(ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11), ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)));
+    expect(seen.mock.calls.at(-1)?.[0]).toStrictEqual(
+      aufstellungValue(ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11), ids(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)),
+    );
   });
 });

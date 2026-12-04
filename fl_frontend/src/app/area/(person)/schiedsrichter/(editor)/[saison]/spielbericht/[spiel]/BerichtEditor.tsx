@@ -16,7 +16,7 @@ import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
-import { counted, requiredOf, UNKNOWN_PLAYER } from "./berichtValues";
+import { counted, requiredOf, UNKNOWN_SPIELER } from "./berichtValues";
 
 import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
@@ -40,7 +40,7 @@ const MINUTE_UNIT = COPY.shared.unit.minute;
 /** `plaque` is `null` on a knockout slot no club fills yet, whose segment then carries its place's name. */
 type Side = { name: Words; plaque: RecordText | null };
 
-const UNKNOWN: Option = { id: UNKNOWN_PLAYER, label: COPY.shared.nobody };
+const UNKNOWN: Option = { id: UNKNOWN_SPIELER, label: COPY.shared.nobody };
 
 const COLOURS = Object.values(FLCardColour).map((colour) => ({ id: colour, label: WORDS.colour[colour], mark: <CardMark colour={colour} /> }));
 
@@ -142,7 +142,7 @@ export function BerichtEditor({
     ),
   };
   /** A row's player, from its side's squad, the list opening on „Anonym“, a player nobody can name. */
-  const playerCell: Cells["main"] = {
+  const spielerCell: Cells["main"] = {
     field: "spieler_id",
     label: COPY.shared.spieler,
     control: ({ row, name, label, change }) => (
@@ -234,7 +234,7 @@ export function BerichtEditor({
                   cells={{
                     lead: sideCell,
                     figure: minuteCell,
-                    main: playerCell,
+                    main: spielerCell,
                     beside: {
                       field: "eigentor",
                       label: eigentor,
@@ -271,7 +271,7 @@ export function BerichtEditor({
                   cells={{
                     lead: sideCell,
                     figure: minuteCell,
-                    main: playerCell,
+                    main: spielerCell,
                     // The goals' „Eigentor“ room, so a card's player field ends where a goal's does.
                     room: eigentor,
                     below: {

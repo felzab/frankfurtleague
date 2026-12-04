@@ -34,10 +34,10 @@ const STORED: FLAufstellungResponse = {
 };
 
 // The administration's address of the line-up ends in `/admin`, which this backend leaves unanswered.
-const LINEUP = `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}`;
+const AUFSTELLUNG = `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}`;
 
 const backend = serveBackend(({ method, path }) => {
-  if (path !== LINEUP) return undefined;
+  if (path !== AUFSTELLUNG) return undefined;
   if (method === "GET") return STORED;
   return method === "PUT" ? { version: 4 } : undefined;
 });
@@ -57,8 +57,8 @@ describe("a line-up's save", () => {
     const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: {} });
 
     expect(backend.sent.map(({ path, method }) => ({ path, method }))).toStrictEqual([
-      { path: LINEUP, method: "GET" },
-      { path: LINEUP, method: "PUT" },
+      { path: AUFSTELLUNG, method: "GET" },
+      { path: AUFSTELLUNG, method: "PUT" },
     ]);
     expect(answer).toStrictEqual({ ok: true, value: 4 });
   });

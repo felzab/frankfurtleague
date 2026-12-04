@@ -78,7 +78,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   // awaiting its report never reads as nobody having scored, which an adopted report's empty lists say.
   const official = bericht?.scorers == null || bericht.cards === null ? null : { tore: bericht.scorers, cards: bericht.cards };
   const events = official === null ? [] : eventsOf(spiel, official.tore, official.cards);
-  const lineupHeld = [aufstellungen.team1, aufstellungen.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
+  const aufstellungHeld = [aufstellungen.team1, aufstellungen.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
   // A finished season's match takes nothing more, so what it lacks was never recorded rather than still to come.
   const empty: Empty = (await isPastPublicSaison(spiel.saison_id)) ? "unrecorded" : "none";
   return {
@@ -86,17 +86,17 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
     spiel: { head: headOf(spiel, page, standings), sonderereignis: eventOf(spiel) },
     groups: [
       { kind: "tiles", tiles: { layout: "five", items: tilesOf(spiel, page) } },
-      ...(drawn(spiel.sonderereignis, lineupHeld)
+      ...(drawn(spiel.sonderereignis, aufstellungHeld)
         ? [
             {
               title: words.aufstellung,
               kind: "folds" as const,
               // Unfolded while neither side holds one: both folds would open on nothing but the sentence.
-              folds: lineupHeld ? (
+              folds: aufstellungHeld ? (
                 <ReadFolds
                   cards={[
-                    { title: team1.name, ...lineupOf(aufstellungen.team1, empty) },
-                    { title: team2.name, ...lineupOf(aufstellungen.team2, empty) },
+                    { title: team1.name, ...aufstellungOf(aufstellungen.team1, empty) },
+                    { title: team2.name, ...aufstellungOf(aufstellungen.team2, empty) },
                   ]}
                 />
               ) : null,
@@ -175,7 +175,7 @@ function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empt
   };
 }
 
-function lineupOf(aufstellung: FLAufstellungPublic | null, empty: Empty): Pick<FoldedCard, "count" | "tables"> {
+function aufstellungOf(aufstellung: FLAufstellungPublic | null, empty: Empty): Pick<FoldedCard, "count" | "tables"> {
   const none = { tables: [tableOf(SERVER_COPY.saison.spiel.aufstellung, [], empty)] } as const;
   if (aufstellung === null || aufstellung.spieler.length === 0) return none;
   const { startelf, bank } = COPY.shared;

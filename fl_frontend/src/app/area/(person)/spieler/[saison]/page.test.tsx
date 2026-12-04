@@ -82,11 +82,11 @@ describe("a pupil's own season", () => {
   it("shows a deregistered pupil their exit after the club and no place in a line-up", async () => {
     const page = await landed("2027-03-01");
     expect(page).toContain(COPY.kader.deregistered);
-    expect(page).not.toContain(AREA_COPY.spieler.lineupPlace.starts);
+    expect(page).not.toContain(AREA_COPY.spieler.aufstellungPlace.starts);
 
     // The same page for a pupil in the squad: one reading every pupil as deregistered passes the half above.
     const inKader = await landed(null);
     expect(inKader).not.toContain(COPY.kader.deregistered);
-    expect(inKader).toContain(AREA_COPY.spieler.lineupPlace.starts);
+    expect(inKader).toContain(AREA_COPY.spieler.aufstellungPlace.starts);
   });
 });

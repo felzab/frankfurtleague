@@ -195,7 +195,7 @@ export function SpielEditor({
           ),
         };
   // Last, each side's line-up, which its own page saves: its rows lead there, edge to edge in a box of their own.
-  const lineups =
+  const aufstellungSection =
     aufstellungen.length === 0
       ? []
       : [
@@ -215,7 +215,7 @@ export function SpielEditor({
           },
         ];
   const framed = (rest: readonly [EditorPart, ...EditorPart[]]): readonly [EditorPart, ...EditorPart[]] =>
-    begegnung === null ? [...rest, ...lineups] : [begegnung, ...rest, ...lineups];
+    begegnung === null ? [...rest, ...aufstellungSection] : [begegnung, ...rest, ...aufstellungSection];
 
   return (
     <EditorPage

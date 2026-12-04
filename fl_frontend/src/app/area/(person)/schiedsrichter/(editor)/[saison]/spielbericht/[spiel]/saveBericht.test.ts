@@ -4,7 +4,7 @@ import { COPY } from "@/core/copy/shared";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
-import { UNKNOWN_PLAYER } from "./berichtValues";
+import { UNKNOWN_SPIELER } from "./berichtValues";
 
 import type { FLSpielberichtPayload, FLSpielberichtSchiedsrichterResponse } from "@/core/generated/client/types";
 
@@ -100,7 +100,7 @@ describe("each row the save sends", () => {
         scorers: [
           { side: "team1", spieler_id: NOAH, minute: "45+1", eigentor: false },
           { side: "team2", spieler_id: LENA, minute: "58", eigentor: true },
-          { side: "team2", spieler_id: UNKNOWN_PLAYER, minute: "77", eigentor: false },
+          { side: "team2", spieler_id: UNKNOWN_SPIELER, minute: "77", eigentor: false },
         ],
       },
     });

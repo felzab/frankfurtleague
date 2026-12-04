@@ -84,8 +84,8 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   await expect(titleOf(page, `Aufstellung ${team}`)).toBeVisible();
 
   const main = page.getByRole("main");
-  const lineUp = main.getByRole("table", { name: "Aufstellung" });
-  const named = lineUp.getByRole("checkbox");
+  const aufstellung = main.getByRole("table", { name: "Aufstellung" });
+  const named = aufstellung.getByRole("checkbox");
   const rest = main.getByRole("table", { name: "Nicht aufgestellt" });
   // The squad's first pupils by shirt number, each moving up into the named list before the next is pressed: a press
   // landing before the move would name the same pupil twice.
@@ -95,7 +95,7 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   }
   // Each tick on its label, one label to a named pupil's row.
   for (let index = 0; index < STARTING; index++) {
-    await labelOf(lineUp, "checkbox").nth(index).click();
+    await labelOf(aufstellung, "checkbox").nth(index).click();
     await expect(named.nth(index)).toBeChecked();
   }
 
@@ -106,6 +106,6 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   // Read back from the server: everyone named, the Startelf ticked.
   await page.reload();
   await expect(named).toHaveCount(NAMED);
-  await expect(lineUp.getByRole("checkbox", { checked: true })).toHaveCount(STARTING);
+  await expect(aufstellung.getByRole("checkbox", { checked: true })).toHaveCount(STARTING);
   await expect(bar.getByText("Startelf 11 von 11", { exact: true })).toBeVisible();
 });

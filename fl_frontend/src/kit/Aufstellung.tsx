@@ -21,7 +21,7 @@ import type { EmptyStateProps } from "./EmptyState";
 import type { RolleMarkProps } from "./RolleMark";
 
 /** One table row a pupil at every width, its tick and act in the row, where the kit's `Table` stacks a phone row's acts. */
-const lineup = tv({
+const aufstellung = tv({
   extend: tableBase,
   slots: {
     card: card().root(),
@@ -65,32 +65,33 @@ const lineup = tv({
  * Two of `useEditor`'s array values, each a set in one sorted order, since the editor compares arrays place by place and
  * a pupil named and taken out again must leave the draft as it was stored.
  */
-export type LineupValue = { picked: ReadonlyArray<string>; starters: ReadonlyArray<string> };
+export type AufstellungValue = { picked: ReadonlyArray<string>; starters: ReadonlyArray<string> };
 
 const inOrder = (ids: Iterable<string>) => [...new Set(ids)].sort();
 
 /** A line-up's value in its one order, from the ids as a read serves them or a press leaves them; a starter is named. */
-export function lineupValue(picked: Iterable<string>, starters: Iterable<string>): LineupValue {
+export function aufstellungValue(picked: Iterable<string>, starters: Iterable<string>): AufstellungValue {
   const named = inOrder(picked);
   return { picked: named, starters: inOrder(starters).filter((id) => named.includes(id)) };
 }
 
 /** How many start: the starters `value` names and the nameless entries that started, as the write counts them. */
-export const lineupStarters = (value: LineupValue, nameless: ReadonlyArray<NamelessEntry>) =>
+export const aufstellungStarters = (value: AufstellungValue, nameless: ReadonlyArray<NamelessEntry>) =>
   value.starters.length + nameless.filter((entry) => entry.starts).length;
 
-const placeOf = (value: LineupValue, id: string) => (!value.picked.includes(id) ? "rest" : value.starters.includes(id) ? "starts" : "bench");
+const placeOf = (value: AufstellungValue, id: string) =>
+  !value.picked.includes(id) ? "rest" : value.starters.includes(id) ? "starts" : "bench";
 
 /**
  * How many pupils stand elsewhere in the draft than in the stored line-up, the changes an editor counts for it, where
  * its changed fields are two at the most however many pupils moved.
  */
-export function lineupMoves(stored: LineupValue, draft: LineupValue): number {
+export function aufstellungMoves(stored: AufstellungValue, draft: AufstellungValue): number {
   return inOrder([...stored.picked, ...draft.picked]).filter((id) => placeOf(stored, id) !== placeOf(draft, id)).length;
 }
 
 /** One pupil of the squad, or one a stored line-up still names. */
-export type LineupPlayer = {
+export type AufstellungSpieler = {
   id: string;
   name: Words;
   /** The shirt number, which orders both lists; a pupil with none stands after the numbered ones. */
@@ -110,7 +111,7 @@ export type LineupPlayer = {
 };
 
 /** Every word the block shows, the caller's. */
-export type LineupWords = {
+export type AufstellungWords = {
   /** The picked list's title and its table's name. */
   picked: Copy;
   /** The other list's: the squad's pupils the line-up does not name. */
@@ -139,19 +140,19 @@ export type LineupWords = {
 /** An entry of the stored line-up naming nobody, a pupil erased after the match was played: whether they started. */
 export type NamelessEntry = { starts: boolean };
 
-type LineupProps = {
+type AufstellungProps = {
   /** The squad, and every pupil `value` names: a named one the squad no longer holds carries `gone`. */
-  players: ReadonlyArray<LineupPlayer>;
-  value: LineupValue;
+  spieler: ReadonlyArray<AufstellungSpieler>;
+  value: AufstellungValue;
   /**
    * The stored entries naming nobody, which the club fielded: each stands read-only and counts as the write counts it,
    * and `value` never holds one, since every save keeps them as stored.
    */
   nameless: ReadonlyArray<NamelessEntry>;
-  onChange: (value: LineupValue) => void;
+  onChange: (value: AufstellungValue) => void;
   /** How many start at the most, which is also how many regular pupils leave no place for a nominee. */
   startersMax: number;
-  words: LineupWords;
+  words: AufstellungWords;
   /**
    * `locked` draws each act locked with no reason of its own, which the editor's lock line says once, and `out` draws
    * none; the ticks stand read-only either way, since they still say who started.
@@ -162,7 +163,7 @@ type LineupProps = {
 };
 
 /** A pupil with no number stands after the numbered ones, in the order given. */
-const byNummer = (one: LineupPlayer, other: LineupPlayer) =>
+const byNummer = (one: AufstellungSpieler, other: AufstellungSpieler) =>
   one.nummer === other.nummer ? 0 : one.nummer === null ? 1 : other.nummer === null ? -1 : one.nummer - other.nummer;
 
 const NUMMER = { align: "centre", figures: true, count: true } as const;
@@ -172,8 +173,18 @@ const TICK = { align: "centre" } as const;
 /** A row's own line under its name: something to put right, or what the row is. */
 type RowLine = { tone: "danger" | "muted"; text: Copy };
 
-function NameCell({ player, nameId, line = null, lineId }: { player: LineupPlayer; nameId?: string; line?: RowLine | null; lineId?: string }) {
-  const s = lineup({ tone: line?.tone });
+function NameCell({
+  spieler,
+  nameId,
+  line = null,
+  lineId,
+}: {
+  spieler: AufstellungSpieler;
+  nameId?: string;
+  line?: RowLine | null;
+  lineId?: string;
+}) {
+  const s = aufstellung({ tone: line?.tone });
   const words = nameWithChips();
   return (
     <td className={s.name()}>
@@ -181,14 +192,14 @@ function NameCell({ player, nameId, line = null, lineId }: { player: LineupPlaye
         <span className={words.head()}>
           <CutText
             id={nameId}
-            text={textOf(player.name)}
+            text={textOf(spieler.name)}
             className={words.name()}
           />
-          {player.mark !== undefined && <RolleMark {...player.mark} />}
+          {spieler.mark !== undefined && <RolleMark {...spieler.mark} />}
         </span>
-        {player.chip !== undefined && (
+        {spieler.chip !== undefined && (
           <span className={words.chips()}>
-            <Chip {...player.chip} />
+            <Chip {...spieler.chip} />
           </span>
         )}
       </span>
@@ -203,31 +214,31 @@ function NameCell({ player, nameId, line = null, lineId }: { player: LineupPlaye
   );
 }
 
-function FactCells({ player }: { player: LineupPlayer }) {
+function FactCells({ spieler }: { spieler: AufstellungSpieler }) {
   return (
     <>
-      <td className={lineup(NUMMER).cell()}>{player.nummer !== null && formatNumber(player.nummer)}</td>
-      <td className={lineup(POSITION).cell()}>{player.position !== undefined && textOf(player.position)}</td>
+      <td className={aufstellung(NUMMER).cell()}>{spieler.nummer !== null && formatNumber(spieler.nummer)}</td>
+      <td className={aufstellung(POSITION).cell()}>{spieler.position !== undefined && textOf(spieler.position)}</td>
     </>
   );
 }
 
-function FactHeads({ words }: { words: Pick<LineupWords, "name" | "nummer" | "position"> }) {
+function FactHeads({ words }: { words: Pick<AufstellungWords, "name" | "nummer" | "position"> }) {
   return (
     <>
       <th
         scope="col"
-        className={lineup({ align: "start" }).head()}>
+        className={aufstellung({ align: "start" }).head()}>
         {words.name}
       </th>
       <th
         scope="col"
-        className={lineup(NUMMER).head()}>
+        className={aufstellung(NUMMER).head()}>
         {words.nummer}
       </th>
       <th
         scope="col"
-        className={lineup(POSITION).head()}>
+        className={aufstellung(POSITION).head()}>
         {words.position}
       </th>
     </>
@@ -238,41 +249,41 @@ function FactHeads({ words }: { words: Pick<LineupWords, "name" | "nummer" | "po
  * A match's line-up over the squad's other pupils; a regular pupil named past the nominees' gap takes no nominee out,
  * the named nominees saying so on their rows, so the person chooses whom to take out.
  */
-export function Lineup({ players, value, nameless, onChange, startersMax, words, acts, boxOf }: LineupProps) {
+export function Aufstellung({ spieler, value, nameless, onChange, startersMax, words, acts, boxOf }: AufstellungProps) {
   const id = useId();
   const faults = useFieldFaults();
   // The row whose tick was pressed with the starters complete; it says so while that still holds.
   const [pressed, setPressed] = useState<string | null>(null);
 
-  const ordered = [...players].sort(byNummer);
-  const picked = ordered.filter((player) => value.picked.includes(player.id));
-  const rest = ordered.filter((player) => !value.picked.includes(player.id) && player.gone === undefined);
-  const hasKader = players.some((player) => player.gone === undefined);
+  const ordered = [...spieler].sort(byNummer);
+  const picked = ordered.filter((pupil) => value.picked.includes(pupil.id));
+  const rest = ordered.filter((pupil) => !value.picked.includes(pupil.id) && pupil.gone === undefined);
+  const hasKader = spieler.some((pupil) => pupil.gone === undefined);
 
-  const isFull = lineupStarters(value, nameless) >= startersMax;
-  const nominees = picked.filter((player) => player.nominee === true).length;
+  const isFull = aufstellungStarters(value, nameless) >= startersMax;
+  const nominees = picked.filter((pupil) => pupil.nominee === true).length;
   // An entry naming nobody holds no squad row, so nothing says it was nominated late: the write counts it regular.
   const gap = Math.max(0, startersMax - (picked.length + nameless.length - nominees));
 
   const change = (named: Iterable<string>, starters: Iterable<string>) => {
     setPressed(null);
-    onChange(lineupValue(named, starters));
+    onChange(aufstellungValue(named, starters));
   };
   const without = (ids: ReadonlyArray<string>, gone: string) => ids.filter((other) => other !== gone);
-  const tick = (player: LineupPlayer, starts: boolean) => {
-    if (starts && isFull) setPressed(player.id);
-    else change(value.picked, starts ? [...value.starters, player.id] : without(value.starters, player.id));
+  const tick = (pupil: AufstellungSpieler, starts: boolean) => {
+    if (starts && isFull) setPressed(pupil.id);
+    else change(value.picked, starts ? [...value.starters, pupil.id] : without(value.starters, pupil.id));
   };
 
-  const lineOf = (player: LineupPlayer, starts: boolean): RowLine | null => {
-    const refusal = faults?.[boxOf(player.id)];
+  const lineOf = (pupil: AufstellungSpieler, starts: boolean): RowLine | null => {
+    const refusal = faults?.[boxOf(pupil.id)];
     if (refusal !== undefined) return { tone: "danger", text: refusal };
-    if (pressed === player.id && isFull && !starts) return { tone: "danger", text: words.startersFull };
-    if (player.nominee === true && nominees > gap) return { tone: "danger", text: words.nomineeLocked };
-    return player.gone === undefined ? null : { tone: "muted", text: player.gone };
+    if (pressed === pupil.id && isFull && !starts) return { tone: "danger", text: words.startersFull };
+    if (pupil.nominee === true && nominees > gap) return { tone: "danger", text: words.nomineeLocked };
+    return pupil.gone === undefined ? null : { tone: "muted", text: pupil.gone };
   };
 
-  const s = lineup();
+  const s = aufstellung();
   const startsId = `${id}-starts`;
   return (
     <>
@@ -294,7 +305,7 @@ export function Lineup({ players, value, nameless, onChange, startersMax, words,
                   <th
                     id={startsId}
                     scope="col"
-                    className={lineup(TICK).head()}>
+                    className={aufstellung(TICK).head()}>
                     {words.starts}
                   </th>
                   {/* The crosses' column names nothing, so its head is no header cell. */}
@@ -302,33 +313,33 @@ export function Lineup({ players, value, nameless, onChange, startersMax, words,
                 </tr>
               </thead>
               <tbody>
-                {picked.map((player) => {
-                  const starts = value.starters.includes(player.id);
-                  const line = lineOf(player, starts);
-                  const nameId = `${id}-${player.id}`;
+                {picked.map((pupil) => {
+                  const starts = value.starters.includes(pupil.id);
+                  const line = lineOf(pupil, starts);
+                  const nameId = `${id}-${pupil.id}`;
                   const lineId = `${nameId}-line`;
                   // Dimmed as a closed act is and still pressed, so the press can be answered on the row.
                   const isOpenTick = isFull && !starts;
                   return (
                     <tr
-                      key={player.id}
-                      className={lineup({ muted: player.gone !== undefined }).row()}>
+                      key={pupil.id}
+                      className={aufstellung({ muted: pupil.gone !== undefined }).row()}>
                       <NameCell
-                        player={player}
+                        spieler={pupil}
                         nameId={nameId}
                         line={line}
                         lineId={lineId}
                       />
-                      <FactCells player={player} />
-                      <td className={lineup(TICK).cell()}>
+                      <FactCells spieler={pupil} />
+                      <td className={aufstellung(TICK).cell()}>
                         <Tick
-                          name={boxOf(player.id)}
+                          name={boxOf(pupil.id)}
                           aria-labelledby={`${startsId} ${nameId}`}
                           aria-describedby={line === null ? undefined : lineId}
                           isSelected={starts}
-                          isDisabled={acts !== undefined || player.gone !== undefined}
+                          isDisabled={acts !== undefined || pupil.gone !== undefined}
                           columnFull={isOpenTick}
-                          onChange={(isSelected) => tick(player, isSelected)}
+                          onChange={(isSelected) => tick(pupil, isSelected)}
                         />
                       </td>
                       <td className={s.end()}>
@@ -338,7 +349,7 @@ export function Lineup({ players, value, nameless, onChange, startersMax, words,
                               icon="close"
                               label={words.remove}
                               locked={acts === "locked" || undefined}
-                              onPress={() => change(without(value.picked, player.id), without(value.starters, player.id))}
+                              onPress={() => change(without(value.picked, pupil.id), without(value.starters, pupil.id))}
                             />
                           </div>
                         )}
@@ -353,13 +364,13 @@ export function Lineup({ players, value, nameless, onChange, startersMax, words,
                   return (
                     <tr
                       key={nameId}
-                      className={lineup({ muted: true }).row()}>
+                      className={aufstellung({ muted: true }).row()}>
                       <NameCell
-                        player={{ id: nameId, name: words.anonymous, nummer: null }}
+                        spieler={{ id: nameId, name: words.anonymous, nummer: null }}
                         nameId={nameId}
                       />
-                      <FactCells player={{ id: nameId, name: words.anonymous, nummer: null }} />
-                      <td className={lineup(TICK).cell()}>
+                      <FactCells spieler={{ id: nameId, name: words.anonymous, nummer: null }} />
+                      <td className={aufstellung(TICK).cell()}>
                         <Tick
                           aria-labelledby={`${startsId} ${nameId}`}
                           isSelected={entry.starts}
@@ -398,12 +409,12 @@ export function Lineup({ players, value, nameless, onChange, startersMax, words,
                 </tr>
               </thead>
               <tbody>
-                {rest.map((player) => (
+                {rest.map((pupil) => (
                   <tr
-                    key={player.id}
+                    key={pupil.id}
                     className={s.row()}>
-                    <NameCell player={player} />
-                    <FactCells player={player} />
+                    <NameCell spieler={pupil} />
+                    <FactCells spieler={pupil} />
                     <td className={s.end()}>
                       {acts !== "out" && (
                         <div className={s.acts()}>
@@ -411,8 +422,8 @@ export function Lineup({ players, value, nameless, onChange, startersMax, words,
                             variant="secondary"
                             label={words.pick}
                             // The line-up's own lock is said by the lock line; a nominee's is this row's alone.
-                            locked={acts === "locked" || (player.nominee === true && nominees >= gap ? words.nomineeLocked : undefined)}
-                            onPress={() => change([...value.picked, player.id], value.starters)}
+                            locked={acts === "locked" || (pupil.nominee === true && nominees >= gap ? words.nomineeLocked : undefined)}
+                            onPress={() => change([...value.picked, pupil.id], value.starters)}
                           />
                         </div>
                       )}
