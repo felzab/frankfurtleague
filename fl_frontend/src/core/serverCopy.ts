@@ -166,8 +166,6 @@ export const SERVER_COPY = catalogue({
     team_retired: "Das Team ist stillgelegt.",
     /** A reactivated squad row past the season's cap, and an admission into a squad that filled meanwhile. */
     kader_full: "Der Kader ist voll.",
-    /** A squad row's return whose role another live row took since the page offered it: the press shows no role box. */
-    kader_rolle_taken: "Die Rolle ist schon vergeben.",
     /** An admission of a pupil a squad of the season holds already. */
     registrierung_already_in_kader: "Die Person steht schon in einem Kader.",
     /** An admission whose registered Stufe the season stopped offering after the pupil registered. */
@@ -176,11 +174,9 @@ export const SERVER_COPY = catalogue({
     ansetzung_vorschlag_past: "Der vorgeschlagene Tag ist vorbei.",
     /** A club's decline proposing the day and hour the fixture holds. */
     ansetzung_vorschlag_unchanged: "Das ist der angesetzte Termin.",
-    /** A line-up's save by a seat once the lock has passed, one naming more nominees than the eleven lack, and one for a fixture holding no day or hour. */
-    aufstellung_locked: "Die Aufstellung ist gesperrt.",
+    /** A line-up's save naming more nominees than the eleven lack. */
     aufstellung_nominee_without_shortage: ({ max }: FLRefusedField["ctx"]) =>
       typeof max === "number" ? `Nachnominierte füllen nur die Lücke bis ${formatNumber(max)}.` : undefined,
-    aufstellung_spiel_undated: "Das Spiel hat noch keinen Termin.",
     // A season's rules, a fact the person reads off the season editor itself. An act the read locks says its lock as its
     // tooltip instead, so a press on a page read before the lock reads the stale-page line.
     rules_bracket_impossible: ADMIN_COPY.saison.bracketImpossible,
@@ -211,8 +207,6 @@ export const SERVER_COPY = catalogue({
    * of its own check, or a note on an act done in part, by the act's record.
    */
   actAnswer: {
-    /** An administrator's last passkey, their only way into the administration. */
-    lastPasskeyKept: "Der letzte Passkey lässt sich nicht löschen.",
     /** The erasure's note, the account undeleted or unknown: the form keeps the address, so its „Löschen“ retries. */
     erasurePartial: "Die Daten sind gelöscht, das Konto vielleicht nicht.",
     withdrawal: {

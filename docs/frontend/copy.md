@@ -143,7 +143,9 @@ kit places an answer, its module's docstring says.
   phrase never stands on the status line, since it has no subject there, so a code that reaches a
   screen without its box keeps a sentence in `SERVER_COPY.refusalLine` beside its phrase. A fault
   with neither reads `failure.stale` on the status line, beside the boxes its refusal's other faults
-  mark. A catalogue sentence states the fact and never why it holds or how to repair it.
+  mark. A catalogue sentence states the fact and never why it holds or how to repair it. A refusal
+  only a page read before its lock can meet holds no words of its own and reads `failure.stale`,
+  since the page read again shows the lock.
 - **Every other refusal takes a `failure` line.** `stale` answers every refusal of the request the
   catalogue does not word, since the page read again shows the record as it stands. `signInExpired`
   answers an ended sign-in, and `tooManyAttempts` every limit on tries, whatever it counts.

@@ -264,9 +264,9 @@ async function removeAtOnce(cookie: string, ids: readonly string[]) {
 }
 
 const { COPY } = await import("@/core/copy/shared");
-const { SERVER_COPY } = await import("@/core/serverCopy");
 
-const LAST_PASSKEY = SERVER_COPY.actAnswer.lastPasskeyKept;
+/** The losing removal's line: the page read again shows the last passkey's removal locked. */
+const LAST_PASSKEY = COPY.shared.failure.stale;
 
 /** A removal the store failed under, whatever became of it. */
 const UNEXPECTED = { ok: false, reason: COPY.shared.failure.unexpected };

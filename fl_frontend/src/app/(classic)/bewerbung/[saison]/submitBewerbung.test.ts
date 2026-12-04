@@ -49,7 +49,7 @@ const BOXES: Readonly<Record<string, string>> = {
   [TURNSTILE_FIELD]: TOKEN,
   team_id: TEAM,
   stufengroesse: "90",
-  // „Keine weitere Rolle“, the select's empty entry.
+  // „Kein weiterer Sitz“, the select's empty entry.
   "kontakte.trainer_is_also": "",
   ...seat("trainer", "Tina", "069 90009010"),
   ...seat("ansprechperson", "Anna", "069 90009020"),
