@@ -9,7 +9,8 @@ const consentLine = tv({ base: "text-sm text-fg-muted" });
 
 /**
  * A muted line in the description's grade that may hold a link, such as a consent's wording or a form's notice: a
- * control names it by `id` in its `aria-describedby`, since a field's own description slot cannot carry the link.
+ * control it describes names it by `id` in its `aria-describedby`, since a field's own description slot cannot carry
+ * the link. A line no control names, such as the registration's objection, takes no id.
  */
 export function ConsentLine({ id, line }: { id?: string; line: Line }) {
   return (
