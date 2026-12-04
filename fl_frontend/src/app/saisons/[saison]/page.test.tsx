@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { NOT_FOUND_METADATA } from "@/shared/utils/notFoundMetadata";
 import { serveBackend } from "@/test-support/backend";
+import { underNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
 
 import type { FLSaisonFrameResponse, FLSpielJoined, FLSpielplanResponse } from "@/core/generated/client/types";
@@ -98,10 +99,12 @@ describe("a season the public cannot read", () => {
     // The page has no boundary of its own, so its not-found ends the render before any read.
     await expect(
       renderToReadableStream(
-        <SpielplanPage
-          params={params}
-          searchParams={Promise.resolve({})}
-        />,
+        underNext(
+          <SpielplanPage
+            params={params}
+            searchParams={Promise.resolve({})}
+          />,
+        ),
         { onError: () => undefined },
       ),
     ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");

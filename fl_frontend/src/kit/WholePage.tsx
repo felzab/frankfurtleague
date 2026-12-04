@@ -39,6 +39,13 @@ const SHOWN_AFTER = 200;
 
 const NavigationContext = createContext<Navigation | null>(null);
 
+/** The fact `WholePages` holds, thrown for outside it, where a reader would lose the pending navigation in silence. */
+function useNavigation(reader: string): Navigation {
+  const navigation = useContext(NavigationContext);
+  if (navigation === null) throw new Error(`${reader} is called outside WholePages`);
+  return navigation;
+}
+
 /** A navigation to `href` from the page it is pressed on, its address resolved as the browser resolves a link's. */
 function pendingTo(href: string): Pending {
   const from = new URL(window.location.href);
@@ -94,7 +101,7 @@ function useShownAfterDelay(on: boolean) {
  * query matches by its path alone.
  */
 export function usePressed<Href extends string>(hrefs: ReadonlyArray<Href>): Href | undefined {
-  const pending = useContext(NavigationContext)?.pending ?? null;
+  const { pending } = useNavigation("usePressed");
   if (pending === null) return undefined;
   return hrefs.find((href) => {
     const { pathname, search } = new URL(href, pending.from);
@@ -102,9 +109,9 @@ export function usePressed<Href extends string>(hrefs: ReadonlyArray<Href>): Hre
   });
 }
 
-/** The last page of an area a client navigation left (`leftArea`): `null` before one has, and outside `WholePages`. */
+/** The last page of an area a client navigation left (`leftArea`): `null` before one has. */
 export function useLeftArea(): string | null {
-  return useContext(NavigationContext)?.leftArea ?? null;
+  return useNavigation("useLeftArea").leftArea;
 }
 
 /** Whether the pending navigation stays on the page's own path, as a filter or a tab does. */
@@ -128,7 +135,7 @@ const leavesPage = (pending: Pending) => {
 
 /** The query of a navigation pending to the page's own path, as a filter changes it; `null` while none is. */
 export function usePendingQuery(): URLSearchParams | null {
-  const pending = useContext(NavigationContext)?.pending ?? null;
+  const { pending } = useNavigation("usePendingQuery");
   return pending !== null && staysOnPath(pending) ? new URLSearchParams(pending.search) : null;
 }
 
@@ -154,7 +161,7 @@ const bar = tv({
  * themes.
  */
 export function NavigationBar({ placement }: { placement: "rail" | "classic" }) {
-  const shown = useContext(NavigationContext)?.shown ?? false;
+  const { shown } = useNavigation("NavigationBar");
   return (
     <span
       aria-hidden
@@ -170,7 +177,7 @@ export function NavigationBar({ placement }: { placement: "rail" | "classic" }) 
  * being left reaches it, while the frame around it stays pressable, so a second press still wins.
  */
 export function PageContent({ children }: { children: ReactNode }) {
-  const pending = useContext(NavigationContext)?.pending ?? null;
+  const { pending } = useNavigation("PageContent");
   return (
     <div
       // No box, so it moves nothing and takes no picture of its own in a page's cross-fade.
@@ -183,9 +190,7 @@ export function PageContent({ children }: { children: ReactNode }) {
 
 /** A client navigation through the fact `WholePages` holds, for a control that navigates on its own press. */
 export function useNavigate(): Navigation["navigate"] {
-  const navigation = useContext(NavigationContext);
-  if (navigation === null) throw new Error("useNavigate is called outside WholePages");
-  return navigation.navigate;
+  return useNavigation("useNavigate").navigate;
 }
 
 /**
