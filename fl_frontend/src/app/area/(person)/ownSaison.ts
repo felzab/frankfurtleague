@@ -1,16 +1,16 @@
 import "server-only";
 
-import { ROUTES } from "@/core/routes";
+import { ROLE_ROOTS, ROUTES } from "@/core/routes";
 import { readOwnSaisons } from "@/features/roles/queries";
 import { requireRole } from "@/features/roles/resolvers";
 
 import type { PersonKind } from "@/features/roles/queries";
 
-/** Each person place's two rows: its address without a season, and a season's Übersicht. */
-const PLACE = {
-  spieler: { area: ROUTES.areaSpieler, overview: ROUTES.spielerOverview },
-  schiedsrichter: { area: ROUTES.areaSchiedsrichter, overview: ROUTES.schiedsrichterOverview },
-} as const;
+/** Each person place's Übersicht, a season's, whose address without the season is its root. */
+const OVERVIEW = { spieler: "spielerOverview", schiedsrichter: "schiedsrichterOverview" } as const satisfies Record<
+  PersonKind,
+  keyof typeof ROLE_ROOTS
+>;
 
 /**
  * Whether `saison` is one the person's own records of `kind` stand in, which a season's page holds its address to; a
@@ -18,7 +18,7 @@ const PLACE = {
  * costs no request.
  */
 export async function isOwnSaison(kind: PersonKind, saison: string): Promise<boolean> {
-  await requireRole(kind, PLACE[kind].overview.path(saison));
+  await requireRole(kind, ROUTES[OVERVIEW[kind]].path(saison));
   const saisons = await readOwnSaisons(kind);
   return saisons?.entries.some((entry) => entry.id === saison) === true;
 }
@@ -29,7 +29,7 @@ export async function isOwnSaison(kind: PersonKind, saison: string): Promise<boo
  * before. The seasons are the frame's own read, so they cost the page no request of its own.
  */
 export async function standardSaison(kind: PersonKind): Promise<string | null> {
-  await requireRole(kind, PLACE[kind].area.path());
+  await requireRole(kind, ROLE_ROOTS[OVERVIEW[kind]]);
   const saisons = await readOwnSaisons(kind);
   return saisons?.standard ?? null;
 }
