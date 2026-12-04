@@ -20,8 +20,8 @@ export function titleIn(box: HTMLElement): HTMLElement | null {
 }
 
 /**
- * An end taking the place of the form or the step whose press reached it, such as a one-shot form's done card: its
- * title takes the focus as it arrives, so a screen reader says the outcome rather than nothing from the page's body.
+ * An end replacing the form or the step whose press reached it, such as a one-shot form's done card, whose title takes
+ * the focus as it arrives by the owner's decision: no control of the form stays to take it, as a saved form's do.
  */
 export function FocusOnArrival({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
