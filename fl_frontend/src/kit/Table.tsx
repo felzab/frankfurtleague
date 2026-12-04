@@ -178,7 +178,7 @@ const PHONE_WRAPS_CLASSES = "@max-2xl:wrap-anywhere @max-2xl:whitespace-normal";
 /**
  * The table's look. A list's rows stand by the list's own width (`stacks`), the same for every row and never a row's
  * content or the screen, since the rail resizes the box under one viewport (`@container` on the table's box). From
- * 42 rem the list is a table: the name, the status column, the other columns, then the acts or the chevron at the
+ * 42 rem (62 in a `wide` list) the list is a table: the name, the status column, the other columns, then the acts or the chevron at the
  * row's end. Below it the rows are stacked, and several lines are what no table row can be, so the table is a grid
  * there and its rows subgrids, head and rows sharing one set of tracks (`stackedTracks`). The name cell gives way to
  * its parts, `contents`, and each part of the row takes a line of its own, in one order: the name's, its chips directly

@@ -106,7 +106,7 @@ export const tableBase = tv({
  * words stand in a track that may shrink to nothing, so they count nothing towards the least width of what holds the
  * line, which a table cell reads (`nameLine`). A plaque stands before the line, never in it: it is taller than a line
  * of words, and beside the line it stands centred on the name over its chips, where in the line
- * it would raise the name's line under them. A list from 42 rem is a table and holds its chips in a column of their own
+ * it would raise the name's line under them. A list from 42 rem (62 in a `wide` list) is a table and holds its chips in a column of their own
  * instead (`table`).
  */
 export const nameWithChips = tv({

@@ -206,7 +206,9 @@ its side acts folded into one „⋯“ at the row's end. A column the stacked r
 fact where `fl_frontend/src/kit/Table.tsx :: TableColumn` says. A few blocks keep a form or a width
 of their own, each set in its file:
 
-- the Tabelle, a `stack` table and a `prose` table (`fl_frontend/src/kit/Table.tsx`);
+- the Tabelle, a `stack` table and a `prose` table, and the address changes' list, a table from 62
+  rem (`Table`'s `wide`), since a row holds two addresses beside its acts
+  (`fl_frontend/src/kit/Table.tsx`);
 - a card's act row, `Facts` and `LinkRows` (`fl_frontend/src/kit/cardStyles.ts`,
   `fl_frontend/src/kit/Facts.tsx`, `fl_frontend/src/kit/LinkRows.tsx`);
 - the five match tiles, in one row from the form column's width
