@@ -18,8 +18,8 @@ type AdministrationRole = { kind: "administration" };
 export type Role = KontaktRole | SpielerRole | SchiedsrichterRole | AdministrationRole;
 
 /**
- * The contact seats on exactly this team in exactly this season, the one test a team page and a
- * person's write both judge by: a seat on last season's team opens nothing in this one's.
+ * The contact seats on exactly this team in exactly this season, the test a team page opens by, while the backend
+ * judges a seat's write: a seat on last season's team opens nothing in this one's.
  */
 export function seatsAt(roles: readonly Role[], teamId: string, saisonId: string): KontaktRole[] {
   return roles.filter((role) => role.kind === "kontakt").filter((seat) => seat.team_id === teamId && seat.saison_id === saisonId);
