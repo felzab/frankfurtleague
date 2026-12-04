@@ -18,8 +18,6 @@ import type { Account } from "./FrameNav";
 /** Next's navigation at the Spielorte, a page whose address names no season. */
 const AT_ADDRESS: NextContexts = { pathname: "/admin/spielorte", params: {} };
 
-vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "system", setTheme: () => undefined }) }));
-
 // The document load the sign-out leaves by, which jsdom does not implement.
 const leave = vi.hoisted(() => ({ leaveDocumentFor: vi.fn() }));
 vi.mock("@/shared/utils/documentNavigation", () => ({ leaveDocumentFor: leave.leaveDocumentFor }));
