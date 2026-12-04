@@ -181,8 +181,7 @@ async def get_saisons_admin(
     saison_teams_collection: SaisonTeamsReadCollection,
     today: GermanDay,
 ) -> FLSaisonsAdminListResponse:
-    """Every season, the newest first and the `future` ones included, each with its start, play and decision states and
-    its counts.
+    """Every season, the newest first and the `future` ones included, each with its start, play and decision states and its counts.
 
     `next_saison_id` is the id the next create mints, and `refusals.create` the code that create would be refused with
     now, or null.
