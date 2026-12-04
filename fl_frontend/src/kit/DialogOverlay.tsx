@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import { Modal, ModalOverlay } from "react-aria-components/Modal";
 import { FocusScope, useFocusManager } from "react-aria/FocusScope";
@@ -29,27 +29,62 @@ const dialogBox = tv({
   },
 });
 
-/**
- * A part of a page whose first control takes the focus once a dialog's act inside it has removed the control that
- * opened the dialog, which React Aria's restore falls back to rather than the page's top.
- */
-export function ActScope({ children }: { children: ReactNode }) {
-  return <FocusScope>{children}</FocusScope>;
+/** Each enclosing `ActScope`'s move of the focus onto its first control, nearest first, doing nothing once it is gone. */
+const ActScopes = createContext<ReadonlyArray<() => void>>([]);
+
+/** An `ActScope`'s link in that chain, inside its `FocusScope`, whose focus manager only a descendant reads. */
+function ActScopeLink({ children }: { children: ReactNode }) {
+  const scope = useFocusManager();
+  const outer = useContext(ActScopes);
+  // Cleared as the part leaves, before a passive cleanup walks the chain, since a removed scope's walk throws.
+  const isMounted = useRef(false);
+  useLayoutEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+  const chain = useMemo(
+    () => [
+      () => {
+        if (isMounted.current) scope?.focusFirst({ tabbable: true });
+      },
+      ...outer,
+    ],
+    [scope, outer],
+  );
+  return <ActScopes value={chain}>{children}</ActScopes>;
 }
 
 /**
- * Marks a touched act sent, so that a dialog its act removes with the opener hands the focus to its `ActScope` as it
- * goes, since it closed before the touch and React Aria gave the focus back to the opener while it still stood.
+ * A part whose first control React Aria's restore gives the focus once an act inside it removed the dialog's opener,
+ * rather than the page's top; never left empty, since that walk reads the part's first element.
+ */
+export function ActScope({ children }: { children: ReactNode }) {
+  return (
+    <FocusScope>
+      <ActScopeLink>{children}</ActScopeLink>
+    </FocusScope>
+  );
+}
+
+/**
+ * Marks a touched act sent, so that a dialog its act removes with the opener hands the focus to the nearest `ActScope`
+ * still holding a control, as React Aria's restore walks, since the dialog closed before the touch.
  */
 export function useFocusAfterTouch() {
-  const scope = useFocusManager();
+  const scopes = useContext(ActScopes);
   const done = useRef(false);
   useEffect(
     () => () => {
-      const focused = document.activeElement;
-      if (done.current && (focused === null || focused === document.body)) scope?.focusFirst({ tabbable: true });
+      if (!done.current) return;
+      for (const focusFirst of scopes) {
+        const focused = document.activeElement;
+        if (focused !== null && focused !== document.body) return;
+        focusFirst();
+      }
     },
-    [scope],
+    [scopes],
   );
   return () => {
     done.current = true;

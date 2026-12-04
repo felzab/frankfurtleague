@@ -62,4 +62,35 @@ describe("a locked act", () => {
     fireEvent.pointerDown(document.body, { pointerType: "touch", button: 0 });
     await closed();
   });
+
+  // The harm: a button its own act locks drawn anew, so a keyboard user's focus falls to the page's top, and a reason
+  // left open as the lock lifts popping up again by itself at the next lock.
+  it("keeps the focus on its button as a reason comes and goes, the reason closing as it goes", async () => {
+    const act = acts[0].act;
+    const { rerender } = render(<Button {...act} />);
+    const button = screen.getByRole("button", { name: act.label });
+    await userEvent.tab();
+
+    rerender(
+      <Button
+        {...act}
+        locked={REASON}
+      />,
+    );
+    expect(document.activeElement).toBe(button);
+    await userEvent.keyboard("{Enter}");
+    expect(reason()).toBe(REASON);
+
+    rerender(<Button {...act} />);
+    expect(document.activeElement).toBe(button);
+    await closed();
+
+    rerender(
+      <Button
+        {...act}
+        locked={REASON}
+      />,
+    );
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
 });

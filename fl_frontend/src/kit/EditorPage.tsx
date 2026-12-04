@@ -199,29 +199,32 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
         </div>
         <FormClosed value={closed !== undefined}>
           <DraftUnsaved value={editor.count > 0 ? COPY.template.draftUnsaved : undefined}>
-            {/* An act that removes or swaps its own button leaves the focus on its section's first control. */}
-            {sections.map((section) =>
-              "block" in section ? (
-                <Fragment key={section.id}>{section.block}</Fragment>
-              ) : (
-                <ActScope key={section.id}>
-                  <Section title={section.title}>{section.fields}</Section>
+            {/* An act that removes or swaps its own button leaves the focus on its section's first control, or on the
+                editor's where it took the section's last control or the section itself. */}
+            <ActScope>
+              {sections.map((section) =>
+                "block" in section ? (
+                  <Fragment key={section.id}>{section.block}</Fragment>
+                ) : (
+                  <ActScope key={section.id}>
+                    <Section title={section.title}>{section.fields}</Section>
+                  </ActScope>
+                ),
+              )}
+              {(closed === undefined || danger?.outlivesClosed === true) && danger !== undefined && danger.acts.length > 0 && (
+                <ActScope>
+                  <Section
+                    title={danger.title}
+                    danger={danger.acts.map((act) => (
+                      <DangerRow
+                        key={act.name}
+                        act={act}
+                      />
+                    ))}
+                  />
                 </ActScope>
-              ),
-            )}
-            {(closed === undefined || danger?.outlivesClosed === true) && danger !== undefined && danger.acts.length > 0 && (
-              <ActScope>
-                <Section
-                  title={danger.title}
-                  danger={danger.acts.map((act) => (
-                    <DangerRow
-                      key={act.name}
-                      act={act}
-                    />
-                  ))}
-                />
-              </ActScope>
-            )}
+              )}
+            </ActScope>
           </DraftUnsaved>
         </FormClosed>
       </HeldForm>
