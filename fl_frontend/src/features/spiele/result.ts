@@ -30,9 +30,8 @@ export const byMinute = (one: string, other: string): number => {
 type Side = { readonly tore: number | null } | null;
 
 /**
- * Whether a fixture takes a shoot-out: a knockout match whose two sides' goals are entered and level, and which no
- * no-show decided. The write keeps a shoot-out on exactly these and drops it anywhere else, so the match editor and the
- * referee's report offer the pair where it would stand.
+ * Whether a fixture takes a shoot-out, a knockout match with both sides' goals entered and level that no no-show decided,
+ * the one case where the write keeps it, so the match editor and the referee's report offer the pair only there.
  */
 export function admitsShootOut(saisonPhase: FLSaisonPhase, team1: Side, team2: Side, sonderereignis: FLSonderereignis | null): boolean {
   if (saisonPhase === "gruppenphase") return false;

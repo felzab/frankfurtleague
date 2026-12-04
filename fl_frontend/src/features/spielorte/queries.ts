@@ -6,7 +6,7 @@ import { runAdminRead } from "@/shared/utils/adminRead";
 
 import type { FLSpielort, FLSpielorteListResponse } from "@/core/generated/client/types";
 
-/** Admin-tier: the rent is money, and the address parts serve no public page. Every venue, the retired ones included. */
+/** Every venue, the retired ones included, on the admin tier, since the rent is money and the address serves no public page. */
 export async function getSpielorte(): Promise<FLSpielorteListResponse> {
   return runAdminRead(() => spielorteGetSpielorte());
 }

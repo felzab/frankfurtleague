@@ -5,8 +5,8 @@ import type { FLKontaktpersonAdmin, FLKontaktSeat } from "@/core/generated/clien
 import type { SeatRow } from "@/kit/SeatRows";
 
 /**
- * A seat row's words, on a club's season and on an application alike: the person's name, or the empty seat's muted
- * word, and the line naming the seats held, the address and the day the seat's state dates from.
+ * A seat row's words: the person's name, or the empty seat's muted word, and the line naming the seats held, the
+ * address and the day the seat's state dates from.
  */
 export function seatRow(
   seats: readonly FLKontaktSeat[],

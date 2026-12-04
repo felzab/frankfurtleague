@@ -27,10 +27,7 @@ type Proposal = {
 /** The question's „E-Mail an“ fact: the parties the backend mails of the act, which it serves beside the row. */
 const mailTo = (recipients: Recipients) => mailToFacts(recipients.map(({ name }) => name));
 
-/**
- * „Zusage eintragen“ for the parties still to answer, from the Übersicht's row of their fixture and from each party's
- * row in the match editor alike, so both pages ask the same.
- */
+/** „Zusage eintragen“ for the parties still to answer, built once so the Übersicht and the match editor ask the same. */
 export function zusageAct(parties: readonly [OpenParty, ...OpenParty[]]) {
   return (
     <ZusageDialog

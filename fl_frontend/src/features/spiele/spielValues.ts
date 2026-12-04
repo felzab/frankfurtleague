@@ -10,10 +10,8 @@ import type { FLSaisonPhase, FLSonderereignis, FLSpielJoinedAdmin } from "@/core
 export const NOBODY = "nobody";
 
 /**
- * What the match editor's fields hold: a knockout match's two clubs, picked by hand; the Ansetzung's day, time, venue
- * and its price, referee and their fee; whether a result is entered, its goals and a shoot-out's; the Sonderereignis'
- * choice, `""` for „Keines“, which the save reads as no event; the note. A figure is the text typed, read as one by the
- * save.
+ * What the match editor's fields hold, a figure as the text typed and the Sonderereignis' choice as `""` for „Keines“,
+ * which the save reads as no event.
  */
 export type SpielValues = {
   team1: string | null;
@@ -47,10 +45,8 @@ export type RequiredValues = Pick<SpielValues, "team1" | "team2" | "spielort" | 
 const isBlank = (value: Figure) => value === null || value === "";
 
 /**
- * The boxes a save needs filled that are empty, by the editor's field names, judged on the fixture's values with the
- * editor's changes over them, and the phase of its season: a booking's price and fee while it is made, an entered
- * result's two goals, and a shoot-out's two figures once either is typed where the fixture takes one. The editor's
- * draft holds the same values, so the browser's pass asks the same.
+ * The empty boxes a save needs filled, judged on the fixture's values with the editor's changes over them, which the
+ * editor's draft holds too, so the browser's pass asks the same as the save.
  */
 export function requiredOf(values: RequiredValues, saisonPhase: FLSaisonPhase): readonly (keyof RequiredValues)[] {
   const event = values.sonderereignis === "" ? null : values.sonderereignis;

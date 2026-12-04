@@ -67,12 +67,7 @@ type Changes = Save["changes"];
 /** A figure as the stored fixture holds it, or the one the box now holds. */
 const storedFigure = (text: string) => (text === "" ? null : Number(text));
 
-/**
- * The fixture as it stands with the editor's changes over it. The write replaces the whole fixture, so every field
- * the editor does not change is sent as it is stored. A club picked by hand stands on its side without the side's
- * source, so the bracket's resolution leaves it there; a side left alone keeps its club and its source. Goals stand
- * only where a result is entered and the event leaves the match one; a no-show's are the award the write composes.
- */
+/** The fixture with the editor's changes over it, every field it leaves sent as stored, since the write replaces the whole fixture. */
 function payloadOf(saved: FLSpielJoinedAdmin, changes: Changes): Omit<FLPatchSpielDataPayload, "version"> | LaneAnswer<never> {
   const stored = valuesOf(saved);
 
@@ -95,6 +90,7 @@ function payloadOf(saved: FLSpielJoinedAdmin, changes: Changes): Omit<FLPatchSpi
   const required = requiredOf({ ...merged, tore1, tore2, shootOut1, shootOut2, sonderereignis }, saved.saison_phase);
   if (required.length > 0) return { ok: false, faults: required.map((box) => fault(`changes.${box}`, "required")) };
 
+  // A no-show's goals are the award the write composes, and a match called off or annulled takes none.
   const scored = hasResult && !isNoShow(sonderereignis) && !takesNoResult(sonderereignis);
   const sideOf = (team: string | null, tore: number | null) => (team === null ? null : { team_id: team, tore: scored ? tore : null });
   const team1 = sideOf(merged.team1, tore1);
@@ -130,11 +126,8 @@ async function sending(id: string, changes: Changes): Promise<LaneAnswer<never> 
 }
 
 /**
- * The question a save asks before it deletes a later match's result, `null` for a save deleting none, naming under its
- * sentence whom the save mails, each by the name the dry run reads off its own record, as every question naming its
- * act's mails does. Its token names each deleted result by its value as well as its match, and the „E-Mail an“ fact as
- * shown, so a confirmation covers exactly what it was shown and an unchanged save is never asked twice. A save that
- * only mails asks nothing.
+ * The question a save asks before it deletes a later match's result, `null` where it deletes none, its token naming each
+ * result's value and the „E-Mail an“ fact as shown, so a confirmation covers exactly what it was shown.
  */
 function questionOf(report: FLPatchSpielDataResponse): SaveQuestion | null {
   const voided = report.voided_ergebnisse;
@@ -210,8 +203,7 @@ export const saveSpiel = action({
       return question === null ? { ok: false, reason: COPY.shared.failure.stale } : { ok: false, ask: question };
     }
 
-    // The other fixtures the write changed: a later round's occupant or result, or a side it released on the same
-    // Spieltag. The match's own page says what changed there.
+    // The other fixtures the write changed: a later round's occupant or result, or a side it released on the same Spieltag.
     const value = written.version;
     const changed = numbersOf([...written.advanced_to, ...written.released_sides]);
     return changed.length === 0 ? { ok: true, value } : { ok: true, value, note: ADMIN_COPY.spiel.alsoChanged(changed) };

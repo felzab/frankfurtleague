@@ -4,9 +4,8 @@ import type { Copy } from "@/core/copy";
 import type { FLSaisonPhase, FLSpielJoined } from "@/core/generated/client/types";
 
 /**
- * What one matchday is called, from its phase and its place within it. `countInPhase` decides whether
- * a knockout round needs distinguishing: four quarter-finals over two dates are two matchdays a
- * reader has to tell apart.
+ * What one matchday is called from its phase and its place within it, `countInPhase` numbering a knockout round spread
+ * over several matchdays, which a reader has to tell apart.
  */
 export function spieltagLabel({ phase, ordinal, countInPhase }: { phase: FLSaisonPhase; ordinal: number; countInPhase: number }): Copy {
   if (phase === "gruppenphase") return COPY.shared.spieltag(ordinal);
@@ -38,9 +37,8 @@ function earlierStored(one: string | null, other: string | null): number {
 }
 
 /**
- * A matchday's matches as a visitor reads them, by when they kick off: by day, a match without a time after the timed
- * ones of its day, an undated one last, and the fixture number breaking a tie. The public pages alone sort so; the
- * administration keeps the fixture numbers' order the Spielplan's read serves.
+ * A matchday's matches as a visitor reads them, by when they kick off, an untimed match after its day's timed ones, an
+ * undated one last, and the fixture number breaking a tie.
  */
 export function byKickOff(
   one: Pick<FLSpielJoined, "date" | "time" | "spiel_nr">,

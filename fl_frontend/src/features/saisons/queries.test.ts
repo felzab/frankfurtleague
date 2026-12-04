@@ -4,8 +4,7 @@ import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
 const backend = serveBackend(() => ({ saison: { id: "2627" } }));
-// An administrator's session: every admin-tier read resolves its actor from it before it is sent
-// (`fl_frontend/src/shared/utils/adminRead.ts :: runAdminRead`).
+// An administrator's session: every admin-tier read resolves its actor from it before it is sent.
 signedInRequest();
 
 const { getAdminSaison, getAdminSaisons } = await import("./queries");

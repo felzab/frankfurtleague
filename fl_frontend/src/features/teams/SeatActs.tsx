@@ -20,13 +20,8 @@ const SEND = COPY.shared.withObject(COPY.shared.link, "send");
 const ACT = { verb: "save" } as const;
 
 /**
- * A seat row's acts, on an application and on a club alike: „Link senden“ while its person owes an answer, and „Sitz
- * bearbeiten“, whose dialog replaces the person, or fills a seat emptied, each box posting under the name both writes
- * read. The seat's write hands the team's panel to the address it stores, so it is behind the passkey touch: its press
- * sends the dry run, then closes the dialog, asks the touch and writes, its answer a toast. An act inside an editor
- * waits for an unsaved draft, since the write raises the count the draft's save sends.
- * Both are the row's side acts (`SideActs`), in the form the list decides: their labelled buttons in a wide box and the
- * entries of one „⋯“ in a narrow one, a locked one saying why either way, the fresh link first.
+ * A seat row's acts, „Link senden“ while its person owes an answer and „Sitz bearbeiten“, whose write is behind the
+ * passkey touch since it hands the team's panel to the address it stores.
  */
 export function SeatActs<Key>({
   seats,
@@ -42,7 +37,7 @@ export function SeatActs<Key>({
   seats: readonly FLKontaktSeat[];
   /** `null` on an emptied seat. */
   person: Pick<FLKontaktpersonAdmin, "first_name" | "last_name" | "email" | "phone"> | null;
-  /** What the browser's pass holds the boxes to: the write's lane's rules, read on the server (`boxRulesOf`). */
+  /** What the browser's pass holds the boxes to: the write's lane's rules, read on the server. */
   rules: BoxRules;
   /** The seat's write, whose dry run its dialog's press sends before the touch. */
   write: DryRunAction<FormData>;
@@ -55,6 +50,7 @@ export function SeatActs<Key>({
   /** The boxes this record's seat holds beside the person's. */
   children?: ReactNode;
 }) {
+  // Both acts wait for an unsaved draft, since the seat's write raises the count the draft's save sends.
   const unsaved = useLocked(undefined);
   const sending = usePressAct(COPY.shared.toast.linkSent);
   const [isEditing, setEditing] = useState(false);

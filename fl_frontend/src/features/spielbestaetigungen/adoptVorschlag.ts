@@ -10,9 +10,8 @@ import {
 } from "@/core/generated/zod/inputs";
 
 /**
- * Moves the fixture to the date and hour a club's open decline proposes, through the fixture's own save, from the
- * proposal's row once its question has named the move and its mails. The save's refusals arrive with the paths of the
- * body the adoption does not post, so each reads the status line's sentence that path picks, as on the match editor.
+ * Moves the fixture to the slot a club's open decline proposes through the fixture's own save, whose refusals name paths
+ * of a body the adoption does not post, so each reads the status line's sentence that path picks.
  */
 export const adoptVorschlag = action({
   lane: "admin",

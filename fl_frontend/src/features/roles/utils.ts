@@ -15,8 +15,7 @@ type Seasoned = Pick<FLSubjectSeat, "saison_id" | "saison_status">;
 
 /**
  * The season a team's pages work in where the address names none the person holds there: the running one where they
- * hold a seat in it, else the newest they hold. The team frame's season button takes it by standard, and a contact's
- * place opens on it.
+ * hold a seat in it, else the newest they hold.
  */
 export function standardSaisonOf(seats: readonly [Seasoned, ...Seasoned[]]): string {
   const newest = seats.reduce((best, seat) => (seat.saison_id.localeCompare(best.saison_id) > 0 ? seat : best));
@@ -28,11 +27,8 @@ const seatsOn = (roles: readonly Role[], teamId: string): Seat[] =>
   roles.flatMap((role) => (role.kind === "kontakt" && role.team_id === teamId ? [role] : []));
 
 /**
- * The address one Funktion opens on. A team's is its Übersicht in the season its frame takes by standard, whatever
- * season the seat is of, so a contact seated on one team in two seasons holds one place there and switches season by
- * the frame's own button; a pupil's and a referee's carry no season, the person holding them across every one. Every
- * page of a place lies under its address, a team's under its Übersicht in one of the seasons held (`placeOf`'s
- * `parts`): the account menu marks a place by them.
+ * The address one Funktion opens on, a team's being its Übersicht in the season its frame takes by standard whatever the
+ * seat's season, so a contact seated on one team in two seasons holds one place there.
  */
 function roleHref(role: Role, roles: readonly Role[]): Route {
   switch (role.kind) {
@@ -68,9 +64,8 @@ function targetsOf(roles: readonly Role[]): RoleTarget[] {
 }
 
 /**
- * Where a person's landing sends them: Konto's list where they hold no place, the place where they hold one, whatever
- * kind it is, and the chooser where they hold several. Every way into the person area asks this, so a sign-in lands
- * where `/area` would send it without passing through it.
+ * Where a person's landing sends them by the places they hold, asked by every way into the person area so a sign-in
+ * lands where `/area` would send it without passing through it.
  */
 export function landingTargetOf(targets: readonly RoleTarget[]): Route {
   const [first, ...rest] = targets;
@@ -81,9 +76,8 @@ export function landingTargetOf(targets: readonly RoleTarget[]): Route {
 export const placesOf = (subject: SubjectSession): RoleTarget[] => targetsOf(rolesOf(subject).roles);
 
 /**
- * Whether the session's address holds a grant the session does not carry, past the administrator's window or short of
- * the passkey: it owes a fresh sign-in or its passkey step, which the sign-in's landing sends it on to, and is sent to no
- * person's place meanwhile.
+ * Whether the session's address holds a grant the session does not carry, so it owes a fresh sign-in or its passkey
+ * step and is sent to no person's place meanwhile.
  */
 export function owesSignInStep(subject: SubjectSession): boolean {
   return !subject.isAdmin && subject.records.admin_tier !== null;
@@ -93,9 +87,8 @@ export function owesSignInStep(subject: SubjectSession): boolean {
 type PlacePart = { href: Route; line: Copy };
 
 /**
- * One naming for every list of a person's places: a team by its name in the season it opens on, with the seats held
- * there in any season, and one part per season held, which the frame's account row marks the place by and reads its
- * line from, the season's Kürzel and seats; the rest by their area.
+ * One naming for every list of a person's places: a team by its name in the season it opens on with the seats held in
+ * any season, and one part per season, which the account row marks the place by and reads its line from.
  */
 export function placeOf(target: RoleTarget): { href: Route; name: Words; seats?: Copy; parts?: readonly PlacePart[] } {
   const [first] = target.roles;
