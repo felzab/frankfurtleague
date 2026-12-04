@@ -23,13 +23,13 @@ function Window() {
       isBusy={false}
       onSend={() => undefined}>
       <DateField
-        label={COPY.shared.name}
+        label={{ record: "Beginn" }}
         name="start"
         value={start}
         onChange={setStart}
       />
       <DateField
-        label={COPY.shared.emailAddress}
+        label={{ record: "Ende" }}
         name="end"
         defaultValue="2027-04-16"
         {...(start === null ? {} : { maxValue: dayBefore(start) })}
