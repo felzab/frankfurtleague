@@ -487,10 +487,10 @@ entry's, served by `fl_backend/app/api/saisons/public_router.py :: get_tabelle`.
 
 **Is:** the four members of the Frankfurt League e. V.'s board, the two chairs (`vorsitz`) first,
 each with their office (`amt`) as the Impressum renders it, any two representing the association
-jointly; content in code, never stored. The landing's „Vorstand“ is something else, an organiser's
-role in a separate list.\
+jointly; content in code, never stored. The landing lists the members first among the organisers, by
+first name and under their office.\
 **In code:** `fl_frontend/src/core/brand.ts :: VORSTAND` and `:: VORSTAND_JOINTLY`; the landing's
-`fl_frontend/src/core/league.ts :: OrganiserRole`.
+`fl_frontend/src/core/league.ts :: ORGANISERS`.
 
 ### `K.-o.-Runde` · `K.-o.-Baum`
 

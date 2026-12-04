@@ -51,7 +51,12 @@ export function OrganisersSection({ more }: Pick<ComponentProps<typeof LandingSe
       eyebrow={words.organisers.eyebrow}
       title={words.organisers.title}
       more={more}>
-      <Organisers people={ORGANISERS.map((person) => ({ name: { record: person.name }, role: words.organisers.role[person.role] }))} />
+      <Organisers
+        people={ORGANISERS.map((person) => ({
+          name: { record: person.name },
+          role: "amt" in person ? { record: person.amt } : words.organisers.role[person.role],
+        }))}
+      />
     </LandingSection>
   );
 }

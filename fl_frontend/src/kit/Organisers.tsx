@@ -1,11 +1,13 @@
+import { textOf } from "@/core/copy";
+
 import { BlockBox } from "./BlockBox";
 import { cardSurface } from "./cardStyles";
 import { initials } from "./initials";
 import { tv } from "./tv";
 
-import type { Copy, RecordText } from "@/core/copy";
+import type { RecordText, Words } from "@/core/copy";
 
-type Organiser = { name: RecordText; role: Copy };
+type Organiser = { name: RecordText; role: Words };
 
 const row = tv({
   slots: {
@@ -38,7 +40,7 @@ export function Organisers({ people }: { people: readonly Organiser[] }) {
             </span>
             <span className={slots.words()}>
               <span className={slots.name()}>{person.name.record}</span>
-              <span className={slots.role()}>{person.role}</span>
+              <span className={slots.role()}>{textOf(person.role)}</span>
             </span>
           </li>
         ))}
