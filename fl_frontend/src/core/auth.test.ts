@@ -20,6 +20,7 @@ import {
   signInByCode,
 } from "@/test-support/authDoubles";
 import { networkFailure, serveBackend } from "@/test-support/backend";
+import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 import { captureLog } from "@/test-support/stdoutCapture";
 import { answerAt, NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
 import { assertionFor, COSE_KEY, CREDENTIAL_ID, CREDENTIAL_RAW_ID, registrationFor } from "@/test-support/testAuthenticator";
@@ -47,11 +48,6 @@ const DB_DOUBLE = {
     },
   }),
 };
-
-/** What the request a case arrives as carries, which `arriveAs` sets. */
-let requestHeaders: Headers | undefined;
-
-const HEADERS_DOUBLE = { headers: () => Promise.resolve(requestHeaders) };
 
 /** One adapter operation, recorded under the model it was asked about. */
 const operationOf = (key: string, args: unknown[]): string => `${key} ${String((args[0] as { model?: unknown } | undefined)?.model ?? "")}`;
@@ -102,6 +98,7 @@ const API_ORIGIN = "http://backend.test";
 /* The code is caught on its way out rather than off the store: `storeOTP: "encrypted"` means the
    stored value is not the code, and a `sendVerificationOTP` double would replace the send gate this
    file is checking with itself. */
+doubleNextRequest();
 const { sent, owed, answerWith } = registerAuthDoubles({
   core: {
     db: DB_DOUBLE,
@@ -109,7 +106,7 @@ const { sent, owed, answerWith } = registerAuthDoubles({
     // the person lane's erasure is sent under.
     config: configDouble({ API_URL: API_ORIGIN }, { internalApiKeyAdmin: () => "fabricated-admin-not-a-credential" }),
   },
-  specifiers: { "next/headers": HEADERS_DOUBLE, "@better-auth/mongo-adapter": ADAPTER_DOUBLE },
+  specifiers: { "@better-auth/mongo-adapter": ADAPTER_DOUBLE },
 });
 
 /** What the backend holds for an address, answered at each read in that read's shape, or that it throws for it or refuses it as a payload. */
@@ -325,7 +322,7 @@ async function signIn(email: string): Promise<{ cookie: string; row: SessionRow 
 
 /** Answers every guard below as one request would: the cookie they read off `headers()`. */
 function arriveAs(cookie: string | null): void {
-  requestHeaders = new Headers(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
+  arriveWith(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
 }
 
 function served(cookie: string) {

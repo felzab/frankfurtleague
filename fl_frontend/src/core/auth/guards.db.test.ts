@@ -3,6 +3,7 @@ import { assert, beforeEach, describe, expect, it } from "vitest";
 import { ADMIN_EMAIL, configDouble, cookieHeader, ORIGIN, overriding, registerAuthDoubles, signInByCode } from "@/test-support/authDoubles";
 import { beginRenderPass, serveServerReact } from "@/test-support/cacheScope";
 import { emptyStore } from "@/test-support/emptyStore";
+import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 import { replicaSetUrl, startReplicaSet } from "@/test-support/replicaSet";
 import { signInIndexesForTheFile } from "@/test-support/signInIndexes";
 
@@ -10,22 +11,15 @@ import type { MongoClient } from "mongodb";
 
 const { mongod, closing } = await startReplicaSet();
 
-/** What the request a case arrives as carries. */
-let requestHeaders: Headers | undefined;
-
 // The real `fl_frontend/src/core/db.ts`, which the auth doubles replace by default: the client
 // under test is the one it builds.
 const PRODUCTION_DB = "@/core/db";
 
+doubleNextRequest();
 registerAuthDoubles({
   core: {
     config: configDouble({}, { mongodbUri: () => replicaSetUrl(mongod) }),
     db: overriding(PRODUCTION_DB, {}),
-  },
-  specifiers: {
-    "next/headers": { headers: () => Promise.resolve(requestHeaders) },
-    // Called by no case here.
-    "next/cache": { refresh: () => undefined },
   },
 });
 
@@ -131,7 +125,7 @@ async function dueForRefresh(): Promise<() => Promise<unknown[]>> {
    session that way. */
 describe("the account and passkey pages, each across one render pass", () => {
   it("reads the account page's session once for its three guards and writes no row", async () => {
-    requestHeaders = await signInAsAdministrator();
+    arriveWith(await signInAsAdministrator());
     const stamps = await dueForRefresh();
     const due = await stamps();
 
@@ -150,7 +144,7 @@ describe("the account and passkey pages, each across one render pass", () => {
 
   it("reads the passkey page's session once and writes no row", async () => {
     // A code's session, which the page offers the administrator's enrolment.
-    requestHeaders = new Headers({ ...ORIGIN, cookie: cookieHeader(await signInByCode(auth, ADMIN_EMAIL)) });
+    arriveWith({ ...ORIGIN, cookie: cookieHeader(await signInByCode(auth, ADMIN_EMAIL)) });
     const stamps = await dueForRefresh();
     const due = await stamps();
 
@@ -193,7 +187,7 @@ async function aSecondAccountsPasskey(): Promise<void> {
 describe("the holder's passkeys, with another account's beside them in the store", () => {
   it("lists the holder's passkey alone on the account page", async () => {
     // After the holder's sign-in, which takes the passkey it makes to the first account row it finds.
-    requestHeaders = await signInAsAdministrator();
+    arriveWith(await signInAsAdministrator());
     await aSecondAccountsPasskey();
 
     beginRenderPass();
@@ -206,7 +200,7 @@ describe("the holder's passkeys, with another account's beside them in the store
 
   it("offers a holder of no passkey the enrolment, not the sign-in by another account's", async () => {
     await aSecondAccountsPasskey();
-    requestHeaders = new Headers({ ...ORIGIN, cookie: cookieHeader(await signInByCode(auth, ADMIN_EMAIL)) });
+    arriveWith({ ...ORIGIN, cookie: cookieHeader(await signInByCode(auth, ADMIN_EMAIL)) });
 
     beginRenderPass();
 
@@ -220,7 +214,8 @@ describe("the holder's passkeys, with another account's beside them in the store
 describe("the account row the session read joins, against a real store", () => {
   it("refuses a session its account's ending stamp postdates, at every guard", async () => {
     const { readServedSession } = await import("@/core/auth/session");
-    requestHeaders = await signInAsAdministrator();
+    const requestHeaders = await signInAsAdministrator();
+    arriveWith(requestHeaders);
     beginRenderPass();
     assert.ok(await getAdminSession(), "the administrator was refused before the stamp, so the refusals below prove nothing");
 
@@ -236,7 +231,8 @@ describe("the account row the session read joins, against a real store", () => {
 
   it("serves no session whose account row is gone, the session row standing", async () => {
     const { readServedSession } = await import("@/core/auth/session");
-    requestHeaders = await signInAsAdministrator();
+    const requestHeaders = await signInAsAdministrator();
+    arriveWith(requestHeaders);
     await client.db(MONGO_DB_NAME).collection("user").deleteMany({});
     expect(await client.db(MONGO_DB_NAME).collection("session").countDocuments({}), "the session row went with the account's").toBe(1);
 

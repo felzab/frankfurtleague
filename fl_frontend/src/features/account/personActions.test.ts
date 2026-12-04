@@ -5,54 +5,39 @@ import { ROUTES } from "@/core/routes";
 import { SITE_CACHE_TAG } from "@/core/siteCache";
 import {
   configDouble,
-  insertOrderedAdapter,
   madeByPasskey,
+  memoryAdapterDouble,
   memoryStore,
   ORIGIN,
   registerAuthDoubles,
   sessionByCode,
 } from "@/test-support/authDoubles";
 import { serveBackend } from "@/test-support/backend";
-import { cacheCalls, NEXT_CACHE_DOUBLE } from "@/test-support/nextRequest";
+import { arriveWith, cacheCalls, doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { answerAt, NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import type { SessionRow } from "@/test-support/authDoubles";
 import type { LookupFixture } from "@/test-support/subjectFixtures";
-import type { MemoryDB } from "better-auth/adapters/memory";
 
-/** What the request a case arrives as carries, which `arriveAs` sets. */
-let requestHeaders: Headers | undefined;
+/** The mailed link's cookie as the proxy set it on the deletion's page, forgotten once a deletion completes. */
+const ERASURE_LINK_FORGOTTEN = { value: undefined, path: "/erasure" };
 
-/** Every cookie an action deleted since the case began, as it named the cookie to Next. */
-const deletedCookies: unknown[] = [];
+const STORE = "__flAccountErasureStore";
 
-const HEADERS_DOUBLE = {
-  headers: () => Promise.resolve(requestHeaders),
-  cookies: () => Promise.resolve({ delete: (cookie: unknown) => void deletedCookies.push(cookie) }),
-};
-
-/** The mailed link's cookie as the proxy set it on the deletion's page, which a completed deletion forgets. */
-const ERASURE_LINK_COOKIE = { name: "mailed_link", path: "/erasure" };
-
-const ADAPTER_DOUBLE = {
-  mongodbAdapter: () => insertOrderedAdapter(store as unknown as MemoryDB),
-};
-
+doubleNextRequest();
 const mail = registerAuthDoubles({
   // The admin key the person lane's erasure is sent under, beside the system key the gate reads with.
   core: {
     config: configDouble({}, { internalApiKeyAdmin: () => "fabricated-admin-not-a-credential" }),
   },
   specifiers: {
-    "next/headers": HEADERS_DOUBLE,
-    "next/cache": NEXT_CACHE_DOUBLE,
-    "@better-auth/mongo-adapter": ADAPTER_DOUBLE,
+    "@better-auth/mongo-adapter": memoryAdapterDouble(STORE),
   },
 });
 
-const store = memoryStore("__flAccountErasureStore");
+const store = memoryStore(STORE);
 /**
  * Whether the store holds `row`'s session, read by its id: a committed transaction puts a copy of each row it changed in
  * a new table, so a reference held from before it finds a rewritten row no more than a deleted one.
@@ -104,8 +89,6 @@ const { auth } = await import("@/core/auth/library");
 beforeEach(() => {
   store.passkey.length = 0;
   store.verification.length = 0;
-  cacheCalls.length = 0;
-  deletedCookies.length = 0;
   erasures.length = 0;
   addressChanges.length = 0;
   consentWrites.length = 0;
@@ -114,7 +97,7 @@ beforeEach(() => {
 
 /** Answers every guard below as one request would: the cookie they read off `headers()`. */
 function arriveAs(cookie: string): void {
-  requestHeaders = new Headers({ ...ORIGIN, cookie });
+  arriveWith({ ...ORIGIN, cookie });
 }
 
 /** A signed-in person, the request arriving as them, and a deletion link mailed to them. */
@@ -202,7 +185,7 @@ describe("a person's own account deletion through the mailed link's page", () =>
     ).toStrictEqual([["POST", true]]);
     expect(heldOf(row.userId)).toStrictEqual({ user: 0, passkeys: 0 });
     expect(cacheCalls.filter(({ name }) => name === "updateTag").flatMap(({ args }) => args)).toStrictEqual([SITE_CACHE_TAG]);
-    expect(deletedCookies, "the used link stayed in the browser for its hour").toStrictEqual([ERASURE_LINK_COOKIE]);
+    expect(forgottenLinks(), "the used link stayed in the browser for its hour").toStrictEqual([ERASURE_LINK_FORGOTTEN]);
     // The person pressed this deletion and the done page says it went: the notice is owed only for one they did not press.
     expect(
       mail.owed.map(({ data }) => data.kind),
@@ -221,7 +204,7 @@ describe("a person's own account deletion through the mailed link's page", () =>
     HELD.set(email, { ...NO_RECORDS, seats: [SEAT], account: true });
     await ledToTheDonePage(eraseAccount({ token, holder }));
     expect(heldOf(row.userId)).toStrictEqual({ user: 0, passkeys: 0 });
-    expect(deletedCookies, "the refused press forgot the link, or the completed one kept it").toStrictEqual([ERASURE_LINK_COOKIE]);
+    expect(forgottenLinks(), "the refused press forgot the link, or the completed one kept it").toStrictEqual([ERASURE_LINK_FORGOTTEN]);
   });
 
   it("ends a link the library refuses as the link no longer valid, erasing nothing", async () => {

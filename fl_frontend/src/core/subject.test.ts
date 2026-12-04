@@ -12,6 +12,7 @@ import {
 } from "@/test-support/authDoubles";
 import { serveBackend } from "@/test-support/backend";
 import { beginRenderPass, leaveRenderPass, serveServerReact } from "@/test-support/cacheScope";
+import { arriveWith, doubleNextRequest, NEXT_HEADERS_DOUBLE } from "@/test-support/nextRequest";
 import { answerAt, NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
 import { timeoutSignalsOnFakeTimers } from "@/test-support/timeoutSignals";
 
@@ -36,19 +37,19 @@ const FOLDED_EMAIL = "anna.mueller@schule.example.org";
  */
 let headerReadCount = 0;
 
-/** What the request a case arrives as carries, which `arriveAs` sets. */
-let requestHeaders: Headers | undefined;
-
-const HEADERS_DOUBLE = {
-  headers: () => {
-    headerReadCount += 1;
-    return Promise.resolve(requestHeaders);
-  },
-};
-
+doubleNextRequest();
 registerAuthDoubles({
   core: { config: configDouble() },
-  specifiers: { "next/headers": HEADERS_DOUBLE, "@better-auth/mongo-adapter": memoryAdapterDouble(STORE) },
+  specifiers: {
+    "next/headers": {
+      ...NEXT_HEADERS_DOUBLE,
+      headers: () => {
+        headerReadCount += 1;
+        return NEXT_HEADERS_DOUBLE.headers();
+      },
+    },
+    "@better-auth/mongo-adapter": memoryAdapterDouble(STORE),
+  },
 });
 
 const store = memoryStore(STORE);
@@ -120,8 +121,9 @@ async function signIn(email: string): Promise<{ cookie: string; row: SessionRow 
 
 /** Answers the guard as one request would: the cookie it reads off `headers()`, and the edge's trace where one is given. */
 function arriveAs(cookie: string | null, traceparent?: string): void {
-  requestHeaders = new Headers(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
-  if (traceparent !== undefined) requestHeaders.set(TRACEPARENT_HEADER, traceparent);
+  const headers = new Headers(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
+  if (traceparent !== undefined) headers.set(TRACEPARENT_HEADER, traceparent);
+  arriveWith(headers);
 }
 
 function ageRow(row: SessionRow, { created = 0, idle = 0 }: { created?: number; idle?: number }): void {

@@ -3,6 +3,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { serveBackend } from "@/test-support/backend";
+import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import type { ThrownRedirect } from "@/test-support/thrownRedirect";
@@ -27,11 +28,6 @@ import {
 import type { SessionRow } from "@/test-support/authDoubles";
 
 const STORE = "__flProxyStore";
-/** What the request a case arrives as carries, which `arriveAs` sets. */
-let requestHeaders: Headers | undefined;
-
-/** The landing reads the request off this, where the proxy is handed its own `NextRequest`. */
-const HEADERS_DOUBLE = { headers: () => Promise.resolve(requestHeaders) };
 
 /** An address holding no grant, signed in by code: the verdict is what refuses its session the administration. */
 const REMOVED_EMAIL = "ehemalig@example.org";
@@ -39,12 +35,13 @@ const REMOVED_EMAIL = "ehemalig@example.org";
 // Every address this file signs in is seated: the gate at session creation is not its subject.
 seatEveryAddress();
 
+// The landing reads the request off `headers()`, where the proxy is handed its own `NextRequest`.
+doubleNextRequest();
 registerAuthDoubles({
   core: { config: configDouble() },
   specifiers: {
     // This file's subject is the SHAPE of a turn-away rather than the store behind it.
     "@better-auth/mongo-adapter": memoryAdapterDouble(STORE),
-    "next/headers": HEADERS_DOUBLE,
   },
 });
 
@@ -68,7 +65,7 @@ const { GET: continueTo } = await import("./app/(classic)/signin/continue/route"
 
 /** What the landing reads, for the cases that put its answer and this proxy's side by side. */
 function arriveAs(cookie: string | null): void {
-  requestHeaders = new Headers(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
+  arriveWith(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
 }
 
 arriveAs(null);

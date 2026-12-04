@@ -16,6 +16,7 @@ import {
 } from "@/test-support/authDoubles";
 import { serveBackend } from "@/test-support/backend";
 import { emptyStore } from "@/test-support/emptyStore";
+import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 import { replicaSetUrl, startReplicaSet } from "@/test-support/replicaSet";
 import { signInIndexesForTheFile } from "@/test-support/signInIndexes";
 import { captureLog } from "@/test-support/stdoutCapture";
@@ -134,16 +135,13 @@ let deletingAccounts: () => Promise<unknown> = async () => undefined;
 /** What runs as a user row is deleted, by the library or by a deletion's transaction. */
 let deletingUser: () => Promise<unknown> = async () => undefined;
 
-/** What the request a guard reads carries; a case sets it and `beforeEach` resets it. */
-let requestHeaders: Headers | undefined;
-
+doubleNextRequest();
 const { sent } = registerAuthDoubles({
   // The admin key the person lane's erasure is sent under, beside the store's address.
   core: {
     config: configDouble({}, { mongodbUri: () => MONGO_URL, internalApiKeyAdmin: () => "fabricated-admin-not-a-credential" }),
     db: DB_DOUBLE,
   },
-  specifiers: { "next/headers": { headers: () => Promise.resolve(requestHeaders) } },
 });
 
 /** What the sign-in gate's backend read answers every address; a case sets it and `beforeEach` resets it. */
@@ -210,7 +208,6 @@ signInIndexesForTheFile(authIndexes, mongod);
 
 beforeEach(async () => {
   gateAnswer = { seats: [], barred: false, account: false };
-  requestHeaders = undefined;
   barrier.disarm();
   counting.disarm();
   atCommit = async () => undefined;
@@ -352,7 +349,7 @@ describe("ending every other session, against a real database", () => {
   it("ends every other session and keeps its own", async () => {
     gateAnswer = { seats: [SEAT], barred: false, account: true };
     const kept = await signIn(PERSON);
-    requestHeaders = new Headers({ ...ORIGIN, cookie: kept });
+    arriveWith({ ...ORIGIN, cookie: kept });
     await signIn(PERSON);
     await signIn(PERSON);
     const served = await getAccountSession();
