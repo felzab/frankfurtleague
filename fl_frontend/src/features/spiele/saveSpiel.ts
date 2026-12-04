@@ -6,9 +6,9 @@ import { action, blankIsNull, fault, numberBox } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { refusedAs } from "@/core/errors";
-import { formatList } from "@/core/format";
 import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
+import { mailToFacts } from "@/core/mailToFacts";
 
 import { getAdminSpiel } from "./queries";
 import { admitsShootOut, isNoShow } from "./result";
@@ -132,18 +132,18 @@ async function sending(id: string, changes: Changes): Promise<LaneAnswer<never> 
 /**
  * The question a save asks before it deletes a later match's result, `null` for a save deleting none, naming under its
  * sentence whom the save mails, each by the name the dry run reads off its own record, as every question naming its
- * act's mails does. Its token names each deleted result by its value as well as its match, and the parties in their
- * names' order, so a confirmation covers exactly what it was shown and an unchanged save is never asked twice. A save
- * that only mails asks nothing.
+ * act's mails does. Its token names each deleted result by its value as well as its match, and the „E-Mail an“ fact as
+ * shown, so a confirmation covers exactly what it was shown and an unchanged save is never asked twice. A save that
+ * only mails asks nothing.
  */
 function questionOf(report: FLPatchSpielDataResponse): SaveQuestion | null {
   const voided = report.voided_ergebnisse;
   if (voided.length === 0) return null;
-  const mailed = (report.recipients ?? []).map(({ name }) => name).toSorted((one, other) => one.localeCompare(other, "de"));
+  const mailed = mailToFacts((report.recipients ?? []).map(({ name }) => name));
   return {
     subject: COPY.spielplan.ergebnis,
     consequence: ADMIN_COPY.spiel.voids(numbersOf(voided.map(({ spiel_nr }) => spiel_nr))),
-    ...(mailed.length === 0 ? {} : { facts: [{ label: ADMIN_COPY.facts.mailTo, value: { record: formatList(mailed) } }] }),
+    ...(mailed.length === 0 ? {} : { facts: mailed }),
     confirm: JSON.stringify({ voided, mailed }),
   };
 }

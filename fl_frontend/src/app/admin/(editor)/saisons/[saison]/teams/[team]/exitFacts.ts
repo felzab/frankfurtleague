@@ -1,5 +1,4 @@
-import { ADMIN_COPY } from "@/core/copy/admin";
-import { formatList } from "@/core/format";
+import { mailToFacts } from "@/core/mailToFacts";
 
 import type { CalendarDay } from "@/core/format";
 import type { FLAustrittRecipients } from "@/core/generated/client/types";
@@ -21,6 +20,5 @@ export function exitFactsOf(entries: readonly FLAustrittRecipients[], day: Calen
     }
   }
 
-  const names = [...named.values()].toSorted((one, other) => one.localeCompare(other, "de"));
-  return names.length === 0 ? [] : [{ label: ADMIN_COPY.facts.mailTo, value: { record: formatList(names) } }];
+  return mailToFacts([...named.values()]);
 }

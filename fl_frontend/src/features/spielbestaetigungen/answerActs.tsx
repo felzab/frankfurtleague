@@ -1,9 +1,9 @@
 import "server-only";
 
 import { boxRulesOf } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatList, timeOf } from "@/core/format";
+import { dayOf, timeOf } from "@/core/format";
+import { mailToFacts } from "@/core/mailToFacts";
 import { SERVER_COPY } from "@/core/serverCopy";
 
 import { enterZusage } from "./enterZusage";
@@ -24,15 +24,8 @@ type Proposal = {
   discard_recipients: Recipients;
 };
 
-/**
- * The question's „Mail an“ fact: the parties the backend mails of the act, which it serves beside the row each by the
- * name its own record holds, in their names' order as the match editor's save question lists them, none where the act
- * mails nobody, so the question names no mail that is never sent.
- */
-function mailTo(recipients: Recipients) {
-  const names = recipients.map(({ name }) => name).toSorted((one, other) => one.localeCompare(other, "de"));
-  return names.length === 0 ? [] : [{ label: ADMIN_COPY.facts.mailTo, value: { record: formatList(names) } }];
-}
+/** The question's „E-Mail an“ fact: the parties the backend mails of the act, which it serves beside the row. */
+const mailTo = (recipients: Recipients) => mailToFacts(recipients.map(({ name }) => name));
 
 /**
  * „Zusage eintragen“ for the parties still to answer, from the Übersicht's row of their fixture and from each party's
