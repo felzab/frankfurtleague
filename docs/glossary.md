@@ -264,7 +264,7 @@ code alone, a referee's decline of a booking (`answer.kind` `declined`), which o
 `sonderereignis`'s own word, such as „Ausgefallen“, where the confirmation rows read `cancelled`.\
 **In code:** `fl_frontend/src/core/bewerbungEmail.ts :: buildBewerbungAbsageEmail`,
 `fl_frontend/src/core/registrierungEmail.ts :: buildRegistrierungAbsageEmail`;
-`fl_frontend/src/app/area/(person)/schiedsrichter/(list)/[saison]/answerEinteilung.ts :: declineEinteilung`.
+`fl_frontend/src/app/area/(person)/schiedsrichter/(list)/[saison]/answerEinsatz.ts :: declineEinsatz`.
 
 ### `Quelle`
 
