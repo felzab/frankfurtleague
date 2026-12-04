@@ -682,8 +682,8 @@ export const COPY = catalogue({
      */
     lockLine: (reasons: readonly LockReason[]) =>
       `Gesperrt ${formatList((Object.keys(LOCK) as LockReason[]).filter((by) => reasons.includes(by)).map((by) => LOCK[by]))}.`,
-    /** A save refused for its fields: the fields say what, the status line that some are off. */
-    checkFields: "Einige Felder sind nicht richtig ausgefüllt.",
+    /** A save refused for its fields: the fields say what, the status line that one or more are off. */
+    checkFields: "Nicht alles ist richtig ausgefüllt.",
     open: "Offen",
 
     /** A page a mail opened whose link no longer holds: one title for an expired, mistyped or tampered link alike. */
