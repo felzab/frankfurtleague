@@ -1,9 +1,5 @@
 import type { FLSpielerSaisonAdminResponse } from "@/core/generated/client/types";
 
-/**
- * What the Spieler editor's fields hold: the person's two names and their birthdate, and the squad row's four, each as
- * typed or chosen, an absent value an empty box, which the save reads as the write's own types.
- */
 export type SpielerValues = {
   first_name: string;
   last_name: string;
@@ -26,11 +22,7 @@ export function valuesOf({ person, kader }: FLSpielerSaisonAdminResponse): Spiel
   };
 }
 
-/**
- * The boxes a save needs filled that are empty, by the editor's field names, judged on the person's values with the
- * editor's changes over them: the write takes a birthdate, so an emptied one is required. The editor's draft holds the
- * same values, so the browser's pass asks the same.
- */
+/** The write takes a birthdate; the editor's draft holds the values the save judges, so the browser asks the same. */
 export const requiredOf = ({
   birth_date,
 }: Readonly<Pick<Record<keyof SpielerValues, unknown>, "birth_date">>): readonly (keyof SpielerValues)[] =>
