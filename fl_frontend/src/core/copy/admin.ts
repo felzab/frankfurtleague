@@ -264,6 +264,8 @@ export const ADMIN_COPY = catalogue({
     fromReport: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
     event: "Ereignis",
     notAsked: "Noch nicht angefragt",
+    /** An answer's line in a day's place, where an administrator entered it for its party. */
+    enteredByLeague: "Von der Verwaltung eingetragen",
     /** A save voiding later matches' results, which it asks before. */
     voids: (spiele: readonly number[]) =>
       spiele.length === 1

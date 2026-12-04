@@ -200,7 +200,7 @@ function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielb
     );
     return answer.kind === "agreed" ? { ...shown, chip: AGREED_CHIP, line: left } : { ...shown, chip: DECLINED_CHIP, line: left, ...reason };
   }
-  const day: Words = answer.by.kind === "admin" ? COPY.spielplan.enteredByLeague : { record: formatDate(dayOf(answer.at)) };
+  const day: Words = answer.by.kind === "admin" ? WORDS.enteredByLeague : { record: formatDate(dayOf(answer.at)) };
   // The chip follows the state, so a decline whose proposal the league discarded reads as the agreement it counts as.
   if (row.state === "invalid" && answer.kind === "agreed") return { ...shown, chip: AGREED_CHIP, line: day };
   if (row.state === "agreed") {
