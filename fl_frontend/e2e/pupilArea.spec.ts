@@ -57,7 +57,7 @@ test("a pupil registers through their team's link, confirms, is admitted, and fi
   await choose(page, details, /Stufe/, pupil.stufe);
   await main.getByRole("button", { name: "Registrierung abschicken" }).click();
   // The outcome in the form's place says what the pupil does next.
-  await expect(main.getByRole("heading", { name: "Bestätige deine Registrierung per E-Mail" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Bestätige deine Registrierung per E-\u2060Mail" })).toBeVisible();
 
   // The mailed link asks the birthdate and what of the name the site may show.
   await page.goto(await mailedLink(pupil.address, `Registrierung bestätigen: ${teamName}`, before));

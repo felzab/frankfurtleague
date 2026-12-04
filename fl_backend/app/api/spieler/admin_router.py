@@ -80,13 +80,12 @@ async def get_spieler_admin(
     saison_teams_collection: SaisonTeamsReadCollection,
     saisons_collection: SaisonsReadCollection,
 ) -> FLSpielerAdminListResponse:
-    """
-    Every squad row of the season, live and ausgetragen alike, each named and with its club.
+    """Every squad row of the season, live and ausgetragen alike, each named and with its club.
 
     `nummer_double` marks a live row whose number another live row of its own squad wears, compared as stored.
     """
 
-    # Read whole, as every list but the Protokoll is, the page narrowing what it holds.
+    # Read whole, the page narrowing what it holds.
     await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
     rows, team_names = await concurrently(
         aggregate_many_from_db(
@@ -112,8 +111,7 @@ async def get_spieler_saison(
     saison_teams_collection: SaisonTeamsReadCollection,
     saisons_collection: SaisonsReadCollection,
 ) -> FLSpielerSaisonAdminResponse:
-    """
-    What the Spieler editor shows: the person, their squad row of the season, and what its boxes may offer.
+    """What the Spieler editor shows: the person, their squad row of the season, and what its boxes may offer.
 
     `version` is what the one save sends, and `taken_rollen` each role another live row of the squad holds.
     """
@@ -131,6 +129,8 @@ async def get_spieler_saison(
             collection=saison_spieler_collection,
             db_filter=build_held_rollen_filter(saison_id=saison_id, team_id=team_id, excluding_spieler_id=spieler_id),
             projection=["rolle"],
+            # The squad index's, without which the read walks every squad row of every kept season.
+            collation=GERMAN_COLLATION,
         ),
         # `find_one`: a club a replacement took out of the season holds no row, and this page still opens.
         saison_teams_collection.find_one({"saison_id": saison_id, "team_id": team_id}, ["name"]),
@@ -159,8 +159,7 @@ async def patch_spieler_saison(
     saisons_collection: SaisonsCollection,
     db: DBClient,
 ) -> FLVersionResponse:
-    """
-    Save the person's own facts and their squad row of the season together, the team staying the stored row's.
+    """Save the person's own facts and their squad row of the season together, the team staying the stored row's.
 
     A shared `nummer` is permitted.
     """
@@ -183,7 +182,7 @@ async def patch_spieler_saison(
         refuse(find_stale_save_refusal(person_raw, row_raw, version=spieler_data.version))
 
         moves_the_row = any(row_raw.get(field) != value for field, value in row_part.items())
-        # Judged per part, as the team editor's save is: the person's own facts belong to no season.
+        # Judged per part: the person's own facts belong to no season.
         if moves_the_row:
             await refuse_a_closed_kader(saisons_collection=saisons_collection, saison_id=saison_id, session=session)
 
@@ -249,14 +248,13 @@ async def delete_saison_spieler(
     db: DBClient,
     today: GermanDay,
 ) -> None:
-    """
-    Take a player out of a season's squad, the row staying, marked by `inactive_since`.
+    """Take a player out of a season's squad, the row staying, marked by `inactive_since`.
 
     The row records that this player wore this number in this squad, which stays true after they leave. A finished
     season's squad is its record and is refused.
     """
 
-    async def take_the_player_out(session: AsyncClientSession) -> None:
+    async def take_the_spieler_out(session: AsyncClientSession) -> None:
         # The row first, so an id no squad of the season holds answers 404 rather than a refusal about its season.
         await pull_one_from_db(
             collection=saison_spieler_collection,
@@ -276,7 +274,7 @@ async def delete_saison_spieler(
                 collection=saison_spieler_collection, action="spieler.deregistered", record_id=spieler_id, saison_id=saison_id, session=session
             )
 
-    await transact(db, take_the_player_out)
+    await transact(db, take_the_spieler_out)
 
 
 @router.post(
@@ -297,10 +295,8 @@ async def reactivate_saison_spieler(
     A finished season's squad is its record and is refused.
     """
 
-    async def bring_the_player_back(session: AsyncClientSession) -> None:
-        # Read for its `team_id` and its `rolle`: the row names the squad it is returning to and the
-        # role it comes back holding, and the payload carries neither.
-        # A missing row 404s here rather than inside `set_inactive_since`, which would answer the same.
+    async def bring_the_spieler_back(session: AsyncClientSession) -> None:
+        # Read for the squad the row returns to and the role it comes back holding, which the payload carries neither of.
         stored_raw = await pull_one_from_db(
             collection=saison_spieler_collection,
             db_filter={"spieler_id": spieler_id, "saison_id": saison_id},
@@ -360,4 +356,4 @@ async def reactivate_saison_spieler(
                 collection=saison_spieler_collection, action="spieler.reactivated", record_id=spieler_id, saison_id=saison_id, session=session
             )
 
-    await transact(db, bring_the_player_back)
+    await transact(db, bring_the_spieler_back)

@@ -17,7 +17,12 @@ import type { Page } from "@playwright/test";
 /** The page's title strip, where the record's status chip stands beside its name, rather than the same word anywhere on the page. */
 const strip = (page: Page) => page.getByRole("main").locator("header", { has: page.getByRole("heading", { level: 1 }) });
 
-test("a new school applies, every seat confirms, and the administration accepts it", async ({ page, administration, applicants }) => {
+test("a new school applies, every seat confirms, and the administration accepts it", async ({
+  page,
+  englishDevice,
+  administration,
+  applicants,
+}) => {
   const school = applicants.accepted;
   const before = await filedMessages();
 
@@ -27,10 +32,12 @@ test("a new school applies, every seat confirms, and the administration accepts 
   await expect(page).toHaveURL((url) => url.pathname === "/bewerbung");
   await apply(page, school, { isListed: false });
 
-  // Each person's own link: the Ansprechperson's in the mail saying the application came in.
-  await confirmSeat(page, await mailedLink(personOf(school, "ansprechperson").address, SUBJECT.received, before));
-  await confirmSeat(page, await mailedLink(personOf(school, "trainer").address, SUBJECT.seat, before));
-  await confirmSeat(page, await mailedLink(personOf(school, "stellvertretung").address, SUBJECT.seat, before));
+  // Each person's own link, in the seat mail every seat is sent. The Stellvertretung's browser is set to English, and the
+  // birthdate's year passes through days before the field's earliest as it is typed.
+  for (const seat of SEATS) {
+    const device = seat === "stellvertretung" ? englishDevice : page;
+    await confirmSeat(device, await mailedLink(personOf(school, seat).address, SUBJECT.seat, before));
+  }
 
   // The application stands complete, and the acceptance sets what the form never asked: a new school's Kürzel.
   await openApplication(administration, school);

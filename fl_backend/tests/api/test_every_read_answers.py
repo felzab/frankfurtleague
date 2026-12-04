@@ -1,11 +1,4 @@
-"""
-API · every read the application mounts answers a whole league in each season phase that changes what a read serves
-
-A read whose pipeline stops fitting its response model answers 500 to every caller and fails no static check. This case
-asks each GET route `app.routes` mounts, signed in as its guard requires, against one league seeded three times: before
-its start with its opening match's sides set, running with its semi-finals drawn and fielded, and decided. A route added
-later is asked without a case of its own, and a path or a query parameter no seed value names fails here until one does.
-"""
+"""Every read the application mounts answers a whole league in each season phase that changes what a read serves."""
 
 from collections.abc import AsyncIterator, Iterator, Mapping
 from dataclasses import dataclass
@@ -27,7 +20,7 @@ from app.core.security import verify_access_admin, verify_access_base, verify_ac
 from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_AUTH, ADMIN_KEY, BASE_AUTH, SYSTEM_AUTH, build_test_config, grants_for_the_suite
-from tests.core.app_source import api_routes, application, dependency_calls
+from tests.core.app_source import api_routes, dependency_calls
 from tests.database import held_corpus
 from tests.session_headers import StampedHeaders
 
@@ -69,8 +62,8 @@ def _drawn() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The season's matchdays and fixtures as the draw inserts them, each stamped with the version an insert gives it."""
 
     entered = [
-        EnteredTeam(row_id=ObjectId(f"6890a1b2c3d4e5f607f001{index:02d}"), team_id=team_id, gruppe="A", name=name, shorthand=shorthand)
-        for index, (team_id, name, shorthand) in enumerate(TEAMS)
+        EnteredTeam(row_id=ObjectId(f"6890a1b2c3d4e5f607f001{index:02d}"), team_id=team_id, gruppe="A")
+        for index, (team_id, _, _) in enumerate(TEAMS)
     ]
     plan = draw_spielplan(saison_id=SAISON, rules=FLSaisonRules.model_validate(RULES), entered=entered)
 
@@ -80,8 +73,6 @@ def _drawn() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 
 
 def _winner_first(spiel: Mapping[str, Any]) -> tuple[int, int]:
-    """2:0 to whichever side the group order ranks first."""
-
     return (2, 0) if RANK[spiel["team1"]["team_id"]] < RANK[spiel["team2"]["team_id"]] else (0, 2)
 
 
@@ -124,12 +115,12 @@ def _before_start() -> Phase:
     return Phase("before_start", datetime(2126, 3, 1, 12, tzinfo=GERMANY), "2126-03-15", opening, spieltage, spiele, [])
 
 
-def _group_played(spiele: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    group = [spiel for spiel in spiele if spiel["saison_phase"] == "gruppenphase"]
-    for day, spiel in enumerate(group):
+def _gruppenphase_played(spiele: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    gruppe = [spiel for spiel in spiele if spiel["saison_phase"] == "gruppenphase"]
+    for day, spiel in enumerate(gruppe):
         _played(spiel, f"2126-03-{15 + day:02d}", _winner_first(spiel))
-    _booked(group[0], PERSON_SCHIEDSRICHTER)
-    return group
+    _booked(gruppe[0], PERSON_SCHIEDSRICHTER)
+    return gruppe
 
 
 def _semis_fielded(spiele: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -146,18 +137,18 @@ def _running() -> Phase:
     """The group played, the semi-finals fielded and still to come, the Finale's matchday waiting on them."""
 
     spieltage, spiele = _drawn()
-    group = _group_played(spiele)
+    gruppe = _gruppenphase_played(spiele)
     first, _ = _semis_fielded(spiele)
     _booked(first, PERSON_SCHIEDSRICHTER)
 
-    return Phase("running", datetime(2126, 5, 1, 12, tzinfo=GERMANY), "2126-03-15", first, spieltage, spiele, [group[0]])
+    return Phase("running", datetime(2126, 5, 1, 12, tzinfo=GERMANY), "2126-03-15", first, spieltage, spiele, [gruppe[0]])
 
 
 def _decided() -> Phase:
     """Every fixture played, the Finale's two included, so the season's podium stands."""
 
     spieltage, spiele = _drawn()
-    _group_played(spiele)
+    _gruppenphase_played(spiele)
     first, second = _semis_fielded(spiele)
     _played(first, "2126-05-10", (3, 1))
     _played(second, "2126-05-10", (2, 0))
@@ -270,7 +261,7 @@ async def _seed(database: AsyncDatabase, phase: Phase) -> None:
 
 
 def _path_values(phase: Phase) -> dict[str, str]:
-    """The value each path or query parameter of a read takes, all naming what the phase seeded."""
+    """The value each path or query parameter of a read takes; a read asking one this lacks fails until it is added."""
 
     (own_team, _, _), *_ = TEAMS
 
@@ -286,7 +277,7 @@ def _path_values(phase: Phase) -> dict[str, str]:
     }
 
 
-GET_ROUTES = sorted((route for route in api_routes(application()) if "GET" in (route.methods or ())), key=lambda route: route.path)
+GET_ROUTES = sorted((route for route in api_routes(app_under_test()) if "GET" in (route.methods or ())), key=lambda route: route.path)
 
 
 def _headers(route: APIRoute) -> Mapping[str, str]:
@@ -345,11 +336,7 @@ async def _get(league: Phase, url: str, path: str, *, headers: Mapping[str, str]
 
 
 async def test_the_league_stands_in_the_phase_each_seed_names(league: Phase, mongo_replica_set_url: str):
-    """The premise of every case below: a seed drifting out of its phase would leave the shape it stands for unread.
-
-    The landing answers the phase's state, an opening match with both sides before the start; the editor of the
-    featured fixture offers the clubs a knockout fixture's sides are picked from once the group is played.
-    """
+    """The premise of every case below, since a seed drifting out of its phase would leave the shape it stands for unread."""
 
     landing = (await _get(league, mongo_replica_set_url, "/api/saisons/landing", headers=BASE_AUTH)).json()["saison"]
     editor = await _get(league, mongo_replica_set_url, f"/api/spiele/{league.featured['_id']}", headers=ADMIN_AUTH)
@@ -359,6 +346,7 @@ async def test_the_league_stands_in_the_phase_each_seed_names(league: Phase, mon
         opening = landing["opening_spiel"]
         assert opening is not None and opening["team1"] is not None and opening["team2"] is not None, landing
     else:
+        # The editor offers the clubs a knockout side is picked from only once the group is played.
         assert editor.json()["teams"], editor.text
 
 

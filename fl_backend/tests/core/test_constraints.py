@@ -10,8 +10,7 @@ from app.core.constraints import TTL_INDEXES
 from app.readback import RECORD_MODELS
 
 # The TTL index keyed on a date a live row never holds: the row expires once ended, its key's parent then written whole.
-# MongoDB expires no row lacking a date there (https://www.mongodb.com/docs/manual/core/index-ttl/, which moves without us;
-# read 2026-10-20).
+# MongoDB expires no row lacking a date there (https://www.mongodb.com/docs/manual/core/index-ttl/).
 ENDED_ROW_TTL_INDEXES = frozenset({"address_change_ended_at"})
 
 

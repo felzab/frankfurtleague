@@ -13,17 +13,14 @@ from app.api.spielberichte.schemas import (
     FLSpielberichtState,
     FLSpielberichtVorschlag,
 )
-from app.api.spielbestaetigungen.services import exit_ends_the_booking
-from app.api.spiele.schemas import SONDEREREIGNIS_NO_SHOW, SONDEREREIGNIS_WITHOUT_A_RESULT, FLSpielElfmeterschiessen, is_played, team_id_of
+from app.api.spielbestaetigungen.services import austritt_ends_the_booking
+from app.api.spiele.schemas import SONDEREREIGNIS_NO_SHOW, SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLSpielElfmeterschiessen, is_played, team_id_of
 from app.api.spieler.services import PUBLIC_PERSON
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import VERSION_FIELD, refuse
 from app.core.exceptions import APIError
-from app.shared.saison import season_has_ended
-from app.shared.schemas.literals import FLSpielSide
-
-SIDES: Final[tuple[FLSpielSide, ...]] = ("team1", "team2")
+from app.shared.schemas.literals import SIDES, FLSpielSide
 
 # What the report's judges and its form read off the fixture, each side with its name joined; no money, no notice.
 SPIEL_FIELDS: Final[Mapping[str, int]] = {
@@ -168,34 +165,29 @@ def named_ids_of(bericht: Mapping[str, Any] | FLSpielberichtBerichtPayload | Non
 def newly_named(
     payload: FLSpielberichtBerichtPayload, saved: Mapping[str, Any] | None, spiel_raw: Mapping[str, Any]
 ) -> dict[FLSpielSide, set[ObjectId]]:
-    """The pupils this write names that the stored block did not name on that side, the only ones judged against the squad.
-
-    So a correction keeps a scorer ausgetragen or erased since the match.
-    """
+    """The pupils this write names that the stored block did not name on that side, the only ones judged against the squad."""
 
     stored = named_ids_of(saved)
     # A side fielding another club since keeps none: its stored pupils played for the club that left it.
     for side in set() if saved is None else sides_changed(saved["sides"], spiel_raw):
         stored[side] = set()
 
+    # Only the newly named, so a correction keeps a scorer ausgetragen or erased since the match.
     return {side: ids - stored[side] for side, ids in named_ids_of(payload).items()}
 
 
 def find_not_refereed_refusal(*, spiel_raw: Mapping[str, Any], schiedsrichter_ids: Iterable[ObjectId]) -> APIError | None:
-    """`bericht_not_officiated`: the report is the booked referee's, and an empty slot or one naming nobody books nobody to write it.
-
-    Nor does a fixture a club's exit ends (`exit_ends_the_booking`), whose referee the pass told they no longer referee it.
-    """
+    """`bericht_not_officiated` unless the writer is the fixture's booked referee and no club's exit has ended the booking."""
 
     booked = (spiel_raw.get("schiedsrichter") or {}).get("schiedsrichter_id")
-    if booked is not None and booked in set(schiedsrichter_ids) and not exit_ends_the_booking(spiel_raw):
+    if booked is not None and booked in set(schiedsrichter_ids) and not austritt_ends_the_booking(spiel_raw):
         return None
 
     return APIError(HTTPStatus.FORBIDDEN, Code.BERICHT_NOT_OFFICIATED)
 
 
 def is_cancelled(*, sonderereignis: str | None) -> bool:
-    return sonderereignis in SONDEREREIGNIS_WITHOUT_A_RESULT
+    return sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS
 
 
 def find_not_played_refusal(*, date: str | None, time: str | None, now: datetime) -> APIError | None:
@@ -236,15 +228,11 @@ def takes_a_bericht(spiel_raw: Mapping[str, Any], *, now: datetime) -> bool:
 def kader_is_open(context: BerichtContext, *, now: datetime) -> bool:
     """Whether the referee's form serves both squads to pick from: while the fixture takes a report and its season runs."""
 
-    return takes_a_bericht(context.spiel, now=now) and not season_has_ended(saison_status=context.saison_status)
+    return takes_a_bericht(context.spiel, now=now) and context.saison_status != "past"
 
 
 def find_not_in_kader_refusal(*, context: BerichtContext, new: Mapping[FLSpielSide, set[ObjectId]]) -> APIError | None:
-    """`spieler_not_in_kader`: a pupil newly named on a side is in that side's live squad of the season.
-
-    Naming no entry, unlike the line-up's: the referee's form takes it as a page gone stale, whose reload serves the
-    squads as they stand.
-    """
+    """`spieler_not_in_kader`, naming no entry, where a pupil newly named on a side is not in that side's live squad of the season."""
 
     for side in SIDES:
         kader = {row["spieler_id"] for row in live_kader(context, side)}
@@ -270,11 +258,7 @@ def judge_bericht(
 
 
 def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str, Any]) -> bool:
-    """Whether the stored result is what the proposal proposes.
-
-    A no-show by its event alone, its goals being the forfeit's; the shoot-out too, absent or not, which no write proposes
-    where the fixture keeps none (`bericht_elfmeter_in_the_gruppe`).
-    """
+    """Whether the stored result is what the proposal proposes, a no-show by its event alone, since its goals are the forfeit's."""
 
     if vorschlag.sonderereignis in SONDEREREIGNIS_NO_SHOW:
         return spiel_raw.get("sonderereignis") == vorschlag.sonderereignis
@@ -289,8 +273,8 @@ def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str
     return (None if saved is None else FLSpielElfmeterschiessen.model_validate(saved)) == vorschlag.elfmeterschiessen
 
 
-# The states awaiting the administrator, which the Übersicht lists: an adopted report awaits nothing, and one on a match
-# that took no place awaits nothing anyone can do.
+# The states awaiting the administrator: an adopted report awaits nothing, and one on a match that took no place awaits
+# nothing anyone can do.
 type FLSpielberichtOpenState = Literal["proposed", "differing", "sides_changed"]
 
 BERICHT_OPEN_STATES: Final[frozenset[FLSpielberichtOpenState]] = frozenset(get_args(FLSpielberichtOpenState.__value__))
@@ -303,12 +287,7 @@ def is_open(state: FLSpielberichtState) -> TypeIs[FLSpielberichtOpenState]:
 
 
 def bericht_state_of(bericht: FLSpielberichtBericht, spiel_raw: Mapping[str, Any]) -> FLSpielberichtState:
-    """The state a report reads in, from the fixture and the adoption.
-
-    No result reads `proposed` however the report was stamped, as after a later save emptied the result or on an
-    abandonment still owing its result; so does a result the proposal matches that nobody adopted, as one typed in by
-    hand or one a correction of the report since its adoption left matching.
-    """
+    """The state a report reads in, from the fixture and the adoption."""
 
     if is_cancelled(sonderereignis=spiel_raw.get("sonderereignis")):
         return "cancelled"
@@ -332,10 +311,7 @@ def bericht_state_of(bericht: FLSpielberichtBericht, spiel_raw: Mapping[str, Any
 def compose_view(
     context: BerichtContext, *, kader_open: bool, named: Sequence[FLSpielberichtSpieler], document: Mapping[str, Any] | None
 ) -> dict[str, Any]:
-    """What the referee's form reads: the fixture, the live squads, and the stored block.
-
-    The squads empty unless `kader_open`: the referee picks from them only while the fixture takes a report.
-    """
+    """What the referee's form reads: the fixture, the live squads while `kader_open`, and the stored block."""
 
     spiel = context.spiel
     bericht = None if document is None else document["bericht"]
@@ -376,10 +352,7 @@ def content_of(payload: FLSpielberichtBerichtPayload) -> dict[str, Any]:
 
 
 def bericht_unchanged(payload: FLSpielberichtBerichtPayload, saved: Mapping[str, Any], sides: Mapping[FLSpielSide, ObjectId | None]) -> bool:
-    """Whether the stored block already says what the payload says, for the clubs `sides` names, so a save of it writes nothing.
-
-    A save sent unchanged after the clubs moved re-stamps them, making the report adoptable again.
-    """
+    """Whether the stored block already says what the payload says, for the clubs `sides` names, so a save of it writes nothing."""
 
     return saved.get("sides") == sides and all(saved.get(key) == value for key, value in content_of(payload).items())
 
@@ -393,11 +366,7 @@ def compose_new_bericht(
 
 
 def compose_bericht_update(payload: FLSpielberichtBerichtPayload, *, sides: Mapping[FLSpielSide, ObjectId | None]) -> dict[str, Any]:
-    """A later write of the block: the content replaced, when it was first sent kept, and the adoption cleared with it.
-
-    Cleared in the same update, so an adoption never stands on content its administrator did not see: the report
-    awaits the administrator until it is adopted anew.
-    """
+    """A later write of the block: the content replaced, when it was first sent kept, and the adoption cleared with it."""
 
     return {
         "$set": {f"bericht.{key}": value for key, value in content_of(payload).items()}
@@ -405,12 +374,8 @@ def compose_bericht_update(payload: FLSpielberichtBerichtPayload, *, sides: Mapp
     }
 
 
-# --- The strip once the season after the match ends: the remarks; the scorers, the cards and the proposed result stand
-# as the league's record of the match.
-
-
-def build_season_report_texts_filter(saison_id: str) -> Mapping[str, Any]:
-    """This season's reports still holding remarks, so a season stripped already is written nothing."""
+def build_saison_spielbericht_texts_filter(saison_id: str) -> Mapping[str, Any]:
+    """This season's reports still holding remarks, the one text the strip takes, so a season stripped already is written nothing."""
 
     return {"saison_id": saison_id, "bericht.remarks": {"$type": "string"}}
 
@@ -420,11 +385,7 @@ PUBLIC_PERSONS_AS = "persons"
 
 
 def build_public_bericht_pipeline(spiel_id: ObjectId) -> list[Mapping[str, Any]]:
-    """One match's report with every pupil it names, masked as the base tier serves them.
-
-    In one aggregation, the persons projected through `PUBLIC_PERSON` at the join, so no consent record and no
-    withheld name leaves the database.
-    """
+    """One match's report with every pupil it names, masked as the base tier serves them."""
 
     named = ["$bericht.scorers.spieler_id", "$bericht.cards.spieler_id"]
 
@@ -438,6 +399,7 @@ def build_public_bericht_pipeline(spiel_id: ObjectId) -> list[Mapping[str, Any]]
                 "from": Collection.SPIELER,
                 "localField": _NAMED_IDS_AS,
                 "foreignField": "_id",
+                # Masked at the join, so no consent record and no withheld name leaves the database.
                 "pipeline": [{"$project": {"_id": 1, **PUBLIC_PERSON}}],
                 "as": PUBLIC_PERSONS_AS,
             }

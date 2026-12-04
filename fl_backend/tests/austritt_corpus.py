@@ -1,8 +1,4 @@
-"""
-TESTS · a season one club leaves, the opponents its exit tells, and the notices owed
-
-A running season, the departed club, two opponents and one club out already. Each suite seeds it on a database of its own.
-"""
+"""A season one club leaves, the opponents its exit tells, and the notices owed."""
 
 from typing import Any
 
@@ -17,13 +13,11 @@ from tests.documents import kontaktperson_document
 from tests.outbox import drained
 
 SAISON_ID = "2026"
-# After the mail clock the exit's write runs on (`tests/outbox.py :: MAIL_NOW`): an exit tells an opponent of fixtures
-# still to come alone.
-EXIT_DAY = "2126-05-10"
+# After the mail clock the exit's write runs on, since an exit tells an opponent of fixtures still to come alone.
+AUSTRITT_DAY = "2126-05-10"
 DAY_BEFORE = "2126-05-09"
 LATER = "2126-09-20"
 
-# Fixed rather than generated, so a failure names the same row every run.
 DEPARTED = ObjectId("6890a1b2c3d4e5f607760001")
 OPPONENT = ObjectId("6890a1b2c3d4e5f607760002")
 EARLIER_OPPONENT = ObjectId("6890a1b2c3d4e5f607760003")

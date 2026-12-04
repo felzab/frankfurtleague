@@ -1,14 +1,7 @@
-"""
-API · the three rules a count-then-insert reaches, driven with a rival landing inside the window
+"""The three rules a count-then-insert reaches, each judged again on its retry after a rival write lands at the season's anchor."""
 
-Each case runs a rival write to completion at the moment the endpoint takes the season's
-`bounded_writes`, so the endpoint's own write conflicts on a document the two share. What that
-proves is the retry: the callback runs a second time, judges the figure the rival left, and refuses.
-The refusals themselves are decided on in `tests/api/test_team_entry_refusal.py`,
-`:: test_containment_refusals.py` and `:: test_spieltag_refusals.py`; nothing here re-decides one.
-"""
-
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -19,13 +12,13 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.spieler.admin_router import reactivate_saison_spieler
 from app.api.spieltage.admin_router import patch_spieltag
 from app.api.spieltage.schemas import FLPatchSpieltagPayload
-from app.api.teams.admin_router import post_team_entry
-from app.api.teams.schemas import FLPostTeamEntryPayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from tests import documents
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.isolation import InterleavedCollection, outcome_of
+from tests.team_writes import enter_the_team
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -33,7 +26,7 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_capacity_isolation_test")
 
 SAISON = "2026"
-TEAMS_PER_GROUP = 4
+TEAMS_PER_GRUPPE = 4
 MAX_KADER_SIZE = 18
 
 # One phase, two dated positions. The pair each writer moves to is one the other's neighbours
@@ -52,7 +45,7 @@ def saison_document() -> dict[str, Any]:
     """`future`, which is the one status `entry_saison_not_future` admits an entry under."""
 
     return documents.saison_document(
-        SAISON, "future", rules=documents.rules_document(teams_per_gruppe=TEAMS_PER_GROUP, max_kader_size=MAX_KADER_SIZE)
+        SAISON, "future", rules=documents.rules_document(teams_per_gruppe=TEAMS_PER_GRUPPE, max_kader_size=MAX_KADER_SIZE)
     )
 
 
@@ -83,7 +76,7 @@ def kader_document(index: int, team_index: int, *, inactive_since: str | None = 
     )
 
 
-def matchday(position: int, start: str) -> dict[str, Any]:
+def spieltag(position: int, start: str) -> dict[str, Any]:
     return documents.spieltag_document(oid(4000 + position), SAISON, position, start=start, end=start)
 
 
@@ -93,30 +86,26 @@ def before_the_anchor(database: AsyncDatabase, rival: Callable[[], Awaitable[Non
     return InterleavedCollection(database[Collection.SAISONS], rival, before="update_many")
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-async def on_a_league(url: str, body: Body, seed: dict[str, list[Any]]) -> Any:
-    """A transaction cannot create a collection, so every one a body writes in is built by the seed."""
+@asynccontextmanager
+async def on_a_league(url: str, seed: dict[str, list[Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+    """A transaction cannot create a collection, so every one a case writes in is built by the seed."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         for name, rows in seed.items():
             if rows:
                 await database[name].insert_many(rows)
 
-        return await body(database, client)
+        yield database, client
 
 
-async def enter_the_group(database: AsyncDatabase, client: AsyncMongoClient, team_index: int, saisons: Any) -> Any:
-    return await post_team_entry(
+async def enter_the_gruppe(database: AsyncDatabase, team_index: int, saisons: Any) -> None:
+    await enter_the_team(
+        database,
         saison_id=SAISON,
-        entry_data=FLPostTeamEntryPayload.model_validate(
-            {"team": {"kind": "known", "team_id": oid(team_index)}, "gruppe": "A", "trikot_farbe": None}
-        ),
-        teams_collection=database[Collection.TEAMS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
+        team={"kind": "known", "team_id": oid(team_index)},
+        gruppe="A",
+        trikot_farbe=None,
         saisons_collection=saisons,
-        db=client,
     )
 
 
@@ -126,9 +115,7 @@ async def redate(database: AsyncDatabase, client: AsyncMongoClient, position: in
     return await patch_spieltag(
         spieltag_id=oid(4000 + position),
         spieltag_data=FLPatchSpieltagPayload(start=start, end=start, version=stored["version"]),
-        spieltage_collection=database[Collection.SPIELTAGE],
-        saisons_collection=saisons,
-        spiele_collection=database[Collection.SPIELE],
+        **wired(patch_spieltag, database, saisons_collection=saisons),
         db=client,
     )
 
@@ -137,28 +124,24 @@ class TestASecondEntryLandingMidEntryIsJudgedAgain:
     """Group A holds one free place when both entries judge, and none when the second one writes."""
 
     async def test_the_second_entry_is_refused_on_the_place_the_first_took(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            async def the_rival_takes_the_place() -> None:
-                await enter_the_group(database, client, 21, database[Collection.SAISONS])
-
-            seasons = before_the_anchor(database, the_rival_takes_the_place)
-            outcome = await outcome_of(enter_the_group(database, client, 20, seasons))
-
-            occupied = await database[Collection.SAISON_TEAMS].count_documents({"saison_id": SAISON, "gruppe": "A"})
-
-            return outcome, occupied
-
-        outcome, occupied = await on_a_league(
+        async with on_a_league(
             mongo_replica_set_url,
-            body,
             {
                 Collection.SAISONS: [saison_document()],
                 Collection.TEAMS: [team_document(index) for index in (1, 2, 3, 20, 21)],
                 Collection.SAISON_TEAMS: [junction_document(index, "A") for index in (1, 2, 3)],
             },
-        )
+        ) as (database, client):
 
-        assert (outcome, occupied) == (Code.ENTRY_GRUPPE_FULL, TEAMS_PER_GROUP)
+            async def the_rival_takes_the_place() -> None:
+                await enter_the_gruppe(database, 21, database[Collection.SAISONS])
+
+            saisons = before_the_anchor(database, the_rival_takes_the_place)
+            outcome = await outcome_of(enter_the_gruppe(database, 20, saisons))
+
+            occupied = await database[Collection.SAISON_TEAMS].count_documents({"saison_id": SAISON, "gruppe": "A"})
+
+        assert (outcome, occupied) == (Code.ENTRY_GRUPPE_FULL, TEAMS_PER_GRUPPE)
 
 
 class TestASecondReturnLandingMidReturnIsJudgedAgain:
@@ -183,27 +166,22 @@ class TestASecondReturnLandingMidReturnIsJudgedAgain:
         return await reactivate_saison_spieler(
             spieler_id=oid(2000 + index),
             saison_id=SAISON,
-            saison_spieler_collection=database[Collection.SAISON_SPIELER],
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            saisons_collection=saisons,
+            **wired(reactivate_saison_spieler, database, saisons_collection=saisons),
             db=client,
         )
 
     async def test_a_return_is_refused_on_the_place_a_rival_return_took(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url, self._kader_seed()) as (database, client):
+
             async def the_rival_takes_the_place() -> None:
                 await self._bring_back(database, client, 91, database[Collection.SAISONS])
 
-            seasons = before_the_anchor(database, the_rival_takes_the_place)
-            outcome = await outcome_of(self._bring_back(database, client, 92, seasons))
+            saisons = before_the_anchor(database, the_rival_takes_the_place)
+            outcome = await outcome_of(self._bring_back(database, client, 92, saisons))
 
             kader_size = await database[Collection.SAISON_SPIELER].count_documents(
                 {"saison_id": SAISON, "team_id": oid(1), "inactive_since": None}
             )
-
-            return outcome, kader_size
-
-        outcome, kader_size = await on_a_league(mongo_replica_set_url, body, self._kader_seed())
 
         assert (outcome, kader_size) == (Code.KADER_FULL, MAX_KADER_SIZE)
 
@@ -212,25 +190,23 @@ class TestASecondDatingLandingMidDatingIsJudgedAgain:
     """Each writer's step passes against the day the other is replacing, and the pair they would leave runs backwards."""
 
     async def test_the_second_dating_is_refused_on_the_day_the_first_left(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(
+            mongo_replica_set_url,
+            {
+                Collection.SAISONS: [saison_document()],
+                Collection.SPIELTAGE: [spieltag(1, STANDING_FIRST), spieltag(2, STANDING_SECOND)],
+            },
+        ) as (database, client):
+
             async def the_rival_advances_the_second() -> None:
                 await redate(database, client, 2, ADVANCED_SECOND, database[Collection.SAISONS])
 
-            seasons = before_the_anchor(database, the_rival_advances_the_second)
-            outcome = await outcome_of(redate(database, client, 1, POSTPONED_FIRST, seasons))
+            saisons = before_the_anchor(database, the_rival_advances_the_second)
+            outcome = await outcome_of(redate(database, client, 1, POSTPONED_FIRST, saisons))
 
             rows = await database[Collection.SPIELTAGE].find({"saison_id": SAISON}).sort([("position", 1)]).to_list(length=None)
 
-            return outcome, [row["start"] for row in rows]
-
-        outcome, starts = await on_a_league(
-            mongo_replica_set_url,
-            body,
-            {
-                Collection.SAISONS: [saison_document()],
-                Collection.SPIELTAGE: [matchday(1, STANDING_FIRST), matchday(2, STANDING_SECOND)],
-            },
-        )
+            starts = [row["start"] for row in rows]
 
         # The rival's advance stands and the postponement does not, so the phase reads forwards.
         assert (outcome, starts) == (Code.SPIELTAG_START_OUT_OF_ORDER, [STANDING_FIRST, ADVANCED_SECOND])

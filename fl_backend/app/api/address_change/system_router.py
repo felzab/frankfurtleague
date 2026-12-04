@@ -39,7 +39,6 @@ from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.routing import SAFE
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import save_each
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.tokens import hash_token
 
@@ -53,12 +52,10 @@ router = APIRouter(
 async def _end_the_lapsed_changes(
     ids: list[Any], *, address_changes_collection: AsyncCollection, now: datetime, session: AsyncClientSession
 ) -> int:
-    """The lapsed changes read ended with their one log row, each judged again here, answering how many ended.
+    """The lapsed changes read ended with their one log row, each judged again here, answering how many ended."""
 
-    One write and one row for them all: a lapse writes no person's data, and a row per change would fill a year's list
-    with nothing an administrator asks of it.
-    """
-
+    # One write and one row for them all: a lapse writes no person's data, and a row per change would fill a year's list
+    # with nothing an administrator asks of it.
     result = await patch_many_in_db(
         collection=address_changes_collection,
         db_filter={"_id": {"$in": ids}, **build_lapsed_terms(now)},
@@ -80,12 +77,10 @@ async def _end_the_lapsed_changes(
 async def _make_the_due_change_take_effect(
     row: Mapping[str, Any], *, collections: MoveCollections, now: datetime, session: AsyncClientSession
 ) -> Literal["effective", "discarded"] | None:
-    """One due change judged again as its confirmation was, a holder's by confirmed entries alone, its notice owed.
-
-    `None` where stopped, discarded or replaced since the read.
-    """
+    """One due change judged again as its confirmation was, a holder's by confirmed entries alone, its notice owed."""
 
     record = await collections.address_changes_collection.find_one({"_id": row["_id"], **build_due_terms(now)}, session=session)
+    # Stopped, discarded or replaced since the read.
     if record is None:
         return None
 
@@ -96,8 +91,6 @@ async def _make_the_due_change_take_effect(
         record=record,
         holdings=holdings,
         records=collections.records,
-        spieler_collection=collections.spieler_collection,
-        grants_collection=collections.grants_collection,
         occupancy=Occupancy(grants_collection=collections.grants_collection, address_changes_collection=collections.address_changes_collection),
         expired=False,
         session=session,
@@ -113,7 +106,6 @@ async def _make_the_due_change_take_effect(
         )
         return "effective"
 
-    # Every judgement the confirmation makes, at the end of the waiting time as at its start.
     await end_the_change_in_session(
         address_changes_collection=collections.address_changes_collection,
         db_filter={"_id": record["_id"]},
@@ -254,4 +246,4 @@ async def get_address_change_address(
     )
     record = await address_changes_collection.find_one(db_filter, projection={"email": 1})
 
-    return FLAddressChangeAddressResponse(email=None if record is None else sign_in_identifier(str(record["email"])))
+    return FLAddressChangeAddressResponse(email=None if record is None else str(record["email"]))

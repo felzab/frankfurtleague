@@ -1,4 +1,4 @@
-"""The team editor's two writes as a test drives them: its one save, and the block a seat's write stores."""
+"""The team editor's writes as a test drives them: its one save, a seat's write and its block, a club's exit, replacement and entry."""
 
 import secrets
 from collections.abc import Mapping
@@ -9,11 +9,30 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.services import compose_einwilligung
-from app.api.teams.admin_router import KONTAKT_WRITE_FIELDS, patch_team_saison, write_the_contact_block
-from app.api.teams.schemas import FLKontaktMint, FLKontaktSeatPayload, FLPatchTeamSaisonPayload
+from app.api.teams.admin_router import (
+    KONTAKT_WRITE_FIELDS,
+    patch_team_saison,
+    post_team_entry,
+    put_austritt,
+    put_kontakt_seat,
+    replace_saison_team,
+    write_the_kontakte_block,
+)
+from app.api.teams.schemas import (
+    FLAustrittPayload,
+    FLKontaktMint,
+    FLKontaktSeatPayload,
+    FLKontaktSeatResponse,
+    FLPatchTeamSaisonPayload,
+    FLPostTeamEntryPayload,
+    FLReplaceSaisonTeamPayload,
+)
+from app.core import clock
 from app.core.collections import Collection
 from app.core.crud import pull_one_from_db
 from app.core.transactions import transaction_session
+from app.shared.schemas.literals import FLKontaktSeat
+from tests.handles import wired
 
 TEAM_FIELDS = ("name", "shorthand", "description", "full_name", "schulform", "website_url", "address")
 
@@ -42,14 +61,17 @@ async def save_the_team(
         **changes,
     }
 
+    replaced = {
+        "teams_collection": teams_collection,
+        "saison_teams_collection": saison_teams_collection,
+        "saisons_collection": saisons_collection,
+    }
+
     return await patch_team_saison(
         team_id=team_id,
         saison_id=saison_id,
         team_data=FLPatchTeamSaisonPayload.model_validate(body),
-        teams_collection=database[Collection.TEAMS] if teams_collection is None else teams_collection,
-        saison_teams_collection=database[Collection.SAISON_TEAMS] if saison_teams_collection is None else saison_teams_collection,
-        saisons_collection=database[Collection.SAISONS] if saisons_collection is None else saisons_collection,
-        spiele_collection=database[Collection.SPIELE],
+        **wired(patch_team_saison, database, **{name: handle for name, handle in replaced.items() if handle is not None}),
         db=database.client,
     )
 
@@ -78,33 +100,26 @@ async def write_the_block(
     version: int,
     today: str,
     germany_now: datetime,
-    saison_teams_collection: Any = None,
 ) -> BlockWritten:
-    """What `put_kontakt_seat` stores, for a block placed whole, several seats at once as no route sends them.
-
-    A seed or a rival write beside what a case is about; a case about what a seat's write does drives `put_kontakt_seat`.
-    """
+    """What `put_kontakt_seat` stores, for a block placed whole as no route sends it: a seed or a rival beside what a case is about."""
 
     proposed = {seat: seat_sent(person, today=today) if isinstance(person, Mapping) else person for seat, person in block.items()}
-    rows = database[Collection.SAISON_TEAMS] if saison_teams_collection is None else saison_teams_collection
     nonce = secrets.token_hex(8)
 
     async def write(session: AsyncClientSession) -> BlockWritten:
         stored = await pull_one_from_db(
-            collection=rows,
+            collection=database[Collection.SAISON_TEAMS],
             db_filter={"team_id": team_id, "saison_id": saison_id},
             projection=KONTAKT_WRITE_FIELDS,
             session=session,
         )
-        confirmations = await write_the_contact_block(
+        confirmations = await write_the_kontakte_block(
             stored=stored,
             proposed=proposed,
             expected_version=version,
             team_id=team_id,
             saison_id=saison_id,
-            saison_teams_collection=rows,
-            saisons_collection=database[Collection.SAISONS],
-            outbox_collection=database[Collection.OUTBOX],
+            **wired(write_the_kontakte_block, database),
             nonce=nonce,
             today=today,
             germany_now=germany_now,
@@ -115,3 +130,86 @@ async def write_the_block(
 
     async with transaction_session(database.client) as session:
         return await session.with_transaction(write)
+
+
+async def write_the_seat(
+    database: AsyncDatabase,
+    seat: FLKontaktSeat,
+    sent: Mapping[str, Any],
+    *,
+    team_id: Any,
+    saison_id: str,
+    version: int,
+    today: str,
+    germany_now: datetime,
+    **replaced: Any,
+) -> FLKontaktSeatResponse:
+    """`PUT .../kontakte/{seat}` on `version`, in the request's snapshot session, any collection replaced by name."""
+
+    async with database.client.start_session(snapshot=True) as session:
+        written = await put_kontakt_seat(
+            team_id=team_id,
+            saison_id=saison_id,
+            seat=seat,
+            seat_data=FLKontaktSeatPayload.model_validate({**sent, "version": version}),
+            **wired(put_kontakt_seat, database, **replaced),
+            db=database.client,
+            today=today,
+            germany_now=germany_now,
+            session=session,
+        )
+    # Only a dry run answers the bare 204, and this call asks none.
+    assert isinstance(written, FLKontaktSeatResponse)
+
+    return written
+
+
+async def record_the_austritt(
+    database: AsyncDatabase,
+    austritt: Mapping[str, Any],
+    *,
+    team_id: Any,
+    saison_id: str,
+    today: str,
+    germany_now: datetime,
+) -> None:
+    """`PUT .../austritt` recording `austritt` as the exit dialog sends it."""
+
+    await put_austritt(
+        team_id=team_id,
+        saison_id=saison_id,
+        austritt_data=FLAustrittPayload.model_validate(dict(austritt)),
+        **wired(put_austritt, database),
+        db=database.client,
+        today=today,
+        germany_now=germany_now,
+    )
+
+
+async def replace_the_team(
+    database: AsyncDatabase, *, team_id: Any, saison_id: str, incoming_team_id: Any, today: str, **replaced: Any
+) -> None:
+    """`POST .../replace`: `incoming_team_id` takes `team_id`'s place in the season, any collection replaced by name, at noon of `today`."""
+
+    await replace_saison_team(
+        team_id=team_id,
+        saison_id=saison_id,
+        replacement_data=FLReplaceSaisonTeamPayload(incoming_team_id=incoming_team_id),
+        **wired(replace_saison_team, database, **replaced),
+        db=database.client,
+        today=today,
+        germany_now=clock.german_instant(today, "12:00:00"),
+    )
+
+
+async def enter_the_team(
+    database: AsyncDatabase, *, saison_id: str, team: Mapping[str, Any], gruppe: str, trikot_farbe: str | None, **replaced: Any
+) -> None:
+    """`POST .../entry` of `team`, a club the league holds or a new one as the dialog sends it, any collection replaced by name."""
+
+    await post_team_entry(
+        saison_id=saison_id,
+        entry_data=FLPostTeamEntryPayload.model_validate({"team": dict(team), "gruppe": gruppe, "trikot_farbe": trikot_farbe}),
+        **wired(post_team_entry, database, **replaced),
+        db=database.client,
+    )

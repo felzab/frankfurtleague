@@ -28,13 +28,7 @@ async def concurrently[A, B, C, D, E, F, G, H](
 @overload
 async def concurrently[T](*runs: Run[T]) -> tuple[T, ...]: ...
 async def concurrently(*runs: Run[Any]) -> tuple[Any, ...]:
-    """Every result in the order given, or one exception raised, as itself, once every other run has stopped.
-
-    A task group, where `asyncio.gather` would leave the others running past a failure. The group's
-    `ExceptionGroup` is unwrapped because a handler is chosen by the exception's own type, so a 404
-    raised in a run answers as a 404. Where several raise in the step that sets off the cancellation, or
-    as that cancellation unwinds them, the first is raised.
-    """
+    """Every result in the order given, or the first exception raised, as itself, once every other run has stopped."""
 
     try:
         async with asyncio.TaskGroup() as group:

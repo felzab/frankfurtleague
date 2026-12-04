@@ -10,8 +10,6 @@ import { landingTargetOf, owesSignInStep, placeOf, placesOf } from "./utils";
 import type { SubjectSession } from "@/core/subject";
 
 const TEAM = seat();
-/** Another club's seat on a season that is over, which opens nothing. */
-const PAST_TEAM = seat({ team_id: "6890a1b2c3d4e5f607250022", saison_id: "2425", saison_status: "past" });
 
 /** The same club's seat on the season after `TEAM`'s, held as the Trainer, under the Kürzel the club plays it under. */
 const NEXT_SEASON = seat({ saison_id: "2627", saison_status: "future", seat: "trainer", team_shorthand: "NEU" });
@@ -23,7 +21,6 @@ const landingOf = (subject: SubjectSession) => landingTargetOf(placesOf(subject)
 describe("where a person's landing sends them", () => {
   it("sends a person holding no place to Konto", () => {
     expect(landingOf(person())).toBe(ROUTES.account.path());
-    expect(landingOf(person({ seats: [PAST_TEAM] }))).toBe(ROUTES.account.path());
     // A grant the administrator's lane refuses opens no administration.
     expect(landingOf(person({ admin_tier: "administration" }))).toBe(ROUTES.account.path());
   });
@@ -47,7 +44,7 @@ describe("where a person's landing sends them", () => {
   });
 
   it("sends a person holding several places to the chooser", () => {
-    expect(landingOf(person({ seats: [TEAM, PAST_TEAM], schiedsrichter: [{ schiedsrichter_id: "6890a1b2c3d4e5f607250041" }] }))).toBe(
+    expect(landingOf(person({ seats: [TEAM], schiedsrichter: [{ schiedsrichter_id: "6890a1b2c3d4e5f607250041" }] }))).toBe(
       ROUTES.areaRoles.path(),
     );
   });

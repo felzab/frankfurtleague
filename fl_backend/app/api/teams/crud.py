@@ -19,10 +19,9 @@ from app.api.teams.services import (
     find_entry_refusal,
     find_entry_saison_refusal,
     find_gruppe_move_refusal,
-    find_shorthand_refusal,
     find_team_entry_refusal,
 )
-from app.api.teams.standings import build_tabelle
+from app.api.teams.tabelle import build_tabelle
 from app.core.codes import Code
 from app.core.concurrency import concurrently
 from app.core.crud import (
@@ -34,20 +33,21 @@ from app.core.crud import (
     patch_many_in_db,
     patch_one_in_db,
     post_one_to_db,
+    pull_and_anchor_one_in_db,
     pull_many_from_db,
     pull_one_from_db,
     pull_whole_from_db,
     refuse,
     refuse_faults,
 )
-from app.core.exceptions import FieldFault
+from app.core.exceptions import FieldFault, FieldPath
 from app.core.readonly import ReadCollection
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLGruppenNames, FLTrikotFarbe
 
 
-async def find_taken_colour_refusal(
+async def find_taken_trikot_farbe_refusal(
     *,
     saison_teams_collection: AsyncCollection,
     saison_id: str,
@@ -58,11 +58,7 @@ async def find_taken_colour_refusal(
     # the session has to be a TypeError at the call.
     session: AsyncClientSession,
 ) -> FieldFault | None:
-    """`trikot_farbe_taken` on the colour: another row of the season holds it, a club that left it among them.
-
-    A row that left keeps its colour for the rest of the season, its kit being on the fixtures it played; a replacement
-    alone frees it. No colour is free for any number of rows. Reached from two packages, as the capacity rule is.
-    """
+    """`trikot_farbe_taken` on the colour: another row of the season holds it, one that left included, until a replacement frees it."""
 
     if trikot_farbe is None:
         return None
@@ -82,14 +78,32 @@ async def find_taken_colour_refusal(
 async def find_taken_shorthand_refusal(
     *, teams_collection: AsyncCollection, shorthand: str, own_id: Any, session: AsyncClientSession
 ) -> FieldFault | None:
-    """`duplicate_key` on the shorthand another club holds, a retired one included; `own_id` the club the write saves.
+    """`duplicate_key` on the shorthand another club holds, a retired one included, ahead of the index, which answers only a race."""
 
-    Read ahead of `uniq_shorthand`, which answers only a race, so the code is refused on the box a person typed it in.
-    """
+    if not await is_held_elsewhere(collection=teams_collection, key="shorthand", value=shorthand, own_id=own_id, session=session):
+        return None
 
-    taken = await is_held_elsewhere(collection=teams_collection, key="shorthand", value=shorthand, own_id=own_id, session=session)
+    return FieldFault(path=("shorthand",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
 
-    return find_shorthand_refusal(taken=taken)
+
+async def find_taken_name_refusal(
+    *,
+    saison_teams_collection: AsyncCollection,
+    saison_id: str,
+    name: str,
+    path: FieldPath,
+    # The club whose own row the write renames, which is no other's; `None` for a club the season does not hold.
+    own_team_id: Any,
+    session: AsyncClientSession,
+) -> FieldFault | None:
+    """`team_name_taken` on the box naming the club: another club of the season plays under the name, one that left included."""
+
+    others = {} if own_team_id is None else {"team_id": {"$ne": own_team_id}}
+    held = await saison_teams_collection.find_one({"saison_id": saison_id, "name": name, **others}, projection={"_id": 1}, session=session)
+    if held is None:
+        return None
+
+    return FieldFault(path=path, code=Code.TEAM_NAME_TAKEN, status=HTTPStatus.CONFLICT)
 
 
 async def refuse_a_full_gruppe(
@@ -103,11 +117,7 @@ async def refuse_a_full_gruppe(
     # TypeError at the call rather than a silent reopening of it.
     session: AsyncClientSession,
 ) -> None:
-    """Refuse `entry_gruppe_not_offered` and `entry_gruppe_full` for one club placed into one group, by an entry or a move.
-
-    Its own module rather than a private helper, because a rule reached from two packages is one a
-    package can enter past.
-    """
+    """Refuse `entry_gruppe_not_offered` and `entry_gruppe_full` for one club placed into one group, by an entry or a move."""
 
     # A count is a read, which a snapshot re-validates nowhere, so two entrants pass one figure
     # unless something puts them in one write set.
@@ -129,32 +139,17 @@ async def pull_a_team_to_enter(
     # Required: the anchor below closes the race, so forgetting the session has to be a TypeError at the call.
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """The club a junction row is about to name, read for `team_retired` and for the identity the row copies.
+    """The club a junction row is about to name, read for `team_retired` and for the identity the row copies."""
 
-    In this module because the entry, the acceptance and the replacement all name a club, from two packages, and a rule
-    reached from two packages is one a package can enter past.
-    """
-
-    team = await pull_one_from_db(
-        collection=teams_collection,
-        db_filter={"_id": team_id},
-        projection=["name", "shorthand", "inactive_since"],
-        session=session,
+    # Anchored: a retirement judges junction rows and writes only the club, so only a write to the club puts an entry in
+    # its write set.
+    return await pull_and_anchor_one_in_db(
+        collection=teams_collection, db_filter={"_id": team_id}, projection=["name", "shorthand", "inactive_since"], session=session
     )
-
-    # A retirement judges junction rows and writes only the club, so only a write to the club puts an
-    # entry in its write set.
-    await anchor_in_db(
-        collection=teams_collection,
-        db_filter={"_id": team_id},
-        session=session,
-    )
-
-    return team
 
 
 async def found_a_team(*, teams_collection: AsyncCollection, team: Mapping[str, Any], session: AsyncClientSession) -> Any:
-    """Write a new club, its `shorthand` judged by the caller (`find_taken_shorthand_refusal`); its id."""
+    """Write a new club, its `shorthand` judged by the caller; its id."""
 
     return (await insert_live(collection=teams_collection, document=dict(team), session=session)).inserted_id
 
@@ -170,26 +165,24 @@ async def enter_a_team(
     saison_id: str,
     gruppe: FLGruppenNames,
     trikot_farbe: FLTrikotFarbe | None,
+    # The people an acceptance brings, each seat confirmed by its own person; `None` for an entry, which seats nobody.
+    kontakte: Mapping[str, Any] | None,
     session: AsyncClientSession,
-) -> tuple[Any, str]:
-    """Judge this club's entry into the season and write its row, founding the club first where it is new; its id and name.
-
-    In the caller's transaction, so a refused entry leaves no new club behind it.
-    """
+) -> Mapping[str, Any]:
+    """Judge this club's entry and write its row, founding a new club first in the caller's transaction; the row written."""
 
     saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
 
     if new_team is None:
-        # The one read of the club, and it earns its place twice over: an id naming nothing 404s here rather than
-        # inserting a row pointing at no club, and the season's own copy of the name and shorthand is seeded from it.
+        # An id naming nothing 404s here rather than inserting a row pointing at no club.
         team_raw = await pull_a_team_to_enter(teams_collection=teams_collection, team_id=team_id, session=session)
 
         # Before the count: the club's standing in the league cannot be repaired by picking another group, so nobody
         # should be handed a capacity figure to act on first.
         refuse(find_team_entry_refusal(inactive_since=team_raw.get("inactive_since")))
 
-        # A club a dialog offered and an acceptance entered since: by this code, ahead of the junction's unique index,
-        # which answers only a race.
+        # A club entered since the page offered it, by an entry or by another application naming it: by this code, ahead
+        # of the junction's unique index, which answers only a race.
         entered = await saison_teams_collection.find_one({"saison_id": saison_id, "team_id": team_id}, projection={"_id": 1}, session=session)
         refuse(find_already_entered_refusal(entered=entered is not None))
         name, shorthand = str(team_raw["name"]), str(team_raw["shorthand"])
@@ -209,22 +202,31 @@ async def enter_a_team(
         session=session,
     )
     refuse_faults(
-        await find_taken_colour_refusal(
+        await find_taken_trikot_farbe_refusal(
             saison_teams_collection=saison_teams_collection, saison_id=saison_id, trikot_farbe=trikot_farbe, own_id=None, session=session
         ),
         None
         if new_team is None
         else await find_taken_shorthand_refusal(teams_collection=teams_collection, shorthand=shorthand, own_id=None, session=session),
+        # On the new club's name box, or the picker naming a club the league holds.
+        await find_taken_name_refusal(
+            saison_teams_collection=saison_teams_collection,
+            saison_id=saison_id,
+            name=name,
+            path=("team",) if new_team is None else ("name",),
+            own_team_id=None,
+            session=session,
+        ),
     )
 
     if new_team is not None:
         team_id = await found_a_team(teams_collection=teams_collection, team=new_team, session=session)
     document = compose_saison_team(
-        saison_id=saison_id, team_id=team_id, gruppe=gruppe, trikot_farbe=trikot_farbe, name=name, shorthand=shorthand
+        saison_id=saison_id, team_id=team_id, gruppe=gruppe, trikot_farbe=trikot_farbe, name=name, shorthand=shorthand, kontakte=kontakte
     )
     await post_one_to_db(collection=saison_teams_collection, document=document, session=session)
 
-    return team_id, name
+    return document
 
 
 async def refuse_a_gruppe_move(
@@ -265,14 +267,7 @@ async def write_the_team(
     team: Mapping[str, Any],
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """Write a club and rewrite the name and shorthand its unfinished seasons' rows carry; the stored club.
-
-    The caller judged its version, on reads this transaction's writes conflict with, and its shorthand
-    (`find_taken_shorthand_refusal`).
-
-    Every fixture reads its sides' names from their season rows, so a rename reaches the fixtures of each season it
-    rewrites; a `past` season keeps the name it was played under.
-    """
+    """Write a club and rename its unfinished seasons' rows, judging the name there, the caller judging version and shorthand."""
 
     stored = await patch_one_in_db(
         collection=teams_collection,
@@ -291,8 +286,27 @@ async def write_the_team(
     open_saison_ids = [row["_id"] for row in open_saisons]
     # A read alone joins no write set, and the rollover writes no club row, so without this a season closed under the
     # rename would have its rows renamed after it closed; anchored, the rollover's demotion conflicts with the rename and
-    # the retry reads the season `past`.
+    # the retry reads the season `past`. The same anchor puts a rival entry or rename of that season in conflict.
     await anchor_in_db(collection=saisons_collection, db_filter={"_id": {"$in": open_saison_ids}}, session=session)
+
+    # The rows this save renames alone: a pair of names already stored locks none of the club's other fields.
+    renamed = await pull_whole_from_db(
+        collection=saison_teams_collection,
+        db_filter={"team_id": team_id, "saison_id": {"$in": open_saison_ids}, "name": {"$ne": team["name"]}},
+        projection=["saison_id"],
+        session=session,
+    )
+    for row in renamed:
+        refuse_faults(
+            await find_taken_name_refusal(
+                saison_teams_collection=saison_teams_collection,
+                saison_id=row["saison_id"],
+                name=team["name"],
+                path=("name",),
+                own_team_id=team_id,
+                session=session,
+            )
+        )
 
     await patch_many_in_db(
         collection=saison_teams_collection,
@@ -307,11 +321,7 @@ async def write_the_team(
 async def pull_tabelle(
     *, teams_collection: ReadCollection, spiele_collection: ReadCollection, saison_id: str, rules: FLSaisonRules
 ) -> FLTabelle:
-    """One season's standing over the group phase, every row placed; the clubs and the group fixtures read at once.
-
-    Each club's figures are counted off the fixtures read here, the ones the tiebreak chain weighs, as the bracket counts
-    them: one derivation for both surfaces.
-    """
+    """One season's standing over the group phase, its figures counted off the group fixtures read here, as the bracket counts them."""
 
     teams_raw, spiele_raw = await concurrently(
         aggregate_many_from_db(collection=teams_collection, pipeline=build_team_pipeline(saison_id=saison_id), collation=GERMAN_COLLATION),

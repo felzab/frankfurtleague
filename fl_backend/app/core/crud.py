@@ -1,16 +1,5 @@
-"""
-Database access, the query one list read runs, and the conventions a write keeps.
+"""Database access, a `*_one_*` helper raising `DocumentNotFoundError` on a miss and a write helper's `session` taking no default."""
 
-One contract across the module, so no caller needs a `None` branch to reach a 404: a `*_one_*`
-helper raises `DocumentNotFoundError` on a miss and never returns `None`, and a `*_many_*`
-helper returns the empty result and never raises for absence.
-
-A write reaches the driver in this module alone. No helper here records anything: an act records itself, one line inside
-its own transaction. A write helper's `session` has no default, so a write outside a transaction says `session=None`
-and a transactional caller cannot leave its write outside by forgetting the argument.
-"""
-
-import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from http import HTTPStatus
@@ -35,12 +24,8 @@ from app.core.exceptions import (
 )
 from app.core.readonly import ReadCollection
 
-# Keyword-only throughout, so no call site can bind `db_filter` to `update` by position, and
-# `db_filter` is the one name a filter has here and at every caller.
-
-# What orders a name: „Ö“ sits beside „O“ and a lower-case initial beside its capital, where Mongo's
-# binary default puts each after „Z“. Per read rather than a default: a collated operation cannot
-# use a simple-collation index on a string bound.
+# „Ö“ sits beside „O“ and a lower-case initial beside its capital, ordered per read rather than by
+# a collection default, since a collated operation cannot use a simple-collation index on a string bound.
 GERMAN_COLLATION: Mapping[str, Any] = {"locale": "de"}
 
 
@@ -60,17 +45,34 @@ async def pull_one_from_db(
     return doc
 
 
+async def pull_and_anchor_one_in_db(
+    *,
+    collection: AsyncCollection,
+    db_filter: Mapping[str, Any],
+    projection: Mapping[str, Any] | list[str],
+    session: AsyncClientSession,
+) -> Mapping[str, Any]:
+    """The document a judgement reads, anchored as `anchor_in_db` anchors in the same command, so a rival writing it since conflicts.
+
+    Past the `version`, as every anchor is: it changes nothing a form saves.
+    """
+
+    doc = await collection.find_one_and_update(filter=db_filter, update={"$inc": {ANCHOR_FIELD: 1}}, projection=projection, session=session)
+    if doc is None:
+        raise DocumentNotFoundError()
+
+    return doc
+
+
 async def pull_by_token(
     *,
     collection: ReadCollection,
     db_filter: Mapping[str, Any],
     projection: Mapping[str, Any],
+    # An answer's read passes its transaction's, so a second press is refused by the first answer it sees.
     session: AsyncClientSession | None = None,
 ) -> Mapping[str, Any]:
-    """The record a mailed link's token opens, a miss answering `link_invalid` rather than `document_not_found`.
-
-    An answer's read passes its transaction's `session`, so a second press is refused by the first answer it sees.
-    """
+    """The record a mailed link's token opens, a miss answering `link_invalid` rather than `document_not_found`."""
 
     doc = await collection.find_one(filter=db_filter, projection=projection, session=session)
     if doc is None:
@@ -90,10 +92,7 @@ async def pull_many_from_db(
     collation: Mapping[str, Any] | None = None,
     session: AsyncClientSession | None = None,
 ) -> list[Mapping[str, Any]]:
-    """`limit` is a real ceiling here -- `cursor.limit()` -- unlike `aggregate_many_from_db`'s, which caps iteration alone.
-
-    `collation` governs the whole read, `sort_by` included: `GERMAN_COLLATION` is what a name list passes.
-    """
+    """Up to `limit` documents, `collation` governing the whole read, `sort_by` included."""
 
     cursor = collection.find(filter=db_filter, projection=projection or {}, collation=collation, session=session)
 
@@ -112,11 +111,7 @@ async def pull_whole_from_db(
     collation: Mapping[str, Any] | None = None,
     session: AsyncClientSession | None = None,
 ) -> list[Mapping[str, Any]]:
-    """Every document `db_filter` matches, for a judgement that must see them all: the cursor read to its end.
-
-    Unbounded, as `aggregate_many_from_db` is: a cap would drop a fixture or a row in silence, and a rule judged without
-    it answers wrongly.
-    """
+    """Every document `db_filter` matches, uncapped, since a judgement missing one row answers wrongly."""
 
     cursor = collection.find(filter=db_filter, projection=projection or {}, collation=collation, session=session)
 
@@ -187,11 +182,7 @@ async def patch_one_in_db(
     session: AsyncClientSession | None,
     return_document: bool,
 ) -> Mapping[str, Any]:
-    """`expected_version` and `return_document` have no default, so a caller weighs whether it checks a version and which state it answers.
-
-    `BEFORE` answers the state the write just replaced, `AFTER` the state it left, both from the one command. An
-    `expected_version` is refused `version_stale` once another write has raised the count; `None` checks nothing.
-    """
+    """One document's update, refused `version_stale` once another write has raised its `expected_version`; `None` checks nothing."""
 
     if expected_version is not None:
         if collection.name not in EDITED_COLLECTIONS:
@@ -209,11 +200,7 @@ async def patch_one_in_db(
 
 
 def _changed_by(db_filter: Mapping[str, Any], update: Mapping[str, Any]) -> Mapping[str, Any]:
-    """`db_filter` narrowed to the documents `update` changes, where a `$set` of plain paths alone says which.
-
-    Without it the version's own `$inc` would change every document matched, and a fan-out repeated
-    would count and raise each again. Any other update keeps the filter it was given.
-    """
+    """`db_filter` narrowed to the documents a `$set` of plain paths changes, so the version's `$inc` raises no other's."""
 
     fields = update.get("$set")
     if set(update) != {"$set"} or not fields or any("$" in path for path in fields):
@@ -227,16 +214,12 @@ async def patch_many_in_db(
     collection: AsyncCollection,
     db_filter: Mapping[str, Any],
     update: Mapping[str, Any],
-    # The conditions `$[<identifier>]` paths in `update` select array elements by (the manual's
-    # "$[<identifier>]" page). Such an update keeps the caller's filter unnarrowed, so that filter
-    # has to match only the documents holding an element to change.
+    # An update using them keeps the caller's filter unnarrowed, so that filter matches only the documents holding an
+    # element to change.
     array_filters: Sequence[Mapping[str, Any]] | None = None,
     session: AsyncClientSession | None,
 ) -> UpdateResult:
-    """The driver's result, unwrapped: `modified_count` is reported on the wire, so nothing here may swallow it.
-
-    On an edited collection a document the update would leave as it stands is not matched, so its version stays.
-    """
+    """The driver's result; on an edited collection a document the update would leave as it stands keeps its version."""
 
     matched = _changed_by(db_filter, update) if collection.name in EDITED_COLLECTIONS else db_filter
 
@@ -249,10 +232,7 @@ ANCHOR_FIELD: Final = "bounded_writes"
 
 
 class Anchored(BaseModel):
-    """The stored field of every collection `anchor_in_db` writes, which that collection's record model inherits.
-
-    Absent until the first anchor, and withheld from every answer: it changes nothing a reader sees.
-    """
+    """The stored anchor count a record model inherits: absent until the first anchor, and withheld from every answer."""
 
     anchors: int = Field(default=0, validation_alias=ANCHOR_FIELD, exclude=True)
 
@@ -267,11 +247,7 @@ async def is_held_elsewhere(
     # Required: asked in the write's transaction, so a retry asks it again.
     session: AsyncClientSession,
 ) -> bool:
-    """Whether another document holds `value` at `key`, a retired one included, as a unique index on it compares.
-
-    So a create or a save is refused on the field a person typed before its write meets the index, which answers only
-    a race between two writes, as `duplicate_key` with no field.
-    """
+    """Whether another document holds `value` at `key`, a retired one included, so a typed field is refused before the index."""
 
     db_filter: dict[str, Any] = {key: value} if own_id is None else {key: value, "_id": {"$ne": own_id}}
 
@@ -289,7 +265,7 @@ async def patch_past_the_version_in_db(
 ) -> int:
     """Write fields no form saves onto the documents the filter names, each one's `version` left standing, and answer how many it matched.
 
-    The one way past the count, for five kinds of write: an anchor, which changes nothing a reader sees; a link's
+    A way past the count, for five kinds of write: an anchor, which changes nothing a reader sees; a link's
     hash, minted when its mail is handed out; a person's own press on their own block, a consent moved or a seat
     confirmed; an administrator's entry of a withdrawal its person asked for by mail, which moves what their press
     moves; and a job writing only bookkeeping no form saves, a reminder stamped, so no
@@ -311,10 +287,7 @@ async def anchor_in_db(
     # Required: committed on its own, an anchor conflicts with nobody.
     session: AsyncClientSession,
 ) -> None:
-    """Write the documents a judgement inside this transaction is scoped by, so a rival writing them conflicts.
-
-    It changes nothing a reader sees, and the transaction's other writes are the action.
-    """
+    """Write the documents a judgement inside this transaction is scoped by, so a rival writing them conflicts."""
 
     # `$inc`, never a `$set` of a constant, which rewrites nothing the second time and joins no write set.
     await patch_past_the_version_in_db(collection=collection, db_filter=db_filter, update={"$inc": {ANCHOR_FIELD: 1}}, session=session)
@@ -325,7 +298,6 @@ async def anchor_mailboxes_in_db(
     collection: AsyncCollection,
     ids: Sequence[str],
     at: datetime,
-    # Required: committed on its own, an anchor conflicts with nobody.
     session: AsyncClientSession,
 ) -> None:
     """`anchor_in_db` over documents nothing else creates: a press makes its own, and each lapses by the `at` last written."""
@@ -333,7 +305,6 @@ async def anchor_mailboxes_in_db(
     if not ids:
         return
 
-    # One command, so a press naming three mailboxes pays one round trip.
     await collection.bulk_write(
         [UpdateOne({"_id": anchor_id}, {"$inc": {ANCHOR_FIELD: 1}, "$set": {"anchored_at": at}}, upsert=True) for anchor_id in ids],
         session=session,
@@ -346,8 +317,6 @@ async def post_one_to_db(
     document: Mapping[str, Any],
     session: AsyncClientSession | None,
 ) -> InsertOneResult:
-    """The driver's result, unwrapped: every create answers with `inserted_id` and `acknowledged`."""
-
     return await collection.insert_one(document=_created(collection, document), session=session)
 
 
@@ -380,19 +349,13 @@ DUPLICATE_KEY_ERROR = 11000
 
 
 def _duplicate_key_of(failure: BulkWriteError) -> DuplicateKeyError | None:
-    """So a batch answers 409 `duplicate_key` as one insert does.
-
-    A refusal says nothing was written, which the transaction every batch runs in makes true. A write-concern error
-    beside the refusals keeps the batch's own failure, which says more.
-    """
+    """So a batch answers 409 `duplicate_key` as one insert does, unless a write-concern error beside it says more."""
 
     report = failure.details or {}
     errors = report.get("writeErrors") or []
     if not errors or report.get("writeConcernErrors") or any(error.get("code") != DUPLICATE_KEY_ERROR for error in errors):
         return None
 
-    # Built as the driver builds a single write's, so the handler finds the index name in `errmsg`
-    # where it looks for one.
     first = errors[0]
 
     return DuplicateKeyError(first.get("errmsg", ""), DUPLICATE_KEY_ERROR, first)
@@ -405,8 +368,6 @@ async def delete_many_from_db(
     # Required: a removal is one half of what the caller does in its transaction.
     session: AsyncClientSession,
 ) -> DeleteResult:
-    """The driver's result, unwrapped: a caller recording a pass's removal reads `deleted_count`."""
-
     return await collection.delete_many(filter=db_filter, session=session)
 
 
@@ -418,45 +379,22 @@ async def aggregate_many_from_db(
     session: AsyncClientSession | None = None,
     limit: int | None = None,
 ) -> list[Mapping[str, Any]]:
-    """`limit` caps cursor iteration only; sorting and limiting belong in the pipeline.
-
-    Unbounded by default: a number here drops documents in silence, and the reads carrying no
-    `$limit` of their own are those whose answer needs the whole collection.
-    """
+    """`limit` caps the cursor's iteration alone, and is unset by default, as a number here would drop documents in silence."""
 
     cursor = await collection.aggregate(pipeline, collation=collation, session=session)
 
     return await cursor.to_list(length=limit)
 
 
-def literal_pattern(value: str) -> str:
-    """`value` as a `$regex` fragment matching exactly it.
-
-    `re.escape` leaves a NUL raw, and the server refuses a pattern holding one: a 500 where the lookup
-    owes an empty match.
-    """
-
-    return re.escape(value).replace("\x00", r"\x00")
-
-
 def refuse(refusal: APIError | None) -> None:
-    """One gate, never varargs: a gate stops the write ahead of the boxes it makes meaningless.
-
-    Varargs would run every check even after one has refused, and several call sites document the
-    order theirs are asked in. A box's fault is no gate, and goes through `refuse_faults`.
-    """
+    """One gate, never varargs, which would run every check after one has refused: a gate stops the write ahead of the boxes."""
 
     if refusal is not None:
         raise refusal
 
 
 def refuse_faults(*checks: FieldCheck) -> None:
-    """Every fault these field checks found, raised as one refusal naming each box; nothing where none found one.
-
-    Varargs, where `refuse` takes one: each check is asked whatever another found, so one answer names every box at
-    fault. A check that means nothing once another failed sits in the same call behind a guard on that check, so an
-    unrelated box failing never hides it.
-    """
+    """Every fault these field checks found, raised as one refusal naming each box; nothing where none found one."""
 
     faults = faults_of(checks)
     if faults:
@@ -470,13 +408,7 @@ async def set_inactive_since(
     when: str | None,
     session: AsyncClientSession | None,
 ) -> Mapping[str, Any] | None:
-    """Retire and revive in one helper: `inactive_since` is one nullable date, so they are one write in two directions.
-
-    Answers the row it moved, and `None` where the row already stood so, for which a caller records nothing: a press
-    that changes nothing is no act. A row that is not there is a 404 either way.
-
-    `session` is carried, not dropped: a transactional caller would otherwise have the write land outside it.
-    """
+    """Retire a row at `when`, or revive it at `None`, answering the row moved, or `None` where it already stood so."""
 
     # The write matches a row it would move alone: the stamp is the day the row left, so a second retire, from a second
     # open tab say, keeps that day and raises no version.

@@ -6,18 +6,15 @@ from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, compute
 from app.api.grants.schemas import FLGrantChange, FLGrantNoticeStage
 from app.api.registrierungen.schemas import FLRegistrierungDecisionReason
 from app.core.collections import Collection
-from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomObjectId, CustomStrippedNonEmptyString, CustomTimeString
+from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId, CustomTimeString
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
-from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLTrikotFarbe
+from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier, FLGruppenNames, FLKontaktSeat, FLTrikotFarbe
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
-# Each kind of mail is one member of `FLOutboxData` below, carrying the facts its builder renders and never a
-# sentence: a date where the mail prints one, a seat where it names one. A kind joins with the write that owes it, its
-# member written from the facts that write holds.
+# A mail's data carries the facts its builder renders and never a sentence.
 
-# The mails owed through `POST /outbox/sign_in`: the sign-in library's own, which no league write owes, and the
-# deletion notice, which one does too. Each secret one rides in the row's `secret`, never here. On `BaseModel`, as that
-# payload declares them; every other member is only served, by the hand-out.
+# The mails `POST /outbox/sign_in` takes, on `BaseModel` as that payload declares them; a secret rides in the row's
+# `secret`, never here.
 
 
 class FLSignInCodeData(BaseModel):
@@ -156,11 +153,10 @@ class FLSpielEinteilungData(BaseReadModel):
 class FLSpielMovedData(BaseReadModel):
     """A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.
 
-    The mail's own request carries the move where the new slot is asked at once (`FLSpielRequestData.moved_from`).
+    Where the new slot is asked at once, the request about it carries the move instead.
     """
 
     kind: Literal["spiel_moved"]
-    recipient: Literal["team", "schiedsrichter"]
     # The slot the party was asked about, which no longer stands.
     appointment: FLSpielMailAppointment
     # The slot the fixture holds now, its ground among the rest, null where it holds no day, hour or second side yet, or
@@ -180,10 +176,18 @@ class FLSpielNoticeData(BaseReadModel):
     """A party's word that a fixture it was asked about will not be played: the slot it was asked about, and the event."""
 
     kind: Literal["spiel_cancelled"]
-    # A club was asked by a link, a referee was booked; each is told what of theirs no longer stands.
-    recipient: Literal["team", "schiedsrichter"]
     appointment: FLSpielMailAppointment
     sonderereignis: FLSpielNoticeEvent
+
+
+class FLSpielReinstatedData(BaseReadModel):
+    """A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.
+
+    It promises no later mail: whether the slot is asked about again is the mint's to judge.
+    """
+
+    kind: Literal["spiel_reinstated"]
+    appointment: FLSpielMailAppointment
 
 
 class FLSpielEinteilungLiftedData(BaseReadModel):
@@ -210,8 +214,7 @@ class FLAufstellungReminderData(BaseReadModel):
     team_id: CustomObjectId
     saison_id: str
     ansetzung: FLSpielMailAnsetzung
-    # The moment the line-up is due, `AUFSTELLUNG_DUE_DAYS` before the kick-off: carried, so the mail states it and no
-    # builder counts the days a second time.
+    # Carried, so the mail states the moment and no builder counts the days a second time.
     due_at: AwareDatetime
 
 
@@ -276,17 +279,6 @@ class FLBewerbungLinkData(BaseReadModel):
     deadline: CustomDateString
 
 
-class FLBewerbungReceivedData(BaseReadModel):
-    """The Ansprechperson's receipt, which carries their own link: their seats and every other seat still to answer."""
-
-    kind: Literal["bewerbung_received"]
-    saison_id: str
-    seats: list[FLKontaktSeat] = Field(min_length=1)
-    # By seat alone, so a mistyped address hands a stranger nobody's name.
-    pending: list[FLKontaktSeat]
-    deadline: CustomDateString
-
-
 class FLBewerbungZusageData(BaseReadModel):
     """An acceptance, to one person of the application, naming the seats they were entered for."""
 
@@ -312,7 +304,7 @@ class FLBewerbungAbsageData(BaseReadModel):
 
 
 class FLBewerbungObjectionData(BaseReadModel):
-    """A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied: it stands as the deletion notice too."""
+    """A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied."""
 
     kind: Literal["bewerbung_objection"]
     saison_id: str
@@ -330,8 +322,6 @@ class FLKontaktLinkData(BaseReadModel):
     schule: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
     deadline: CustomDateString
-    # The row's state at the write: a closed row's link takes the Widerspruch alone, and the mail asks only that.
-    row: FLKontaktRow
 
 
 FLOutboxData = Annotated[
@@ -349,6 +339,7 @@ FLOutboxData = Annotated[
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
+    | FLSpielReinstatedData
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData
@@ -357,7 +348,6 @@ FLOutboxData = Annotated[
     | FLRegistrierungAbsageData
     | FLInvitationData
     | FLBewerbungLinkData
-    | FLBewerbungReceivedData
     | FLBewerbungZusageData
     | FLBewerbungAbsageData
     | FLDeletionNoticeData
@@ -367,7 +357,7 @@ FLOutboxData = Annotated[
 ]
 
 # Every member's `kind`, spelled again as one closed set for the row's own field, which outlives its data.
-FLOutboxKind = Literal[
+type FLOutboxKind = Literal[
     "sign_in_code",
     "passkey_added",
     "passkey_erased",
@@ -384,6 +374,7 @@ FLOutboxKind = Literal[
     "spiel_einteilung",
     "spiel_moved",
     "spiel_cancelled",
+    "spiel_reinstated",
     "spiel_einteilung_lifted",
     "spiel_vorschlag_discarded",
     "aufstellung_reminder",
@@ -393,7 +384,6 @@ FLOutboxKind = Literal[
     "invitation",
     "bewerbung_confirmation",
     "bewerbung_reminder",
-    "bewerbung_received",
     "bewerbung_zusage",
     "bewerbung_absage",
     "deletion_notice",
@@ -403,11 +393,11 @@ FLOutboxKind = Literal[
 
 
 _MEMBER_KINDS = {kind for member in get_args(get_args(FLOutboxData)[0]) for kind in get_args(member.model_fields["kind"].annotation)}
-if set(get_args(FLOutboxKind)) != _MEMBER_KINDS:
+if set(get_args(FLOutboxKind.__value__)) != _MEMBER_KINDS:
     raise RuntimeError("`FLOutboxKind` and the members of `FLOutboxData` name different kinds: add the kind to both.")
 
 # `open` until a hand-out's report or the deadline settles it; each other state is final.
-FLOutboxRowState = Literal["open", "sent", "held", "barred", "dropped", "abandoned"]
+type FLOutboxRowState = Literal["open", "sent", "held", "barred", "dropped", "abandoned"]
 
 # What the provider reports about a message it accepted. `sent` is the row's own state and no event's.
 type FLOutboxDeliveryState = Literal["delivered", "delayed", "undeliverable", "suppressed", "complaint"]
@@ -417,7 +407,7 @@ type FLOutboxDeliveryState = Literal["delivered", "delayed", "undeliverable", "s
 UNDELIVERABLE: Final[frozenset[FLOutboxDeliveryState]] = frozenset({"undeliverable", "suppressed", "complaint"})
 
 # The provider's own token for a refusal, bounded and on one line, never its prose.
-CustomDeliveryReason = Annotated[str, StringConstraints(strip_whitespace=True, max_length=128, pattern=SINGLE_LINE_PATTERN)]
+CustomDeliveryReason = Annotated[str, StringConstraints(max_length=128, pattern=SINGLE_LINE_PATTERN)]
 
 
 class FLOutboxReference(BaseModel):
@@ -434,22 +424,15 @@ class FLOutboxLink(BaseModel):
     # The dotted path of each `token_hashes` array the link answers through: one per seat, a person holding two seats
     # being sent one link for both.
     paths: list[Annotated[str, StringConstraints(pattern=r"^([a-z_]+\.)*token_hashes$")]] = Field(min_length=1)
-    # The dotted paths holding the recipient's address on the record. The link is minted only while each still holds the
-    # row's `to`: a seat emptied, handed on or re-addressed since the mail was owed mints nothing, and the mail is dropped.
-    # Empty where the record holds no address to judge: a team's registration link, which is the team's and no person's
-    # credential, its recipients standing on another record.
+    # The paths of the recipient's address on the record, the link minting only while each still holds the row's `to` and
+    # the mail dropped otherwise; empty where the record holds none, as on a team's registration link.
     addresses: list[Annotated[str, StringConstraints(pattern=r"^[a-z_]+(\.[a-z_]+)*$")]]
     # Set where the fresh link supersedes every link the arrays held; clear where the earlier ones stay valid beside it.
     replaced: bool
 
 
 class FLOutboxTeam(BaseModel):
-    """The club whose contact seats a mail goes to, by its season row: handed out only while a seat there holds its address.
-
-    The seat must be confirmed, as the mail's recipients were chosen, and may be any of the club's: a person holding two
-    seats is sent one mail, which leaving one of them keeps owed. A seat emptied, handed on, re-addressed or objected to
-    since the mail was owed drops it, as `FLOutboxLink.addresses` drops a link's mail.
-    """
+    """The club whose contact seats a mail goes to, by its season row: handed out only while a confirmed seat holds its address."""
 
     saison_id: str
     team_id: CustomObjectId
@@ -457,8 +440,6 @@ class FLOutboxTeam(BaseModel):
 
 class FLOutboxDelivery(BaseModel):
     state: FLOutboxDeliveryState
-    reason: str | None
-    at: datetime
 
 
 class FLOutboxStatus(BaseReadModel):
@@ -481,9 +462,8 @@ class FLOutboxRow(BaseModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     key: str
     kind: FLOutboxKind
-    # Null on a settled row whose address was replaced since, kept for its key alone. Folded, as the erasure finds a
-    # person's mail by the fold.
-    to: CustomStoredAddress | None
+    # Folded, as the erasure finds a person's mail by the fold.
+    to: CustomStoredAddress
     # Both removed by the row's final state, after which only its delivery is read.
     data: FLOutboxData | None = Field(default=None)
     # Ciphertext the backend cannot read, under the frontend's key.
@@ -526,9 +506,8 @@ class FLOutboxHandout(BaseReadModel):
     # The raw link token minted for this hand-out, whose hash alone the record keeps; null on a mail carrying no link.
     token: str | None
     secret: str | None
-    # This hand-out's number, the row's `attempts` after the claim. The send's idempotency key is
-    # `outbox/<id>/<attempt>`: one per hand-out, since each mints its own link and the provider refuses one key for
-    # two bodies.
+    # This hand-out's number, keying the send as `outbox/<id>/<attempt>`, since each hand-out mints its own link and the
+    # provider refuses one key for two bodies.
     attempt: int = Field(ge=1)
 
 
@@ -541,13 +520,13 @@ class FLOutboxHandoutResponse(BaseReadModel):
     abandoned: int = Field(ge=0)
 
 
-FLOutboxResultKind = Literal["sent", "retry", "abandon", "held"]
+type FLOutboxResultKind = Literal["sent", "retry", "abandon", "held"]
 
 
 class FLOutboxResultPayload(BasePayload):
     """The outcome of one handed-out mail's send, reported as the send returns."""
 
-    lease: CustomStrippedNonEmptyString
+    lease: CustomNonEmptyString
     id: CustomObjectId
     result: FLOutboxResultKind
     # The provider's own name for the refusal a failed send met, the row's one record of why.
@@ -562,13 +541,17 @@ class FLOutboxResultPayload(BasePayload):
         return self
 
 
+type FLOutboxSettledState = Literal["sent", "held", "abandoned"]
+
+# A settled state, `repeated` for a mail handed back to wait, or `ignored` for an id this claim does not hold: unknown,
+# settled already, or claimed since by another drain.
+type FLOutboxResultOutcome = Literal["sent", "held", "abandoned", "repeated", "ignored"]
+
+
 class FLOutboxResultResponse(BaseReadModel):
-    sent: int = Field(ge=0)
-    repeated: int = Field(ge=0)
-    abandoned: int = Field(ge=0)
-    held: int = Field(ge=0)
-    # Every distinct id this claim does not hold: unknown, settled already, or claimed since by another drain.
-    ignored: int = Field(ge=0)
+    """What one report settled."""
+
+    outcome: FLOutboxResultOutcome
 
 
 class FLOutboxSignInPayload(BasePayload):
@@ -595,10 +578,8 @@ class FLOutboxEventPayload(BasePayload):
     # The row's own id, which the send carries as a tag and the provider echoes on every event, so an event arriving
     # before the send's report finds its row all the same.
     id: CustomObjectId
+    # The order of states decides which event stands, never the order of the provider's stamps.
     state: FLOutboxDeliveryState
-    reason: CustomDeliveryReason | None
-    # The provider's stamp, stored with the state; the order of states decides, never the order of stamps.
-    at: AwareDatetime
 
 
 class FLOutboxEventResponse(BaseReadModel):

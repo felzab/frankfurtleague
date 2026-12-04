@@ -1,12 +1,4 @@
-"""
-API · the fixture save's dry run writes nothing anywhere
-
-`PATCH /spiele/{spiel_id}?dry_run=true` is an operation the contract marks safe on a condition (`x-safe-when`), so
-the frontend sends it as a read: it clears no cached read and drains no mail. Its handler holds writable
-collections for the arm that saves: the read helpers the preview calls take read-only ones, but the handler's own
-closures are judged by no type (`tests/core/test_safe_operations.py`). This holds the preview by the database itself,
-every collection compared before and after the request, rather than the fields another test happens to read back.
-"""
+"""The fixture save's dry run, sent by the frontend as a read, writes nothing, which no type holds for the handler's own closures."""
 
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -36,7 +28,6 @@ SAISON_ID = "2026"
 # Before the fixtures' day, so the booking rules judge an upcoming match.
 NOW = datetime(2026, 4, 1, 12, tzinfo=ZoneInfo("Europe/Berlin"))
 
-# Fixed rather than generated, so a failure names the same row every run.
 ALPHA = ObjectId("6890a1b2c3d4e5f607260001")
 BETA = ObjectId("6890a1b2c3d4e5f607260002")
 GAMMA = ObjectId("6890a1b2c3d4e5f607260003")
@@ -138,12 +129,9 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
 
 async def previewed(url: str, body: dict[str, Any]) -> Response:
-    """The dry run as a real request, guards and middleware included, which a write could hide in as well.
+    """The dry run as a real request, guards and middleware included, which a write could hide in as well."""
 
-    A write the preview defers to a task it leaves running gets loop turns while this client closes. The comparison
-    `held_corpus` runs after the module's case catches it only if it lands before the module's teardown.
-    """
-
+    # A write deferred to a task the preview leaves running is caught only where it lands before the module's teardown.
     async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
         return await http.patch(
             f"/api/spiele/{VIERTELFINALE}",
@@ -154,11 +142,7 @@ async def previewed(url: str, body: dict[str, Any]) -> Response:
 
 
 async def test_a_dry_run_moving_the_bracket_leaves_every_collection_as_it_was(seeded_url: str):
-    """Alpha now winning the quarter-final.
-
-    The same request without `dry_run` rewrites both fixtures, stamps the report adopted and logs the save, so each of
-    `spiele`, `spielberichte` and `action_log` holds what the preview must leave alone.
-    """
+    """Alpha now winning the quarter-final, which saved would rewrite both fixtures, stamp the report adopted and log the save."""
 
     (stored,) = [spiel for spiel in bracket() if spiel["_id"] == VIERTELFINALE]
     payload = FLPatchSpielDataPayload.model_validate(spiel_patch_body(stored, team1=side(ALPHA, 3), team2=side(BETA, 1)))

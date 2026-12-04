@@ -1,10 +1,4 @@
-"""
-One logger for the service.
-
-A message is a constant `<slice>.<event>` and every value travels in `extra=`, as a field of its
-own; a field names what a request got wrong and never the value submitted for it, which can be
-personal data.
-"""
+"""One logger for the service: a message is a constant `<slice>.<event>`, each value a field in `extra=`, never one a person typed."""
 
 import json
 import logging
@@ -21,15 +15,9 @@ FL_LOGGER_NAME = "frankfurtleague"
 NO_REQUEST_SENTINEL = "SYSTEM"
 trace_id_var: ContextVar[str] = ContextVar("trace_id", default=NO_REQUEST_SENTINEL)
 
-# A stored or submitted address reaches a message or a stack through a library's own text, a
-# duplicate key's report among them; the formatter takes it out of every line, whoever wrote it.
-# The frontend spells the same classes in JavaScript's syntax, `\w` being `[\p{L}\p{N}_]` here, and a
-# shared test case holds the two to one answer. The domain ends in a label opening with a letter, as
-# every top-level domain does, so a package store's `name@1.2.3` in a stack frame's path is left
-# standing. A run of local-part characters that no address ends is matched by the second branch and
-# kept, so the search goes on past it rather than from each of its characters, every one of which
-# would scan the run to its end for an `@`: the time grows with the text rather than with a run's
-# square.
+# Taken out of every line, a library's text included, in the classes the frontend spells too, which a shared case holds
+# alike; the top-level label opens with a letter, sparing a package path's `name@1.2.3`.
+# The second branch keeps a run no address ends whole, so the search resumes past it and runs in time linear in the text.
 ADDRESS = re.compile(r"([\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)*\.[^\W\d_][\w-]*)|[\w.!#$%&'*+/=?^`{|}~-]+")
 SCRUBBED = "[address]"
 
@@ -57,11 +45,7 @@ def _fields(record: logging.LogRecord) -> dict[str, object]:
 
 
 def _scrubbed(value: object) -> object:
-    """Every string inside `value` without an address, scrubbed before it is serialised.
-
-    Never over the serialised text, where a line break is the two characters `\\n` and the match
-    would swallow the escape's `n`, leaving a line no JSON reader parses.
-    """
+    """Every string inside `value` without an address, scrubbed before serialising, where an escaped `\\n` would lose its `n`."""
 
     if isinstance(value, str):
         return ADDRESS.sub(_address_scrubbed, value)

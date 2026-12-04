@@ -1,3 +1,5 @@
+"""A person's erasure run outside a request by the person route's or the administrator route's own function, collections by name."""
+
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
@@ -6,7 +8,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.identity.admin_router import post_erasure
-from app.api.identity.lookup import ErasureCollections, get_erasure_collections
+from app.api.identity.lookup import ErasureCollections
 from app.api.identity.person_router import post_account_erasure
 from app.api.identity.schemas import FLErasurePayload
 from app.core.collections import Collection
@@ -17,23 +19,18 @@ from tests.handles import wired
 
 
 def erasure_collections(database: AsyncDatabase | Mapping[Collection, Any], **replaced: Any) -> ErasureCollections:
-    """The erasure's bundle built by its routes' own dependency, over one database or a mapping of stand-ins, any handle replaced by name.
+    """The erasure's bundle as a request holds it, over one database or a mapping of stand-ins, any handle replaced by name."""
 
-    Through the dependency rather than the class, so a handle it wires to the wrong collection fails every erasure here.
-    """
-
-    return get_erasure_collections(**wired(get_erasure_collections, database, **replaced))
+    return ErasureCollections(**wired(ErasureCollections, database, **replaced))
 
 
 async def erased(
     database: AsyncDatabase | Mapping[Collection, Any], client: AsyncMongoClient, address: str, *, germany_now: datetime, **replaced: Any
 ) -> None:
-    """Every record `address` holds, erased by the person route's own function outside a request, any collection replaced by name.
-
-    Folded here as the route's binder folds the signed address: handed on as typed, it would match no stored record.
-    """
+    """Every record `address` holds, erased by the person route's own function, any collection replaced by name."""
 
     await post_account_erasure(
+        # Folded as the route's binder folds the signed address: handed on as typed, it would match no stored record.
         identifier=sign_in_identifier(address),
         collections=erasure_collections(database, **replaced),
         db=client,
@@ -51,10 +48,7 @@ async def erased_on_request(
     germany_now: datetime,
     **replaced: Any,
 ) -> None:
-    """The erasure administrator `by` enters on a mailed request, run by the administrator route's own function outside a request.
-
-    Any collection replaced by name, as `erased` takes them.
-    """
+    """The erasure administrator `by` enters on a mailed request, run by the administrator route's own function."""
 
     with acting_as(by):
         await post_erasure(
@@ -79,10 +73,7 @@ def seats_cleared(before: Iterable[Mapping[str, Any]], after: Iterable[Mapping[s
 
 
 def what_the_erasure_took(before: Snapshot, after: Snapshot) -> dict[str, int]:
-    """Each kind the erasure preview counts, read off the stored data on either side of the erasure, keyed as the preview's answer.
-
-    Address-blind, so a step reaching past the address counts what it took, and one skipping a collection counts short.
-    """
+    """Each kind the erasure preview counts, read address-blind off the data on either side, so a step overreaching counts too."""
 
     def ids(name: Collection, snapshot: Snapshot) -> set[Any]:
         return {row["_id"] for row in snapshot.get(name, [])}
@@ -93,7 +84,7 @@ def what_the_erasure_took(before: Snapshot, after: Snapshot) -> dict[str, int]:
     def by_id(name: Collection, snapshot: Snapshot) -> dict[Any, Mapping[str, Any]]:
         return {row["_id"]: row for row in snapshot.get(name, [])}
 
-    def referee_of(spiel: Mapping[str, Any] | None) -> Any:
+    def schiedsrichter_of(spiel: Mapping[str, Any] | None) -> Any:
         return ((spiel or {}).get("schiedsrichter") or {}).get("schiedsrichter_id")
 
     spiele_after = by_id(Collection.SPIELE, after)
@@ -109,7 +100,7 @@ def what_the_erasure_took(before: Snapshot, after: Snapshot) -> dict[str, int]:
         "spiele": sum(
             1
             for spiel_id, spiel in by_id(Collection.SPIELE, before).items()
-            if referee_of(spiel) is not None and (spiele_after.get(spiel_id) or {}).get("schiedsrichter") is None
+            if schiedsrichter_of(spiel) is not None and (spiele_after.get(spiel_id) or {}).get("schiedsrichter") is None
         ),
         "address_change": sum(
             1

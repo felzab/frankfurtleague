@@ -54,6 +54,11 @@ type JourneyFixtures = {
   administration: Page;
   /** A device beside the test's own, signed in as nobody: a second device of the journey's person, or another's. */
   secondDevice: Page;
+  /**
+   * A device like `secondDevice` whose browser is set to English rather than the project's German: the site pins its own
+   * language, so a visitor whose browser asks for another meets the same pages.
+   */
+  englishDevice: Page;
 };
 
 /**
@@ -158,5 +163,9 @@ export const test = base.extend<JourneyFixtures & JourneyOptions>({
 
   secondDevice: async ({ browser }, use) => {
     await provideDevice(browser, {}, use);
+  },
+
+  englishDevice: async ({ browser }, use) => {
+    await provideDevice(browser, { locale: "en-US" }, use);
   },
 });

@@ -7,7 +7,6 @@ from app.api.identity.lookup import SubjectLookup
 from app.api.saisons.services import find_saison_past_refusal
 from app.api.spielberichte.crud import (
     anchor_the_pupils_named,
-    anchor_the_season_reported_in,
     pull_bericht_context,
     pull_named,
     write_bericht,
@@ -28,10 +27,8 @@ from app.core.dependencies import (
     DBClient,
     GermanyNow,
     SaisonsCollection,
-    SaisonSpielerCollection,
     SaisonSpielerReadCollection,
     SaisonsReadCollection,
-    SchiedsrichterCollection,
     SnapshotSession,
     SpielberichteCollection,
     SpielberichteReadCollection,
@@ -44,12 +41,9 @@ from app.core.recording import ACT_BY_SCHIEDSRICHTER, record_act
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
-from app.shared.saison import season_has_ended
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.responses import FLVersionResponse
 
-# The referee's own router: the person's identifier is bound at router level, and each handler judges their referee
-# records in its own session.
 router = APIRouter(
     prefix="/spielberichte",
     dependencies=PERSON_TIER,
@@ -94,7 +88,7 @@ async def get_spielbericht_bericht(
     )
 
     # After the season, the referee's page is a view of the report: no squad to pick from, no write.
-    completed = season_has_ended(saison_status=context.saison_status)
+    completed = context.saison_status == "past"
     kader_open = kader_is_open(context, now=germany_now)
     document = await spielberichte_collection.find_one({"spiel_id": spiel_id}, session=session)
     named = await pull_named(
@@ -120,10 +114,9 @@ async def put_spielbericht_bericht(
     identifier: PersonIdentifier,
     spiele_collection: SpieleCollection,
     saisons_collection: SaisonsCollection,
-    saison_spieler_collection: SaisonSpielerCollection,
+    saison_spieler_collection: SaisonSpielerReadCollection,
     spieler_collection: SpielerCollection,
     spielberichte_collection: SpielberichteCollection,
-    schiedsrichter_collection: SchiedsrichterCollection,
     records: SubjectLookup,
     db: DBClient,
     germany_now: GermanyNow,
@@ -136,7 +129,7 @@ async def put_spielbericht_bericht(
 
     payload = bericht_data.bericht
 
-    async def write_the_report(session: AsyncClientSession) -> FLVersionResponse:
+    async def write_the_spielbericht(session: AsyncClientSession) -> FLVersionResponse:
         subject = await roles_of(identifier, records, session=session)
         refuse(find_own_entry_refusal(held=bool(subject.schiedsrichter)))
         own = [record.schiedsrichter_id for record in subject.schiedsrichter]
@@ -176,22 +169,13 @@ async def put_spielbericht_bericht(
                 spiel_nr=context.spiel["spiel_nr"],
                 session=session,
             )
-            # On every write, after the report's own, so a rival first write meets it there rather than on the season. The
-            # activation ending the season, which writes its row, then meets the season's status judged here.
-            await anchor_the_season_reported_in(saisons_collection=saisons_collection, saison_id=context.spiel["saison_id"], session=session)
-            # What else the write judged, so a referee record retired or erased, a fixture re-dated, called off or given
-            # another referee, or a pupil newly named taken out of the squad, under it conflicts with it, and the retry
-            # judges what that write left.
-            await anchor_in_db(collection=schiedsrichter_collection, db_filter={"_id": {"$in": own}}, session=session)
+            # On every write, after the report's own, so a rival first write meets it there; a draw's removal and the
+            # season-ending activation write the season's row, so they conflict with any report write judged here.
+            await anchor_in_db(collection=saisons_collection, db_filter={"_id": context.spiel["saison_id"]}, session=session)
+            # What else the write judged, so a fixture re-dated, called off or given another referee under it conflicts
+            # with it, and the retry judges what that write left.
             await anchor_in_db(collection=spiele_collection, db_filter={"_id": spiel_id}, session=session)
-            named = sorted(set().union(*new.values()))
-            if named:
-                await anchor_in_db(
-                    collection=saison_spieler_collection,
-                    db_filter={"saison_id": context.spiel["saison_id"], "spieler_id": {"$in": named}},
-                    session=session,
-                )
 
         return FLVersionResponse(version=document[VERSION_FIELD])
 
-    return await transact(db, write_the_report)
+    return await transact(db, write_the_spielbericht)

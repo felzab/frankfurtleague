@@ -36,41 +36,38 @@ const NO_SIGNATURE = () => NextResponse.json({ error: "signature" }, { status: 4
 const NO_BACKEND = () => NextResponse.json({ error: "backend" }, { status: 503 });
 
 /**
- * What a Postausgang mail's event carries: the envelope's own instant, which orders it, the row's id among the tags the
- * send rode out with, and the detail each kind of event adds (https://resend.com/docs/webhooks/emails/bounced.md).
+ * What a Postausgang mail's event carries: the row's id among the tags the send rode out with, and the bounce's type,
+ * which tells a permanent bounce from a temporary one (https://resend.com/docs/webhooks/emails/bounced.md).
  */
 const OutboxEventSchema = z.object({
   type: z.string(),
-  created_at: z.string(),
   data: z.object({
     tags: z.record(z.string(), z.string()),
-    bounce: z.object({ type: z.string(), subType: z.string().optional() }).optional(),
-    suppressed: z.object({ type: z.string() }).optional(),
-    failed: z.object({ reason: z.string() }).optional(),
+    bounce: z.object({ type: z.string() }).optional(),
   }),
 });
 
 type OutboxEvent = z.infer<typeof OutboxEventSchema>;
 
 /** The state one event leaves on the row, or `null` for an event that leaves none, `email.sent` among them. */
-function outboxStateFrom({ type, data }: OutboxEvent): Pick<FLOutboxEventPayload, "state" | "reason"> | null {
+function outboxStateFrom({ type, data }: OutboxEvent): FLOutboxEventPayload["state"] | null {
   switch (type) {
     case "email.delivered":
-      return { state: "delivered", reason: null };
+      return "delivered";
     // A temporary bounce is the receiving server asking for later, not the mailbox refusing: reading it as permanent
     // would mark a full mailbox unreachable.
     case "email.bounced":
-      return { state: data.bounce?.type === "Permanent" ? "undeliverable" : "delayed", reason: data.bounce?.subType ?? null };
+      return data.bounce?.type === "Permanent" ? "undeliverable" : "delayed";
     case "email.suppressed":
-      return { state: "suppressed", reason: data.suppressed?.type ?? null };
+      return "suppressed";
     case "email.complained":
-      return { state: "complaint", reason: null };
+      return "complaint";
     case "email.delivery_delayed":
-      return { state: "delayed", reason: null };
+      return "delayed";
     // The documented reason is the league's own daily quota, which says nothing about the address: a permanent state
     // here would mark the address unreachable for the sender's fault.
     case "email.failed":
-      return { state: "delayed", reason: data.failed?.reason ?? null };
+      return "delayed";
     default:
       return null;
   }
@@ -88,9 +85,7 @@ function readOutboxEvent(raw: unknown): FLOutboxEventPayload | null {
   const state = outboxStateFrom(read.data);
   if (state === null) return null;
 
-  const event = { id, at: read.data.created_at, ...state };
-  // The provider's reason is its own token, kept only where the endpoint takes it: the state stands without one.
-  const payload = OutboxPostEventBody.safeParse(event).data ?? OutboxPostEventBody.safeParse({ ...event, reason: null }).data;
+  const payload = OutboxPostEventBody.safeParse({ id, state }).data;
   if (payload !== undefined) return payload;
 
   // 200 because no retry repairs it, and a line because the alternative is a drop nobody sees.

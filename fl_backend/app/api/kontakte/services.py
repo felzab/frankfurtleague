@@ -6,11 +6,7 @@ from app.shared.schemas.literals import KONTAKT_SEATS
 
 
 def rows_seating(*identifiers: str) -> Mapping[str, Any]:
-    """Every reader of a person's seats selects through this one stage, season rows and applications alike.
-
-    Where two selections part, an erasure's reveal names people its clearing leaves standing, and a
-    sign-in counts rows the account page never serves.
-    """
+    """The rows seating any of these people, season rows and applications alike: the one stage every reader of a person's seats takes."""
 
     # One clause per seat, each served by its own index: an `$or` with an unindexed clause scans the collection.
     # Folded here, the form every seat stores.
@@ -41,20 +37,16 @@ def departing_seats(row: Mapping[str, Any], identifiers: Iterable[str]) -> tuple
     return tuple(seat for seat in KONTAKT_SEATS if seat in seats)
 
 
-def build_clearing_update(seats: Sequence[str], *, confirmations: bool = False, takes_the_notice_back: bool = False) -> Mapping[str, Any]:
-    """Null the named seats, their confirmation bookkeeping where the caller found a block, and a deletion notice whose day this moves.
+def build_clearing_update(seats: Sequence[str], *, confirmations: bool) -> Mapping[str, Any]:
+    """Null the named seats and their confirmation bookkeeping where the caller found a block."""
 
-    Dotted keys, so the block itself survives: a season row's block requires all four fields, and on an application the
-    block is non-nullable outright.
-    """
-
+    # Dotted keys, so the block itself survives: a season row's block requires all four fields, and on an application the
+    # block is non-nullable outright.
     cleared: dict[str, Any] = {f"kontakte.{seat}": None for seat in seats}
 
     # The seat's confirmation bookkeeping goes with the person, on an application and on a season row
     # alike: a live link would otherwise outlive the erasure and confirm a seat that names nobody.
     if confirmations:
         cleared.update({f"confirmations.{seat}": None for seat in seats})
-    if takes_the_notice_back:
-        cleared["erasure_announced_at"] = None
 
     return {"$set": cleared}

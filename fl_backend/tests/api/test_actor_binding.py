@@ -1,11 +1,4 @@
-"""
-API · who a request acts for: the session headers behind the admin key and the binder
-
-Which routes carry which guard is `tests/api/test_admin_guard.py`'s sweep; this file proves what each
-guard does with a request. The grants each check reads are in the database, which this file never
-starts: here a request clearing every session check meets the missing database at the first of
-those reads.
-"""
+"""Who a request acts for, by the session headers behind the admin key and the binder, judged with no database started."""
 
 import contextlib
 from collections.abc import AsyncIterator, Mapping
@@ -27,7 +20,6 @@ from app.core.security import (
     PASSKEY_FACTOR,
     FLAuthFactor,
     bind_actor,
-    get_actor_email,
     get_person_identifier,
 )
 from app.shared.schemas.bounds import ADMIN_WINDOW_HOURS, PERSON_WINDOW_DAYS
@@ -58,7 +50,7 @@ def signed_in_before(age_s: int, *, email: str = ACTOR, factor: FLAuthFactor = P
     return {**ADMIN_KEY, **actor_headers(email, signed_in_before_s=age_s, factor=factor)}
 
 
-def test_a_request_without_the_admin_key_sets_no_actor():
+def test_an_administrator_s_session_beside_the_base_key_is_refused_at_the_key():
     """The admin key is what makes the headers believed: a full administrator's session beside the base key reaches nothing."""
 
     response = client().delete(WRITE_PATH, headers={**BASE_AUTH, **actor_headers(ACTOR)})
@@ -146,8 +138,6 @@ async def test_an_act_on_a_route_binding_no_administrator_names_who_acted_or_fai
 
     with pytest.raises(LookupError):
         await record_act(collection=cast(AsyncCollection, log), action="team.retired", session=cast(AsyncClientSession, None))
-    with pytest.raises(LookupError):
-        get_actor_email()
 
     assert log.rows == []
 
@@ -173,6 +163,3 @@ class TestThePersonsSession:
         response = client().get(PERSON_READ_PATH, headers=as_person(age_s=PERSON_WINDOW_DAYS * 86400 + 60))
 
         assert answer(response) == (401, Code.SESSION_REFUSED)
-
-    def test_a_request_naming_nobody_is_refused(self):
-        assert answer(client().get(PERSON_READ_PATH, headers=ADMIN_KEY)) == (400, Code.MISSING_ACTOR)

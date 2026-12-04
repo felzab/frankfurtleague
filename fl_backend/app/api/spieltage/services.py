@@ -35,10 +35,7 @@ def _with_their_spiele(spieltage_raw: Iterable[Mapping[str, Any]], spiele_raw: I
 
 
 def build_spielplan(spieltage_raw: Iterable[Mapping[str, Any]], spiele_raw: Iterable[Mapping[str, Any]]) -> list[FLSpielplanSpieltag]:
-    """A season's matchdays in the order they are played, each holding its matches by `spiel_nr`.
-
-    `spiele_raw` is what `build_spiele_pipeline` yields for the same season.
-    """
+    """A season's matchdays in the order they are played, each holding its matches by `spiel_nr`."""
 
     return order_spieltage(FLSpielplanSpieltagListAdapter.validate_python(_with_their_spiele(spieltage_raw, spiele_raw)))
 
@@ -46,17 +43,15 @@ def build_spielplan(spieltage_raw: Iterable[Mapping[str, Any]], spiele_raw: Iter
 def build_admin_spielplan(
     spieltage_raw: Iterable[Mapping[str, Any]], spiele_raw: Iterable[Mapping[str, Any]]
 ) -> list[FLSpielplanSpieltagAdmin]:
-    """`build_spielplan`'s matchdays, their matches in the admin shape: money, the referee's whole name and `version`."""
+    """A season's matchdays with their matches in the admin shape: money, the referee's whole name and `version`."""
 
     return order_spieltage(FLSpielplanSpieltagAdminListAdapter.validate_python(_with_their_spiele(spieltage_raw, spiele_raw)))
 
 
 def current_spieltag_id(spieltage: Sequence[FLSpielplanSpieltag], *, saison_status: FLSaisonStatus) -> CustomObjectId | None:
-    """The matchday the Spielplan opens on: the first holding a match still to be played, else the last.
+    """The matchday the Spielplan opens on: the first holding a match still to be played, else the last."""
 
-    A finished season has nothing left to play, whatever its fixtures still lack, so it opens on its last.
-    """
-
+    # A finished season has nothing left to play, whatever its fixtures still lack, so it opens on its last.
     if saison_status != "past":
         for spieltag in spieltage:
             if any(is_unplayed(ergebnis=spiel.ergebnis, sonderereignis=spiel.sonderereignis) for spiel in spieltag.spiele):
@@ -71,15 +66,13 @@ def find_spieltag_span_refusal(
     end: str,
     saison_start: str,
     saison_end: str,
+    # Every dated fixture of the matchday, since an undated one constrains nothing.
     spiel_dates: Sequence[str],
 ) -> tuple[FieldFault, ...]:
-    """Why this matchday's span must be refused: a fault on each date the season or its fixtures refuse, or none.
-
-    `spiel_dates` is every dated fixture of the matchday; an undated one constrains nothing. Each date is held to the
-    season first and to the fixtures only inside it, since a day outside the season is wrong whatever the fixtures hold.
-    """
+    """Why this matchday's span must be refused: a fault on each date the season or its fixtures refuse, or none."""
 
     first, last = min(spiel_dates, default=start), max(spiel_dates, default=end)
+    # The season first and the fixtures only inside it, since a day outside the season is wrong whatever the fixtures hold.
     on_the_start = (
         FieldFault(path=("start",), code=Code.SPIELTAG_OUTSIDE_SAISON, status=HTTPStatus.CONFLICT, bounds={"earliest": saison_start})
         if start < saison_start

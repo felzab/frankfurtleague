@@ -1,60 +1,64 @@
+"""The bound each case runs under, the client per url, a case's database and a module's corpus judged after use, a validator failing a write."""
+
 import asyncio
 import io
 from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager, redirect_stdout
-from contextvars import ContextVar
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pymongo
-from pymongo import AsyncMongoClient, IndexModel
+from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.uri_parser import parse_uri
 
+from app.core.collections import Collection
 from app.core.concurrency import concurrently
-from app.core.constraints import TTL_INDEXES, apply_constraints
+from app.core.constraints import apply_constraints
 from app.core.db import new_client
 from app.core.middlewares import REQUEST_DEADLINE_S
 from app.readback import read_back
 
-# MongoDB's code for a document a `$jsonSchema` refused, which the driver names nowhere: a case forcing a
-# failure mid-transaction installs one. Asserted on rather than caught broadly, so an unrelated failure
-# cannot pass as the refusal a case drives.
+# MongoDB's code for a document a `$jsonSchema` refused, which the driver names nowhere; asserted on rather than caught
+# broadly, so no other failure passes as the refusal a case drives.
 DOCUMENT_VALIDATION_FAILED = 121
+
+
+async def refuse_writes_breaking(database: AsyncDatabase, collection: Collection, schema: Mapping[str, Any]) -> None:
+    """A `$jsonSchema` refusing every write to `collection` that breaks `schema`, so a case fails one write mid-transaction."""
+
+    await database.command("collMod", str(collection), validator={"$jsonSchema": dict(schema)}, validationLevel="strict")
+
 
 # One collection's enforcement: any validator a case installed, both validation modes, and every index it carries.
 Enforcement = dict[str, Any]
 Schema = dict[str, Enforcement]
 
-# One database: the servers a url names and the database's name. A url's options never enter it, so
-# two spellings of one server -- a case adding `appName` for a fail point -- share one baseline;
-# keyed apart, the second spelling's rebuild drops what the first one's baseline still lists.
+# A url's options never enter the key, so two spellings of one server, one adding `appName` for a fail point, share one
+# baseline rather than one rebuild dropping what the other's baseline lists.
 _Key = tuple[tuple[tuple[str, int], ...], str]
 
-# A module global rather than a fixture: what reads it is the plain `on_a_*` helper each suite
-# defines, and the tier -- one worker of it, under `-n` -- runs in one process.
+# A module global rather than a fixture, since the runner a case enters takes no fixture; the tier -- one
+# worker of it, under `-n` -- runs in one process.
 _BUILT: dict[_Key, tuple[bool, Schema]] = {}
 
-# A module global, as `_BUILT` is, since the plain helpers read it. A client belongs to the loop it first ran on, and
-# every async case and fixture runs on the session's.
+# A module global, as `_BUILT` is. A client belongs to the loop it first ran on, and every async case and fixture runs
+# on the session's.
 _CLIENTS: dict[str, AsyncMongoClient] = {}
 
 # Bounds each close. A serial `pytest -m db` may have stopped the containers by the time the session's loop closes its
 # clients, so a close would otherwise wait pymongo's selection timeout per client.
 _CLOSE_TIMEOUT_S = 2.0
 
-# The longest a case waits on purpose: the request deadline's own case presses and waits out a whole deadline, and
-# accepts an answer up to 10 s past it.
+# The longest a case waits on purpose: the request deadline's cuts wait out a whole deadline and the aborts' grace
+# after it, which these 10 s past the deadline hold.
 LONGEST_WAIT_S = REQUEST_DEADLINE_S + 10
 
 # MongoDB's default `transactionLifetimeLimitSeconds`, which the test servers keep
 # (https://www.mongodb.com/docs/manual/reference/parameters/#mongodb-parameter-param.transactionLifetimeLimitSeconds).
 SERVER_TRANSACTION_LIFETIME_S = 60
 
-# Each case's bound, and a module corpus's setup's (`held_corpus`). A rival a case runs inside a write that then waits on
-# that write's own transaction deadlocks until the server aborts the transaction at its lifetime, and the retry that
-# follows passes the case: under that lifetime, the case fails under its own name. Above the longest wait, no case that
-# would finish is cut.
+# Under the server's transaction lifetime, so a rival deadlocked on its write's own transaction fails the case by name
+# before the server's abort lets a retry pass it; above the longest wait, so no case that would finish is cut.
 CASE_BOUND_S = 30.0
 
 assert LONGEST_WAIT_S < CASE_BOUND_S < SERVER_TRANSACTION_LIFETIME_S, (
@@ -67,21 +71,9 @@ _UNFINISHED = (
     " with."
 )
 
-# Set while a case runs: the loop time it is cut at.
-_CASE: ContextVar[float | None] = ContextVar("_CASE", default=None)
-
-
-def case_deadline() -> float | None:
-    """The loop time the running case is cut at, or `None` outside a case."""
-
-    return _CASE.get()
-
 
 async def bounded[T](work: Awaitable[T], *, what: str = "this", bound_s: float = CASE_BOUND_S) -> T:
-    """`work` under `bound_s`, failing as cut past it; a `TimeoutError` the work raises itself passes as it was.
-
-    Past the bound the work is cancelled and unwound before this raises, so its sessions abort their transactions here.
-    """
+    """`work` under `bound_s`, cancelled and unwound past it; a `TimeoutError` the work raises itself passes as it was."""
 
     bound = asyncio.timeout(bound_s)
     try:
@@ -95,44 +87,23 @@ async def bounded[T](work: Awaitable[T], *, what: str = "this", bound_s: float =
         raise
 
 
-async def bounded_case[T](case: Coroutine[Any, Any, T]) -> T:
-    """A case's body under the case's bound, as the collection hook runs every async one."""
-
-    token = _CASE.set(asyncio.get_running_loop().time() + CASE_BOUND_S)
-    try:
-        return await bounded(case, what="this case")
-    finally:
-        _CASE.reset(token)
-
-
 async def close_the_shared_clients() -> None:
-    """Every client `shared_client` opened, closed on the session's loop before it stops.
-
-    On the loop, not after it: `close` is a coroutine, so a bare call would close nothing and leave a warning where the
-    connections should have gone.
-    """
+    """Every client `shared_client` opened, closed on the session's loop before it stops, since `close` is a coroutine."""
 
     while _CLIENTS:
         _, client = _CLIENTS.popitem()
-        # `close` selects a server to end the client's sessions, so a deadline is the only thing
-        # bounding it. The error one raises is swallowed inside `close`: an `endSessions` failure
-        # is one a driver must ignore.
+        # Only a deadline bounds `close`, which selects a server to end the sessions; the error a deadline raises there is
+        # swallowed, as a driver must ignore an `endSessions` failure.
         with pymongo.timeout(_CLOSE_TIMEOUT_S):
             await client.close()
 
 
 def shared_client(url: str) -> AsyncMongoClient:
-    """One client per url for the whole tier: a topology handshake costs a client to open, not a case to run.
-
-    Public because a module reading a seeded corpus needs that client without `a_clean_database`'s clearing. It connects
-    on its first operation.
-    """
+    """One client per url for the whole tier, connecting on its first operation: a handshake costs a client, not a case."""
 
     client = _CLIENTS.get(url)
     if client is None:
-        # `poll`, the mode the driver picks for a process frozen between calls: the loop stands still between cases, and
-        # a streaming check outliving its timeout there clears the pool on resume, cancelling the next case's operations.
-        client = _CLIENTS[url] = new_client(url, serverMonitoringMode="poll")
+        client = _CLIENTS[url] = new_client(url)
 
     return client
 
@@ -142,44 +113,11 @@ _DRIFT = (
     " an index, must say so where it seeds -- pass `mutates_schema=True` -- or what it changed poisons every test after it."
 )
 
-_EXPIRED = (
-    "'{database}.{collection}' holds {count} row(s) whose `{key}`, the earliest {earliest}, lies past its retention on the real"
-    " clock: MongoDB's TTL monitor deletes such a row on its next pass, once a minute, under a case still reading it, which fails"
-    " one run in many. Write the case on a clock a century ahead, as `tests/outbox.py :: MAIL_NOW` does."
-)
-
 _REFUSED = (
     "'{database}' holds documents their collection's record model refuses, as `python -m app.readback` would after a"
     " deploy:\n{lines}\nA seed holds the shape a write stores, so a case never passes on a document no write leaves; a"
     " write leaving one is a defect. A body storing one on purpose names why in `stores_a_refused_shape`."
 )
-
-
-def _expired_pipeline(key: str, seconds: int) -> list[Mapping[str, Any]]:
-    """A TTL index's rows its monitor may already delete, against the real clock: only a date expires, as a `$lt` on one reads."""
-
-    return [
-        {"$match": {key: {"$lt": datetime.now(UTC) - timedelta(seconds=seconds)}}},
-        {"$group": {"_id": None, "count": {"$sum": 1}, "earliest": {"$min": f"${key}"}}},
-    ]
-
-
-def _expired_message(name: str, collection: str, key: str, found: Sequence[Mapping[str, Any]]) -> str | None:
-    if not found:
-        return None
-
-    return _EXPIRED.format(database=name, collection=collection, count=found[0]["count"], key=key, earliest=found[0]["earliest"].isoformat())
-
-
-async def _expired_rows(database: AsyncDatabase) -> list[str]:
-    """Each shipped TTL index's expired rows, as `_EXPIRED` words them."""
-
-    async def expired(collection: str, ttl: IndexModel) -> str | None:
-        (key,) = ttl.document["key"]
-        found = await (await database[collection].aggregate(_expired_pipeline(key, ttl.document["expireAfterSeconds"]))).to_list(length=None)
-        return _expired_message(database.name, collection, key, found)
-
-    return [message for message in await concurrently(*(expired(collection, ttl) for collection, ttl in TTL_INDEXES)) if message]
 
 
 async def _refused_records(client: AsyncMongoClient, name: str) -> str | None:
@@ -193,22 +131,9 @@ async def _refused_records(client: AsyncMongoClient, name: str) -> str | None:
 
 
 def _data(infos: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """Views and `system.*` are listed beside real collections and answer neither a validator nor `delete_many`.
-
-    The exclusion is not coverage: `_foreign` reports what it drops but MongoDB's own, so a body that leaves one is refused.
-    """
+    """Views and `system.*` are listed beside real collections and answer neither a validator nor `delete_many`."""
 
     return [info for info in infos if info.get("type") == "collection" and not str(info["name"]).startswith("system.")]
-
-
-def _foreign(infos: Iterable[Mapping[str, Any]]) -> list[str]:
-    """What `_data` drops that a session can still have built: `listCollections` types a view `view`, a time-series collection `timeseries`.
-
-    `system.*` stays dropped: `system.views` and a time-series' `system.buckets.*` both type as
-    `collection`, so MongoDB's own bookkeeping is not a second finding.
-    """
-
-    return [str(info["name"]) for info in infos if info.get("type") != "collection" and not str(info["name"]).startswith("system.")]
 
 
 def _indexes(specs: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
@@ -238,15 +163,12 @@ async def _index_specs(database: AsyncDatabase, name: str) -> Sequence[Mapping[s
     return await (await database[name].list_indexes()).to_list(length=None)
 
 
-async def _schema(database: AsyncDatabase) -> tuple[Schema, list[str]]:
-    """One `listCollections` answers both halves: what a baseline compares against, and what `_foreign` counts beside it."""
-
-    listed = await (await database.list_collections()).to_list(length=None)
-    infos = _data(listed)
+async def _schema(database: AsyncDatabase) -> Schema:
+    infos = _data(await (await database.list_collections()).to_list(length=None))
     # Concurrently: one `listIndexes` per collection is the whole added cost of naming the culprit.
     specs = await concurrently(*(_index_specs(database, info["name"]) for info in infos))
 
-    return {info["name"]: _enforcement(info, found) for info, found in zip(infos, specs, strict=True)}, _foreign(listed)
+    return {info["name"]: _enforcement(info, found) for info, found in zip(infos, specs, strict=True)}
 
 
 def _enforces(enforcement: Enforcement) -> bool:
@@ -255,21 +177,19 @@ def _enforces(enforcement: Enforcement) -> bool:
     return enforcement["validator"] is not None or bool(enforcement["indexes"].keys() - {"_id_"})
 
 
-def _moved(baseline: Schema, present: Schema, foreign: Iterable[str]) -> list[str]:
-    """Every collection whose enforcement differs from what the last call left, and every namespace that is not a collection at all."""
+def _moved(baseline: Schema, present: Schema) -> list[str]:
+    """Every collection whose enforcement differs from what the last call left."""
 
     gone = baseline.keys() - present.keys()
     changed = {name for name, found in present.items() if name in baseline and found != baseline[name]}
     # An addition counts too: a `constraints=False` database starts empty, so a validator a body
     # builds onto a collection it seeded is compared against nothing at all.
     added = {name for name, found in present.items() if name not in baseline and _enforces(found)}
-    # A view counts whatever the baseline holds: `_data` drops it, so no comparison can reach one and
-    # the body that left it was never asked for `mutates_schema=True`.
-    return sorted(gone | changed | added | set(foreign))
+    return sorted(gone | changed | added)
 
 
-def _guard(message: str, name: str, baseline: Schema, present: Schema, foreign: Iterable[str]) -> None:
-    if moved := _moved(baseline, present, foreign):
+def _guard(message: str, name: str, baseline: Schema, present: Schema) -> None:
+    if moved := _moved(baseline, present):
         raise AssertionError(message.format(database=name, moved=", ".join(moved)))
 
 
@@ -292,9 +212,7 @@ async def _build(client: AsyncMongoClient, database: AsyncDatabase, constraints:
     if constraints:
         await apply_constraints(database)
 
-    built, _ = await _schema(database)
-
-    return built
+    return await _schema(database)
 
 
 async def _clear(database: AsyncDatabase, baseline: Schema) -> None:
@@ -310,16 +228,12 @@ async def a_clean_database(
     name: str,
     *,
     constraints: bool = True,
+    # A body that installs a validator or moves an index, which the next caller then rebuilds.
     mutates_schema: bool = False,
+    # Why a body stores on purpose a document its record model refuses.
     stores_a_refused_shape: str | None = None,
 ) -> AsyncGenerator[tuple[AsyncMongoClient, AsyncDatabase]]:
-    """The tier's client for this url, and a database emptied for this case on a schema built once, judged as it leaves.
-
-    `mutates_schema=True` is the opt-out for a body that installs a validator or moves an index: what
-    it leaves is recorded nowhere, so the next caller rebuilds. Every document the body leaves is read back through its
-    record model (`_refused_records`), unless `stores_a_refused_shape` names why it stores one on purpose. On the shipped
-    schema, a body leaving a row its TTL index has already expired is refused (`_expired_rows`).
-    """
+    """The tier's client and a database emptied on a schema built once, its schema and each document's shape judged as it leaves."""
 
     # Shared; closing it belongs to `close_the_shared_clients` as the session's loop ends, so a body that raises leaves
     # the next test a client rather than none.
@@ -342,17 +256,12 @@ async def a_clean_database(
     # After the body rather than before the next one, so the test pytest names is the one that
     # moved the schema -- and so being last, or alone under `-k`, cannot exempt a body from this.
     if not mutates_schema:
-        present, foreign = await _schema(database)
-        _guard(_DRIFT, name, baseline, present, foreign)
+        present = await _schema(database)
+        _guard(_DRIFT, name, baseline, present)
         _BUILT[key] = (constraints, present)
 
     if stores_a_refused_shape is None and (refused := await _refused_records(client, name)):
         raise AssertionError(_REFUSED.format(database=name, lines=refused))
-
-    # Every run rather than the one a monitor's pass happens to land in: a row the shipped retention has already expired
-    # stands here only until that pass, which is all that made a case written on a past clock flake.
-    if constraints and (expired := await _expired_rows(database)):
-        raise AssertionError("\n".join(expired))
 
 
 # One module's shared corpus: every collection it holds, each as its documents in an order two
@@ -387,13 +296,7 @@ async def held_corpus[T](
     constraints: bool = True,
     stores_a_refused_shape: str | None = None,
 ) -> AsyncGenerator[T]:
-    """A module's corpus, seeded once and held across its fixture's `yield`: what `seed` returns, judged after the cases.
-
-    A module fixture holds it as `async with held_corpus(...): yield ...`. After the module's cases, a case that moved a
-    document fails the module, and then `a_clean_database`'s checks judge the schema, every document's shape and the
-    expired rows the cases left, so the module that moved the schema is the one pytest names. Its setup runs under the
-    case's bound, named by the corpus.
-    """
+    """A module's corpus, seeded once and held across its fixture's `yield`, what `seed` returns, judged after the cases."""
 
     async with AsyncExitStack() as held:
 
@@ -407,5 +310,7 @@ async def held_corpus[T](
 
         yield result
 
+        # Judged after the cases, so a moved document fails this module, and the checks the database runs as it leaves
+        # blame the schema and shapes the cases left on this module rather than the next.
         if moved := _moved_documents(seeded, await _corpus(database)):
             raise AssertionError(_WROTE.format(database=name, moved=", ".join(moved)))

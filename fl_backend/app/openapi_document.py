@@ -1,9 +1,4 @@
-"""Write `fl_backend/openapi.json`, the published contract, from the application's routes.
-
-`uv run --directory fl_backend --frozen python -m app.openapi_document` from the repository root, or
-with a path to write there instead, as the gate's contract check does to compare a fresh document
-with the committed one.
-"""
+"""Write `fl_backend/openapi.json`, the published contract, from the application's routes, or to the path given as the one argument."""
 
 import json
 import sys
@@ -27,10 +22,7 @@ def build_document() -> dict[str, Any]:
 
 
 def serialize(document: dict[str, Any]) -> bytes:
-    """The same bytes on every machine: keys sorted, `\\n` line ends and one trailing newline.
-
-    `ensure_ascii=False` keeps the German in the endpoint descriptions readable in a diff.
-    """
+    """The same bytes on every machine, keys sorted and `\\n` line ends, the German left readable in a diff."""
 
     return (json.dumps(document, indent=2, ensure_ascii=False, sort_keys=True) + "\n").encode()
 

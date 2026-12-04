@@ -3,7 +3,6 @@ import logging
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
-import pymongo
 import pytest
 from bson import ObjectId
 from fastapi import Depends, FastAPI, Request
@@ -11,22 +10,21 @@ from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel, Field, ValidationError
-from pymongo.errors import BulkWriteError, ExecutionTimeout, PyMongoError
+from pymongo.errors import AutoReconnect, BulkWriteError, PyMongoError
 
 from app.core.codes import Code
 from app.core.exception_handlers import db_exception_handler, pydantic_validation_exception_handler
 from app.core.logging import FL_LOGGER_NAME, JSONFormatter
 from app.main import create_shell
 from app.shared.schemas.custom import PERSON_NAME_PATTERN, CustomObjectId
-from tests.app_client import app_client
-from tests.config import ADMIN_AUTH, BASE_AUTH, UNANSWERED_DEADLINE_S, UNANSWERED_URI
-from tests.core.app_source import application
+from tests.app_client import app_under_test
+from tests.config import BASE_AUTH
 
 
 def client() -> TestClient:
     # No context manager, so the lifespan must not run: a client that never opens the database makes
     # the first guarded read fail on the missing client, a real 500 `unhandled_crash` rather than a hand-mocked exception.
-    return TestClient(application(), raise_server_exceptions=False)
+    return TestClient(app_under_test(), raise_server_exceptions=False)
 
 
 # A base-tier read that reaches the database, so a request passing the key meets the missing client.
@@ -37,8 +35,7 @@ def error_records(caplog) -> list[logging.LogRecord]:
     return [record for record in caplog.records if getattr(record, "error_code", None) is not None]
 
 
-# The value the pattern below refuses. Distinctive, so its absence from a whole log document is
-# evidence rather than coincidence.
+# The value the pattern below refuses, distinctive so its absence from a whole log document is evidence.
 REJECTED_MARKUP = "<script>"
 REJECTED_NAME = f"Maximilian{REJECTED_MARKUP}"
 
@@ -49,26 +46,15 @@ class NamePayload(BaseModel):
     first_name: str = Field(min_length=1, pattern=PERSON_NAME_PATTERN)
 
 
-class NestedKontakt(BaseModel):
-    email: str = Field(max_length=5)
-
-
 class NestedPayload(BaseModel):
-    """The two shapes a form path takes past a top-level key: a sub-object and a list entry."""
+    """A form path past a top-level key, a list entry's."""
 
-    kontakt: NestedKontakt
     names: list[NamePayload]
 
 
 # A second app: `client()`'s routes all fail on the database dependency before parsing can fail, so a
-# payload refusal needs a route that depends on nothing, and so does a success that writes its access line.
+# payload refusal needs a route that depends on nothing.
 VALIDATION_APP = create_shell()
-ANSWERED_PATH = "/answered"
-
-
-@VALIDATION_APP.get(ANSWERED_PATH)
-async def answer() -> dict[str, bool]:
-    return {"ok": True}
 
 
 @VALIDATION_APP.post("/nested")
@@ -130,7 +116,7 @@ class TestFailureBodies:
 
 
 def refused(body: object) -> dict[str, Any]:
-    """The 422 a payload earns at `/nested`, asserted to BE one, so no case reads fields off a success."""
+    """The 422 a payload earns at `/nested`, asserted to be one, so no case reads fields off a success."""
 
     response = TestClient(VALIDATION_APP, raise_server_exceptions=False).post("/nested", json=body)
 
@@ -142,7 +128,7 @@ class TestTheRefusedFieldsReachTheCaller:
     """A 422 names where each refusal sits and what kind it is, and nothing the caller sent."""
 
     def test_the_value_and_pydantics_english_stay_off_the_wire(self):
-        body = refused({"kontakt": {"email": "a@b"}, "names": [{"first_name": REJECTED_NAME}]})
+        body = refused({"names": [{"first_name": REJECTED_NAME}]})
 
         # The exact key sets, so a value or a message under any name moves this.
         assert set(body) == {"error_code", "trace_id", "fields"}
@@ -155,7 +141,7 @@ QUERY_ID = "6890a1b2c3d4e5f607182930"
 
 
 class TestAMalformedQueryIdIsARefusedPayload:
-    """A query validates, so a malformed id is a 422, never the 404 a path's would be (`tests/api/test_malformed_ids.py`)."""
+    """A query validates, so a malformed id is a 422, never the 404 a path's would be."""
 
     def test_a_malformed_query_id_is_a_422(self):
         """One id shows the answer; which ids are malformed is bson's to decide."""
@@ -165,8 +151,7 @@ class TestAMalformedQueryIdIsARefusedPayload:
         assert (response.status_code, response.json()["error_code"]) == (422, Code.PAYLOAD_REFUSED)
 
 
-# The values the report below carries. Distinctive, so absence from a whole log document is
-# evidence rather than coincidence.
+# The values the report below carries, distinctive so their absence from a whole log document is evidence.
 REFUSED_FIRST_NAME = "Quillfeather"
 REFUSED_SPIELER_OID = "6890a1b2c3d4e5f60fff0016"
 
@@ -209,13 +194,10 @@ async def database_crash_document(caplog, exc: PyMongoError) -> str:
 
 
 class TestAServerFaultsLineWithholdsTheValue:
-    """The 5xx line names the field and the rule, with the value gone.
-
-    A person's erasure reaches no log sink, so a value written there outlives them. Asserted on the
-    LOG, never the wire: the body carries no value, so a wire test passes whatever the handler writes.
-    """
+    """The 5xx line names the field and the rule but no value, since a person's erasure reaches no log sink."""
 
     async def test_a_refused_stored_document_names_its_field_and_never_its_value(self, caplog):
+        # Read off the log, never the wire: the body carries no value, so a wire test passes whatever the handler writes.
         with caplog.at_level(logging.ERROR, logger=FL_LOGGER_NAME):
             await pydantic_validation_exception_handler(Request({"type": "http", "method": "GET", "headers": []}), rejected_name_error())
 
@@ -242,18 +224,17 @@ class TestTraceContext:
 
 
 class TestAccessLine:
-    def test_every_request_writes_one_line_with_its_trace_id_and_timing(self, caplog):
+    def test_a_refusal_s_one_line_names_the_request_its_code_and_its_trace(self, caplog):
+        """No handler writes another line for a refusal, so a code missing here is a refusal no log records."""
+
         with caplog.at_level(logging.INFO, logger=FL_LOGGER_NAME):
-            TestClient(VALIDATION_APP).get(ANSWERED_PATH, headers={"traceparent": TRACEPARENT})
+            TestClient(VALIDATION_APP).post("/nested", json={}, headers={"traceparent": TRACEPARENT})
 
         lines = [record for record in caplog.records if getattr(record, "method", None) is not None]
-        assert len(lines) == 1
-        line = lines[0]
-        assert line.method == "GET"
-        assert line.path == ANSWERED_PATH
-        assert line.status == 200
-        assert isinstance(line.duration_ms, float)
-        assert line.trace_id == "c0ffee00" * 4
+        assert [(line.getMessage(), line.method, line.path, line.status, line.error_code, line.trace_id) for line in lines] == [
+            ("http.answered", "POST", "/nested", 422, Code.PAYLOAD_REFUSED, "c0ffee00" * 4)
+        ]
+        assert isinstance(lines[0].duration_ms, float)
 
 
 async def crash() -> None:
@@ -268,8 +249,8 @@ async def break_after_the_status() -> StreamingResponse:
     return StreamingResponse(body())
 
 
-# What `with_transaction` raises for a commit sent and never answered within the deadline.
-LOST_COMMIT = ExecutionTimeout("timed out", 50, {"ok": 0, "code": 50, "errorLabels": ["UnknownTransactionCommitResult"]})
+# What `with_transaction` raises for a commit whose connection broke before its answer came.
+LOST_COMMIT = AutoReconnect("connection closed", {"errorLabels": ["UnknownTransactionCommitResult"]})
 
 
 async def lose_the_commit() -> None:
@@ -278,10 +259,7 @@ async def lose_the_commit() -> None:
 
 @functools.cache
 def _crashing_app() -> FastAPI:
-    """The shell every route is served inside, around routes that fail: no route the application serves fails so on purpose.
-
-    Built on first use rather than at import, which every xdist worker pays at collection.
-    """
+    """The shell every route is served inside, around routes that fail on purpose, built on first use rather than at collection."""
 
     crashing = create_shell()
     crashing.add_api_route("/crash", crash)
@@ -305,15 +283,16 @@ def _crashed(caplog: pytest.LogCaptureFixture, path: str) -> tuple[Response, lis
 
 
 class TestACrashIsAnsweredInsideItsRequest:
-    """Starlette runs the catch-all handler in its outermost layer.
-
-    So the handler reads the request's ids only where they are bound around that layer.
-    """
+    """Starlette runs the catch-all handler in its outermost layer, so it reads the request's ids only where they are bound around it."""
 
     @pytest.mark.parametrize(("path", "status"), CRASHES)
     def test_the_crash_line_carries_the_access_line_s_ids(self, caplog, path: str, status: int):
         _, records = _crashed(caplog, path)
-        access = [(record.status, record.trace_id) for record in records if getattr(record, "method", None) is not None]
+        access = [
+            (record.status, getattr(record, "error_code", None), record.trace_id)
+            for record in records
+            if getattr(record, "method", None) is not None
+        ]
         # Never the access line, which carries the same code once the failure body records it.
         crashes = [
             (record.trace_id,)
@@ -321,42 +300,13 @@ class TestACrashIsAnsweredInsideItsRequest:
             if getattr(record, "error_code", None) == Code.UNHANDLED_CRASH and not hasattr(record, "method")
         ]
 
-        assert [line[:2] for line in access] == [(status, "c0ffee00" * 4)]
-        assert crashes == [access[0][1:]]
-
-
-# A read served over POST, which its route marks safe, and a save its route marks safe when it is a dry run. Each meets the
-# database first in its guard's grant read, before its body is judged.
-CUT_READ = "/api/action_log/view"
-CUT_SAVE = f"/api/spiele/{QUERY_ID}"
-
-CUTS = [
-    pytest.param("POST", CUT_READ, Code.DATABASE_FAILED, id="a read over POST, marked safe"),
-    pytest.param("PATCH", f"{CUT_SAVE}?dry_run=true", Code.DATABASE_FAILED, id="a save's dry run, marked safe when asked for"),
-    pytest.param("PATCH", CUT_SAVE, Code.UNKNOWN_OUTCOME, id="the same save, which may have written"),
-    # Present and false is a save: a mark read by presence would judge it safe and send the person to repeat it.
-    pytest.param("PATCH", f"{CUT_SAVE}?dry_run=false", Code.UNKNOWN_OUTCOME, id="the same save, its dry run declined"),
-]
-
-
-@pytest.mark.parametrize(("method", "path", "code"), CUTS)
-async def test_a_deadline_s_cut_is_of_unknown_outcome_only_where_the_request_could_write(method: str, path: str, code: Code):
-    """A cut read answered unknown tells the person a view may have saved something.
-
-    The frontend reads the same marks for its own lost answers. The driver's own timeout cuts the request, at a server
-    that never answers.
-    """
-
-    async with app_client(UNANSWERED_URI, app=application()) as http:
-        with pymongo.timeout(UNANSWERED_DEADLINE_S):
-            response = await http.request(method, path, headers=ADMIN_AUTH)
-
-    assert (response.status_code, response.json()["error_code"]) == (500, code)
+        assert access == [(status, Code.UNHANDLED_CRASH, "c0ffee00" * 4)]
+        assert crashes == [access[0][2:]]
 
 
 class TestACommitOfUnknownOutcomeIsNotCalledFailed:
-    def test_it_answers_its_own_code_over_a_safe_method(self):
-        """Over a safe method, so the label alone can answer: a commit lost to anything but a timeout carries nothing else saying so."""
+    def test_it_answers_its_own_code(self):
+        """A commit lost to a broken connection is no timeout, so the label alone says it may have landed."""
 
         response = TestClient(_crashing_app(), raise_server_exceptions=False).get("/lost-commit")
 

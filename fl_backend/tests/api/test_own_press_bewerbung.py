@@ -1,10 +1,4 @@
-"""
-API · a contact person's own press on a pending application, and the decision an administrator read before it
-
-The press moves the person's own block and is judged by the state it moves, so it is no edit of the application: a
-decision on the version read before it lands, and the press stands, on the application and on the season row the
-acceptance copies the block to.
-"""
+"""A contact person's own press on a pending application, and the decision an administrator read before it."""
 
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -14,15 +8,14 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.bewerbungen.admin_router import accept_bewerbung
 from app.api.bewerbungen.person_router import patch_einwilligung
-from app.api.bewerbungen.schemas import FLAcceptBewerbungPayload
 from app.core.collections import Collection
 from app.shared.einwilligung_evidence import evidence_state_of
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload
 from tests import documents
-from tests.bewerbung_routes import answered
+from tests.bewerbung_routes import accepted, answered
 from tests.database import a_clean_database
+from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.worker import worker_database
 
@@ -40,7 +33,8 @@ BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607840002")
 TRAINER = "wraxlington@example.com"
 TRAINER_SEAT = documents.kontaktperson_document("Wraxlington", confirmed_at="2026-02-10", einwilligung={"media": True})
 
-# What the administrator's page was served before the press.
+# What the administrator's page was served before the press, which is no edit of the application: a decision on it lands,
+# and the press stands on the application and on the season row the acceptance copies the block to.
 SERVED_VERSION = 0
 
 
@@ -70,7 +64,7 @@ async def withdraw_media(database: AsyncDatabase, client: AsyncMongoClient) -> N
             }
         ),
         identifier=TRAINER,
-        bewerbungen_collection=database[Collection.BEWERBUNGEN],
+        **wired(patch_einwilligung, database),
         db=client,
         germany_now=MAIL_NOW,
     )
@@ -106,17 +100,11 @@ async def pressed_then_accepted(url: str, press: Press, *, ansprechperson_confir
         await database[Collection.TEAMS].insert_one(documents.team_document(TEAM_OID, "Adler", "ADX"))
         await database[Collection.BEWERBUNGEN].insert_one(bewerbung_document(ansprechperson_confirmed_at=ansprechperson_confirmed_at))
         await press(database, client)
-        await accept_bewerbung(
-            bewerbung_id=BEWERBUNG_OID,
-            acceptance_data=FLAcceptBewerbungPayload.model_validate(
-                {"gruppe": "A", "trikot_farbe": "blau", "shorthand": None, "version": SERVED_VERSION}
-            ),
-            bewerbungen_collection=database[Collection.BEWERBUNGEN],
-            teams_collection=database[Collection.TEAMS],
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            saisons_collection=database[Collection.SAISONS],
-            outbox_collection=database[Collection.OUTBOX],
-            db=client,
+        await accepted(
+            database,
+            client,
+            BEWERBUNG_OID,
+            {"gruppe": "A", "trikot_farbe": "blau", "shorthand": None, "version": SERVED_VERSION},
             today=TODAY,
             germany_now=MAIL_NOW,
         )
@@ -128,7 +116,7 @@ async def pressed_then_accepted(url: str, press: Press, *, ansprechperson_confir
 
 
 class TestTheAcceptanceLandsOverThePress:
-    async def test_a_withdrawn_media_consent_stands_on_the_season_row(self, mongo_replica_set_url: str):
+    async def test_a_withdrawn_media_einwilligung_stands_on_the_saison_row(self, mongo_replica_set_url: str):
         """The season row holds the one copy of the person, the acceptance emptying the application's seat."""
 
         bewerbung, row = await pressed_then_accepted(mongo_replica_set_url, withdraw_media, ansprechperson_confirmed_at="2026-02-10")

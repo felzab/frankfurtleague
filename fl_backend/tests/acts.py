@@ -1,3 +1,5 @@
+"""The `action_log` rows a write left, the journal lines a case captured, and the administrator a direct call acts as."""
+
 import logging
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -11,10 +13,7 @@ from app.core.recording import FLAction, actor_var
 
 @contextmanager
 def acting_as(address: str) -> Generator[None]:
-    """`address` as the administrator `bind_actor` binds on a request, for a handler a case calls directly.
-
-    Reset in a `finally`, so a case that fails inside it leaves its actor to nothing after it.
-    """
+    """`address` as the administrator `bind_actor` binds on a request, for a handler a case calls directly."""
 
     token = actor_var.set(address)
     try:

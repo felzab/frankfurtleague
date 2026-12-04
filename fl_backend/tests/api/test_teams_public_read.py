@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -11,8 +11,10 @@ from app.api.spiele.crud import advance_bracket_winners
 from app.api.teams.services import build_team_pipeline
 from app.core.collections import Collection
 from tests import documents
-from tests.database import a_clean_database, held_corpus, shared_client
+from tests.database import a_clean_database, held_corpus
 from tests.documents import confirmed_kenntnisnahme
+from tests.handles import wired
+from tests.stored import the_row
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_teams_public_read_test")
@@ -23,7 +25,7 @@ PAST_SAISON = "2025"
 
 TEAM_OIDS = {
     "Helmholtz": ObjectId("6890a1b2c3d4e5f607420001"),
-    # The club that left the LEAGUE while still holding the running season's junction row. The row is
+    # The club that left the league while still holding the running season's junction row. The row is
     # what would carry it into a standing the moment the match on `inactive_since` is dropped.
     "Lessing": ObjectId("6890a1b2c3d4e5f607420002"),
     "Goethe": ObjectId("6890a1b2c3d4e5f607420003"),
@@ -38,8 +40,6 @@ RETIRED_ON = "2026-08-01"
 KONTAKT_EMAIL = "a.koerner@helmholtz.example.net"
 KONTAKT_PHONE = "+49 171 3920000"
 KONTAKT_BIRTH_DATE = "1984-05-09"
-
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
 
 
 def saison_document(saison_id: str = SAISON, status: str = "active") -> dict[str, Any]:
@@ -83,29 +83,23 @@ def junction_row(key: str, shorthand: str, saison_id: str = SAISON) -> dict[str,
     )
 
 
-# Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
-# from being left as a claim.
 @pytest.fixture(scope="module")
-async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
+async def corpus(mongo_replica_set_url: str) -> AsyncIterator[AsyncDatabase]:
     """A running season and a live club, its junction row carrying three people's contact records."""
 
-    async def seed(database: AsyncDatabase) -> None:
+    async def seed(database: AsyncDatabase) -> AsyncDatabase:
         await database[Collection.SAISONS].insert_one(saison_document())
         await database[Collection.TEAMS].insert_one(team_document("Helmholtz", "HGX", inactive_since=None))
         await database[Collection.SAISON_TEAMS].insert_one(junction_row("Helmholtz", "HGX"))
 
-    async with held_corpus(mongo_replica_set_url, DATABASE_NAME, seed):
-        yield mongo_replica_set_url
+        return database
 
-
-async def on_a_league(url: str, body: Body) -> Any:
-    return await body(shared_client(url)[DATABASE_NAME])
+    async with held_corpus(mongo_replica_set_url, DATABASE_NAME, seed) as database:
+        yield database
 
 
 async def read_saison_teams(database: AsyncDatabase, saison_id: str = SAISON) -> Any:
-    return await get_saison_teams(
-        saison_id=saison_id, saisons_collection=database[Collection.SAISONS], teams_collection=database[Collection.TEAMS]
-    )
+    return await get_saison_teams(saison_id=saison_id, **wired(get_saison_teams, database))
 
 
 GRUPPENPHASE_SPIELTAG = ObjectId("6890a1b2c3d4e5f607420101")
@@ -136,11 +130,8 @@ def spiel(spiel_id: ObjectId, nr: int, saison_id: str, **overrides: Any) -> dict
     }
 
 
-def played_group(saison_id: str) -> list[dict[str, Any]]:
-    """Group A played out, Lessing winning both of its fixtures: its placing is first wherever it holds one.
-
-    And a Finale drawn from the group's first two placings, which the resolution fills.
-    """
+def played_gruppe(saison_id: str) -> list[dict[str, Any]]:
+    """Group A played out, Lessing first wherever it holds a placing, and a Finale drawn from the group's first two placings."""
 
     return [
         spiel(ObjectId("6890a1b2c3d4e5f607420111"), 1, saison_id, team1=side("Lessing", 5), team2=side("Helmholtz", 0), ergebnis="5:0"),
@@ -159,7 +150,7 @@ def played_group(saison_id: str) -> list[dict[str, Any]]:
 
 
 @pytest.mark.db
-class TestTheBracketPlacesTheTeamsTheTableRanks:
+class TestTheBracketPlacesTheTeamsTheTabelleRanks:
     """Through the save's own resolution, over a season holding a club that left the league."""
 
     @pytest.mark.parametrize(
@@ -170,7 +161,7 @@ class TestTheBracketPlacesTheTeamsTheTableRanks:
             pytest.param(SAISON, "active", ("Helmholtz", "Goethe"), id="a running season seeds the clubs below the retired one"),
         ],
     )
-    async def test_the_finale_is_seeded_from_the_placings_the_table_ranks(
+    async def test_the_finale_is_seeded_from_the_plaetze_the_tabelle_ranks(
         self, mongo_replica_set_url: str, saison_id: str, status: str, seeded: tuple[str, str]
     ):
         async with a_clean_database(mongo_replica_set_url, BRACKET_DATABASE_NAME, constraints=True) as (client, database):
@@ -184,15 +175,14 @@ class TestTheBracketPlacesTheTeamsTheTableRanks:
             await database[Collection.SAISON_TEAMS].insert_many(
                 [junction_row(key, shorthand, saison_id=saison_id) for key, shorthand in SHORTHANDS.items()]
             )
-            await database[Collection.SPIELE].insert_many(played_group(saison_id))
+            await database[Collection.SPIELE].insert_many(played_gruppe(saison_id))
 
             rules = FLSaisonRules.model_validate(saison_document(saison_id)["rules"])
             async with client.start_session() as session:
 
                 async def resolve(transaction: Any) -> Any:
                     return await advance_bracket_winners(
-                        spiele_collection=database[Collection.SPIELE],
-                        teams_collection=database[Collection.TEAMS],
+                        **wired(advance_bracket_winners, database),
                         saison_id=saison_id,
                         rules=rules,
                         session=transaction,
@@ -210,19 +200,15 @@ class TestTheBracketPlacesTheTeamsTheTableRanks:
 
 
 @pytest.mark.db
-class TestTheBaseTierReadsWithholdTheJunctionsContactRecords:
+class TestTheBaseTierReadsWithholdTheJunctionsKontaktRecords:
     """Three people's email, phone number and date of birth sit on the junction row, and the season's team list joins it."""
 
-    async def test_the_aggregation_carries_none_of_it_back(self, seeded_url: str):
-        """The RAW documents, before any model sees them: what the driver returned is what a leak would have to travel in."""
+    async def test_the_aggregation_carries_none_of_it_back(self, corpus: AsyncDatabase):
+        """The raw documents, before any model sees them: what the driver returned is what a leak would have to travel in."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            pipeline = build_team_pipeline(saison_id=SAISON)
-            stored = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM_OIDS["Helmholtz"]})
-
-            return stored, await (await database[Collection.TEAMS].aggregate(pipeline)).to_list(length=None)
-
-        stored, rows = await on_a_league(seeded_url, body)
+        pipeline = build_team_pipeline(saison_id=SAISON)
+        stored = await the_row(corpus, Collection.SAISON_TEAMS, {"team_id": TEAM_OIDS["Helmholtz"]})
+        rows = await (await corpus[Collection.TEAMS].aggregate(pipeline)).to_list(length=None)
 
         # Every case of this class would pass as well over a season whose rows carried no contacts at all.
         assert stored["kontakte"]["trainer"]["email"] == KONTAKT_EMAIL
@@ -232,8 +218,8 @@ class TestTheBaseTierReadsWithholdTheJunctionsContactRecords:
             assert "kontakte" not in row
             assert KONTAKT_PHONE not in repr(row)
 
-    async def test_the_season_s_team_list_serves_none_of_it(self, seeded_url: str):
-        response = await on_a_league(seeded_url, read_saison_teams)
+    async def test_the_saison_s_team_list_serves_none_of_it(self, corpus: AsyncDatabase):
+        response = await read_saison_teams(corpus)
 
         assert response.teams
         assert KONTAKT_EMAIL not in response.model_dump_json()

@@ -1,11 +1,4 @@
-"""
-API · a season not yet started takes no result: `ergebnis_before_saison_start`
-
-Goals, a shoot-out, a no-show and an abandonment are each a record of a match, which fixes the bracket or the start
-date and would ride along on a swap or a replacement. Judged as the save would store the fixture against the fixture
-stored, so a stored result stands while it is resubmitted unchanged, a figure the save drops is no record, and a
-call-off or a strike-out, which records nothing, still saves.
-"""
+"""A season not yet started takes no result, judged on the fixture as the save would store it against the one stored."""
 
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -51,7 +44,7 @@ def judged(document: dict[str, Any], *, started: bool, **overrides: Any) -> Any:
     return find_ergebnis_before_start_refusal(spiel, patched, started=started)
 
 
-class TestAResultBeforeTheStartIsRefused:
+class TestAnErgebnisBeforeTheStartIsRefused:
     @pytest.mark.parametrize(
         "overrides",
         [
@@ -69,21 +62,21 @@ class TestAResultBeforeTheStartIsRefused:
         assert refusal is not None
         assert (refusal.error_code, refusal.status_code) == (Code.ERGEBNIS_BEFORE_SAISON_START, HTTPStatus.CONFLICT)
 
-    def test_a_stored_result_changed_is_refused(self):
+    def test_a_stored_ergebnis_changed_is_refused(self):
         """A result from before the rule is no licence to type another over it."""
 
         document = stored(team1=side(HOME, 2), team2=side(AWAY, 1), ergebnis="2:1")
 
         assert judged(document, started=False, team1=side(HOME, 3)) is not None
 
-    def test_a_shoot_out_on_a_stored_level_result_is_refused(self):
+    def test_an_elfmeterschiessen_on_a_stored_level_ergebnis_is_refused(self):
         """The goals unchanged, the shoot-out alone decides the tie, and the bracket would advance its winner."""
 
         document = stored(saison_phase="achtelfinale", team1=side(HOME, 2), team2=side(AWAY, 2), ergebnis="2:2")
 
         assert judged(document, started=False, elfmeterschiessen={"team1": 4, "team2": 3}) is not None
 
-    def test_a_stored_shoot_out_changed_is_refused(self):
+    def test_a_stored_elfmeterschiessen_changed_is_refused(self):
         """Its counts swapped, the shoot-out advances the other club."""
 
         document = stored(
@@ -102,17 +95,17 @@ class TestWhatTheRulePasses:
             pytest.param({"date": "2027-03-01", "time": "16:00:00"}, id="a dating"),
         ],
     )
-    def test_what_records_no_match_saves_before_the_start(self, overrides: dict[str, Any]):
+    def test_what_records_no_spiel_saves_before_the_start(self, overrides: dict[str, Any]):
         assert judged(stored(), started=False, **overrides) is None
 
-    def test_a_result_stored_before_the_rule_resubmitted_unchanged_passes(self):
+    def test_an_ergebnis_stored_before_the_rule_resubmitted_unchanged_passes(self):
         """The editor locks the result's fields until the start and sends them back as stored with every other change."""
 
         document = stored(team1=side(HOME, 2), team2=side(AWAY, 1), ergebnis="2:1", sonderereignis="abgebrochen")
 
         assert judged(document, started=False, date="2027-03-01") is None
 
-    def test_a_stored_shoot_out_resubmitted_unchanged_passes(self):
+    def test_a_stored_elfmeterschiessen_resubmitted_unchanged_passes(self):
         """The payload's shoot-out model is not the stored one's, and the two never compare equal as models."""
 
         document = stored(
@@ -130,15 +123,15 @@ class TestWhatTheRulePasses:
             ),
         ],
     )
-    def test_a_shoot_out_the_save_drops_passes(self, fields: dict[str, Any]):
+    def test_an_elfmeterschiessen_the_save_drops_passes(self, fields: dict[str, Any]):
         """Only a level knockout result keeps a shoot-out, so on any other the save stores none."""
 
         assert judged(stored(**fields), started=False, elfmeterschiessen={"team1": 4, "team2": 3}) is None
 
-    def test_a_result_stored_before_the_rule_cleared_passes(self):
+    def test_an_ergebnis_stored_before_the_rule_cleared_passes(self):
         document = stored(team1=side(HOME, 2), team2=side(AWAY, 1), ergebnis="2:1")
 
         assert judged(document, started=False, team1=side(HOME, None), team2=side(AWAY, None)) is None
 
-    def test_from_the_start_every_result_saves(self):
+    def test_from_the_start_every_ergebnis_saves(self):
         assert judged(stored(), started=True, team1=side(HOME, 2), team2=side(AWAY, 1)) is None

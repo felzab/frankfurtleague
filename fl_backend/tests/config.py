@@ -1,3 +1,5 @@
+"""The settings an application under test is built with, the keys its requests carry and the grants its suite holds."""
+
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,29 +15,24 @@ from tests.worker import worker_database
 # test reads are both `db_base_name` below, so the scoping applied once here reaches both.
 CORPUS_DATABASE = "frankfurtleague_test"
 
-# The base URL an in-process client sends its requests to.
 TEST_BASE_URL = "http://testserver"
 
-# The server a suite attaches to where no database may answer. Not the configured URI: a developer
-# plausibly runs a real `mongod` on 27017, and a database that answers gives a control something
-# other than the failure it asserts.
+# Not the configured URI where no database may answer: a developer may run a real `mongod` on 27017, and a database that
+# answers gives a control another failure than the one it asserts.
 UNANSWERED_URI = "mongodb://localhost:1"
 
-# Positive, as pymongo reads zero as no deadline; a millisecond, spent before a route's first driver
-# call. Nested around a request it caps the app's deadline, which overrides `serverSelectionTimeoutMS`
-# and otherwise holds a request to `UNANSWERED_URI` for `app/core/middlewares.py :: REQUEST_DEADLINE_S`.
+# Positive, as pymongo reads zero as no deadline; nested around a request it caps the app's deadline, which would
+# otherwise hold a request to `UNANSWERED_URI` for the whole request deadline.
 UNANSWERED_DEADLINE_S = 0.001
 
-# Distinct on purpose: `verify_api_key` compares with `compare_digest`, so equal values would let a
-# test asserting that the admin router rejects the base key pass vacuously. Padded because the boot
-# pins the length, which no test here reads.
+# Distinct, since equal keys would let a test that the admin router refuses the base key pass vacuously; padded to the
+# length the boot pins.
 _KEY_BASE = "test-key-base".ljust(INTERNAL_API_KEY_LENGTH, "0")
 _KEY_SYSTEM = "test-key-system".ljust(INTERNAL_API_KEY_LENGTH, "0")
 _KEY_ADMIN = "test-key-admin".ljust(INTERNAL_API_KEY_LENGTH, "0")
 
-# Every actor a suite names on an admin-tier route, each a grant `grants_for_the_suite` seeds, or
-# `app/api/grants/guard.py :: verify_actor_is_admin` answers the request 403 before the case reaches what
-# it is about. Folded, as a grant is stored.
+# Every actor a suite names on an admin-tier route, each seeded a grant lest the guard answer 403 before the case
+# reaches what it is about; folded, as a grant is stored.
 ADMINISTRATORS = ("admin@example.com", "admin@frankfurtleague.de", "spielorte.admin@example.com", "triage.quillhilde@example.com")
 
 # The header a request carries to reach each tier, built from the keys `build_test_config` configures
@@ -44,17 +41,15 @@ BASE_AUTH = {"Authorization": f"Bearer {_KEY_BASE}"}
 SYSTEM_AUTH = {"Authorization": f"Bearer {_KEY_SYSTEM}"}
 # The admin key alone, for a case about a request naming no actor.
 ADMIN_KEY = {"Authorization": f"Bearer {_KEY_ADMIN}"}
-# What an administrator's request carries: the admin tier refuses one naming nobody on every method
-# (`app/core/security.py :: bind_actor`), so the key alone reaches no admin-tier handler.
+# What an administrator's request carries: the admin tier refuses one naming nobody on every method, so the key alone
+# reaches no admin-tier handler.
 ADMIN_AUTH = StampedHeaders("admin@example.com", ADMIN_KEY)
 
 
 def build_test_config() -> BackendConfig:
-    """Every field with no default supplied here, so any checkout runs the suite.
+    """Every field with no default supplied here, so any checkout runs the suite."""
 
-    Not in `conftest.py`: pytest loads that under its own module name, so importing it would
-    duplicate every fixture.
-    """
+    # Not in `conftest.py`: pytest loads that under its own module name, so importing it would duplicate every fixture.
     return BackendConfig(
         # By the file's name, the one the class reads the credential under.
         **{MONGODB_URI_FILE: SecretStr("mongodb://localhost:27017/frankfurtleague_test")},
@@ -70,10 +65,7 @@ GRANTED_FROM = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def grants_for_the_suite() -> list[dict[str, Any]]:
-    """`ADMINISTRATORS` as the `grants` rows a suite seeds before an admin-tier request, the first as an `owner`.
-
-    Written straight to the collection, as the first owner's grant is written by hand: no route writes one.
-    """
+    """`ADMINISTRATORS` as the `grants` rows a suite seeds, the first as an `owner`, written straight in as no route writes one."""
 
     return [
         grant_document(

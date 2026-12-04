@@ -1,14 +1,14 @@
 from collections.abc import Container, Iterable, Mapping, Sequence
 from http import HTTPStatus
-from typing import Any, Final, Literal, TypeIs, get_args
+from typing import Annotated, Any, Final, Literal, TypeIs, get_args
 
+from fastapi import Depends
 from pydantic import ValidationError
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.bewerbungen.schemas import (
     FLBewerbungEinwilligungState,
     FLBewerbungEinwilligungViewAnswered,
-    FLBewerbungEinwilligungViewExpired,
     FLBewerbungEinwilligungViewValid,
     FLBewerbungSeatState,
     FLBewerbungWindowState,
@@ -17,7 +17,6 @@ from app.api.bewerbungen.schemas import (
 from app.api.kontakte.services import rows_seating
 from app.api.outbox.schemas import (
     FLBewerbungLinkData,
-    FLBewerbungReceivedData,
     FLDeletionNoticeData,
     FLOutboxLink,
     FLOutboxReference,
@@ -28,29 +27,24 @@ from app.api.teams.schemas import FLPostTeamPayload
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, FieldFault, FieldPath, link_expired, link_invalid
+from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_invalid
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_choices
 from app.shared.folding import normalise_phone, sign_in_identifier
-from app.shared.links import deadline_passed
+from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_of, mailbox_pattern
-from app.shared.saison import season_has_ended
 from app.shared.schemas.bounds import (
     BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
     BIRTH_DATE_MAX_AGE_YEARS,
-    CONFIRMATION_DEADLINE_DAYS,
     SIGNATORY_MIN_AGE_YEARS,
 )
+from app.shared.schemas.confirmation import FLConfirmationViewExpired
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktKenntnisnahmeScope, FLKontaktSeat, FLTrikotFarbe
 
 
 def find_triage_refusal(*, status: str) -> APIError | None:
-    """Why this application may no longer be decided, or `None`.
-
-    One code for both endpoints: which of the two arrived second is nothing an administrator can act
-    on differently. Without it a second press re-enters the club, failing on a duplicate key.
-    """
+    """Why this application may no longer be decided, or `None`; without it a second press re-enters the club and fails on a duplicate key."""
 
     if status != "submitted":
         return APIError(HTTPStatus.CONFLICT, Code.BEWERBUNG_ALREADY_DECIDED)
@@ -58,8 +52,7 @@ def find_triage_refusal(*, status: str) -> APIError | None:
     return None
 
 
-# The school's field names in the club's. `team_name` becomes the club's `name`; the other three are
-# spelled alike on both sides, and `description` and `shorthand` are on neither.
+# The school's field names in the club's; `description` and `shorthand` are the club's alone.
 _TEAM_FIELDS_FROM_SCHULE = {
     "team_name": "name",
     "full_name": "full_name",
@@ -70,10 +63,7 @@ _TEAM_FIELDS_FROM_SCHULE = {
 
 
 def find_acceptance_code_refusal(*, new_school: bool, shorthand: str | None) -> FieldFault | None:
-    """Why this acceptance's code is refused, or `None`: a new school takes one, and a picked club keeps its own.
-
-    A body's fault, which only the stored application can show: the dialog asks the code of a new school alone.
-    """
+    """Why this acceptance's code is refused, or `None`: a new school takes one, a picked club keeps its own."""
 
     if new_school == (shorthand is None):
         return FieldFault(path=("shorthand",), code=Code.PAYLOAD_REFUSED, status=HTTPStatus.UNPROCESSABLE_CONTENT)
@@ -82,16 +72,11 @@ def find_acceptance_code_refusal(*, new_school: bool, shorthand: str | None) -> 
 
 
 def compose_new_team(*, schule: Mapping[str, Any], shorthand: str | None) -> dict[str, Any]:
-    """The club document acceptance would create, from the school's block as stored and the code the administrator set.
-
-    Raw so `parse_new_team` judges every field: a `str()` here makes a club named `'None'`
-    from a null with no undo, and a subscript 500s where the rule promises 409.
-    """
+    """The club document acceptance would create, left raw for `parse_new_team` to judge: a `str()` here names a club `'None'` for good."""
 
     return {
-        # Empty rather than composed from the application: `description` is the club's own public
-        # blurb, and a sentence the league wrote would stand on the team page as though the school
-        # had written it.
+        # Empty, since `description` is the club's own public blurb and a sentence the league wrote would stand on the
+        # team page as the school's.
         "description": "",
         "shorthand": shorthand,
         # A key the block has not got is left out rather than defaulted, so the guard names it
@@ -101,12 +86,7 @@ def compose_new_team(*, schule: Mapping[str, Any], shorthand: str | None) -> dic
 
 
 def parse_new_team(*, composed_team: Mapping[str, Any]) -> dict[str, Any]:
-    """The club document as stored, or `bewerbung_schule_unusable` raised where the school's details make no club.
-
-    Through the payload itself, never a copy: nothing else judges them, so a scheme-less `website_url` would reach
-    storage, and `FLTeam` 500s every club read. Parsed, not composed: `website_url`'s validator strips tab, return and
-    newline, so the raw block leaves `teams` holding what `POST /teams` never stores for the same school.
-    """
+    """The club document as stored, parsed through the club's own payload, which nothing else judges, or a 409 where it makes no club."""
 
     try:
         team = FLPostTeamPayload.model_validate(composed_team)
@@ -118,18 +98,10 @@ def parse_new_team(*, composed_team: Mapping[str, Any]) -> dict[str, Any]:
     return team.model_dump(mode="json")
 
 
-# Every submission refusal below is judged before the one write, in the order the router asks them in.
-
-
 def saison_takes_bewerbungen(*, saison_status: Any, bewerbung: Any, today: str) -> bool:
-    """Whether this season takes an application on `today`: a season not yet ended, its window not paused, `today` inside its span.
+    """Whether this season takes an application on `today`: not ended whatever its dates, its window open and spanning `today`."""
 
-    The window is null or the whole object the season form writes, both ends included. A finished season's window is
-    over for good, whatever dates it still stores: the payload names the season, and the dates alone would still admit
-    an application into one that has ended.
-    """
-
-    if bewerbung is None or not bewerbung["open"] or season_has_ended(saison_status=saison_status):
+    if bewerbung is None or not bewerbung["open"] or saison_status == "past":
         return False
 
     return str(bewerbung["start"]) <= today <= str(bewerbung["end"])
@@ -138,7 +110,7 @@ def saison_takes_bewerbungen(*, saison_status: Any, bewerbung: Any, today: str) 
 def form_window_state(*, saison_status: Any, bewerbung: Mapping[str, Any], today: str) -> FLBewerbungWindowState:
     """Where this stored window stands today, as the form's page says it: a pause opens on no day, so its `start` is never its promise."""
 
-    if season_has_ended(saison_status=saison_status):
+    if saison_status == "past":
         return "ended"
 
     if saison_takes_bewerbungen(saison_status=saison_status, bewerbung=bewerbung, today=today):
@@ -148,11 +120,7 @@ def form_window_state(*, saison_status: Any, bewerbung: Mapping[str, Any], today
 
 
 def find_window_refusal(*, saison_status: Any, bewerbung: Any, today: str) -> APIError | None:
-    """Why this season is taking no application today, or `None`.
-
-    One code for every way `saison_takes_bewerbungen` says no: naming which would report a
-    season's administrative state to an anonymous visitor.
-    """
+    """Why this season takes no application today, or `None`, under one code: naming which would tell an anonymous visitor its state."""
 
     if saison_takes_bewerbungen(saison_status=saison_status, bewerbung=bewerbung, today=today):
         return None
@@ -161,10 +129,7 @@ def find_window_refusal(*, saison_status: Any, bewerbung: Any, today: str) -> AP
 
 
 def find_submission_subject_refusal(*, team_id: Any | None, schule: Any | None) -> tuple[FieldFault, ...]:
-    """Why this submission resolves to no single school: a fault on both boxes, or none.
-
-    Asked of the body alone: a stored application holds what this let through, and only a hand edit stores another.
-    """
+    """Why this submission resolves to no single school: a fault on both boxes, or none, asked of the body alone."""
 
     if (team_id is None) != (schule is None):
         return ()
@@ -176,11 +141,7 @@ def find_submission_subject_refusal(*, team_id: Any | None, schule: Any | None) 
 
 
 def find_picked_team_refusal(*, team_raw: Mapping[str, Any] | None) -> APIError | None:
-    """Why the club the applicant picked is not one to apply as, or `None`.
-
-    One code for a club that does not exist and one that has left: the picker offers neither, so
-    either answer means the same thing -- a client sending an id it was never given.
-    """
+    """Why the club the applicant picked is not one to apply as, or `None`: missing or left, as the picker offers neither."""
 
     if team_raw is None or team_raw.get("inactive_since") is not None:
         return APIError(HTTPStatus.CONFLICT, Code.BEWERBUNG_PICKED_TEAM_UNUSABLE)
@@ -189,11 +150,7 @@ def find_picked_team_refusal(*, team_raw: Mapping[str, Any] | None) -> APIError 
 
 
 def find_already_entered_refusal(*, entered: bool) -> APIError | None:
-    """Why this club may not apply for this season or be entered into it, or `None`.
-
-    A club already holding the season's junction row is in it, so an application would ask for
-    something already granted. A shared season is not refused: two schools may apply on one day.
-    """
+    """Why this club may not apply for this season or be entered into it, or `None`: it already holds the season's row."""
 
     if entered:
         return APIError(HTTPStatus.CONFLICT, Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED)
@@ -202,10 +159,7 @@ def find_already_entered_refusal(*, entered: bool) -> APIError | None:
 
 
 def compose_einwilligung(*, today: str) -> dict[str, Any]:
-    """The contact seat's record as the server writes it at the seating: nothing its person answered.
-
-    Named by no client, who could otherwise dress a transcription as a signature.
-    """
+    """The contact seat's record as the server writes it at the seating, so no client can dress a transcription as a signature."""
 
     # `media` written false rather than left off: nobody filling a seat for another person may give
     # that person's media consent.
@@ -226,26 +180,18 @@ SEAT_MIN_AGE_YEARS: Mapping[str, int] = {
 
 
 def minimum_age_for(seats: Sequence[str]) -> int:
-    """The floor the person clears: the highest any seat they hold asks for.
-
-    Never the pressed seat's, or a Trainer sitting in one of the other two passes at sixteen.
-    """
+    """The floor the person clears, the highest any seat they hold asks for, so a Trainer in a second seat never passes at sixteen."""
 
     return max(SEAT_MIN_AGE_YEARS[seat] for seat in seats)
 
 
 def compose_kontakte(*, kontakte: Mapping[str, Any], today: str) -> dict[str, Any]:
-    """The three people as `saison_teams` stores them, each seat's record recomposed here.
-
-    Taken as the dumped payload rather than the model: this module composes documents, and every
-    other function here takes one.
-    """
+    """The three people as `saison_teams` stores them, each seat's record recomposed here."""
 
     composed: dict[str, Any] = {
         seat: {
             **kontakte[seat],
-            # Written null rather than left off, as `wunschgegner` is: the key marks a date not yet
-            # entered, and the confirmation fills it.
+            # Written null rather than left off: the key marks a date not yet entered, and the confirmation fills it.
             "birth_date": None,
             "einwilligung": compose_einwilligung(today=today),
         }
@@ -256,18 +202,8 @@ def compose_kontakte(*, kontakte: Mapping[str, Any], today: str) -> dict[str, An
     return composed
 
 
-def confirmation_deadline_from(*, today: str) -> str:
-    """The day a seat's link stops working, counted from its mail -- a re-send of that seat restarts it."""
-
-    return days_after(day=today, days=CONFIRMATION_DEADLINE_DAYS)
-
-
 def compose_confirmation(*, today: str) -> dict[str, Any]:
-    """One seat's bookkeeping as the create and the re-send write it: mailed today, its deadline counted from it, nobody reminded or declined.
-
-    No link yet: the hand-out of the mail the same write owes mints it into `token_hashes`, so a link replaced here opens
-    nothing from this write on.
-    """
+    """One seat's bookkeeping as the create and the re-send write it, holding no link, so a link replaced here opens nothing."""
 
     return {
         "token_hashes": [],
@@ -280,14 +216,13 @@ def compose_confirmation(*, today: str) -> dict[str, Any]:
 
 
 def compose_confirmations(*, today: str, unmailed: Container[str] = ()) -> dict[str, Any]:
-    """Every seat's bookkeeping at the submission. An `unmailed` seat's `sent_at` is null, which no reminder reaches: no mail was owed it."""
+    """Every seat's bookkeeping at the submission, an `unmailed` seat's `sent_at` null, which no reminder reaches."""
 
     return {seat: {**compose_confirmation(today=today), **({"sent_at": None} if seat in unmailed else {})} for seat in KONTAKT_SEATS}
 
 
 # The admin reads' projection, an exclusion: an inclusion list would have to restate every field an
-# application holds. Each seat keeps the hash of every link it was mailed, a reminder's beside the
-# first, and only an administrator's re-send voids them.
+# application holds.
 WITHOUT_TOKEN_HASHES: Mapping[str, int] = {f"confirmations.{seat}.token_hashes": 0 for seat in KONTAKT_SEATS}
 
 
@@ -303,12 +238,11 @@ KONTAKT_CHOICE_FIELDS: Final = ("einwilligung.scope", "einwilligung.media", "ein
 
 # An inclusion, and never the exclusion above inverted: these two answer a closed handful, so the
 # rest of the document is what a base-tier read must not hold.
-# Every hash, which `seat_holding` compares.
 EINWILLIGUNG_VIEW_FIELDS: Mapping[str, int] = {
     **_per_seat("confirmations", "token_hashes", "declined_at", "deadline", "confirmed_on"),
     **_per_seat("kontakte", "einwilligung.confirmed_at"),
-    # A declaration naming a seat, holding nobody's details: `paired_seat` reads it, and the view
-    # serves only the pair it resolves for this link's own seat.
+    # A declaration naming a seat, holding nobody's details; the view serves only the pair it resolves for this link's
+    # own seat.
     "kontakte.trainer_is_also": 1,
     "saison_id": 1,
     "status": 1,
@@ -319,12 +253,11 @@ EINWILLIGUNG_VIEW_FIELDS: Mapping[str, int] = {
     "_id": 0,
 }
 
-# Narrower than the view's: the answer takes its wording from the payload and names no school. The
-# address and `sent_at` say whether a decline's notice has anybody to tell (`ansprechperson_mailbox`),
-# and no answer carries them. The kept confirmation day refuses a second answer on an accepted application's seat.
+# Narrower than the view's, the answer naming no school; the address and `sent_at` say whether a decline's notice has
+# anybody to tell, and the kept confirmation day refuses a second answer on an accepted application's seat.
 EINWILLIGUNG_ANSWER_FIELDS: Mapping[str, int] = {
     **_per_seat("confirmations", "token_hashes", "declined_at", "deadline", "sent_at", "confirmed_on"),
-    # The choices and their evidence, so a withdrawal names the grant it ends (`compose_choices`).
+    # The choices and their evidence, so a withdrawal names the grant it ends.
     **_per_seat("kontakte", "first_name", "email", "einwilligung.confirmed_at", *KONTAKT_CHOICE_FIELDS),
     "kontakte.trainer_is_also": 1,
     "saison_id": 1,
@@ -333,10 +266,7 @@ EINWILLIGUNG_ANSWER_FIELDS: Mapping[str, int] = {
 
 
 def build_token_filter(*, token_hash: str) -> Mapping[str, Any]:
-    """Every seat path, so the hash alone finds the seat, on an application or a team's season row alike.
-
-    No status term: a reopened link shows its own state.
-    """
+    """Every seat path, so the hash alone finds the seat on either record, with no status term: a reopened link shows its state."""
 
     return {"$or": [{f"confirmations.{seat}.token_hashes": token_hash} for seat in KONTAKT_SEATS]}
 
@@ -353,9 +283,23 @@ def seat_named(value: Any) -> FLKontaktSeat | None:
     return value if is_seat(value) else None
 
 
-# The two null levels a seat has below its record, each read here alone. A whole block is null where the contact block's
-# clock cleared a season row; a seat's person where a Widerspruch emptied it; an entry where an erasure did. A projection
-# leaves out what it did not ask for, which reads as null too. On an application and a season row alike.
+def pressed_seat(seat: str) -> FLKontaktSeat:
+    """The seat a route's `{seat}` segment names; one naming no seat is a miss, a 404 as a malformed path id answers."""
+
+    pressed = seat_named(seat)
+    if pressed is None:
+        raise DocumentNotFoundError()
+
+    return pressed
+
+
+# The segment stays a plain string in the published path: typed as the seat, a miss would meet the request's validation
+# rather than this 404.
+PressedSeat = Annotated[FLKontaktSeat, Depends(pressed_seat)]
+
+
+# The null levels below a seat's record, each read here alone: a block a clock cleared, a person a Widerspruch emptied,
+# an entry an erasure emptied, and what a projection left out.
 def person_of(kontakte: Mapping[str, Any] | None, seat: str) -> Mapping[str, Any] | None:
     return None if kontakte is None else kontakte.get(seat)
 
@@ -382,10 +326,7 @@ def find_unknown_token_refusal(*, seat: FLKontaktSeat | None) -> APIError | None
 
 
 def seat_opens_nobody(*, person: Mapping[str, Any] | None, state: FLBewerbungEinwilligungState) -> bool:
-    """Whether an open link's seat holds nobody, emptied without a Widerspruch: the view answers it as a token no seat holds.
-
-    Told apart, it would tell a guess that a person once sat there, and offer a press `bewerbung_seat_already_answered` refuses.
-    """
+    """Whether an open link's seat holds nobody, which the view answers as an unknown token rather than tell who once sat there."""
 
     return state in ("valid", "saison_past") and person is None
 
@@ -395,11 +336,7 @@ def _is_decided(status: Any) -> bool:
 
 
 def seat_deadline_of(*, confirmations: Mapping[str, Any] | None, seat: str) -> Any:
-    """The deadline the seat's own link carries: each seat is minted on its own day, so the record holds none.
-
-    An erased seat holds none, which `deadline_passed` reads as not passed: the confirmation deadline's clock and the lapsed-seat
-    clock both rely on it. A season row's link ends on its deadline alone, both in its press and in the editor.
-    """
+    """The deadline the seat's own link carries; an erased seat's none reads as not passed, which two clocks rely on."""
 
     entry = _entry_of(confirmations, seat)
 
@@ -410,16 +347,6 @@ def link_is_over(*, deadline: Any, status: Any, today: str) -> bool:
     """Whether the link is over: its seat's deadline has passed, or the application was decided while the seat stood open."""
 
     return _is_decided(status) or deadline_passed(deadline=deadline, today=today)
-
-
-def find_expired_token_refusal(*, over: bool) -> APIError | None:
-    """Why this link is over, or `None`: a seat on a decided application is never answered again.
-
-    `over` is the record's own reading: `link_is_over` on an application, `deadline_passed` on a season row, which has no
-    decision to end its link. No write moves a live link's deadline, a re-send minting another token.
-    """
-
-    return link_expired() if over else None
 
 
 def _confirmed_on(kontakte: Mapping[str, Any] | None, seat: str) -> Any:
@@ -450,11 +377,7 @@ def _declined_on(confirmations: Mapping[str, Any] | None, seat: str) -> Any:
 
 
 def find_already_answered_refusal(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, seat: str) -> APIError | None:
-    """Why this seat takes no second answer, or `None`. The single use: the stamps are what spend a link, never a nulled hash.
-
-    A seat erased at its person's request is refused as erased, which only a re-send meets: the erasure took its link. A
-    confirmation an acceptance kept beside the emptied seat counts, as `state_of` reads it.
-    """
+    """Why this seat takes no second answer, or `None`: a stamp spends a link, and a seat erased at its person's request is erased."""
 
     if _entry_of(confirmations, seat) is None:
         return APIError(HTTPStatus.CONFLICT, Code.BEWERBUNG_SEAT_ERASED)
@@ -480,16 +403,12 @@ def _seat_state_of(
 
 
 def state_of(*, bewerbung_raw: Mapping[str, Any], seat: str, today: str) -> FLBewerbungSeatState:
-    """What a reopened link shows. A seat of an accepted application reads as confirmed, on the day its stamp kept."""
+    """What a reopened link shows, a seat of an accepted application reading as confirmed on the day its stamp kept."""
 
     confirmations = bewerbung_raw.get("confirmations")
     over = link_is_over(deadline=seat_deadline_of(confirmations=confirmations, seat=seat), status=bewerbung_raw.get("status"), today=today)
 
     return _seat_state_of(kontakte=bewerbung_raw.get("kontakte"), confirmations=confirmations, seat=seat, over=over)
-
-
-# A contact seat an administrator typed into a team's season row is mailed its own link, resolved by the application's
-# two operations: the seats, the stamps and each seat's deadline are one shape.
 
 
 # An inclusion: the rest of the row is what a base-tier read must not hold. The club's season name is the page's `schule`.
@@ -501,13 +420,11 @@ SAISON_EINWILLIGUNG_FIELDS: Mapping[str, int] = {
     "name": 1,
     # A team that left the season holds no seat a consent could be given for.
     "austritt": 1,
-    # Suppressed as the application's view suppresses it: an inclusion answers `_id` unasked, and only
-    # the answer's read below keys a patch on it.
+    # Suppressed: an inclusion answers `_id` unasked, and only the answer's read below keys a patch on it.
     "_id": 0,
 }
 
-# The answer's read writes on the row, so it keys the patch on `_id`, and reads each seat's choices
-# and their evidence as `EINWILLIGUNG_ANSWER_FIELDS` does.
+# The answer's read writes on the row, so it keys the patch on `_id` and reads each seat's choices and their evidence.
 SAISON_EINWILLIGUNG_ANSWER_FIELDS: Mapping[str, int] = {
     **SAISON_EINWILLIGUNG_FIELDS,
     **_per_seat("kontakte", *KONTAKT_CHOICE_FIELDS),
@@ -516,10 +433,7 @@ SAISON_EINWILLIGUNG_ANSWER_FIELDS: Mapping[str, int] = {
 
 
 def row_takes_confirmations(*, saison_status: Any, austritt: Any) -> bool:
-    """Whether a season row's seat still asks its person to confirm it: not once its season ended or its team left it.
-
-    Such a seat grants no panel, and a confirmation collects a birthdate for nothing.
-    """
+    """Whether a season row's seat still asks for a confirmation: not once its season ended or its team left, when it grants no panel."""
 
     return saison_status != "past" and austritt is None
 
@@ -531,8 +445,8 @@ def saison_state_of(*, row: Mapping[str, Any], seat: str, today: str, saison_sta
     over = deadline_passed(deadline=seat_deadline_of(confirmations=confirmations, seat=seat), today=today)
     state = _seat_state_of(kontakte=row.get("kontakte"), confirmations=confirmations, seat=seat, over=over)
 
-    # Below the deadline, as the press refuses: past it the link takes no Widerspruch either
-    # (`link_expired`), while a closed row's link still takes one (`kontakt_saison_past`).
+    # Below the deadline, as the press refuses: past it the link takes no Widerspruch either, while a closed row's link
+    # still takes one.
     if state == "valid" and not row_takes_confirmations(saison_status=saison_status, austritt=row.get("austritt")):
         return "saison_past"
 
@@ -540,11 +454,7 @@ def saison_state_of(*, row: Mapping[str, Any], seat: str, today: str, saison_sta
 
 
 def find_saison_past_einwilligung_refusal(*, saison_status: Any, austritt: Any) -> APIError | None:
-    """Why a season row's link takes no consent once its season has ended or its team left it, or `None`.
-
-    410: no write reopens a past season, and a Widerspruch is still taken, the person removing
-    themselves.
-    """
+    """Why a season row's link takes no consent once its season has ended or its team left it, or `None`; a Widerspruch is still taken."""
 
     if row_takes_confirmations(saison_status=saison_status, austritt=austritt):
         return None
@@ -555,11 +465,7 @@ def find_saison_past_einwilligung_refusal(*, saison_status: Any, austritt: Any) 
 def saison_link_pair(
     *, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, seat: str, token_hash: str
 ) -> FLKontaktSeat | None:
-    """The other seat this season-row link was minted for, still unconfirmed, or `None`.
-
-    Never `paired_seat`: a Trainer confirmed before taking a second seat is minted a link for that seat
-    alone, and answering both overwrites the earlier stamp.
-    """
+    """The other seat this season-row link was minted for, still unconfirmed, or `None`; `paired_seat`'s would overwrite older stamps."""
 
     other = claimed_pair_seat(kontakte=kontakte, seat=seat)
     if other is None or not seat_stands(kontakte=kontakte, confirmations=confirmations, seat=other):
@@ -573,7 +479,7 @@ def saison_link_pair(
 
 
 def pending_seats(*, kontakte: Mapping[str, Any] | None) -> list[FLKontaktSeat]:
-    """Every seat without a stamp, in declaration order. An emptied seat counts: the application cannot complete without it."""
+    """Every seat without a stamp, in declaration order, an emptied seat included, since the application cannot complete without it."""
 
     return [seat for seat in KONTAKT_SEATS if not seat_is_confirmed(person_of(kontakte, seat))]
 
@@ -614,7 +520,7 @@ def seat_view(
     also: FLKontaktSeat | None,
     saison_id: str,
     schule: str,
-) -> FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewAnswered | FLBewerbungEinwilligungViewExpired:
+) -> FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired:
     """What a link shows in a state both records serve, with the fields its page reads in that state and no others."""
 
     if state == "valid":
@@ -634,7 +540,7 @@ def seat_view(
         )
 
     if state == "expired":
-        return FLBewerbungEinwilligungViewExpired(state=state)
+        return FLConfirmationViewExpired(state=state)
 
     # The decline beside the seat, or the stamp on it or kept beside it, whichever the state was read off.
     if state == "declined":
@@ -650,7 +556,7 @@ def _was_mailed(confirmations: Mapping[str, Any] | None, seat: str) -> bool:
 
 
 def mailed_seats(*, confirmations: Mapping[str, Any] | None) -> list[FLKontaktSeat]:
-    """The seats a mail has reached. A seat past `OPEN_LINKS_PER_MAILBOX` is none of them: its person has heard of no application."""
+    """The seats a mail has reached; a seat past its mailbox's bound is none of them, its person having heard of no application."""
 
     return [seat for seat in KONTAKT_SEATS if _was_mailed(confirmations, seat)]
 
@@ -658,12 +564,7 @@ def mailed_seats(*, confirmations: Mapping[str, Any] | None) -> list[FLKontaktSe
 def ansprechperson_mailbox(
     *, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None
 ) -> tuple[str | None, list[FLKontaktSeat]]:
-    """The Ansprechperson's address as stored, and every seat that same inbox holds.
-
-    `None` where that seat is empty: the message this addresses has nowhere to go, and a substitute
-    recipient would mail a third party. `None` too where the seat was never mailed: that person has heard of no
-    application, and a stranger's own Widerspruch would otherwise reach a mailbox past `OPEN_LINKS_PER_MAILBOX`.
-    """
+    """The Ansprechperson's address and every seat that inbox holds, `None` where the seat is empty or was never mailed."""
 
     if not _was_mailed(confirmations, "ansprechperson"):
         return None, []
@@ -696,14 +597,8 @@ def compose_confirmation_update(
     whatsapp: bool,
     media: bool,
     at: str,
-    takes_the_notice_back: bool,
 ) -> Mapping[str, Any]:
-    """The one update a confirmation is, on every seat the person holds.
-
-    The date and the stamp land together, which is why
-    this is one update and never two. `takes_the_notice_back` where the answer moves the day a deletion notice named
-    (`leaving_moves_the_deletion_day`).
-    """
+    """The one update a confirmation is, on every seat the person holds, so the date and the stamp land together."""
 
     scope: FLKontaktKenntnisnahmeScope = "kontakt_data_whatsapp" if whatsapp else "kontakt_data"
     written: dict[str, Any] = {}
@@ -722,39 +617,28 @@ def compose_confirmation_update(
                 text_versions=text_versions,
             )
         )
-    if takes_the_notice_back:
-        written["erasure_announced_at"] = None
 
     return {"$set": written}
 
 
 def saison_schule(row: Mapping[str, Any]) -> str:
-    """What the season row's confirmation page fills `{schule}` with: the name the club carries that season.
-
-    An application's page fills it with `schule_name`.
-    """
+    """What the season row's confirmation page fills `{schule}` with: the name the club carries that season."""
 
     return str(row.get("name") or "")
 
 
 def build_own_bewerbung_filter(*identifiers: str) -> Mapping[str, Any]:
-    """Every pending application one of whose seats names one of these addresses.
-
-    Pending alone: an accepted application's seats are its season row's, and a declined one's go with it.
-    """
+    """Every pending application seating one of these addresses: an accepted one's seats are its season row's."""
 
     return {"status": "submitted", **rows_seating(*identifiers)}
 
 
-# What `open_links_on` judges a row by.
+# The fields a row's open links are judged by.
 OPEN_LINK_FIELDS: Mapping[str, int] = {**_per_seat("kontakte", "email", "einwilligung.confirmed_at"), **_per_seat("confirmations", "sent_at")}
 
 
 def build_open_links_filter(*, saison_id: str, address: str) -> Mapping[str, Any]:
-    """The season's open applications holding a mailed, unconfirmed seat at this address's mailbox: a Widerspruch empties the seat and leaves.
-
-    Each seat's terms together, so a row a flood stored unmailed stays out of a read bounded by what was mailed.
-    """
+    """The season's open applications with a mailed, unconfirmed seat at this mailbox, a seat's terms together so unmailed rows stay out."""
 
     pattern = {"$regex": mailbox_pattern(address)}
 
@@ -798,25 +682,13 @@ def seats_past_the_bound(*, kontakte: Mapping[str, Any] | None, open_links: Mapp
     return past
 
 
-def objection_is_announced(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, seats: Sequence[str]) -> bool:
-    """Whether a decline of these seats is told to an Ansprechperson who still stands, in a notice naming the deletion day."""
-
-    return "ansprechperson" not in seats and ansprechperson_mailbox(kontakte=kontakte, confirmations=confirmations)[0] is not None
-
-
-def compose_decline_update(*, seats: Sequence[str], today: str, announced: bool) -> Mapping[str, Any]:
-    """A decline empties the person's seat and records the day beside it, where the emptying cannot reach.
-
-    On an application or a season row alike. `announced` where the objection notice goes out: it names the deletion
-    day, so it is the deletion notice too. Never on a season row, which carries no deletion notice.
-    """
+def compose_decline_update(*, seats: Sequence[str], today: str) -> Mapping[str, Any]:
+    """A decline empties the person's seat and records the day beside it, where the emptying cannot reach."""
 
     written: dict[str, Any] = {}
     for seat in seats:
         written[f"kontakte.{seat}"] = None
         written[f"confirmations.{seat}.declined_at"] = today
-    if announced:
-        written["erasure_announced_at"] = today
 
     return {"$set": written}
 
@@ -826,53 +698,14 @@ def _fresh_links(*, seats: Sequence[str], today: str) -> dict[str, Any]:
     return {f"confirmations.{seat}": compose_confirmation(today=today) for seat in seats}
 
 
-def _moves_the_deletion_day(
-    *, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, seats: Sequence[str], today: str
-) -> bool:
-    """Whether fresh links on these seats move `deletion_day`, the earliest day and not always the declining seat's, which a notice named."""
+def compose_resend_update(*, seats: Sequence[str], today: str) -> Mapping[str, Any]:
+    """A re-send: a fresh entry on every seat this person holds, since one left standing keeps the replaced address's link alive."""
 
-    fresh = {**(confirmations or {}), **{seat: compose_confirmation(today=today) for seat in seats}}
-    unanswered = {**(kontakte or {}), **dict.fromkeys(seats)}
-
-    return deletion_day(kontakte=unanswered, confirmations=fresh) != deletion_day(kontakte=kontakte, confirmations=confirmations)
+    return {"$set": _fresh_links(seats=seats, today=today)}
 
 
-def leaving_moves_the_deletion_day(
-    *, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, seats: Sequence[str]
-) -> bool:
-    """Whether these seats going moves `deletion_day`, whose earliest may be theirs.
-
-    A confirmed seat stops counting, and an erased one holds no day.
-    """
-
-    outstanding = pending_seats(kontakte=kontakte)
-    staying = [seat for seat in outstanding if seat not in seats]
-
-    return _earliest_deadline(confirmations=confirmations, seats=staying) != _earliest_deadline(confirmations=confirmations, seats=outstanding)
-
-
-def compose_resend_update(
-    *, seats: Sequence[str], today: str, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None
-) -> Mapping[str, Any]:
-    """A re-send: one fresh entry per seat this person holds, restarting those seats' deadlines and no other's.
-
-    Both seats one person holds, as the confirmation writes both: one entry left standing would keep
-    the replaced address's link alive through `paired_seat`.
-    """
-
-    moved = _moves_the_deletion_day(kontakte=kontakte, confirmations=confirmations, seats=seats, today=today)
-
-    # A day that stands keeps its announcement, since a second notice would announce one deletion twice; a moved one is told afresh.
-    return {"$set": {**_fresh_links(seats=seats, today=today), **({"erasure_announced_at": None} if moved else {})}}
-
-
-def find_repeated_contact_refusal(*, kontakte: Mapping[str, Any]) -> tuple[FieldFault, ...]:
-    """Why this submission's block holds two people reachable alike, a fault on every box repeating an earlier person's address or number.
-
-    A body's fault, judged here rather than on the payload: a model's rule can name the block alone, and the form marks
-    the box. The seat the Trainer also holds is that person and is compared with nobody; the mark lands on the later
-    seat, the box the applicant reaches next and the one to change.
-    """
+def find_repeated_kontakt_refusal(*, kontakte: Mapping[str, Any]) -> tuple[FieldFault, ...]:
+    """Why this submission holds two people reachable alike: a fault on each later box repeating an earlier person's address or number."""
 
     addresses: set[str] = set()
     numbers: set[str] = set()
@@ -890,19 +723,14 @@ def find_repeated_contact_refusal(*, kontakte: Mapping[str, Any]) -> tuple[Field
     return tuple(FieldFault(path=box, code=Code.BEWERBUNG_KONTAKT_REPEATED, status=HTTPStatus.UNPROCESSABLE_CONTENT) for box in boxes)
 
 
-def find_seat_contact_refusal(*, kontakte: Mapping[str, Any] | None, seats: Sequence[str], email: str, phone: str) -> tuple[FieldFault, ...]:
-    """Why this address and this number cannot be the seat's: a fault on each another seat's person holds.
-
-    `find_repeated_contact_refusal`'s rule asked again -- two different people are not reachable alike -- because a seat
-    write is the one path that could put them there afterwards.
-    """
+def find_seat_kontakt_refusal(*, kontakte: Mapping[str, Any] | None, seats: Sequence[str], email: str, phone: str) -> tuple[FieldFault, ...]:
+    """Why this address and this number cannot be the seat's: a fault on each one another seat's person holds."""
 
     # The seats this write reaches are left out: they are one person, and their blocks are equal
     # by the submission's own rule.
     others = [held for seat in KONTAKT_SEATS if seat not in seats and (held := person_of(kontakte, seat)) is not None]
 
-    # The fold `find_repeated_contact_refusal` compares by: a third spelling of "one mailbox" here would refuse where the
-    # form accepted, or the reverse.
+    # The submission's fold: a third spelling of "one mailbox" here would refuse where the form accepted, or the reverse.
     faults: list[FieldFault] = []
     if sign_in_identifier(email) in {sign_in_identifier(str(other.get("email") or "")) for other in others}:
         faults.append(FieldFault(path=("email",), code=Code.KONTAKT_EMAIL_TAKEN, status=HTTPStatus.CONFLICT))
@@ -913,12 +741,7 @@ def find_seat_contact_refusal(*, kontakte: Mapping[str, Any] | None, seats: Sequ
 
 
 def find_seat_write_refusal(*, confirmations: Mapping[str, Any] | None, seats: Sequence[str]) -> APIError | None:
-    """Why no person may be written into these seats, or `None`: one of them was erased at its person's request.
-
-    Every other state takes the write, a standing seat's person replaced, a seat a Widerspruch emptied filled. The
-    erasure clears the whole entry, which is all that parts it from the seat a Widerspruch empties, and a seat the
-    league cannot reopen stays shut. Every seat, because a claimed pair is one person.
-    """
+    """Why no person may be written into these seats, or `None`: one was erased at its person's request, which the league cannot reopen."""
 
     for seat in seats:
         if _entry_of(confirmations, seat) is None:
@@ -928,11 +751,7 @@ def find_seat_write_refusal(*, confirmations: Mapping[str, Any] | None, seats: S
 
 
 def claimed_pair_seat(*, kontakte: Mapping[str, Any] | None, seat: str) -> FLKontaktSeat | None:
-    """The other seat `trainer_is_also` claims for this person, standing or emptied.
-
-    `paired_seat` without its `seat_stands` half, which answers `None` for exactly the emptied seats
-    a seat write fills and would leave one of them holding the other's link.
-    """
+    """The other seat `trainer_is_also` claims for this person, standing or emptied, the emptied ones being those a seat write fills."""
 
     also = None if kontakte is None else kontakte.get("trainer_is_also")
     if also is None:
@@ -941,62 +760,38 @@ def claimed_pair_seat(*, kontakte: Mapping[str, Any] | None, seat: str) -> FLKon
     return seat_named(also) if seat == "trainer" else ("trainer" if seat == also else None)
 
 
-def compose_kontakt_seat_update(
-    *, seats: Sequence[str], person: Mapping[str, Any], today: str, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None
-) -> Mapping[str, Any]:
-    """The person and their fresh link, in one `$set`. Two writes would seat them behind the link the seat's last holder still holds."""
+def compose_kontakt_seat_update(*, seats: Sequence[str], person: Mapping[str, Any], today: str) -> Mapping[str, Any]:
+    """The person and their fresh link in one `$set`, since two writes would seat them behind the link the seat's last holder still holds."""
 
-    # A Widerspruch on a seat this write leaves still stands, and so does the deletion its notice announced, on the day it named.
-    stands = any(_declined_on(confirmations, seat) is not None for seat in KONTAKT_SEATS if seat not in seats)
-    moved = _moves_the_deletion_day(kontakte=kontakte, confirmations=confirmations, seats=seats, today=today)
-    # The notice told the mailbox this write may replace, and a mistyped one told nobody: the person now seated is owed it.
-    told = "ansprechperson" not in seats
-    announced = {} if stands and not moved and told else {"erasure_announced_at": None}
     # Born afresh: nothing of the seat's last holder, a confirmed one's answer included, travels to the one seated.
     einwilligung = compose_einwilligung(today=today)
-    # Null rather than left off, as the submission writes it: the key marks a date not yet entered,
-    # and the confirmation fills it.
+    # Null rather than left off: the key marks a date not yet entered, and the confirmation fills it.
     seated = {**person, "birth_date": None, "einwilligung": einwilligung}
 
     # The whole person per seat, never a dotted path under it: a decline nulled the person, and a dotted
     # `$set` under a null is `PathNotViable`, which aborts the transaction.
-    return {"$set": {**{f"kontakte.{seat}": dict(seated) for seat in seats}, **_fresh_links(seats=seats, today=today), **announced}}
+    return {"$set": {**{f"kontakte.{seat}": dict(seated) for seat in seats}, **_fresh_links(seats=seats, today=today)}}
 
 
-# Each retention clock below is a pure predicate over one document and `today`, so every boundary is pinned without a
-# container. Dates, never instants: an instant would move the boundary with the hour a pass happens to run.
-
-
-def next_saison_id(saison_id: str) -> str:
-    """The lowest id the next season can hold, a year being four ASCII digits as the season's record model holds it."""
-
-    return str(int(saison_id) + 1)
+# The retention clocks judge dates, never instants: an instant would move the boundary with the hour a pass runs.
 
 
 def build_ended_after_filter(saison_id: str) -> Mapping[str, Any]:
-    """Every season later than this one that has ended, which the accepted clock and the season rows' contact blocks wait on.
+    """Every season later than this one that has ended, any rather than the next year's, as a squad row's pupil goes."""
 
-    Any later one rather than the next year's, as a squad row's pupil goes.
-    """
-
-    return {"_id": {"$gte": next_saison_id(saison_id)}, "status": "past"}
+    # An id is four ASCII digits, so its string order is its year order.
+    return {"_id": {"$gt": saison_id}, "status": "past"}
 
 
 # The age at which one seat's link is due its single reminder, counted from the mint and set more
-# than a week inside `CONFIRMATION_DEADLINE_DAYS`, so a person reminded still has time to answer.
+# than a week inside the confirmation deadline, so a person reminded still has time to answer.
 BEWERBUNG_REMINDER_DAYS: Final = 3
 
 
 def seat_reminder_is_due(
     *, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, seat: str, today: str, unreachable: bool
 ) -> bool:
-    """Whether this seat's one reminder is owed today: open, unanswered, never reminded, mailed long enough ago, link live, reachable.
-
-    `unreachable` is `state_undeliverable` of the seat's last mail (`seat_state`).
-
-    A re-sent seat carries a later `sent_at` and reaches its mark on its own; one already
-    reminded never is again.
-    """
+    """Whether this seat's one reminder is owed today: open, unanswered, unreminded, mailed long enough ago, link live, mail arrived."""
 
     entry = _entry_of(confirmations, seat)
     if entry is None or seat_is_confirmed(person_of(kontakte, seat)) or entry.get("declined_at") is not None:
@@ -1008,9 +803,8 @@ def seat_reminder_is_due(
     if deadline_passed(deadline=entry.get("deadline"), today=today):
         return False
 
-    # A seat gets one reminder, and spending it on an address the provider has refused, or whose person reported the mail
-    # as spam, spends it on nobody. Judged from the seat's last mail on every pass, so a seat whose later mail arrives is
-    # due again.
+    # A seat's one reminder is never spent on an address the provider refused or whose person reported spam, judged from
+    # the seat's last mail on every pass, so a seat whose later mail arrives is due again.
     if unreachable:
         return False
 
@@ -1018,10 +812,7 @@ def seat_reminder_is_due(
 
 
 def reminder_seats(*, bewerbung_raw: Mapping[str, Any], today: str, unreachable: Container[str]) -> list[FLKontaktSeat]:
-    """Every seat of this application owed a reminder today, in declaration order; none once it is decided.
-
-    `unreachable` names the seats whose last mail did not arrive.
-    """
+    """Every seat of this undecided application owed a reminder today, in declaration order, an `unreachable` seat left out."""
 
     if _is_decided(bewerbung_raw.get("status")):
         return []
@@ -1035,24 +826,8 @@ def reminder_seats(*, bewerbung_raw: Mapping[str, Any], today: str, unreachable:
     ]
 
 
-def group_seats_by_mailbox(*, kontakte: Mapping[str, Any] | None, seats: Sequence[FLKontaktSeat]) -> list[tuple[str, list[FLKontaktSeat]]]:
-    """The seats as the mails go out: one message per stored address, in first-seen order."""
-
-    grouped: dict[str, tuple[str, list[FLKontaktSeat]]] = {}
-
-    for seat in seats:
-        person = person_of(kontakte, seat)
-        email = "" if person is None else str(person.get("email") or "").strip()
-        if not email:
-            continue
-        address, held = grouped.setdefault(email, (email, []))
-        held.append(seat)
-
-    return list(grouped.values())
-
-
 def compose_reminder_update(*, seats: Sequence[str], today: str) -> Mapping[str, Any]:
-    """The reminder's stamp per seat. `sent_at` and the seat's deadline stay: a reminder is not a re-send, and its link joins the first."""
+    """The reminder's stamp per seat, `sent_at` and the deadline staying, since a reminder is not a re-send."""
 
     return {"$set": {f"confirmations.{seat}.reminded_at": today for seat in seats}}
 
@@ -1064,19 +839,9 @@ def _earliest_deadline(*, confirmations: Mapping[str, Any] | None, seats: Iterab
 
 
 def deletion_day(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
-    """The last day this application stands on: the earliest deadline among its outstanding seats, what a Widerspruch's notice names.
-
-    Every write moving it takes the notice's stamp back, and so does one seating an Ansprechperson, so a stamp means the
-    named day still holds and the person in that seat was told it.
-    """
+    """The last day this application stands on: the earliest deadline among its outstanding seats, what a Widerspruch's notice names."""
 
     return _earliest_deadline(confirmations=confirmations, seats=pending_seats(kontakte=kontakte))
-
-
-def deletion_was_announced(*, bewerbung_raw: Mapping[str, Any]) -> bool:
-    """Whether a Widerspruch's notice named this application's deletion day to its Ansprechperson, who is told nothing twice."""
-
-    return isinstance(bewerbung_raw.get("erasure_announced_at"), str)
 
 
 # The terms `seat_reminder_is_due` asks of one seat, as a query, so a reminded seat leaves the read. Not its last mail's
@@ -1093,11 +858,7 @@ def _seat_reminder_term(*, seat: str, today: str) -> Mapping[str, Any]:
 
 
 def build_reminder_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
-    """Every application with a seat owed its reminder, as `reminder_seats` judges it.
-
-    In the query: the clock stamps a share a pass, and a read keeping stamped rows hands the next
-    pass the same page.
-    """
+    """Every application with a seat owed its reminder, in the query, as a read keeping stamped rows serves the next pass the same page."""
 
     return {
         "saison_id": saison_id,
@@ -1112,20 +873,12 @@ def _lapsed_seat_term(*, seat: str, today: str) -> Mapping[str, Any]:
 
 
 def build_deletion_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
-    """Every application the confirmation deadline's clock takes: undecided, with an outstanding seat past its own deadline.
+    """Every application the confirmation deadline's clock takes, in the query, so a confirmed one never fills the read ahead of a due one."""
 
-    The clock's one statement, in the query, so a confirmed application never fills the read ahead of a due one.
-
-    A seat's deadline is that person's: past it the application goes, however long another seat's fresh link still
-    runs, or a re-send of one seat would keep the others' details past their own. Strictly past, as the link answers on
-    its deadline's own day. A seat a Widerspruch emptied is outstanding. A seat an erasure emptied holds no deadline, so
-    that application goes once no other seat's link runs.
-
-    Nothing about anybody's mail holds the day up: the people named were promised it, and `owed_deletion_notices` tells
-    whoever confirmed a seat.
-    """
-
+    # Each seat's own day, strictly past, however long another seat's fresh link runs: a re-send of one seat would
+    # otherwise keep the others' details past their own.
     passed = [_lapsed_seat_term(seat=seat, today=today) for seat in KONTAKT_SEATS]
+    # An erased seat holds no deadline, so its application goes once no other seat's link runs.
     erased = [
         {
             f"confirmations.{seat}": None,
@@ -1138,11 +891,7 @@ def build_deletion_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
 
 
 def lapsed_seats(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, today: str) -> list[FLKontaktSeat]:
-    """The seats of a season row whose link's day has passed with no confirmation, in declaration order.
-
-    Strictly past, as `deadline_passed` ends the link. A confirmed seat keeps its entry, an erased one holds no
-    deadline, and a seat a Widerspruch emptied still holds its link, which goes on the same day.
-    """
+    """A season row's seats whose link's day is strictly past with no confirmation, a seat a Widerspruch emptied among them."""
 
     return [
         seat
@@ -1159,11 +908,7 @@ def build_lapsed_seats_filter(*, saison_id: str, today: str) -> Mapping[str, Any
 
 
 def compose_lapsed_seats_update(*, kontakte: Mapping[str, Any] | None, seats: Sequence[str]) -> Mapping[str, Any]:
-    """Null each seat and its link, the block's other members standing.
-
-    The people only where the block stands: a `$set` under a null is `PathNotViable`, and a row whose people an earlier
-    write cleared can still hold a link.
-    """
+    """Null each seat and its link, the people only where the block stands, since a `$set` under a null is `PathNotViable`."""
 
     people = {} if kontakte is None else {f"kontakte.{seat}": None for seat in seats}
 
@@ -1171,11 +916,7 @@ def compose_lapsed_seats_update(*, kontakte: Mapping[str, Any] | None, seats: Se
 
 
 def schule_name(*, bewerbung_raw: Mapping[str, Any], team_names: Mapping[Any, str]) -> str:
-    """The school's name as submitted, or the picked club's own as `team_names` holds it; empty where neither resolves.
-
-    Empty rather than refused for a club that cannot be found: no club is ever deleted, and a page or a mail naming no
-    school still does its job where a 500 would not.
-    """
+    """The school's name as submitted, or the picked club's own, empty where neither resolves, since a page naming no school still works."""
 
     schule = bewerbung_raw.get("schule")
     if schule is not None:
@@ -1187,10 +928,7 @@ def schule_name(*, bewerbung_raw: Mapping[str, Any], team_names: Mapping[Any, st
 async def pull_schule_name(
     *, bewerbung_raw: Mapping[str, Any], teams_collection: ReadCollection, session: AsyncClientSession | None = None
 ) -> str:
-    """`schule_name` of one application, reading the picked club's name where it names no school of its own.
-
-    `session` where a transaction reads it, so the name is the one that transaction sees.
-    """
+    """`schule_name` of one application, reading the picked club's name inside the transaction `session` names."""
 
     team = (
         None
@@ -1202,21 +940,13 @@ async def pull_schule_name(
 
 
 def outbox_key(bewerbung_id: Any, *parts: str) -> str:
-    """The key a mail about this application is owed under, the hand-out's idempotency key once stored.
-
-    One spelling for every kind, since a key spelt otherwise after a deploy owes a stored mail a second time.
-    """
+    """The key a mail about this application is owed under, one spelling for every kind, so no deploy owes a stored mail twice."""
 
     return "/".join([str(Collection.BEWERBUNGEN), str(bewerbung_id), *parts])
 
 
 def bewerbung_link(seats: Sequence[str], *, replaced: bool) -> FLOutboxLink:
-    """Where one person's mailed link lives on the application, and the addresses it is minted for while they still stand.
-
-    Every seat the person holds, so one press answers both. A reminder's link joins the first (`replaced` clear); every
-    other mail's supersedes what the seat holds at its hand-out, so a link owed before a re-send and handed out after it
-    opens nothing, as the re-send's write promised.
-    """
+    """Where one person's link lives, on every seat they hold; all but a reminder's supersede the seat's links at their hand-out."""
 
     return FLOutboxLink(
         paths=[f"confirmations.{seat}.token_hashes" for seat in seats],
@@ -1240,16 +970,16 @@ def state_undeliverable(state: FLOutboxStatus | None) -> bool:
 def people_with_address(
     *, kontakte: Mapping[str, Any] | None, seats: Sequence[FLKontaktSeat] = KONTAKT_SEATS
 ) -> list[tuple[str, list[FLKontaktSeat]]]:
-    """Each person these seats name who holds an address, with the seats they hold, the Trainer last.
+    """Each person these seats name who holds an address, with their seats, the Trainer last, so a delivery is read by the mirrored seat."""
 
-    One address is one person (the submission refuses two people at one), so the seats sharing an address are the one
-    person `trainer_is_also` names twice. The Trainer last, so the seat a delivery is read by is the one it mirrors.
-    """
+    grouped: dict[str, list[FLKontaktSeat]] = {}
+    for seat in KONTAKT_SEATS:
+        person = person_of(kontakte, seat)
+        email = "" if person is None else str(person.get("email") or "").strip()
+        if seat in seats and email:
+            grouped.setdefault(email, []).append(seat)
 
-    return [
-        (email, sorted(held, key=lambda seat: seat == "trainer"))
-        for email, held in group_seats_by_mailbox(kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat in seats])
-    ]
+    return [(email, sorted(held, key=lambda seat: seat == "trainer")) for email, held in grouped.items()]
 
 
 def owed_link(
@@ -1277,58 +1007,25 @@ def owed_link(
 def owed_at_submission(
     *, bewerbung_id: Any, kontakte: Mapping[str, Any], saison_id: str, deadline: str, unmailed: Container[str]
 ) -> list[OwedMail]:
-    """Every person's first mail: the Ansprechperson the receipt naming who is still to answer, each other person their link.
+    """Every person's first mail but an `unmailed` seat's, keyed by the application and the first seat, so a retry owes nothing twice."""
 
-    None to an `unmailed` seat. Keyed by the application and the person's first seat, so a retried transaction owes nothing twice.
-    """
-
-    mails: list[OwedMail] = []
-    for email, seats in people_with_address(kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat not in unmailed]):
-        if "ansprechperson" not in seats:
-            mails.append(
-                owed_link(
-                    bewerbung_id=bewerbung_id,
-                    kontakte=kontakte,
-                    seats=seats,
-                    saison_id=saison_id,
-                    deadline=deadline,
-                    key=outbox_key(bewerbung_id, "confirmation", seats[0]),
-                )
-            )
-            continue
-        others: list[FLKontaktSeat] = [seat for seat in KONTAKT_SEATS if seat not in seats]
-        mails.append(
-            OwedMail(
-                key=outbox_key(bewerbung_id, "received"),
-                to=email,
-                data=FLBewerbungReceivedData(
-                    kind="bewerbung_received",
-                    saison_id=saison_id,
-                    seats=seats,
-                    pending=others,
-                    deadline=deadline,
-                ),
-                reference=bewerbung_reference(bewerbung_id, seats),
-                link=bewerbung_link(seats, replaced=True),
-            )
+    return [
+        owed_link(
+            bewerbung_id=bewerbung_id,
+            kontakte=kontakte,
+            seats=seats,
+            saison_id=saison_id,
+            deadline=deadline,
+            key=outbox_key(bewerbung_id, "confirmation", seats[0]),
         )
-
-    return mails
+        for _, seats in people_with_address(kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat not in unmailed])
+    ]
 
 
 def owed_deletion_notices(*, bewerbung_raw: Mapping[str, Any], saison_id: str) -> list[OwedMail]:
-    """One notice per person who confirmed a seat of an application that never served, owed in the erasure's own write.
+    """One notice per person who confirmed a seat of an application that never served, since a seat never confirmed may name a stranger."""
 
-    A seat that never confirmed hears nothing: that person may be a stranger the form named. The Ansprechperson a
-    Widerspruch's notice told is told nothing twice, and every other confirmed person still is.
-    """
-
-    kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
-    told = (
-        ansprechperson_mailbox(kontakte=kontakte, confirmations=confirmations)[0]
-        if deletion_was_announced(bewerbung_raw=bewerbung_raw)
-        else None
-    )
+    kontakte = bewerbung_raw.get("kontakte")
 
     return [
         OwedMail(
@@ -1339,35 +1036,25 @@ def owed_deletion_notices(*, bewerbung_raw: Mapping[str, Any], saison_id: str) -
         for email, seats in people_with_address(
             kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat_is_confirmed(person_of(kontakte, seat))]
         )
-        if email != told
     ]
 
 
 def assigned_trikot_farben(*, stored: Sequence[Any]) -> list[FLTrikotFarbe]:
-    """The season's assigned colours, in the palette's own order.
+    """The season's assigned colours, filtered through the palette's own order, which never holds the null a row assigned nothing yields."""
 
-    The return filters through the palette rather than sorting `held` by it: a row assigned nothing
-    yields a null, which the palette never holds.
-    """
-
-    # `set(stored)` is the shorthand this refuses: an unhashable BSON value would raise there, where
-    # this drops it. The record model forbids one, so this holds the boundary rather than a case any test can reach.
+    # `set(stored)` is the shorthand this refuses: an unhashable BSON value would raise there, where this drops it.
     held = {value for value in stored if isinstance(value, str)}
 
-    return [colour for colour in get_args(FLTrikotFarbe.__value__) if colour in held]
+    return [trikot_farbe for trikot_farbe in get_args(FLTrikotFarbe.__value__) if trikot_farbe in held]
 
 
-# What a season read takes on this tier: the window, and the status judging it, served only as whether it ended. A
-# `future` season is otherwise withheld from this tier, one taking applications included; its carve-out is this much,
-# for the form's page and the submission alike.
+# What a season read takes on this tier, a `future` one's included: the window, and the status served only as whether
+# it ended.
 FORM_WINDOW_FIELDS: Mapping[str, int] = {"bewerbung": 1, "status": 1}
 
 
 def build_form_pipeline(*, saison_id: str) -> list[Mapping[str, Any]]:
-    """What the form's page needs from one aggregation over the season's row, the window's carve-out at this tier.
-
-    A club retired out of the league is no club to apply as, and a row a club left the season on keeps its colour.
-    """
+    """What the form's page needs from the season's row: no retired club, and the colour of a row a club left the season on."""
 
     return [
         {"$match": {"_id": saison_id}},
@@ -1390,7 +1077,7 @@ def build_form_pipeline(*, saison_id: str) -> list[Mapping[str, Any]]:
 
 
 def build_entry_offer_pipeline(*, saison_id: str) -> list[Mapping[str, Any]]:
-    """The season's rules and status beside its rows, every row taking a place, a club that left included (`find_entry_refusal`)."""
+    """The season's rules and status beside its rows, every row taking a place, a club that left included."""
 
     return [
         {"$match": {"_id": saison_id}},
@@ -1441,7 +1128,7 @@ def holds_an_unmailed_seat(*, row: Mapping[str, Any]) -> bool:
 
 
 def is_duplicate(*, row: Mapping[str, Any], doubled: Container[Any]) -> bool:
-    """Whether this stored application is a `Dublette`, `doubled` being the clubs `build_duplicates_pipeline` found."""
+    """Whether this stored application is a `Dublette`, `doubled` being the clubs open applications collide on."""
 
     return row["status"] == "submitted" and row.get("team_id") in doubled
 
@@ -1473,22 +1160,15 @@ def bewerbung_list_row(
 def build_bewerbungen_sort(*, order: str) -> list[tuple[str, int]]:
     """The triage queue's order, tie-broken by `_id`."""
 
-    # `_id` breaks the tie in `order`'s own direction, so same-day rows read the way the queue does
-    # and the pair is the queue index's key or its exact inverse, which serves the season overview's
-    # read filtering on the status. Pinned descending, `order=asc` would match neither and scan the
-    # whole archive. The list filters on the season alone, so it sorts the season's rows in memory.
+    # `_id` breaks the tie in `order`'s own direction, so the pair is the queue index's key or its exact inverse; pinned
+    # descending, `order=asc` would match neither and scan the whole archive.
     direction = 1 if order == "asc" else -1
 
     return [("submitted_at", direction), ("_id", direction)]
 
 
 def build_confirmed_seat_filter(*, saison_id: str) -> Mapping[str, Any]:
-    """Every application of the season with a confirmed seat, the list's way back past the newest rows a flood fills.
-
-    A flood naming strangers confirms nothing, each seat taking a mailed link and its person's birthdate. A sender holding
-    the mailboxes can confirm, one link at a time, and only that fills this read too. An accepted application's seats
-    were every one confirmed, its acceptance moving them to the season row.
-    """
+    """Every application of the season with a confirmed seat, past a flood's newest rows, which only a sender holding the mailboxes fills."""
 
     return {
         "saison_id": saison_id,
@@ -1497,11 +1177,7 @@ def build_confirmed_seat_filter(*, saison_id: str) -> Mapping[str, Any]:
 
 
 def compose_acceptance_seats(*, kontakte: Mapping[str, Any], confirmations: Mapping[str, Any] | None) -> dict[str, Any]:
-    """The acceptance's `$set` on the application's seats: each seat emptied, and each seat's confirmation day kept.
-
-    The people are the season row's from then on, and a reopened link shows the kept day. `trainer_is_also` stays, naming
-    nobody. Every seat is confirmed by then (`bewerbung_kontakte_unconfirmed`).
-    """
+    """The acceptance's `$set` on the application's seats: each emptied for the season row, its confirmation day kept for a reopened link."""
 
     return {
         **{f"kontakte.{seat}": None for seat in KONTAKT_SEATS},
@@ -1515,11 +1191,7 @@ def compose_acceptance_seats(*, kontakte: Mapping[str, Any], confirmations: Mapp
 
 
 def build_duplicates_pipeline(*, saison_id: str) -> list[Mapping[str, Any]]:
-    """Every club more than one open application of the season names, what `is_duplicate` marks.
-
-    A new school names no club, so two of them never collide: the Dublette is a display aid, and acceptance's unique
-    code is what holds two clubs apart.
-    """
+    """Every club more than one open application of the season names; two new schools never collide, naming no club."""
 
     # No `$limit`: the collision is a fact about the queue, and a pass stopping where the page stops leaves a split pair
     # unseen at both ends.
@@ -1531,11 +1203,7 @@ def build_duplicates_pipeline(*, saison_id: str) -> list[Mapping[str, Any]]:
 
 
 def seat_state(*, row: Mapping[str, Any], states: Mapping[tuple[Any, str | None], FLOutboxStatus], seat: str) -> FLOutboxStatus | None:
-    """The last mail owed this seat of a stored application, `None` where none was.
-
-    A Trainer who is another seat's person reads that seat's mail: one person is sent one mail for both, read by the
-    seat it mirrors (`bewerbung_reference`).
-    """
+    """The last mail owed this seat of a stored application, `None` where none was; a Trainer holding a second seat reads that seat's."""
 
     kontakte = row.get("kontakte")
     also = None if kontakte is None else kontakte.get("trainer_is_also")
@@ -1551,10 +1219,7 @@ def unreachable_seats(*, row: Mapping[str, Any], states: Mapping[tuple[Any, str 
 
 
 def with_delivery(row: Mapping[str, Any], states: Mapping[tuple[Any, str | None], FLOutboxStatus], *, today: str) -> dict[str, Any]:
-    """A stored application with each seat's last mail and its state beside its bookkeeping, as every read serves it.
-
-    The state is `state_of`'s, the one a reopened link shows, so the administrator's page and the person's never disagree.
-    """
+    """A stored application with each seat's last mail and the state a reopened link shows, so the two pages never disagree."""
 
     return {
         **row,

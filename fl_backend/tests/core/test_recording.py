@@ -1,10 +1,4 @@
-"""
-CORE · the closed list of acts against the lines that record them
-
-Each act is one hand-written `record_act` line, so a line lost is a gap in the Protokoll nothing else notices. `pyright`
-holds a constant to the list; only this walk holds the list to the constants, and each line leaving out who acted to the
-routes that bind an administrator.
-"""
+"""The closed list of acts against the hand-written `record_act` lines, a line lost being a gap in the Protokoll nothing else notices."""
 
 import ast
 from collections.abc import Iterator, Sequence
@@ -16,6 +10,9 @@ from app.core import recording
 from app.core.recording import FLAction
 
 SOURCE = Path(recording.__file__).parents[1]
+
+# Acts no line records, kept in the list so a stored row of them still reads.
+STORED_ONLY: frozenset[FLAction] = frozenset({"saison.spielplan_recreated"})
 
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
 
@@ -100,7 +97,9 @@ def _recorded() -> set[str]:
 
 
 def test_every_action_has_its_line_and_every_line_its_action():
-    assert _recorded() == set(get_args(FLAction.__value__))
+    """pyright holds each recorded constant to the list, and only this walk holds the list to the lines."""
+
+    assert _recorded() == set(get_args(FLAction.__value__)) - STORED_ONLY
 
 
 @dataclass(frozen=True)
@@ -132,10 +131,7 @@ def _top_levels() -> list[_TopLevel]:
 
 
 def _entries(top_level: _TopLevel, top_levels: Sequence[_TopLevel], walked: set[_TopLevel]) -> Iterator[Path]:
-    """The file of every statement a call of `top_level` can come in from, each one nothing else reads.
-
-    By name, as the walk above, so a namesake's reader counts as a caller too: that can only add an entry.
-    """
+    """The file of every statement nothing else reads that a call of `top_level` can come in from, a namesake by name only adding one."""
 
     callers = [other for other in top_levels if top_level.name in other.reads and other.name != top_level.name] if top_level.name else []
     if not callers:

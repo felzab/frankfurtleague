@@ -625,9 +625,10 @@ shown and never refused, and two new schools are never a Dublette.\
 ### `subject`
 
 **Is:** the data-protection subject one mailbox stands for: the league records it matches, composed
-at read time. They are its confirmed contact seats and referee rows as lists, and its one pupil row
-or none, beside the flag `unconfirmed` and the `admin_tier` of any grant; nothing stores one. It
-answers records, never a count of people, and is not yet a `Funktion`.\
+at read time. They are its confirmed contact seats on a season granting a panel and its referee rows
+as lists, and its one pupil row or none, beside the flag `unconfirmed` and the `admin_tier` of any
+grant; nothing stores one. It answers records, never a count of people, and is not yet a
+`Funktion`.\
 **In code:** `fl_backend/app/api/identity/schemas.py :: FLSubjectResponse`, composed by
 `fl_backend/app/api/identity/crud.py :: find_subject`.
 
@@ -635,9 +636,9 @@ answers records, never a count of people, and is not yet a `Funktion`.\
 
 **Is:** what a person is on screen: one contact seat, pupil row or referee row, or administration,
 each admitting the signed-in person to a panel. Its plural is `Funktionen`, and „Funktion wechseln“
-switches between them. It is neither the wire's `subject`, which it narrows, nor a `seat`, the
+switches between them. It is neither the wire's `subject`, which it is read from, nor a `seat`, the
 record one kind of it stands on, nor `rolle`, the captaincy.\
-**In code:** `fl_backend/app/api/identity/crud.py :: roles_of`, narrowed by
+**In code:** `fl_backend/app/api/identity/crud.py :: roles_of`, its seats narrowed by
 `fl_backend/app/api/identity/services.py :: grants_a_panel`;
 `fl_frontend/src/core/roles.ts :: rolesOf`.
 

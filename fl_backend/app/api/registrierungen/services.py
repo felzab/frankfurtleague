@@ -1,7 +1,4 @@
-"""Every predicate here takes values and never a collection or a session.
-
-The router does the reading, so a refusal is judged against what the submission's own transaction can see.
-"""
+"""The registrations' judgements, and the documents and filters they write and read."""
 
 from collections.abc import Iterable, Mapping, Sequence
 from http import HTTPStatus
@@ -13,7 +10,7 @@ from app.api.saisons.services import entry_is_a_nominee
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, link_expired, link_invalid
+from app.core.exceptions import APIError, link_invalid
 from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import TextVersions, compose_initial, compose_renewed
 from app.shared.folding import person_name_key, sign_in_identifier
@@ -41,14 +38,10 @@ def saison_takes_registrierungen(*, saison_status: Any, registrierung: Any) -> b
 
 
 def find_closed_refusal(*, saison_status: Any, registrierung: Any, entered: bool) -> APIError | None:
-    """`registrierung_closed`: this season takes no registration today, or the season holds no row of the link's club.
+    """`registrierung_closed`: this season takes no registration today, or the season holds no row of the link's club."""
 
-    One code for every way `saison_takes_registrierungen` says no: naming which would report a season's administrative
-    state to an anonymous visitor. A club out of the season answers it too rather than the squad write's
-    `kader_team_not_in_saison`, which is worded for an administrator entering a player; the link's view tells the two
-    apart by its `running` and `team_entered`.
-    """
-
+    # One code for every way the season says no, a club out of it included, since naming which would report a season's
+    # administrative state to an anonymous visitor.
     if entered and saison_takes_registrierungen(saison_status=saison_status, registrierung=registrierung):
         return None
 
@@ -56,10 +49,7 @@ def find_closed_refusal(*, saison_status: Any, registrierung: Any, entered: bool
 
 
 def find_team_departed_refusal(*, austritt: Any) -> APIError | None:
-    """`link_invalid`: the invite's team has left the season, so its link opens nothing, as a revoked invite's does.
-
-    The record's presence and never its `date`.
-    """
+    """`link_invalid`: the invitation's team holds an `austritt`, whatever its `date`, so its link opens nothing, as a revoked one's does."""
 
     if austritt is None:
         return None
@@ -68,11 +58,7 @@ def find_team_departed_refusal(*, austritt: Any) -> APIError | None:
 
 
 def find_stufe_refusal(*, stufe: Any, allowed_stufen: Sequence[str]) -> APIError | None:
-    """`registrierung_stufe_not_allowed`: the season's rules do not offer this Stufe.
-
-    A null passes: the form may leave it unanswered. Refused server-side because
-    the rule protects a stored row, and nobody has stored this one.
-    """
+    """`registrierung_stufe_not_allowed`: the season's rules do not offer this Stufe."""
 
     if stufe is None or stufe in allowed_stufen:
         return None
@@ -81,12 +67,10 @@ def find_stufe_refusal(*, stufe: Any, allowed_stufen: Sequence[str]) -> APIError
 
 
 def admits_a_nominee(*, kader_raw: Mapping[str, Any] | None, registrierung: Mapping[str, Any] | None, submitted_at: str) -> bool:
-    """Whether admitting a registration enters a Nachnominierung, which the cap does not hold.
+    """Whether admitting a registration enters a Nachnominierung, which the cap does not hold."""
 
-    The person's stored mark of the season first, never lifted within it whatever the window has moved to since; else
-    the season's window, judged on the day the pupil submitted and never today.
-    """
-
+    # The person's stored mark of the season first, never lifted within it whatever the window has moved to since; else
+    # the season's window, judged on the day the pupil submitted and never today.
     return (kader_raw is not None and bool(kader_raw["is_nachnominiert"])) or entry_is_a_nominee(registrierung=registrierung, day=submitted_at)
 
 
@@ -94,7 +78,6 @@ def compose_registrierung(
     *,
     saison_id: str,
     team_id: Any,
-    invitation_id: Any,
     first_name: str,
     last_name: str,
     email: str,
@@ -104,16 +87,13 @@ def compose_registrierung(
     confirmation: dict[str, Any],
     today: str,
 ) -> dict[str, Any]:
-    """One pending registration as the submission writes it.
+    """One pending registration as the submission writes it."""
 
-    No late-entry marker of either spelling: it is a fact about the squad entry an admission writes
-    weeks later, and one derived here would carry the wrong season's state.
-    """
-
+    # No late-entry marker of either spelling: it is a fact about the squad entry an admission writes
+    # weeks later, and one derived here would carry the wrong season's state.
     return {
         "saison_id": saison_id,
         "team_id": team_id,
-        "invitation_id": invitation_id,
         "submitted_at": today,
         "status": SUBMITTED,
         "first_name": first_name,
@@ -138,28 +118,29 @@ REGISTRIERUNG_LINK: Final = FLOutboxLink(paths=["confirmation.token_hashes"], ad
 
 
 def compose_confirmation(*, today: str, deadline: str, mailed: bool) -> dict[str, Any]:
-    """The confirmation bookkeeping a submission, or a move of an unconfirmed row, writes: owed today, no link until the hand-out mints one.
+    """The confirmation bookkeeping a submission, or a move of an unconfirmed row, writes: owed today, no link until the hand-out mints one."""
 
-    `deadline` is stored rather than derived from `sent_at` and the bound, so raising the bound
-    never moves the deadline of a link already in somebody's inbox. A row past `OPEN_LINKS_PER_MAILBOX` is owed no mail:
-    its `sent_at` is null, and it lapses on its `deadline` as any unconfirmed row does.
-    """
-
+    # `deadline` is stored rather than derived, so raising the bound never moves the deadline of a link already in somebody's
+    # inbox; a row owed no mail holds a null `sent_at` and lapses on its `deadline` all the same.
     return {"token_hashes": [], "sent_at": today if mailed else None, "deadline": deadline}
 
 
+def registrierung_reference(registrierung_id: Any) -> FLOutboxReference:
+    """The registration a mail is about, with no seat, as a registration has one person, its pupil."""
+
+    return FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=registrierung_id, seat=None)
+
+
 def confirmation_mail(*, registrierung_id: Any, key: str, address: str, team: str, saison_id: str, deadline: str) -> OwedMail:
-    """The pupil's confirmation mail, its link minted at the hand-out while the row still holds `address`.
+    """The pupil's confirmation mail, its link minted at the hand-out while the row still holds `address`."""
 
-    `team` is the junction row's name, off the club's season row and never a payload: anyone holding the team's link
-    could otherwise word the league's message. `deadline` is the one `compose_confirmation` stores.
-    """
-
+    # `team` is the club's season row's name and never a payload's, which would let anyone holding the team's link word
+    # the league's message.
     return OwedMail(
         key=key,
         to=address,
         data=FLRegistrierungLinkData(kind="registrierung_confirmation", team=team, saison_id=saison_id, deadline=deadline),
-        reference=FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=registrierung_id, seat=None),
+        reference=registrierung_reference(registrierung_id),
         link=REGISTRIERUNG_LINK,
     )
 
@@ -176,47 +157,27 @@ def build_open_link_filter(*, saison_id: str, address: str) -> Mapping[str, Any]
     }
 
 
-def registrierung_is_confirmed(*, einwilligung: Any) -> bool:
-    """Whether the pupil answered their own link, which is what makes a row admissible.
-
-    Off the consent record's own stamp, never the `confirmation` block beside it: that one says a
-    message went out rather than that anybody answered.
-    """
-
-    return is_confirmed(einwilligung)
-
-
 # No token hash leaves a team's read of its registration. An exclusion: an inclusion list would restate every field
 # a registration holds.
 WITHOUT_TOKEN_HASHES: Mapping[str, int] = {"confirmation.token_hashes": 0}
 
 
 def build_registrierungen_sort() -> list[tuple[str, int]]:
-    """The pending list's order: newest first by `submitted_at`, tie-broken by `_id` in the same direction.
+    """The pending list's order: newest first by `submitted_at`, tie-broken by `_id` in the same direction."""
 
-    One key, the one the collection's queue index sorts on: a second would plan a blocking sort over a
-    list an outside form writes. The pair is that index's own key order, so the read walks it.
-    """
-
+    # The queue index's own key order, so the read walks it rather than planning a blocking sort over a list an outside
+    # form writes.
     return [("submitted_at", -1), ("_id", -1)]
 
 
 def build_confirmation_filter(*, token_hash: str) -> Mapping[str, Any]:
-    """Every link the row was mailed.
-
-    No status term: a link reopened on a decided registration shows its own state rather than
-    reading as a token nothing knows.
-    """
+    """Every link the row was mailed, with no status term, so a link reopened on a decided registration shows its own state."""
 
     return {"confirmation.token_hashes": token_hash}
 
 
-# What the link's view and its answer read. An inclusion, so the rest of a registration -- the names, the address, the
-# shirt number, the position and the Stufe -- is what this base-tier read cannot serve; the `_id` it carries keys the
-# answer's write, and the view builds its answer field by field.
-
-# Neither hash is projected: the filter above matches on them, and a hash a handler never reads is a
-# credential carried through a base-tier request for nothing.
+# What the link's view and its answer read: an inclusion, so this base-tier read serves no name, address or hash, a hash
+# no handler reads being a credential carried for nothing.
 CONFIRMATION_FIELDS: Mapping[str, int] = {
     "confirmation.deadline": 1,
     "status": 1,
@@ -227,64 +188,34 @@ CONFIRMATION_FIELDS: Mapping[str, int] = {
 }
 
 
-def stored_deadline(confirmation: Any) -> Any:
-    """The day the row's link stops answering, as its block stores it, or `None` where it holds no block."""
-
-    return confirmation.get("deadline") if isinstance(confirmation, Mapping) else None
-
-
-def link_is_over(*, confirmation: Any, status: Any, departed: bool, today: str) -> bool:
+def link_is_over(*, confirmation: Mapping[str, Any], status: Any, departed: bool, today: str) -> bool:
     """Whether the link is over: the registration was decided, its club has left the season, or its deadline has passed."""
 
     # A departed club takes no one in, so a link still asking would collect an answer nobody can admit.
     if status != SUBMITTED or departed:
         return True
 
-    deadline = stored_deadline(confirmation)
-
-    # No readable deadline is over rather than running: nothing about such a block can say it runs.
-    return not isinstance(deadline, str) or deadline_passed(deadline=deadline, today=today)
+    return deadline_passed(deadline=confirmation["deadline"], today=today)
 
 
 def state_of(*, registrierung_raw: Mapping[str, Any], departed: bool, today: str) -> FLConfirmationState:
-    """What a reopened link shows: a stamp over the deadline.
+    """What a reopened link shows, a stamp over the deadline, so a pupil who answered on the last valid day is shown that they did."""
 
-    A pupil who answered on the last valid day is shown that they did.
-    """
-
-    if registrierung_is_confirmed(einwilligung=registrierung_raw.get("einwilligung")):
+    if is_confirmed(registrierung_raw.get("einwilligung")):
         return "confirmed"
 
-    over = link_is_over(
-        confirmation=registrierung_raw.get("confirmation"), status=registrierung_raw.get("status"), departed=departed, today=today
-    )
+    over = link_is_over(confirmation=registrierung_raw["confirmation"], status=registrierung_raw.get("status"), departed=departed, today=today)
 
     return "expired" if over else "valid"
 
 
-def find_expired_token_refusal(*, confirmation: Any, status: Any, departed: bool, today: str) -> APIError | None:
-    """Why this link is over, or `None`. Judged after the stamp: a registration decided while the link stood open takes no answer either."""
-
-    return link_expired() if link_is_over(confirmation=confirmation, status=status, departed=departed, today=today) else None
-
-
 def find_already_confirmed_refusal(*, einwilligung: Any) -> APIError | None:
-    """Why this registration takes no second answer, or `None`. The single use: the stamp is what spends a link, never a nulled hash."""
+    """Why this registration takes no second answer, or `None`: the stamp is what spends a link, never a nulled hash."""
 
-    if not registrierung_is_confirmed(einwilligung=einwilligung):
+    if not is_confirmed(einwilligung):
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.CONFIRMATION_EXISTS)
-
-
-def build_addresses_filter(addresses: Iterable[str]) -> Mapping[str, Any]:
-    """The persons stored under these folded addresses, matched as `uniq_spieler_email` serves it.
-
-    The `$type` term is the index's partial filter: an equality alone does not imply it, and without
-    it the planner scans every person.
-    """
-
-    return {"email": {"$in": sorted(set(addresses)), "$type": "string"}}
 
 
 PERSON_IDENTITY_FIELDS: tuple[str, ...] = ("first_name", "last_name")
@@ -303,20 +234,14 @@ def person_name(raw: Mapping[str, Any]) -> tuple[str, ...] | None:
 def compose_confirmation_update(
     *, birth_date: str, scope: str, media: bool, text_versions: TextVersions, today: str, at: str
 ) -> Mapping[str, Any]:
-    """The one `$set` a confirmation is: the whole consent record beside the date.
-
-    The two land together, and between two writes the row
-    would hold a birthdate nobody had yet consented to the league keeping.
-    """
+    """The one `$set` a confirmation is, the consent record beside the date, so no row holds a birthdate nobody consented to keeping."""
 
     # Born whole rather than moved: the submission stores no record and a second press is refused, so
     # no earlier choice stands on this block; the admission carries its evidence onto the person.
     record = compose_initial(
         block={
             "scope": scope,
-            # `date` and `confirmed_at` are one day here: this press is both the giving of the
-            # consent and the confirming of it.
-            "date": today,
+            # This press is both the giving of the consent and the confirming of it.
             "confirmed_at": today,
             "media": media,
         },
@@ -327,7 +252,6 @@ def compose_confirmation_update(
     return {"$set": {"birth_date": birth_date, "einwilligung": record}}
 
 
-# The other member of the status enum, read by the clock below and written by the team's decline.
 DECLINED: Final = "declined"
 
 # The consent stamp, at the path a null `einwilligung` and a null stamp both answer: null matches a
@@ -342,11 +266,7 @@ def build_undecided_filter(*, saison_id: str) -> Mapping[str, Any]:
 
 
 def build_unconfirmed_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
-    """Every submitted row nobody confirmed whose link's deadline is behind it, the deadline's own day still answering.
-
-    A comparison matches one BSON type, so a row carrying no readable deadline is never taken: the date the clock counts
-    from is the one thing it needs.
-    """
+    """Every submitted row nobody confirmed whose link's deadline is behind it, the deadline's own day still answering."""
 
     return {"saison_id": saison_id, "status": SUBMITTED, **_UNCONFIRMED, "confirmation.deadline": {"$lt": today}}
 
@@ -367,12 +287,10 @@ def build_open_filter(*, saison_id: str, team_id: Any) -> Mapping[str, Any]:
 
 
 def build_confirmed_open_filter(*, saison_id: str, team_id: Any) -> Mapping[str, Any]:
-    """One team's pending rows a pupil confirmed, stating `registrierungen_saison_id_team_id_confirmed_queue`'s partial filter whole.
+    """One team's pending rows a pupil confirmed, stating `registrierungen_saison_id_team_id_confirmed_queue`'s partial filter whole."""
 
-    A stamp is a stored day, so `$type` matches exactly the confirmed rows; `$ne: null` would match them too and keep the
-    planner off the partial index.
-    """
-
+    # A stamp is a stored day, so `$type` matches exactly the confirmed rows; `$ne: null` would match them too and keep the
+    # planner off the partial index.
     return {**build_open_filter(saison_id=saison_id, team_id=team_id), "einwilligung.confirmed_at": {"$type": "string"}}
 
 
@@ -396,23 +314,16 @@ def build_erasure_registrierung_filter(*identifiers: str) -> Mapping[str, Any]:
 
 
 def build_admission_erasure_filter(*, registrierung_id: Any, saison_id: str, address: str) -> Mapping[str, Any]:
-    """The admitted registration and every other pending one of its address in its season, whichever team each was for.
+    """The admitted registration and every other pending one of its address in its season, whichever team each was for."""
 
-    Once the person plays, each of the others is refused as already in a squad, a season holding one squad row per
-    person, and the decline left as its only press would mail the pupil just admitted. Keyed on the fold the admission
-    resolves the person by, never on the mailbox's plus-tagged forms: each of those resolves to another person.
-    """
-
+    # Keyed on the fold, never on the mailbox's plus-tagged forms, each of which resolves to another person.
     return {"saison_id": saison_id, "$or": [{"_id": registrierung_id}, dict(build_own_registrierung_filter(address))]}
 
 
 def find_unconfirmed_refusal(*, einwilligung: Any) -> APIError | None:
-    """`registrierung_unconfirmed`: the pupil has not answered their own link, so nobody may admit them yet.
+    """`registrierung_unconfirmed`: the pupil has not answered their own link, so nobody may admit them yet."""
 
-    Asked at the write as well as marked on the read: the list and the press are two requests.
-    """
-
-    if registrierung_is_confirmed(einwilligung=einwilligung):
+    if is_confirmed(einwilligung):
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.REGISTRIERUNG_UNCONFIRMED)
@@ -454,11 +365,9 @@ def find_person_refusal(
 
 
 def find_already_in_kader_refusal(*, kader_raw: Mapping[str, Any] | None) -> APIError | None:
-    """`registrierung_already_in_kader`: the person already plays in a squad this season, and a season holds one row per player.
+    """`registrierung_already_in_kader`: the person already plays in a squad this season, and a season holds one row per player."""
 
-    A retired row is no refusal: the admission rewrites it, whichever team it was on.
-    """
-
+    # A retired row is no refusal: the admission rewrites it, whichever team it was on.
     if kader_raw is None or kader_raw.get("inactive_since") is not None:
         return None
 
@@ -472,11 +381,6 @@ def nummern_in_kader(rows: Iterable[Mapping[str, Any]]) -> frozenset[str]:
 
 
 def _person_fields(*, registrierung_raw: Mapping[str, Any], address: str) -> dict[str, Any]:
-    # Here as well as in the `spieler` record model, which the read-back alone applies: every person the admission
-    # writes passes here, and the administrator's edit requires one by its payload.
-    if not person_name_key(registrierung_raw.get("first_name")):
-        raise ValueError("a registration carrying no forename names no person")
-
     return {
         **{field: registrierung_raw[field] for field in (*PERSON_IDENTITY_FIELDS, "birth_date")},
         "email": address,
@@ -484,18 +388,10 @@ def _person_fields(*, registrierung_raw: Mapping[str, Any], address: str) -> dic
 
 
 def compose_person_update(*, registrierung_raw: Mapping[str, Any], saved: Any, address: str) -> Mapping[str, Any]:
-    """What an admission writes onto a matched person: the registration's name, birthdate, address and consent.
-
-    Renewed as the confirmation page promised, each choice only where set later; `saved` is read
-    in the admission's transaction.
-    """
+    """What an admission writes onto a matched person: the registration's name, birthdate, address and consent."""
 
     fields = _person_fields(registrierung_raw=registrierung_raw, address=address)
-    # No write stores a person without a record, so a matched person holding none is a hand edit: renewing fails on the
-    # dotted paths below, and leaving it keeps a person nobody asked.
-    if not isinstance(saved, Mapping):
-        raise ValueError("a matched person holding no consent record is no person to admit")
-
+    # Renewed over `saved`, read in the admission's transaction, each choice only where set later.
     renewed = compose_renewed(
         path="einwilligung",
         saved=saved,
@@ -514,15 +410,13 @@ def compose_person(*, spieler_id: Any, registrierung_raw: Mapping[str, Any], add
 
 
 def compose_kader_fields(*, registrierung_raw: Mapping[str, Any], team_id: Any, is_nachnominiert: bool) -> dict[str, Any]:
-    """The squad row's fields, written fresh or onto this person's retired row.
-
-    No `rolle`: a registration carries none, and a retired row's captaincy would return to a squad
-    that may have given it away.
-    """
+    """The squad row's fields, written fresh or onto this person's retired row."""
 
     return {
         "team_id": team_id,
         **{field: registrierung_raw.get(field) for field in ("nummer", "position", "stufe")},
+        # No `rolle`: a registration carries none, and a retired row's captaincy would return to a squad
+        # that may have given it away.
         "rolle": None,
         "is_nachnominiert": is_nachnominiert,
         "inactive_since": None,

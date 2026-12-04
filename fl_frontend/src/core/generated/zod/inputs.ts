@@ -10,20 +10,14 @@ import * as zod from "zod";
  * be, and writes nothing where it would land.
  * @summary Start a change of the signed-in person's address
  */
-export const accountPostAddressChangeQueryDryRunDefault = false;
-
-export const AccountPostAddressChangeQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(accountPostAddressChangeQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
+export const accountPostAddressChangeBodyEmailMin = 1;
 export const accountPostAddressChangeBodyEmailMax = 254;
 
-export const AccountPostAddressChangeBody = zod.object({
-  email: zod.string().min(1).max(accountPostAddressChangeBodyEmailMax),
-});
+export const AccountPostAddressChangeBody = zod
+  .object({
+    email: zod.string().min(accountPostAddressChangeBodyEmailMin).max(accountPostAddressChangeBodyEmailMax),
+  })
+  .describe("One mailbox, in the body: an address on a path or in a query reaches the edge's access line.");
 
 /**
  * The newest 50 acts the filters keep, starting after `cursor` where one is given.
@@ -87,23 +81,16 @@ export const ActionLogGetActionLogBody = zod
  * writes nothing.
  * @summary Start an address change for a person who says they cannot sign in
  */
-export const addressChangePostAddressChangeAdminQueryDryRunDefault = false;
-
-export const AddressChangePostAddressChangeAdminQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(addressChangePostAddressChangeAdminQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
+export const addressChangePostAddressChangeAdminBodyAddressMin = 1;
 export const addressChangePostAddressChangeAdminBodyAddressMax = 254;
 
+export const addressChangePostAddressChangeAdminBodyEmailMin = 1;
 export const addressChangePostAddressChangeAdminBodyEmailMax = 254;
 
 export const AddressChangePostAddressChangeAdminBody = zod
   .object({
-    address: zod.string().min(1).max(addressChangePostAddressChangeAdminBodyAddressMax),
-    email: zod.string().min(1).max(addressChangePostAddressChangeAdminBodyEmailMax),
+    address: zod.string().min(addressChangePostAddressChangeAdminBodyAddressMin).max(addressChangePostAddressChangeAdminBodyAddressMax),
+    email: zod.string().min(addressChangePostAddressChangeAdminBodyEmailMin).max(addressChangePostAddressChangeAdminBodyEmailMax),
   })
   .describe("The address a change starts on, and the address it goes to.");
 
@@ -114,6 +101,7 @@ export const AddressChangePostAddressChangeAdminBody = zod
  * @summary Say which address a live change would move to
  */
 export const addressChangeGetAddressChangeAddressBodyAddressChangeIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+export const addressChangeGetAddressChangeAddressBodyTokenOneMin = 1;
 export const addressChangeGetAddressChangeAddressBodyTokenOneMax = 128;
 
 export const addressChangeGetAddressChangeAddressBodyTokenOneRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
@@ -125,7 +113,7 @@ export const AddressChangeGetAddressChangeAddressBody = zod
       .union([
         zod
           .string()
-          .min(1)
+          .min(addressChangeGetAddressChangeAddressBodyTokenOneMin)
           .max(addressChangeGetAddressChangeAddressBodyTokenOneMax)
           .regex(addressChangeGetAddressChangeAddressBodyTokenOneRegExp),
         zod.null(),
@@ -141,13 +129,18 @@ export const AddressChangeGetAddressChangeAddressBody = zod
  * `effective_from` say; the address on file's confirmation of the person's own change only mails the new mailbox its link.
  * @summary Confirm or decline a pending address
  */
+export const addressChangePostAddressChangeAnswerBodyTokenMin = 1;
 export const addressChangePostAddressChangeAnswerBodyTokenMax = 128;
 
 export const addressChangePostAddressChangeAnswerBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const AddressChangePostAddressChangeAnswerBody = zod.object({
   answer: zod.enum(["confirmed", "declined"]),
-  token: zod.string().min(1).max(addressChangePostAddressChangeAnswerBodyTokenMax).regex(addressChangePostAddressChangeAnswerBodyTokenRegExp),
+  token: zod
+    .string()
+    .min(addressChangePostAddressChangeAnswerBodyTokenMin)
+    .max(addressChangePostAddressChangeAnswerBodyTokenMax)
+    .regex(addressChangePostAddressChangeAnswerBodyTokenRegExp),
 });
 
 /**
@@ -156,13 +149,18 @@ export const AddressChangePostAddressChangeAnswerBody = zod.object({
  * The person's own change offers this link no stop until its address on file confirmed it.
  * @summary Stop a pending address change
  */
+export const addressChangePostAddressChangeStopBodyTokenMin = 1;
 export const addressChangePostAddressChangeStopBodyTokenMax = 128;
 
 export const addressChangePostAddressChangeStopBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const AddressChangePostAddressChangeStopBody = zod
   .object({
-    token: zod.string().min(1).max(addressChangePostAddressChangeStopBodyTokenMax).regex(addressChangePostAddressChangeStopBodyTokenRegExp),
+    token: zod
+      .string()
+      .min(addressChangePostAddressChangeStopBodyTokenMin)
+      .max(addressChangePostAddressChangeStopBodyTokenMax)
+      .regex(addressChangePostAddressChangeStopBodyTokenRegExp),
   })
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
 
@@ -173,13 +171,18 @@ export const AddressChangePostAddressChangeStopBody = zod
  * is kept.
  * @summary What one address link opens
  */
+export const addressChangeGetAddressChangeViewBodyTokenMin = 1;
 export const addressChangeGetAddressChangeViewBodyTokenMax = 128;
 
 export const addressChangeGetAddressChangeViewBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const AddressChangeGetAddressChangeViewBody = zod
   .object({
-    token: zod.string().min(1).max(addressChangeGetAddressChangeViewBodyTokenMax).regex(addressChangeGetAddressChangeViewBodyTokenRegExp),
+    token: zod
+      .string()
+      .min(addressChangeGetAddressChangeViewBodyTokenMin)
+      .max(addressChangeGetAddressChangeViewBodyTokenMax)
+      .regex(addressChangeGetAddressChangeViewBodyTokenRegExp),
   })
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
 
@@ -188,12 +191,13 @@ export const AddressChangeGetAddressChangeViewBody = zod
  * @summary Take the carries done off their changes
  */
 export const addressChangePostAddressChangeMovesDoneBodyIdsItemRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+export const addressChangePostAddressChangeMovesDoneBodyIdsMin = 1;
 export const addressChangePostAddressChangeMovesDoneBodyIdsMax = 1024;
 
 export const AddressChangePostAddressChangeMovesDoneBody = zod.object({
   ids: zod
     .array(zod.string().regex(addressChangePostAddressChangeMovesDoneBodyIdsItemRegExp))
-    .min(1)
+    .min(addressChangePostAddressChangeMovesDoneBodyIdsMin)
     .max(addressChangePostAddressChangeMovesDoneBodyIdsMax),
 });
 
@@ -327,26 +331,23 @@ export const AufstellungenPutAufstellungBody = zod
  * Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
  *
  * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A
- * `dry_run` is refused as the ban would be, and answers 204 and writes nothing where it would land.
+ * `dry_run` is refused as the ban would be, and writes nothing.
  * @summary Ban an email address
  */
-export const banListPostBanListEntryQueryDryRunDefault = false;
-
-export const BanListPostBanListEntryQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(banListPostBanListEntryQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
+export const banListPostBanListEntryBodyBanReasonMin = 1;
 export const banListPostBanListEntryBodyBanReasonMax = 500;
 
 export const banListPostBanListEntryBodyBanReasonRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
+export const banListPostBanListEntryBodyEmailMin = 1;
 export const banListPostBanListEntryBodyEmailMax = 254;
 
 export const BanListPostBanListEntryBody = zod.object({
-  ban_reason: zod.string().min(1).max(banListPostBanListEntryBodyBanReasonMax).regex(banListPostBanListEntryBodyBanReasonRegExp),
-  email: zod.string().min(1).max(banListPostBanListEntryBodyEmailMax),
+  ban_reason: zod
+    .string()
+    .min(banListPostBanListEntryBodyBanReasonMin)
+    .max(banListPostBanListEntryBodyBanReasonMax)
+    .regex(banListPostBanListEntryBodyBanReasonRegExp),
+  email: zod.string().min(banListPostBanListEntryBodyEmailMin).max(banListPostBanListEntryBodyEmailMax),
   notify: zod.boolean(),
 });
 
@@ -361,49 +362,49 @@ export const BanListDeleteBanListEntryParams = zod.object({
 });
 
 /**
- * The season's applications, newest first, holding nothing of a person, and what an acceptance would meet there.
- *
- * A long list is cut, but every application with a confirmed seat is served past the cut.
- * @summary One Saison's Bewerbungen for its list
- */
-export const BewerbungenGetBewerbungenAdminQueryParams = zod.object({
-  saison_id: zod.string(),
-});
-
-/**
  * Store one school's application to play one season, and mail each contact person their confirmation link, one per person.
  *
- * A second press with an `Idempotency-Key` already stored answers the application that key holds and stores nothing.
+ * A second press with an `Idempotency-Key` already stored answers as the first did and stores nothing.
  * @summary Submit a Bewerbung
  */
+export const bewerbungenPostBewerbungBodyKaderExpectedSizeMin = 1;
 export const bewerbungenPostBewerbungBodyKaderExpectedSizeMax = 200;
 
 export const bewerbungenPostBewerbungBodyKaderGoodSpielerMin = 0;
 export const bewerbungenPostBewerbungBodyKaderGoodSpielerMax = 200;
 
+export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonEmailMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonEmailMax = 254;
 
+export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonFirstNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonFirstNameMax = 80;
 
 export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonLastNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonLastNameMax = 80;
 
 export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
 export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonPhoneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
+export const bewerbungenPostBewerbungBodyKontakteStellvertretungEmailMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungEmailMax = 254;
 
+export const bewerbungenPostBewerbungBodyKontakteStellvertretungFirstNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungFirstNameMax = 80;
 
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameMax = 80;
 
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungPhoneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
+export const bewerbungenPostBewerbungBodyKontakteTrainerEmailMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteTrainerEmailMax = 254;
 
+export const bewerbungenPostBewerbungBodyKontakteTrainerFirstNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteTrainerFirstNameMax = 80;
 
 export const bewerbungenPostBewerbungBodyKontakteTrainerFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const bewerbungenPostBewerbungBodyKontakteTrainerLastNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteTrainerLastNameMax = 80;
 
 export const bewerbungenPostBewerbungBodyKontakteTrainerLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
@@ -411,8 +412,10 @@ export const bewerbungenPostBewerbungBodyKontakteTrainerPhoneRegExp = new RegExp
 export const bewerbungenPostBewerbungBodySaisonIdMin = 4;
 export const bewerbungenPostBewerbungBodySaisonIdMax = 4;
 
+export const bewerbungenPostBewerbungBodySchuleOneAddressCityMin = 1;
 export const bewerbungenPostBewerbungBodySchuleOneAddressCityMax = 80;
 
+export const bewerbungenPostBewerbungBodySchuleOneAddressDistrictMin = 1;
 export const bewerbungenPostBewerbungBodySchuleOneAddressDistrictMax = 80;
 
 export const bewerbungenPostBewerbungBodySchuleOneAddressHouseNumberMax = 16;
@@ -422,16 +425,20 @@ export const bewerbungenPostBewerbungBodySchuleOneAddressPostcodeMin = 5;
 export const bewerbungenPostBewerbungBodySchuleOneAddressPostcodeMax = 5;
 
 export const bewerbungenPostBewerbungBodySchuleOneAddressPostcodeRegExp = new RegExp("^[0-9]{5}$");
+export const bewerbungenPostBewerbungBodySchuleOneAddressStreetMin = 1;
 export const bewerbungenPostBewerbungBodySchuleOneAddressStreetMax = 120;
 
+export const bewerbungenPostBewerbungBodySchuleOneFullNameMin = 1;
 export const bewerbungenPostBewerbungBodySchuleOneFullNameMax = 120;
 
 export const bewerbungenPostBewerbungBodySchuleOneFullNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
+export const bewerbungenPostBewerbungBodySchuleOneTeamNameMin = 1;
 export const bewerbungenPostBewerbungBodySchuleOneTeamNameMax = 60;
 
 export const bewerbungenPostBewerbungBodySchuleOneTeamNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 export const bewerbungenPostBewerbungBodySchuleOneWebsiteUrlOneMax = 300;
 
+export const bewerbungenPostBewerbungBodyStufengroesseMin = 1;
 export const bewerbungenPostBewerbungBodyStufengroesseMax = 999;
 
 export const bewerbungenPostBewerbungBodyTeamIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -444,22 +451,25 @@ export const bewerbungenPostBewerbungBodyWunschgegnerOneRegExp = new RegExp("^[^
 export const BewerbungenPostBewerbungBody = zod
   .object({
     kader: zod.object({
-      expected_size: zod.int().min(1).max(bewerbungenPostBewerbungBodyKaderExpectedSizeMax),
+      expected_size: zod.int().min(bewerbungenPostBewerbungBodyKaderExpectedSizeMin).max(bewerbungenPostBewerbungBodyKaderExpectedSizeMax),
       good_spieler: zod.int().min(bewerbungenPostBewerbungBodyKaderGoodSpielerMin).max(bewerbungenPostBewerbungBodyKaderGoodSpielerMax),
     }),
     kontakte: zod
       .object({
         ansprechperson: zod
           .object({
-            email: zod.string().min(1).max(bewerbungenPostBewerbungBodyKontakteAnsprechpersonEmailMax),
+            email: zod
+              .string()
+              .min(bewerbungenPostBewerbungBodyKontakteAnsprechpersonEmailMin)
+              .max(bewerbungenPostBewerbungBodyKontakteAnsprechpersonEmailMax),
             first_name: zod
               .string()
-              .min(1)
+              .min(bewerbungenPostBewerbungBodyKontakteAnsprechpersonFirstNameMin)
               .max(bewerbungenPostBewerbungBodyKontakteAnsprechpersonFirstNameMax)
               .regex(bewerbungenPostBewerbungBodyKontakteAnsprechpersonFirstNameRegExp),
             last_name: zod
               .string()
-              .min(1)
+              .min(bewerbungenPostBewerbungBodyKontakteAnsprechpersonLastNameMin)
               .max(bewerbungenPostBewerbungBodyKontakteAnsprechpersonLastNameMax)
               .regex(bewerbungenPostBewerbungBodyKontakteAnsprechpersonLastNameRegExp),
             phone: zod.string().regex(bewerbungenPostBewerbungBodyKontakteAnsprechpersonPhoneRegExp),
@@ -467,15 +477,18 @@ export const BewerbungenPostBewerbungBody = zod
           .describe("One of the three people, as a member of the public submits them, without a birthdate."),
         stellvertretung: zod
           .object({
-            email: zod.string().min(1).max(bewerbungenPostBewerbungBodyKontakteStellvertretungEmailMax),
+            email: zod
+              .string()
+              .min(bewerbungenPostBewerbungBodyKontakteStellvertretungEmailMin)
+              .max(bewerbungenPostBewerbungBodyKontakteStellvertretungEmailMax),
             first_name: zod
               .string()
-              .min(1)
+              .min(bewerbungenPostBewerbungBodyKontakteStellvertretungFirstNameMin)
               .max(bewerbungenPostBewerbungBodyKontakteStellvertretungFirstNameMax)
               .regex(bewerbungenPostBewerbungBodyKontakteStellvertretungFirstNameRegExp),
             last_name: zod
               .string()
-              .min(1)
+              .min(bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameMin)
               .max(bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameMax)
               .regex(bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameRegExp),
             phone: zod.string().regex(bewerbungenPostBewerbungBodyKontakteStellvertretungPhoneRegExp),
@@ -483,15 +496,18 @@ export const BewerbungenPostBewerbungBody = zod
           .describe("One of the three people, as a member of the public submits them, without a birthdate."),
         trainer: zod
           .object({
-            email: zod.string().min(1).max(bewerbungenPostBewerbungBodyKontakteTrainerEmailMax),
+            email: zod
+              .string()
+              .min(bewerbungenPostBewerbungBodyKontakteTrainerEmailMin)
+              .max(bewerbungenPostBewerbungBodyKontakteTrainerEmailMax),
             first_name: zod
               .string()
-              .min(1)
+              .min(bewerbungenPostBewerbungBodyKontakteTrainerFirstNameMin)
               .max(bewerbungenPostBewerbungBodyKontakteTrainerFirstNameMax)
               .regex(bewerbungenPostBewerbungBodyKontakteTrainerFirstNameRegExp),
             last_name: zod
               .string()
-              .min(1)
+              .min(bewerbungenPostBewerbungBodyKontakteTrainerLastNameMin)
               .max(bewerbungenPostBewerbungBodyKontakteTrainerLastNameMax)
               .regex(bewerbungenPostBewerbungBodyKontakteTrainerLastNameRegExp),
             phone: zod.string().regex(bewerbungenPostBewerbungBodyKontakteTrainerPhoneRegExp),
@@ -506,8 +522,14 @@ export const BewerbungenPostBewerbungBody = zod
         .object({
           address: zod
             .object({
-              city: zod.string().min(1).max(bewerbungenPostBewerbungBodySchuleOneAddressCityMax),
-              district: zod.string().min(1).max(bewerbungenPostBewerbungBodySchuleOneAddressDistrictMax),
+              city: zod
+                .string()
+                .min(bewerbungenPostBewerbungBodySchuleOneAddressCityMin)
+                .max(bewerbungenPostBewerbungBodySchuleOneAddressCityMax),
+              district: zod
+                .string()
+                .min(bewerbungenPostBewerbungBodySchuleOneAddressDistrictMin)
+                .max(bewerbungenPostBewerbungBodySchuleOneAddressDistrictMax),
               house_number: zod
                 .string()
                 .max(bewerbungenPostBewerbungBodySchuleOneAddressHouseNumberMax)
@@ -517,18 +539,21 @@ export const BewerbungenPostBewerbungBody = zod
                 .min(bewerbungenPostBewerbungBodySchuleOneAddressPostcodeMin)
                 .max(bewerbungenPostBewerbungBodySchuleOneAddressPostcodeMax)
                 .regex(bewerbungenPostBewerbungBodySchuleOneAddressPostcodeRegExp),
-              street: zod.string().min(1).max(bewerbungenPostBewerbungBodySchuleOneAddressStreetMax),
+              street: zod
+                .string()
+                .min(bewerbungenPostBewerbungBodySchuleOneAddressStreetMin)
+                .max(bewerbungenPostBewerbungBodySchuleOneAddressStreetMax),
             })
             .describe("The school's address, with the district required."),
           full_name: zod
             .string()
-            .min(1)
+            .min(bewerbungenPostBewerbungBodySchuleOneFullNameMin)
             .max(bewerbungenPostBewerbungBodySchuleOneFullNameMax)
             .regex(bewerbungenPostBewerbungBodySchuleOneFullNameRegExp),
           schulform: zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
           team_name: zod
             .string()
-            .min(1)
+            .min(bewerbungenPostBewerbungBodySchuleOneTeamNameMin)
             .max(bewerbungenPostBewerbungBodySchuleOneTeamNameMax)
             .regex(bewerbungenPostBewerbungBodySchuleOneTeamNameRegExp),
           website_url: zod.union([zod.string().max(bewerbungenPostBewerbungBodySchuleOneWebsiteUrlOneMax), zod.null()]),
@@ -536,7 +561,7 @@ export const BewerbungenPostBewerbungBody = zod
         .describe("The club a new school proposes, bounded and stripped for the write."),
       zod.null(),
     ]),
-    stufengroesse: zod.int().min(1).max(bewerbungenPostBewerbungBodyStufengroesseMax),
+    stufengroesse: zod.int().min(bewerbungenPostBewerbungBodyStufengroesseMin).max(bewerbungenPostBewerbungBodyStufengroesseMax),
     team_id: zod.union([zod.string().regex(bewerbungenPostBewerbungBodyTeamIdOneRegExp), zod.null()]),
     trikot: zod.object({
       existing_set: zod.string().max(bewerbungenPostBewerbungBodyTrikotExistingSetMax),
@@ -567,26 +592,26 @@ export const BewerbungenPostBewerbungBody = zod
         "rosa",
       ]),
     }),
-    wunschgegner: zod
-      .union([
-        zod.string().max(bewerbungenPostBewerbungBodyWunschgegnerOneMax).regex(bewerbungenPostBewerbungBodyWunschgegnerOneRegExp),
-        zod.null(),
-      ])
-      .optional(),
+    wunschgegner: zod.union([
+      zod.string().max(bewerbungenPostBewerbungBodyWunschgegnerOneMax).regex(bewerbungenPostBewerbungBodyWunschgegnerOneRegExp),
+      zod.null(),
+    ]),
   })
   .describe("One school's application, as the public form submits it.\n\n`status`, `submitted_at` and `decision` are the server's.");
 
 /**
  * Record one person's consent or Widerspruch for the seat their link opens, and for a second seat they hold.
  *
- * A Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson who
- * still stands, in a notice that is the deletion notice too.
+ * A Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson which
+ * seats it emptied.
  * @summary Confirm or decline one seat of a Bewerbung or of a team's season row
  */
 export const bewerbungenPostConfirmationBodyOneBirthDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+export const bewerbungenPostConfirmationBodyOneTokenMin = 1;
 export const bewerbungenPostConfirmationBodyOneTokenMax = 128;
 
 export const bewerbungenPostConfirmationBodyOneTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
+export const bewerbungenPostConfirmationBodyTwoTokenMin = 1;
 export const bewerbungenPostConfirmationBodyTwoTokenMax = 128;
 
 export const bewerbungenPostConfirmationBodyTwoTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
@@ -603,14 +628,22 @@ export const BewerbungenPostConfirmationBody = zod.union([
           scope: zod.literal("2026-11-whatsapp-1"),
         })
         .describe("A contact seat's two wordings: the WhatsApp switch and the media switch."),
-      token: zod.string().min(1).max(bewerbungenPostConfirmationBodyOneTokenMax).regex(bewerbungenPostConfirmationBodyOneTokenRegExp),
+      token: zod
+        .string()
+        .min(bewerbungenPostConfirmationBodyOneTokenMin)
+        .max(bewerbungenPostConfirmationBodyOneTokenMax)
+        .regex(bewerbungenPostConfirmationBodyOneTokenRegExp),
       whatsapp: zod.boolean(),
     })
     .describe("One person's consent for one seat: their own birthdate, their two choices and the wording they saw."),
   zod
     .object({
       answer: zod.literal("declined").meta({ title: "Answer" }),
-      token: zod.string().min(1).max(bewerbungenPostConfirmationBodyTwoTokenMax).regex(bewerbungenPostConfirmationBodyTwoTokenRegExp),
+      token: zod
+        .string()
+        .min(bewerbungenPostConfirmationBodyTwoTokenMin)
+        .max(bewerbungenPostConfirmationBodyTwoTokenMax)
+        .regex(bewerbungenPostConfirmationBodyTwoTokenRegExp),
     })
     .describe("One person's Widerspruch for one seat, which empties their seat: it carries nothing of them."),
 ]);
@@ -621,13 +654,18 @@ export const BewerbungenPostConfirmationBody = zod.union([
  * A confirmed, declined or expired link is served in that state; only a token no seat holds is refused.
  * @summary What one confirmation link opens
  */
+export const bewerbungenGetConfirmationViewBodyTokenMin = 1;
 export const bewerbungenGetConfirmationViewBodyTokenMax = 128;
 
 export const bewerbungenGetConfirmationViewBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const BewerbungenGetConfirmationViewBody = zod
   .object({
-    token: zod.string().min(1).max(bewerbungenGetConfirmationViewBodyTokenMax).regex(bewerbungenGetConfirmationViewBodyTokenRegExp),
+    token: zod
+      .string()
+      .min(bewerbungenGetConfirmationViewBodyTokenMin)
+      .max(bewerbungenGetConfirmationViewBodyTokenMax)
+      .regex(bewerbungenGetConfirmationViewBodyTokenRegExp),
   })
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
 
@@ -638,17 +676,6 @@ export const BewerbungenGetConfirmationViewBody = zod
  * @summary What one Saison's application form shows
  */
 export const BewerbungenGetFormParams = zod.object({
-  saison_id: zod.string(),
-});
-
-/**
- * Run one season's application clocks as of today, each reminder and deletion notice owed in the write it belongs to.
- *
- * A row that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock
- * written in one go whose write fails; what each clock erased is recorded in the action log.
- * @summary Run one season's application clocks
- */
-export const BewerbungenSweepSaisonParams = zod.object({
   saison_id: zod.string(),
 });
 
@@ -727,6 +754,7 @@ export const BewerbungenDeclineBewerbungParams = zod.object({
   bewerbung_id: zod.string().regex(bewerbungenDeclineBewerbungPathBewerbungIdRegExp),
 });
 
+export const bewerbungenDeclineBewerbungBodyReasonMin = 1;
 export const bewerbungenDeclineBewerbungBodyReasonMax = 1000;
 
 export const bewerbungenDeclineBewerbungBodyReasonRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
@@ -734,7 +762,11 @@ export const bewerbungenDeclineBewerbungBodyVersionMin = 0;
 
 export const BewerbungenDeclineBewerbungBody = zod
   .object({
-    reason: zod.string().min(1).max(bewerbungenDeclineBewerbungBodyReasonMax).regex(bewerbungenDeclineBewerbungBodyReasonRegExp),
+    reason: zod
+      .string()
+      .min(bewerbungenDeclineBewerbungBodyReasonMin)
+      .max(bewerbungenDeclineBewerbungBodyReasonMax)
+      .regex(bewerbungenDeclineBewerbungBodyReasonRegExp),
     version: zod.int().min(bewerbungenDeclineBewerbungBodyVersionMin),
   })
   .describe("Why the application was declined.");
@@ -769,11 +801,9 @@ export const BewerbungenPatchEinwilligungBody = zod
   );
 
 /**
- * Write a person into one seat, whatever its state, and mail them a fresh link; an acceptance waits on their answer.
+ * Write a person into one seat, or both seats one person holds, and mail them a fresh link, the seat's deadline restarted.
  *
- * Where one person holds two seats both are written, the last holder's link opens nothing afterwards, and the seat's
- * deadline starts again from today. A finished season's application takes no write, as it takes no fresh link. A
- * `dry_run` is refused as the write would be, and answers 204 and writes nothing where it would land.
+ * A finished season's application takes no write, and a `dry_run` is refused as the write would be and answers 204 where it would land.
  * @summary Write the person one contact seat holds and mail them a fresh link
  */
 export const bewerbungenPostKontaktSeatPathBewerbungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -783,20 +813,14 @@ export const BewerbungenPostKontaktSeatParams = zod.object({
   seat: zod.string(),
 });
 
-export const bewerbungenPostKontaktSeatQueryDryRunDefault = false;
-
-export const BewerbungenPostKontaktSeatQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(bewerbungenPostKontaktSeatQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
+export const bewerbungenPostKontaktSeatBodyEmailMin = 1;
 export const bewerbungenPostKontaktSeatBodyEmailMax = 254;
 
+export const bewerbungenPostKontaktSeatBodyFirstNameMin = 1;
 export const bewerbungenPostKontaktSeatBodyFirstNameMax = 80;
 
 export const bewerbungenPostKontaktSeatBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const bewerbungenPostKontaktSeatBodyLastNameMin = 1;
 export const bewerbungenPostKontaktSeatBodyLastNameMax = 80;
 
 export const bewerbungenPostKontaktSeatBodyLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
@@ -805,9 +829,17 @@ export const bewerbungenPostKontaktSeatBodyVersionMin = 0;
 
 export const BewerbungenPostKontaktSeatBody = zod
   .object({
-    email: zod.string().min(1).max(bewerbungenPostKontaktSeatBodyEmailMax),
-    first_name: zod.string().min(1).max(bewerbungenPostKontaktSeatBodyFirstNameMax).regex(bewerbungenPostKontaktSeatBodyFirstNameRegExp),
-    last_name: zod.string().min(1).max(bewerbungenPostKontaktSeatBodyLastNameMax).regex(bewerbungenPostKontaktSeatBodyLastNameRegExp),
+    email: zod.string().min(bewerbungenPostKontaktSeatBodyEmailMin).max(bewerbungenPostKontaktSeatBodyEmailMax),
+    first_name: zod
+      .string()
+      .min(bewerbungenPostKontaktSeatBodyFirstNameMin)
+      .max(bewerbungenPostKontaktSeatBodyFirstNameMax)
+      .regex(bewerbungenPostKontaktSeatBodyFirstNameRegExp),
+    last_name: zod
+      .string()
+      .min(bewerbungenPostKontaktSeatBodyLastNameMin)
+      .max(bewerbungenPostKontaktSeatBodyLastNameMax)
+      .regex(bewerbungenPostKontaktSeatBodyLastNameRegExp),
     phone: zod.string().regex(bewerbungenPostKontaktSeatBodyPhoneRegExp),
     version: zod.int().min(bewerbungenPostKontaktSeatBodyVersionMin),
   })
@@ -831,20 +863,17 @@ export const BewerbungenResendKontaktConfirmationParams = zod.object({
  * Add an address as `administration`, holding once its wait has passed; only the owner adds one, and no request grants `owner`.
  *
  * Every holder in effect and the address named are told, with the date it holds from. A `dry_run` is refused as the
- * addition would be, and answers 204 and writes nothing where it would land.
+ * addition would be, and writes nothing.
  * @summary Add an administrator
  */
-export const grantsPostGrantQueryDryRunDefault = false;
-
-export const GrantsPostGrantQueryParams = zod.object({
-  dry_run: zod.boolean().default(grantsPostGrantQueryDryRunDefault).describe("Judge this write as it would be judged, and write nothing"),
-});
-
+export const grantsPostGrantBodyEmailMin = 1;
 export const grantsPostGrantBodyEmailMax = 254;
 
-export const GrantsPostGrantBody = zod.object({
-  email: zod.string().min(1).max(grantsPostGrantBodyEmailMax),
-});
+export const GrantsPostGrantBody = zod
+  .object({
+    email: zod.string().min(grantsPostGrantBodyEmailMin).max(grantsPostGrantBodyEmailMax),
+  })
+  .describe("One mailbox, in the body: an address on a path or in a query reaches the edge's access line.");
 
 /**
  * Remove a grant for good, its address losing access on its next request, or withdraw an addition still waiting.
@@ -881,12 +910,6 @@ export const GrantsPostHandoverParams = zod.object({
   grant_id: zod.string().regex(grantsPostHandoverPathGrantIdRegExp),
 });
 
-export const grantsPostHandoverQueryDryRunDefault = false;
-
-export const GrantsPostHandoverQueryParams = zod.object({
-  dry_run: zod.boolean().default(grantsPostHandoverQueryDryRunDefault).describe("Judge this write as it would be judged, and write nothing"),
-});
-
 /**
  * Erase every record an address holds, on a request that person made by mail, at once and as one write, as their own erasure does.
  *
@@ -896,6 +919,7 @@ export const GrantsPostHandoverQueryParams = zod.object({
 export const identityPostErasureBodyEmailMax = 254;
 
 export const identityPostErasureBodyEmailRegExp = new RegExp("@");
+export const identityPostErasureBodyReasonMin = 1;
 export const identityPostErasureBodyReasonMax = 200;
 
 export const identityPostErasureBodyReasonRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
@@ -907,7 +931,7 @@ export const IdentityPostErasureBody = zod
       .max(identityPostErasureBodyEmailMax)
       .regex(identityPostErasureBodyEmailRegExp)
       .describe("Its domain, after the last `@`, in ASCII alone, an international one in punycode; else `email_not_accepted`."),
-    reason: zod.string().min(1).max(identityPostErasureBodyReasonMax).regex(identityPostErasureBodyReasonRegExp),
+    reason: zod.string().min(identityPostErasureBodyReasonMin).max(identityPostErasureBodyReasonMax).regex(identityPostErasureBodyReasonRegExp),
   })
   .describe("The mailbox, and the reference to the request the erasure answers, free text the log's row keeps.");
 
@@ -935,11 +959,12 @@ export const IdentityGetErasureViewBody = zod
  * Answer which of these sign-in addresses no league record references, each once and in the spelling it was asked in.
  * @summary Say which of these sign-in addresses no record references
  */
+export const identityGetReferencesBodyIdentifiersMin = 1;
 export const identityGetReferencesBodyIdentifiersMax = 250;
 
 export const IdentityGetReferencesBody = zod
   .object({
-    identifiers: zod.array(zod.string()).min(1).max(identityGetReferencesBodyIdentifiersMax),
+    identifiers: zod.array(zod.string()).min(identityGetReferencesBodyIdentifiersMin).max(identityGetReferencesBodyIdentifiersMax),
   })
   .describe("The sign-in addresses a pass of the account sweep asks about.");
 
@@ -949,28 +974,30 @@ export const IdentityGetReferencesBody = zod
  * The address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with both flags false.
  * @summary Say whether one mailbox may be offered a sign-in
  */
+export const identityGetSignInBodyEmailMin = 1;
 export const identityGetSignInBodyEmailMax = 254;
 
 export const IdentityGetSignInBody = zod
   .object({
-    email: zod.string().min(1).max(identityGetSignInBodyEmailMax),
+    email: zod.string().min(identityGetSignInBodyEmailMin).max(identityGetSignInBodyEmailMax),
   })
-  .describe("Which mailbox is asking, folded to the one spelling the join, the header and the log agree on.");
+  .describe("One mailbox, in the body: an address on a path or in a query reaches the edge's access line.");
 
 /**
- * Answer which confirmed, live contact seats, pupil records and referee records one mailbox holds, with its grant.
+ * Answer which confirmed, live records one mailbox holds, with its grant: a contact seat only on a season granting a panel.
  *
  * The address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with empty lists and no pupil
  * rather than a 404.
  * @summary Say which league records one mailbox holds
  */
+export const identityGetSubjectBodyEmailMin = 1;
 export const identityGetSubjectBodyEmailMax = 254;
 
 export const IdentityGetSubjectBody = zod
   .object({
-    email: zod.string().min(1).max(identityGetSubjectBodyEmailMax),
+    email: zod.string().min(identityGetSubjectBodyEmailMin).max(identityGetSubjectBodyEmailMax),
   })
-  .describe("Which mailbox is asking, folded to the one spelling the join, the header and the log agree on.");
+  .describe("One mailbox, in the body: an address on a path or in a query reaches the edge's access line.");
 
 /**
  * Withhold each named choice on every record the address holds that grants it, answering per kind what it ended.
@@ -979,11 +1006,7 @@ export const IdentityGetSubjectBody = zod
  * writes nothing and answers the same report.
  * @summary Enter a withdrawal of the consents an address holds, on that person's request by mail
  */
-export const identityPostWithdrawalQueryDryRunDefault = false;
-
-export const IdentityPostWithdrawalQueryParams = zod.object({
-  dry_run: zod.boolean().default(identityPostWithdrawalQueryDryRunDefault).describe("Report what this entry would end, and write nothing"),
-});
+export const identityPostWithdrawalBodyChoicesMin = 1;
 
 export const identityPostWithdrawalBodyEmailMax = 254;
 
@@ -991,7 +1014,7 @@ export const identityPostWithdrawalBodyEmailRegExp = new RegExp("@");
 
 export const IdentityPostWithdrawalBody = zod
   .object({
-    choices: zod.array(zod.enum(["name", "whatsapp", "media"])).min(1),
+    choices: zod.array(zod.enum(["name", "whatsapp", "media"])).min(identityPostWithdrawalBodyChoicesMin),
     email: zod
       .string()
       .max(identityPostWithdrawalBodyEmailMax)
@@ -1007,21 +1030,16 @@ export const IdentityPostWithdrawalBody = zod
  * @summary Record one delivery event on its mail's row
  */
 export const outboxPostEventBodyIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
-export const outboxPostEventBodyReasonOneMax = 128;
-
-export const outboxPostEventBodyReasonOneRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const OutboxPostEventBody = zod
   .object({
-    at: zod.iso.datetime({ offset: true }),
     id: zod.string().regex(outboxPostEventBodyIdRegExp),
-    reason: zod.union([zod.string().max(outboxPostEventBodyReasonOneMax).regex(outboxPostEventBodyReasonOneRegExp), zod.null()]),
     state: zod.enum(["delivered", "delayed", "undeliverable", "suppressed", "complaint"]),
   })
   .describe("One delivery event about a message the provider accepted, named by the row the message was sent from.");
 
 /**
- * Settle the named mail by its send's outcome where the named claim still holds it, counting a mail it does not hold in `ignored`.
+ * Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.
  *
  * `held` reports a deployment that sends no mail, `abandon` a refusal every send would meet (any 4xx but a 429), and
  * `retry` a 429, a 5xx or a send that never reached the provider, which hands the mail back unless it is a sign-in
@@ -1032,6 +1050,7 @@ export const outboxPostResultBodyDeliveryReasonOneMax = 128;
 
 export const outboxPostResultBodyDeliveryReasonOneRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 export const outboxPostResultBodyIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+export const outboxPostResultBodyLeaseMin = 1;
 
 export const OutboxPostResultBody = zod
   .object({
@@ -1040,7 +1059,7 @@ export const OutboxPostResultBody = zod
       zod.null(),
     ]),
     id: zod.string().regex(outboxPostResultBodyIdRegExp),
-    lease: zod.string().min(1),
+    lease: zod.string().min(outboxPostResultBodyLeaseMin),
     result: zod.enum(["sent", "retry", "abandon", "held"]),
   })
   .describe("The outcome of one handed-out mail's send, reported as the send returns.");
@@ -1052,8 +1071,10 @@ export const OutboxPostResultBody = zod
  * may happen and when the row is deleted.
  * @summary Owe one mail of the sign-in library
  */
+export const outboxPostSignInBodySecretOneMin = 1;
 export const outboxPostSignInBodySecretOneMax = 4096;
 
+export const outboxPostSignInBodyToMin = 1;
 export const outboxPostSignInBodyToMax = 254;
 
 export const OutboxPostSignInBody = zod
@@ -1076,8 +1097,8 @@ export const OutboxPostSignInBody = zod
         })
         .describe("The one deletion notice, to a person who confirmed what went: an application's owed by a league write, an account's here."),
     ]),
-    secret: zod.union([zod.string().min(1).max(outboxPostSignInBodySecretOneMax), zod.null()]),
-    to: zod.string().min(1).max(outboxPostSignInBodyToMax),
+    secret: zod.union([zod.string().min(outboxPostSignInBodySecretOneMin).max(outboxPostSignInBodySecretOneMax), zod.null()]),
+    to: zod.string().min(outboxPostSignInBodyToMin).max(outboxPostSignInBodyToMax),
     valid_until: zod.union([zod.iso.datetime({ offset: true }), zod.null()]),
   })
   .describe("One mail of the sign-in library, owed to the address it names.");
@@ -1085,36 +1106,40 @@ export const OutboxPostSignInBody = zod
 /**
  * Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.
  *
- * A press repeating a stored `Idempotency-Key` answers the registration the first one stored, whatever its body says,
- * and owes no second mail.
+ * A press repeating a stored `Idempotency-Key` answers as the first one did, whatever its body says, and owes no second
+ * mail.
  * @summary Register through a team's link
  */
+export const registrierungenPostRegistrierungBodyEmailMin = 1;
 export const registrierungenPostRegistrierungBodyEmailMax = 254;
 
+export const registrierungenPostRegistrierungBodyFirstNameMin = 1;
 export const registrierungenPostRegistrierungBodyFirstNameMax = 80;
 
 export const registrierungenPostRegistrierungBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const registrierungenPostRegistrierungBodyLastNameMin = 1;
 export const registrierungenPostRegistrierungBodyLastNameMax = 80;
 
 export const registrierungenPostRegistrierungBodyLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
 export const registrierungenPostRegistrierungBodyNummerOneMax = 4;
 
 export const registrierungenPostRegistrierungBodyNummerOneRegExp = new RegExp("^[0-9]{1,4}$");
+export const registrierungenPostRegistrierungBodyTokenMin = 1;
 export const registrierungenPostRegistrierungBodyTokenMax = 128;
 
 export const registrierungenPostRegistrierungBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const RegistrierungenPostRegistrierungBody = zod
   .object({
-    email: zod.string().min(1).max(registrierungenPostRegistrierungBodyEmailMax),
+    email: zod.string().min(registrierungenPostRegistrierungBodyEmailMin).max(registrierungenPostRegistrierungBodyEmailMax),
     first_name: zod
       .string()
-      .min(1)
+      .min(registrierungenPostRegistrierungBodyFirstNameMin)
       .max(registrierungenPostRegistrierungBodyFirstNameMax)
       .regex(registrierungenPostRegistrierungBodyFirstNameRegExp),
     last_name: zod
       .string()
-      .min(1)
+      .min(registrierungenPostRegistrierungBodyLastNameMin)
       .max(registrierungenPostRegistrierungBodyLastNameMax)
       .regex(registrierungenPostRegistrierungBodyLastNameRegExp),
     nummer: zod.union([
@@ -1123,7 +1148,11 @@ export const RegistrierungenPostRegistrierungBody = zod
     ]),
     position: zod.union([zod.enum(["Tor", "Abwehr", "Mittelfeld", "Angriff"]), zod.null()]),
     stufe: zod.union([zod.enum(["E1", "E2", "Q1", "Q2", "Q3", "Q4"]), zod.null()]),
-    token: zod.string().min(1).max(registrierungenPostRegistrierungBodyTokenMax).regex(registrierungenPostRegistrierungBodyTokenRegExp),
+    token: zod
+      .string()
+      .min(registrierungenPostRegistrierungBodyTokenMin)
+      .max(registrierungenPostRegistrierungBodyTokenMax)
+      .regex(registrierungenPostRegistrierungBodyTokenRegExp),
   })
   .describe(
     "One pupil registering through a team's link.\n\nThe team, the season, the state, the deadline and the confirmation link come from the invite and the clock, never from this body.",
@@ -1134,6 +1163,7 @@ export const RegistrierungenPostRegistrierungBody = zod
  * @summary Confirm one registration and record the pupil's consent
  */
 export const registrierungenPostConfirmationBodyBirthDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+export const registrierungenPostConfirmationBodyTokenMin = 1;
 export const registrierungenPostConfirmationBodyTokenMax = 128;
 
 export const registrierungenPostConfirmationBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
@@ -1149,7 +1179,11 @@ export const RegistrierungenPostConfirmationBody = zod
         scope: zod.literal("2026-11-name-kader-1"),
       })
       .describe("A pupil's two wordings: the name on the squad and the media switch."),
-    token: zod.string().min(1).max(registrierungenPostConfirmationBodyTokenMax).regex(registrierungenPostConfirmationBodyTokenRegExp),
+    token: zod
+      .string()
+      .min(registrierungenPostConfirmationBodyTokenMin)
+      .max(registrierungenPostConfirmationBodyTokenMax)
+      .regex(registrierungenPostConfirmationBodyTokenRegExp),
   })
   .describe("One pupil's own answer: their date of birth and the two consents.");
 
@@ -1159,13 +1193,18 @@ export const RegistrierungenPostConfirmationBody = zod
  * A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
  * @summary What one registration confirmation link opens
  */
+export const registrierungenGetConfirmationViewBodyTokenMin = 1;
 export const registrierungenGetConfirmationViewBodyTokenMax = 128;
 
 export const registrierungenGetConfirmationViewBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const RegistrierungenGetConfirmationViewBody = zod
   .object({
-    token: zod.string().min(1).max(registrierungenGetConfirmationViewBodyTokenMax).regex(registrierungenGetConfirmationViewBodyTokenRegExp),
+    token: zod
+      .string()
+      .min(registrierungenGetConfirmationViewBodyTokenMin)
+      .max(registrierungenGetConfirmationViewBodyTokenMax)
+      .regex(registrierungenGetConfirmationViewBodyTokenRegExp),
   })
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
 
@@ -1175,27 +1214,20 @@ export const RegistrierungenGetConfirmationViewBody = zod
  * A paused or ended window is a state here, so such a link reads as closed rather than as invalid.
  * @summary What a registration link opens
  */
+export const registrierungenPostInvitationViewBodyTokenMin = 1;
 export const registrierungenPostInvitationViewBodyTokenMax = 128;
 
 export const registrierungenPostInvitationViewBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const RegistrierungenPostInvitationViewBody = zod
   .object({
-    token: zod.string().min(1).max(registrierungenPostInvitationViewBodyTokenMax).regex(registrierungenPostInvitationViewBodyTokenRegExp),
+    token: zod
+      .string()
+      .min(registrierungenPostInvitationViewBodyTokenMin)
+      .max(registrierungenPostInvitationViewBodyTokenMax)
+      .regex(registrierungenPostInvitationViewBodyTokenRegExp),
   })
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
-
-/**
- * Erase one season's due registrations, as of today in Europe/Berlin.
- *
- * A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
- * still undecided once the season is `past`. A clock whose erasure fails is counted once in `failed` and met again next
- * pass; what each clock erased is recorded in the action log.
- * @summary Run one season's registration retention clocks
- */
-export const RegistrierungenSweepRegistrierungenParams = zod.object({
-  saison_id: zod.string(),
-});
 
 /**
  * Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
@@ -1282,7 +1314,7 @@ export const RegistrierungenPatchEinwilligungBody = zod
   .describe("A pupil's or a registration's own two choices on their record.");
 
 /**
- * Create the next season, always `future`, from its two days, answering the id it minted.
+ * Create the next season, always `future`, from its two days.
  *
  * Its id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league
  * holds at most one planned season.
@@ -1294,14 +1326,6 @@ export const saisonsPostSaisonBodyStartDateRegExp = new RegExp("^[0-9]{4}-(0[1-9
 export const SaisonsPostSaisonBody = zod.object({
   end_date: zod.string().regex(saisonsPostSaisonBodyEndDateRegExp),
   start_date: zod.string().regex(saisonsPostSaisonBodyStartDateRegExp),
-});
-
-/**
- * Every season's id, or every one of `status` where one is given, oldest first, for the caller to sweep one at a time.
- * @summary List the seasons an hourly pass visits
- */
-export const SaisonsGetSweepSaisonsQueryParams = zod.object({
-  status: zod.union([zod.enum(["past", "active", "future"]), zod.null()]).optional(),
 });
 
 /**
@@ -1330,6 +1354,7 @@ export const saisonsPatchSaisonBodyBewerbungOneEndRegExp = new RegExp("^[0-9]{4}
 export const saisonsPatchSaisonBodyBewerbungOneStartRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
 export const saisonsPatchSaisonBodyEndDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
 export const saisonsPatchSaisonBodyRegistrierungOneEndRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+export const saisonsPatchSaisonBodyRulesAllowedStufenMin = 1;
 
 export const saisonsPatchSaisonBodyRulesDrawPointsMin = 0;
 
@@ -1381,7 +1406,7 @@ export const SaisonsPatchSaisonBody = zod.object({
     zod.null(),
   ]),
   rules: zod.object({
-    allowed_stufen: zod.array(zod.enum(["E1", "E2", "Q1", "Q2", "Q3", "Q4"])).min(1),
+    allowed_stufen: zod.array(zod.enum(["E1", "E2", "Q1", "Q2", "Q3", "Q4"])).min(saisonsPatchSaisonBodyRulesAllowedStufenMin),
     draw_points: zod.int().min(saisonsPatchSaisonBodyRulesDrawPointsMin),
     forfeit_ergebnis: zod
       .object({
@@ -1417,7 +1442,7 @@ export const SaisonsActivateSaisonParams = zod.object({
  * Exchange the groups of two clubs entered in this season, as one write.
  *
  * Every group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither
- * `tore` nor `austritt` moves.
+ * `tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.
  * @summary Exchange two teams' groups
  */
 export const SaisonsSwapGruppenParams = zod.object({
@@ -1505,33 +1530,10 @@ export const SaisonsGetSpielplanParams = zod.object({
 /**
  * Draw the whole season at once, every matchday and every fixture undated, from the season's rules.
  *
- * `replace` first deletes what a planned season holds, its fixtures' confirmations, reports and line-ups with it;
- * nothing writes the removed rows back.
+ * A drawn season is drawn again after its undraw.
  * @summary Draw this Saison's Spielplan
  */
 export const SaisonsPostSpielplanParams = zod.object({
-  saison_id: zod.string(),
-});
-
-export const saisonsPostSpielplanBodyReplaceDefault = false;
-
-export const SaisonsPostSpielplanBody = zod
-  .object({
-    replace: zod.boolean().default(saisonsPostSpielplanBodyReplaceDefault),
-  })
-  .describe(
-    "Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.\n\nAn absent body is a first draw: nothing is destroyed by omission.",
-  );
-
-/**
- * Clear one season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
- *
- * Once a later season has ended, the season's fixture answers and match reports keep the league's record alone. A row
- * that cannot be written is passed over, counted in `failed`, and met again by the next pass, as is a clock written in
- * one go whose write fails; what each clock cleared is recorded in the action log.
- * @summary Run one season's retention clocks over its season rows, fixture answers and match reports
- */
-export const SaisonsSweepSaisonRetentionParams = zod.object({
   saison_id: zod.string(),
 });
 
@@ -1573,26 +1575,18 @@ export const SaisonsGetTeamParams = zod.object({
 /**
  * Create a referee and owe them their confirmation link, answering the address it goes to.
  *
- * Entering a referee is the invitation, with no second press deciding whether they are asked, since a referee nobody
- * asked is a name nobody consented to publish. A `dry_run` is refused as the create would be, and answers 204 and
- * writes nothing where it would land.
+ * Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would
+ * be, and answers 204 and writes nothing where it would land.
  * @summary Create a Schiedsrichter
  */
-export const schiedsrichterPostSchiedsrichterQueryDryRunDefault = false;
-
-export const SchiedsrichterPostSchiedsrichterQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(schiedsrichterPostSchiedsrichterQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
 export const schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin = 0;
 
+export const schiedsrichterPostSchiedsrichterBodyKontaktEmailMin = 1;
 export const schiedsrichterPostSchiedsrichterBodyKontaktEmailMax = 254;
 
 export const schiedsrichterPostSchiedsrichterBodyKontaktPhoneOneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
 export const schiedsrichterPostSchiedsrichterBodyKontaktPhoneThreeRegExp = new RegExp("^\\s*$");
+export const schiedsrichterPostSchiedsrichterBodyNameMin = 1;
 export const schiedsrichterPostSchiedsrichterBodyNameMax = 80;
 
 export const schiedsrichterPostSchiedsrichterBodyNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
@@ -1601,14 +1595,18 @@ export const schiedsrichterPostSchiedsrichterBodySchuleOneMax = 120;
 export const SchiedsrichterPostSchiedsrichterBody = zod.object({
   default_payment: zod.int().min(schiedsrichterPostSchiedsrichterBodyDefaultPaymentMin),
   kontakt: zod.object({
-    email: zod.string().min(1).max(schiedsrichterPostSchiedsrichterBodyKontaktEmailMax),
+    email: zod.string().min(schiedsrichterPostSchiedsrichterBodyKontaktEmailMin).max(schiedsrichterPostSchiedsrichterBodyKontaktEmailMax),
     phone: zod.union([
       zod.string().regex(schiedsrichterPostSchiedsrichterBodyKontaktPhoneOneRegExp),
       zod.null(),
       zod.string().regex(schiedsrichterPostSchiedsrichterBodyKontaktPhoneThreeRegExp),
     ]),
   }),
-  name: zod.string().min(1).max(schiedsrichterPostSchiedsrichterBodyNameMax).regex(schiedsrichterPostSchiedsrichterBodyNameRegExp),
+  name: zod
+    .string()
+    .min(schiedsrichterPostSchiedsrichterBodyNameMin)
+    .max(schiedsrichterPostSchiedsrichterBodyNameMax)
+    .regex(schiedsrichterPostSchiedsrichterBodyNameRegExp),
   schule: zod.union([zod.string().max(schiedsrichterPostSchiedsrichterBodySchuleOneMax), zod.null()]),
 });
 
@@ -1620,6 +1618,7 @@ export const SchiedsrichterPostSchiedsrichterBody = zod.object({
  * @summary Confirm one Schiedsrichter's entry and consent
  */
 export const schiedsrichterPostConfirmationBodyBirthDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+export const schiedsrichterPostConfirmationBodyTokenMin = 1;
 export const schiedsrichterPostConfirmationBodyTokenMax = 128;
 
 export const schiedsrichterPostConfirmationBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
@@ -1634,22 +1633,31 @@ export const SchiedsrichterPostConfirmationBody = zod.object({
       scope: zod.literal("2026-11-name-spielplan-1"),
     })
     .describe("A referee's two wordings: the name on the fixtures and the media switch."),
-  token: zod.string().min(1).max(schiedsrichterPostConfirmationBodyTokenMax).regex(schiedsrichterPostConfirmationBodyTokenRegExp),
+  token: zod
+    .string()
+    .min(schiedsrichterPostConfirmationBodyTokenMin)
+    .max(schiedsrichterPostConfirmationBodyTokenMax)
+    .regex(schiedsrichterPostConfirmationBodyTokenRegExp),
 });
 
 /**
- * Erase the entry the referee's link opens, on their objection, as a contact seat's objection empties the seat.
+ * Erase the entry the referee's link opens, on their objection.
  *
- * The entry goes as the hourly pass erases one: its coming bookings removed, a played fixture's kept naming nobody.
+ * Its coming bookings are removed, and a played fixture's booking is kept naming nobody.
  * @summary Decline one Schiedsrichter's entry
  */
+export const schiedsrichterPostDeclineBodyTokenMin = 1;
 export const schiedsrichterPostDeclineBodyTokenMax = 128;
 
 export const schiedsrichterPostDeclineBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const SchiedsrichterPostDeclineBody = zod
   .object({
-    token: zod.string().min(1).max(schiedsrichterPostDeclineBodyTokenMax).regex(schiedsrichterPostDeclineBodyTokenRegExp),
+    token: zod
+      .string()
+      .min(schiedsrichterPostDeclineBodyTokenMin)
+      .max(schiedsrichterPostDeclineBodyTokenMax)
+      .regex(schiedsrichterPostDeclineBodyTokenRegExp),
   })
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
 
@@ -1660,13 +1668,18 @@ export const SchiedsrichterPostDeclineBody = zod
  * an objection erased the entry, so its link opens nothing.
  * @summary What one Schiedsrichter confirmation link opens
  */
+export const schiedsrichterGetConfirmationViewBodyTokenMin = 1;
 export const schiedsrichterGetConfirmationViewBodyTokenMax = 128;
 
 export const schiedsrichterGetConfirmationViewBodyTokenRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
 
 export const SchiedsrichterGetConfirmationViewBody = zod
   .object({
-    token: zod.string().min(1).max(schiedsrichterGetConfirmationViewBodyTokenMax).regex(schiedsrichterGetConfirmationViewBodyTokenRegExp),
+    token: zod
+      .string()
+      .min(schiedsrichterGetConfirmationViewBodyTokenMin)
+      .max(schiedsrichterGetConfirmationViewBodyTokenMax)
+      .regex(schiedsrichterGetConfirmationViewBodyTokenRegExp),
   })
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
 
@@ -1708,7 +1721,7 @@ export const SchiedsrichterGetSchiedsrichterByIdParams = zod.object({
  * Update a referee on the `version` the editor was served, answering the version stored.
  *
  * A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
- * confirmed referee's address moves only through an address change. A `dry_run` is refused as the update would be, and
+ * confirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and
  * answers 204 and writes nothing where it would land.
  * @summary Update a Schiedsrichter
  */
@@ -1718,21 +1731,14 @@ export const SchiedsrichterPatchSchiedsrichterParams = zod.object({
   schiedsrichter_id: zod.string().regex(schiedsrichterPatchSchiedsrichterPathSchiedsrichterIdRegExp),
 });
 
-export const schiedsrichterPatchSchiedsrichterQueryDryRunDefault = false;
-
-export const SchiedsrichterPatchSchiedsrichterQueryParams = zod.object({
-  dry_run: zod
-    .boolean()
-    .default(schiedsrichterPatchSchiedsrichterQueryDryRunDefault)
-    .describe("Judge this write as it would be judged, and write nothing"),
-});
-
 export const schiedsrichterPatchSchiedsrichterBodyDefaultPaymentMin = 0;
 
+export const schiedsrichterPatchSchiedsrichterBodyKontaktEmailMin = 1;
 export const schiedsrichterPatchSchiedsrichterBodyKontaktEmailMax = 254;
 
 export const schiedsrichterPatchSchiedsrichterBodyKontaktPhoneOneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
 export const schiedsrichterPatchSchiedsrichterBodyKontaktPhoneThreeRegExp = new RegExp("^\\s*$");
+export const schiedsrichterPatchSchiedsrichterBodyNameMin = 1;
 export const schiedsrichterPatchSchiedsrichterBodyNameMax = 80;
 
 export const schiedsrichterPatchSchiedsrichterBodyNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
@@ -1743,14 +1749,18 @@ export const schiedsrichterPatchSchiedsrichterBodyVersionMin = 0;
 export const SchiedsrichterPatchSchiedsrichterBody = zod.object({
   default_payment: zod.int().min(schiedsrichterPatchSchiedsrichterBodyDefaultPaymentMin),
   kontakt: zod.object({
-    email: zod.string().min(1).max(schiedsrichterPatchSchiedsrichterBodyKontaktEmailMax),
+    email: zod.string().min(schiedsrichterPatchSchiedsrichterBodyKontaktEmailMin).max(schiedsrichterPatchSchiedsrichterBodyKontaktEmailMax),
     phone: zod.union([
       zod.string().regex(schiedsrichterPatchSchiedsrichterBodyKontaktPhoneOneRegExp),
       zod.null(),
       zod.string().regex(schiedsrichterPatchSchiedsrichterBodyKontaktPhoneThreeRegExp),
     ]),
   }),
-  name: zod.string().min(1).max(schiedsrichterPatchSchiedsrichterBodyNameMax).regex(schiedsrichterPatchSchiedsrichterBodyNameRegExp),
+  name: zod
+    .string()
+    .min(schiedsrichterPatchSchiedsrichterBodyNameMin)
+    .max(schiedsrichterPatchSchiedsrichterBodyNameMax)
+    .regex(schiedsrichterPatchSchiedsrichterBodyNameRegExp),
   schule: zod.union([zod.string().max(schiedsrichterPatchSchiedsrichterBodySchuleOneMax), zod.null()]),
   version: zod.int().min(schiedsrichterPatchSchiedsrichterBodyVersionMin),
 });
@@ -1843,6 +1853,7 @@ export const spielberichtePutSpielberichtBerichtBodyBerichtErgebnisVorschlagElfm
 
 export const spielberichtePutSpielberichtBerichtBodyBerichtErgebnisVorschlagElfmeterschiessenOneTeam2Min = 0;
 
+export const spielberichtePutSpielberichtBerichtBodyBerichtRemarksOneMin = 1;
 export const spielberichtePutSpielberichtBerichtBodyBerichtRemarksOneMax = 2000;
 
 export const spielberichtePutSpielberichtBerichtBodyBerichtScorersItemMinuteRegExp = new RegExp("^[0-9]{1,3}(\\+[0-9]{1,2})?$");
@@ -1883,7 +1894,13 @@ export const SpielberichtePutSpielberichtBerichtBody = zod
           sonderereignis: zod.union([zod.enum(["abgebrochen", "nichtantreten_team1", "nichtantreten_team2"]), zod.null()]),
         })
         .describe("What the referee proposes beside the goals: a shoot-out, or the event the match ended in."),
-      remarks: zod.union([zod.string().min(1).max(spielberichtePutSpielberichtBerichtBodyBerichtRemarksOneMax), zod.null()]),
+      remarks: zod.union([
+        zod
+          .string()
+          .min(spielberichtePutSpielberichtBerichtBodyBerichtRemarksOneMin)
+          .max(spielberichtePutSpielberichtBerichtBodyBerichtRemarksOneMax),
+        zod.null(),
+      ]),
       scorers: zod
         .array(
           zod
@@ -1905,21 +1922,11 @@ export const SpielberichtePutSpielberichtBerichtBody = zod
   .describe("The whole `bericht` block, written wholesale by the referee's PUT.");
 
 /**
- * Close, mint and remind one season's fixture confirmations as of today, owing each mail with its row, and answer what it did, counted.
- *
- * Each step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's
- * deadline leaves stay due for the next pass. A season that is not `active` is passed by whole.
- * @summary Run one season's fixture confirmation pass
- */
-export const SpielbestaetigungenSweepSpielbestaetigungenParams = zod.object({
-  saison_id: zod.string(),
-});
-
-/**
  * Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
  *
  * The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
- * new slot.
+ * new slot. As every save does, it tells each party a lifted call-off told of a fixture its bracket resolution
+ * re-fields what the pass would tell a party still asked.
  * @summary Adopt a club's proposed date
  */
 export const spielbestaetigungenAdoptSpielbestaetigungPathSpielbestaetigungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -1941,6 +1948,7 @@ export const SpielbestaetigungenPostSchiedsrichterAnswerParams = zod.object({
   spielbestaetigung_id: zod.string().regex(spielbestaetigungenPostSchiedsrichterAnswerPathSpielbestaetigungIdRegExp),
 });
 
+export const spielbestaetigungenPostSchiedsrichterAnswerBodyReasonOneMin = 1;
 export const spielbestaetigungenPostSchiedsrichterAnswerBodyReasonOneMax = 500;
 
 export const spielbestaetigungenPostSchiedsrichterAnswerBodyReasonOneRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
@@ -1951,7 +1959,7 @@ export const SpielbestaetigungenPostSchiedsrichterAnswerBody = zod
     reason: zod.union([
       zod
         .string()
-        .min(1)
+        .min(spielbestaetigungenPostSchiedsrichterAnswerBodyReasonOneMin)
         .max(spielbestaetigungenPostSchiedsrichterAnswerBodyReasonOneMax)
         .regex(spielbestaetigungenPostSchiedsrichterAnswerBodyReasonOneRegExp),
       zod.null(),
@@ -1972,6 +1980,7 @@ export const SpielbestaetigungenPostTeamAnswerParams = zod.object({
   spielbestaetigung_id: zod.string().regex(spielbestaetigungenPostTeamAnswerPathSpielbestaetigungIdRegExp),
 });
 
+export const spielbestaetigungenPostTeamAnswerBodyReasonOneMin = 1;
 export const spielbestaetigungenPostTeamAnswerBodyReasonOneMax = 500;
 
 export const spielbestaetigungenPostTeamAnswerBodyReasonOneRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
@@ -1982,7 +1991,11 @@ export const SpielbestaetigungenPostTeamAnswerBody = zod
   .object({
     answer: zod.enum(["agreed", "declined"]),
     reason: zod.union([
-      zod.string().min(1).max(spielbestaetigungenPostTeamAnswerBodyReasonOneMax).regex(spielbestaetigungenPostTeamAnswerBodyReasonOneRegExp),
+      zod
+        .string()
+        .min(spielbestaetigungenPostTeamAnswerBodyReasonOneMin)
+        .max(spielbestaetigungenPostTeamAnswerBodyReasonOneMax)
+        .regex(spielbestaetigungenPostTeamAnswerBodyReasonOneRegExp),
       zod.null(),
     ]),
     vorschlag: zod.union([
@@ -2020,6 +2033,7 @@ export const SpielbestaetigungenEnterSpielbestaetigungParams = zod.object({
   spielbestaetigung_id: zod.string().regex(spielbestaetigungenEnterSpielbestaetigungPathSpielbestaetigungIdRegExp),
 });
 
+export const spielbestaetigungenEnterSpielbestaetigungBodyReasonMin = 1;
 export const spielbestaetigungenEnterSpielbestaetigungBodyReasonMax = 500;
 
 export const spielbestaetigungenEnterSpielbestaetigungBodyReasonRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
@@ -2028,23 +2042,13 @@ export const SpielbestaetigungenEnterSpielbestaetigungBody = zod
   .object({
     reason: zod
       .string()
-      .min(1)
+      .min(spielbestaetigungenEnterSpielbestaetigungBodyReasonMin)
       .max(spielbestaetigungenEnterSpielbestaetigungBodyReasonMax)
       .regex(spielbestaetigungenEnterSpielbestaetigungBodyReasonRegExp),
   })
   .describe(
     "The administrator's Zusage for a party that answered elsewhere, and how it was given.\n\nNo way to choose: the one press records a Zusage, and a decline without a proposal would sit in no queue.",
   );
-
-/**
- * Every matchday and knockout round of one season, a planned one included, its matches in the admin shape, in play order.
- *
- * `current_spieltag_id` is the matchday to open on: the first holding a match still to be played, else the last.
- * @summary One Saison's Spiele by matchday, for the admin Spiele list
- */
-export const SpieleGetSpieleSpielplanQueryParams = zod.object({
-  saison_id: zod.string().describe("The season whose matchdays and knockout rounds the list shows"),
-});
 
 /**
  * The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
@@ -2062,31 +2066,20 @@ export const SpieleGetSpielAdminParams = zod.object({
 /**
  * Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
  *
- * A save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises
- * no `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches
- * nothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the
- * later results the save would delete, which the save's `voided_ergebnisse` must name back.
+ * A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
+ * and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
+ * fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties
+ * afresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them
+ * what the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off
+ * again, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same
+ * report, with every party the change would mail about any fixture it writes, at the save or at the next pass, and
+ * the later results it would delete, which the save's `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpielPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
 export const SpielePatchSpielParams = zod.object({
   spiel_id: zod.string().regex(spielePatchSpielPathSpielIdRegExp),
-});
-
-export const spielePatchSpielQueryAdoptsBerichtOneMin = 0;
-
-export const spielePatchSpielQueryDryRunDefault = false;
-
-export const SpielePatchSpielQueryParams = zod.object({
-  adopts_bericht: zod
-    .union([zod.int().min(spielePatchSpielQueryAdoptsBerichtOneMin), zod.null()])
-    .optional()
-    .describe("The `version` of the fixture's Spielbericht the editor was seeded from, to stamp it adopted"),
-  dry_run: zod
-    .boolean()
-    .default(spielePatchSpielQueryDryRunDefault)
-    .describe("Report what this payload would move and destroy, and write nothing"),
 });
 
 export const spielePatchSpielBodyDateOneRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
@@ -2252,16 +2245,6 @@ export const SpielePatchSpielBody = zod.object({
 });
 
 /**
- * Every squad row of the season, live and ausgetragen alike, each named and with its club.
- *
- * `nummer_double` marks a live row whose number another live row of its own squad wears, compared as stored.
- * @summary One Saison's squad rows for its list
- */
-export const SpielerGetSpielerAdminQueryParams = zod.object({
-  saison_id: zod.string(),
-});
-
-/**
  * Set the two choices of the signed-in address's own pupil consent record: the publication scope and the media consent.
  *
  * Each moved choice is written with its evidence, and the caller drops its cached squad lists after a success, since
@@ -2350,9 +2333,11 @@ export const SpielerPatchSpielerSaisonParams = zod.object({
 });
 
 export const spielerPatchSpielerSaisonBodyBirthDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+export const spielerPatchSpielerSaisonBodyFirstNameMin = 1;
 export const spielerPatchSpielerSaisonBodyFirstNameMax = 80;
 
 export const spielerPatchSpielerSaisonBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const spielerPatchSpielerSaisonBodyLastNameOneMin = 1;
 export const spielerPatchSpielerSaisonBodyLastNameOneMax = 80;
 
 export const spielerPatchSpielerSaisonBodyLastNameOneRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
@@ -2364,9 +2349,17 @@ export const spielerPatchSpielerSaisonBodyVersionMin = 0;
 export const SpielerPatchSpielerSaisonBody = zod
   .object({
     birth_date: zod.string().regex(spielerPatchSpielerSaisonBodyBirthDateRegExp),
-    first_name: zod.string().min(1).max(spielerPatchSpielerSaisonBodyFirstNameMax).regex(spielerPatchSpielerSaisonBodyFirstNameRegExp),
+    first_name: zod
+      .string()
+      .min(spielerPatchSpielerSaisonBodyFirstNameMin)
+      .max(spielerPatchSpielerSaisonBodyFirstNameMax)
+      .regex(spielerPatchSpielerSaisonBodyFirstNameRegExp),
     last_name: zod.union([
-      zod.string().min(1).max(spielerPatchSpielerSaisonBodyLastNameOneMax).regex(spielerPatchSpielerSaisonBodyLastNameOneRegExp),
+      zod
+        .string()
+        .min(spielerPatchSpielerSaisonBodyLastNameOneMin)
+        .max(spielerPatchSpielerSaisonBodyLastNameOneMax)
+        .regex(spielerPatchSpielerSaisonBodyLastNameOneRegExp),
       zod.null(),
     ]),
     nummer: zod.union([
@@ -2446,6 +2439,7 @@ export const SpielerPatchKaderRowBody = zod
  * A name another venue holds, a retired one included, is refused.
  * @summary Create a Spielort
  */
+export const spielortePostSpielortBodyAddressCityMin = 1;
 export const spielortePostSpielortBodyAddressCityMax = 80;
 
 export const spielortePostSpielortBodyAddressDistrictMax = 80;
@@ -2457,15 +2451,17 @@ export const spielortePostSpielortBodyAddressPostcodeMin = 5;
 export const spielortePostSpielortBodyAddressPostcodeMax = 5;
 
 export const spielortePostSpielortBodyAddressPostcodeRegExp = new RegExp("^[0-9]{5}$");
+export const spielortePostSpielortBodyAddressStreetMin = 1;
 export const spielortePostSpielortBodyAddressStreetMax = 120;
 
 export const spielortePostSpielortBodyDefaultMietpreisMin = 0;
 
+export const spielortePostSpielortBodyNameMin = 1;
 export const spielortePostSpielortBodyNameMax = 120;
 
 export const SpielortePostSpielortBody = zod.object({
   address: zod.object({
-    city: zod.string().min(1).max(spielortePostSpielortBodyAddressCityMax),
+    city: zod.string().min(spielortePostSpielortBodyAddressCityMin).max(spielortePostSpielortBodyAddressCityMax),
     district: zod.string().max(spielortePostSpielortBodyAddressDistrictMax),
     house_number: zod.string().max(spielortePostSpielortBodyAddressHouseNumberMax).regex(spielortePostSpielortBodyAddressHouseNumberRegExp),
     postcode: zod
@@ -2473,10 +2469,10 @@ export const SpielortePostSpielortBody = zod.object({
       .min(spielortePostSpielortBodyAddressPostcodeMin)
       .max(spielortePostSpielortBodyAddressPostcodeMax)
       .regex(spielortePostSpielortBodyAddressPostcodeRegExp),
-    street: zod.string().min(1).max(spielortePostSpielortBodyAddressStreetMax),
+    street: zod.string().min(spielortePostSpielortBodyAddressStreetMin).max(spielortePostSpielortBodyAddressStreetMax),
   }),
   default_mietpreis: zod.int().min(spielortePostSpielortBodyDefaultMietpreisMin),
-  name: zod.string().min(1).max(spielortePostSpielortBodyNameMax),
+  name: zod.string().min(spielortePostSpielortBodyNameMin).max(spielortePostSpielortBodyNameMax),
 });
 
 /**
@@ -2513,6 +2509,7 @@ export const SpielortePatchSpielortParams = zod.object({
   spielort_id: zod.string().regex(spielortePatchSpielortPathSpielortIdRegExp),
 });
 
+export const spielortePatchSpielortBodyAddressCityMin = 1;
 export const spielortePatchSpielortBodyAddressCityMax = 80;
 
 export const spielortePatchSpielortBodyAddressDistrictMax = 80;
@@ -2524,17 +2521,19 @@ export const spielortePatchSpielortBodyAddressPostcodeMin = 5;
 export const spielortePatchSpielortBodyAddressPostcodeMax = 5;
 
 export const spielortePatchSpielortBodyAddressPostcodeRegExp = new RegExp("^[0-9]{5}$");
+export const spielortePatchSpielortBodyAddressStreetMin = 1;
 export const spielortePatchSpielortBodyAddressStreetMax = 120;
 
 export const spielortePatchSpielortBodyDefaultMietpreisMin = 0;
 
+export const spielortePatchSpielortBodyNameMin = 1;
 export const spielortePatchSpielortBodyNameMax = 120;
 
 export const spielortePatchSpielortBodyVersionMin = 0;
 
 export const SpielortePatchSpielortBody = zod.object({
   address: zod.object({
-    city: zod.string().min(1).max(spielortePatchSpielortBodyAddressCityMax),
+    city: zod.string().min(spielortePatchSpielortBodyAddressCityMin).max(spielortePatchSpielortBodyAddressCityMax),
     district: zod.string().max(spielortePatchSpielortBodyAddressDistrictMax),
     house_number: zod.string().max(spielortePatchSpielortBodyAddressHouseNumberMax).regex(spielortePatchSpielortBodyAddressHouseNumberRegExp),
     postcode: zod
@@ -2542,10 +2541,10 @@ export const SpielortePatchSpielortBody = zod.object({
       .min(spielortePatchSpielortBodyAddressPostcodeMin)
       .max(spielortePatchSpielortBodyAddressPostcodeMax)
       .regex(spielortePatchSpielortBodyAddressPostcodeRegExp),
-    street: zod.string().min(1).max(spielortePatchSpielortBodyAddressStreetMax),
+    street: zod.string().min(spielortePatchSpielortBodyAddressStreetMin).max(spielortePatchSpielortBodyAddressStreetMax),
   }),
   default_mietpreis: zod.int().min(spielortePatchSpielortBodyDefaultMietpreisMin),
-  name: zod.string().min(1).max(spielortePatchSpielortBodyNameMax),
+  name: zod.string().min(spielortePatchSpielortBodyNameMin).max(spielortePatchSpielortBodyNameMax),
   version: zod.int().min(spielortePatchSpielortBodyVersionMin),
 });
 
@@ -2596,19 +2595,6 @@ export const SpieltagePatchSpieltagBody = zod.object({
 });
 
 /**
- * One season's clubs, a `future` season's included, each with its state, and what entering another offers.
- *
- * `state=retired` reads past the season's rows to every retired club, which is the way back to one, and `entry.closed`
- * is true where the season, not being `future`, takes no entry.
- * @summary One season's Teams list and what its create dialog offers
- */
-export const TeamsGetTeamsAdminQueryParams = zod.object({
-  saison_id: zod.string(),
-  gruppe: zod.union([zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]), zod.null()]).optional(),
-  state: zod.union([zod.enum(["active", "departed", "retired"]), zod.null()]).optional(),
-});
-
-/**
  * Enter a club into a `future` season in a group and a colour, founding it first where it is new.
  *
  * A club's `shorthand` is unique across every club, retired ones included, and a colour across the season's rows.
@@ -2619,6 +2605,7 @@ export const TeamsPostTeamEntryParams = zod.object({
 });
 
 export const teamsPostTeamEntryBodyTeamOneTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+export const teamsPostTeamEntryBodyTeamTwoTeamAddressCityMin = 1;
 export const teamsPostTeamEntryBodyTeamTwoTeamAddressCityMax = 80;
 
 export const teamsPostTeamEntryBodyTeamTwoTeamAddressDistrictMax = 80;
@@ -2630,13 +2617,16 @@ export const teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeMin = 5;
 export const teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeMax = 5;
 
 export const teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeRegExp = new RegExp("^[0-9]{5}$");
+export const teamsPostTeamEntryBodyTeamTwoTeamAddressStreetMin = 1;
 export const teamsPostTeamEntryBodyTeamTwoTeamAddressStreetMax = 120;
 
 export const teamsPostTeamEntryBodyTeamTwoTeamDescriptionMax = 4096;
 
+export const teamsPostTeamEntryBodyTeamTwoTeamFullNameMin = 1;
 export const teamsPostTeamEntryBodyTeamTwoTeamFullNameMax = 120;
 
 export const teamsPostTeamEntryBodyTeamTwoTeamFullNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
+export const teamsPostTeamEntryBodyTeamTwoTeamNameMin = 1;
 export const teamsPostTeamEntryBodyTeamTwoTeamNameMax = 60;
 
 export const teamsPostTeamEntryBodyTeamTwoTeamNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
@@ -2658,7 +2648,7 @@ export const TeamsPostTeamEntryBody = zod
           kind: zod.literal("new").meta({ title: "Kind" }),
           team: zod.object({
             address: zod.object({
-              city: zod.string().min(1).max(teamsPostTeamEntryBodyTeamTwoTeamAddressCityMax),
+              city: zod.string().min(teamsPostTeamEntryBodyTeamTwoTeamAddressCityMin).max(teamsPostTeamEntryBodyTeamTwoTeamAddressCityMax),
               district: zod.string().max(teamsPostTeamEntryBodyTeamTwoTeamAddressDistrictMax),
               house_number: zod
                 .string()
@@ -2669,15 +2659,22 @@ export const TeamsPostTeamEntryBody = zod
                 .min(teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeMin)
                 .max(teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeMax)
                 .regex(teamsPostTeamEntryBodyTeamTwoTeamAddressPostcodeRegExp),
-              street: zod.string().min(1).max(teamsPostTeamEntryBodyTeamTwoTeamAddressStreetMax),
+              street: zod
+                .string()
+                .min(teamsPostTeamEntryBodyTeamTwoTeamAddressStreetMin)
+                .max(teamsPostTeamEntryBodyTeamTwoTeamAddressStreetMax),
             }),
             description: zod.string().max(teamsPostTeamEntryBodyTeamTwoTeamDescriptionMax),
             full_name: zod
               .string()
-              .min(1)
+              .min(teamsPostTeamEntryBodyTeamTwoTeamFullNameMin)
               .max(teamsPostTeamEntryBodyTeamTwoTeamFullNameMax)
               .regex(teamsPostTeamEntryBodyTeamTwoTeamFullNameRegExp),
-            name: zod.string().min(1).max(teamsPostTeamEntryBodyTeamTwoTeamNameMax).regex(teamsPostTeamEntryBodyTeamTwoTeamNameRegExp),
+            name: zod
+              .string()
+              .min(teamsPostTeamEntryBodyTeamTwoTeamNameMin)
+              .max(teamsPostTeamEntryBodyTeamTwoTeamNameMax)
+              .regex(teamsPostTeamEntryBodyTeamTwoTeamNameRegExp),
             schulform: zod.union([
               zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
               zod.null(),
@@ -2770,6 +2767,7 @@ export const TeamsPatchTeamSaisonParams = zod.object({
   saison_id: zod.string(),
 });
 
+export const teamsPatchTeamSaisonBodyAddressCityMin = 1;
 export const teamsPatchTeamSaisonBodyAddressCityMax = 80;
 
 export const teamsPatchTeamSaisonBodyAddressDistrictMax = 80;
@@ -2781,13 +2779,16 @@ export const teamsPatchTeamSaisonBodyAddressPostcodeMin = 5;
 export const teamsPatchTeamSaisonBodyAddressPostcodeMax = 5;
 
 export const teamsPatchTeamSaisonBodyAddressPostcodeRegExp = new RegExp("^[0-9]{5}$");
+export const teamsPatchTeamSaisonBodyAddressStreetMin = 1;
 export const teamsPatchTeamSaisonBodyAddressStreetMax = 120;
 
 export const teamsPatchTeamSaisonBodyDescriptionMax = 4096;
 
+export const teamsPatchTeamSaisonBodyFullNameMin = 1;
 export const teamsPatchTeamSaisonBodyFullNameMax = 120;
 
 export const teamsPatchTeamSaisonBodyFullNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
+export const teamsPatchTeamSaisonBodyNameMin = 1;
 export const teamsPatchTeamSaisonBodyNameMax = 60;
 
 export const teamsPatchTeamSaisonBodyNameRegExp = new RegExp("^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$");
@@ -2799,7 +2800,7 @@ export const teamsPatchTeamSaisonBodyWebsiteUrlOneMax = 300;
 export const TeamsPatchTeamSaisonBody = zod
   .object({
     address: zod.object({
-      city: zod.string().min(1).max(teamsPatchTeamSaisonBodyAddressCityMax),
+      city: zod.string().min(teamsPatchTeamSaisonBodyAddressCityMin).max(teamsPatchTeamSaisonBodyAddressCityMax),
       district: zod.string().max(teamsPatchTeamSaisonBodyAddressDistrictMax),
       house_number: zod.string().max(teamsPatchTeamSaisonBodyAddressHouseNumberMax).regex(teamsPatchTeamSaisonBodyAddressHouseNumberRegExp),
       postcode: zod
@@ -2807,12 +2808,16 @@ export const TeamsPatchTeamSaisonBody = zod
         .min(teamsPatchTeamSaisonBodyAddressPostcodeMin)
         .max(teamsPatchTeamSaisonBodyAddressPostcodeMax)
         .regex(teamsPatchTeamSaisonBodyAddressPostcodeRegExp),
-      street: zod.string().min(1).max(teamsPatchTeamSaisonBodyAddressStreetMax),
+      street: zod.string().min(teamsPatchTeamSaisonBodyAddressStreetMin).max(teamsPatchTeamSaisonBodyAddressStreetMax),
     }),
     description: zod.string().max(teamsPatchTeamSaisonBodyDescriptionMax),
-    full_name: zod.string().min(1).max(teamsPatchTeamSaisonBodyFullNameMax).regex(teamsPatchTeamSaisonBodyFullNameRegExp),
+    full_name: zod
+      .string()
+      .min(teamsPatchTeamSaisonBodyFullNameMin)
+      .max(teamsPatchTeamSaisonBodyFullNameMax)
+      .regex(teamsPatchTeamSaisonBodyFullNameRegExp),
     gruppe: zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]),
-    name: zod.string().min(1).max(teamsPatchTeamSaisonBodyNameMax).regex(teamsPatchTeamSaisonBodyNameRegExp),
+    name: zod.string().min(teamsPatchTeamSaisonBodyNameMin).max(teamsPatchTeamSaisonBodyNameMax).regex(teamsPatchTeamSaisonBodyNameRegExp),
     schulform: zod.union([
       zod.enum(["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]),
       zod.null(),
@@ -2858,7 +2863,8 @@ export const TeamsPatchTeamSaisonBody = zod
  * Record how a team left the season, once: an exit is never lifted and never replaced.
  *
  * An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
- * finished season.
+ * finished season. Each opponent in a fixture it reaches is told, and each referee a lifted call-off told the match is
+ * on is told the booking is lifted.
  * @summary Record a team's exit from a season
  */
 export const teamsPutAustrittPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2869,6 +2875,7 @@ export const TeamsPutAustrittParams = zod.object({
 });
 
 export const teamsPutAustrittBodyDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+export const teamsPutAustrittBodyReasonMin = 1;
 export const teamsPutAustrittBodyReasonMax = 500;
 
 export const teamsPutAustrittBodyReasonRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
@@ -2876,12 +2883,10 @@ export const teamsPutAustrittBodyReasonRegExp = new RegExp("^[^\\x00\\v\\f\\u008
 export const TeamsPutAustrittBody = zod
   .object({
     date: zod.string().regex(teamsPutAustrittBodyDateRegExp),
-    reason: zod.string().min(1).max(teamsPutAustrittBodyReasonMax).regex(teamsPutAustrittBodyReasonRegExp),
+    reason: zod.string().min(teamsPutAustrittBodyReasonMin).max(teamsPutAustrittBodyReasonMax).regex(teamsPutAustrittBodyReasonRegExp),
     type: zod.enum(["disqualifikation", "rueckzug"]),
   })
-  .describe(
-    "The exit as an administrator writes it: the reason ceilinged as it arrives and stripped before its floor.\n\nOn the write side alone, so a read model takes a stored blank or a longer reason as it stands.",
-  );
+  .describe("The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.");
 
 /**
  * Set the signed-in person's two consents on every seat they hold on this team's season row: WhatsApp and media.
@@ -2981,17 +2986,14 @@ export const TeamsPutKontaktSeatParams = zod.object({
   seat: zod.string(),
 });
 
-export const teamsPutKontaktSeatQueryDryRunDefault = false;
-
-export const TeamsPutKontaktSeatQueryParams = zod.object({
-  dry_run: zod.boolean().default(teamsPutKontaktSeatQueryDryRunDefault).describe("Judge this write as it would be judged, and write nothing"),
-});
-
+export const teamsPutKontaktSeatBodyEmailMin = 1;
 export const teamsPutKontaktSeatBodyEmailMax = 254;
 
+export const teamsPutKontaktSeatBodyFirstNameMin = 1;
 export const teamsPutKontaktSeatBodyFirstNameMax = 80;
 
 export const teamsPutKontaktSeatBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const teamsPutKontaktSeatBodyLastNameMin = 1;
 export const teamsPutKontaktSeatBodyLastNameMax = 80;
 
 export const teamsPutKontaktSeatBodyLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
@@ -3000,9 +3002,17 @@ export const teamsPutKontaktSeatBodyVersionMin = 0;
 
 export const TeamsPutKontaktSeatBody = zod
   .object({
-    email: zod.string().min(1).max(teamsPutKontaktSeatBodyEmailMax),
-    first_name: zod.string().min(1).max(teamsPutKontaktSeatBodyFirstNameMax).regex(teamsPutKontaktSeatBodyFirstNameRegExp),
-    last_name: zod.string().min(1).max(teamsPutKontaktSeatBodyLastNameMax).regex(teamsPutKontaktSeatBodyLastNameRegExp),
+    email: zod.string().min(teamsPutKontaktSeatBodyEmailMin).max(teamsPutKontaktSeatBodyEmailMax),
+    first_name: zod
+      .string()
+      .min(teamsPutKontaktSeatBodyFirstNameMin)
+      .max(teamsPutKontaktSeatBodyFirstNameMax)
+      .regex(teamsPutKontaktSeatBodyFirstNameRegExp),
+    last_name: zod
+      .string()
+      .min(teamsPutKontaktSeatBodyLastNameMin)
+      .max(teamsPutKontaktSeatBodyLastNameMax)
+      .regex(teamsPutKontaktSeatBodyLastNameRegExp),
     phone: zod.string().regex(teamsPutKontaktSeatBodyPhoneRegExp),
     trainer_is_also: zod.union([zod.enum(["ansprechperson", "stellvertretung"]), zod.null()]).optional(),
     version: zod.int().min(teamsPutKontaktSeatBodyVersionMin),
@@ -3039,7 +3049,8 @@ export const TeamsGetTeamOverviewParams = zod.object({
 /**
  * Hand this season's row, and every fixture on it, to another club, keeping the schedule.
  *
- * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired.
+ * The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
+ * still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeamPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Annotated, Final, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, model_validator
 
 from app.api.spiele.schemas import SONDEREREIGNIS_NO_SHOW, FLSpielElfmeterschiessen, FLSpielElfmeterschiessenPayload, FLSpielortFieldPublic
 from app.core.exceptions import rule_refusal
@@ -10,7 +11,6 @@ from app.shared.schemas.custom import (
     CustomObjectId,
     CustomTimeString,
     CustomVersion,
-    FLUtcInstant,
     parse_empty_string_to_none,
 )
 from app.shared.schemas.literals import FLSaisonPhase, FLSonderereignis, FLSpielSide
@@ -27,18 +27,14 @@ CustomSpielberichtMinute = Annotated[str, StringConstraints(pattern=MINUTE_PATTE
 SPIELBERICHT_REMARKS_MAX_LENGTH: Final = 2000
 
 
-# Multi-line, unlike a confirmation's reason: the referee's prose about the match, read on the editor's panel alone.
-# The ceiling counts what arrives, so the published one is what is accepted; the floor counts after the strip, so
-# spaces alone are no remark.
-CustomSpielberichtRemarks = Annotated[
-    str, StringConstraints(max_length=SPIELBERICHT_REMARKS_MAX_LENGTH), AfterValidator(str.strip), StringConstraints(min_length=1)
-]
+# Multi-line: the referee's prose about the match.
+CustomSpielberichtRemarks = Annotated[str, StringConstraints(min_length=1, max_length=SPIELBERICHT_REMARKS_MAX_LENGTH)]
 
 type FLCardColour = Literal["gelb", "gelb_rot", "rot"]
 
 # The events a referee may propose: the three a match that took place can end in. A fixture called off or struck
 # out has no report.
-FLSpielberichtSonderereignis = Literal["abgebrochen", "nichtantreten_team1", "nichtantreten_team2"]
+type FLSpielberichtSonderereignis = Literal["abgebrochen", "nichtantreten_team1", "nichtantreten_team2"]
 
 # Derived on every read from the report and the fixture, and stored nowhere. `cancelled` is a report on a fixture called
 # off or struck out since it was sent: the match took no place, so nothing awaits the administrator.
@@ -71,7 +67,7 @@ class FLSpielberichtScorer(BaseModel):
 class FLSpielberichtCard(BaseModel):
     """One card: who was shown it, when, and its colour.
 
-    A null `spieler_id` names nobody, as a scorer's does: a side whose club holds no squad still takes cards.
+    A null `spieler_id` names nobody: a side whose club holds no squad still takes cards.
     """
 
     side: FLSpielSide
@@ -107,10 +103,9 @@ class FLSpielberichtBericht(BaseModel):
     # Its length is the payload's: the read keeps a ban reason's floor alone.
     remarks: CustomNonEmptyString | None
     sides: FLSpielberichtSides
-    submitted_at: FLUtcInstant
-    # Whether the administrator's save took this content over. The referee's every write clears it in the same update,
-    # so it never outlives the content it was given for; a job writing the document (an erased pupil's entries, the
-    # season-end strip) leaves it alone.
+    submitted_at: datetime
+    # Whether the administrator's save took this content over; the referee's every write clears it in the same update,
+    # and a job writing the document leaves it alone.
     adopted: bool
 
 
@@ -122,9 +117,6 @@ class FLSpielbericht(BaseModel):
     spiel_id: CustomObjectId
     bericht: FLSpielberichtBericht
     version: int
-
-
-# --- The write: the referee's PUT.
 
 
 class FLSpielberichtVorschlagPayload(BasePayload):
@@ -147,10 +139,7 @@ class FLSpielberichtBerichtPayload(BasePayload):
     remarks: Annotated[CustomSpielberichtRemarks | None, BeforeValidator(parse_empty_string_to_none)]
 
     def proposed(self) -> FLSpielberichtVorschlag:
-        """The proposal as stored: each side's count is the entries credited to it, an own goal crediting the other side.
-
-        Both counts null on a no-show, whose goals the league composes.
-        """
+        """The proposal as stored: each side's count is the entries credited to it, both null on a no-show, whose goals the league composes."""
 
         vorschlag = self.ergebnis_vorschlag
         if vorschlag.sonderereignis in SONDEREREIGNIS_NO_SHOW:
@@ -163,7 +152,7 @@ class FLSpielberichtBerichtPayload(BasePayload):
         return FLSpielberichtVorschlag(team1_tore=credited["team1"], team2_tore=credited["team2"], **vorschlag.model_dump())
 
     @model_validator(mode="after")
-    def the_proposal_fits_its_entries(self) -> Self:
+    def the_ergebnis_vorschlag_fits_its_entries(self) -> Self:
         """A no-show proposes the event alone, with no shoot-out and no scorer; a shoot-out follows level goals alone."""
 
         proposed = self.proposed()
@@ -190,9 +179,6 @@ class FLSpielberichtPayload(BasePayload):
     version: CustomVersion | None
 
 
-# --- The read of the referee's form: the fixture, both live squads to pick from, and the stored block.
-
-
 class FLSpielberichtTeam(BaseModel):
     team_id: CustomObjectId
     # Both as the club's row in the fixture's own season holds them.
@@ -210,7 +196,6 @@ class FLSpielberichtSpiel(BaseModel):
     time: CustomTimeString | None
     team1: FLSpielberichtTeam | None
     team2: FLSpielberichtTeam | None
-    # The ground the form's lead names beside the day and the hour, null where none is assigned.
     spielort: FLSpielortFieldPublic | None
     sonderereignis: FLSonderereignis | None
 
@@ -247,12 +232,9 @@ class FLSpielberichtSchiedsrichterResponse(BaseReadModel):
     version: int | None
     # The fixture's season has ended: the page shows the report and offers no write (`saison_past`).
     completed: bool
-    # Whether the referee writes the report now, as the referee's list judges it: played, not called off or struck out,
-    # its season running. Played from the kick-off, or from the day where the fixture holds no time.
+    # Whether the referee writes the report now: played, from the kick-off or the day where it holds no time, not called
+    # off or struck out, its season running.
     reportable: bool
-
-
-# --- The public read: what the match page shows of a report, every pupil through the base tier's mask.
 
 
 class FLSpielberichtSpielerPublic(BaseReadModel):

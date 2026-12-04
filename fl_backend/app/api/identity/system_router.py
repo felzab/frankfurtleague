@@ -14,7 +14,6 @@ from app.api.identity.schemas import (
     FLReferencesPayload,
     FLReferencesResponse,
     FLSignInResponse,
-    FLSubjectPayload,
     FLSubjectResponse,
 )
 from app.api.identity.services import completed_saison_id
@@ -32,8 +31,8 @@ from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.routing import SAFE
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import save_each
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
+from app.shared.schemas.kontakt import FLEmailPayload
 
 # System tier: the key is held by the frontend process alone, which is exactly who may ask which
 # records a mailbox matches, and no session stands behind the caller.
@@ -49,18 +48,18 @@ router = APIRouter(
     openapi_extra=SAFE,
 )
 async def get_subject(
-    subject_data: FLSubjectPayload,
+    subject_data: FLEmailPayload,
     records: SubjectLookup,
     grants_collection: GrantsReadCollection,
     germany_now: GermanyNow,
 ) -> FLSubjectResponse:
-    """Answer which confirmed, live contact seats, pupil records and referee records one mailbox holds, with its grant.
+    """Answer which confirmed, live records one mailbox holds, with its grant: a contact seat only on a season granting a panel.
 
     The address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with empty lists and no pupil
     rather than a 404.
     """
 
-    identifier = sign_in_identifier(str(subject_data.email))
+    identifier = subject_data.email
 
     # Concurrently, every page a signed-in person or an administrator renders waiting on this answer: the records and
     # the grant cost the longer of the two rather than their sum.
@@ -79,7 +78,7 @@ async def get_subject(
     openapi_extra=SAFE,
 )
 async def get_sign_in(
-    sign_in_data: FLSubjectPayload,
+    sign_in_data: FLEmailPayload,
     records: SubjectLookup,
     ban_list_collection: BanListReadCollection,
     grants_collection: GrantsReadCollection,
@@ -90,9 +89,8 @@ async def get_sign_in(
     The address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with both flags false.
     """
 
-    identifier = sign_in_identifier(str(sign_in_data.email))
+    identifier = sign_in_data.email
 
-    # Concurrently, a sign-in waiting on this answer.
     sign_in, barred, grant = await concurrently(
         find_sign_in(identifier, records),
         address_is_barred(ban_list_collection=ban_list_collection, address=identifier),
@@ -174,10 +172,8 @@ async def sweep_erasure(
         return erased
 
     saved = await save_each(db=db, rows=page, save=erase_the_pupil_if_still_due, what="Spieler", clock="season after")
-    # The one skip: judged again in its own transaction, a pupil another call deleted first reads as gone, since a rival
-    # committing after the snapshot sends the attempt round rather than leaving a step a row to miss. No line, unlike a
-    # request's erasure: the rule deletes these pupils again after a restore, and repeating one by hand would erase the
-    # whole address.
+    # A `None` is a pupil no longer due, another call's erasure among them; no journal line, since the rule deletes them again
+    # after a restore where a replay by hand would erase the whole address.
     erased = [answer for answer in saved.answers if answer is not None]
 
     return FLErasureSweepResponse(

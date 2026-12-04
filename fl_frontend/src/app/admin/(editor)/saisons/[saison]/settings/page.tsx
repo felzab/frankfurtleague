@@ -15,7 +15,7 @@ import { NOT_SENT_CHIP, outOfPlayChip, SENT_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { activateSaison, deleteSpielplan, drawSpielplan, recreateSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
+import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
 import { SaisonEditor } from "./SaisonEditor";
 import { valuesOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
@@ -113,7 +113,6 @@ export default async function SaisonSettingsPage({ params }: Props) {
         locked: {
           activate: lockedOf(refusals.activate, saison.status),
           create: lockedOf(refusals.create, saison.status),
-          recreate: lockedOf(refusals.recreate, saison.status),
           undraw: lockedOf(refusals.undraw, saison.status),
         },
       }}
@@ -140,7 +139,6 @@ export default async function SaisonSettingsPage({ params }: Props) {
       holder={holder}
       acts={{
         draw: drawSpielplan,
-        recreate: recreateSpielplan,
         undraw: deleteSpielplan,
         activate: activateSaison,
         swap: swapGruppen,

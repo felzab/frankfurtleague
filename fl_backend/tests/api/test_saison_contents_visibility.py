@@ -10,7 +10,6 @@ from app.core.collections import Collection
 from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.config import BASE_AUTH
-from tests.core.app_source import application
 from tests.database import held_corpus
 from tests.worker import worker_database
 
@@ -61,10 +60,7 @@ def opponent_row() -> dict[str, Any]:
 
 
 def spieler_document(spieler_id: ObjectId, first_name: str) -> dict[str, Any]:
-    """A player of that club, holding a row in all three seasons.
-
-    Consent passed, not defaulted: only a published, confirmed one serves the forename.
-    """
+    """A player of that club, holding a row in all three seasons, consent passed since only a published, confirmed one serves the forename."""
 
     published = documents.own_einwilligung_document(text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20")
 
@@ -93,8 +89,6 @@ def spiel_document(saison_id: str) -> dict[str, Any]:
     )
 
 
-# Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
-# from being left as a claim.
 @pytest.fixture(scope="module")
 async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
     """Three seasons, one club entered in each, and a fixture, a matchday and squad rows per season."""
@@ -122,9 +116,8 @@ async def answered(url: str, path: str) -> Response:
         return await http.get(path, headers=BASE_AUTH)
 
 
-# What fills each parameter a season-scoped read can take, for the season a case names: the season itself, or that
-# season's own document of the kind the parameter names. A read taking any other parameter fails its case on the
-# missing key, so a new read is filled here rather than passed over.
+# What fills each parameter a season-scoped read can take, the season or its own document of that kind: a read taking
+# any other fails its case on the missing key, so a new read is filled here rather than passed over.
 VALUE_OF: Mapping[str, Any] = {
     "saison_id": lambda saison_id: saison_id,
     "team_id": lambda _: TEAM_OID,
@@ -133,28 +126,28 @@ VALUE_OF: Mapping[str, Any] = {
 }
 
 # A path parameter naming one document of a season's contents, which a by-id read judges by that document's season.
-SEASON_DOCUMENT_IDS = frozenset({"spiel_id", "spieltag_id"})
+SAISON_DOCUMENT_IDS = frozenset({"spiel_id", "spieltag_id"})
 
 # The application reads name a `future` season by design: it is the one taking applications.
-SERVES_A_PLANNED_SEASON = (f"{PREFIX}/bewerbungen/",)
+SERVES_A_PLANNED_SAISON = (f"{PREFIX}/bewerbungen/",)
 
 
-def _season_scoped_reads() -> list[tuple[str, list[Mapping[str, Any]]]]:
+def _saison_scoped_reads() -> list[tuple[str, list[Mapping[str, Any]]]]:
     """Every base-tier GET naming a season or one of a season's documents, read off the document the app publishes."""
 
     reads: list[tuple[str, list[Mapping[str, Any]]]] = []
-    for path, operations in application().openapi()["paths"].items():
+    for path, operations in app_under_test().openapi()["paths"].items():
         operation = operations.get("get")
-        if operation is None or {"BaseKey": []} not in operation.get("security", []) or path.startswith(SERVES_A_PLANNED_SEASON):
+        if operation is None or {"BaseKey": []} not in operation.get("security", []) or path.startswith(SERVES_A_PLANNED_SAISON):
             continue
         parameters = operation.get("parameters", [])
-        if any(parameter["name"] == "saison_id" or parameter["name"] in SEASON_DOCUMENT_IDS for parameter in parameters):
+        if any(parameter["name"] == "saison_id" or parameter["name"] in SAISON_DOCUMENT_IDS for parameter in parameters):
             reads.append((path, parameters))
 
     return reads
 
 
-SEASON_SCOPED_READS = _season_scoped_reads()
+SAISON_SCOPED_READS = _saison_scoped_reads()
 
 
 def request_for(path: str, parameters: list[Mapping[str, Any]], saison_id: str) -> str:
@@ -170,12 +163,12 @@ def request_for(path: str, parameters: list[Mapping[str, Any]], saison_id: str) 
     return path.format(**filled) + (f"?{'&'.join(query)}" if query else "")
 
 
-@pytest.mark.parametrize(("path", "parameters"), SEASON_SCOPED_READS, ids=[path for path, _ in SEASON_SCOPED_READS])
+@pytest.mark.parametrize(("path", "parameters"), SAISON_SCOPED_READS, ids=[path for path, _ in SAISON_SCOPED_READS])
 @pytest.mark.db
-class TestEveryReadScopedByASeasonResolvesIt:
-    """`app/api/saisons/visibility.py :: resolve_public_saison` makes the refusal; these hold each read to calling it."""
+class TestEveryReadScopedByASaisonResolvesIt:
+    """The public season's resolver makes the refusal; these hold each read to calling it."""
 
-    async def test_the_planned_season_misses(self, path: str, parameters: list[Mapping[str, Any]], seeded_league: str):
+    async def test_the_planned_saison_misses(self, path: str, parameters: list[Mapping[str, Any]], seeded_league: str):
         response = await answered(seeded_league, request_for(path, parameters, PLANNED))
 
         assert response.status_code == 404, response.text
@@ -185,12 +178,12 @@ def test_the_inventory_is_read_off_the_app():
     """Not empty, so a security scheme or a parameter renamed past these filters cannot pass by matching nothing."""
 
     assert {f"{PREFIX}/saisons/{{saison_id}}/spiele/{{spiel_id}}", f"{PREFIX}/saisons/{{saison_id}}/teams/{{team_id}}"} <= {
-        path for path, _ in SEASON_SCOPED_READS
+        path for path, _ in SAISON_SCOPED_READS
     }
 
 
 @pytest.mark.db
-async def test_a_match_of_another_season_misses_on_the_season_s_match_page(seeded_league: str):
+async def test_a_spiel_of_another_saison_misses_on_the_saison_s_spiel_page(seeded_league: str):
     """The match page names its season in the path; a readable season with another season's match id holds no such match."""
 
     response = await answered(seeded_league, f"{PREFIX}/saisons/{RUNNING}/spiele/{an_id('2', ARCHIVED)}")

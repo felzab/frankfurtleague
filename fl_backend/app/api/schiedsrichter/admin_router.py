@@ -6,7 +6,7 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
-from app.api.outbox.crud import state_of
+from app.api.outbox.crud import delivery_of
 from app.api.outbox.schemas import FLOutboxReference
 from app.api.schiedsrichter.crud import owe_the_confirmation
 from app.api.schiedsrichter.schemas import (
@@ -14,7 +14,6 @@ from app.api.schiedsrichter.schemas import (
     FLPatchSchiedsrichterResponse,
     FLPostSchiedsrichterPayload,
     FLPostSchiedsrichterResponse,
-    FLSchiedsrichter,
     FLSchiedsrichterAdmin,
     FLSchiedsrichterAdminRow,
     FLSchiedsrichterListResponse,
@@ -31,13 +30,12 @@ from app.api.schiedsrichter.services import (
     compose_correction_update,
     compose_entry,
     compose_mint_update,
-    confirmation_deadline_from,
     find_already_answered_refusal,
     find_confirmed_address_refusal,
     find_missing_address_refusal,
-    find_referee_name_refusal,
-    find_referee_retire_refusal,
     find_retired_refusal,
+    find_schiedsrichter_name_refusal,
+    find_schiedsrichter_retire_refusal,
     owes_reactivation_mint,
 )
 from app.core.collections import Collection
@@ -68,6 +66,7 @@ from app.core.dependencies import (
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
+from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.custom import CustomObjectId
 
 # Admin-guarded, not base: a referee is a pupil, so their contact details and school are admin-tier, as is the fee,
@@ -120,7 +119,7 @@ async def get_schiedsrichter_by_id(
 
     return FLSchiedsrichterSingleResponse(
         schiedsrichter=FLSchiedsrichterAdmin.model_validate(compose_admin(schiedsrichter_raw, today=today)),
-        delivery=await state_of(
+        delivery=await delivery_of(
             outbox_collection=outbox_collection,
             reference=FLOutboxReference(collection=Collection.SCHIEDSRICHTER, id=schiedsrichter_raw["_id"], seat=None),
         ),
@@ -147,9 +146,8 @@ async def post_schiedsrichter(
 ) -> FLPostSchiedsrichterResponse | Response:
     """Create a referee and owe them their confirmation link, answering the address it goes to.
 
-    Entering a referee is the invitation, with no second press deciding whether they are asked, since a referee nobody
-    asked is a name nobody consented to publish. A `dry_run` is refused as the create would be, and answers 204 and
-    writes nothing where it would land.
+    Entering a referee is the invitation itself, so no referee stands unasked; a `dry_run` is refused as the create would
+    be, and answers 204 and writes nothing where it would land.
     """
 
     email = schiedsrichter_data.kontakt.email
@@ -159,13 +157,13 @@ async def post_schiedsrichter(
         taken = await is_held_elsewhere(
             collection=schiedsrichter_collection, key="name", value=schiedsrichter_data.name, own_id=None, session=session
         )
-        refuse_faults(find_referee_name_refusal(taken=taken))
+        refuse_faults(find_schiedsrichter_name_refusal(taken=taken))
 
     if dry_run:
         await judge(session)
         return dry_run_passed()
 
-    async def judge_and_create(session: AsyncClientSession) -> Any:
+    async def judge_and_create(session: AsyncClientSession) -> None:
         await judge(session)
 
         created = await insert_live(
@@ -187,13 +185,11 @@ async def post_schiedsrichter(
             session=session,
         )
 
-        return created
-
     # One transaction over the judgement, the insert and the mail: a row written outside it would stand with a link
     # owed that an administrator was then told had been refused.
-    post_operation = await transact(db, judge_and_create)
+    await transact(db, judge_and_create)
 
-    return FLPostSchiedsrichterResponse(created_id=post_operation.inserted_id, confirmation=FLSchiedsrichterMint(email=email))
+    return FLPostSchiedsrichterResponse(confirmation=FLSchiedsrichterMint(email=email))
 
 
 @router.patch(
@@ -217,7 +213,7 @@ async def patch_schiedsrichter(
     """Update a referee on the `version` the editor was served, answering the version stored.
 
     A corrected address on an unconfirmed referee retires their link and owes a fresh one, named in `confirmation`, and a
-    confirmed referee's address moves only through an address change. A `dry_run` is refused as the update would be, and
+    confirmed referee's address moves only through an address change; a `dry_run` is refused as the update would be, and
     answers 204 and writes nothing where it would land.
     """
 
@@ -240,7 +236,7 @@ async def patch_schiedsrichter(
         taken = await is_held_elsewhere(
             collection=schiedsrichter_collection, key="name", value=schiedsrichter_data.name, own_id=schiedsrichter_id, session=session
         )
-        refuse_faults(find_referee_name_refusal(taken=taken))
+        refuse_faults(find_schiedsrichter_name_refusal(taken=taken))
         return stored
 
     if dry_run:
@@ -261,22 +257,22 @@ async def patch_schiedsrichter(
             session=session,
             return_document=ReturnDocument.AFTER,
         )
-        updated_document = FLSchiedsrichter(**updated_document_raw)
+        version = updated_document_raw[VERSION_FIELD]
         await record_act(collection=schiedsrichter_collection, action="schiedsrichter.changed", record_id=schiedsrichter_id, session=session)
         if minted:
             # The corrected address this transaction wrote, never the stored one it replaced: mailing the link to the
             # address the save moved away from is the defect the fresh link exists to end.
             await owe_the_confirmation(
                 outbox_collection=outbox_collection,
-                schiedsrichter_id=updated_document.id,
+                schiedsrichter_id=schiedsrichter_id,
                 email=email,
                 deadline=confirmation_deadline_from(today=today),
-                version=updated_document.version,
+                version=version,
                 now=germany_now,
                 session=session,
             )
 
-        return FLPatchSchiedsrichterResponse(version=updated_document.version), minted
+        return FLPatchSchiedsrichterResponse(version=version), minted
 
     # One transaction: a save storing a corrected address without the link it owes, or owing one the save rolled
     # back, mails the wrong mailbox.
@@ -305,7 +301,7 @@ async def delete_schiedsrichter(
     Refused while a fixture still to be played books them.
     """
 
-    async def retire_the_referee(session: AsyncClientSession) -> None:
+    async def retire_the_schiedsrichter(session: AsyncClientSession) -> None:
         # The row first: judging the fixtures of an id no row holds would answer 409 for a row the API says is not
         # there.
         await pull_one_from_db(
@@ -321,7 +317,7 @@ async def delete_schiedsrichter(
             projection={"spiel_nr": 1},
             session=session,
         )
-        refuse(find_referee_retire_refusal(upcoming_spiel_nrs=sorted(int(row["spiel_nr"]) for row in assigned)))
+        refuse(find_schiedsrichter_retire_refusal(upcoming_spiel_nrs=sorted(int(row["spiel_nr"]) for row in assigned)))
 
         retired = await set_inactive_since(
             collection=schiedsrichter_collection,
@@ -337,7 +333,7 @@ async def delete_schiedsrichter(
 
     # The stamp inside the judgement's transaction, so a booking committing after the read of the
     # fixtures conflicts on the referee it anchors rather than landing unseen.
-    await transact(db, retire_the_referee)
+    await transact(db, retire_the_schiedsrichter)
 
 
 @router.post(
@@ -397,9 +393,8 @@ async def reactivate_schiedsrichter(
 
         return email
 
-    # One transaction, so a row never comes back without the link it was owed. The address answered is the one read
-    # in-session above, never one the page read before the press: a save moving it in between would otherwise name the
-    # previous mailbox.
+    # One transaction, so a row never comes back without the link it was owed, answering the address read in-session above
+    # and never the page's, which a save in between would leave naming the previous mailbox.
     minted_for = await transact(db, reactivate_and_ask)
 
     return FLSchiedsrichterReactivateResponse(confirmation=None if minted_for is None else FLSchiedsrichterMint(email=minted_for))

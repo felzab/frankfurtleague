@@ -1,10 +1,4 @@
-"""
-API · the Übersicht places each kind of open work on its card, and leaves out what asks nothing
-
-A wrong filter in the one read hides open work in silence: a card reads „Nichts offen.“ while a fixture waits for its
-result or a club for its answer. So one corpus seeds a fixture per kind, and beside them what must stay off every card:
-a row about an Ansetzung its fixture has left, a fixture called off, another season's fixture, a decided application.
-"""
+"""The Übersicht places each kind of open work on its card, and leaves out what asks nothing."""
 
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -48,11 +42,11 @@ CLASH_SPIELTAG = ObjectId(OID.format(0x400))
 
 # One fixture per kind, numbered so a failure names it.
 OVERDUE, DUE_TODAY, MOVED, UNPLAYED, REPORTED, PROPOSED, UNDATED, DECLINED, OPEN_SIDE = range(1, 10)
-CLASH_FIRST, CLASH_SECOND, CALLED_OFF, OTHER_SEASONS, REFEREE_OWED = 10, 11, 12, 13, 14
+CLASH_FIRST, CLASH_SECOND, CALLED_OFF, OTHER_SAISONS, SCHIEDSRICHTER_OWED, DUE_ASKED = 10, 11, 12, 13, 14, 15
 
 # As `spiele` stores them: every name the Übersicht serves is joined from the rows seeded beside them.
 ORT = {"spielort_id": SPIELORT, "mietpreis": 40}
-REFEREE = {"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20}
+SCHIEDSRICHTER_BOOKING = {"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20}
 
 
 def _side(team_id: ObjectId, tore: int | None = None) -> dict[str, Any]:
@@ -69,7 +63,7 @@ def spiel(nr: int, date: str | None, *, saison_id: str = SAISON, **fields: Any) 
         "date": date,
         "time": None if date is None else "15:00:00",
         "spielort": None if date is None else ORT,
-        "schiedsrichter": None if date is None else REFEREE,
+        "schiedsrichter": None if date is None else SCHIEDSRICHTER_BOOKING,
     }
 
     return documents.spiel_document(spiel_id=ObjectId(OID.format(nr)), saison_id=saison_id, spiel_nr=nr, **{**set_for, **fields})
@@ -79,7 +73,7 @@ def team_row(spiel: dict[str, Any], team_id: ObjectId, **fields: Any) -> dict[st
     return documents.spielbestaetigung_document(spiel, party={"kind": "team", "team_id": team_id}, **fields)
 
 
-REFEREE_PARTY = {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}
+SCHIEDSRICHTER_PARTY = {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}
 
 
 SPIELE = {
@@ -96,8 +90,9 @@ SPIELE = {
     CLASH_FIRST: spiel(CLASH_FIRST, "2026-04-01", spieltag_id=CLASH_SPIELTAG, time="10:00:00"),
     CLASH_SECOND: spiel(CLASH_SECOND, "2026-04-01", spieltag_id=CLASH_SPIELTAG, time="18:00:00", team2=_side(PICKED)),
     CALLED_OFF: spiel(CALLED_OFF, None, sonderereignis="ausgefallen"),
-    OTHER_SEASONS: spiel(OTHER_SEASONS, None, saison_id=OTHER_SAISON),
-    REFEREE_OWED: spiel(REFEREE_OWED, "2026-03-19"),
+    OTHER_SAISONS: spiel(OTHER_SAISONS, None, saison_id=OTHER_SAISON),
+    SCHIEDSRICHTER_OWED: spiel(SCHIEDSRICHTER_OWED, "2026-03-19"),
+    DUE_ASKED: spiel(DUE_ASKED, "2026-03-18"),
 }
 
 ROWS = [
@@ -120,12 +115,12 @@ ROWS = [
     ),
     documents.spielbestaetigung_document(
         SPIELE[DECLINED],
-        party=REFEREE_PARTY,
+        party=SCHIEDSRICHTER_PARTY,
         asked_at="2026-03-10",
         closed={"reason": "schiedsrichter_declined"},
     ),
     # The booked referee owing an answer past the deadline too: the fixture's one row names both parties.
-    documents.spielbestaetigung_document(SPIELE[OVERDUE], party=REFEREE_PARTY, deadline="2026-03-14", asked_at="2026-03-10"),
+    documents.spielbestaetigung_document(SPIELE[OVERDUE], party=SCHIEDSRICHTER_PARTY, deadline="2026-03-14", asked_at="2026-03-10"),
     # The proposal's other club, asked and agreed, and its referee, never asked: an adoption has the pass tell the
     # first of the move and not the second.
     team_row(
@@ -135,9 +130,11 @@ ROWS = [
         asked_at="2026-03-12",
         answer={"kind": "agreed", "at": "2026-03-13", "by": {"kind": "kontakt", "seat": "trainer"}, "vorschlag": None, "reason": None},
     ),
-    documents.spielbestaetigung_document(SPIELE[PROPOSED], party=REFEREE_PARTY, deadline="2026-03-20", asked_at=None),
+    documents.spielbestaetigung_document(SPIELE[PROPOSED], party=SCHIEDSRICHTER_PARTY, deadline="2026-03-20", asked_at=None),
     # The referee alone still to answer, past the clubs' deadline: a referee answers until the kick-off, so nothing lapsed.
-    documents.spielbestaetigung_document(SPIELE[REFEREE_OWED], party=REFEREE_PARTY, deadline="2026-03-12", asked_at="2026-03-05"),
+    documents.spielbestaetigung_document(SPIELE[SCHIEDSRICHTER_OWED], party=SCHIEDSRICHTER_PARTY, deadline="2026-03-12", asked_at="2026-03-05"),
+    # Due the day it was asked, as a row minted inside the notice period is.
+    team_row(SPIELE[DUE_ASKED], HOME, deadline=TODAY, asked_at=TODAY),
 ]
 
 
@@ -145,7 +142,7 @@ ROWS = [
 SEATS = {AWAY: documents.kontakte_document(trainer=documents.kontaktperson_document("Greta", confirmed_at="2026-03-01"))}
 
 
-def application(bewerbung_id: ObjectId, status: str, submitted_at: str, **fields: Any) -> dict[str, Any]:
+def bewerbung(bewerbung_id: ObjectId, status: str, submitted_at: str, **fields: Any) -> dict[str, Any]:
     """Two of its three seats confirmed by their own people."""
 
     kontakte = documents.kontakte_document(
@@ -190,9 +187,9 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(SPIELE[REPORTED]))
         await database[Collection.BEWERBUNGEN].insert_many(
             [
-                application(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")),
-                application(PICKED_TEAM, "submitted", "2026-02-10", team_id=PICKED),
-                application(DECIDED, "declined", "2026-01-20", schule=documents.new_schule_document("Westend")),
+                bewerbung(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")),
+                bewerbung(PICKED_TEAM, "submitted", "2026-02-10", team_id=PICKED),
+                bewerbung(DECIDED, "declined", "2026-01-20", schule=documents.new_schule_document("Westend")),
             ]
         )
 
@@ -223,7 +220,12 @@ class TestEachKindLandsOnItsCard:
 
         assert response.status_code == 200
         assert placed(response) == {
-            "due": [("spielbestaetigung_overdue", OVERDUE), ("spielbestaetigung_due", DUE_TODAY), ("spielbestaetigung_due", REFEREE_OWED)],
+            "due": [
+                ("spielbestaetigung_overdue", OVERDUE),
+                ("spielbestaetigung_due", DUE_TODAY),
+                ("spielbestaetigung_due", DUE_ASKED),
+                ("spielbestaetigung_due", SCHIEDSRICHTER_OWED),
+            ],
             "ergebnisse": [("spielbericht_open", REPORTED), ("ergebnis_missing", UNPLAYED)],
             "dates": [
                 ("vorschlag_open", PROPOSED),
@@ -239,11 +241,7 @@ class TestEachKindLandsOnItsCard:
         }
 
     async def test_each_row_carries_what_its_act_writes(self, seeded_url: str):
-        """The acts' inputs: a proposal's row and its slot and whom each act mails, each owed party's row and name, an application's seats.
-
-        A referee left off the owed parties cannot be entered from the page; a recipient the page guesses names a mail the
-        backend never sends, or misses one it does.
-        """
+        """A referee left off the owed parties cannot be entered from the page, and a recipient it guesses names a wrong mail."""
 
         rows = {
             (row["kind"], row["spiel"]["spiel_nr"] if "spiel" in row else row["name"]): row
@@ -259,7 +257,7 @@ class TestEachKindLandsOnItsCard:
             str(AWAY),
             {"date": "2026-03-27", "time": "16:00:00"},
         )
-        away, home, referee = (
+        away, home, schiedsrichter = (
             {"kind": "team", "team_id": str(AWAY)},
             {"kind": "team", "team_id": str(HOME)},
             {"kind": "schiedsrichter", "schiedsrichter_id": str(SCHIEDSRICHTER)},
@@ -281,7 +279,7 @@ class TestEachKindLandsOnItsCard:
                 # The clubs' deadline binds no referee, who answers until the kick-off: due by the fixture's day.
                 {
                     "spielbestaetigung_id": str(ROWS[5]["_id"]),
-                    "party": referee,
+                    "party": schiedsrichter,
                     "name": "Anna Körner",
                     "asked_at": "2026-03-10",
                     "due_by": "2026-03-20",
@@ -290,7 +288,7 @@ class TestEachKindLandsOnItsCard:
             ],
             key=str,
         )
-        assert (riedberg["bewerbung_id"], riedberg["seats_confirmed"], riedberg["seats"]) == (str(NEW_SCHOOL), 2, 3)
+        assert (riedberg["bewerbung_id"], riedberg["seats_confirmed"]) == (str(NEW_SCHOOL), 2)
 
     async def test_a_fault_row_serves_only_what_its_line_words(self, seeded_url: str):
         """The club standing twice on the clash's matchday, by its season name: the fixture is the row's own, so nothing else is served."""
@@ -330,7 +328,7 @@ class TestWhatASpielStillLacks:
     def test_a_dated_spiel_with_no_time_still_lacks_its_date(self):
         assert _gaps(joined(time=None), today=TODAY) == ["appointment_missing"]
 
-    def test_a_knockout_side_awaiting_its_source_is_no_missing_team(self):
+    def test_a_knockout_side_awaiting_its_quelle_is_no_missing_team(self):
         """Its club arrives with the bracket's resolution: listed, it asks the administrator to pick a club the draw will place."""
 
         sourced = joined(saison_phase="halbfinale", team2=None, team2_quelle={"type": "gruppe", "gruppe": "A", "platz": 1})

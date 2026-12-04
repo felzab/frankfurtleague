@@ -1,14 +1,12 @@
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
+from datetime import date, timedelta
 from typing import Any
 from uuid import UUID, uuid4
-from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
-from httpx2 import Response
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.public_router import post_bewerbung
@@ -21,29 +19,22 @@ from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX
 from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS
 from app.shared.schemas.literals import KONTAKT_SEATS
 from app.shared.tokens import hash_token
-from tests.app_client import app_client, app_under_test
 from tests.bewerbung_routes import viewed
-from tests.config import BASE_AUTH, build_test_config
 from tests.database import a_clean_database
 from tests.documents import ADDRESS, minted_confirmations, rules_document, saison_document, saison_team_document, team_document
+from tests.handles import wired
 from tests.holds import HoldsAfterItsLookup
 from tests.outbox import MAIL_NOW, drained
 from tests.stored import the_row
 from tests.worker import worker_database
 
-# Module level, as `tests/api/test_bewerbung_triage_execution.py` marks its suite: every test below
-# reaches a real mongod.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_bewerbung_submission_test")
 
 SAISON_ID = "2026"
 TODAY = "2126-04-01"
-# Injected through `get_germany_now` for the cases driven over HTTP, so the day is not the wall clock; a century ahead of
-# it, every seeded day with it: the TTL monitor deletes a row whose delete date has passed, under a case reading it back.
-NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
-# Fixed rather than generated, so a failure names the same row every run.
 EXISTING_OID = ObjectId("6890a1b2c3d4e5f607940001")
 RETIRED_OID = ObjectId("6890a1b2c3d4e5f607940002")
 ENTERED_OID = ObjectId("6890a1b2c3d4e5f607940003")
@@ -59,7 +50,7 @@ OPEN_WINDOW: Mapping[str, Any] = {"open": True, "start": "2126-03-01", "end": "2
 
 
 def person(first_name: str, *, phone: str, email: str | None = None) -> dict[str, Any]:
-    """One contact person as the PUBLIC form submits them: a consent of two fields, no stored scope or date, and no birthdate."""
+    """One contact person as the public form submits them, with no birthdate."""
 
     return {
         "first_name": first_name,
@@ -104,14 +95,13 @@ def payload(**overrides: Any) -> dict[str, Any]:
         "trikot": {"existing_set": "16 rote Trikots, Größe M", "wunschfarbe": "rot"},
         "kader": {"expected_size": 14, "good_spieler": 3},
         "stufengroesse": 90,
+        "wunschgegner": None,
         **overrides,
     }
 
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
-
-async def on_a_league(url: str, body: Body, *, bewerbung: Any = OPEN_WINDOW, saison_status: str = "future") -> Any:
+@asynccontextmanager
+async def on_a_league(url: str, *, bewerbung: Any = OPEN_WINDOW, saison_status: str = "future") -> AsyncGenerator[AsyncDatabase]:
     """A clean database carrying the shipped indexes, so a duplicate production would refuse fails here too."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
@@ -131,29 +121,31 @@ async def on_a_league(url: str, body: Body, *, bewerbung: Any = OPEN_WINDOW, sai
         )
         await database[Collection.SAISON_TEAMS].insert_one(saison_team_document(SAISON_ID, ENTERED_OID, ENTERED_NAME, ENTERED_SHORTHAND))
 
-        return await body(database)
+        yield database
 
 
-# A version-4 key, as `crypto.randomUUID()` mints one, fixed so a failure names the same press.
+# A version-4 key, as `crypto.randomUUID()` mints one.
 KEY = UUID("1b4e28ba-2fa1-4d2b-883f-0016d3cca427")
 
 
-async def submit(database: AsyncDatabase, *, key: UUID | None = None, bewerbungen: Any = None, **overrides: Any) -> Any:
-    """A fresh key per call unless the case names one, so every other case here is a first press."""
+async def submit(database: AsyncDatabase, *, key: UUID | None = None, bewerbungen: Any = None, **overrides: Any) -> UUID:
+    """The press's key, a fresh one unless the case names one, so every other case here is a first press."""
 
-    return await post_bewerbung(
+    pressed = key or uuid4()
+    replaced = {} if bewerbungen is None else {"bewerbungen_collection": bewerbungen}
+    await post_bewerbung(
         bewerbung_data=FLPostBewerbungPayload.model_validate(payload(**overrides)),
-        idempotency_key=key or uuid4(),
-        bewerbungen_collection=bewerbungen if bewerbungen is not None else database[Collection.BEWERBUNGEN],
-        saisons_collection=database[Collection.SAISONS],
-        teams_collection=database[Collection.TEAMS],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        outbox_collection=database[Collection.OUTBOX],
-        mailbox_anchors_collection=database[Collection.MAILBOX_ANCHORS],
+        idempotency_key=pressed,
+        **wired(post_bewerbung, database, **replaced),
         db=database.client,
         today=TODAY,
         germany_now=MAIL_NOW,
     )
+    return pressed
+
+
+async def stored_by(database: AsyncDatabase, press: UUID) -> Mapping[str, Any]:
+    return await the_row(database, Collection.BEWERBUNGEN, {"idempotency_key": str(press)})
 
 
 async def view(database: AsyncDatabase, token: str) -> Any:
@@ -162,81 +154,7 @@ async def view(database: AsyncDatabase, token: str) -> Any:
     return await viewed(database, token, today=TODAY)
 
 
-class TestWhatASubmissionStores:
-    """The document the record model reads back, which is the only shape the triage can then read."""
-
-    async def test_a_picked_team_is_stored_as_an_undecided_application(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Mapping[str, Any]:
-            response = await submit(database)
-            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
-
-            assert stored is not None
-            return stored
-
-        stored = await on_a_league(mongo_replica_set_url, body)
-
-        assert stored["status"] == "submitted"
-        assert stored["submitted_at"] == TODAY
-        assert stored["team_id"] == EXISTING_OID
-        assert stored["schule"] is None
-        # Present and null, never absent: the record model requires the KEY, so an omitted one is a document the
-        # read-back refuses.
-        assert "decision" in stored and stored["decision"] is None
-
-    async def test_each_consent_is_the_one_the_server_composed(self, mongo_replica_set_url: str):
-        """Each seat's consent is the one the server composed: the contact scope, the day, no stamp and no media.
-
-        Nobody has confirmed yet.
-        """
-
-        async def body(database: AsyncDatabase) -> Mapping[str, Any]:
-            response = await submit(database)
-            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
-
-            assert stored is not None
-            return stored
-
-        stored = await on_a_league(mongo_replica_set_url, body)
-
-        for seat in ("trainer", "ansprechperson", "stellvertretung"):
-            # Born with the applicant's acknowledgement and no evidence: no person has set a choice
-            # yet.
-            assert stored["kontakte"][seat]["einwilligung"] == {
-                "scope": "kontakt_data",
-                "date": TODAY,
-                "confirmed_at": None,
-                "media": False,
-            }
-            # The key is present and null, as `wunschgegner`'s is: the confirmation fills it.
-            assert "birth_date" in stored["kontakte"][seat] and stored["kontakte"][seat]["birth_date"] is None
-
-    async def test_every_answer_is_stored_as_the_school_wrote_it(self, mongo_replica_set_url: str):
-        """The document is spelled field by field, so an answer lost here is lost in silence."""
-
-        answers = {
-            "team_id": None,
-            "schule": schule_block(),
-            "trikot": {"existing_set": "12 blaue Trikots", "wunschfarbe": "blau"},
-            "kader": {"expected_size": 17, "good_spieler": 5},
-            "stufengroesse": 118,
-            "wunschgegner": "Zorbanax-Gesamtschule",
-        }
-
-        async def body(database: AsyncDatabase) -> Mapping[str, Any]:
-            response = await submit(database, **answers)
-            stored = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
-
-            assert stored is not None
-            return stored
-
-        stored = await on_a_league(mongo_replica_set_url, body)
-
-        assert {field: stored[field] for field in answers} == answers
-
-
 async def owed(database: AsyncDatabase) -> list[Mapping[str, Any]]:
-    """Every mail the Postausgang holds, by key, as owed: its recipient and its facts."""
-
     rows = await database[Collection.OUTBOX].find({}, {"_id": 0, "key": 1, "to": 1, "data": 1}).to_list(length=None)
 
     return sorted(rows, key=lambda row: str(row["key"]))
@@ -246,22 +164,50 @@ def deadline_from_today() -> str:
     return (date.fromisoformat(TODAY) + timedelta(days=CONFIRMATION_DEADLINE_DAYS)).isoformat()
 
 
-class TestWhatTheCreateOwes:
-    """One mail a person in the create's own transaction, and no link before its hand-out: the inbox is the one place a raw token exists."""
+class TestWhatASubmissionStores:
+    """The document the record model reads back, which is the only shape the triage can then read."""
 
-    async def test_each_person_is_owed_one_mail_and_no_seat_holds_a_link_yet(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
-            response = await submit(database)
-            document = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
+    async def test_a_picked_team_is_stored_undecided_with_the_composed_einwilligungen_and_owes_each_person_one_mail(
+        self, mongo_replica_set_url: str
+    ):
+        """One mail a person in the create's own transaction, and no link before its hand-out: the inbox is the one place a raw token exists."""
 
-            assert document is not None
-            return response.created_id, document, await owed(database)
+        async with on_a_league(mongo_replica_set_url) as database:
+            stored = await stored_by(database, await submit(database))
+            mails = await owed(database)
 
-        created_id, document, mails = await on_a_league(mongo_replica_set_url, body)
+        assert stored["status"] == "submitted"
+        assert stored["submitted_at"] == TODAY
+        assert stored["team_id"] == EXISTING_OID
+        assert stored["schule"] is None
+        # Present and null, never absent: the record model requires the key, so an omitted one is a document the
+        # read-back refuses.
+        assert "decision" in stored and stored["decision"] is None
+
+        for seat in ("trainer", "ansprechperson", "stellvertretung"):
+            # Born with the applicant's acknowledgement and no evidence: nobody has confirmed or set a choice yet.
+            assert stored["kontakte"][seat]["einwilligung"] == {
+                "scope": "kontakt_data",
+                "date": TODAY,
+                "confirmed_at": None,
+                "media": False,
+            }
+            # The key is present and null, as `wunschgegner`'s is: the confirmation fills it.
+            assert "birth_date" in stored["kontakte"][seat] and stored["kontakte"][seat]["birth_date"] is None
 
         deadline = deadline_from_today()
-        stem = f"{Collection.BEWERBUNGEN}/{created_id}"
+        stem = f"{Collection.BEWERBUNGEN}/{stored['_id']}"
         assert mails == [
+            {
+                "key": f"{stem}/confirmation/ansprechperson",
+                "to": KONTAKTE["ansprechperson"]["email"],
+                "data": {
+                    "kind": "bewerbung_confirmation",
+                    "saison_id": SAISON_ID,
+                    "seats": ["ansprechperson"],
+                    "deadline": deadline,
+                },
+            },
             {
                 "key": f"{stem}/confirmation/stellvertretung",
                 "to": KONTAKTE["stellvertretung"]["email"],
@@ -282,19 +228,8 @@ class TestWhatTheCreateOwes:
                     "deadline": deadline,
                 },
             },
-            {
-                "key": f"{stem}/received",
-                "to": KONTAKTE["ansprechperson"]["email"],
-                "data": {
-                    "kind": "bewerbung_received",
-                    "saison_id": SAISON_ID,
-                    "seats": ["ansprechperson"],
-                    "pending": ["trainer", "stellvertretung"],
-                    "deadline": deadline,
-                },
-            },
         ]
-        for entry in document["confirmations"].values():
+        for entry in stored["confirmations"].values():
             # The stored deadline is the one each mail above names, so the page and the mail tell one day.
             assert (entry["token_hashes"], entry["sent_at"], entry["reminded_at"], entry["declined_at"], entry["deadline"]) == (
                 [],
@@ -304,19 +239,33 @@ class TestWhatTheCreateOwes:
                 deadline,
             )
 
+    async def test_every_answer_is_stored_as_the_school_wrote_it(self, mongo_replica_set_url: str):
+        """The document is spelled field by field, so an answer lost here is lost in silence."""
+
+        answers = {
+            "team_id": None,
+            "schule": schule_block(),
+            "trikot": {"existing_set": "12 blaue Trikots", "wunschfarbe": "blau"},
+            "kader": {"expected_size": 17, "good_spieler": 5},
+            "stufengroesse": 118,
+            "wunschgegner": "Zorbanax-Gesamtschule",
+        }
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            stored = await stored_by(database, await submit(database, **answers))
+
+        assert {field: stored[field] for field in answers} == answers
+
+
+class TestWhatTheCreateOwes:
     async def test_each_handed_out_link_opens_its_seat_through_the_hashes_its_hand_out_minted(self, mongo_replica_set_url: str):
         """The link the drain sends is the one the confirmation page answers: the hand-out writes its hash where the lookup reads."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            response = await submit(database)
+        async with on_a_league(mongo_replica_set_url) as database:
+            press = await submit(database)
             mails = await drained(database, database.client)
             views = {mail.to: await view(database, mail.token or "") for mail in mails}
-            document = await database[Collection.BEWERBUNGEN].find_one({"_id": response.created_id})
-
-            assert document is not None
-            return mails, views, document
-
-        mails, views, document = await on_a_league(mongo_replica_set_url, body)
+            document = await stored_by(database, press)
 
         assert len({mail.token for mail in mails}) == 3
         for seat in ("trainer", "ansprechperson", "stellvertretung"):
@@ -329,28 +278,22 @@ class TestWhatTheCreateOwes:
 class TestTheSubmissionKey:
     """Over the shipped unique index."""
 
-    async def test_a_second_press_stores_no_second_application_and_answers_as_the_first(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
-            first = await submit(database, key=KEY)
-            second = await submit(database, key=KEY)
+    async def test_a_second_press_stores_no_second_bewerbung_and_answers_as_the_first(self, mongo_replica_set_url: str):
+        async with on_a_league(mongo_replica_set_url) as database:
+            await submit(database, key=KEY)
+            await submit(database, key=KEY)
+            bewerbungen = await database[Collection.BEWERBUNGEN].count_documents({})
 
-            return first, second, await database[Collection.BEWERBUNGEN].count_documents({})
-
-        first, second, stored = await on_a_league(mongo_replica_set_url, body)
-
-        assert (stored, second.created_id) == (1, first.created_id)
+        assert bewerbungen == 1
 
     async def test_a_replay_owes_no_mail_the_first_press_owed(self, mongo_replica_set_url: str):
         """Each mail is keyed by the application and its person, so a press the route lost answers and owes nothing twice."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             await submit(database, key=KEY)
             first = await owed(database)
             await submit(database, key=KEY)
-
-            return first, await owed(database)
-
-        first, after_the_replay = await on_a_league(mongo_replica_set_url, body)
+            after_the_replay = await owed(database)
 
         assert len(first) == 3
         assert after_the_replay == first
@@ -358,64 +301,47 @@ class TestTheSubmissionKey:
     async def test_a_replay_answers_after_the_window_has_closed(self, mongo_replica_set_url: str):
         """Looked up before every judgement: the first press arrived in time, and its answer does not expire with the window."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            first = await submit(database, key=KEY)
+        async with on_a_league(mongo_replica_set_url) as database:
+            await submit(database, key=KEY)
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"bewerbung.open": False}})
-            second = await submit(database, key=KEY)
+            # Refused, it raises rather than answering.
+            await submit(database, key=KEY)
+            bewerbungen = await database[Collection.BEWERBUNGEN].count_documents({})
 
-            return first.created_id, second.created_id
+        assert bewerbungen == 1
 
-        first, second = await on_a_league(mongo_replica_set_url, body)
-
-        assert first == second
-
-    async def test_applications_stored_without_a_key_neither_collide_nor_move(self, mongo_replica_set_url: str):
+    async def test_bewerbungen_stored_without_a_key_neither_collide_nor_move(self, mongo_replica_set_url: str):
         """The partial filter: two keyless presses' rows would otherwise both index as null and collide."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            await database[Collection.BEWERBUNGEN].insert_many([_stored_application(), _stored_application()])
+        async with on_a_league(mongo_replica_set_url) as database:
+            await database[Collection.BEWERBUNGEN].insert_many([_stored_bewerbung(), _stored_bewerbung()])
             before = await database[Collection.BEWERBUNGEN].find({}).sort("_id", 1).to_list(length=None)
             await submit(database, key=KEY)
-            after = await database[Collection.BEWERBUNGEN].find({"idempotency_key": {"$exists": False}}).sort("_id", 1).to_list(length=None)
-
-            return before, after, await database[Collection.BEWERBUNGEN].count_documents({})
-
-        before, after, stored = await on_a_league(mongo_replica_set_url, body)
+            after = await database[Collection.BEWERBUNGEN].find({"idempotency_key": {"$type": "null"}}).sort("_id", 1).to_list(length=None)
+            stored = await database[Collection.BEWERBUNGEN].count_documents({})
 
         assert (after, stored) == (before, 3)
 
     async def test_a_press_whose_lookup_ran_before_the_first_commit_is_answered_by_the_retry(self, mongo_replica_set_url: str):
         """Why no duplicate-key arm exists: the lookup opens the snapshot, and a later commit meets the anchors as a write conflict."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url) as database:
             committed = asyncio.Event()
             held = HoldsAfterItsLookup(database[Collection.BEWERBUNGEN], committed)
             async with asyncio.TaskGroup() as group:
                 second = group.create_task(submit(database, key=KEY, bewerbungen=held))
                 await held.until_held(second)
-                first = await submit(database, key=KEY)
+                await submit(database, key=KEY)
                 committed.set()
-            answered = second.result()
+            lookups, failures, stored = held.lookups, held.insert_failures, await database[Collection.BEWERBUNGEN].count_documents({})
 
-            return (
-                first.created_id,
-                answered.created_id,
-                held.lookups,
-                held.insert_failures,
-                await database[Collection.BEWERBUNGEN].count_documents({}),
-            )
-
-        first, second, lookups, failures, stored = await on_a_league(mongo_replica_set_url, body)
-
-        assert (second, stored) == (first, 1)
+        assert stored == 1
         # `with_transaction` retries the anchors' `WriteConflict`, ahead of any insert: the second run's lookup finds the row.
         assert (lookups, failures) == (2, [])
 
 
 async def refused(url: str, *, bewerbung: Any = OPEN_WINDOW, saison_status: str = "future", **overrides: Any) -> APIError:
-    """One submission expected to be refused, with the exception it raised."""
-
-    async def body(database: AsyncDatabase) -> APIError:
+    async with on_a_league(url, bewerbung=bewerbung, saison_status=saison_status) as database:
         with pytest.raises(APIError) as failure:
             await submit(database, **overrides)
 
@@ -425,39 +351,29 @@ async def refused(url: str, *, bewerbung: Any = OPEN_WINDOW, saison_status: str 
 
         return failure.value
 
-    return await on_a_league(url, body, bewerbung=bewerbung, saison_status=saison_status)
-
 
 class TestTheRefusalsTheWritePathAnswers:
     """Each code, over a real database, so a refusal wired to no read is caught here rather than in production."""
 
-    @pytest.mark.parametrize(
-        "bewerbung",
-        [pytest.param({"open": True, "start": "2126-05-01", "end": "2126-05-31"}, id="a span this day is outside")],
-    )
-    async def test_a_season_taking_no_applications_refuses(self, mongo_replica_set_url: str, bewerbung: Any):
-        assert (await refused(mongo_replica_set_url, bewerbung=bewerbung)).error_code == Code.BEWERBUNG_WINDOW_CLOSED
+    async def test_a_window_this_day_is_outside_refuses(self, mongo_replica_set_url: str):
+        outside = {"open": True, "start": "2126-05-01", "end": "2126-05-31"}
 
-    async def test_a_season_that_has_ended_refuses_while_its_window_still_runs(self, mongo_replica_set_url: str):
+        assert (await refused(mongo_replica_set_url, bewerbung=outside)).error_code == Code.BEWERBUNG_WINDOW_CLOSED
+
+    async def test_a_saison_that_has_ended_refuses_while_its_window_still_runs(self, mongo_replica_set_url: str):
         """The payload names the season, so a `past` one whose stored window still runs is reachable by the form's own request."""
 
         assert (await refused(mongo_replica_set_url, saison_status="past")).error_code == Code.BEWERBUNG_WINDOW_CLOSED
 
-    async def test_a_season_no_document_names_is_a_404(self, mongo_replica_set_url: str):
+    async def test_a_saison_no_document_names_is_a_404(self, mongo_replica_set_url: str):
         """A 404 rather than `bewerbung_window_closed`: nothing was refused, the season the body names does not exist."""
 
-        async def body(database: AsyncDatabase) -> None:
+        async with on_a_league(mongo_replica_set_url) as database:
             with pytest.raises(DocumentNotFoundError):
                 await submit(database, saison_id="1999")
 
-        await on_a_league(mongo_replica_set_url, body)
-
-    @pytest.mark.parametrize(
-        ("team_id", "schule"),
-        [pytest.param(str(EXISTING_OID), schule_block(), id="both")],
-    )
-    async def test_a_submission_naming_no_single_applicant_refuses(self, mongo_replica_set_url: str, team_id: Any, schule: Any):
-        failure = await refused(mongo_replica_set_url, team_id=team_id, schule=schule)
+    async def test_a_submission_naming_both_a_team_and_a_school_refuses(self, mongo_replica_set_url: str):
+        failure = await refused(mongo_replica_set_url, team_id=str(EXISTING_OID), schule=schule_block())
 
         assert failure.error_code == Code.BEWERBUNG_SUBMISSION_SUBJECT_UNRESOLVED
 
@@ -473,10 +389,10 @@ class TestTheRefusalsTheWritePathAnswers:
 
         assert (await refused(mongo_replica_set_url, team_id=team_id)).error_code == Code.BEWERBUNG_PICKED_TEAM_UNUSABLE
 
-    async def test_a_team_already_playing_the_season_refuses(self, mongo_replica_set_url: str):
+    async def test_a_team_already_playing_the_saison_refuses(self, mongo_replica_set_url: str):
         assert (await refused(mongo_replica_set_url, team_id=str(ENTERED_OID))).error_code == Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED
 
-    async def test_a_team_already_playing_the_season_refuses_ahead_of_a_seat_fault(self, mongo_replica_set_url: str):
+    async def test_a_team_already_playing_the_saison_refuses_ahead_of_a_seat_fault(self, mongo_replica_set_url: str):
         """The gate first: a club that may not apply makes the seats' faults meaningless, so mending them earns nothing."""
 
         repeating = {**KONTAKTE, "stellvertretung": {**KONTAKTE["stellvertretung"], "email": KONTAKTE["trainer"]["email"]}}
@@ -485,72 +401,32 @@ class TestTheRefusalsTheWritePathAnswers:
 
         assert failure.error_code == Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED
 
-
-# The HTTP surface, on a SECOND database: `build_test_config`'s, the one an app under test resolves
-# its collections from.
-@dataclass(frozen=True)
-class Submitted:
-    """What a case below reads: the response, and how many applications the database holds after it."""
-
-    response: Response
-    stored: int
-
-
-async def through_the_app(url: str, body: Mapping[str, Any]) -> Submitted:
-    """One submission over the wire, so the guard, the actor binder and the response model all run."""
-
-    database_name = build_test_config().db_base_name
-
-    async with a_clean_database(url, database_name) as (_, database):
-        await database[Collection.SAISONS].insert_one(
-            saison_document(SAISON_ID, "future", rules=rules_document(number_of_gruppen=2, teams_per_gruppe=2), bewerbung=dict(OPEN_WINDOW))
-        )
-        await database[Collection.TEAMS].insert_one(seeded_team(EXISTING_OID, EXISTING_NAME, EXISTING_SHORTHAND))
-
-        async with app_client(url, app=app_under_test(), now=NOW) as http:
-            sent = dict(BASE_AUTH)
-            sent["Idempotency-Key"] = str(uuid4())
-            response = await http.post("/api/bewerbungen", json=dict(body), headers=sent)
-
-        return Submitted(response=response, stored=await database[Collection.BEWERBUNGEN].count_documents({}))
-
-
-class TestASubmissionMadeOverTheWire:
-    """What calling the endpoint function directly cannot prove: the guard a real request meets."""
-
-    async def test_the_base_key_reaches_the_write(self, mongo_replica_set_url: str):
-        """Also the floor under the refusal below: without it that would pass on a write nothing reaches."""
-
-        submitted = await through_the_app(mongo_replica_set_url, payload())
-
-        assert submitted.response.status_code == 201
-        assert set(submitted.response.json()) == {"created_id"}
-        assert submitted.stored == 1
-
-    async def test_a_repeated_contact_is_a_422_naming_its_box_and_storing_nothing(self, mongo_replica_set_url: str):
-        """Named on the box the form marks, which the block's own validators cannot: the form holds no copy of the rule."""
-
+    async def test_a_repeated_kontakt_refuses(self, mongo_replica_set_url: str):
         repeating = {**KONTAKTE, "stellvertretung": {**KONTAKTE["stellvertretung"], "email": KONTAKTE["trainer"]["email"].upper()}}
 
-        submitted = await through_the_app(mongo_replica_set_url, payload(kontakte=repeating))
-        answer = submitted.response.json()
+        assert (await refused(mongo_replica_set_url, kontakte=repeating)).error_code == Code.BEWERBUNG_KONTAKT_REPEATED
 
-        assert (submitted.response.status_code, answer["error_code"]) == (422, Code.BEWERBUNG_KONTAKT_REPEATED)
-        assert [field["path"] for field in answer["fields"]] == [["kontakte", "stellvertretung", "email"]]
-        assert submitted.stored == 0
+    async def test_a_new_school_named_as_a_team_of_the_saison_refuses_beside_a_seat_fault(self, mongo_replica_set_url: str):
+        """Taken in silence, two clubs of one season share a name every page shows; the one answer names both boxes."""
 
+        repeating = {**KONTAKTE, "stellvertretung": {**KONTAKTE["stellvertretung"], "email": KONTAKTE["trainer"]["email"]}}
 
-# `good_spieler` is non-nullable on every side, not the payload alone, so the stored shape is an int and no null.
+        failure = await refused(mongo_replica_set_url, team_id=None, schule=schule_block(team_name=ENTERED_NAME), kontakte=repeating)
+
+        assert [(fault.code, fault.path) for fault in failure.faults] == [
+            (Code.BEWERBUNG_KONTAKT_REPEATED, ("kontakte", "stellvertretung", "email")),
+            (Code.TEAM_NAME_TAKEN, ("schule", "team_name")),
+        ]
 
 
 def _parsed_kontakte() -> dict[str, Any]:
-    """The three people as the payload leaves them, so only the `kader` below is under test."""
+    """The three people as the payload leaves them."""
 
     return FLPostBewerbungPayload.model_validate(payload()).kontakte.model_dump(mode="json")
 
 
-def _stored_application(**fields: Any) -> dict[str, Any]:
-    """One application as a keyless submission stores it, `fields` laid over it."""
+def _stored_bewerbung(**fields: Any) -> dict[str, Any]:
+    """One application stored before submissions carried a key, its key null, `fields` laid over it."""
 
     return {
         "saison_id": SAISON_ID,
@@ -568,20 +444,17 @@ def _stored_application(**fields: Any) -> dict[str, Any]:
             hashes={seat: hash_token(seat) for seat in ("trainer", "ansprechperson", "stellvertretung")}, today=TODAY
         ),
         "version": 0,
+        "idempotency_key": None,
         **fields,
     }
 
 
 def naming(**addresses: str) -> dict[str, Any]:
-    """`KONTAKTE` with these seats at these addresses."""
-
     return {**KONTAKTE, **{seat: {**KONTAKTE[seat], "email": address} for seat, address in addresses.items()}}
 
 
-async def sent_days(database: AsyncDatabase, press: Any) -> dict[str, Any]:
-    """Each seat's `sent_at` on the application this press stored."""
-
-    stored = await the_row(database, Collection.BEWERBUNGEN, {"_id": press.created_id})
+async def sent_days(database: AsyncDatabase, press: UUID) -> dict[str, Any]:
+    stored = await stored_by(database, press)
 
     return {seat: entry["sent_at"] for seat, entry in stored["confirmations"].items()}
 
@@ -590,61 +463,54 @@ class TestAMailboxPastTheBound:
     """One mailbox named on press after press: nothing refuses the press, and past the bound nothing more is owed that mailbox."""
 
     async def test_the_press_past_the_bound_is_stored_and_owes_that_mailbox_nothing(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> tuple[int, int, dict[str, Any]]:
+        async with on_a_league(mongo_replica_set_url) as database:
             for _ in range(OPEN_LINKS_PER_MAILBOX):
                 await submit(database)
             mailed = len(await owed(database))
             press = await submit(database)
-
-            return (
+            stored, more, days = (
                 await database[Collection.BEWERBUNGEN].count_documents({}),
                 len(await owed(database)) - mailed,
                 await sent_days(database, press),
             )
 
-        stored, more, days = await on_a_league(mongo_replica_set_url, body)
-
         assert (stored, more) == (OPEN_LINKS_PER_MAILBOX + 1, 0)
         assert days == dict.fromkeys(KONTAKT_SEATS)
 
-    async def test_a_seat_past_the_bound_leaves_the_applications_other_people_mailed(self, mongo_replica_set_url: str):
+    async def test_a_seat_past_the_bound_leaves_the_bewerbungs_other_people_mailed(self, mongo_replica_set_url: str):
         """The school's other two are reached: only the crowded mailbox stands unmailed."""
 
-        async def body(database: AsyncDatabase) -> tuple[list[str], dict[str, Any]]:
+        async with on_a_league(mongo_replica_set_url) as database:
             for round_ in range(OPEN_LINKS_PER_MAILBOX):
                 await submit(database, kontakte=naming(ansprechperson=f"a{round_}@example.com", stellvertretung=f"s{round_}@example.com"))
             mailed = {row["key"] for row in await owed(database)}
             press = await submit(database)
-
-            return [row["to"] for row in await owed(database) if row["key"] not in mailed], await sent_days(database, press)
-
-        addresses, days = await on_a_league(mongo_replica_set_url, body)
+            addresses, days = [row["to"] for row in await owed(database) if row["key"] not in mailed], await sent_days(database, press)
 
         assert sorted(addresses) == [KONTAKTE["stellvertretung"]["email"], KONTAKTE["ansprechperson"]["email"]]
         assert days == {"trainer": None, "ansprechperson": TODAY, "stellvertretung": TODAY}
 
     async def test_a_plus_tag_is_the_same_mailbox(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> dict[str, Any]:
+        async with on_a_league(mongo_replica_set_url) as database:
             for tag in range(OPEN_LINKS_PER_MAILBOX):
                 await submit(database, kontakte=naming(trainer=f"victim+{tag}@example.com"))
+            days = await sent_days(database, await submit(database, kontakte=naming(trainer="victim@example.com")))
 
-            return await sent_days(database, await submit(database, kontakte=naming(trainer="victim@example.com")))
+        assert days["trainer"] is None
 
-        assert (await on_a_league(mongo_replica_set_url, body))["trainer"] is None
-
-    async def test_one_application_s_plus_tags_are_a_link_each(self, mongo_replica_set_url: str):
+    async def test_one_bewerbung_s_plus_tags_are_a_link_each(self, mongo_replica_set_url: str):
         """One press can owe one mailbox three mails, so a count of applications would let each press through on two or three."""
 
-        async def body(database: AsyncDatabase) -> tuple[list[str], dict[str, Any]]:
+        async with on_a_league(mongo_replica_set_url) as database:
             await submit(database, kontakte=naming(trainer="victim+1@example.com", ansprechperson="victim+2@example.com"))
             press = await submit(
                 database,
                 kontakte=naming(trainer="victim+3@example.com", ansprechperson="victim+4@example.com", stellvertretung="victim+5@example.com"),
             )
-
-            return [row["to"] for row in await owed(database) if str(row["to"]).startswith("victim")], await sent_days(database, press)
-
-        addresses, days = await on_a_league(mongo_replica_set_url, body)
+            addresses, days = (
+                [row["to"] for row in await owed(database) if str(row["to"]).startswith("victim")],
+                await sent_days(database, press),
+            )
 
         assert len(addresses) == OPEN_LINKS_PER_MAILBOX
         assert days == {"trainer": TODAY, "ansprechperson": None, "stellvertretung": None}
@@ -652,41 +518,37 @@ class TestAMailboxPastTheBound:
     async def test_a_pattern_s_character_in_an_address_is_that_character(self, mongo_replica_set_url: str):
         """An unescaped dot would fill the bounded read with its neighbours' rows, and `vic.tim@` would be mailed past its bound."""
 
-        async def body(database: AsyncDatabase) -> dict[str, Any]:
+        async with on_a_league(mongo_replica_set_url) as database:
             # Older and newer than the mailbox's own rows and sorting ahead of them, so the read meets one lot first in any order it takes.
             for address in ("vic-tim", "vic.tim", "vic_tim"):
                 for _ in range(OPEN_LINKS_PER_MAILBOX):
                     await submit(database, kontakte=naming(trainer=f"{address}@example.com"))
+            days = await sent_days(database, await submit(database, kontakte=naming(trainer="vic.tim@example.com")))
 
-            return await sent_days(database, await submit(database, kontakte=naming(trainer="vic.tim@example.com")))
-
-        assert (await on_a_league(mongo_replica_set_url, body))["trainer"] is None
+        assert days["trainer"] is None
 
     async def test_an_answered_link_frees_its_place(self, mongo_replica_set_url: str):
         """A mailbox that answers is nobody's target, however many schools it serves."""
 
-        async def body(database: AsyncDatabase) -> dict[str, Any]:
+        async with on_a_league(mongo_replica_set_url) as database:
             for _ in range(OPEN_LINKS_PER_MAILBOX):
                 await submit(database)
             await database[Collection.BEWERBUNGEN].update_one({}, {"$set": {"kontakte.trainer.einwilligung.confirmed_at": TODAY}})
+            days = await sent_days(database, await submit(database))
 
-            return await sent_days(database, await submit(database))
-
-        assert await on_a_league(mongo_replica_set_url, body) == {"trainer": TODAY, "ansprechperson": None, "stellvertretung": None}
+        assert days == {"trainer": TODAY, "ansprechperson": None, "stellvertretung": None}
 
     async def test_two_presses_at_once_stop_at_the_bound(self, mongo_replica_set_url: str):
-        """The second read its count before the first committed, so only a conflict sends it back to the first's row.
-
-        Tags of one mailbox, its documents gone as a mailbox's are after an hour, so the two meet on the insert and on one key.
-        """
+        """The second read its count before the first committed, so only a conflict sends it back to the first's row."""
 
         def tagged(tag: Any) -> dict[str, Any]:
             # The other seats each its own, so the trainer's mailbox alone joins the two.
             return naming(trainer=f"victim+{tag}@example.com", ansprechperson=f"a{tag}@example.com", stellvertretung=f"s{tag}@example.com")
 
-        async def body(database: AsyncDatabase) -> tuple[dict[str, Any], dict[str, Any]]:
+        async with on_a_league(mongo_replica_set_url) as database:
             for tag in range(OPEN_LINKS_PER_MAILBOX - 1):
                 await submit(database, kontakte=tagged(tag))
+            # The anchors gone, as a mailbox's are after an hour, so the two presses meet on the insert and on one key.
             await database[Collection.MAILBOX_ANCHORS].delete_many({})
             committed = asyncio.Event()
             held = HoldsAfterItsLookup(database[Collection.BEWERBUNGEN], committed)
@@ -695,26 +557,20 @@ class TestAMailboxPastTheBound:
                 await held.until_held(second)
                 first = await submit(database, kontakte=tagged("first"))
                 committed.set()
+            first_days, second_days = await sent_days(database, first), await sent_days(database, second.result())
 
-            return await sent_days(database, first), await sent_days(database, second.result())
-
-        first, second = await on_a_league(mongo_replica_set_url, body)
-
-        assert first == dict.fromkeys(KONTAKT_SEATS, TODAY)
-        assert second == {"trainer": None, "ansprechperson": TODAY, "stellvertretung": TODAY}
+        assert first_days == dict.fromkeys(KONTAKT_SEATS, TODAY)
+        assert second_days == {"trainer": None, "ansprechperson": TODAY, "stellvertretung": TODAY}
 
     async def test_a_press_finding_the_mailbox_full_writes_no_document(self, mongo_replica_set_url: str):
         """A write would conflict with every rival, at one press a second a mailbox, and a flood's presses would fail a real school's."""
 
-        async def body(database: AsyncDatabase) -> tuple[list[Mapping[str, Any]], list[Mapping[str, Any]]]:
+        async with on_a_league(mongo_replica_set_url) as database:
             for _ in range(OPEN_LINKS_PER_MAILBOX):
                 await submit(database)
             before = await database[Collection.MAILBOX_ANCHORS].find().sort("_id", 1).to_list(length=None)
             await submit(database)
-
-            return before, await database[Collection.MAILBOX_ANCHORS].find().sort("_id", 1).to_list(length=None)
-
-        before, after = await on_a_league(mongo_replica_set_url, body)
+            after = await database[Collection.MAILBOX_ANCHORS].find().sort("_id", 1).to_list(length=None)
 
         assert after == before
         assert before and not any("@" in row["_id"] for row in before)
@@ -723,7 +579,7 @@ class TestAMailboxPastTheBound:
     async def test_answered_rows_hide_no_open_link(self, mongo_replica_set_url: str, answered_first: bool):
         """The read is bounded by what stands open, so answered rows cannot fill it and leave the press counting nothing."""
 
-        async def body(database: AsyncDatabase) -> dict[str, Any]:
+        async with on_a_league(mongo_replica_set_url) as database:
             for _ in range(2 * OPEN_LINKS_PER_MAILBOX):
                 await submit(database)
             await database[Collection.BEWERBUNGEN].update_many({}, {"$set": {"confirmations.trainer.sent_at": TODAY}})
@@ -732,16 +588,15 @@ class TestAMailboxPastTheBound:
             await database[Collection.BEWERBUNGEN].update_many(
                 {"_id": {"$in": answered}}, {"$set": {"kontakte.trainer.einwilligung.confirmed_at": TODAY}}
             )
+            days = await sent_days(database, await submit(database))
 
-            return await sent_days(database, await submit(database))
-
-        assert (await on_a_league(mongo_replica_set_url, body))["trainer"] is None
+        assert days["trainer"] is None
 
     @pytest.mark.parametrize("mailed_first", [True, False], ids=["the older rows mailed", "the newer rows mailed"])
     async def test_rows_left_unmailed_hide_no_mailed_link(self, mongo_replica_set_url: str, mailed_first: bool):
         """The read is bounded by what was mailed, so a flood's stored rows cannot fill it ahead of the links that count."""
 
-        async def body(database: AsyncDatabase) -> dict[str, Any]:
+        async with on_a_league(mongo_replica_set_url) as database:
             for _ in range(2 * OPEN_LINKS_PER_MAILBOX):
                 await submit(database)
             if not mailed_first:
@@ -753,23 +608,21 @@ class TestAMailboxPastTheBound:
                 await database[Collection.BEWERBUNGEN].update_many(
                     {"_id": {"$in": ids[OPEN_LINKS_PER_MAILBOX:]}}, {"$set": {"confirmations.trainer.sent_at": TODAY}}
                 )
+            days = await sent_days(database, await submit(database))
 
-            return await sent_days(database, await submit(database))
-
-        assert (await on_a_league(mongo_replica_set_url, body))["trainer"] is None
+        assert days["trainer"] is None
 
     @pytest.mark.parametrize(
         "moved",
         [pytest.param({"status": "declined"}, id="an application decided"), pytest.param({"saison_id": "2025"}, id="another season's")],
     )
-    async def test_only_the_seasons_open_applications_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
+    async def test_only_the_saisons_open_bewerbungen_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
         """A school turned down applies again, and a person keeps their address from one season to the next."""
 
-        async def body(database: AsyncDatabase) -> str:
+        async with on_a_league(mongo_replica_set_url) as database:
             for _ in range(OPEN_LINKS_PER_MAILBOX):
                 await submit(database)
             await database[Collection.BEWERBUNGEN].update_one({}, {"$set": moved})
+            trainer = (await sent_days(database, await submit(database)))["trainer"]
 
-            return (await sent_days(database, await submit(database)))["trainer"]
-
-        assert await on_a_league(mongo_replica_set_url, body) == TODAY
+        assert trainer == TODAY

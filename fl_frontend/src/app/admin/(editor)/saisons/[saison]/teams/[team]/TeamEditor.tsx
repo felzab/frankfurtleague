@@ -224,11 +224,10 @@ export function TeamEditor({
               <SeatRows
                 label={COPY.team.kontakte}
                 rows={row.seats.map(({ target, ...seat }) => {
-                  // A finished season's seats are its record, and a closed page acts on nothing but its danger box.
-                  if (isClosed) return seat;
-                  // A club that left takes no link again, since an exit is never lifted, so its seats offer none.
-                  const link =
-                    target.asks && !departed ? { send: sendSeatLink, seat: { team_id: team, saison_id: saison, seat: target.seat } } : null;
+                  /* A finished season's seats are its record, and a club that left takes no person or link again since an
+                     exit is never lifted, so neither offers a seat act. */
+                  if (isClosed || departed) return seat;
+                  const link = target.asks ? { send: sendSeatLink, seat: { team_id: team, saison_id: saison, seat: target.seat } } : null;
                   return {
                     ...seat,
                     acts: (

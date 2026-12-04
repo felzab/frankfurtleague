@@ -1,12 +1,9 @@
-"""The subject read's judgements, deciding from their arguments alone.
-
-A judgement left beside a collection handle is one that can grow a read of its own.
-"""
+"""The subject read's judgements, deciding from their arguments alone."""
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from http import HTTPStatus
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from bson import ObjectId
 
@@ -16,42 +13,29 @@ from app.api.identity.schemas import FLAccountErasureView, FLErasureViewResponse
 from app.api.kontakte.services import rows_seating
 from app.api.registrierungen.services import SUBMITTED, build_erasure_registrierung_filter, build_own_registrierung_filter
 from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP
-from app.api.schiedsrichter.services import build_assignment_filter, build_self_referee_filter
+from app.api.schiedsrichter.services import build_assignment_filter, build_self_schiedsrichter_filter
 from app.api.spieler.services import build_self_pupil_filter
-from app.core.codes import Code
+from app.core.codes import Code, FieldCode
 from app.core.collections import Collection as DbCollection
 from app.core.exceptions import APIError, FieldFault, FieldPath
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeViewableDenied, FLKontaktSeat, FLSaisonStatus
 
-# --- The selections, each shared with its record's own person-tier reads rather than spelled again, and the gate's
-# shared with the references sweep, which asks them for a batch of addresses. Unnarrowed by retirement or withdrawal:
-# `_judged` narrows the Funktionen.
-
 
 def seat_saisons(rows: Iterable[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
-    """Each row's season, by its id, as `SAISON_LOOKUP` joined it: its status and its span.
-
-    Raised rather than dropped: a seat whose season has no row is a database this read cannot answer truthfully for, and a
-    silently shorter list is a person shown no panel at all.
-    """
+    """Each row's season, by its id, as `SAISON_LOOKUP` joined it: its status and its span."""
 
     saisons: dict[str, Mapping[str, Any]] = {}
     for row in rows:
-        [saison] = row.get(SAISON_AS) or [None]
-        if saison is None:
-            raise RuntimeError(f"saison_teams holds a seat in {row['saison_id']}, which saisons has no row for")
+        [saison] = row[SAISON_AS]
         saisons[row["saison_id"]] = saison
 
     return saisons
 
 
 def build_seat_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
-    """Every junction row whose block names one of these addresses, a past season's and a withdrawn team's included.
-
-    Its season's status rides beside it.
-    """
+    """Every junction row whose block names one of these addresses, a past season's and a withdrawn team's included."""
 
     return [
         {"$match": rows_seating(*identifiers)},
@@ -70,38 +54,27 @@ def build_seat_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
         # Ordered in the read rather than by the reader: two clubs' seats held by one inbox are
         # otherwise answered in whatever order the collection was written in.
         {"$sort": {"saison_id": 1, "team_id": 1}},
-        # The read finding a seat answers its season too.
         SAISON_LOOKUP,
     ]
 
 
-def build_referee_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
-    """Retired rows too, as a retired referee's account signs in to take back a consent.
-
-    The stored address rides along so `folds_to` can judge it, and the stamp so the confirmation can; nothing else of
-    the person does.
-    """
+def build_schiedsrichter_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
+    """Every referee row of these addresses, retired ones too, as a retired referee's account signs in to take back a consent."""
 
     return [
-        {"$match": build_self_referee_filter(*identifiers)},
+        {"$match": build_self_schiedsrichter_filter(*identifiers)},
+        # The stored address for `folds_to` and the stamp for the confirmation; nothing else of the person rides along.
         {"$project": {"kontakt.email": 1, "einwilligung.confirmed_at": 1, "inactive_since": 1}},
         {"$sort": {"_id": 1}},
     ]
 
-
-# --- The erasure's selections: every status, every retired row and every unconfirmed seat, so the
-# preview and the erasure name one set and the narrowing above takes nothing out of either.
 
 # What a seat is named by in the preview, beside the address the fold judges it on.
 ERASURE_SEAT_FIELDS: tuple[str, ...] = ("email", "first_name", "last_name")
 
 
 def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
-    """Every season row or application one of whose seats names the address, whatever its status.
-
-    `confirmations` rides along whole: the clearing nulls a seat's bookkeeping only where the block
-    exists.
-    """
+    """Every season row or application one of whose seats names the address, whatever its status."""
 
     return [
         {"$match": rows_seating(identifier)},
@@ -111,9 +84,8 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 # A season row's team, which the administrator's reveal links each seat to.
                 "team_id": 1,
                 "name": 1,
+                # Whole: the clearing nulls a seat's bookkeeping only where the block exists.
                 "confirmations": 1,
-                # What the clearing judges a deletion notice's day by (`leaving_moves_the_deletion_day`).
-                "erasure_announced_at": 1,
                 **{f"kontakte.{seat}.einwilligung.confirmed_at": 1 for seat in KONTAKT_SEATS},
                 **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ERASURE_SEAT_FIELDS},
             }
@@ -122,9 +94,9 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     ]
 
 
-def build_erasure_referee_pipeline(identifier: str) -> list[Mapping[str, Any]]:
+def build_erasure_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     return [
-        {"$match": build_self_referee_filter(identifier)},
+        {"$match": build_self_schiedsrichter_filter(identifier)},
         {"$project": {"name": 1, "kontakt.email": 1, "inactive_since": 1}},
         {"$sort": {"_id": 1}},
     ]
@@ -143,26 +115,24 @@ def build_erasure_registrierung_pipeline(identifier: str) -> list[Mapping[str, A
 
 
 def build_erasure_grant_pipeline(identifier: str) -> list[Mapping[str, Any]]:
-    """A grant by its id: the one record an administrator's erasure may take alone."""
+    """A grant by its id, and its tier for the person's preview: the one record an administrator's erasure may take alone."""
 
-    return [{"$match": {"address": identifier}}, {"$project": {"_id": 1}}]
+    return [{"$match": {"address": identifier}}, {"$project": {"admin_tier": 1}}]
 
 
-def build_season_team_pipeline(rows: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """The season rows naming each of these registrations' or squad rows' team that season.
-
-    Never asked of no row: the server refuses an empty `$or`.
-    """
+def build_saison_team_pipeline(rows: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The season rows naming each of these registrations' or squad rows' team that season."""
 
     pairs = dict.fromkeys((row["saison_id"], row["team_id"]) for row in rows)
 
+    # Never asked of no row: the server refuses an empty `$or`.
     return [
         {"$match": {"$or": [{"saison_id": saison_id, "team_id": team_id} for saison_id, team_id in pairs]}},
         {"$project": {"saison_id": 1, "team_id": 1, "name": 1}},
     ]
 
 
-def referee_address(row: Mapping[str, Any]) -> Any:
+def schiedsrichter_address(row: Mapping[str, Any]) -> Any:
     return (row.get("kontakt") or {}).get("email")
 
 
@@ -176,14 +146,11 @@ def build_booked_spiele_pipeline(schiedsrichter_ids: Iterable[Any]) -> list[Mapp
     return [{"$match": build_assignment_filter({"$in": list(schiedsrichter_ids)})}, {"$project": {"_id": 0, "date": 1, "time": 1}}]
 
 
-# One entry per kind, for the person's own preview.
-
-
 def _pupil_entry(row: Mapping[str, Any]) -> dict[str, Any]:
     return {"first_name": row.get("first_name"), "last_name": row.get("last_name")}
 
 
-def _referee_entry(row: Mapping[str, Any]) -> dict[str, Any]:
+def _schiedsrichter_entry(row: Mapping[str, Any]) -> dict[str, Any]:
     return {"name": row.get("name")}
 
 
@@ -211,7 +178,7 @@ def compose_account_erasure_view(
     *,
     saison_team_rows: Sequence[Mapping[str, Any]],
     bewerbung_rows: Sequence[Mapping[str, Any]],
-    referee_rows: Sequence[Mapping[str, Any]],
+    schiedsrichter_rows: Sequence[Mapping[str, Any]],
     pupil_row: Mapping[str, Any] | None,
     registrierung_rows: Sequence[Mapping[str, Any]],
     address_change_rows: Sequence[Mapping[str, Any]],
@@ -225,7 +192,7 @@ def compose_account_erasure_view(
     return FLAccountErasureView.model_validate(
         {
             "spieler": None if pupil_row is None else _pupil_entry(pupil_row),
-            "schiedsrichter": [_referee_entry(row) for row in referee_rows],
+            "schiedsrichter": [_schiedsrichter_entry(row) for row in schiedsrichter_rows],
             "seats": [{**_seat_entry(row, seat), "team_name": row.get("name")} for row, seat in seats_naming(saison_team_rows, identifier)],
             "bewerbungen": [_seat_entry(row, seat) for row, seat in seats_naming(bewerbung_rows, identifier)],
             "registrierungen": [_registrierung_entry(row, team_names) for row in registrierung_rows],
@@ -239,7 +206,7 @@ def compose_erasure_view(
     *,
     saison_team_rows: Sequence[Mapping[str, Any]],
     bewerbung_rows: Sequence[Mapping[str, Any]],
-    referee_rows: Sequence[Mapping[str, Any]],
+    schiedsrichter_rows: Sequence[Mapping[str, Any]],
     pupil_row: Mapping[str, Any] | None,
     registrierung_rows: Sequence[Mapping[str, Any]],
     address_change_rows: Sequence[Mapping[str, Any]],
@@ -250,7 +217,7 @@ def compose_erasure_view(
 
     return FLErasureViewResponse(
         spieler=int(pupil_row is not None),
-        schiedsrichter=len(referee_rows),
+        schiedsrichter=len(schiedsrichter_rows),
         kontakt_seats=len(seats_naming(saison_team_rows, identifier)),
         bewerbung_seats=len(seats_naming(bewerbung_rows, identifier)),
         registrierungen=len(registrierung_rows),
@@ -280,10 +247,7 @@ def build_bewerbung_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
 
 
 def build_registrierung_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
-    """Every pending registration of these addresses; no panel stands on one.
-
-    The whole consent record rides along: whether its pupil confirmed it is part of the judgement.
-    """
+    """Every pending registration of these addresses with its whole consent record, which the judgement reads; no panel stands on one."""
 
     return [{"$match": build_own_registrierung_filter(*identifiers)}, {"$project": {"status": 1, "email": 1, "einwilligung": 1}}]
 
@@ -312,10 +276,6 @@ def seats_naming(rows: Sequence[Mapping[str, Any]], identifier: str) -> list[tup
     return [(row, seat) for row in rows for seat in KONTAKT_SEATS if folds_to(seat_address(row, seat), identifier)]
 
 
-# --- The own records: every record its own person confirmed, judged here alone for every reader. A
-# Funktion is an own record that is live besides (`_judged`), never a second judgement.
-
-
 def own_seats(row: Mapping[str, Any], identifier: str) -> list[str]:
     """The seats of one season row or application whose confirmed person is this address, in `KONTAKT_SEATS` order."""
 
@@ -330,15 +290,13 @@ def is_own_spieler(row: Mapping[str, Any]) -> bool:
 
 
 def is_own_schiedsrichter(row: Mapping[str, Any], identifier: str) -> bool:
-    return folds_to(referee_address(row), identifier) and is_confirmed(row.get("einwilligung"))
+    return folds_to(schiedsrichter_address(row), identifier) and is_confirmed(row.get("einwilligung"))
 
 
 def is_own_registrierung(row: Mapping[str, Any], identifier: str) -> bool:
-    """A pending registration its pupil confirmed: its stored data is served.
+    """A pending registration its pupil confirmed: its stored data is served."""
 
-    The status is judged here as well as selected on, for the caller reaching a row by its id.
-    """
-
+    # The status is judged here as well as selected on, for the caller reaching a row by its id.
     return row.get("status") == SUBMITTED and folds_to(row.get("email"), identifier) and is_confirmed(row.get("einwilligung"))
 
 
@@ -349,7 +307,7 @@ def own_entries(
     identifier: str,
     *,
     seat_rows: Iterable[Mapping[str, Any]],
-    referee_rows: Iterable[Mapping[str, Any]],
+    schiedsrichter_rows: Iterable[Mapping[str, Any]],
     pupil_rows: Iterable[Mapping[str, Any]],
     bewerbung_rows: Iterable[Mapping[str, Any]],
     registrierung_rows: Iterable[Mapping[str, Any]],
@@ -362,7 +320,7 @@ def own_entries(
     return frozenset(
         {
             *(("spieler", row["_id"]) for row in pupil_rows if is_own_spieler(row)),
-            *(("schiedsrichter", row["_id"]) for row in referee_rows if is_own_schiedsrichter(row, identifier)),
+            *(("schiedsrichter", row["_id"]) for row in schiedsrichter_rows if is_own_schiedsrichter(row, identifier)),
             *(("seats", (row["team_id"], row["saison_id"])) for row in seat_rows if own_seats(row, identifier)),
             *(("bewerbungen", row["_id"]) for row in bewerbung_rows if own_seats(row, identifier)),
             *(("registrierungen", row["_id"]) for row in registrierung_rows if is_own_registrierung(row, identifier)),
@@ -377,10 +335,7 @@ def is_live(row: Mapping[str, Any]) -> bool:
 
 
 def not_exited(row: Mapping[str, Any]) -> bool:
-    """A season row its team has not withdrawn from: only such a row's seats grant.
-
-    The record's presence is the test and never its `date`: a seat grants nothing from the day its team's exit is recorded.
-    """
+    """A season row holding no `austritt`, whatever its `date`: only such a row's seats grant."""
 
     return row.get("austritt") is None
 
@@ -403,7 +358,7 @@ def grants_a_panel(saison_status: FLSaisonStatus) -> bool:
 
 
 def seats_on(seats: Iterable[FLSubjectSeat], *, team_id: ObjectId, saison_id: str) -> list[FLKontaktSeat]:
-    """The seats these entries name on this team in this season, in `KONTAKT_SEATS` order: the one way to ask it."""
+    """The seats these entries name on this team in this season, in `KONTAKT_SEATS` order."""
 
     held = {entry.seat for entry in seats if entry.team_id == team_id and entry.saison_id == saison_id}
 
@@ -411,10 +366,7 @@ def seats_on(seats: Iterable[FLSubjectSeat], *, team_id: ObjectId, saison_id: st
 
 
 def holds_a_seat(seats: Iterable[FLSubjectSeat], *, team_id: ObjectId, saison_id: str) -> bool:
-    """Whether any of these seats, already narrowed to a season granting a panel, sits on this team in this season.
-
-    Any seat alike: the Trainer's seat admits to everything an Ansprechperson's does.
-    """
+    """Whether any of these seats, already narrowed to a season granting a panel, sits on this team in this season, each admitting alike."""
 
     return bool(seats_on(seats, team_id=team_id, saison_id=saison_id))
 
@@ -425,12 +377,10 @@ def may_grant_on_schiedsrichter(subject: FLSubject, schiedsrichter_id: ObjectId)
 
 
 def find_role_refusal(*, seats: Iterable[FLSubjectSeat], team_id: ObjectId, saison_id: str) -> APIError | None:
-    """`role_not_held`: the signed-in person holds no seat on this team in this season.
+    """`role_not_held`: the signed-in person holds no seat on this team in this season."""
 
-    One answer for another team, another season and a `past` one, so the refusal tells a stranger
-    nothing about which teams or seasons exist.
-    """
-
+    # One answer for another team, another season and a `past` one, so the refusal tells a stranger
+    # nothing about which teams or seasons exist.
     if holds_a_seat(seats, team_id=team_id, saison_id=saison_id):
         return None
 
@@ -438,21 +388,12 @@ def find_role_refusal(*, seats: Iterable[FLSubjectSeat], team_id: ObjectId, sais
 
 
 def find_owner_erasure_refusal(*, identifier: str, grants: Sequence[Mapping[str, Any]]) -> APIError | None:
-    """`owner_erasure`: the owner erases their address only after a handover, nobody else being able to name an owner.
-
-    Whatever the session's age: the owner's power alone decides, as `holds_an_owners_power` judges it.
-    """
+    """`owner_erasure`: the owner erases their address only after a handover, nobody else being able to name an owner."""
 
     if not holds_an_owners_power(actor=identifier, grants=grants):
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.OWNER_ERASURE)
-
-
-def is_own_address(*, identifier: str, actor: str) -> bool:
-    """`own_address`'s judgement, both folded."""
-
-    return identifier == actor
 
 
 def admin_address_denied(*, identifier: str, actor: str, grants: Sequence[Mapping[str, Any]]) -> bool:
@@ -461,30 +402,25 @@ def admin_address_denied(*, identifier: str, actor: str, grants: Sequence[Mappin
     return admin_tier_of(identifier, grants) is not None and not holds_an_owners_power(actor=actor, grants=grants)
 
 
+_OFF_LIMITS_CODES: Final[Mapping[FLAddressChangeViewableDenied, FieldCode]] = {
+    "own_address": Code.OWN_ADDRESS,
+    "admin_address": Code.ADMIN_ADDRESS,
+}
+
+
 def find_off_limits_refusal(*, identifier: str, actor: str, grants: Sequence[Mapping[str, Any]], path: FieldPath) -> FieldFault | None:
-    """An administrator's refusal of a mailbox they act on, on the box at `path`, both addresses folded; `None` where none holds.
+    """An administrator's refusal of a mailbox they act on, on the box at `path`, both addresses folded; `None` where none holds."""
 
-    Their own (`own_address`), and else a holder's but for the owner (`admin_address`): one fault, since an
-    administrator's own address holds a grant, and its phrase sends them to Konto, where it changes. Who asks decides
-    either, so 403. A route acting on an address a stored record names, which no box holds, asks it as a gate through
-    `as_judged_on_stored_state`.
-    """
+    denied = address_change_viewable_denied(identifier, actor=actor, grants=grants)
 
-    if is_own_address(identifier=identifier, actor=actor):
-        return FieldFault(path=path, code=Code.OWN_ADDRESS, status=HTTPStatus.FORBIDDEN)
-
-    if admin_address_denied(identifier=identifier, actor=actor, grants=grants):
-        return FieldFault(path=path, code=Code.ADMIN_ADDRESS, status=HTTPStatus.FORBIDDEN)
-
-    return None
+    # 403, since who asks decides.
+    return None if denied is None else FieldFault(path=path, code=_OFF_LIMITS_CODES[denied], status=HTTPStatus.FORBIDDEN)
 
 
 def find_foreign_address_change_refusal(*, addresses: Iterable[str], actor: str, grants: Sequence[Mapping[str, Any]]) -> APIError | None:
-    """`foreign_address_change`: without an owner's power, an erasure ends no pending change of an address holding a grant.
+    """`foreign_address_change`: without an owner's power, an erasure ends no pending change of an address holding a grant."""
 
-    `addresses` are the changes' own addresses, never the one erased; the message names none of them.
-    """
-
+    # `addresses` are the changes' own addresses, never the one erased; the message names none of them.
     if not any(admin_address_denied(identifier=address, actor=actor, grants=grants) for address in addresses):
         return None
 
@@ -492,12 +428,10 @@ def find_foreign_address_change_refusal(*, addresses: Iterable[str], actor: str,
 
 
 def address_change_viewable_denied(identifier: str, *, actor: str, grants: Sequence[Mapping[str, Any]]) -> FLAddressChangeViewableDenied | None:
-    """Why the address tool refuses this administrator this address's change, in the order it refuses; `None` where it opens it.
+    """Why the address tool refuses this administrator this address's change, in the order it refuses; `None` where it opens it."""
 
-    Their judgements, never their finders: a list leaves out each row it would refuse rather than refusing the list.
-    """
-
-    if is_own_address(identifier=identifier, actor=actor):
+    # Both folded.
+    if identifier == actor:
         return "own_address"
     if admin_address_denied(identifier=identifier, actor=actor, grants=grants):
         return "admin_address"
@@ -505,14 +439,11 @@ def address_change_viewable_denied(identifier: str, *, actor: str, grants: Seque
     return None
 
 
-# --- The references: the sign-in gate's selections asked for a batch, with every grant and owed carry beside them.
-
-
 def referenced_addresses(
     *,
     seat_rows: Iterable[Mapping[str, Any]],
     bewerbung_rows: Iterable[Mapping[str, Any]],
-    referee_rows: Iterable[Mapping[str, Any]],
+    schiedsrichter_rows: Iterable[Mapping[str, Any]],
     pupil_rows: Iterable[Mapping[str, Any]],
     registrierung_rows: Iterable[Mapping[str, Any]],
     grant_rows: Iterable[Mapping[str, Any]],
@@ -525,7 +456,7 @@ def referenced_addresses(
         *(seat_address(row, seat) for row in bewerbung_rows for seat in KONTAKT_SEATS),
         # The row's own address and never a pending change's: that admits no sign-in until confirmed, and
         # the address it replaces stays here till then.
-        *map(referee_address, referee_rows),
+        *map(schiedsrichter_address, schiedsrichter_rows),
         *map(pupil_address, pupil_rows),
         # The one kind narrowed to its pupil's confirmation, as the gate narrows it, each row judged on its
         # own fold: the set holds every address a record names, so a row read for another mailbox adds its own.
@@ -553,10 +484,6 @@ def find_no_owner_refusal(grant_rows: Sequence[Mapping[str, Any]]) -> APIError |
     return APIError(HTTPStatus.CONFLICT, Code.NO_OWNER)
 
 
-# --- The season-after rule, keyed on the stored statuses and never
-# on a next season's id, which a skipped year leaves naming no season at all.
-
-
 def statuses_of(saison_rows: Iterable[Mapping[str, Any]]) -> dict[str, FLSaisonStatus]:
     return {row["_id"]: row["status"] for row in saison_rows}
 
@@ -568,15 +495,13 @@ def completed_saison_id(statuses: Mapping[str, FLSaisonStatus]) -> str | None:
 
 
 def kept_saison_ids(statuses: Mapping[str, FLSaisonStatus]) -> frozenset[str] | None:
-    """The seasons a squad row keeps its pupil in, or `None` while no season is `past`.
-
-    By id, as a planned season below the one just ended may never run: activation refuses no lower id.
-    """
+    """The seasons a squad row keeps its pupil in, or `None` while no season is `past`."""
 
     completed = completed_saison_id(statuses)
     if completed is None:
         return None
 
+    # By id, as a planned season below the one just ended may never run: activation refuses no lower id.
     return frozenset(saison_id for saison_id, status in statuses.items() if saison_id >= completed or status == "active")
 
 
@@ -593,16 +518,13 @@ def open_addresses(registrierung_rows: Iterable[Mapping[str, Any]]) -> frozenset
 
 
 def erasure_due(*, email: Any, kader_saison_ids: Iterable[str], pending_addresses: AbstractSet[str], kept: frozenset[str] | None) -> bool:
-    """Whether one pupil is due, judged in the erasure's own transaction.
-
-    A retired squad row keeps its pupil as a live one does: removing a player retires the row.
-    """
+    """Whether one pupil is due, judged in the erasure's own transaction."""
 
     return kept is not None and isinstance(email, str) and email not in pending_addresses and kept.isdisjoint(kader_saison_ids)
 
 
-def build_erasure_due_pipeline(*, kept: frozenset[str], pending_addresses: AbstractSet[str]) -> list[Mapping[str, Any]]:
-    """Every due pupil's id and address: `erasure_due` as one read."""
+def build_erasure_due_page_pipeline(*, kept: frozenset[str], pending_addresses: AbstractSet[str], size: int) -> list[Mapping[str, Any]]:
+    """The first `size` due pupils' ids and addresses in `_id` order: `erasure_due` as one read."""
 
     return [
         # The `$type` term keeps an addressless pupil out: the erasure goes by address.
@@ -619,10 +541,6 @@ def build_erasure_due_pipeline(*, kept: frozenset[str], pending_addresses: Abstr
         },
         {"$match": {"kept": {"$size": 0}}},
         {"$project": {"_id": 1, "email": 1}},
+        {"$sort": {"_id": 1}},
+        {"$limit": size},
     ]
-
-
-def build_erasure_due_page_pipeline(*, kept: frozenset[str], pending_addresses: AbstractSet[str], size: int) -> list[Mapping[str, Any]]:
-    """The first `size` due pupils in `_id` order."""
-
-    return [*build_erasure_due_pipeline(kept=kept, pending_addresses=pending_addresses), {"$sort": {"_id": 1}}, {"$limit": size}]

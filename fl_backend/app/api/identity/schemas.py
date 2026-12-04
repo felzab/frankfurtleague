@@ -1,25 +1,17 @@
+from datetime import datetime
 from typing import Annotated, Any, Final
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints
 
 from app.shared.folding import refuse_a_domain_beyond_ascii, trimmed
 from app.shared.schemas.bounds import KONTAKT_EMAIL_MAX_LENGTH
-from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomObjectId, FLUtcInstant
+from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomObjectId
 from app.shared.schemas.einwilligung import FLWithdrawalChoice
-from app.shared.schemas.kontakt import CustomEmail
 
 # The wire's spelling of the three seats, imported rather than restated: a second closed set here
 # would name a seat no other endpoint publishes.
 from app.shared.schemas.literals import FLAdminTier, FLKontaktSeat, FLSaisonStatus
 from app.shared.schemas.responses import BasePayload, BaseReadModel
-
-
-class FLSubjectPayload(BasePayload):
-    """Which mailbox is asking, folded to the one spelling the join, the header and the log agree on."""
-
-    # In the body and on no path or query: an address in a URL reaches the edge's access line, which
-    # the rule keeps a credential out of and an identifier is no better in.
-    email: CustomEmail
 
 
 class FLSubjectSeat(BaseModel):
@@ -35,8 +27,8 @@ class FLSubjectSeat(BaseModel):
     # a club renamed since is still named here as its seats were held.
     team_name: str
     team_shorthand: str
-    # The one read this lookup makes of `saisons`. The current-season narrowing is the caller's, and
-    # the status is what lets it narrow from this answer rather than from a second round trip.
+    # The one read this lookup makes of `saisons`, so a caller takes the running season's seat from this answer rather
+    # than from a second round trip.
     saison_status: FLSaisonStatus
     # The season's span, which a frame names it by: a seat on a `future` season grants a panel, and no public read
     # serves that season.
@@ -45,26 +37,19 @@ class FLSubjectSeat(BaseModel):
 
 
 class FLSubjectSpieler(BaseModel):
-    """One pupil record the mailbox names.
-
-    The id alone: the caller composed the address it asked about, and anything else here hands a
-    machine read a fresh copy of somebody's own data for nothing.
-    """
+    """One pupil record the mailbox names, by its id alone."""
 
     spieler_id: CustomObjectId
 
 
 class FLSubjectSchiedsrichter(BaseModel):
-    """One referee record the mailbox names, by its id alone, so a machine read gets no fresh copy of somebody's own data."""
+    """One referee record the mailbox names, by its id alone."""
 
     schiedsrichter_id: CustomObjectId
 
 
 class FLSubject(BaseModel):
-    """Which confirmed, live records one mailbox matches: its seats and referee records as lists, and its pupil record or null.
-
-    One person holds seats at two clubs, and the unique index `uniq_spieler_email` holds one pupil record per address.
-    """
+    """Which confirmed, live records one mailbox matches: its panel-granting seats and referee records, and its pupil record or null."""
 
     seats: list[FLSubjectSeat]
     spieler: FLSubjectSpieler | None
@@ -81,7 +66,7 @@ class FLSubjectResponse(FLSubject, BaseReadModel):
     # the endpoint's alone: no person endpoint authorises against it.
     admin_tier: FLAdminTier | None
     # Null exactly where `admin_tier` is.
-    granted_since: FLUtcInstant | None
+    granted_since: datetime | None
 
 
 class FLSignIn(BaseModel):
@@ -188,24 +173,19 @@ class FLReferencesResponse(BaseReadModel):
     unreferenced: list[str]
 
 
-# --- The administrator's erasure on a mailed request, and its counts.
-
-
 def _trimmed_as_the_page_trims(value: Any) -> Any:
     return trimmed(value) if isinstance(value, str) else value
 
 
-# A lookup asking no more than any payload stores, an `@` within the stored ceiling: a record stored under an older rule
-# stays erasable, a local part beyond ASCII among them. Its domain alone is held to ASCII, as every stored domain is, an
-# international one in punycode: one typed in Unicode is refused with the address rule's own refusal rather than answered
-# as holding nothing.
+# No more than any payload stores, so a record stored under an older rule stays erasable, while a domain typed in Unicode
+# is refused rather than answered as holding nothing.
 ErasureAddress = Annotated[
     str,
-    StringConstraints(max_length=KONTAKT_EMAIL_MAX_LENGTH, pattern="@"),
+    # Never the payload base's strip, whose set adds U+0085, which the sign-in fold keeps: one spelling's records would be
+    # erased and another spelling's sign-in account left.
+    StringConstraints(max_length=KONTAKT_EMAIL_MAX_LENGTH, pattern="@", strip_whitespace=False),
     # Published, since no schema keyword carries the after-validator: a generated client would take the Unicode domain.
     Field(description="Its domain, after the last `@`, in ASCII alone, an international one in punycode; else `email_not_accepted`."),
-    # Never `strip_whitespace`, whose set adds U+0085, which the page keeps: one spelling's records would be erased and
-    # another spelling's sign-in account left.
     BeforeValidator(_trimmed_as_the_page_trims),
     AfterValidator(refuse_a_domain_beyond_ascii),
 ]
@@ -226,13 +206,7 @@ ERASURE_REASON_MAX_LENGTH: Final = 200
 class FLErasurePayload(FLErasureAddressPayload):
     """The mailbox, and the reference to the request the erasure answers, free text the log's row keeps."""
 
-    # The ceiling counts what arrives and the strip runs after it, so the published `maxLength` is the one the write keeps.
-    reason: Annotated[
-        str,
-        StringConstraints(max_length=ERASURE_REASON_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=1),
-    ]
+    reason: Annotated[str, StringConstraints(min_length=1, max_length=ERASURE_REASON_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
 
 
 class FLErasureViewResponse(BaseReadModel):
@@ -249,9 +223,6 @@ class FLErasureViewResponse(BaseReadModel):
     # The address's own live change, and each other address's naming it that this administrator may see.
     address_change: int = Field(ge=0)
     grants: int = Field(ge=0)
-
-
-# --- The administrator's entry of a withdrawal asked for by mail.
 
 
 # The erasure's address, as both answer a mailed request for every record the address holds.

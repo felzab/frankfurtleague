@@ -1,6 +1,6 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
 
-import type { FLOutboxDeliveryState, FLOutboxStatus, FLOutboxStatusState } from "@/core/generated/client/types";
+import type { FLOutboxDeliveryState, FLOutboxRowState, FLOutboxStatus } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 
 const DELIVERY = ADMIN_COPY.delivery;
@@ -15,7 +15,7 @@ const REPORTED: Readonly<Record<FLOutboxDeliveryState, ChipProps | null>> = {
 };
 
 /** What the outbox did with the mail where the provider said nothing. */
-const OWED: Readonly<Record<FLOutboxStatusState, ChipProps | null>> = {
+const OWED: Readonly<Record<FLOutboxRowState, ChipProps | null>> = {
   open: null,
   sent: null,
   dropped: null,

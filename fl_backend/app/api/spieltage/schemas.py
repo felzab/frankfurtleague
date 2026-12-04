@@ -12,9 +12,8 @@ class FLSpieltagRecord(BaseModel):
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
 
-    # Nullable where the payload's pair is not: a drawn matchday carries no span until somebody sets
-    # one. No span check here either -- a read refusing a stored reversal would hide the row from the
-    # edit that repairs it.
+    # Nullable, since a drawn matchday carries no span until somebody sets one, and unchecked, since a read refusing a
+    # stored reversal would hide the row from the edit that repairs it.
     start: CustomDateString | None
     end: CustomDateString | None
 
@@ -33,8 +32,7 @@ class FLSpieltag(FLSpieltagRecord, BaseReadModel):
 class FLSpieltagAdmin(FLSpieltag):
     """A matchday as its editor reads it, with how many matchdays its phase holds, by which a page names a round's legs."""
 
-    # Derived, on no document: the phase's matchdays as the season stores them, this one included. Named as the public
-    # schemas name the same count.
+    # Derived, on no document: the phase's matchdays as the season stores them, this one included.
     count_spieltage_in_phase: int = Field(ge=1)
 
 
@@ -48,12 +46,11 @@ class FLPatchSpieltagPayload(BasePayload):
     end: CustomDateString
     version: CustomVersion
 
-    # A field validator at the end it judges, reading the start off `info.data`: a model validator's refusal sits at the
-    # model, a path no box answers. `start` is declared first, so it is validated first; where it failed it is absent from
-    # `info.data`, and its own refusal is the one answered.
+    # A field validator at the end it judges, since a model validator's refusal sits at the model no box answers; `start`,
+    # declared first, is validated first, so where it failed it is absent and its own refusal is answered.
     @field_validator("end")
     @classmethod
-    def the_matchday_ends_after_it_begins(cls, end: str, info: ValidationInfo) -> str:
+    def the_spieltag_ends_after_it_begins(cls, end: str, info: ValidationInfo) -> str:
         """A span running backwards is a typo in one of the two dates, and nothing downstream can tell which one."""
 
         if "start" in info.data:
@@ -94,8 +91,8 @@ class FLSpielplanResponse(BaseReadModel):
 class FLSpieleSpielplanAdminResponse(BaseReadModel):
     """A season's matchdays and knockout rounds in playing order, matches in the admin shape, and the one to open on.
 
-    `current_spieltag_id` is the Spielplan's own: the first matchday holding a match still to be played, else the last,
-    and the last in a finished season; null for a season with no matchday.
+    `current_spieltag_id` is the first matchday holding a match still to be played, else the last, and the last in a
+    finished season; null for a season with no matchday.
     """
 
     spieltage: list[FLSpielplanSpieltagAdmin]

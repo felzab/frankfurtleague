@@ -32,19 +32,7 @@ export const drawSpielplan = action({
   name: "drawSpielplan",
   input: OfSaison,
   run: async ({ saison_id }) => {
-    await saisonsPostSpielplan(saison_id, { replace: false });
-    return { ok: true, value: undefined };
-  },
-});
-
-/** Deletes the season's matchdays and matches and draws them anew from its rules, behind the passkey touch. */
-export const recreateSpielplan = action({
-  lane: "admin",
-  name: "recreateSpielplan",
-  passkey: true,
-  input: TouchedOfSaison,
-  run: async ({ saison_id }) => {
-    await saisonsPostSpielplan(saison_id, { replace: true });
+    await saisonsPostSpielplan(saison_id);
     return { ok: true, value: undefined };
   },
 });

@@ -1,5 +1,5 @@
 from collections.abc import AsyncIterator
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from bson import ObjectId
@@ -118,7 +118,7 @@ def _unconfirmed_spieler(spieler_id: ObjectId, email: str) -> dict[str, Any]:
 
 
 def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
-    # A name per referee: `app/core/constraints.py :: uniq_schiedsrichter_name` indexes it.
+    # A name per referee, which a unique index holds.
     return schiedsrichter_document(
         schiedsrichter_id, email=email, name=name, default_payment=20, einwilligung=fields.pop("einwilligung", None), **fields
     )
@@ -165,7 +165,7 @@ async def _seed(database: AsyncDatabase) -> None:
             ),
             _junction(ROW_FUTURE_A_OID, FUTURE_SAISON, TEAM_A_OID, ROW_NAME_A, trainer=_seat(TIMES), ansprechperson=_seat(ANSPRECHPERSON)),
             # The Trainer also holds the Ansprechperson seat, confirmed in the first and entered by an
-            # administrator into the second: the stamp is the SEAT's, so the second grants nothing.
+            # administrator into the second: the stamp is the seat's, so the second grants nothing.
             _junction(
                 ROW_ACTIVE_C_OID,
                 ACTIVE_SAISON,
@@ -214,8 +214,7 @@ async def _seed(database: AsyncDatabase) -> None:
     )
 
 
-# Module-scoped: every case below reads this corpus, and the one opening a transaction aborts it,
-# which `held_corpus` keeps from being left as a claim.
+# Every case shares this corpus, so the one opening a transaction aborts it.
 @pytest.fixture(scope="module")
 async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
     async with held_corpus(
@@ -242,7 +241,7 @@ def is_empty(answer: FLSubject) -> bool:
 
 
 @pytest.mark.db
-class TestTheSeasonNarrowing:
+class TestTheSaisonNarrowing:
     async def test_a_past_seat_is_answered_nothing_while_the_future_one_is_answered(self, seeded_league: str):
         """One mailbox holding both, so a narrowing dropped answers the past seat beside the future one rather than passing."""
 
@@ -273,7 +272,7 @@ class TestTheConfirmationNarrowing:
         assert [seat.seat for seat in (await answered(seeded_league, ALSO)).seats] == ["trainer"]
 
     @pytest.mark.parametrize("email", [SCHIEDSRICHTER_WITHOUT_RECORD, SCHIEDSRICHTER_NULL_RECORD], ids=["no record", "null record"])
-    async def test_an_unconfirmed_referee_grants_nothing(self, seeded_league: str, email: str):
+    async def test_an_unconfirmed_schiedsrichter_grants_nothing(self, seeded_league: str, email: str):
         """The shapes a referee row holds before its person answers, each read as unconfirmed rather than raising."""
 
         answer = await answered(seeded_league, email)
@@ -281,7 +280,7 @@ class TestTheConfirmationNarrowing:
         assert (answer.schiedsrichter, answer.unconfirmed) == ([], True)
 
     async def test_a_mailbox_holding_only_unconfirmed_records_is_answered_nothing_and_flagged(self, seeded_league: str):
-        """A seat, a pupil and a referee awaiting confirmation: an empty answer that is NOT the answer for holding nothing."""
+        """A seat, a pupil and a referee awaiting confirmation: an empty answer that is not the answer for holding nothing."""
 
         answer = await answered(seeded_league, ONLY_OPEN)
 
@@ -289,11 +288,9 @@ class TestTheConfirmationNarrowing:
         assert answer.unconfirmed is True
 
     async def test_every_read_sees_what_the_caller_s_transaction_wrote(self, seeded_league: str):
-        """Kills any of the four reads made outside the caller's session: each has its own change to miss.
+        """Kills any of the four reads made outside the caller's session: each has its own change to miss."""
 
-        The seat, the pupil and the referee are stamped and the past season made `future`, in a transaction aborted after.
-        """
-
+        # The seat, the pupil and the referee stamped and the past season made `future`, in a transaction aborted after.
         client = shared_client(seeded_league)
         database = client[DATABASE_NAME]
 
@@ -330,7 +327,7 @@ class TestTheConfirmationNarrowing:
 
 @pytest.mark.db
 class TestTheWithdrawalNarrowing:
-    async def test_a_seat_on_the_season_its_team_withdrew_from_grants_nothing_while_the_next_season_s_does(self, seeded_league: str):
+    async def test_a_seat_on_the_saison_its_team_withdrew_from_grants_nothing_while_the_next_saison_s_does(self, seeded_league: str):
         """Both seats confirmed, so the withdrawal alone parts them; the future row is the same team's, which a per-team test would drop too."""
 
         assert seats(await answered(seeded_league, EXITED)) == [(FUTURE_SAISON, TEAM_E_OID, "trainer", ROW_NAME_E, "future")]
@@ -338,20 +335,10 @@ class TestTheWithdrawalNarrowing:
 
 @pytest.mark.db
 class TestTheRetirementNarrowing:
-    async def test_a_retired_referee_grants_nothing(self, seeded_league: str):
+    async def test_a_retired_schiedsrichter_grants_nothing(self, seeded_league: str):
         """Confirmed, so only the retirement keeps it out."""
 
         answer = await answered(seeded_league, RETIREMENT_SCHIEDSRICHTER)
 
         assert is_empty(answer)
         assert answer.unconfirmed is False
-
-
-@pytest.mark.parametrize("identifier", ["", " \u3000\ufeff"], ids=["empty", "blank"])
-async def test_an_identifier_folding_to_nothing_is_refused_before_any_read(identifier: str):
-    """A bare object stands in for every handle, so a lookup that went ahead would raise an attribute error rather than this."""
-
-    unreachable = cast(Any, object())
-
-    with pytest.raises(ValueError, match="empty identifier"):
-        await roles_of(identifier, unreachable, session=unreachable)

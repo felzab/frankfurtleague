@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.core.recording import FLAction, FLActionType
 from app.shared.schemas.bounds import KONTAKT_EMAIL_MAX_LENGTH
-from app.shared.schemas.custom import CustomObjectId, CustomSpielNr, FLUtcInstant
+from app.shared.schemas.custom import CustomObjectId, CustomSpielNr
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
@@ -55,7 +55,7 @@ class FLActionLogEntry(BaseModel):
     """One recorded act."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
-    at: FLUtcInstant
+    at: datetime
     by: str
     team: str | None
     action: FLAction
@@ -73,5 +73,4 @@ class FLActionLogListResponse(BaseReadModel):
 
 
 class FLActionLogByOptionsResponse(BaseReadModel):
-    # Every value `by` holds across the whole log, the who filter's options.
     by_options: list[str]

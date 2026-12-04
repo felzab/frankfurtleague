@@ -93,7 +93,6 @@ export const VERB = {
   swap: "Tauschen",
   replace: "Ersetzen",
   handOver: "Übergeben",
-  recreate: "Neu anlegen",
   activate: "Umstellen",
   retire: "Stilllegen",
   reactivate: "Reaktivieren",

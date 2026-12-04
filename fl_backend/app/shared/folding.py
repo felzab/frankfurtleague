@@ -7,9 +7,8 @@ from email_validator import EmailNotValidError, ValidatedEmail, validate_email
 from app.core.codes import Rule
 from app.core.exceptions import rule_refusal
 
-# ECMAScript's `WhiteSpace` and `LineTerminator`, never `str.strip()`'s set, which takes U+0085 and
-# leaves U+FEFF: the two ends would part on a character nobody can see. Code points rather than an
-# invisible string literal.
+# ECMAScript's `WhiteSpace` and `LineTerminator` as code points, never `str.strip()`'s set, which takes U+0085 and leaves
+# U+FEFF, so the two ends would part on a character nobody can see.
 _TRIMMED: Final = "".join(
     chr(point)
     for point in (0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF)
@@ -29,10 +28,7 @@ def trimmed(address: str) -> str:
 
 
 def refuse_a_domain_beyond_ascii(address: str) -> str:
-    """`address` as given; the address rule's refusal where its domain holds a character beyond ASCII.
-
-    Every stored domain is ASCII, an international one in punycode, so a lookup naming one in Unicode would find nothing.
-    """
+    """`address` as given, refused where its domain is beyond ASCII, since every stored domain is ASCII and a Unicode lookup finds nothing."""
 
     if not address.rpartition("@")[2].isascii():
         raise rule_refusal(*_REFUSAL)
@@ -50,17 +46,13 @@ def _validated(address: str) -> ValidatedEmail:
     try:
         return validate_email(bare, allow_smtputf8=False, check_deliverability=False)
     except EmailNotValidError:
-        # `from None`: the library's message quotes the value it rejected, and no address reaches a
+        # `from None`: the library's message can quote part of the address it rejected, and no address reaches a
         # traceback or a log line.
         raise rule_refusal(*_REFUSAL) from None
 
 
 def league_address(address: str) -> str:
-    """The form every address payload stores; `ValueError` where the address rule refuses it.
-
-    The rule is ASCII throughout, so the stored form is the sign-in fold of what it accepts, and every read of a stored
-    address is an equality on the asker's fold.
-    """
+    """The form every address payload stores, the sign-in fold of an accepted ASCII address; `ValueError` where the rule refuses it."""
 
     validated = _validated(address)
     # Set wherever `allow_smtputf8` is off, which refuses every address that would leave it unset.
@@ -69,11 +61,7 @@ def league_address(address: str) -> str:
 
 
 def sign_in_identifier(address: str) -> str:
-    """The frontend's `asSignInIdentifier` in Python: trimmed and lower-cased.
-
-    A stored address is compared in this form, or one mailbox's two spellings compare unequal and
-    nothing fails. It never raises, so an address no rule takes today still folds.
-    """
+    """The frontend's `asSignInIdentifier` in Python, trimmed and lower-cased, never raising, so an address no rule takes still folds."""
 
     return trimmed(address).translate(_ASCII_LOWER)
 
@@ -84,19 +72,14 @@ _PHONE_COUNTRY_CODES = ("0049", "49")
 
 
 def normalise_phone(value: str) -> str:
-    """One spelling per telephone number, so `+49 170 …` and `0170 …` compare equal.
-
-    Digits alone, `PHONE_REGEX` admitting spaces, brackets, hyphens and dots. No German area code
-    starts with the trunk `0`, so a leading country code folds back to it.
-    """
+    """One spelling per telephone number, digits alone and a country code folded back to the trunk `0`, so `+49 170` equals `0170`."""
 
     digits = re.sub(r"[^0-9]", "", value)
 
     for country_code in _PHONE_COUNTRY_CODES:
         if digits.startswith(country_code):
-            # The second `removeprefix` takes the trunk zero written as `(0)`, which is the standard
-            # German notation and the commonest spelling of all. An international-format number
-            # carries no real leading zero, so dropping one can only be right.
+            # The second `removeprefix` takes the trunk zero written as `(0)`, the standard German notation, which an
+            # international number never carries as a real digit.
             return f"0{digits.removeprefix(country_code).removeprefix('0')}"
 
     return digits

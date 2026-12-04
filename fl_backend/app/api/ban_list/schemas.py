@@ -1,6 +1,6 @@
 from typing import Annotated, Final
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.shared.schemas.bounds import SAISON_ID_LENGTH
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId
@@ -16,17 +16,12 @@ class FLBanListRow(BaseModel):
     address: CustomNonEmptyString
     ban_reason: CustomNonEmptyString
     created_at: CustomDateString
-    # The last season the ban covers, inclusive. Served because a row whose bound nobody can read is
-    # one an administrator cannot tell from a standing ban, and the lapse removes it without asking.
+    # The last season the ban covers, inclusive, served so an administrator can tell a lapsing ban from a standing one.
     barred_until_saison_id: str = Field(min_length=SAISON_ID_LENGTH, max_length=SAISON_ID_LENGTH)
 
 
 class FLBanListRecord(FLBanListRow):
-    """One ban as the collection stores it, its address folded as the sign-in folds it, for the record models alone.
-
-    The list serves `FLBanListRow` with the plain address, so one stray row is named by the read-back rather than refusing
-    the whole list it stands in.
-    """
+    """One ban as the collection stores it, its address folded as the sign-in folds it, for the record models alone."""
 
     address: CustomStoredAddress
 
@@ -39,14 +34,8 @@ class FLPostBanListEntryPayload(BasePayload):
     email: CustomEmail
     # Whether the address is told of its ban: only where it has a sign-in account, which the frontend's store alone knows.
     notify: bool
-    # Stripped on the write side alone, and single-line because the admin card renders it beside the day.
-    # The ceiling counts what arrives and the strip runs after it, so the published `maxLength` is the one the write keeps.
-    ban_reason: Annotated[
-        str,
-        StringConstraints(max_length=BAN_REASON_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN),
-        AfterValidator(str.strip),
-        StringConstraints(min_length=1),
-    ]
+    # Single-line because the admin card renders it beside the day.
+    ban_reason: Annotated[str, StringConstraints(min_length=1, max_length=BAN_REASON_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
 
 
 class FLBanListResponse(BaseReadModel):

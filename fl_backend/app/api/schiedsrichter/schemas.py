@@ -9,7 +9,7 @@ from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungSchiedsrichte
 from app.api.spieler.schemas import FLEinwilligung
 from app.core.crud import Anchored
 from app.shared.schemas.bounds import TEAM_FULL_NAME_MAX_LENGTH
-from app.shared.schemas.confirmation import CustomToken, FLConfirmation
+from app.shared.schemas.confirmation import CustomToken, FLConfirmation, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
     CustomDateString,
     CustomNonEmptyString,
@@ -17,12 +17,11 @@ from app.shared.schemas.custom import (
     CustomOptionalDateString,
     CustomOptionalString,
     CustomVersion,
-    FLUtcInstant,
 )
 from app.shared.schemas.einwilligung import FLSchiedsrichterTextVersions, cite_their_kind
 from app.shared.schemas.kontakt import CustomKontaktName, CustomStoredAddress, FLKontakt, FLKontaktPayload
-from app.shared.schemas.literals import FLEinwilligungScope
-from app.shared.schemas.responses import BasePayload, BaseReadModel, FLCreatedResponse
+from app.shared.schemas.literals import FLConfirmationState, FLEinwilligungScope
+from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
 class _SchiedsrichterWritable(BaseModel):
@@ -39,9 +38,7 @@ SCHIEDSRICHTER_SCHULE_MAX_LENGTH: Final = TEAM_FULL_NAME_MAX_LENGTH
 
 # No `id` on any payload: the path names the referee, the body describes the change (RFC 5789).
 class _SchiedsrichterPayload(_SchiedsrichterWritable, BasePayload):
-    # Tightened on the write side alone: a read model refusing a stored name would answer 500 for
-    # the whole list over one row. The type every person's name
-    # takes, one ceiling for them all.
+    # Tightened on the write side alone: a read model refusing a stored name would answer 500 for the whole list over one row.
     name: CustomKontaktName
     # Tightened here for the same reason, the telephone rule having been narrowed after rows existed.
     kontakt: FLKontaktPayload
@@ -49,8 +46,6 @@ class _SchiedsrichterPayload(_SchiedsrichterWritable, BasePayload):
     schule: CustomOptionalString = Field(max_length=SCHIEDSRICHTER_SCHULE_MAX_LENGTH)
 
 
-# One shape under two names, and they stay two: each endpoint publishes its own OpenAPI component, which
-# the generated client and its Zod schemas name it by.
 class FLPostSchiedsrichterPayload(_SchiedsrichterPayload):
     pass
 
@@ -77,9 +72,10 @@ class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     schule: str | None
     # On no payload: deactivation goes through the delete endpoint, which stamps the date itself.
     inactive_since: CustomOptionalDateString
+    # On no payload: the create owes the first link, and every later one restarts it.
+    confirmation: FLConfirmation
     # On no payload, each stored null until it holds a value: the create stores no record or birthdate before
-    # confirmation, and an address correction on a retired, unconfirmed referee nulls the link.
-    confirmation: FLConfirmation | None
+    # confirmation.
     einwilligung: FLEinwilligung | None
     birth_date: CustomOptionalDateString
     # The writes counted so far, which the editor's save sends back.
@@ -113,21 +109,13 @@ class FLSchiedsrichterRecord(FLSchiedsrichter, Anchored):
     """A referee as `schiedsrichter` stores them."""
 
     kontakt: FLSchiedsrichterKontaktRecord
-    confirmation: FLSchiedsrichterConfirmationRecord | None
-    # Held while the entry is unanswered, and null once confirmed, which the hourly pass never erases.
-    erase_at: datetime | None
+    confirmation: FLSchiedsrichterConfirmationRecord
 
     @model_validator(mode="after")
-    def _cites_a_referees_wordings(self) -> Self:
+    def _cites_a_schiedsrichters_wordings(self) -> Self:
         if self.einwilligung is not None:
             cite_their_kind(self.einwilligung.evidence, FLSchiedsrichterTextVersions)
         return self
-
-
-# Where a referee's entry stands as the administration reads it: the link page's states, and `unasked` for an entry no
-# link has gone to, a retired one whose corrected address was stored unmailed. Its own type and not the link page's:
-# that page never opens on an entry without a link. An objection erases the entry, so none stands objected.
-type FLSchiedsrichterEntryState = Literal["unasked", "valid", "expired", "confirmed"]
 
 
 class FLSchiedsrichterAdminRow(BaseReadModel):
@@ -139,8 +127,8 @@ class FLSchiedsrichterAdminRow(BaseReadModel):
     kontakt: FLSchiedsrichterKontakt
     inactive_since: CustomOptionalDateString
     # Judged on the read by the rule the link refuses on, at the server's date, so no page compares a deadline to a
-    # clock of its own.
-    state: FLSchiedsrichterEntryState
+    # clock of its own. The link page's states: an objection erases the entry, so none stands objected.
+    state: FLConfirmationState
 
 
 class FLSchiedsrichterAnswer(BaseReadModel):
@@ -162,8 +150,7 @@ class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
     default_payment: int
     # The writes counted so far, which the editor's save sends back.
     version: int
-    # Null until a link is owed, and after an address correction on a retired, unconfirmed referee.
-    confirmation: FLConfirmation | None
+    confirmation: FLConfirmation
     # Null until the referee confirms.
     einwilligung: FLSchiedsrichterAnswer | None
 
@@ -193,8 +180,8 @@ class FLSchiedsrichterReactivateResponse(BaseReadModel):
     confirmation: FLSchiedsrichterMint | None
 
 
-class FLPostSchiedsrichterResponse(FLCreatedResponse):
-    """The created referee and the link the create owed them, which every create owes."""
+class FLPostSchiedsrichterResponse(BaseReadModel):
+    """The link the create owed the referee, which every create owes."""
 
     confirmation: FLSchiedsrichterMint
 
@@ -218,18 +205,10 @@ class FLSchiedsrichterConfirmationViewConfirmed(BaseReadModel):
     answered_at: CustomDateString
 
 
-class FLSchiedsrichterConfirmationViewExpired(BaseReadModel):
-    """A lapsed link, which opens nothing more."""
-
-    state: Literal["expired"]
-
-
-# One member per state, as the landing's season is: each state is served with exactly the fields its page reads, so a
-# confirmed link holding no day is a refused answer rather than a null the page must guess about. Nothing that says who
-# the person is: the link went to an address an administrator typed and nobody has confirmed, which behind a typo is a
-# stranger's.
+# One member per state, each with exactly the fields its page reads, and nothing that says who the person is: the link
+# went to an address an administrator typed and nobody has confirmed, which behind a typo is a stranger's.
 FLSchiedsrichterConfirmationViewResponse = Annotated[
-    FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLSchiedsrichterConfirmationViewExpired,
+    FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLConfirmationViewExpired,
     Field(discriminator="state"),
 ]
 
@@ -252,10 +231,7 @@ class FLSchiedsrichterSingleResponse(BaseReadModel):
 
 
 class FLSchiedsrichterSelfPerson(BaseReadModel):
-    """One referee record's stored data as its own person reads it: contact details, never the link's bookkeeping.
-
-    Its consent is the account page's, whose entry extends this.
-    """
+    """One referee record's stored data as its own person reads it: contact details, never the link's bookkeeping."""
 
     schiedsrichter_id: CustomObjectId
     name: CustomNonEmptyString
@@ -267,25 +243,22 @@ class FLSchiedsrichterSelfPerson(BaseReadModel):
 class FLSchiedsrichterSpiel(FLTeamPageSpiel):
     """One fixture booked to the signed-in referee, as their one list shows it.
 
-    The fixture as the public reads serve it, with its matchday, as a club's own list serves its matches; and the booking
-    they were asked about and the report they owe.
+    The fixture as the public reads serve it, with its matchday, the booking they were asked about and the report they owe.
     """
 
-    # The newest row asking them to confirm the fixture, which an answer names
-    # (`POST /spielbestaetigungen/{spielbestaetigung_id}/answer`); null where none asks them.
+    # The newest row asking them to confirm the fixture, which an answer names; null where none asks them.
     spielbestaetigung_id: CustomObjectId | None
     # Null exactly where `spielbestaetigung_id` is.
     state: FLSpielbestaetigungSchiedsrichterState | None
-    # Whether they still referee it: false once a club's exit ends it unplayed, as the pass's notice told them; nothing is then
-    # answered or reported.
+    # Whether they still referee it: false once a club's exit ends it unplayed, and nothing is then answered or reported.
     officiates: bool
     # Whether the fixture has been played: from its kick-off, or from its day where it holds no time. Judged here, by the
     # rule that closes the booking, so a page offers no answer the booking no longer takes.
     past: bool
     # When its report was first sent, whoever wrote it; null where none stands.
-    submitted_at: FLUtcInstant | None
-    # Whether the referee writes its report now, as the Spielbericht read's `reportable` judges the same fixture: booked to
-    # them still, played, neither called off nor struck out, its season running. A no-show's included, which nobody owes.
+    submitted_at: datetime | None
+    # Whether the referee writes its report now: booked to them still, played, neither called off nor struck out, its
+    # season running. A no-show's included, which nobody owes.
     reportable: bool
     # Whether the referee owes its report now, which the list marks as work open on the fixture.
     bericht_owed: bool

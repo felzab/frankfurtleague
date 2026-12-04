@@ -1,14 +1,4 @@
-"""
-API · a touched write's dry run refuses what the write refuses, and writes nothing
-
-Each write an administrator's passkey touch guards takes a `dry_run`, which the frontend sends before it asks the
-touch, so a fault stands on its field while the input is still there. A dry run that judges less than the write lets a
-refusal through to after the touch, and one that writes anything is a write the contract marks safe
-(`x-safe-when`), which clears no cached read and drains no mail. So each write here is sent twice on an input it
-refuses, once dry and once not, and both must answer the same refusal; then dry on an input it takes, which must
-answer 204. Every collection of the database is compared before and after the module (`held_corpus`), so neither a
-refused write nor a passing dry run may have moved a document.
-"""
+"""A touched write's dry run refuses what the write refuses and writes nothing, since the contract marks it safe, clearing no cache."""
 
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
@@ -37,19 +27,18 @@ DATABASE_NAME = worker_database("fl_touched_dry_run_test")
 SAISON_ID = "2026"
 NOW = datetime(2026, 4, 1, 12, tzinfo=ZoneInfo("Europe/Berlin"))
 
-# Fixed rather than generated, so a failure names the same row every run.
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607930001")
 BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607930002")
-REFEREE_OID = ObjectId("6890a1b2c3d4e5f607930003")
-OTHER_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607930004")
+SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607930003")
+OTHER_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607930004")
 
 # The owner's own row, which no handover may name, and an administrator in effect the suite's grants seed beside it.
 ADMINISTRATOR = ADMINISTRATORS[1]
 OWNER_GRANT_OID, ADMINISTRATOR_GRANT_OID = (grant["_id"] for grant in grants_for_the_suite()[:2])
 
 BARRED = "barred@example.com"
-REFEREE = "ref.holder@example.com"
-REFEREE_NAME, OTHER_REFEREE_NAME = "Ada Kern", "Bo Lindqvist"
+SCHIEDSRICHTER = "ref.holder@example.com"
+SCHIEDSRICHTER_NAME, OTHER_SCHIEDSRICHTER_NAME = "Ada Kern", "Bo Lindqvist"
 
 # Inside the range the Bundesnetzagentur keeps for media productions, one number a person.
 PHONE = {"Ida": "+49 171 3920001", "Jonas": "+49 171 3920002", "Lea": "+49 171 3920003"}
@@ -69,8 +58,8 @@ def sent_seat(first_name: str, *, version: int) -> dict[str, Any]:
     }
 
 
-def referee_body(name: str, **fields: Any) -> dict[str, Any]:
-    return {"name": name, "schule": None, "default_payment": 20, "kontakt": {"phone": "+49 69 90009202", "email": REFEREE}, **fields}
+def schiedsrichter_body(name: str, **fields: Any) -> dict[str, Any]:
+    return {"name": name, "schule": None, "default_payment": 20, "kontakt": {"phone": "+49 69 90009202", "email": SCHIEDSRICHTER}, **fields}
 
 
 @pytest.fixture(scope="module")
@@ -101,9 +90,13 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         # create is refused.
         await database[Collection.SCHIEDSRICHTER].insert_many(
             [
-                documents.confirmed_referee_document(REFEREE_OID, REFEREE, REFEREE_NAME, confirmed_at="2026-01-20"),
+                documents.confirmed_schiedsrichter_document(SCHIEDSRICHTER_OID, SCHIEDSRICHTER, SCHIEDSRICHTER_NAME, confirmed_at="2026-01-20"),
                 documents.schiedsrichter_document(
-                    OTHER_REFEREE_OID, email="bo.lindqvist@example.com", name=OTHER_REFEREE_NAME, default_payment=20, einwilligung=None
+                    OTHER_SCHIEDSRICHTER_OID,
+                    email="bo.lindqvist@example.com",
+                    name=OTHER_SCHIEDSRICHTER_NAME,
+                    default_payment=20,
+                    einwilligung=None,
                 ),
             ]
         )
@@ -161,18 +154,18 @@ WRITES = (
         "lost-mailbox change",
         "post",
         "/api/address_change",
-        refused={"address": REFEREE, "email": REFEREE},
-        taken={"address": REFEREE, "email": "ref.new@example.com"},
+        refused={"address": SCHIEDSRICHTER, "email": SCHIEDSRICHTER},
+        taken={"address": SCHIEDSRICHTER, "email": "ref.new@example.com"},
         refusal=(409, Code.ADDRESS_CHANGE_UNCHANGED),
     ),
     Write(
         "own address change",
         "post",
         "/api/account/address_change",
-        refused={"email": REFEREE},
+        refused={"email": SCHIEDSRICHTER},
         taken={"email": "ref.new@example.com"},
         refusal=(409, Code.ADDRESS_CHANGE_UNCHANGED),
-        headers=StampedHeaders(REFEREE, ADMIN_KEY, lane="person"),
+        headers=StampedHeaders(SCHIEDSRICHTER, ADMIN_KEY, lane="person"),
     ),
     Write(
         "club seat",
@@ -194,16 +187,16 @@ WRITES = (
         "referee created",
         "post",
         "/api/schiedsrichter",
-        refused=referee_body(OTHER_REFEREE_NAME),
-        taken=referee_body("Cem Arslan"),
+        refused=schiedsrichter_body(OTHER_SCHIEDSRICHTER_NAME),
+        taken=schiedsrichter_body("Cem Arslan"),
         refusal=(409, Code.DUPLICATE_KEY),
     ),
     Write(
         "referee saved",
         "patch",
-        f"/api/schiedsrichter/{REFEREE_OID}",
-        refused=referee_body(REFEREE_NAME, version=3),
-        taken=referee_body(REFEREE_NAME, version=0),
+        f"/api/schiedsrichter/{SCHIEDSRICHTER_OID}",
+        refused=schiedsrichter_body(SCHIEDSRICHTER_NAME, version=3),
+        taken=schiedsrichter_body(SCHIEDSRICHTER_NAME, version=0),
         refusal=(409, Code.VERSION_STALE),
     ),
 )
@@ -225,6 +218,8 @@ def answer(response: Response) -> tuple[int, str | None]:
 
 @pytest.mark.parametrize("write", WRITES, ids=lambda write: write.name)
 async def test_the_dry_run_refuses_what_the_write_refuses(seeded_url: str, write: Write):
+    """The frontend sends the dry run before the passkey touch, so one judging less lets a refusal through to after it."""
+
     dry = await sent(seeded_url, write, write.path, write.refused, dry_run=True)
     written = await sent(seeded_url, write, write.path, write.refused, dry_run=False)
 

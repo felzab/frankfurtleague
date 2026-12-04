@@ -22,12 +22,8 @@ from app.core.middlewares import request_deadline_var
 
 NO_DATA_TEXT: Final = "//- No Data -//"
 
-# The time a request's aborts may run past its deadline, all of them together, charged after each abort: the first
-# abort past the deadline gets the whole grace, and each later one what the earlier ones left. Never time counted from
-# the deadline: the request reaches an abort only when its next database operation meets the deadline, however long
-# after it, and every moment between would come out of the abort that frees the transaction's documents. Never a grace
-# apiece either: a loop of cut transactions would wait one out per transaction. Far above a round trip, and inside the
-# page's margin.
+# What a request's aborts may run past its deadline together, charged per abort rather than counted from the deadline,
+# which an abort meets long after, or granted apiece, which a loop of cut transactions would wait out each time.
 ABORT_GRACE_S: Final = 1.0
 
 # NoSuchTransaction and TransactionCommitted: the server holds nothing open, the driver's own abort
@@ -62,21 +58,12 @@ def _log_left_open(cause: str) -> None:
     fl_logger.error("transactions.left_open", extra={"error_code": Code.DATABASE_FAILED, "cause": cause})
 
 
+# Goes once a pymongo release refreshes the abort's timeout itself (https://github.com/felzab/frankfurtleague/issues/244).
 async def _abort_on_the_server(session: AsyncClientSession) -> None:
-    """Send the abort pymongo sends under the expired deadline and whose failure it swallows.
+    """Send the abort pymongo sends under the expired deadline with the refreshed timeout it omits, or a cut transaction keeps its locks."""
 
-    The client-side operations timeout specification has `withTransaction` refresh the timeout for its
-    `abortTransaction`, since an open transaction keeps its documents locked; pymongo does not, so one
-    the deadline cut holds them until the server's lifetime limit. A workaround the owner approved
-    (https://github.com/felzab/frankfurtleague/issues/244): it goes in the commit taking a pymongo
-    release that refreshes that timeout.
-
-    The timeout it refreshes to is what `_abort_budget` leaves.
-    """
-
-    # pymongo's placeholder until a command carries the session: no server holds its transaction.
-    # Ahead of the number, whose read mints a server session that an abort and the client's
-    # `endSessions` then wait on where no server answers.
+    # pymongo's placeholder until a command carries the session, checked ahead of the number, whose read mints a server
+    # session that the abort and `endSessions` then wait on where no server answers.
     if isinstance(session._server_session, _EmptyServerSession):
         return
 
@@ -128,14 +115,9 @@ async def transaction_session(client: AsyncMongoClient) -> AsyncGenerator[AsyncC
 
 
 async def transact[T](client: AsyncMongoClient, callback: Callable[[AsyncClientSession], Awaitable[T]]) -> T:
-    """`callback` in one transaction on a session of its own, run, committed and retried by the driver's `with_transaction`.
+    """`callback` in one transaction, which the driver runs again from its start on a write conflict or a transient error."""
 
-    The driver runs `callback` again from its start on a write conflict or a transient error, and commits again where a
-    commit went unanswered, until the request's deadline; a rolled-back attempt leaves nothing. So a callback reads all
-    it judges through `session`, and a retry judges afresh what a rival write left, while what every attempt must share,
-    such as the press's instant or a value it mints, is made outside the callback.
-    """
-
+    # A callback reads all it judges through `session`, and what every attempt must share, such as the press's instant, is made outside it.
     async with transaction_session(client) as session:
         return await session.with_transaction(callback)
 
@@ -178,35 +160,76 @@ async def save_each[Row: Mapping[str, Any], T](
         # Any class, or the next pass stops at this row again and holds back every one behind it; not `BaseException`,
         # so a cancellation still ends the call.
         except Exception as failure:
-            # The only branch an unanswered commit reaches: `transact` retries one until the deadline and raises it as a
-            # timeout keeping the label.
-            if isinstance(failure, PyMongoError) and failure.timeout:
-                uncertain = failure.has_error_label(UNKNOWN_COMMIT_RESULT)
-                # Below a failed row's ERROR: no record is at fault, and every later row would fail the same way.
-                fl_logger.warning(
-                    "transactions.pass_cut",
-                    extra={
-                        "error_code": Code.UNKNOWN_OUTCOME if uncertain else Code.DATABASE_FAILED,
-                        "what": what,
-                        "row_id": str(row["_id"]),
-                        "clock": clock,
-                        "unanswered": uncertain,
-                    },
-                )
+            if _cut_by_the_deadline(failure, what=what, row_id=row["_id"], clock=clock):
                 saved.cut = True
                 return saved
-
-            log_passed(what=what, row_id=row["_id"], clock=clock, failure=failure)
             saved.failed += 1
 
     return saved
 
 
-def diagnosis_of(failure: Exception) -> tuple[str, str]:
-    """A failure's code, and what locates its cause with no value of the record it met.
+async def pass_each[Row: Mapping[str, Any], T](
+    *,
+    rows: Iterable[Row],
+    # Saves what it writes through `save_each` or a transaction of its own: this walk opens none.
+    run: Callable[[Row], Awaitable[Saved[T]]],
+    what: str,
+    clock: str,
+) -> Saved[T]:
+    """Each row's own pass in turn, one that raises logged and passed over, and the first failure raised once the walk ends."""
 
-    What the request's own handler logs for it, so a row passed over is found as a failed call's write is.
-    """
+    walked: Saved[T] = Saved()
+    failures: list[Exception] = []
+    for row in rows:
+        # Any class, as `save_each` passes any over; not `BaseException`, so a cancellation still ends the call.
+        try:
+            saved = await run(row)
+        except Exception as failure:
+            if _cut_by_the_deadline(failure, what=what, row_id=row["_id"], clock=clock):
+                walked.cut = True
+                break
+            failures.append(failure)
+            continue
+
+        walked.answers += saved.answers
+        walked.failed += saved.failed
+        # The deadline cut it, and every later row would meet the same deadline.
+        if saved.cut:
+            walked.cut = True
+            break
+
+    if failures:
+        raise failures[0]
+
+    return walked
+
+
+def _cut_by_the_deadline(failure: Exception, *, what: str, row_id: Any, clock: str) -> bool:
+    """Whether `failure` is the deadline ending the pass, warned of once; any other is logged as `row_id` passed over."""
+
+    # The only branch an unanswered commit reaches: `transact` retries one until the deadline and raises it as a timeout
+    # keeping the label.
+    if isinstance(failure, PyMongoError) and failure.timeout:
+        uncertain = failure.has_error_label(UNKNOWN_COMMIT_RESULT)
+        # Below a failed row's ERROR: no record is at fault, and every later row would fail the same way.
+        fl_logger.warning(
+            "transactions.pass_cut",
+            extra={
+                "error_code": Code.UNKNOWN_OUTCOME if uncertain else Code.DATABASE_FAILED,
+                "what": what,
+                "row_id": str(row_id),
+                "clock": clock,
+                "unanswered": uncertain,
+            },
+        )
+        return True
+
+    log_passed(what=what, row_id=row_id, clock=clock, failure=failure)
+    return False
+
+
+def diagnosis_of(failure: Exception) -> tuple[str, str]:
+    """A failure's code, and what locates its cause with no value of the record it met."""
 
     if isinstance(failure, PyMongoError):
         return Code.DATABASE_FAILED, f"{type(failure).__name__}, code {getattr(failure, 'code', None)}"
@@ -221,8 +244,6 @@ def diagnosis_of(failure: Exception) -> tuple[str, str]:
 
 def log_passed(*, what: str, row_id: Any, clock: str, failure: Exception) -> None:
     # Never `str(failure)`: it can quote the record, which a line about an erasure would then outlive.
-    # No unanswered commit reaches here: `with_transaction` retries one until the deadline, and `save_each` warns of
-    # that as the pass's cut.
     code, diagnosis = diagnosis_of(failure)
     fl_logger.error(
         "transactions.row_passed_over", extra={"error_code": code, "what": what, "row_id": str(row_id), "clock": clock, "diagnosis": diagnosis}

@@ -29,10 +29,10 @@ from app.api.saisons.services import (
     base_tier_status_term,
     decided_podium,
     has_started,
-    matchday_of,
+    spieltag_of,
 )
 from app.api.saisons.visibility import PublicSaison, resolve_public_saison
-from app.api.spielberichte.services import SIDES, build_public_bericht_pipeline, compose_public_bericht
+from app.api.spielberichte.services import build_public_bericht_pipeline, compose_public_bericht
 from app.api.spiele.schemas import FLSpielJoined, FLSpielJoinedListAdapter, FLSpielTeamFieldJoinedInternal, team_id_of, unplayed_filter
 from app.api.spiele.services import build_named_spiele_pipeline, build_spiele_pipeline
 from app.api.spieler.schemas import FLSpielerListAdapter
@@ -50,7 +50,7 @@ from app.api.teams.schemas import (
 from app.api.teams.services import build_team_pipeline, counting_spiele_match
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
-from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
+from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, pull_many_from_db, pull_whole_from_db
 from app.core.dependencies import (
     GermanDay,
     SaisonSpielerReadCollection,
@@ -67,6 +67,7 @@ from app.core.routing import by_id
 from app.core.security import BASE_TIER
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
+from app.shared.schemas.literals import SIDES
 
 router = APIRouter(
     prefix="/saisons",
@@ -105,7 +106,7 @@ def _opening_spiel_pipeline(saison_id: str) -> list[Mapping[str, Any]]:
         {"$match": {"saison_id": saison_id, "saison_phase": "gruppenphase", "date": {"$type": "string"}}},
         # A null sorts ahead of every time, so an untimed fixture would otherwise hide the opening day's Anpfiff.
         {"$set": {"untimed": {"$ne": [{"$type": "$time"}, "string"]}}},
-        {"$sort": {"date": 1, "untimed": 1, "time": 1}},
+        {"$sort": {"date": 1, "untimed": 1, "time": 1, "spiel_nr": 1}},
         # Ahead of the lookups, so they join the one match served rather than every dated one.
         {"$limit": 1},
         SPIELTAG_POSITION_LOOKUP,
@@ -129,15 +130,6 @@ async def _no_rows() -> list[Mapping[str, Any]]:
     """What a read the landing's state cannot serve answers, without the round trip."""
 
     return []
-
-
-async def _active_or_none(saisons_collection: ReadCollection) -> Mapping[str, Any] | None:
-    """The season the site is on, its id and `start_date`; the `active` one, which no tier withholds."""
-
-    try:
-        return await pull_one_from_db(collection=saisons_collection, db_filter=CURRENT_SAISON_FILTER, projection=["_id", "start_date"])
-    except DocumentNotFoundError:
-        return None
 
 
 def _listed_team(past_ids: list[Any]) -> tuple[Mapping[str, Any], ...]:
@@ -206,16 +198,15 @@ async def _landing_saison(
 ) -> FLLandingBeforeStart | FLLandingRunning | FLLandingDecided | None:
     """The season the site is on in its state, null for a league that has none."""
 
-    saison_raw = await _active_or_none(saisons_collection)
-
+    # The `active` season, which no tier withholds.
+    saison_raw = await saisons_collection.find_one(CURRENT_SAISON_FILTER, projection=["_id", "start_date"])
     if saison_raw is None:
         return None
 
     saison_id = str(saison_raw["_id"])
     in_saison = {"saison_id": saison_id}
-    # The start every start lock reads, so the countdown reaching zero and the season reading as running are one instant.
-    # Known before any match is read, so only the reads its state can serve are sent: the opening match before it, the
-    # two lists after. The Finale is read either way, a played one deciding the season over both.
+    # The start every start lock reads, so the countdown reaching zero and the season reading as running are one instant,
+    # known before any match is read so only the reads its state can serve are sent.
     started = has_started(start_date=saison_raw["start_date"], today=today)
     first_raw, recent_raw, upcoming_raw, finale_by_saison, teams = await concurrently(
         _no_rows() if started else aggregate_many_from_db(collection=spiele_collection, pipeline=_opening_spiel_pipeline(saison_id), limit=1),
@@ -245,7 +236,7 @@ async def _landing_saison(
 
     start = saison_start(saison_raw["start_date"])
 
-    # Decided by the rule the admin list and the editor read too, so the three say the same word of one season.
+    # Decided by the one rule every read of a season's podium uses, so no two say different words of one season.
     podium = decided_podium(finale_by_saison.get(saison_id, []))
 
     def landing_side(side: FLSpielTeamFieldJoinedInternal | None) -> FLLandingSide | None:
@@ -327,11 +318,7 @@ async def _spielplan_of(
     spiele_collection: ReadCollection,
     phase_term: Mapping[str, Any],
 ) -> tuple[PublicSaison, list[FLSpielplanSpieltag]]:
-    """The season and its matchdays holding their matches, in one round trip.
-
-    The two contents are read beside the resolve rather than after it: the id is the path's, so neither waits on it,
-    and nothing they hold is served before the resolve has passed.
-    """
+    """The season and its matchdays holding their matches, read beside the resolve, and served only once it passes."""
 
     db_filter = {"saison_id": saison_id, **phase_term}
     saison, spieltage_raw, spiele_raw = await concurrently(
@@ -412,7 +399,7 @@ async def get_tabelle(
 
 
 async def _teams_of(*, teams_collection: ReadCollection, saison_id: str) -> list[FLSaisonTeamEntry]:
-    """A season's clubs as the Teams page and the landing list them, a club that left the league in a `past` season alone."""
+    """A season's clubs, a club that left the league listed in a `past` season alone."""
 
     teams_raw = await aggregate_many_from_db(
         collection=teams_collection,
@@ -492,7 +479,7 @@ async def get_team(
         {
             "team": FLTeamPageTeam.model_validate(team_raw[0]),
             "standing": standing,
-            "spiele": [{**spiel_raw, **matchday_of(spiel_raw)} for spiel_raw in spiele_raw],
+            "spiele": [{**spiel_raw, **spieltag_of(spiel_raw)} for spiel_raw in spiele_raw],
             "kader": FLSpielerListAdapter.validate_python(kader_raw),
         }
     )
@@ -541,12 +528,12 @@ async def get_spiel(
         }
         standings = FLSpielSideStandings(**{side: placed.get(team_id_of(spiel_raw, side)) for side in SIDES})
 
-    matchday = matchday_of(spiel_raw)
+    spieltag = spieltag_of(spiel_raw)
 
     return FLSpielPageResponse(
         spiel=FLSpielJoined.model_validate(spiel_raw),
-        spieltag_position=matchday["spieltag_position"],
-        count_spieltage_in_phase=matchday["count_spieltage_in_phase"],
+        spieltag_position=spieltag["spieltag_position"],
+        count_spieltage_in_phase=spieltag["count_spieltage_in_phase"],
         standings=standings,
         aufstellungen=compose_public_aufstellungen(spiel_raw),
         bericht=compose_public_bericht(berichte_raw[0], spiel_raw) if berichte_raw else None,

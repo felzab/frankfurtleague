@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -10,10 +11,10 @@ from pymongo.errors import OperationFailure
 from app.core.codes import Code
 from app.core.collections import Collection
 from tests import documents
-from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database
+from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import saison_document, spiel_document
 from tests.isolation import refused_code
-from tests.season_routes import call_activate
+from tests.saison_routes import call_activate
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -48,7 +49,7 @@ def spiel(saison_id: str, *, ergebnis: str | None) -> dict[str, Any]:
     )
 
 
-def matchday(saison_id: str, position: int, *, start: str | None) -> dict[str, Any]:
+def spieltag(saison_id: str, position: int, *, start: str | None) -> dict[str, Any]:
     """`end` moving with `start`: no write here produces a half-dated matchday."""
 
     return documents.spieltag_document(
@@ -60,30 +61,26 @@ def matchday(saison_id: str, position: int, *, start: str | None) -> dict[str, A
     )
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
+@asynccontextmanager
 async def on_a_league(
     url: str,
-    body: Body,
     *,
     saisons: list[dict[str, Any]],
     spiele: list[dict[str, Any]] | None = None,
     spieltage: list[dict[str, Any]] | None = None,
     mutates_schema: bool = False,
-) -> Any:
-    """`mutates_schema=True` where the body attaches a validator (`tests/database.py :: a_clean_database`)."""
+) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+    """`mutates_schema=True` where the case attaches a validator, so the next case rebuilds the schema."""
 
     async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await database[Collection.SAISONS].insert_many(saisons)
         if spiele:
             await database[Collection.SPIELE].insert_many(spiele)
-        # Absent on every case but `activate_spieltage_undated`'s: a season holding no matchday row owes no
-        # date, which is the state each of the older cases here is about.
+        # Only the undated-matchday case seeds matchdays, since a season holding none owes no date.
         if spieltage:
             await database[Collection.SPIELTAGE].insert_many(spieltage)
 
-        return await body(database, client)
+        yield database, client
 
 
 async def statuses_now(database: AsyncDatabase) -> dict[str, str]:
@@ -94,25 +91,21 @@ async def statuses_now(database: AsyncDatabase) -> dict[str, str]:
     return {row["_id"]: row["status"] for row in rows}
 
 
-class TestTheRolloverLeavesExactlyOneActiveSeason:
+class TestTheRolloverLeavesExactlyOneActiveSaison:
     async def test_the_incumbent_is_demoted_and_the_target_promoted(self, mongo_replica_set_url: str):
         """A `past` season beside them, which the demotion's filter must leave where it is."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await call_activate(database, client, TARGET)
-
-            return await statuses_now(database)
-
-        statuses = await on_a_league(
+        async with on_a_league(
             mongo_replica_set_url,
-            body,
             saisons=[
                 saison_document(ARCHIVED, "past"),
                 saison_document(INCUMBENT, "active"),
                 saison_document(TARGET, "future"),
             ],
             spiele=[spiel(TARGET, ergebnis=None)],
-        )
+        ) as (database, client):
+            await call_activate(database, client, TARGET)
+            statuses = await statuses_now(database)
 
         active = [saison_id for saison_id, status in statuses.items() if status == "active"]
         assert active == [TARGET], "the rollover left the league with something other than one active season"
@@ -123,26 +116,20 @@ class TestAMidFlightFailureTakesTheDemotionBack:
     async def test_a_refused_promotion_leaves_the_incumbent_active(self, mongo_replica_set_url: str):
         """A validator refusing `active` lets the demotion land and stops the promotion -- the half-rollover the transaction exists for."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await database.command(
-                "collMod",
-                Collection.SAISONS.value,
-                validator={"$jsonSchema": {"bsonType": "object", "properties": {"status": {"enum": ["past", "future"]}}}},
-                validationLevel="strict",
-            )
+        async with on_a_league(
+            mongo_replica_set_url,
+            saisons=[saison_document(INCUMBENT, "active"), saison_document(TARGET, "future")],
+            spiele=[spiel(TARGET, ergebnis=None)],
+            mutates_schema=True,
+        ) as (database, client):
+            await refuse_writes_breaking(database, Collection.SAISONS, {"properties": {"status": {"enum": ["past", "future"]}}})
 
             with pytest.raises(OperationFailure) as failure:
                 await call_activate(database, client, TARGET)
 
-            return failure.value.code, await statuses_now(database)
+            statuses = await statuses_now(database)
 
-        code, statuses = await on_a_league(
-            mongo_replica_set_url,
-            body,
-            saisons=[saison_document(INCUMBENT, "active"), saison_document(TARGET, "future")],
-            spiele=[spiel(TARGET, ergebnis=None)],
-            mutates_schema=True,
-        )
+        code = failure.value.code
 
         # Asserted on the code, so this cannot pass because something failed before the demotion.
         assert code == DOCUMENT_VALIDATION_FAILED, f"expected the validator to refuse the promotion, got code {code}"
@@ -150,25 +137,23 @@ class TestAMidFlightFailureTakesTheDemotionBack:
         assert statuses == {INCUMBENT: "active", TARGET: "future"}, "the league was left with no active season"
 
 
-class TestTheRolloverRefusesAnUndatedMatchday:
+class TestTheRolloverRefusesAnUndatedSpieltag:
     """`activate_spieltage_undated` through the route, the only thing proving the matchdays are counted."""
 
-    async def test_the_last_undated_matchday_refuses_the_rollover(self, mongo_replica_set_url: str):
+    async def test_the_last_undated_spieltag_refuses_the_rollover(self, mongo_replica_set_url: str):
         """One dated matchday beside it, so the count is what refuses rather than the collection being empty."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            return await refused_code(call_activate(database, client, TARGET)), await statuses_now(database)
-
-        code, statuses = await on_a_league(
+        async with on_a_league(
             mongo_replica_set_url,
-            body,
             saisons=[saison_document(INCUMBENT, "active"), saison_document(TARGET, "future")],
             spiele=[spiel(TARGET, ergebnis=None), spiel(INCUMBENT, ergebnis="2:1")],
             spieltage=[
-                matchday(TARGET, 1, start=f"{TARGET}-03-01"),
-                matchday(TARGET, 2, start=None),
+                spieltag(TARGET, 1, start=f"{TARGET}-03-01"),
+                spieltag(TARGET, 2, start=None),
             ],
-        )
+        ) as (database, client):
+            code = await refused_code(call_activate(database, client, TARGET))
+            statuses = await statuses_now(database)
 
         assert code == Code.ACTIVATE_SPIELTAGE_UNDATED
         assert statuses == {INCUMBENT: "active", TARGET: "future"}, "the incumbent was demoted by a refused rollover"

@@ -27,8 +27,8 @@ for that tier**:
 - `admin_router.py`: the administration
 - `system_router.py`: the frontend process's own calls, such as a retention pass
 
-One file is named otherwise: `system/router.py`, the unguarded probes' (under Authorization). A
-person's file serving two Funktionen holds one `APIRouter` per Funktion
+One file is named otherwise: `system/router.py`, the unguarded probes' (under Authorization). Each
+file holds one `APIRouter`, a person's file serving two Funktionen included
 (`spieler/person_router.py`). `app/main.py` mounts them all under `/api`, so a router's own prefix
 opens with its slice's segment and never `/api`, and holds what all its routes share
 (`/identity/self`). Each is mounted under its slice's tag, which with the handler's name makes the
@@ -36,8 +36,7 @@ operation's id in `openapi.json`.
 
 ## Addresses
 
-**Every address is built by one rule**, which `fl_backend/tests/core/test_address_rule.py` holds
-over the mounted routes, so a reader of a log line or a route table meets one shape:
+**Every address is built by one rule**, so a reader of a log line or a route table meets one shape:
 
 1. `/api`, which carries no version: the one caller is the frontend built from the same commit.
 2. The slice, which is the router's tag: `/teams`.
@@ -65,7 +64,6 @@ and a query one 422.
 caller reads still has to be kept true. A write that answers something answers what its caller reads
 next:
 
-- A create answers `FLCreatedResponse`, the minted id the caller opens the new record by.
 - An editor's save answers `FLVersionResponse`, the version its next save sends.
 - A dry run or a pass answers the report its caller shows or counts, and a dry run whose caller
   reads only whether the write would be refused answers 204.
@@ -75,8 +73,8 @@ next:
   (`fl_backend/app/api/identity/admin_router.py :: post_withdrawal`).
 - A write behind the passkey touch whose typed input the backend judges is sent dry before the
   touch, so its refusal stands on a field while the input does, and its dry run answers 204 beside
-  the write's own answer (`fl_backend/app/core/routing.py :: DRY_RUN_PASSED`): a create has no id to
-  answer before it writes, and the caller sends the write on a pass. A touched write with no typed
+  the write's own answer (`fl_backend/app/core/routing.py :: DRY_RUN_PASSED`): nothing is written
+  yet for it to answer, and the caller sends the write on a pass. A touched write with no typed
   input, such as a removal or a re-send, takes no dry run, since its refusal has no field to stand
   on and no input to keep.
 
@@ -136,11 +134,11 @@ computes the league table, which
 ## Errors
 
 **Every failure answers one body, `{error_code, trace_id, fields}`, whatever its status**, in the
-shape of RFC 9457's problem details with this API's own members alone. `fields` names each body
-field the refusal judged, each with its own `kind` and a domain rule's bounds as its `ctx`, and is
-empty where it judged none. A bound can be another field of the same payload, such as a span's
-start, but the body never carries the refused value or a stack trace. A code names one failure
-rather than a status class, and `fl_backend/app/core/codes.py :: Code` is every code's one spelling.
+shape of RFC 9457's problem details with this API's own members alone. `fields` names each field the
+refusal judged, each with its own `kind` and a domain rule's bounds as its `ctx`, and is empty where
+it judged none. A bound can be another field of the same payload, such as a span's start, but the
+body never carries the refused value or a stack trace. A code names one failure rather than a status
+class, and `fl_backend/app/core/codes.py :: Code` is every code's one spelling.
 `fl_backend/openapi.json` lists them once, as the failure body's `error_code` on the one shared
 response every operation's `default` refers to, whatever the status. The status follows RFC 9110:
 409 where the target's current state refuses the request, 422 where the payload contradicts itself,
@@ -168,8 +166,10 @@ are its first fault's.
 A league date or kick-off is German wall-clock time (`Europe/Berlin`), carried as a `YYYY-MM-DD` or
 `HH:MM:SS` string. It is compared as a string, which works because the format sorts
 lexicographically, and is why the format is not negotiable. A moment, such as a deadline, a lock or
-an action-log row's time, is a UTC instant
-(`fl_backend/app/shared/schemas/custom.py :: FLUtcInstant`).
+an action-log row's time, is a UTC instant. The database client reads every stored one back marked
+UTC (`fl_backend/app/core/db.py :: CLIENT_OPTIONS`), and
+`fl_backend/app/core/clock.py :: german_instant` answers a fixture's marks in UTC, so a route serves
+each with its offset.
 
 ## Configuration
 
@@ -182,8 +182,11 @@ credential from its own file under `SECRETS_DIR`; a required one missing refuses
 `uv run pytest -m db` runs the tier marked `@pytest.mark.db`, against a real `mongod` it starts in
 Docker; `fl_backend/pyproject.toml :: addopts` deselects that marker by default. Both need uv and
 the Python `fl_backend/pyproject.toml :: requires-python` names, and the database tier a running
-Docker daemon; `uv run pytest -m db <file>` runs one file of it. `fl_backend/tests/README.md` lists
-what each support module provides.
+Docker daemon; `uv run pytest -m db <file>` runs one file of it. The folders under `tests/` mirror
+`app/`'s, save that `tests/api/` is flat, its suites split by concern rather than by entity.
+`tests/core/` also holds the tests of `app/`'s top-level modules and of the suite's own support
+modules. Each support module's docstring says what it provides. The frontend's suite reads the JSON
+tables in `tests/shared/` as well, so both sides are held to one set of cases.
 
 ## Read next
 

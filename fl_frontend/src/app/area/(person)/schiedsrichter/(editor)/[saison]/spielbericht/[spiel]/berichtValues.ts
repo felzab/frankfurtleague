@@ -1,4 +1,4 @@
-import { FLSpielberichtVorschlagSonderereignis } from "@/core/generated/client/types";
+import { FLSpielberichtSonderereignis } from "@/core/generated/client/types";
 import { admitsShootOut, creditedSide } from "@/features/spiele/result";
 
 import type {
@@ -38,7 +38,7 @@ export type BerichtValues = {
 type Read = Pick<FLSpielberichtSchiedsrichterResponse, "bericht" | "kader" | "sides_changed" | "spiel">;
 
 /** The events a referee may state, as the report's write publishes them: a match called off or struck out takes no report. */
-const STATED_EVENTS: ReadonlyArray<string> = Object.values(FLSpielberichtVorschlagSonderereignis);
+const STATED_EVENTS: ReadonlyArray<string> = Object.values(FLSpielberichtSonderereignis);
 
 /**
  * The stored report as the form's values. Where none is stored, an empty form opening at the event the league holds

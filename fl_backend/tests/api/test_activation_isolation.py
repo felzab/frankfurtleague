@@ -1,7 +1,8 @@
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
 from datetime import datetime
 from itertools import product
-from typing import Any, Literal, cast
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -10,7 +11,6 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.spiele.admin_router import patch_spiel
 from app.api.spiele.schemas import FLPatchSpielDataPayload
 from app.api.spieler.admin_router import patch_spieler_saison
 from app.api.spieler.schemas import FLPatchSpielerSaisonPayload
@@ -32,9 +32,11 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
-from tests.isolation import InterleavedCollection, Rival, outcome_of
+from tests.handles import wired
+from tests.isolation import InterleavedCollection, SaisonsRunningARivalAfterTheSessionRead, outcome_of
 from tests.payloads import spiel_patch_body
-from tests.season_routes import call_activate, call_draw, call_season_save
+from tests.saison_routes import call_activate, call_draw, call_saison_save
+from tests.spiel_saves import call_patch
 from tests.stored import the_row
 from tests.team_writes import save_the_team
 from tests.worker import worker_database
@@ -52,12 +54,11 @@ TODAY = "2026-08-25"
 # Noon of that day, the instant a match save reads its day from.
 NOW = datetime(2026, 8, 25, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 
-GROUPS = 4
-TEAMS_PER_GROUP = 4
+GRUPPEN = 4
+TEAMS_PER_GRUPPE = 4
 QUALIFIERS = 2
 
-# What the seed enters on every fixture of a season it needs FINISHED: `is_unplayed` counts
-# the fixtures owing a result, and one carrying any result owes none.
+# The result the seed enters on every fixture of a season it needs finished, since a fixture carrying any result owes none.
 FINAL_SCORE = "3:0"
 
 # One block of junction-row ids per season, so two seeded seasons cannot collide on `_id`.
@@ -66,23 +67,20 @@ ENTRY_BLOCK = {OUTGOING: "1", TARGET: "2", RIVAL: "3"}
 # The one pupil a case seats, in the incumbent's squad.
 SPIELER = ObjectId("6890a1b2c3d4e5f607a00001")
 
-# Days ahead of the target's seeded start and still after `TODAY`: earlier, so every matchday the seed dates stays
-# inside the season (`saison_span_below_spieltage`), and the start moved is the only thing the patch asks.
+# Days ahead of the target's seeded start and still after `TODAY`, so every matchday the seed dates stays inside the
+# season and the start is all the patch moves.
 MOVED_START = f"{TARGET}-08-28"
 
 
 def seeded_saison(saison_id: str, status: str) -> dict[str, Any]:
-    """The shape rules spelled out: the seed fills and draws each season by them.
-
-    From September of the id's year, so the target has not started on `TODAY` and its rules stay open to a patch.
-    """
+    """A season the seed fills and draws, from September of its year so the target has not started on `TODAY` and stays open."""
 
     return saison_document(
         saison_id,
         status,
         start_date=f"{saison_id}-09-01",
         end_date=f"{saison_id}-12-31",
-        rules=rules_document(qualifiers_per_gruppe=QUALIFIERS, number_of_gruppen=GROUPS, teams_per_gruppe=TEAMS_PER_GROUP),
+        rules=rules_document(qualifiers_per_gruppe=QUALIFIERS, number_of_gruppen=GRUPPEN, teams_per_gruppe=TEAMS_PER_GRUPPE),
     )
 
 
@@ -100,54 +98,20 @@ def entry_rows(saison_id: str) -> list[dict[str, Any]]:
             _id=ObjectId(f"6890a1b2c3d4e5f60{ENTRY_BLOCK[saison_id]}7{index:05d}"),
             gruppe=gruppe,
         )
-        for index, (seat, gruppe) in enumerate(product(range(TEAMS_PER_GROUP), offered_gruppen(GROUPS)))
+        for index, (seat, gruppe) in enumerate(product(range(TEAMS_PER_GRUPPE), offered_gruppen(GRUPPEN)))
     ]
 
 
-class SeasonsRunningOneHook(InterleavedCollection):
-    """A `saisons` stand-in running one hook once, so the interleaving is a fact rather than a race.
-
-    Just before the write by default -- a rollover's demotion, a patch's update -- or just after the
-    first read returns, between the season row's read and the write resting on it.
-    """
-
-    def __init__(self, collection: Any, hook: Rival, *, at: Literal["after_the_first_read", "before_the_write"] = "before_the_write") -> None:
-        super().__init__(collection, hook)
-        self._at = at
-
-    async def find_one(self, *args: Any, **kwargs: Any) -> Any:
-        found = await self._collection.find_one(*args, **kwargs)
-        if self._at == "after_the_first_read":
-            await self.run_the_rival()
-
-        return found
-
-    async def update_many(self, *args: Any, **kwargs: Any) -> Any:
-        if self._at == "before_the_write":
-            await self.run_the_rival()
-
-        return await self._collection.update_many(*args, **kwargs)
-
-    async def find_one_and_update(self, *args: Any, **kwargs: Any) -> Any:
-        if self._at == "before_the_write":
-            await self.run_the_rival()
-
-        return await self._collection.find_one_and_update(*args, **kwargs)
-
-
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
+@asynccontextmanager
 async def on_a_league(
     url: str,
-    body: Body,
     *,
     saisons: list[dict[str, Any]],
     entered: Sequence[str] = (),
     drawn: Sequence[str] = (),
     finished: Sequence[str] = (),
-) -> Any:
-    """A transaction cannot create a collection, so every one a body writes in is built by the seed."""
+) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+    """A transaction cannot create a collection, so every one a case writes in is built by the seed."""
 
     # The shipped unique indexes, and every collection -- including the one the
     # action log appends to inside each transaction below.
@@ -156,13 +120,12 @@ async def on_a_league(
         for saison_id in entered:
             await database[Collection.SAISON_TEAMS].insert_many(entry_rows(saison_id))
 
-        # Through the ROUTE rather than by hand: the fixtures an interference then adds to or
+        # Through the route rather than by hand: the fixtures an interference then adds to or
         # removes from are the ones a drawn season really holds, watermark included.
         for saison_id in drawn:
             await call_draw(database, client, saison_id=saison_id, today=TODAY)
-            # The draw leaves every matchday undated, so without this `activate_spieltage_undated` would
-            # answer every case in this file before the interference it is about could be judged. Inside
-            # the season's span, so a patch of its dates is not refused on them.
+            # Dated inside the season's span, since the rollover refuses an undated matchday before any
+            # interference here is judged.
             await database[Collection.SPIELTAGE].update_many(
                 {"saison_id": saison_id}, {"$set": {"start": f"{saison_id}-09-15", "end": f"{saison_id}-09-16"}}
             )
@@ -170,14 +133,16 @@ async def on_a_league(
         for saison_id in finished:
             await database[Collection.SPIELE].update_many({"saison_id": saison_id}, {"$set": {"ergebnis": FINAL_SCORE}})
 
-        return await body(database, client)
+        yield database, client
 
 
 async def rollover_under(database: AsyncDatabase, client: AsyncMongoClient, hook: Callable[[], Awaitable[Any]]) -> str:
-    """`hook` lands between the rollover's judgement and its write."""
+    """`hook` lands between the rollover's judgement and its write, the demotion."""
 
     return await outcome_of(
-        call_activate(database, client, TARGET, saisons_collection=SeasonsRunningOneHook(database[Collection.SAISONS], hook))
+        call_activate(
+            database, client, TARGET, saisons_collection=InterleavedCollection(database[Collection.SAISONS], hook, before="update_many")
+        )
     )
 
 
@@ -194,7 +159,7 @@ async def call_patch_start(database: AsyncDatabase, *, saisons_collection: Any, 
 
     seeded = seeded_saison(TARGET, "future")
 
-    return await call_season_save(
+    return await call_saison_save(
         database,
         saison_id=TARGET,
         start_date=start_date,
@@ -205,7 +170,7 @@ async def call_patch_start(database: AsyncDatabase, *, saisons_collection: Any, 
     )
 
 
-async def call_enter_a_result(database: AsyncDatabase) -> None:
+async def call_enter_an_ergebnis(database: AsyncDatabase) -> None:
     """The rival write: one drawn group fixture of the target takes a result, straight into `spiele`, which fixes its start."""
 
     spiel = await database[Collection.SPIELE].find_one({"saison_id": TARGET, "saison_phase": "gruppenphase"})
@@ -214,7 +179,7 @@ async def call_enter_a_result(database: AsyncDatabase) -> None:
     await database[Collection.SPIELE].update_one({"_id": spiel["_id"]}, {"$set": {"ergebnis": FINAL_SCORE}})
 
 
-async def results_entered(database: AsyncDatabase) -> int:
+async def ergebnisse_entered(database: AsyncDatabase) -> int:
     return await database[Collection.SPIELE].count_documents({"saison_id": TARGET, "ergebnis": FINAL_SCORE})
 
 
@@ -228,125 +193,102 @@ class TestTwoFirstActivationsRacing:
     """Nothing holds `active`, so neither demotion matches a row and the two write sets are disjoint: only `uniq_saison_active` parts them."""
 
     async def test_the_later_promotion_is_judged_against_the_earlier(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(
+            mongo_replica_set_url,
+            saisons=[seeded_saison(TARGET, "future"), seeded_saison(RIVAL, "future")],
+            entered=(TARGET, RIVAL),
+            drawn=(TARGET, RIVAL),
+        ) as (database, client):
+
             async def promote_the_rival() -> None:
                 # Permitted: nothing is running, so the rival's rollover has no incumbent to refuse on.
                 await call_activate(database, client, RIVAL)
 
             outcome = await rollover_under(database, client, promote_the_rival)
-
-            return outcome, await statuses_now(database)
-
-        outcome, statuses = await on_a_league(
-            mongo_replica_set_url,
-            body,
-            saisons=[seeded_saison(TARGET, "future"), seeded_saison(RIVAL, "future")],
-            entered=(TARGET, RIVAL),
-            drawn=(TARGET, RIVAL),
-        )
+            statuses = await statuses_now(database)
 
         # The index answers the promotion with a write conflict, and the retry finds the rival
         # running with its whole Spielplan still to play. Unindexed, both commit.
         assert (outcome, statuses) == (Code.ACTIVATE_SAISON_UNFINISHED, {TARGET: "future", RIVAL: "active"})
 
 
-class TestAResultLandingMidPatchIsJudgedAgain:
-    """Two administrators on one season: nothing has taken place when the patch judges, and a result has when it writes.
+class TestAnErgebnisLandingMidPatchIsJudgedAgain:
+    """A result lands in `spiele`, which a moved start anchors, between the season patch's judgement and its write."""
 
-    The rival writes `spiele`, which a moved start anchors: the anchor conflicts, and the retry refuses.
-    """
-
-    async def test_the_moved_start_is_refused_on_the_result_entered_under_it(self, mongo_replica_set_url: str):
+    async def test_the_moved_start_is_refused_on_the_ergebnis_entered_under_it(self, mongo_replica_set_url: str):
         """Drop the fixtures' anchor from `patch_saison` and this fails."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            async def score_between() -> None:
-                await call_enter_a_result(database)
+        async with on_a_league(mongo_replica_set_url, saisons=[seeded_saison(TARGET, "future")], entered=(TARGET,), drawn=(TARGET,)) as (
+            database,
+            _,
+        ):
 
-            seasons = SeasonsRunningOneHook(database[Collection.SAISONS], score_between)
+            async def score_between() -> None:
+                await call_enter_an_ergebnis(database)
+
+            saisons = InterleavedCollection(database[Collection.SAISONS], score_between, before="find_one_and_update")
 
             with pytest.raises(APIError) as refusal:
-                await call_patch_start(database, saisons_collection=seasons, start_date=MOVED_START)
+                await call_patch_start(database, saisons_collection=saisons, start_date=MOVED_START)
 
-            return refusal.value, await start_now(database), await results_entered(database)
-
-        refusal, start, entered = await on_a_league(
-            mongo_replica_set_url, body, saisons=[seeded_saison(TARGET, "future")], entered=(TARGET,), drawn=(TARGET,)
-        )
+            start = await start_now(database)
+            entered = await ergebnisse_entered(database)
 
         # The draw records nothing, so no fixture had taken place when this request first judged: the
         # refusal can only come from the retry the anchor's conflict forces.
-        assert refusal.error_code == Code.SAISON_START_TAKEN_PLACE
+        assert refusal.value.error_code == Code.SAISON_START_TAKEN_PLACE
         assert start == seeded_saison(TARGET, "future")["start_date"], "the start moved on a season the rival had played"
         assert entered == 1, "the rival's result was lost, so the refusal above had nothing to refuse"
 
 
 class TestARolloverLandingMidSaveIsJudgedAgain:
-    """A save on the incumbent: `active` when it judges `saison_past`, `past` when it writes.
-
-    Each save only reads the season's status, so its own write meets the rollover only through an anchor: the rollover's
-    on the incumbent's fixtures, and the club move's and the squad row's on the season document.
-    """
+    """A save on the incumbent judged while it is `active` and written once it is `past`, meeting the rollover only through an anchor."""
 
     async def test_a_spiel_save_is_refused_on_the_rollover_that_landed_under_it(self, mongo_replica_set_url: str):
         """Drop the outgoing fixtures' anchor from `activate_saison` and this fails."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            async def roll_over_between() -> None:
-                await call_activate(database, client, TARGET)
-
-            spiel = await database[Collection.SPIELE].find_one({"saison_id": OUTGOING, "saison_phase": "gruppenphase"})
-            assert spiel is not None, "the draw left the incumbent no group fixture to save"
-            seasons = SeasonsRunningOneHook(database[Collection.SAISONS], roll_over_between, at="after_the_first_read")
-
-            async with client.start_session(snapshot=True) as session:
-                outcome = await outcome_of(
-                    patch_spiel(
-                        spiel_id=spiel["_id"],
-                        # The no-op save: it writes the fixture all the same, which is what the anchor meets.
-                        spiel_data=FLPatchSpielDataPayload.model_validate(spiel_patch_body(spiel)),
-                        db=client,
-                        spiele_collection=database[Collection.SPIELE],
-                        teams_collection=database[Collection.TEAMS],
-                        # The stand-in delegates every call, which the endpoint's collection type cannot say.
-                        saisons_collection=cast(Any, seasons),
-                        saison_teams_collection=database[Collection.SAISON_TEAMS],
-                        spieltage_collection=database[Collection.SPIELTAGE],
-                        spielorte_collection=database[Collection.SPIELORTE],
-                        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                        spielberichte_collection=database[Collection.SPIELBERICHTE],
-                        aufstellungen_collection=database[Collection.AUFSTELLUNGEN],
-                        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-                        session=session,
-                        germany_now=NOW,
-                    )
-                )
-
-            return outcome, await statuses_now(database)
-
-        outcome, statuses = await on_a_league(
+        async with on_a_league(
             mongo_replica_set_url,
-            body,
             saisons=[seeded_saison(OUTGOING, "active"), seeded_saison(TARGET, "future")],
             entered=(OUTGOING, TARGET),
             drawn=(OUTGOING, TARGET),
             # Played out, so the rollover has nothing of its own to refuse.
             finished=(OUTGOING,),
-        )
+        ) as (database, client):
+
+            async def roll_over_between() -> None:
+                await call_activate(database, client, TARGET)
+
+            spiel = await database[Collection.SPIELE].find_one({"saison_id": OUTGOING, "saison_phase": "gruppenphase"})
+            assert spiel is not None, "the draw left the incumbent no group fixture to save"
+            saisons = InterleavedCollection(database[Collection.SAISONS], roll_over_between, after="find_one")
+
+            # The no-op save: it writes the fixture all the same, which is what the anchor meets.
+            no_op = FLPatchSpielDataPayload.model_validate(spiel_patch_body(spiel))
+            outcome = await outcome_of(call_patch(database, client, spiel["_id"], no_op, confirming=[], now=NOW, saisons=saisons))
+
+            statuses = await statuses_now(database)
 
         assert (outcome, statuses) == (Code.SAISON_PAST, {OUTGOING: "past", TARGET: "active"})
 
     async def test_a_team_row_save_is_refused_on_the_rollover_that_landed_under_it(self, mongo_replica_set_url: str):
         """Drop the open seasons' anchor from `write_the_team`, the one anchor the save takes on the season, and this fails."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(
+            mongo_replica_set_url,
+            # The incumbent undrawn, so it owes nothing and the rollover refuses nothing of its own.
+            saisons=[seeded_saison(OUTGOING, "active"), seeded_saison(TARGET, "future")],
+            entered=(OUTGOING, TARGET),
+            drawn=(TARGET,),
+        ) as (database, client):
+
             async def roll_over_between() -> None:
                 await call_activate(database, client, TARGET)
 
             row = await database[Collection.SAISON_TEAMS].find_one({"saison_id": OUTGOING})
             assert row is not None, "the seed entered no club in the incumbent"
             await database[Collection.TEAMS].insert_one(team_document(row["team_id"], row["name"], row["shorthand"]))
-            seasons = SeasonsRunningOneHook(database[Collection.SAISONS], roll_over_between, at="after_the_first_read")
+            saisons = InterleavedCollection(database[Collection.SAISONS], roll_over_between, after="find_one")
 
             outcome = await outcome_of(
                 save_the_team(
@@ -356,27 +298,25 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
                     # A colour alone: a group change would meet the drawn fixtures before `saison_past` is the reason.
                     trikot_farbe="schwarz",
                     # The stand-in delegates every call, which the endpoint's collection type cannot say.
-                    saisons_collection=cast(Any, seasons),
+                    saisons_collection=cast(Any, saisons),
                 )
             )
 
-            return outcome, await statuses_now(database)
-
-        outcome, statuses = await on_a_league(
-            mongo_replica_set_url,
-            body,
-            # The incumbent undrawn, so it owes nothing and the rollover refuses nothing of its own.
-            saisons=[seeded_saison(OUTGOING, "active"), seeded_saison(TARGET, "future")],
-            entered=(OUTGOING, TARGET),
-            drawn=(TARGET,),
-        )
+            statuses = await statuses_now(database)
 
         assert (outcome, statuses) == (Code.SAISON_PAST, {OUTGOING: "past", TARGET: "active"})
 
     async def test_a_kader_row_save_is_refused_on_the_rollover_that_landed_under_it(self, mongo_replica_set_url: str):
-        """Drop the season's anchor from `refuse_a_closed_kader` and this fails: the finished season's squad row takes the number."""
+        """Read the season in `refuse_a_closed_kader` without anchoring it and this fails: the finished season's squad row takes the number."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(
+            mongo_replica_set_url,
+            # The incumbent undrawn, so it owes nothing and the rollover refuses nothing of its own.
+            saisons=[seeded_saison(OUTGOING, "active"), seeded_saison(TARGET, "future")],
+            entered=(OUTGOING, TARGET),
+            drawn=(TARGET,),
+        ) as (database, client):
+
             async def roll_over_between() -> None:
                 await call_activate(database, client, TARGET)
 
@@ -387,8 +327,9 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
             row = saison_spieler_document(SPIELER, OUTGOING, entry["team_id"])
             await database[Collection.SPIELER].insert_one(person)
             await database[Collection.SAISON_SPIELER].insert_one(row)
-            # The squad check's status read is the save's first read of the season.
-            seasons = SeasonsRunningOneHook(database[Collection.SAISONS], roll_over_between, at="after_the_first_read")
+            # The squad check's read of the status, anchored in the same command, is the save's first call on the season:
+            # the rollover lands inside the transaction's snapshot and before that call, so only its anchor meets it.
+            saisons = SaisonsRunningARivalAfterTheSessionRead(database[Collection.SAISONS], roll_over_between)
 
             outcome = await outcome_of(
                 patch_spieler_saison(
@@ -404,27 +345,15 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
                         rolle=None,
                         version=composite_version(person, row),
                     ),
-                    spieler_collection=database[Collection.SPIELER],
-                    saison_spieler_collection=database[Collection.SAISON_SPIELER],
-                    # The stand-in delegates every call, which the endpoint's collection type cannot say.
-                    saisons_collection=cast(Any, seasons),
+                    **wired(patch_spieler_saison, database, saisons_collection=saisons),
                     db=client,
                 )
             )
 
             stored = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": SPIELER}, "the seeded squad row is gone")
-            return outcome, await statuses_now(database), stored["nummer"]
+            statuses = await statuses_now(database)
 
-        outcome, statuses, nummer = await on_a_league(
-            mongo_replica_set_url,
-            body,
-            # The incumbent undrawn, so it owes nothing and the rollover refuses nothing of its own.
-            saisons=[seeded_saison(OUTGOING, "active"), seeded_saison(TARGET, "future")],
-            entered=(OUTGOING, TARGET),
-            drawn=(TARGET,),
-        )
-
-        assert (outcome, statuses, nummer) == (Code.SAISON_PAST, {OUTGOING: "past", TARGET: "active"}, None)
+        assert (outcome, statuses, stored["nummer"]) == (Code.SAISON_PAST, {OUTGOING: "past", TARGET: "active"}, None)
 
 
 RENAMED = "Umbenannt"
@@ -433,10 +362,16 @@ RENAMED = "Umbenannt"
 class TestARolloverLandingMidRenameIsJudgedAgain:
     """A rename rewrites the club rows of every season it reads as open, and the rollover writes no club row."""
 
-    async def test_the_season_closed_under_it_keeps_the_name_it_was_played_under(self, mongo_replica_set_url: str):
+    async def test_the_saison_closed_under_it_keeps_the_name_it_was_played_under(self, mongo_replica_set_url: str):
         """Drop the open seasons' anchor from `write_the_team` and this fails: the incumbent's row is renamed after it closed."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(
+            mongo_replica_set_url,
+            # The incumbent undrawn, so the club has no fixture there for the rollover's own anchor to meet.
+            saisons=[seeded_saison(OUTGOING, "active"), seeded_saison(TARGET, "future")],
+            entered=(OUTGOING, TARGET),
+            drawn=(TARGET,),
+        ) as (database, client):
             row = await database[Collection.SAISON_TEAMS].find_one({"saison_id": OUTGOING})
             assert row is not None, "the seed entered no club in the incumbent"
             await database[Collection.TEAMS].insert_one(team_document(row["team_id"], row["name"], row["shorthand"]))
@@ -451,10 +386,7 @@ class TestARolloverLandingMidRenameIsJudgedAgain:
             # The writer alone rather than the save over it, so nothing but the rename's own anchor can meet the rollover.
             async def rename(session: AsyncClientSession) -> Any:
                 return await write_the_team(
-                    # The stand-in delegates every call, which the helper's collection type cannot say.
-                    teams_collection=cast(Any, teams),
-                    saison_teams_collection=database[Collection.SAISON_TEAMS],
-                    saisons_collection=database[Collection.SAISONS],
+                    **wired(write_the_team, database, teams_collection=teams),
                     team_id=row["team_id"],
                     team={
                         "name": RENAMED,
@@ -472,16 +404,7 @@ class TestARolloverLandingMidRenameIsJudgedAgain:
                 await session.with_transaction(rename)
 
             rows = await database[Collection.SAISON_TEAMS].find({"team_id": row["team_id"]}).to_list(length=None)
-            return row["name"], {entry["saison_id"]: entry["name"] for entry in rows}, await statuses_now(database)
-
-        played_under, names, statuses = await on_a_league(
-            mongo_replica_set_url,
-            body,
-            # The incumbent undrawn, so the club has no fixture there for the rollover's own anchor to meet.
-            saisons=[seeded_saison(OUTGOING, "active"), seeded_saison(TARGET, "future")],
-            entered=(OUTGOING, TARGET),
-            drawn=(TARGET,),
-        )
+            statuses = await statuses_now(database)
 
         assert statuses == {OUTGOING: "past", TARGET: "active"}
-        assert names == {OUTGOING: played_under, TARGET: RENAMED}
+        assert {entry["saison_id"]: entry["name"] for entry in rows} == {OUTGOING: row["name"], TARGET: RENAMED}

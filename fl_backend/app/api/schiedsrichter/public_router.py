@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.schiedsrichter.crud import erase_referee_in_session
+from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
 from app.api.schiedsrichter.schemas import (
     FLSchiedsrichterConfirmationPayload,
     FLSchiedsrichterConfirmationViewResponse,
@@ -14,7 +14,6 @@ from app.api.schiedsrichter.services import (
     compose_confirmation_update,
     confirmation_view,
     find_already_answered_refusal,
-    find_expired_token_refusal,
 )
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
@@ -34,14 +33,13 @@ from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
 from app.shared.einwilligung import find_self_media_refusal
-from app.shared.links import find_age_refusal
+from app.shared.links import deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.schemas.bounds import SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice
 from app.shared.tokens import hash_token
 
-# Beside the admin and person routers, each guarded whole: the token is the whole credential, so
-# these three endpoints alone are base-tier.
+# Base-tier: the token is the whole credential.
 router = APIRouter(
     prefix="/schiedsrichter/confirmation",
     dependencies=BASE_TIER,
@@ -95,10 +93,7 @@ async def post_confirmation(
     token_hash = hash_token(answer_data.token)
 
     async def answer_for_the_person(session: AsyncClientSession) -> None:
-        """One transaction for a single update, so a second press landing between the read and the write is refused by the stamp.
-
-        Outside one, it would overwrite the answer already given.
-        """
+        """One transaction for a single update, so a second press landing between the read and the write is refused by the stamp."""
 
         raw = await pull_by_token(
             collection=schiedsrichter_collection,
@@ -107,20 +102,18 @@ async def post_confirmation(
             session=session,
         )
 
-        # The stamp is asked first, as `state_of` ranks it: a person who answered on the last
-        # valid day and presses again is told their answer stands, never that the link expired and
-        # to ask for another.
+        # The stamp first: a person who answered on the last valid day and presses again is told their answer stands,
+        # never that the link expired.
         refuse(find_already_answered_refusal(einwilligung=raw.get(EINWILLIGUNG_FIELD)))
-        refuse(find_expired_token_refusal(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today))
+        refuse(find_expired_token_refusal(over=deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today)))
         age = find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS)
         # The media switch is judged on the birthdate, which means nothing once refused.
         refuse_faults(
             age, None if age else find_self_media_refusal(saved=None, media=answer_data.media, birth_date=answer_data.birth_date, today=today)
         )
 
-        # The person's own press, judged on the read above, on fields the referee editor never saves: an editor's save
-        # read before it still lands. No fixture is written: the scope has one home, which the fixture list joins at read
-        # time.
+        # The person's own press, on fields the referee editor never saves, so an editor's save read before it still
+        # lands; no fixture is written, since the fixture list joins the scope at read time.
         await patch_past_the_version_in_db(
             collection=schiedsrichter_collection,
             db_filter={"_id": raw["_id"]},
@@ -152,9 +145,9 @@ async def post_decline(
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
-    """Erase the entry the referee's link opens, on their objection, as a contact seat's objection empties the seat.
+    """Erase the entry the referee's link opens, on their objection.
 
-    The entry goes as the hourly pass erases one: its coming bookings removed, a played fixture's kept naming nobody.
+    Its coming bookings are removed, and a played fixture's booking is kept naming nobody.
     """
 
     token_hash = hash_token(decline_data.token)
@@ -172,9 +165,9 @@ async def post_decline(
         )
 
         refuse(find_already_answered_refusal(einwilligung=raw.get(EINWILLIGUNG_FIELD)))
-        refuse(find_expired_token_refusal(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today))
+        refuse(find_expired_token_refusal(over=deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today)))
 
-        await erase_referee_in_session(
+        await erase_schiedsrichter_in_session(
             schiedsrichter_collection=schiedsrichter_collection,
             spiele_collection=spiele_collection,
             spielbestaetigungen_collection=spielbestaetigungen_collection,

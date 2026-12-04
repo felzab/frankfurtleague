@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
@@ -7,7 +8,7 @@ from app.api.spieler.schemas import FLSpielerRolle
 from app.core.crud import Anchored
 from app.core.exceptions import rule_refusal
 from app.shared.schemas.bounds import AUFSTELLUNG_STARTERS_MAX
-from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion, FLUtcInstant
+from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion
 from app.shared.schemas.literals import FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerPosition
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
@@ -15,9 +16,8 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 # only bounds what a request may carry.
 AUFSTELLUNG_ENTRIES_MAX = 60
 
-# Where a line-up stands against its fixture's kick-off, by the clock alone: `open` before the due mark, `overdue` from
-# it to the lock, `locked` from the lock, for the team alone (`AUFSTELLUNG_DUE_DAYS`, `AUFSTELLUNG_LOCK_HOURS`).
-# Whether one is stored is a second fact beside it: a page combines the two.
+# Where the clock alone stands against the fixture's kick-off, whether or not a line-up is stored; `locked` binds the
+# team alone.
 type FLAufstellungPhase = Literal["open", "overdue", "locked"]
 
 
@@ -32,11 +32,7 @@ class FLAufstellungEntry(BasePayload):
 
 
 class FLAufstellung(Anchored):
-    """One club's line-up for one fixture, as `aufstellungen` stores it: created by the club's first save, one per club per fixture.
-
-    Keyed by the club and never by a side: a knockout correction re-fielding a side leaves the replaced club's line-up
-    its own, which no read of the fixture then joins.
-    """
+    """One club's line-up for one fixture, keyed by the club, so a knockout correction re-fielding a side leaves it the club's own."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     saison_id: str
@@ -45,9 +41,6 @@ class FLAufstellung(Anchored):
     # In the order the save sent them; an emptied line-up is an empty list, never a removed document.
     spieler: list[FLAufstellungEntry]
     version: int
-
-
-# --- The write: one payload for a seat's save and an administrator's.
 
 
 class FLAufstellungPayload(BasePayload):
@@ -69,19 +62,16 @@ class FLAufstellungPayload(BasePayload):
         return self
 
 
-# --- The line-up's screen, read by a seat of the club and by an administrator alike.
-
-
 class FLAufstellungSpiel(BaseModel):
     """The fixture a line-up is for, as its screen states it, with the matchday the screen's lead names it by."""
 
     spiel_id: CustomObjectId
     saison_id: str
     saison_phase: FLSaisonPhase
-    # The matchday's stored `position` and its phase's count of matchdays, as `FLTeamPageSpiel` serves them.
+    # The matchday's stored `position`.
     spieltag_position: int = Field(ge=1)
     count_spieltage_in_phase: int = Field(ge=1)
-    # As `FLSpielJoined` serves it: the match for third place shares the Finale's matchday.
+    # The match for third place shares the Finale's matchday.
     for_third_place: bool
     date: CustomDateString | None
     time: CustomTimeString | None
@@ -103,8 +93,7 @@ class FLAufstellungSpieler(BaseModel):
     nummer: str | None
     position: FLSpielerPosition | None
     rolle: FLSpielerRolle | None
-    # A nominee is named only while the line-up names fewer than eleven regular players, and no more of them than the gap
-    # (`aufstellung_nominee_without_shortage`).
+    # A nominee is named only while the line-up names fewer than eleven regular players, and no more of them than the gap.
     is_nachnominiert: bool
 
 
@@ -118,7 +107,7 @@ class FLAufstellungMarks(BaseReadModel):
     # A line-up holding no entry counts as none stored.
     stored: bool
     phase: FLAufstellungPhase
-    due_at: FLUtcInstant
+    due_at: datetime
 
 
 class FLAufstellungResponse(BaseReadModel):
@@ -134,8 +123,8 @@ class FLAufstellungResponse(BaseReadModel):
     kader: list[FLAufstellungSpieler]
     # Every pupil the stored line-up names outside that squad, one ausgetragen since, so a stored entry keeps its row.
     named: list[FLAufstellungSpieler]
-    # The stored line-up's entries, in the order it was saved, empty where none is stored: `version` tells the two apart.
-    # What a save sends back, the entries naming nobody included, which a save keeps and never adds.
+    # The stored entries in saved order, the nameless ones a save sends back included; empty where none is stored, which
+    # `version` tells apart from an emptied line-up.
     spieler: list[FLAufstellungEntry]
     # The document's count of writes, null where none is stored: a save sends it back.
     version: int | None
@@ -148,9 +137,6 @@ class FLAufstellungSummary(BaseReadModel):
 
     count: int = Field(ge=0)
     starters: int = Field(ge=0)
-
-
-# --- The public read: a line-up as the match page shows it, every pupil through the base tier's mask.
 
 
 class FLAufstellungEntryPublic(BaseReadModel):

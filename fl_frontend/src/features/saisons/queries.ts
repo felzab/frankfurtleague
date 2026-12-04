@@ -31,7 +31,7 @@ import type {
 } from "@/core/generated/client/types";
 
 /**
- * Every season, the planned ones every base-tier read withholds included, oldest first by id. A club is entered into a
+ * Every season, the planned ones every base-tier read withholds included, newest first by id. A club is entered into a
  * season only while it is still planned, so an admin surface that cannot see one cannot run the league.
  */
 export const getAdminSaisons = cache(async (): Promise<FLSaisonsAdminListResponse> => runAdminRead(() => saisonsGetSaisonsAdmin()));

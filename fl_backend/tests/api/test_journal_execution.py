@@ -1,12 +1,7 @@
-"""
-API · the one line each withdrawal and objection writes
-
-A restore rolls the record back with the log, so this line is what says the person's choice must be made again
-(`docs/ops/runbooks.md`). A site losing its line goes unnoticed until a restore brings the withdrawn consent back.
-"""
+"""The one line each withdrawal and objection writes, which after a restore says the person's choice must be made again."""
 
 import logging
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -17,7 +12,7 @@ from bson import ObjectId
 from httpx2 import AsyncClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.schiedsrichter.services import compose_confirmation, confirmation_deadline_from, erase_at_from
+from app.api.schiedsrichter.services import compose_confirmation
 from app.api.teams.services import compose_kontakt_confirmation
 from app.core.collections import Collection
 from app.shared.einwilligung_evidence import TextVersions, evidence_state_of
@@ -49,7 +44,6 @@ pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_journal_test")
 
-# A century ahead of the real clock, as every seeded day here: the TTL monitor deletes an expired row under a case reading it back.
 NOW = datetime(2126, 10, 3, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 TODAY = "2126-10-03"
 SAISON_ID = "2026"
@@ -60,22 +54,22 @@ V = "/api"
 # One person holding a pupil row, a referee row and two seats.
 PERSON = "ortrud.zwiebelmayer@schule.example.org"
 REGISTRANT = "jonas.jungspund@schule.example.org"
-OBJECTING_REFEREE = "kunigunde@schule.example.org"
+OBJECTING_SCHIEDSRICHTER = "kunigunde@schule.example.org"
 # `kontaktperson_document`'s address for a seat named so.
 DECLINER = "ida@example.com"
 
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607870001")
 ROW_OID = ObjectId("6890a1b2c3d4e5f607870002")
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607870011")
-REFEREE_OID = ObjectId("6890a1b2c3d4e5f607870021")
-OBJECTING_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607870023")
-APPLICATION_OID = ObjectId("6890a1b2c3d4e5f607870031")
-DECLINED_APPLICATION_OID = ObjectId("6890a1b2c3d4e5f607870032")
-REGISTRATION_OID = ObjectId("6890a1b2c3d4e5f607870041")
+SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607870021")
+OBJECTING_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607870023")
+BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607870031")
+DECLINED_BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607870032")
+REGISTRIERUNG_OID = ObjectId("6890a1b2c3d4e5f607870041")
 
 ROW_LINK = "the-season-rows-link"
-APPLICATION_LINK = "the-applications-link"
-REFEREE_LINK = "the-referees-link"
+BEWERBUNG_LINK = "the-applications-link"
+SCHIEDSRICHTER_LINK = "the-referees-link"
 
 
 def own(text_versions: TextVersions) -> dict[str, Any]:
@@ -119,7 +113,7 @@ async def seeded(database: AsyncDatabase) -> None:
     await database[Collection.BEWERBUNGEN].insert_many(
         [
             bewerbung_document(
-                APPLICATION_OID,
+                BEWERBUNG_OID,
                 SAISON_ID,
                 "submitted",
                 kontakte=kontakte_document(trainer=seat(PERSON)),
@@ -128,14 +122,14 @@ async def seeded(database: AsyncDatabase) -> None:
                 team_id=TEAM_OID,
             ),
             bewerbung_document(
-                DECLINED_APPLICATION_OID,
+                DECLINED_BEWERBUNG_OID,
                 SAISON_ID,
                 "submitted",
                 kontakte=kontakte_document(trainer=seat(DECLINER, confirmed=False), ansprechperson=seat(PERSON)),
                 submitted_at="2126-10-01",
                 confirmation_deadline="2126-10-15",
                 team_id=TEAM_OID,
-                link_prefix=APPLICATION_LINK,
+                link_prefix=BEWERBUNG_LINK,
                 sent_at="2126-10-01",
             ),
         ]
@@ -146,7 +140,7 @@ async def seeded(database: AsyncDatabase) -> None:
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
             schiedsrichter_document(
-                REFEREE_OID,
+                SCHIEDSRICHTER_OID,
                 email=PERSON,
                 name="Ortrud Zwiebelmayer",
                 default_payment=20,
@@ -155,25 +149,24 @@ async def seeded(database: AsyncDatabase) -> None:
             ),
             # Entered and mailed earlier, and unanswered: the link the objection is pressed through.
             schiedsrichter_document(
-                OBJECTING_REFEREE_OID,
-                email=OBJECTING_REFEREE,
+                OBJECTING_SCHIEDSRICHTER_OID,
+                email=OBJECTING_SCHIEDSRICHTER,
                 name="Kunigunde Wackelstein",
                 default_payment=20,
                 einwilligung=None,
-                confirmation={**compose_confirmation(today="2126-10-01"), "token_hashes": [hash_token(REFEREE_LINK)]},
-                erase_at=erase_at_from(deadline=confirmation_deadline_from(today="2126-10-01")),
+                confirmation={**compose_confirmation(today="2126-10-01"), "token_hashes": [hash_token(SCHIEDSRICHTER_LINK)]},
             ),
         ]
     )
     await database[Collection.REGISTRIERUNGEN].insert_one(
         registrierung_document(
-            REGISTRATION_OID,
+            REGISTRIERUNG_OID,
             REGISTRANT,
             saison_id=SAISON_ID,
             team_id=TEAM_OID,
             first_name="Jonas",
             last_name="Jungspund",
-            token=str(REGISTRATION_OID),
+            token=str(REGISTRIERUNG_OID),
             submitted_at="2126-09-20",
             deadline="2126-09-27",
             position="Mittelfeld",
@@ -202,14 +195,14 @@ def declined(token: str) -> dict[str, str]:
     return {"token": token, "answer": "declined"}
 
 
-async def registration_withdrawal(http: AsyncClient, database: AsyncDatabase) -> Any:
+async def registrierung_withdrawal(http: AsyncClient, database: AsyncDatabase) -> Any:
     """Its confirmation stamped evidence, so the page serves that evidence's state."""
 
-    stored = await database[Collection.REGISTRIERUNGEN].find_one({"_id": REGISTRATION_OID})
+    stored = await database[Collection.REGISTRIERUNGEN].find_one({"_id": REGISTRIERUNG_OID})
     assert stored is not None
 
     return await http.patch(
-        f"{V}/registrierungen/{REGISTRATION_OID}/einwilligung",
+        f"{V}/registrierungen/{REGISTRIERUNG_OID}/einwilligung",
         json=withdrawal(SPIELER_TEXT_VERSIONS, stored["einwilligung"], scope="internal", media=True),
         headers=as_person(REGISTRANT),
     )
@@ -232,13 +225,13 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
     ),
     "a referee's withdrawal": (
         lambda http, _database: http.patch(
-            f"{V}/schiedsrichter/{REFEREE_OID}/einwilligung",
+            f"{V}/schiedsrichter/{SCHIEDSRICHTER_OID}/einwilligung",
             json=withdrawal(SCHIEDSRICHTER_TEXT_VERSIONS, own(SCHIEDSRICHTER_TEXT_VERSIONS), scope="kader_public", media=False),
             headers=as_person(PERSON),
         ),
         "withdrawal",
         Collection.SCHIEDSRICHTER,
-        REFEREE_OID,
+        SCHIEDSRICHTER_OID,
         [],
     ),
     "a season seat's withdrawal": (
@@ -254,21 +247,21 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
     ),
     "a pending application seat's withdrawal": (
         lambda http, _database: http.patch(
-            f"{V}/bewerbungen/{APPLICATION_OID}/einwilligung",
+            f"{V}/bewerbungen/{BEWERBUNG_OID}/einwilligung",
             json=withdrawal(SEAT_TEXT_VERSIONS, seat(PERSON)["einwilligung"], scope="kontakt_data_whatsapp", media=False),
             headers=as_person(PERSON),
         ),
         "withdrawal",
         Collection.BEWERBUNGEN,
-        APPLICATION_OID,
+        BEWERBUNG_OID,
         ["trainer"],
     ),
-    "a pending registration's withdrawal": (registration_withdrawal, "withdrawal", Collection.REGISTRIERUNGEN, REGISTRATION_OID, []),
+    "a pending registration's withdrawal": (registrierung_withdrawal, "withdrawal", Collection.REGISTRIERUNGEN, REGISTRIERUNG_OID, []),
     "an objection on an application": (
-        lambda http, _database: http.post(f"{V}/bewerbungen/confirmation", json=declined(f"{APPLICATION_LINK}-trainer"), headers=BASE_AUTH),
+        lambda http, _database: http.post(f"{V}/bewerbungen/confirmation", json=declined(f"{BEWERBUNG_LINK}-trainer"), headers=BASE_AUTH),
         "objection",
         Collection.BEWERBUNGEN,
-        DECLINED_APPLICATION_OID,
+        DECLINED_BEWERBUNG_OID,
         ["trainer"],
     ),
     "an objection on a season row": (
@@ -279,10 +272,10 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
         ["stellvertretung"],
     ),
     "a referee's objection": (
-        lambda http, _database: http.post(f"{V}/schiedsrichter/confirmation/decline", json={"token": REFEREE_LINK}, headers=BASE_AUTH),
+        lambda http, _database: http.post(f"{V}/schiedsrichter/confirmation/decline", json={"token": SCHIEDSRICHTER_LINK}, headers=BASE_AUTH),
         "objection",
         Collection.SCHIEDSRICHTER,
-        OBJECTING_REFEREE_OID,
+        OBJECTING_SCHIEDSRICHTER_OID,
         [],
     ),
 }
@@ -297,18 +290,15 @@ class Pressed:
     rows: list[dict[str, Any]]
 
 
-async def pressed_in_turn(url: str, caplog: pytest.LogCaptureFixture, presses: Iterable[str]) -> dict[str, Pressed]:
-    """Each press on one seeded league, in the order given, with what it alone wrote.
-
-    Every press writes a record of its own but the season row's two, which run in `PRESSES`' order: the Stellvertretung's
-    objection meets the row as the trainer's withdrawal left it.
-    """
+async def pressed_in_turn(url: str, caplog: pytest.LogCaptureFixture) -> dict[str, Pressed]:
+    """Each press on one seeded league, in `PRESSES`' order, with what it alone wrote."""
 
     pressed: dict[str, Pressed] = {}
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_client, database):
         await seeded(database)
         async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-            for press in presses:
+            # In order: the Stellvertretung's objection meets the season row as the trainer's withdrawal left it.
+            for press in PRESSES:
                 earlier = await database[Collection.ACTION_LOG].distinct("_id")
                 caplog.clear()
                 with caplog.at_level(logging.INFO):
@@ -322,34 +312,28 @@ async def pressed_in_turn(url: str, caplog: pytest.LogCaptureFixture, presses: I
     return pressed
 
 
-async def test_each_press_writes_one_line_naming_its_record_and_no_address(mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
+# Each objection's one Protokoll row, the administration's one record of it: what was done, by whom, for which club,
+# on which record (none for a referee, whom the objection erases) and about which school.
+OBJECTION_ROWS = {
+    "an objection on an application": ("bewerbung.seat_objected", "kontakt", None, DECLINED_BEWERBUNG_OID, "Helmholtz-Gymnasium"),
+    "an objection on a season row": ("team.seat_objected", "kontakt", "Helmholtz", TEAM_OID, None),
+    "a referee's objection": ("schiedsrichter.objected", "schiedsrichter", None, None, None),
+}
+
+
+async def test_each_press_writes_one_line_naming_its_record_and_each_objection_its_protokoll_row(
+    mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture
+):
     """No address: the line outlives the erasure it may later have to sit beside. Its seats: a replay sets one person's block of three."""
 
-    pressed = await pressed_in_turn(mongo_replica_set_url, caplog, PRESSES)
+    pressed = await pressed_in_turn(mongo_replica_set_url, caplog)
 
     assert {press: outcome.status < 300 for press, outcome in pressed.items()} == dict.fromkeys(PRESSES, True)
     assert {press: [(line["act"], line["records"], line["seats"]) for line in outcome.lines] for press, outcome in pressed.items()} == {
         press: [(kind, [f"{collection}/{record_id}"], seats)] for press, (_act, kind, collection, record_id, seats) in PRESSES.items()
     }
     assert "@" not in str([outcome.lines for outcome in pressed.values()])
-
-
-# Each objection's one Protokoll row, as what was done, by whom, for which club, on which record and about which school.
-# A referee's names no record: the objection erased it.
-OBJECTION_ROWS = {
-    "an objection on an application": ("bewerbung.seat_objected", "kontakt", None, DECLINED_APPLICATION_OID, "Helmholtz-Gymnasium"),
-    "an objection on a season row": ("team.seat_objected", "kontakt", "Helmholtz", TEAM_OID, None),
-    "a referee's objection": ("schiedsrichter.objected", "schiedsrichter", None, None, None),
-}
-
-
-async def test_each_objection_writes_one_protokoll_row(mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-    """Unrecorded, a refusal leaves the administration a chip on a seat at most, and on a referee erased at once nothing."""
-
-    pressed = await pressed_in_turn(mongo_replica_set_url, caplog, OBJECTION_ROWS)
-
-    assert {press: outcome.status < 300 for press, outcome in pressed.items()} == dict.fromkeys(OBJECTION_ROWS, True)
     assert {
-        press: [(row["action"], row["by"], row["team"], row["record_id"], row["label"]) for row in outcome.rows]
-        for press, outcome in pressed.items()
+        press: [(row["action"], row["by"], row["team"], row["record_id"], row["label"]) for row in pressed[press].rows]
+        for press in OBJECTION_ROWS
     } == {press: [row] for press, row in OBJECTION_ROWS.items()}

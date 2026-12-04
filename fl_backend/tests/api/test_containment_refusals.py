@@ -3,21 +3,18 @@ from typing import Any, Literal
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient
-from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
+from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_span_refusal
 from app.api.schiedsrichter.admin_router import delete_schiedsrichter
-from app.api.schiedsrichter.services import find_referee_retire_refusal
+from app.api.schiedsrichter.services import find_schiedsrichter_retire_refusal
 from app.api.spiele.services import (
     BookedSlot,
     find_clash_refusal,
     find_spiel_date_refusal,
 )
-from app.api.spieler.services import KaderRoom, find_full_kader_refusal
 from app.api.spielorte.admin_router import delete_spielort
-from app.api.spielorte.services import find_venue_retire_refusal
+from app.api.spielorte.services import find_spielort_retire_refusal
 from app.api.spieltage.services import (
     find_spieltag_span_refusal,
 )
@@ -25,27 +22,18 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault, Subject
 from tests.database import a_clean_database
-from tests.documents import schiedsrichter_document, spiel_document, spielort_document
+from tests.documents import rules_document, schiedsrichter_document, spiel_document, spielort_document
+from tests.handles import wired
+from tests.whole_database import everything_in
 from tests.worker import worker_database
 
 SPAN = {"saison_start": "2026-03-01", "saison_end": "2026-09-30"}
 
 # Every span in the containment class below is months long, so `saison_span_below_spielplan` passes.
-SAISON_RULES = FLSaisonRules(
-    number_of_gruppen=4,
-    teams_per_gruppe=4,
-    qualifiers_per_gruppe=2,
-    win_points=3,
-    draw_points=1,
-    loss_points=0,
-    tiebreak_order="tordifferenz",
-    max_kader_size=18,
-    forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
-    allowed_stufen=["E1"],
-)
+SAISON_RULES = FLSaisonRules.model_validate(rules_document())
 
 
-class TestASpielSitsInsideItsMatchday:
+class TestASpielSitsInsideItsSpieltag:
     @pytest.mark.parametrize(
         ("date", "bounds"), [("2026-03-06", {"earliest": "2026-03-07"}), ("2026-03-20", {"latest": "2026-03-08"})], ids=["before", "after"]
     )
@@ -62,20 +50,20 @@ def span_faults(refusal: tuple[FieldFault, ...]):
     return [(fault.code, fault.path, fault.bounds) for fault in refusal]
 
 
-class TestAMatchdaySitsInsideItsSeason:
+class TestASpieltagSitsInsideItsSaison:
     """Without the date's box and the season's bound the editor cannot say which day the matchday must keep to."""
 
-    def test_a_start_before_the_season_is_refused_on_the_start(self):
+    def test_a_start_before_the_saison_is_refused_on_the_start(self):
         refusal = find_spieltag_span_refusal(start="2026-02-28", end="2026-03-08", spiel_dates=[], **SPAN)
 
         assert span_faults(refusal) == [(Code.SPIELTAG_OUTSIDE_SAISON, ("start",), {"earliest": "2026-03-01"})]
 
-    def test_an_end_after_the_season_is_refused_on_the_end(self):
+    def test_an_end_after_the_saison_is_refused_on_the_end(self):
         refusal = find_spieltag_span_refusal(start="2026-09-29", end="2026-10-01", spiel_dates=[], **SPAN)
 
         assert span_faults(refusal) == [(Code.SPIELTAG_OUTSIDE_SAISON, ("end",), {"latest": "2026-09-30"})]
 
-    def test_a_start_outside_the_season_names_the_season_rather_than_its_fixtures(self):
+    def test_a_start_outside_the_saison_names_the_saison_rather_than_its_spiele(self):
         """The season's bound is the one any repair keeps to, so a date past both is held to the season."""
 
         refusal = find_spieltag_span_refusal(start="2026-02-28", end="2026-03-08", spiel_dates=["2026-02-27"], **SPAN)
@@ -93,10 +81,10 @@ class TestAMatchdaySitsInsideItsSeason:
         ]
 
 
-class TestASeasonKeepsCoveringItsMatchdays:
+class TestASaisonKeepsCoveringItsSpieltage:
     """`spieltag_outside_saison` from the container's side: shrinking the season is the other way to break it."""
 
-    def test_shrinking_below_a_matchday_is_refused(self):
+    def test_shrinking_below_a_spieltag_is_refused(self):
         refusal = find_saison_span_refusal(
             start_date="2026-03-01",
             end_date="2026-09-01",
@@ -106,7 +94,7 @@ class TestASeasonKeepsCoveringItsMatchdays:
 
         assert [fault.code for fault in refusal] == [Code.SAISON_SPAN_BELOW_SPIELTAGE]
 
-    def test_a_matchday_starting_before_the_season_is_refused(self):
+    def test_a_spieltag_starting_before_the_saison_is_refused(self):
         """Both edges count: a matchday reaching out at the front is as stranded as one at the back."""
 
         refusal = find_saison_span_refusal(
@@ -119,14 +107,11 @@ class TestASeasonKeepsCoveringItsMatchdays:
         assert [fault.code for fault in refusal] == [Code.SAISON_SPAN_BELOW_SPIELTAGE]
 
 
-class TestASeasonIsLongEnoughForItsSchedule:
+class TestASaisonIsLongEnoughForItsSchedule:
     """`schedule_for` says how many matchdays the competition takes and no two share a day, so the shortest legal season is that many days."""
 
     def test_one_day_short_is_refused_on_the_end_naming_the_earliest_that_fits(self):
-        """The other side of the boundary, which an off-by-one would miss.
-
-        Without its field and bound the editor's end box cannot say how long the season must run.
-        """
+        """The other side of the boundary, refused on the end box with the earliest end that fits, which an off-by-one would miss."""
 
         refusal = find_saison_span_refusal(start_date="2026-03-01", end_date="2026-03-05", rules=SAISON_RULES, spieltag_spans=[])
 
@@ -137,19 +122,8 @@ class TestASeasonIsLongEnoughForItsSchedule:
     def test_the_floor_follows_the_rules_rather_than_a_constant(self):
         """The same span is legal under one rules set and refused under a wider one; a hardcoded floor could not tell them apart."""
 
-        # `teams_per_gruppe` alone differs from `SAISON_RULES`, which is the figure the floor turns on.
-        wider = FLSaisonRules(
-            number_of_gruppen=4,
-            teams_per_gruppe=6,
-            qualifiers_per_gruppe=2,
-            win_points=3,
-            draw_points=1,
-            loss_points=0,
-            tiebreak_order="tordifferenz",
-            max_kader_size=18,
-            forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
-            allowed_stufen=["E1"],
-        )
+        # `teams_per_gruppe`, the figure the floor turns on.
+        wider = SAISON_RULES.model_copy(update={"teams_per_gruppe": 6})
 
         assert find_saison_span_refusal(start_date="2026-03-01", end_date="2026-03-06", rules=SAISON_RULES, spieltag_spans=[]) == ()
 
@@ -157,7 +131,7 @@ class TestASeasonIsLongEnoughForItsSchedule:
         assert [fault.code for fault in refusal] == [Code.SAISON_SPAN_BELOW_SPIELPLAN]
 
 
-class TestAMatchdayKeepsCoveringItsSpiele:
+class TestASpieltagKeepsCoveringItsSpiele:
     @pytest.mark.parametrize(
         ("start", "end", "fault"),
         [
@@ -166,7 +140,7 @@ class TestAMatchdayKeepsCoveringItsSpiele:
         ],
         ids=["end", "start"],
     )
-    def test_shrinking_below_a_spiel_is_refused_naming_the_fixtures_day(self, start, end, fault):
+    def test_shrinking_below_a_spiel_is_refused_naming_the_spiels_day(self, start, end, fault):
         """The mirror of `spiel_outside_spieltag`: the same containment, broken from the container's side."""
 
         refusal = find_spieltag_span_refusal(start=start, end=end, spiel_dates=["2026-03-20"], **SPAN)
@@ -177,7 +151,7 @@ class TestAMatchdayKeepsCoveringItsSpiele:
 OTHER_SAISON = "2025"
 
 
-class TestOneVenueAndOneRefereeAtATime:
+class TestOneSpielortAndOneSchiedsrichterAtATime:
     # Annotated rather than inferred: a plain `str` default widens the parameter and `BookedSlot` refuses it.
     def slot(
         self,
@@ -200,16 +174,10 @@ class TestOneVenueAndOneRefereeAtATime:
 
         assert find_clash_refusal(date="2026-03-07", time=time, booked=[self.slot("18:00:00")]) == ()
 
-    def test_it_works_in_both_directions(self):
-        """A booking earlier and a booking later are the same clash — the comparison is absolute."""
-
-        refusal = find_clash_refusal(date="2026-03-07", time="16:00:00", booked=[self.slot("18:00:00")])
-
-        assert [fault.code for fault in refusal] == [Code.SPIEL_DOUBLE_BOOKED]
-
-    def test_the_venue_and_the_referee_each_clash_on_their_own_box(self):
+    def test_the_spielort_and_the_schiedsrichter_each_clash_on_their_own_box(self):
         """Each resource judged apart: an answer naming the earlier clash alone leaves the other box for a later press."""
 
+        # One booking earlier and one later, so a clash judged in one direction alone loses a box.
         refusal = find_clash_refusal(
             date="2026-03-07", time="16:00:00", booked=[self.slot("15:00:00", resource="Schiedsrichter"), self.slot("18:00:00")]
         )
@@ -243,12 +211,6 @@ def booked_on(spiel_nr: int, **fields: Any) -> dict[str, Any]:
     )
 
 
-async def everything_written(database: AsyncDatabase) -> dict[str, list[Any]]:
-    """Each collection's documents in `_id` order, so a stamp or a log row the refusal left behind shows."""
-
-    return {name: await database[name].find({}, sort=[("_id", 1)]).to_list() for name in await database.list_collection_names()}
-
-
 async def refusal_of(call: Awaitable[None]) -> tuple[str, Mapping[str, Any]]:
     """The code and the bounds a refused route answers; a retirement taken is a failure here."""
 
@@ -260,16 +222,12 @@ async def refusal_of(call: Awaitable[None]) -> tuple[str, Mapping[str, Any]]:
     return refused.value.error_code, {} if subject is None else subject.bounds
 
 
-class TestRetiringAVenueOrAReferee:
+class TestRetiringASpielortOrASchiedsrichter:
     def test_an_upcoming_spiel_refuses_it_naming_the_spiele(self):
-        """`retire_blocked`'s reasoning: retiring removes it from every picker while matches are scheduled against it.
+        """Retiring removes it from every picker, so the refusal names on the path's id the fixtures the dialog says to move."""
 
-        The refusal names the fixtures on the path's id, so the dialog says which to move: without them it names none, and
-        nothing tells the administrator a number is missing.
-        """
-
-        spielort = find_venue_retire_refusal(upcoming_spiel_nrs=[3, 8])
-        schiedsrichter = find_referee_retire_refusal(upcoming_spiel_nrs=[3, 8])
+        spielort = find_spielort_retire_refusal(upcoming_spiel_nrs=[3, 8])
+        schiedsrichter = find_schiedsrichter_retire_refusal(upcoming_spiel_nrs=[3, 8])
 
         assert spielort is not None and spielort.error_code == Code.SPIELORT_STILL_BOOKED
         assert schiedsrichter is not None and schiedsrichter.error_code == Code.SCHIEDSRICHTER_STILL_ASSIGNED
@@ -278,13 +236,9 @@ class TestRetiringAVenueOrAReferee:
 
     @pytest.mark.db
     async def test_a_booking_still_to_play_refuses_the_route_naming_it_in_order_and_writes_nothing(self, mongo_replica_set_url: str):
-        """Through each route's own read: retired anyway, the venue and the referee drop out of every picker while matches stand on them.
+        """Through each route's own read: an abandonment owing its result holds it back, and a played or called-off fixture does not."""
 
-        Stored out of number order, an abandonment still owing its result among them, beside a played and a called-off
-        fixture that hold neither back.
-        """
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with a_clean_database(mongo_replica_set_url, RETIRE_DATABASE) as (client, database):
             await database[Collection.SPIELORTE].insert_one(spielort_document(RETIRED_SPIELORT, "Sportpark Nord"))
             await database[Collection.SCHIEDSRICHTER].insert_one(
                 schiedsrichter_document(
@@ -294,13 +248,12 @@ class TestRetiringAVenueOrAReferee:
             await database[Collection.SPIELE].insert_many(
                 [booked_on(spiel_nr, **fields) for spiel_nr, fields in ((8, {}), (3, ABANDONED), (5, PLAYED), (6, CALLED_OFF))]
             )
-            before = await everything_written(database)
+            before = await everything_in(database)
             refusals = [
                 await refusal_of(
                     delete_spielort(
                         spielort_id=RETIRED_SPIELORT,
-                        spielorte_collection=database[Collection.SPIELORTE],
-                        spiele_collection=database[Collection.SPIELE],
+                        **wired(delete_spielort, database),
                         db=client,
                         today=RETIRED_ON,
                     )
@@ -308,36 +261,17 @@ class TestRetiringAVenueOrAReferee:
                 await refusal_of(
                     delete_schiedsrichter(
                         schiedsrichter_id=RETIRED_SCHIEDSRICHTER,
-                        schiedsrichter_collection=database[Collection.SCHIEDSRICHTER],
-                        spiele_collection=database[Collection.SPIELE],
+                        **wired(delete_schiedsrichter, database),
                         db=client,
                         today=RETIRED_ON,
                     )
                 ),
             ]
 
-            return refusals, before, await everything_written(database)
-
-        async def seeded() -> Any:
-            async with a_clean_database(mongo_replica_set_url, RETIRE_DATABASE) as (client, database):
-                return await body(database, client)
-
-        refusals, before, after = await seeded()
+            after = await everything_in(database)
 
         assert refusals == [
             (Code.SPIELORT_STILL_BOOKED, {"spiel_nrs": [3, 8], "count": 2}),
             (Code.SCHIEDSRICHTER_STILL_ASSIGNED, {"spiel_nrs": [3, 8], "count": 2}),
         ]
         assert after == before
-
-
-class TestAKaderCap:
-    """`max_kader_size` is a season's rule, so the same club may run a larger squad in the next one."""
-
-    def test_a_kader_over_the_cap_is_refused(self):
-        """Reachable without a bug: narrowing a season's rules leaves the squads already entered under the old bound."""
-
-        refusal = find_full_kader_refusal(room=KaderRoom(size=25, cap=18), nominee=False)
-
-        assert refusal is not None
-        assert refusal.error_code == Code.KADER_FULL

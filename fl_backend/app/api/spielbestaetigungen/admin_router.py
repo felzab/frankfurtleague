@@ -7,7 +7,6 @@ from app.api.outbox.services import enqueue_mails
 from app.api.spielbestaetigungen.crud import (
     JUDGED_JUNCTION_FIELDS,
     JUDGED_SPIEL_FIELDS,
-    anchor_the_mailboxes_told,
     anchor_the_spiele_acted_on,
     pull_ansetzung_state,
     pull_named_spiele,
@@ -18,39 +17,29 @@ from app.api.spielbestaetigungen.schemas import (
 )
 from app.api.spielbestaetigungen.services import (
     AnsetzungState,
-    as_judged_on_the_stored_proposal,
-    build_answerable_filter,
-    build_discardable_filter,
+    as_judged_on_the_stored_vorschlag,
     compose_closing_update,
     compose_enter_update,
     find_enter_refusal,
-    find_proposal_refusal,
     find_vorschlag_past_refusal,
+    find_vorschlag_refusal,
     junction_names_of,
-    not_actionable_refusal,
     notice_data_of,
-    proposal_payload,
     spiel_mail_appointment_of,
     team_mails,
+    vorschlag_payload,
 )
-from app.api.spiele.crud import SpielSaveCollections, save_spiel_in_session
+from app.api.spiele.crud import SpielSaveHandles, save_spiel_in_session
 from app.api.spiele.schemas import FLSpiel
-from app.core.crud import anchor_in_db, patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse
+from app.core.crud import patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse
 from app.core.dependencies import (
-    AufstellungenCollection,
     DBClient,
     GermanDay,
     GermanyNow,
     OutboxCollection,
-    SaisonsCollection,
-    SaisonTeamsCollection,
-    SchiedsrichterCollection,
-    SpielberichteCollection,
+    SaisonTeamsReadCollection,
     SpielbestaetigungenCollection,
     SpieleCollection,
-    SpielorteCollection,
-    SpieltageCollection,
-    TeamsCollection,
 )
 from app.core.exceptions import APIError, DocumentNotFoundError
 from app.core.recording import record_act
@@ -74,7 +63,7 @@ async def enter_spielbestaetigung(
     enter_data: FLSpielbestaetigungEnterPayload,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spiele_collection: SpieleCollection,
-    saison_teams_collection: SaisonTeamsCollection,
+    saison_teams_collection: SaisonTeamsReadCollection,
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -99,19 +88,15 @@ async def enter_spielbestaetigung(
             raise DocumentNotFoundError()
         refuse(find_enter_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
 
-        try:
-            # The state term as a seat's press writes it. A seat's answer committing under
-            # this one conflicts with the write instead, and the retry's read above refuses.
-            await patch_one_in_db(
-                collection=spielbestaetigungen_collection,
-                db_filter={"_id": spielbestaetigung_id, **build_answerable_filter()},
-                update=compose_enter_update(reason=enter_data.reason, today=today),
-                session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
-            )
-        except DocumentNotFoundError as miss:
-            raise not_actionable_refusal() from miss
+        # A seat's answer committing under this one conflicts with the write, and the retry's read above refuses.
+        await patch_one_in_db(
+            collection=spielbestaetigungen_collection,
+            db_filter={"_id": spielbestaetigung_id},
+            update=compose_enter_update(reason=enter_data.reason, today=today),
+            session=session,
+            expected_version=None,
+            return_document=ReturnDocument.BEFORE,
+        )
 
         await record_act(
             collection=spielbestaetigungen_collection,
@@ -121,14 +106,9 @@ async def enter_spielbestaetigung(
             session=session,
         )
 
-        # What the settle judged and does not write, so a save moving the fixture or an exit landing under it conflicts with
-        # it, and the retry judges what that write left.
+        # What the settle judged and does not write, so a save moving the fixture landing under it conflicts with it, and
+        # the retry judges what that write left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
-        await anchor_in_db(
-            collection=saison_teams_collection,
-            db_filter={"saison_id": row["saison_id"], "team_id": {"$in": [junction["team_id"] for junction in state.junctions]}},
-            session=session,
-        )
 
     await transact(db, settle_for_the_party)
 
@@ -142,7 +122,7 @@ async def discard_spielbestaetigung(
     spielbestaetigung_id: CustomObjectId,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spiele_collection: SpieleCollection,
-    saison_teams_collection: SaisonTeamsCollection,
+    saison_teams_collection: SaisonTeamsReadCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     germany_now: GermanyNow,
@@ -152,7 +132,7 @@ async def discard_spielbestaetigung(
     The public fixture counts it as the club's agreement, and the club is told that the date stands.
     """
 
-    async def discard_the_proposal(session: AsyncClientSession) -> None:
+    async def discard_the_vorschlag(session: AsyncClientSession) -> None:
         row = await pull_one_from_db(collection=spielbestaetigungen_collection, db_filter={"_id": spielbestaetigung_id}, session=session)
         # The close's own read, through the name join: the notice names the clubs as the fixture fields them.
         found = await pull_named_spiele(
@@ -168,23 +148,19 @@ async def discard_spielbestaetigung(
             session=session,
         )
         state = AnsetzungState(spiel=found[0], junctions=junctions)
-        refuse(find_proposal_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
-        # A save moving the match writes the fixture, and a club's exit every fixture of its season, so either landing
-        # beside this write conflicts with it and the retry judges the fixture it left, rather than the club being told
-        # that a slot stands which the match has left.
+        refuse(find_vorschlag_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
+        # A save moving the match and a club's exit each write the fixture, so either landing beside this write conflicts
+        # and the retry judges the fixture it left, rather than the club being told of a slot the match has left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
 
-        try:
-            await patch_one_in_db(
-                collection=spielbestaetigungen_collection,
-                db_filter={"_id": spielbestaetigung_id, **build_discardable_filter()},
-                update=compose_closing_update(reason="discarded"),
-                session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
-            )
-        except DocumentNotFoundError as miss:
-            raise not_actionable_refusal() from miss
+        await patch_one_in_db(
+            collection=spielbestaetigungen_collection,
+            db_filter={"_id": spielbestaetigung_id},
+            update=compose_closing_update(reason="discarded"),
+            session=session,
+            expected_version=None,
+            return_document=ReturnDocument.BEFORE,
+        )
 
         await record_act(
             collection=spielbestaetigungen_collection,
@@ -194,20 +170,17 @@ async def discard_spielbestaetigung(
             session=session,
         )
 
-        # Owed though no request was ever stamped, as `notice_owed` asks: the decline it discards was the club's own
-        # answer, given signed in. An open proposal's club stands on the fixture, whose every side holds a season row.
+        # Owed though no request was ever stamped, the decline being the club's own answer; an open proposal's club stands
+        # on the fixture, whose every side holds a season row.
         junction = next(junction for junction in state.junctions if junction["team_id"] == row["party"]["team_id"])
         names = junction_names_of(spielbestaetigung_raw=row, ansetzung_state=state)
         data = notice_data_of(
             reason="discarded", party_kind="team", appointment=spiel_mail_appointment_of(spielbestaetigung_raw=row, names=names)
         )
         mails = team_mails(spielbestaetigung_raw=row, kontakte=junction.get("kontakte"), data=data, occasion="discarded")
-        if mails:
-            # A seat emptied or an address moved beside this write conflicts with it rather than leaving the old mailbox told.
-            await anchor_the_mailboxes_told(saison_teams_collection=saison_teams_collection, saison_team_ids=[junction["_id"]], session=session)
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
 
-    await transact(db, discard_the_proposal)
+    await transact(db, discard_the_vorschlag)
 
 
 @router.post(
@@ -218,15 +191,7 @@ async def discard_spielbestaetigung(
 async def adopt_spielbestaetigung(
     spielbestaetigung_id: CustomObjectId,
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
-    spiele_collection: SpieleCollection,
-    teams_collection: TeamsCollection,
-    saisons_collection: SaisonsCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    spieltage_collection: SpieltageCollection,
-    spielorte_collection: SpielorteCollection,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    spielberichte_collection: SpielberichteCollection,
-    aufstellungen_collection: AufstellungenCollection,
+    collections: SpielSaveHandles,
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -234,43 +199,32 @@ async def adopt_spielbestaetigung(
     """Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
 
     The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
-    new slot.
+    new slot. As every save does, it tells each party a lifted call-off told of a fixture its bracket resolution
+    re-fields what the pass would tell a party still asked.
     """
 
-    collections = SpielSaveCollections(
-        spiele=spiele_collection,
-        teams=teams_collection,
-        saisons=saisons_collection,
-        saison_teams=saison_teams_collection,
-        spieltage=spieltage_collection,
-        spielorte=spielorte_collection,
-        schiedsrichter=schiedsrichter_collection,
-        spielberichte=spielberichte_collection,
-        aufstellungen=aufstellungen_collection,
-    )
-
-    async def adopt_the_proposal(session: AsyncClientSession) -> None:
+    async def adopt_the_vorschlag(session: AsyncClientSession) -> None:
         row = await pull_one_from_db(collection=spielbestaetigungen_collection, db_filter={"_id": spielbestaetigung_id}, session=session)
         # The whole fixture, which the save carries every field of but the day and the hour, and the clubs' exits.
         state = await pull_ansetzung_state(
-            spiele_collection=spiele_collection,
-            saison_teams_collection=saison_teams_collection,
+            spiele_collection=collections.spiele_collection,
+            saison_teams_collection=collections.saison_teams_collection,
             spielbestaetigung_raw=row,
             junction_projection=JUDGED_JUNCTION_FIELDS,
             session=session,
         )
         if state is None:
             raise DocumentNotFoundError()
-        refuse(find_proposal_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
+        refuse(find_vorschlag_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
         vorschlag = FLSpielbestaetigungAppointment.model_validate(row["answer"]["vorschlag"])
-        refuse(as_judged_on_the_stored_proposal(find_vorschlag_past_refusal(vorschlag=vorschlag, today=today)))
+        refuse(as_judged_on_the_stored_vorschlag(find_vorschlag_past_refusal(vorschlag=vorschlag, today=today)))
 
         # A discard of the same proposal anchors the fixture this save writes, so the two conflict and the retry refuses
         # the later one: a club is never told both that its date was taken and that the date stands.
         try:
             await save_spiel_in_session(
                 spiel_id=row["spiel_id"],
-                payload=proposal_payload(FLSpiel.model_validate(state.spiel), vorschlag),
+                payload=vorschlag_payload(FLSpiel.model_validate(state.spiel), vorschlag),
                 collections=collections,
                 adopts_bericht=None,
                 now=germany_now,
@@ -279,7 +233,7 @@ async def adopt_spielbestaetigung(
             )
         except APIError as refused:
             # The paths the save names are its body's, which this request does not carry: kept, they pick the status
-            # line's sentence, as the save's own page words them, and mark no box.
-            refuse(as_judged_on_the_stored_proposal(refused))
+            # line's sentence and mark no box.
+            refuse(as_judged_on_the_stored_vorschlag(refused))
 
-    await transact(db, adopt_the_proposal)
+    await transact(db, adopt_the_vorschlag)

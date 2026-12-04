@@ -1,10 +1,10 @@
+import re
 from collections.abc import Sequence
 from datetime import date, datetime, time
 from typing import Any, get_args
 
 from app.api.action_log.schemas import FLActionLogFilterPayload
 from app.core import clock
-from app.core.crud import literal_pattern
 from app.core.recording import FLAction, FLActionType
 
 
@@ -35,8 +35,8 @@ def build_action_log_query(filters: FLActionLogFilterPayload) -> dict[str, Any]:
     if filters.from_day is not None:
         query["at"] = {"$gte": _german_midnight(filters.from_day)}
     # A blank search is none: an empty pattern would keep only the rows holding a team, a season or a label.
-    if filters.q is not None and filters.q.strip():
-        pattern = {"$regex": literal_pattern(filters.q.strip()), "$options": "i"}
+    if filters.q:
+        pattern = {"$regex": re.escape(filters.q), "$options": "i"}
         query["$or"] = [{"team": pattern}, {"saison_id": pattern}, {"label": pattern}]
 
     return query

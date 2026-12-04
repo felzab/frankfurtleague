@@ -1,4 +1,5 @@
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import AsyncGenerator, Iterable, Mapping
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -8,14 +9,13 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
 from app.core.collections import Collection
-from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database
+from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import ADDRESS, saison_document, saison_team_document, team_document
 from tests.team_writes import save_the_team
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_reference_fanout_test")
 
-# Fixed rather than generated, so a failure names the same row every run.
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607400021")
 OTHER_TEAM_OID = ObjectId("6890a1b2c3d4e5f607400022")
 
@@ -50,15 +50,8 @@ def junction_document(team_id: ObjectId, saison_id: str) -> dict[str, Any]:
     return saison_team_document(saison_id, team_id, name, shorthand, gruppe="A")
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
-async def on_a_database(url: str, body: Body, *, mutates_schema: bool = False) -> Any:
-    """A replica set, not the standalone: the rename writes in a transaction, and seeding runs outside it.
-
-    `mutates_schema=True` where the body attaches a validator (`tests/database.py :: a_clean_database`).
-    """
-
+@asynccontextmanager
+async def on_a_database(url: str, *, mutates_schema: bool = False) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await database[Collection.TEAMS].insert_many([seeded_team_document(oid) for oid in TEAM_NAMES])
         # `status` is the only field a rename reads of a season.
@@ -71,7 +64,7 @@ async def on_a_database(url: str, body: Body, *, mutates_schema: bool = False) -
                 junction_document(OTHER_TEAM_OID, SAISON_ID),
             ]
         )
-        return await body(database, client)
+        yield database, client
 
 
 def renamed_team_body() -> dict[str, Any]:
@@ -106,22 +99,21 @@ async def stored_teams(database: AsyncDatabase) -> dict[Any, Mapping[str, Any]]:
 
 
 def only_these_names(allowed: Iterable[str]) -> dict[str, Any]:
-    """A `$jsonSchema` refusing any other value at `name`, which is how this repo forces a failure mid-transaction."""
+    """A `$jsonSchema` refusing any other value at `name`."""
 
-    return {"bsonType": "object", "properties": {"name": {"enum": sorted(allowed)}}}
+    return {"properties": {"name": {"enum": sorted(allowed)}}}
 
 
 @pytest.mark.db
-class TestATeamRenameReachesTheJunctionRowsOfItsOpenSeasons:
+class TestATeamRenameReachesTheJunctionRowsOfItsOpenSaisons:
     """The season's own copy of the identity: without this pass every table and fixture would read the club's old name."""
 
-    async def test_the_open_seasons_row_takes_the_new_name_and_nothing_else_moves(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+    async def test_the_open_saisons_row_takes_the_new_name_and_nothing_else_moves(self, mongo_replica_set_url: str):
+        async with on_a_database(mongo_replica_set_url) as (database, client):
             await rename_the_team(database, client)
 
-            return await stored_junctions(database)
+            junctions = await stored_junctions(database)
 
-        junctions = await on_a_database(mongo_replica_set_url, body)
         row = junctions[(TEAM_OID, SAISON_ID)]
 
         assert (row["name"], row["shorthand"]) == (RENAMED_TEAM, RENAMED_SHORTHAND), "the open season's row keeps the old name"
@@ -138,22 +130,19 @@ class TestATeamRenameReachesTheJunctionRowsOfItsOpenSeasons:
 
 @pytest.mark.db
 class TestAMidFlightFailureTakesTheWholeRenameBack:
-    async def test_the_team_keeps_no_rename_its_season_rows_could_not_take(self, mongo_replica_set_url: str):
+    async def test_the_team_keeps_no_rename_its_saison_rows_could_not_take(self, mongo_replica_set_url: str):
         """The club write and the rows' are one transaction: the club document has landed when the rows' write is refused."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_database(mongo_replica_set_url, mutates_schema=True) as (database, client):
             allowed = [name for name, _ in TEAM_NAMES.values()]
             # Installed after the seeding, so it constrains only what the rename is about to write.
-            await database.command(
-                "collMod", Collection.SAISON_TEAMS.value, validator={"$jsonSchema": only_these_names(allowed)}, validationLevel="strict"
-            )
+            await refuse_writes_breaking(database, Collection.SAISON_TEAMS, only_these_names(allowed))
 
             with pytest.raises(OperationFailure) as failure:
                 await rename_the_team(database, client)
 
-            return failure.value.code, await stored_teams(database)
-
-        code, teams = await on_a_database(mongo_replica_set_url, body, mutates_schema=True)
+            code = failure.value.code
+            teams = await stored_teams(database)
 
         assert code == DOCUMENT_VALIDATION_FAILED, f"expected the validator to refuse the rows' write, got code {code}"
         assert (teams[TEAM_OID]["name"], teams[TEAM_OID]["shorthand"]) == TEAM_NAMES[TEAM_OID], "the club kept a rename its rows never got"

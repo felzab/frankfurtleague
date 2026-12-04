@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, Field
 
 from app.api.spieler.schemas import KADER_NUMMER_MAX_LENGTH, KADER_NUMMER_PATTERN, FLEinwilligung
-from app.shared.schemas.confirmation import CustomToken, FLConfirmation
+from app.shared.schemas.confirmation import CustomToken, FLConfirmation, FLConfirmationViewExpired
 from app.shared.schemas.custom import (
     CustomDateString,
     CustomNonEmptyString,
@@ -31,7 +31,7 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 # One member, and never free text: the reason reaches the pupil's mail, and a team's own words about
 # a pupil would be personal data the league then holds about them.
-FLRegistrierungDecisionReason = Literal["other_person"]
+type FLRegistrierungDecisionReason = Literal["other_person"]
 
 
 class FLRegistrierungDecision(BaseModel):
@@ -52,9 +52,6 @@ class _RegistrierungStored(BaseModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     saison_id: str
     team_id: CustomObjectId
-    # The invite the token opened, so a row can be read back to the link that produced it after that
-    # link has been revoked and replaced.
-    invitation_id: CustomObjectId
     submitted_at: CustomDateString
     status: FLRegistrierungStatus
     first_name: CustomNonEmptyString
@@ -74,7 +71,7 @@ class _RegistrierungStored(BaseModel):
 class FLRegistrierungConfirmationRecord(FLConfirmation):
     """One registration's bookkeeping as `registrierungen` stores it: the hash of every link it was mailed, each live."""
 
-    # Null on a row past `OPEN_LINKS_PER_MAILBOX`, which was owed no mail.
+    # Null on a row past its mailbox's bound, which was owed no mail.
     sent_at: CustomOptionalDateString
     token_hashes: list[str]
 
@@ -82,7 +79,7 @@ class FLRegistrierungConfirmationRecord(FLConfirmation):
 class FLRegistrierungRecord(_RegistrierungStored):
     """One registration as `registrierungen` stores it, with what no read serves."""
 
-    confirmation: FLRegistrierungConfirmationRecord | None
+    confirmation: FLRegistrierungConfirmationRecord
     decision: FLRegistrierungDecision | None
     # The submission's replay key.
     idempotency_key: str
@@ -100,7 +97,7 @@ class FLInvitationViewResponse(BaseReadModel):
     running: bool
     allowed_stufen: list[FLSpielerStufe]
     # Whether the season holds the invite's team at all. False is a state the page words rather than
-    # a form to fill in: every submission through it meets `registrierung_closed`.
+    # a form to fill in: every submission through it is refused as closed.
     team_entered: bool
     # Whether the squad has room today. The write asks again: this answer is a form's, and two
     # submissions for one remaining place both pass it.
@@ -156,16 +153,10 @@ class FLRegistrierungConfirmationViewConfirmed(BaseReadModel):
     answered_at: CustomDateString
 
 
-class FLRegistrierungConfirmationViewExpired(BaseReadModel):
-    """A lapsed link, or one whose club left the season, which opens nothing more."""
-
-    state: Literal["expired"]
-
-
-# One member per state, as the landing's season is: each state is served with exactly the fields its page reads, so a
+# One member per state: each state is served with exactly the fields its page reads, so a
 # confirmed link holding no day is a refused answer rather than a null the page must guess about.
 FLRegistrierungConfirmationViewResponse = Annotated[
-    FLRegistrierungConfirmationViewValid | FLRegistrierungConfirmationViewConfirmed | FLRegistrierungConfirmationViewExpired,
+    FLRegistrierungConfirmationViewValid | FLRegistrierungConfirmationViewConfirmed | FLConfirmationViewExpired,
     Field(discriminator="state"),
 ]
 
@@ -183,13 +174,6 @@ class FLRegistrierungConfirmationPayload(BasePayload):
     media: bool
     # The wordings the page showed beside the two choices.
     text_versions: FLSpielerTextVersions
-
-
-class FLRegistrierungSweepResponse(BaseReadModel):
-    """One season's pass: the rows it passed over, which the next pass meets again."""
-
-    # One sum over every clock rather than a count per clock: the line logging each row names its clock.
-    failed: int
 
 
 # No model below declares `email`, `phone`, `birth_date` or `einwilligung`: a seat holder reads who
@@ -219,9 +203,8 @@ class FLOpenRegistrierung(BaseModel):
     stufe: FLSpielerStufe | None
     # Whether the pupil answered their own link, which is what makes the row one the team may admit.
     admissible: bool
-    # Whether admitting this row now meets `kader_full`, by the verdict the admission refuses on: the squad stands at
-    # its cap and this entry is no Nachnominierung. Judged apart from `admissible`; an unconfirmed row resolves to
-    # nobody, so its window alone decides whether it enters as one.
+    # Whether admitting this row now meets `kader_full`, the squad at its cap and this entry no Nachnominierung, judged
+    # apart from `admissible`, an unconfirmed row's window alone deciding whether it enters as one.
     kader_full: bool
     nummer_double: bool
     # Empty on an unconfirmed row: its address is unproven, and resolving it would show the team

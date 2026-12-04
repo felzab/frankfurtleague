@@ -27,16 +27,10 @@ type FLSpielerRolle = Literal["kapitaen", "co_kapitaen"]
 
 
 class FLEinwilligung(BaseModel):
-    """What this person agreed may be published about them.
-
-    Its keys stand together: a scope with no confirmation date claims somebody consented, and no surface can tell
-    that from one somebody gave.
-    """
+    """What this person agreed may be published about them, its keys standing together so no scope lacks its confirmation."""
 
     scope: FLEinwilligungScope
-    # The day consent was given. A record is born of its person's own confirmation, so it is that day.
-    date: CustomDateString
-    # The day its person confirmed it: a record is born confirmed.
+    # The day its person gave and confirmed it, in one press: a record is born confirmed.
     confirmed_at: CustomDateString
     # A second consent under one record rather than a third `scope` member: publication and media
     # are independent answers, so withdrawing one leaves the other standing.
@@ -47,11 +41,7 @@ class FLEinwilligung(BaseModel):
 
 
 class _SpielerPerson(BaseModel):
-    """The person's own two fields, shared so no read of a player declares them differently.
-
-    A public read serves an initial for the surname, or neither name where the consent withholds them -- a
-    projection's business, and not a declaration's.
-    """
+    """The person's own two fields, shared so no read of a player declares them differently."""
 
     first_name: CustomNonEmptyString
     last_name: str | None
@@ -78,19 +68,15 @@ class FLSpielerPublic(_SpielerPerson, BaseReadModel):
     # No record id: it outlives every season and team, so it would tie together each squad row of a
     # pupil whose name is withheld. The table keys its rows by their place.
 
-    # Narrowed from `_SpielerPerson`'s non-empty string: the mask answers `null` for a person whose
-    # record does not publish them, and a required forename would 500 the squad list over a withheld
-    # row rather than withholding it.
+    # Nullable: the mask answers `null` for a person whose record does not publish them, and a required forename would
+    # answer 500 for the squad list over a withheld row.
     first_name: str | None
 
-    # Defaulted because an unnarrowed read joins loosely: a person whose every squad row is retired
-    # survives the unwind, and `$project` omits a joined key rather than nulling it. Required fields
-    # would 500 the list over an ordinary retirement.
-    nummer: str | None = None
-    position: FLSpielerPosition | None = None
+    nummer: str | None
+    position: FLSpielerPosition | None
     # The captaincy the squad row holds, for the mark beside the name: null wherever the name is withheld, beside which
-    # it would say who the nameless pupil is. Defaulted for the same loose join.
-    rolle: FLSpielerRolle | None = None
+    # it would say who the nameless pupil is.
+    rolle: FLSpielerRolle | None
 
 
 class FLSpielerRecord(_SpielerPerson, Anchored):
@@ -103,10 +89,8 @@ class FLSpielerRecord(_SpielerPerson, Anchored):
     birth_date: CustomDateString
     # No default: a default would let a row with no consent read back as though it had been asked.
     einwilligung: FLEinwilligung
-    # Stored folded, as the sign-in folds it, and never as it was typed: the seam joining a signed-in
-    # person to this row is an equality on the stored value, so a raw write breaks it, which the
-    # read-back names. Required: every erasure finds a person by address, so a person holding none
-    # would be out of every erasure's reach.
+    # Stored folded, as the sign-in folds it, since the seam joining a signed-in person to this row is an equality on the
+    # stored value; required, since every erasure finds a person by address.
     email: CustomStoredAddress
     version: int
 
@@ -162,12 +146,20 @@ class FLSpielerAdminListResponse(BaseReadModel):
     spieler: list[FLSpielerAdminRow]
 
 
+class FLSpielerAnswer(BaseReadModel):
+    """What a pupil answered, as the administration reads it: the day and the two choices, never the evidence."""
+
+    confirmed_at: CustomDateString
+    scope: FLEinwilligungScope
+    media: bool
+
+
 class FLSpielerSaisonPerson(_SpielerPerson, BaseReadModel):
     """The person as the editor shows them: their own record, which outlives the season."""
 
     birth_date: CustomDateString
     # Read-only here: only the person's own writes grant it.
-    einwilligung: FLEinwilligung
+    einwilligung: FLSpielerAnswer
     email: str
 
 
@@ -227,12 +219,10 @@ class FLKaderResponse(BaseReadModel):
 
 
 class _KaderRowFields(BasePayload):
-    """What an edit may change on a squad row, wholesale.
+    """What an edit may change on a squad row, `$set` wholesale, so no field takes a default a form that forgot it would write."""
 
-    The handler `$set`s these, so a field with a default would let a form that forgot it write that default over a
-    stored value. No player moves between teams, so `extra="forbid"` refuses `team_id`; it is also what refuses
-    `is_nachnominiert`, which no edit sets or clears.
-    """
+    # No `team_id` and no `is_nachnominiert`: `extra="forbid"` refuses both, since no player moves between teams and no
+    # edit sets or clears a Nachnominierung.
 
     # Tightened on the write side alone: a read model refusing a stored number would answer 500 for
     # the whole list over one row.
@@ -259,7 +249,7 @@ class FLPatchSpielerSaisonPayload(_KaderRowFields):
     # Never null: every person carries the date of their own registration, and a save clearing it
     # would leave one whose age no page can read.
     birth_date: CustomDateString
-    # `FLSpielerSaisonAdminResponse.version` as the editor read it.
+    # The `version` the editor was served.
     version: CustomVersion
 
 
@@ -280,10 +270,7 @@ class FLSpielerSelfKaderRow(BaseModel):
 
 
 class FLSpielerSelfPerson(_SpielerPerson):
-    """One pupil record's stored data as its own person reads it: the whole surname and the birthdate, never masked.
-
-    Its consent is the account page's.
-    """
+    """One pupil record's stored data as its own person reads it: the whole surname and the birthdate, never masked."""
 
     spieler_id: CustomObjectId
     birth_date: CustomDateString

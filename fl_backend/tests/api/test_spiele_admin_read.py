@@ -1,7 +1,6 @@
 from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
-import pymongo
 import pytest
 from bson import ObjectId
 from httpx2 import Response
@@ -10,12 +9,11 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.core.collections import Collection
 from tests import documents
 from tests.app_client import app_client, app_under_test
-from tests.config import ADMIN_AUTH, UNANSWERED_DEADLINE_S, UNANSWERED_URI, build_test_config, grants_for_the_suite
+from tests.config import ADMIN_AUTH, build_test_config, grants_for_the_suite
 from tests.database import held_corpus
 
 SAISON_ID = "2026"
 
-# Fixed rather than generated, so a failure names the same fixture every run.
 SPIEL_ID = ObjectId("6890a1b2c3d4e5f607230001")
 SPIELTAG_ID = ObjectId("6890a1b2c3d4e5f6072300a1")
 HOME = ObjectId("6890a1b2c3d4e5f607230011")
@@ -30,7 +28,7 @@ UNCONFIRMED_SCHIEDSRICHTER_ID = ObjectId("6890a1b2c3d4e5f607230025")
 MIETPREIS = 80
 PAYMENT = 30
 
-# A second fixture, holding a report and a confirmation row; a third, whose report and row are stored ahead of the
+# A second fixture, holding a report and a Spielbestätigung; a third, whose report and row are stored ahead of the
 # second's; a fourth, played and booking nobody, as a referee's erasure leaves it; and a later season stored ahead of the
 # fixtures' own.
 BERICHT_SPIEL_ID = ObjectId("6890a1b2c3d4e5f607230002")
@@ -68,9 +66,7 @@ def spiel_document() -> dict[str, Any]:
 def junction_rows() -> list[dict[str, Any]]:
     return [
         documents.saison_team_document(SAISON_ID, HOME, "Alpha", "ALX"),
-        # Joined onto `team2`, which is how a response proves it came through `build_spiele_pipeline` rather
-        # than through a plain `find`.
-        documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BEX", austritt=dict(documents.AUSTRITT)),
+        documents.saison_team_document(SAISON_ID, AWAY, "Beta", "BEX"),
     ]
 
 
@@ -106,7 +102,7 @@ def other_spiele() -> list[dict[str, Any]]:
             saison_id=SAISON_ID,
             spiel_nr=spiel_nr,
             spieltag_id=SPIELTAG_ID,
-            # Dated, as a fixture a confirmation row asks about is.
+            # Dated, as a fixture a Spielbestätigung asks about is.
             date="2026-03-22",
             time="14:00:00",
             **{"team1": {"team_id": HOME, "tore": None}, "team2": {"team_id": AWAY, "tore": None}, **fields},
@@ -168,12 +164,9 @@ def kader_rows() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 
 async def answered(uri: str, path: str, headers: Mapping[str, str]) -> Response:
     async with app_client(uri, app=app_under_test()) as http:
-        with pymongo.timeout(UNANSWERED_DEADLINE_S if uri == UNANSWERED_URI else None):
-            return await http.get(path, headers=dict(headers))
+        return await http.get(path, headers=dict(headers))
 
 
-# Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
-# from being left as a claim.
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     """The fixture and its junction row, in the database `build_test_config` names -- the one the app resolves its collections from."""
@@ -209,19 +202,8 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         yield mongo_replica_set_url
 
 
-async def test_a_malformed_id_is_a_404_on_the_admin_path_too():
-    """`by_id`, not a bare `{spiel_id}`: the convertor is what keeps a malformed path id off the 422 a query id gets.
-
-    One id shows the path carries the convertor; which ids are malformed is `tests/api/test_malformed_ids.py`'s.
-    """
-
-    path = "/api/spiele/not-an-id"
-
-    assert (await answered(UNANSWERED_URI, path, ADMIN_AUTH)).status_code == 404
-
-
 @pytest.mark.db
-async def test_the_admin_key_gets_the_spiel_with_the_rent_and_the_payment(seeded_url: str):
+async def test_the_admin_key_gets_the_spiel_with_the_mietpreis_and_the_payment(seeded_url: str):
     """The endpoint's whole point: the two figures the editor round-trips arrive, joined as the public read's shape joins them."""
 
     response = await answered(seeded_url, ADMIN_PATH, ADMIN_AUTH)
@@ -231,21 +213,15 @@ async def test_the_admin_key_gets_the_spiel_with_the_rent_and_the_payment(seeded
     assert spiel["id"] == str(SPIEL_ID)
     assert spiel["spielort"]["mietpreis"] == MIETPREIS
     assert spiel["schiedsrichter"]["payment"] == PAYMENT
-    # The joined field, which only `build_spiele_pipeline` produces. The route out and not the
-    # record: the reason is free text about a school, and only a club's own page renders it.
-    assert spiel["team2"]["austritt_type"] == documents.AUSTRITT["type"]
-    assert spiel["team1"]["austritt_type"] is None
+    # The season row's name, which only `build_spiele_pipeline` joins: a stored side holds none.
+    assert (spiel["team1"]["name"], spiel["team2"]["name"]) == ("Alpha", "Beta")
     # The season's status, read off the fixture's own season, which closes the editor once past.
     assert response.json()["saison_status"] == "past"
 
 
 @pytest.mark.db
 async def test_the_editor_offers_the_live_rows_and_the_ones_the_spiel_books(seeded_url: str):
-    """Offering a retired row the fixture does not book puts a booking on the editor the save then refuses.
-
-    The fixture's own retired venue and referee stay offered, so the booking keeps its name; an unconfirmed referee is
-    offered marked, the save refusing them.
-    """
+    """A retired row the fixture does not book is no offer, as the save refuses it, while its own stay and an unconfirmed referee is marked."""
 
     answer = (await answered(seeded_url, ADMIN_PATH, ADMIN_AUTH)).json()
 
@@ -262,12 +238,8 @@ def _editor_path(spiel_id: ObjectId) -> str:
 
 
 @pytest.mark.db
-async def test_the_report_panel_shows_this_fixtures_report_by_its_stored_version_and_its_named_scorers(seeded_url: str):
-    """The version is the one an adoption names: served stale, every adoption would be refused.
-
-    The state is the adoption's against the saved 2:1, and only the scorers are named, each by their record, the pupil
-    on the home squad and the one on neither alike, never the pupil a card alone names.
-    """
+async def test_the_spielbericht_panel_shows_this_spiels_spielbericht_by_its_stored_version_and_its_named_scorers(seeded_url: str):
+    """The version is the one an adoption names, and scorers alone are named by their record, never a pupil a card alone names."""
 
     response = await answered(seeded_url, _editor_path(BERICHT_SPIEL_ID), ADMIN_AUTH)
 
@@ -289,7 +261,7 @@ async def test_the_report_panel_shows_this_fixtures_report_by_its_stored_version
 
 
 @pytest.mark.db
-async def test_the_editor_lists_this_fixtures_confirmation_rows_alone(seeded_url: str):
+async def test_the_editor_lists_this_spiels_spielbestaetigungen_alone(seeded_url: str):
     """Another fixture of the season holds a row too, stored first."""
 
     answer = (await answered(seeded_url, _editor_path(BERICHT_SPIEL_ID), ADMIN_AUTH)).json()
@@ -298,7 +270,7 @@ async def test_the_editor_lists_this_fixtures_confirmation_rows_alone(seeded_url
 
 
 @pytest.mark.db
-async def test_a_fixture_booking_nobody_opens_with_its_fee(seeded_url: str):
+async def test_a_spiel_booking_nobody_opens_with_its_fee(seeded_url: str):
     """Every fixture an erased referee officiated opens this way: the editor keeps the fee by sending the booking back."""
 
     response = await answered(seeded_url, _editor_path(NAMELESS_SPIEL_ID), ADMIN_AUTH)

@@ -1,8 +1,6 @@
-"""What a team's own pages read, its Übersicht and its matches, and what the team editor reads.
+"""What a team's own pages read, its Übersicht and its matches, and what the team editor reads."""
 
-Apart from `schemas.py`, which the fixture's models import: these read models are built from a fixture's and a
-confirmation's, so they stand above both.
-"""
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -15,6 +13,8 @@ from app.api.teams.schemas import FLTeamGruppeOffer, FLTeamMembership, FLTeamRec
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
 from app.shared.schemas.literals import FLSpielerPosition, FLSpielerStufe, FLSpielSide, FLTrikotFarbe
 from app.shared.schemas.responses import BaseReadModel
+
+type FLTeamPanelSpielbestaetigungState = Literal["valid", "vorschlag", "expired", "declined"]
 
 
 class FLTeamPanelSpielbestaetigung(BaseModel):
@@ -30,7 +30,7 @@ class FLTeamPanelSpielbestaetigung(BaseModel):
     ansetzung: FLSpielbestaetigungViewAnsetzung
     # Which side of the fixture the team plays.
     side: FLSpielSide
-    state: FLSpielbestaetigungTeamState
+    state: FLTeamPanelSpielbestaetigungState
     deadline: CustomDateString
     # The day the team's answer lapsed, its `deadline`; null on any other row, a row an exit ended before its deadline
     # included, which never lapsed.
@@ -64,8 +64,7 @@ class FLTeamPanelRegistrierung(BaseModel):
 class FLTeamOverviewResponse(BaseReadModel):
     """A team's Übersicht in one read: the team's head, the work open for it, and its three seats.
 
-    The three lists are open work alone and carry no totals: the dates awaiting the team's answer or the league's
-    decision, the coming fixtures the team has entered no line-up for, and the registrations awaiting its decision.
+    The three lists are open work alone and carry no totals.
     """
 
     # The season row's own code and the club's full name, which the page's head shows.

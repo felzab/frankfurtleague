@@ -1,11 +1,4 @@
-"""
-TESTS · the image's own boot, run in a process of its own over an environment and a secrets folder the case writes
-
-The process inherits nothing from the run that starts it: a developer's environment and the checkout's secrets folder can
-name a real deployment, and a boot reading either would open it. Its output is read back as the container log holds it,
-both streams in one, and a case asserts on names and event keys alone: `--showlocals` prints every local of a failing
-case, so a secret value, a made-up one included, never sits in one.
-"""
+"""The image's own boot, run in a process of its own over an environment and a secrets folder the case writes."""
 
 import asyncio
 import contextlib
@@ -29,13 +22,12 @@ DOCKERFILE: Final = BACKEND_ROOT / "Dockerfile"
 # reaches it. `booted` runs in a module fixture, outside any case's bound.
 BOOT_BOUND_S: Final = SERVER_SELECTION_TIMEOUT_MS / 1000 + 45
 
-# The shape of the application's own log message (`app/core/logging.py`), which carries no value; uvicorn's lines and a
-# traceback's do not take it.
+# The shape of the application's own log message, which carries no value; uvicorn's lines and a traceback's do not take it.
 EVENT = re.compile(r"[a-z_]+\.[a-z_]+")
 
 
 class Withheld(dict[str, str]):
-    """A mapping holding secret values, which prints its keys alone."""
+    """A mapping holding secret values, which prints its keys alone, since `--showlocals` prints every local of a failing case."""
 
     def __repr__(self) -> str:
         return f"Withheld({sorted(self)})"
@@ -51,10 +43,7 @@ def image_command() -> list[str]:
 
 
 def boot_command() -> list[str]:
-    """The image's command from its server on, run by this interpreter on a loopback port the system picks.
-
-    The working directory is the case's own, so the package is found from its folder.
-    """
+    """The image's command from its server on, run by this interpreter on a loopback port the system picks, from any directory."""
 
     command = image_command()
     arguments = command[command.index("uvicorn") + 1 :]
@@ -65,10 +54,7 @@ def boot_command() -> list[str]:
 
 
 def environment(secrets: Path, variables: Mapping[str, str]) -> Withheld:
-    """`variables` and the secrets folder, with the image's own `ENV` and nothing of this machine's but one name.
-
-    Every process a case starts from the backend runs over one: a developer's environment can name a real deployment.
-    """
+    """`variables`, the secrets folder and the image's own `ENV`, nothing of this machine's, which can name a real deployment, but one name."""
 
     environment = Withheld({"PYTHONUNBUFFERED": "1", "SECRETS_DIR": str(secrets), **variables})
     # Windows' sockets cannot load their providers without it, so `asyncio` fails at its import (WinError 10106); it
@@ -136,11 +122,7 @@ class Boot:
 
 @asynccontextmanager
 async def _boot(directory: Path, files: Mapping[str, str], variables: Mapping[str, str]) -> AsyncGenerator[asyncio.subprocess.Process]:
-    """The boot started from `directory`, with `files` as its secrets and `variables` as its whole environment, held running.
-
-    Both streams in one, as the container log holds them. Killed and reaped as the block leaves, by any path a sibling's
-    failure included: no case reads anything a boot does after its block.
-    """
+    """The boot from `directory` over `files` and `variables`, both streams in one as the container logs them, killed as the block leaves."""
 
     process = await asyncio.create_subprocess_exec(
         *boot_command(),
@@ -170,10 +152,7 @@ Booting = tuple[Path, Mapping[str, str], Mapping[str, str]]
 
 
 async def booted(boots: Mapping[str, Booting]) -> dict[str, Boot]:
-    """Each boot, from its directory with its secrets and its variables, run to its exit, all at once.
-
-    At once, since most of a boot is a wait: an import, or the driver's server selection.
-    """
+    """Each boot run to its exit, all at once, since most of a boot is a wait: an import, or the driver's server selection."""
 
     names = list(boots)
     ended = await concurrently(*(_to_its_exit(*boots[name]) for name in names))

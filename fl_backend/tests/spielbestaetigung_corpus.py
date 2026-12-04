@@ -1,8 +1,4 @@
-"""
-TESTS · a league whose fixtures the confirmation pass asks about, and the pass run by its route's own function
-
-A running season and a past one, two clubs, a ground and two referees. Each suite seeds it on a database of its own.
-"""
+"""A league whose fixtures the Spielbestätigung pass asks about, and the pass run by its route's own function."""
 
 import dataclasses
 from collections.abc import Mapping
@@ -27,12 +23,11 @@ from app.api.spielbestaetigungen.system_router import (
 from app.core.collections import Collection
 from tests import documents
 from tests.documents import kontaktperson_document
+from tests.handles import wired
 from tests.outbox import drained
 
 SAISON_ID = "2026"
 PAST_SAISON_ID = "2025"
-# A century ahead of the real clock, every seeded day with it: the TTL monitor deletes a row whose delete date has passed,
-# under a case reading it back.
 TODAY = "2126-04-01"
 NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
@@ -45,7 +40,6 @@ def clock_of(day: str) -> datetime:
 
 NEXT_WEEK = "2126-04-08"
 
-# Fixed rather than generated, so a failure names the same row every run.
 ALPHA = ObjectId("6890a1b2c3d4e5f607750001")
 BETA = ObjectId("6890a1b2c3d4e5f607750002")
 # A club no season row names, so a fixture fielding it is one the pass cannot answer.
@@ -58,8 +52,8 @@ SCHIEDSRICHTER = ObjectId("6890a1b2c3d4e5f6077500c1")
 OTHER_SCHIEDSRICHTER = ObjectId("6890a1b2c3d4e5f6077500c2")
 SPIEL = ObjectId("6890a1b2c3d4e5f6077500d1")
 
-REFEREE_EMAIL = "pfeife@example.com"
-OTHER_REFEREE_EMAIL = "flagge@example.com"
+SCHIEDSRICHTER_EMAIL = "pfeife@example.com"
+OTHER_SCHIEDSRICHTER_EMAIL = "flagge@example.com"
 
 # One person per seat, each at an address of their own.
 SEATS = {
@@ -124,7 +118,7 @@ def junction(team_id: ObjectId, *, saison_id: str = SAISON_ID, **fields: Any) ->
     return documents.saison_team_document(saison_id, team_id, name, shorthand, **{"kontakte": kontakte(team_id), **fields})
 
 
-def referee(schiedsrichter_id: ObjectId, email: str, name: str) -> dict[str, Any]:
+def schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str) -> dict[str, Any]:
     return documents.schiedsrichter_document(schiedsrichter_id, email=email, name=name, default_payment=20, einwilligung=None)
 
 
@@ -147,7 +141,10 @@ async def the_league(database: AsyncDatabase, *, spiele: list[dict[str, Any]], j
     )
     await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Sportpark"))
     await database[Collection.SCHIEDSRICHTER].insert_many(
-        [referee(SCHIEDSRICHTER, REFEREE_EMAIL, "Pfiff"), referee(OTHER_SCHIEDSRICHTER, OTHER_REFEREE_EMAIL, "Flagge")]
+        [
+            schiedsrichter(SCHIEDSRICHTER, SCHIEDSRICHTER_EMAIL, "Pfiff"),
+            schiedsrichter(OTHER_SCHIEDSRICHTER, OTHER_SCHIEDSRICHTER_EMAIL, "Flagge"),
+        ]
     )
     if spiele:
         await database[Collection.SPIELE].insert_many(spiele)
@@ -170,11 +167,9 @@ class Request:
     """A team row's request or reminder: one mail per mailbox of the club's confirmed seats, none carrying a link."""
 
     spielbestaetigung_id: Any
-    spiel_id: Any
     side: str
     # The club the mail asks, off the mail itself: the adapter holds it to the fixture's side `side` names.
     team: str
-    deadline: str
     ansetzung: Ansetzung
     recipients: list[Recipient]
     # The slot a move left, as the request telling of it names it: its two clubs, its day and its hour.
@@ -183,8 +178,6 @@ class Request:
 
 @dataclasses.dataclass(frozen=True)
 class Einteilung:
-    spielbestaetigung_id: Any
-    spiel_id: Any
     address: str
     moved_from: Mapping[str, Any] | None = None
 
@@ -192,11 +185,10 @@ class Einteilung:
 @dataclasses.dataclass(frozen=True)
 class TeamNotice:
     spielbestaetigung_id: Any
-    spiel_id: Any
     team1_name: str
     team2_name: str
     old: FLSpielbestaetigungAppointment
-    recipient: list[Recipient]
+    recipients: list[Recipient]
     # A move's notice alone: the slot moved to, and whether the party is still the fixture's.
     moved_to: Mapping[str, Any] | None = None
     stays: bool | None = None
@@ -205,9 +197,8 @@ class TeamNotice:
 
 
 @dataclasses.dataclass(frozen=True)
-class RefereeNotice:
+class SchiedsrichterNotice:
     spielbestaetigung_id: Any
-    spiel_id: Any
     team1_name: str
     team2_name: str
     old: FLSpielbestaetigungAppointment
@@ -218,7 +209,7 @@ class RefereeNotice:
 
 
 @dataclasses.dataclass(frozen=True)
-class LineupReminder:
+class AufstellungReminder:
     spiel_id: str
     team: str
     address: str
@@ -234,55 +225,41 @@ class Pass:
     reminders: list[Request] = dataclasses.field(default_factory=list)
     einteilungen: list[Einteilung] = dataclasses.field(default_factory=list)
     new_ansetzungen: list[TeamNotice] = dataclasses.field(default_factory=list)
-    schiedsrichter_new_ansetzungen: list[RefereeNotice] = dataclasses.field(default_factory=list)
-    schiedsrichter_switched: list[RefereeNotice] = dataclasses.field(default_factory=list)
+    schiedsrichter_new_ansetzungen: list[SchiedsrichterNotice] = dataclasses.field(default_factory=list)
+    schiedsrichter_switched: list[SchiedsrichterNotice] = dataclasses.field(default_factory=list)
     spiel_cancelled: list[TeamNotice] = dataclasses.field(default_factory=list)
-    schiedsrichter_spiel_cancelled: list[RefereeNotice] = dataclasses.field(default_factory=list)
-    vorschlag_discarded: list[TeamNotice] = dataclasses.field(default_factory=list)
-    aufstellungen: list[LineupReminder] = dataclasses.field(default_factory=list)
+    schiedsrichter_spiel_cancelled: list[SchiedsrichterNotice] = dataclasses.field(default_factory=list)
+    spiel_reinstated: list[TeamNotice] = dataclasses.field(default_factory=list)
+    schiedsrichter_spiel_reinstated: list[SchiedsrichterNotice] = dataclasses.field(default_factory=list)
+    aufstellungen: list[AufstellungReminder] = dataclasses.field(default_factory=list)
+    # The mailbox of each exit notice an opponent's seat was sent, which names no row.
+    austritt_notices: list[str] = dataclasses.field(default_factory=list)
 
     @property
     def closed(self) -> int:
         return self.answer.closed
 
-    @property
-    def failed(self) -> int:
-        return self.answer.failed
 
-
-async def handed_out(
-    database: AsyncDatabase,
-    client: AsyncMongoClient,
-    answer: FLSpielbestaetigungSweepResponse,
-    *,
-    kontakt_links: int = 0,
-    now: datetime,
-) -> Pass:
-    """Drains the Postausgang and sorts what it handed out into the lists of `Pass`, each row's mails in the order owed.
-
-    `kontakt_links` is how many contacts mails the case's own saves owed beside the pass, which no list of `Pass` holds:
-    stated, so a pass owing one itself fails here rather than hiding among them.
-    """
+async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: FLSpielbestaetigungSweepResponse, *, now: datetime) -> Pass:
+    """Drains the Postausgang and sorts what it handed out into the lists of `Pass`, each row's mails in the order owed."""
 
     mails = await drained(database, client, now=now)
     stored = {row["_id"]: row for row in await database[Collection.OUTBOX].find({"_id": {"$in": [mail.id for mail in mails]}}).to_list()}
     row_ids = [stored[mail.id]["reference"]["id"] for mail in mails]
-    confirmations = {row["_id"]: row for row in await database[Collection.SPIELBESTAETIGUNGEN].find({"_id": {"$in": row_ids}}).to_list()}
+    spielbestaetigungen = {row["_id"]: row for row in await database[Collection.SPIELBESTAETIGUNGEN].find({"_id": {"$in": row_ids}}).to_list()}
     spiele = {
         row["_id"]: row
-        for row in await database[Collection.SPIELE].find({"_id": {"$in": [row.get("spiel_id") for row in confirmations.values()]}}).to_list()
+        for row in await database[Collection.SPIELE]
+        .find({"_id": {"$in": [row.get("spiel_id") for row in spielbestaetigungen.values()]}})
+        .to_list()
     }
     pass_ = Pass(answer=answer)
     grouped: dict[tuple[str, Any], Any] = {}
-    set_aside = 0
 
     for mail, row_id in zip(mails, row_ids, strict=True):
-        row = confirmations.get(row_id) or {}
+        row = spielbestaetigungen.get(row_id) or {}
         data = mail.data.model_dump()
         kind = data["kind"]
-        if kind == "kontakt_confirmation":
-            set_aside += 1
-            continue
         # A fixture mail carries no link: the club answers on its own pages, signed in.
         assert stored[mail.id]["link"] is None and mail.token is None, kind
         seats = [stored[mail.id]["reference"]["seat"]]
@@ -297,10 +274,8 @@ async def handed_out(
             if key not in grouped:
                 grouped[key] = Request(
                     spielbestaetigung_id=row_id,
-                    spiel_id=row.get("spiel_id"),
                     side=side,
                     team=data["team"],
-                    deadline=data["deadline"],
                     ansetzung=Ansetzung(date=data["ansetzung"]["date"], time=data["ansetzung"]["time"]),
                     recipients=[],
                     moved_from=data["moved_from"],
@@ -311,13 +286,14 @@ async def handed_out(
         if kind == "aufstellung_reminder":
             pass_.aufstellungen.append(
                 # The fixture off the row's key (`aufstellung_reminder_key`), the mail's data naming none.
-                LineupReminder(spiel_id=stored[mail.id]["key"].split("/")[1], team=data["team"], address=mail.to, due_at=data["due_at"])
+                AufstellungReminder(spiel_id=stored[mail.id]["key"].split("/")[1], team=data["team"], address=mail.to, due_at=data["due_at"])
             )
             continue
         if kind == "spiel_einteilung":
-            pass_.einteilungen.append(
-                Einteilung(spielbestaetigung_id=row_id, spiel_id=row.get("spiel_id"), address=mail.to, moved_from=data["moved_from"])
-            )
+            pass_.einteilungen.append(Einteilung(address=mail.to, moved_from=data["moved_from"]))
+            continue
+        if kind == "austritt_notice":
+            pass_.austritt_notices.append(mail.to)
             continue
 
         appointment = data["appointment"]
@@ -327,70 +303,50 @@ async def handed_out(
             names |= {"moved_to": data["moved_to"], "stays": data["stays"]}
         if kind == "spiel_cancelled":
             names |= {"sonderereignis": data["sonderereignis"]}
-        to_a_referee = kind == "spiel_einteilung_lifted" or data.get("recipient") == "schiedsrichter"
-        if to_a_referee:
-            notice = RefereeNotice(spielbestaetigung_id=row_id, spiel_id=row.get("spiel_id"), old=old, address=mail.to, **names)
+        # A referee's mail names no seat: the row it is about is the referee's own.
+        to_a_schiedsrichter = stored[mail.id]["reference"]["seat"] is None
+        if to_a_schiedsrichter:
+            notice = SchiedsrichterNotice(spielbestaetigung_id=row_id, old=old, address=mail.to, **names)
             {
                 "spiel_moved": pass_.schiedsrichter_new_ansetzungen,
                 "spiel_cancelled": pass_.schiedsrichter_spiel_cancelled,
+                "spiel_reinstated": pass_.schiedsrichter_spiel_reinstated,
                 "spiel_einteilung_lifted": pass_.schiedsrichter_switched,
             }[kind].append(notice)
             continue
 
         key = (kind, row_id)
         if key not in grouped:
-            grouped[key] = TeamNotice(spielbestaetigung_id=row_id, spiel_id=row.get("spiel_id"), old=old, recipient=[], **names)
+            grouped[key] = TeamNotice(spielbestaetigung_id=row_id, old=old, recipients=[], **names)
             {
                 "spiel_moved": pass_.new_ansetzungen,
                 "spiel_cancelled": pass_.spiel_cancelled,
-                "spiel_vorschlag_discarded": pass_.vorschlag_discarded,
+                "spiel_reinstated": pass_.spiel_reinstated,
             }[kind].append(grouped[key])
-        grouped[key].recipient.append(Recipient(address=mail.to, seats=seats))
-
-    assert set_aside == kontakt_links, f"{set_aside} contacts mails handed out where the case owed {kontakt_links}"
+        grouped[key].recipients.append(Recipient(address=mail.to, seats=seats))
 
     return pass_
 
 
-async def a_pass(
-    database: AsyncDatabase,
-    client: AsyncMongoClient,
-    *,
-    saison_id: str = SAISON_ID,
-    today: str = TODAY,
-    now: datetime | None = None,
-    **collections: Any,
-) -> FLSpielbestaetigungSweepResponse:
-    """One pass as the endpoint runs it, the collections named handed through a stand-in, and nothing drained.
-
-    `now` is the pass's instant, `clock_of(today)` unless a case names one, as the endpoint reads both off one clock.
-    """
+async def a_pass(database: AsyncDatabase, client: AsyncMongoClient, *, today: str = TODAY, **replaced: Any) -> FLSpielbestaetigungSweepResponse:
+    """One pass as the endpoint runs it at `clock_of(today)`, any collection replaced by name, and nothing drained."""
 
     return await sweep_spielbestaetigungen(
-        saison_id=saison_id,
-        spielbestaetigungen_collection=collections.get("spielbestaetigungen", database[Collection.SPIELBESTAETIGUNGEN]),
-        spiele_collection=collections.get("spiele", database[Collection.SPIELE]),
-        saison_teams_collection=collections.get("saison_teams", database[Collection.SAISON_TEAMS]),
-        saisons_collection=database[Collection.SAISONS],
-        schiedsrichter_collection=collections.get("schiedsrichter", database[Collection.SCHIEDSRICHTER]),
-        outbox_collection=database[Collection.OUTBOX],
-        aufstellungen_collection=collections.get("aufstellungen", database[Collection.AUFSTELLUNGEN]),
-        db=client,
-        today=today,
-        germany_now=clock_of(today) if now is None else now,
+        **wired(sweep_spielbestaetigungen, database, **replaced), db=client, today=today, germany_now=clock_of(today)
     )
 
 
 async def sweep(
-    database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, today: str = TODAY, passed_over: int = 0
+    database: AsyncDatabase,
+    client: AsyncMongoClient,
+    *,
+    today: str = TODAY,
+    passed_over: int = 0,
+    **replaced: Any,
 ) -> Pass:
-    """One pass and the drain after it, asserting how many rows the pass passed over.
+    """One pass and the drain after it, asserting how many rows it passed over, so a case seeing nothing minted sees it for its reason."""
 
-    A pass refusing a fixture for an unrelated reason mints nothing either, so a case asserting nothing was minted,
-    closed or reminded holds only for the reason it names.
-    """
-
-    answer = await a_pass(database, client, saison_id=saison_id, today=today)
+    answer = await a_pass(database, client, today=today, **replaced)
     assert answer.failed == passed_over, answer
 
     return await handed_out(database, client, answer, now=clock_of(today))

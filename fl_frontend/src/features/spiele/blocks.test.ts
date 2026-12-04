@@ -26,8 +26,8 @@ const spiel = (tore: readonly [number, number] | null, sonderereignis: FLSondere
   note: null,
   spielort: null,
   schiedsrichter: null,
-  team1: { team_id: GOETHE, name: "Goethe", shorthand: "GOE", tore: tore?.[0] ?? null, austritt_type: null },
-  team2: { team_id: HELMHOLTZ, name: "Helmholtz", shorthand: "HEL", tore: tore?.[1] ?? null, austritt_type: null },
+  team1: { team_id: GOETHE, name: "Goethe", shorthand: "GOE", tore: tore?.[0] ?? null },
+  team2: { team_id: HELMHOLTZ, name: "Helmholtz", shorthand: "HEL", tore: tore?.[1] ?? null },
   team1_quelle: null,
   team2_quelle: null,
 });

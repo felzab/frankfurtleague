@@ -13,7 +13,7 @@ from app.core import clock
 from app.core.codes import Code
 from app.core.config import BackendConfig, get_app_config
 from app.core.exceptions import ACTOR_CHALLENGE, APIError
-from app.core.recording import actor_var
+from app.core.recording import actor_var, bound_administrator
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import ADMIN_WINDOW_HOURS, PERSON_WINDOW_DAYS
 
@@ -27,11 +27,7 @@ KeySelector = Callable[[BackendConfig], SecretStr]
 
 
 def verify_api_key(select_key: KeySelector, *, scheme_name: str) -> Callable:
-    """Build a guard that compares the bearer token against one configured key.
-
-    The key is selected per request: capturing its value here would read the environment at import
-    time.
-    """
+    """Build a guard that compares the bearer token against one configured key, selected per request."""
 
     # A scheme per tier, so each operation's published `security` names the key it takes.
     # `auto_error=False`: FastAPI's own refusal of a missing header is a 401 `HTTPException`, a status the routing
@@ -56,25 +52,11 @@ verify_access_system = verify_api_key(lambda config: config.internal_api_key_sys
 verify_access_admin = verify_api_key(lambda config: config.internal_api_key_admin, scheme_name="AdminKey")
 
 
-def get_actor_email() -> str:
-    """The administrator this request is attributed to, for a field that stores who acted.
-
-    The variable the log reads, so a decision and its `action_log` row cannot name two people.
-    """
-
-    address = actor_var.get()
-    if address is None:
-        raise LookupError("a route binding no administrator stores no administrator")
-
-    return address
+ActorEmail = Annotated[str, Depends(bound_administrator)]
 
 
-ActorEmail = Annotated[str, Depends(get_actor_email)]
-
-
-# The session a request acts for, as the frontend's guard read it. Believed because only the
-# frontend's server holds the admin key every route reading them takes, and only the private network
-# reaches this service; a base or system route never reads them.
+# Believed because only the frontend's server holds the admin key every route reading them takes, and only the private
+# network reaches this service.
 ACTOR_HEADER: Final = "X-FL-Actor"
 AUTH_TIME_HEADER: Final = "X-FL-Auth-Time"
 AUTH_FACTOR_HEADER: Final = "X-FL-Auth-Factor"
@@ -106,8 +88,8 @@ def get_session_actor(request: Request) -> SessionActor:
     email = request.headers.get(ACTOR_HEADER, "")
     auth_time = request.headers.get(AUTH_TIME_HEADER, "")
     factor = request.headers.get(AUTH_FACTOR_HEADER, "")
-    # Every sign-in address is ASCII, by the frontend's address rule and `app/shared/folding.py :: league_address`, so
-    # a byte past it names nobody: Starlette reads such a byte as Latin-1, a spelling no session holds.
+    # Every sign-in address is ASCII, so a byte past it names nobody: Starlette reads one as Latin-1, a spelling no
+    # session holds.
     # ASCII digits alone: `int` also takes a sign, spaces, underscores and other scripts' digits.
     if not (email and email.isascii()) or not (auth_time.isascii() and auth_time.isdigit()) or factor not in FACTORS:
         raise APIError(HTTPStatus.BAD_REQUEST, Code.MISSING_ACTOR)
@@ -117,6 +99,7 @@ def get_session_actor(request: Request) -> SessionActor:
 def session_age_s(actor: SessionActor) -> int:
     """How long ago the session was made, to the second `auth_time` is floored to."""
 
+    # The real clock, never the request's substitutable now: `auth_time` was stamped on it.
     return int(clock.now().timestamp()) - actor.auth_time
 
 
@@ -125,12 +108,7 @@ def refused_session() -> APIError:
 
 
 def verify_admin_actor(actor: Annotated[SessionActor, Depends(get_session_actor)]) -> SessionActor:
-    """The administrator an admin-tier request is attributed to: a passkey session inside the administrator's window.
-
-    The frontend's admin guard asks both; asked here too because person and admin routes take the same
-    key, so a person's session sent to an admin route by mistake meets this rather than acting on the
-    grant alone.
-    """
+    """The administrator an admin-tier request is attributed to: a passkey session inside the administrator's window."""
 
     if actor.factor != PASSKEY_FACTOR or session_age_s(actor) > ADMIN_WINDOW_HOURS * 3600:
         raise refused_session()
@@ -146,11 +124,7 @@ def verify_person_actor(actor: Annotated[SessionActor, Depends(get_session_actor
 
 
 def signed_in_since(auth_time: int, since: datetime) -> bool:
-    """Whether a sign-in at `auth_time` is no older than `since`, for a grant's date and an owner's alike.
-
-    Judged to the second `auth_time` is floored to, so nothing the frontend's guard admits is refused
-    here.
-    """
+    """Whether a sign-in at `auth_time` is no older than `since`, to the floored second, as the frontend's guard judges it."""
 
     return auth_time >= int(since.timestamp())
 
@@ -178,9 +152,8 @@ def get_person_identifier(actor: Annotated[SessionActor, Depends(verify_person_a
 PersonIdentifier = Annotated[str, Depends(get_person_identifier)]
 
 
-# Each tier's guards as its routers declare them, in the order they run: the key before any actor. Tuples, so no
-# router can append to the guards another shares. The administrator's tier also reads the grants, so it is declared
-# beside them, which keeps the core free of any slice.
+# Each tier's guards in the order they run, the key before any actor, as tuples so no router appends to another's; the
+# administrator's tier is declared beside the grants it reads.
 BASE_TIER: Final = (Depends(verify_access_base),)
 SYSTEM_TIER: Final = (Depends(verify_access_system),)
 PERSON_TIER: Final = (Depends(verify_access_admin), Depends(get_person_identifier))

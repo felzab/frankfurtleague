@@ -53,8 +53,6 @@ const SENT_ON = "Gesendet am";
 // A person's confirmation's day, as a player's fact labels it and a referee's Bestätigung states it.
 const CONFIRMED_ON = "Bestätigt am";
 const LOG_ENTRIES = "Einträge";
-// The planning window's one lock over the draw's regeneration and its removal, by whether the season is still planned.
-const PLANNING_WINDOW_SHUT = (planned: boolean) => (planned ? "Spiele sind schon bearbeitet" : "Gesperrt seit der Umstellung");
 
 /** The administration's own words, which no page outside it reads. */
 export const ADMIN_COPY = catalogue({
@@ -163,11 +161,10 @@ export const ADMIN_COPY = catalogue({
     replacement: "Ersatz",
     invitations: "Registrierungslinks",
     /**
-     * By what its rows do, as the team's box is titled: the draw's regeneration and removal, the switch, or all three;
-     * never „Spielplan“, which already titles the box of the draw's facts above it.
+     * By what its rows do, as the team's box is titled: the draw's removal, the switch, or both; never „Spielplan“,
+     * which already titles the box of the draw's facts above it.
      */
-    dangerBox: (draw: boolean, activation: boolean) =>
-      draw && activation ? "Neuanlage, Löschung und Umstellung" : draw ? "Neuanlage und Löschung" : "Umstellung",
+    dangerBox: (draw: boolean, activation: boolean) => (draw && activation ? "Löschung und Umstellung" : draw ? "Löschung" : "Umstellung"),
 
     punkte: "Punkte",
     winPoints: "Sieg",
@@ -191,7 +188,6 @@ export const ADMIN_COPY = catalogue({
     bewerbungPaused: "Bewerbung pausiert",
 
     drawnOn: "Angelegt",
-    recreateConsequence: "Alle Spieltage und Spiele werden gelöscht und neu angelegt.",
     deleteConsequence: "Alle Spieltage und Spiele werden gelöscht.",
 
     /** The replacement's two clubs: the one leaving the season, and the one taking over its row. */
@@ -226,7 +222,7 @@ export const ADMIN_COPY = catalogue({
      * Why a season's act is locked, as its tooltip says it, by the refusal its write would answer, which the read serves:
      * the activation while the season holds no draw or an undated matchday, or the season the site shows owes results;
      * the draw while a group holds more or fewer clubs than the rules give it, or a club stands in a group the rules do
-     * not run; its regeneration or removal once reports stand, or once the planning window shuts, by whether the
+     * not run; its removal once reports stand, or once the planning window shuts, by whether the
      * season is still planned, a match of it holding something entered since the draw beyond its date, or went live;
      * and the list's create while a planned season stands, a league planning one season at a time.
      */
@@ -236,8 +232,8 @@ export const ADMIN_COPY = catalogue({
       activate_saison_unfinished: "Erst mit allen Ergebnissen",
       spielplan_berichte_submitted: "Spielberichte liegen vor",
       spielplan_gruppen_off_rules: "Gruppen weichen von Regeln ab",
-      spielplan_replace_outside_its_window: PLANNING_WINDOW_SHUT,
-      spielplan_undraw_outside_its_window: PLANNING_WINDOW_SHUT,
+      // The planning window's lock, by whether the season is still planned.
+      spielplan_undraw_outside_its_window: (planned: boolean) => (planned ? "Spiele sind schon bearbeitet" : "Gesperrt seit der Umstellung"),
       create_saison_future_stands: "Eine Saison ist schon geplant",
     } satisfies Partial<Record<Code, string | ((planned: boolean) => string)>>,
     /** A season's act locked by a refusal `locks` holds no phrase for, which only a page older than the API meets. */
@@ -360,7 +356,6 @@ export const ADMIN_COPY = catalogue({
     person: "Person",
     deregisteredOn: "Ausgetragen am",
     einwilligung: "Einwilligung",
-    givenOn: "Erteilt am",
     confirmedOn: CONFIRMED_ON,
     kaderEntry: "Kadereintrag",
     reactivateConsequence: "Die Person steht wieder im Kader.",

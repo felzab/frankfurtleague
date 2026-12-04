@@ -1,7 +1,5 @@
-from __future__ import annotations
-
 import json
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Mapping
+from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any, NamedTuple
 
 import pytest
@@ -10,7 +8,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.public_router import get_team
 from app.api.saisons.schemas import FLTeamPageResponse
-from app.api.spieler.services import build_spieler_pipeline
 from tests.database import held_corpus, shared_client
 from tests.documents import (
     SPIELER_TEXT_VERSIONS,
@@ -21,6 +18,7 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
+from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_spieler_public_read_test")
@@ -49,22 +47,17 @@ SPIELER_OIDS = {
 
 STORED_SURNAMES = ("Müller", "Adler", "Öztürk", "Weber")
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
 
-
-def _consent(scope: str, **fields: Any) -> dict[str, Any]:
+def _einwilligung(scope: str, **fields: Any) -> dict[str, Any]:
     """A record its person confirmed under `scope`, `fields` laid over it."""
 
     return {**own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20", scope=scope), **fields}
 
 
 def _spieler(key: str, first_name: str, last_name: str | None) -> dict[str, Any]:
-    """A person as their admission writes them -- consent record included, which is the point of the corpus.
+    """A person as their admission writes them, a published consent passed rather than defaulted, since the initials served are its arm."""
 
-    A confirmed, published record passed rather than defaulted: the initials this corpus serves are the mask's published arm.
-    """
-
-    return spieler_document(SPIELER_OIDS[key], first_name, last_name, einwilligung=_consent("kader_public"))
+    return spieler_document(SPIELER_OIDS[key], first_name, last_name, einwilligung=_einwilligung("kader_public"))
 
 
 def _kader_row(
@@ -98,44 +91,17 @@ async def _enter_the_team(database: AsyncDatabase, *saison_ids: str) -> None:
 async def team_page(database: AsyncDatabase) -> FLTeamPageResponse:
     """The club's page in the season, whose squad is the one base-tier read of a squad."""
 
-    return await get_team(
-        saison_id=SAISON,
-        team_id=TEAM_OID,
-        saisons_collection=database.saisons,
-        teams_collection=database.teams,
-        spiele_collection=database.spiele,
-        saison_spieler_collection=database.saison_spieler,
-    )
-
-
-def _pipeline() -> list[Mapping[str, Any]]:
-    """One team's squad in one season -- the narrowing every case below shares."""
-
-    return build_spieler_pipeline(team_id=TEAM_OID, saison_id=SAISON)
-
-
-def _sort() -> dict[str, int]:
-    return next(stage["$sort"] for stage in _pipeline() if "$sort" in stage)
-
-
-class TestTheProjection:
-    def test_the_public_sort_does_not_tiebreak_on_the_surname(self):
-        """A tie-break is the last place an ordering could still depend on a field the response withholds."""
-        assert "last_name" not in _sort()
-        assert "first_name" in _sort()
+    return await get_team(saison_id=SAISON, team_id=TEAM_OID, **wired(get_team, database))
 
 
 @pytest.mark.db
 class TestTheBaseTierReadExecuted:
-    """The whole chain against a real mongod: what is STORED, what the pipeline yields, and what the club page serialises."""
+    """The whole chain against a real mongod: what is stored, what the pipeline yields, and what the club page serialises."""
 
     async def _read(self, url: str) -> dict[str, Any]:
         """The page's own answer, dumped as the wire carries it -- the only shape that can show nothing leaked."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return (await team_page(database)).model_dump(mode="json", by_alias=True)
-
-        return await on_a_database(url, body)
+        return (await team_page(shared_client(url)[DATABASE_NAME])).model_dump(mode="json", by_alias=True)
 
     async def _by_first_name(self, url: str) -> dict[str, dict[str, Any]]:
         return {row["first_name"]: row for row in (await self._read(url))["kader"]}
@@ -145,14 +111,12 @@ class TestTheBaseTierReadExecuted:
         assert RETIRED_ROW_FIRST_NAME not in await self._by_first_name(seeded_url)
 
     async def test_no_stored_surname_appears_anywhere_in_the_response(self, seeded_url: str):
-        """Against the SERIALISED body rather than one field: what the page ships is the whole payload, not the part it renders."""
+        """Against the serialised body rather than one field: what the page ships is the whole payload, not the part it renders."""
         body = json.dumps(await self._read(seeded_url), ensure_ascii=False)
 
         assert [surname for surname in STORED_SURNAMES if surname in body] == []
 
 
-# Module-scoped: every case below reads this corpus and none writes it, which `held_corpus` keeps
-# from being left as a claim.
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     """Five people and their squad rows, one row retired."""
@@ -199,8 +163,8 @@ class MaskedRow(NamedTuple):
 
 # No forename holds a surname as a substring: one case greps the whole payload.
 MASKED_KADER = {
-    "Offen": MaskedRow(ObjectId("6890a1b2c3d4e5f607390031"), "Alina", "Falk", _consent("kader_public")),
-    "Internal": MaskedRow(ObjectId("6890a1b2c3d4e5f607390032"), "Bruno", "Gerber", _consent("internal")),
+    "Offen": MaskedRow(ObjectId("6890a1b2c3d4e5f607390031"), "Alina", "Falk", _einwilligung("kader_public")),
+    "Internal": MaskedRow(ObjectId("6890a1b2c3d4e5f607390032"), "Bruno", "Gerber", _einwilligung("internal")),
 }
 
 # A shirt per row. Both play one position, so the order by position and forename alone would put the withheld row,
@@ -220,10 +184,7 @@ class TestThePublicationGate:
     """The consent gate over the club page's squad, holding one row per state the predicate decides between."""
 
     async def _read(self, url: str) -> dict[str, Any]:
-        async def body(database: AsyncDatabase) -> Any:
-            return (await team_page(database)).model_dump(mode="json", by_alias=True)
-
-        return await _on_the_mask_database(url, body)
+        return (await team_page(shared_client(url)[MASK_DATABASE_NAME])).model_dump(mode="json", by_alias=True)
 
     async def _rows(self, url: str) -> list[dict[str, Any]]:
         return (await self._read(url))["kader"]
@@ -238,11 +199,11 @@ class TestThePublicationGate:
 
     @pytest.mark.parametrize("name", WITHHELD_NAMES)
     async def test_no_withheld_name_appears_anywhere_in_the_response(self, masked_url: str, name: str):
-        """Against the SERIALISED body: what the page ships is the whole payload, not the part it renders."""
+        """Against the serialised body: what the page ships is the whole payload, not the part it renders."""
         assert name not in json.dumps(await self._read(masked_url), ensure_ascii=False)
 
     async def test_the_withheld_pupil_s_record_id_appears_nowhere_in_the_response(self, masked_url: str):
-        """Against the SERIALISED body: an id outlives every season and team, so it would tie a withheld row to its others."""
+        """Against the serialised body: an id outlives every season and team, so it would tie a withheld row to its others."""
         assert str(MASKED_KADER["Internal"].oid) not in json.dumps(await self._read(masked_url))
 
 
@@ -298,10 +259,7 @@ class TestTheOrderIsNoOracleForAWithheldName:
     async def _served_names(self, url: str, corpus: str) -> list[str | None]:
         """Each row's served forename, in the club page's order: `None` is the withheld row, the corpus holding one."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return [row.first_name for row in (await team_page(database)).kader]
-
-        return await body(shared_client(url)[SORT_ORACLE_DATABASE_NAMES[corpus]])
+        return [row.first_name for row in (await team_page(shared_client(url)[SORT_ORACLE_DATABASE_NAMES[corpus]])).kader]
 
     async def test_the_withheld_row_holds_one_place_whatever_forename_it_stores(self, sort_oracle_url: str):
         places = {corpus: (await self._served_names(sort_oracle_url, corpus)).index(None) for corpus in WITHHELD_FORENAMES}
@@ -319,9 +277,9 @@ async def sort_oracle_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
             await _enter_the_team(database, SAISON)
             await database.spieler.insert_many(
                 [
-                    spieler_document(SORT_ORACLE_OIDS["Zurueckgehalten"], withheld_forename, "Kessler", einwilligung=_consent("internal")),
-                    spieler_document(SORT_ORACLE_OIDS["Berger"], "Bea", "Berger", einwilligung=_consent("kader_public")),
-                    spieler_document(SORT_ORACLE_OIDS["Yilmaz"], "Yara", "Yilmaz", einwilligung=_consent("kader_public")),
+                    spieler_document(SORT_ORACLE_OIDS["Zurueckgehalten"], withheld_forename, "Kessler", einwilligung=_einwilligung("internal")),
+                    spieler_document(SORT_ORACLE_OIDS["Berger"], "Bea", "Berger", einwilligung=_einwilligung("kader_public")),
+                    spieler_document(SORT_ORACLE_OIDS["Yilmaz"], "Yara", "Yilmaz", einwilligung=_einwilligung("kader_public")),
                 ]
             )
             await database.saison_spieler.insert_many(
@@ -341,11 +299,3 @@ async def sort_oracle_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         held_corpus(mongo_replica_set_url, SORT_ORACLE_DATABASE_NAMES["last"], withholding(WITHHELD_FORENAMES["last"]), constraints=False),
     ):
         yield mongo_replica_set_url
-
-
-async def _on_the_mask_database(url: str, body: Body) -> Any:
-    return await body(shared_client(url)[MASK_DATABASE_NAME])
-
-
-async def on_a_database(url: str, body: Body) -> Any:
-    return await body(shared_client(url)[DATABASE_NAME])

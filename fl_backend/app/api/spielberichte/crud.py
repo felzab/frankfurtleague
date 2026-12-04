@@ -12,12 +12,11 @@ from app.api.spielberichte.schemas import (
     FLSpielberichtSpieler,
 )
 from app.api.spielberichte.services import (
-    SIDES,
     SPIEL_FIELDS,
     BerichtContext,
     bericht_unchanged,
     build_bericht_kader_pipeline,
-    build_season_report_texts_filter,
+    build_saison_spielbericht_texts_filter,
     build_submitted_pipeline,
     compose_bericht_update,
     compose_new_bericht,
@@ -42,7 +41,7 @@ from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import FLSpielSide
+from app.shared.schemas.literals import SIDES, FLSpielSide
 
 
 async def pull_bericht_context(
@@ -53,10 +52,7 @@ async def pull_bericht_context(
     spiel_id: ObjectId,
     session: AsyncClientSession | None,
 ) -> BerichtContext:
-    """The fixture, its season's status and both clubs' squads, under `session`.
-
-    `document_not_found` for a fixture that does not exist.
-    """
+    """The fixture, its season's status and both clubs' squads, under `session`, or `document_not_found` for no fixture."""
 
     # Through the name join, which the form's heading reads.
     found = await aggregate_many_from_db(
@@ -90,10 +86,7 @@ async def pull_named(
     bericht: Mapping[str, Any] | None,
     session: AsyncClientSession | None,
 ) -> list[FLSpielberichtSpieler]:
-    """Every pupil the block names outside the squads served, so a stored entry keeps its name; every one where none is served.
-
-    An entry naming nobody, a scorer the referee did not name or a pupil erased since, names no id and asks for none.
-    """
+    """Every pupil the block names outside the squads served, so a stored entry keeps its name; every one where none is served."""
 
     live = {row["spieler_id"] for side in SIDES for row in live_kader(context, side)} if kader_open else set()
     outside = set().union(*named_ids_of(bericht).values()) - live
@@ -137,12 +130,6 @@ async def anchor_the_pupils_named(*, spieler_collection: AsyncCollection, spiele
     await anchor_in_db(collection=spieler_collection, db_filter={"_id": {"$in": ids}}, session=session)
 
 
-async def anchor_the_season_reported_in(*, saisons_collection: AsyncCollection, saison_id: str, session: AsyncClientSession) -> None:
-    """The season every report write, a draw's removal and the activation ending the season all write, so they conflict."""
-
-    await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
-
-
 async def write_bericht(
     *,
     spielberichte_collection: AsyncCollection,
@@ -155,10 +142,7 @@ async def write_bericht(
     version: int | None,
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """The block written whole: created by its first save, or replaced.
-
-    A block already saying what the payload says is left as stored; otherwise answers the document as written.
-    """
+    """The block written whole, created by its first save or replaced, answering the document as it then stands."""
 
     # Off the fixture this write judged: a correction landing mid-write leaves the clubs before it stamped, and the
     # report reads `sides_changed`, never adoptable.
@@ -204,7 +188,7 @@ async def count_submitted_berichte(*, spielberichte_collection: ReadCollection, 
     return counted[0]["berichte"] if counted else 0
 
 
-async def strip_the_seasons_reports(
+async def strip_the_saisons_spielberichte(
     *,
     spielberichte_collection: AsyncCollection,
     saison_id: str,
@@ -215,7 +199,7 @@ async def strip_the_seasons_reports(
 
     stripped = await patch_many_in_db(
         collection=spielberichte_collection,
-        db_filter=build_season_report_texts_filter(saison_id),
+        db_filter=build_saison_spielbericht_texts_filter(saison_id),
         update={"$set": {"bericht.remarks": None}},
         session=session,
     )
@@ -243,13 +227,10 @@ async def stamp_the_adoption(
     # The fixture save's own, so a save that does not commit takes its stamp back with it.
     session: AsyncClientSession,
 ) -> bool:
-    """Stamp the report adopted, matching it only while its document still stands at `version`, and answer whether it did.
+    """Stamp the report adopted, matching it only while its document still stands at `version`, and answer whether it did."""
 
-    A fan-out rather than `patch_one_in_db`, whose miss would raise: whether a miss refuses is the save's to decide. The
-    stamp raises the document's `version` as every write of it does, so the referee's form read before it saves stale
-    once.
-    """
-
+    # A fan-out, since `patch_one_in_db`'s miss would raise and whether a miss refuses is the save's to decide; the stamp
+    # raises `version`, so the referee's form read before it saves stale once.
     stamped = await patch_many_in_db(
         collection=spielberichte_collection,
         db_filter={"spiel_id": spiel_id, VERSION_FIELD: version, **{f"bericht.sides.{side}": sides[side] for side in SIDES}},
@@ -273,9 +254,8 @@ async def empty_pupil_entries_in_session(
     `version` and leaves `bericht.adopted` as it stands.
     """
 
-    # One update over both arrays, each through its own `$[<identifier>]` (the manual's
-    # "$[<identifier>]" page). The filter selects only the reports holding an entry to change, since
-    # an array-filtered update reaches `patch_many_in_db` unnarrowed.
+    # One update over both arrays, each through its own `$[<identifier>]`, narrowed to the reports holding an entry to
+    # change, since an array-filtered update reaches `patch_many_in_db` unnarrowed.
     await patch_many_in_db(
         collection=spielberichte_collection,
         db_filter={"$or": [{"bericht.scorers.spieler_id": spieler_id}, {"bericht.cards.spieler_id": spieler_id}]},

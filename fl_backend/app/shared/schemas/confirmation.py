@@ -1,6 +1,6 @@
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal
 
-from pydantic import AfterValidator, StringConstraints
+from pydantic import StringConstraints
 
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString
 from app.shared.schemas.responses import BasePayload, BaseReadModel
@@ -9,20 +9,20 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 # `secrets.token_urlsafe(32)` mints, and a ceiling all the same: an anonymous caller posts it.
 BEWERBUNG_TOKEN_MAX_LENGTH: Final = 128
 
-# The raw token of a person's link. The ceiling counts what arrives and the strip runs after it, so the
-# published `maxLength` is what the backend accepts.
-CustomToken = Annotated[
-    str,
-    StringConstraints(max_length=BEWERBUNG_TOKEN_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN),
-    AfterValidator(str.strip),
-    StringConstraints(min_length=1),
-]
+# The raw token of a person's link.
+CustomToken = Annotated[str, StringConstraints(min_length=1, max_length=BEWERBUNG_TOKEN_MAX_LENGTH, pattern=SINGLE_LINE_PATTERN)]
 
 
 class FLTokenPayload(BasePayload):
     """The token of the link a person opened, in the body: a token in a URL reaches the edge's access line."""
 
     token: CustomToken
+
+
+class FLConfirmationViewExpired(BaseReadModel):
+    """A spent link, which opens nothing more: its deadline passed, or its record was decided or left the season."""
+
+    state: Literal["expired"]
 
 
 # No token hash: it is a raw document key the confirmation query alone reads, so no read serves one.

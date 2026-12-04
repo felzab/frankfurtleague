@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.address_change.crud import end_the_change_in_session
@@ -16,7 +16,7 @@ from app.api.grants.crud import (
     stop_the_handover_in_session,
 )
 from app.api.grants.guard import ADMIN_TIER
-from app.api.grants.schemas import FLGrantRemovedResponse, FLGrantRow, FLGrantsListResponse, FLPostGrantPayload
+from app.api.grants.schemas import FLGrantRemovedResponse, FLGrantRow, FLGrantsListResponse
 from app.api.grants.services import (
     find_barred_refusal,
     find_exists_refusal,
@@ -36,12 +36,11 @@ from app.core.dependencies import (
     SnapshotSession,
 )
 from app.core.exceptions import DocumentNotFoundError, as_judged_on_stored_state
-from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
+from app.core.routing import SAFE_WHEN, DryRun, by_id
 from app.core.security import ActorEmail, SessionActor, verify_admin_actor
 from app.core.transactions import transact
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.responses import FLCreatedResponse
+from app.shared.schemas.kontakt import FLEmailPayload
 
 router = APIRouter(
     prefix="/grants",
@@ -63,14 +62,13 @@ async def get_grants(grants_collection: GrantsReadCollection) -> FLGrantsListRes
 
 @router.post(
     "",
-    status_code=201,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Add an administrator",
-    response_model=FLCreatedResponse,
     openapi_extra=SAFE_WHEN,
-    responses=DRY_RUN_PASSED,
 )
 async def post_grant(
-    payload: FLPostGrantPayload,
+    # No tier in the body: a grant is made as `administration`, and `owner` is reached only by a handover.
+    payload: FLEmailPayload,
     grants_collection: GrantsCollection,
     ban_list_collection: BanListCollection,
     address_changes_collection: AddressChangeCollection,
@@ -81,27 +79,26 @@ async def post_grant(
     signed_in: Annotated[SessionActor, Depends(verify_admin_actor)],
     germany_now: GermanyNow,
     dry_run: DryRun = False,
-) -> FLCreatedResponse | Response:
+) -> None:
     """Add an address as `administration`, holding once its wait has passed; only the owner adds one, and no request grants `owner`.
 
     Every holder in effect and the address named are told, with the date it holds from. A `dry_run` is refused as the
-    addition would be, and answers 204 and writes nothing where it would land.
+    addition would be, and writes nothing.
     """
 
-    # The spelling every admin-tier request is judged by.
-    address = sign_in_identifier(str(payload.email))
+    # Folded by the payload: the spelling every admin-tier request is judged by.
+    address = payload.email
 
     async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> None:
-        # Every refusal of the addition, in the write's transaction or the dry run's snapshot alike.
         refuse(find_only_owner_refusal(actor=operator, auth_time=signed_in.auth_time, grants=grants))
         barred = await address_is_barred(ban_list_collection=ban_list_collection, address=address, session=session)
         refuse_faults(find_exists_refusal(address=address, grants=grants), find_barred_refusal(barred=barred))
 
     if dry_run:
         await judge(await read_grants(grants_collection=grants_collection, session=session), session)
-        return dry_run_passed()
+        return
 
-    async def judge_and_grant(session: AsyncClientSession) -> FLCreatedResponse:
+    async def judge_and_grant(session: AsyncClientSession) -> None:
         grants = await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
         await judge(grants, session)
 
@@ -117,7 +114,7 @@ async def post_grant(
                 session=session,
             )
 
-        grant_id = await grant_in_session(
+        await grant_in_session(
             address=address,
             grants_collection=grants_collection,
             outbox_collection=outbox_collection,
@@ -125,9 +122,7 @@ async def post_grant(
             session=session,
         )
 
-        return FLCreatedResponse(created_id=grant_id)
-
-    return await transact(db, judge_and_grant)
+    await transact(db, judge_and_grant)
 
 
 @router.delete(by_id("grant_id"), summary="Remove an administrator, or withdraw a waiting addition")
@@ -196,7 +191,6 @@ async def post_handover(
     """
 
     async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> Mapping[str, Any]:
-        # Every refusal of the handover, in the write's transaction or the dry run's snapshot alike.
         refuse(find_only_owner_refusal(actor=operator, auth_time=signed_in.auth_time, grants=grants))
 
         grant = next((row for row in grants if row["_id"] == grant_id), None)

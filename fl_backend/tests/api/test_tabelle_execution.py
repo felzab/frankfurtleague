@@ -5,41 +5,28 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
+from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import FLSpiel
 from app.api.teams.crud import pull_tabelle
 from app.api.teams.schemas import FLTeamStatistik
-from app.api.teams.services import build_statistik_by_team, build_team_pipeline
+from app.api.teams.services import build_statistik_by_team, build_team_pipeline, counted_tore
 from app.core.collections import Collection
-from app.shared.schemas.literals import FLSonderereignis, FLSpielerStufe
+from app.shared.schemas.literals import FLSonderereignis
 from tests import documents
 from tests.database import held_corpus
 from tests.documents import AUSTRITT
+from tests.handles import wired
+from tests.payloads import PayloadFactory
 from tests.worker import worker_database
 
-DATABASE_NAME = worker_database("fl_standings_test")
+DATABASE_NAME = worker_database("fl_tabelle_test")
 
 SAISON_ID = "2026"
 PRIOR_SAISON_ID = "2025"
 
-# Typed as the `Literal` list `FLSaisonRules` declares: a bare `list[str]` is invariant against it.
-STUFEN: list[FLSpielerStufe] = ["E1", "Q1", "Q2", "Q3", "Q4"]
+# Each term unlike the usual 3, 1 and 0, so a derivation scoring any of them by a constant disagrees with the table.
+RULES = FLSaisonRules.model_validate(documents.rules_document(win_points=4, draw_points=2, loss_points=1))
 
-RULES = FLSaisonRules(
-    # Each term unlike the usual 3, 1 and 0, so a derivation scoring any of them by a constant disagrees with the table.
-    win_points=4,
-    draw_points=2,
-    loss_points=1,
-    qualifiers_per_gruppe=2,
-    number_of_gruppen=4,
-    teams_per_gruppe=4,
-    tiebreak_order="tordifferenz",
-    max_kader_size=18,
-    forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
-    allowed_stufen=STUFEN,
-)
-
-# Fixed rather than generated, so a failure names the same club every run.
 ANNA = ObjectId("6890a1b2c3d4e5f607230001")
 BODO = ObjectId("6890a1b2c3d4e5f607230002")
 CARO = ObjectId("6890a1b2c3d4e5f607230003")
@@ -132,9 +119,8 @@ def spiel_documents() -> list[dict[str, Any]]:
         spiel_document(11, "gruppenphase", ANNA, BODO, 7, 0, ergebnis="7:0", saison_id=PRIOR_SAISON_ID),
         # Its opponent holds no season row, so Caro gains a counting match without moving anyone else.
         spiel_document(12, "gruppenphase", CARO, EXTERN, 2, 0, ergebnis="2:0"),
-        # One club on both sides: the only branch `build_statistik_by_team`'s `sides` SET exists for.
-        # Without it a list there counts Bodo twice and every test still passes, letting the bracket
-        # seed from a table the page never showed.
+        # One club on both sides, the one branch the derivation's set of sides exists for: a list there would count Bodo
+        # twice, and the bracket would seed from a table the page never showed.
         spiel_document(13, "gruppenphase", BODO, BODO, 2, 2, ergebnis="2:2"),
         spiel_document(14, "gruppenphase", EMIL, EXTERN, 1, 1, ergebnis="1:1"),
         # Called off in the knockout, so the absage obeys the phase like every figure beside it.
@@ -142,7 +128,7 @@ def spiel_documents() -> list[dict[str, Any]]:
     ]
 
 
-def group_phase() -> list[FLSpiel]:
+def gruppenphase() -> list[FLSpiel]:
     """The fixtures a caller of `build_statistik_by_team` must hand it: the season's group phase."""
 
     return [
@@ -187,9 +173,25 @@ class TestEachBranchOfTheCountingRule:
     def test_each_team_reads_the_figures_worked_by_hand(self):
         """The derivation filters nothing, so the figures move only through the fixtures the caller hands it."""
 
-        derived = build_statistik_by_team(group_phase(), RULES)
+        derived = build_statistik_by_team(gruppenphase(), RULES)
 
         assert {NAMES[team_id]: row for team_id, row in derived.items()} == {NAMES[team_id]: row for team_id, row in GRUPPENPHASE.items()}
+
+    def test_an_elfmeterschiessen_leaves_the_tore_it_was_played_over_alone(self, spiel: PayloadFactory, spiel_team_field: PayloadFactory):
+        """A shoot-out decides the bracket and never the table, asked of `counted_tore` since no standing reaches a knockout tie."""
+        level = FLSpiel.model_validate(
+            spiel(saison_phase="halbfinale", team1=spiel_team_field(tore=1), ergebnis="1:1", elfmeterschiessen={"team1": 4, "team2": 3})
+        )
+
+        counted = counted_tore(level)
+
+        assert counted is not None
+        _, tore1, _, tore2 = counted
+
+        assert (tore1, tore2) == (1, 1)
+        # A draw for each side, whoever won the kicks after it.
+        each_side = build_statistik_by_team([level], RULES)
+        assert [(row.siege, row.unentschieden, row.niederlagen) for row in each_side.values()] == [(0, 1, 0)] * 2
 
 
 @pytest.fixture(scope="module")
@@ -209,7 +211,7 @@ async def seeded(mongo_replica_set_url: str) -> AsyncIterator[AsyncDatabase]:
         yield database
 
 
-async def standings(database: AsyncDatabase) -> dict[str, Mapping[str, Any]]:
+async def tabelle_rows(database: AsyncDatabase) -> dict[str, Mapping[str, Any]]:
     pipeline = build_team_pipeline(saison_id=SAISON_ID)
 
     return {row["name"]: row for row in await (await database[Collection.TEAMS].aggregate(pipeline)).to_list(length=None)}
@@ -220,18 +222,16 @@ class TestTheTabelleRead:
     async def test_each_row_reads_the_figures_worked_by_hand(self, seeded: AsyncDatabase):
         """The read narrows the season's fixtures to its group phase itself, so the knockout ones seeded here count nowhere."""
 
-        tabelle = await pull_tabelle(
-            teams_collection=seeded[Collection.TEAMS], spiele_collection=seeded[Collection.SPIELE], saison_id=SAISON_ID, rules=RULES
-        )
+        tabelle = await pull_tabelle(**wired(pull_tabelle, seeded), saison_id=SAISON_ID, rules=RULES)
 
         rows = {row.name: row.statistik for gruppe in tabelle.values() for row in gruppe}
         # Frida played only a knockout fixture, called off, so every figure of hers is zero.
         assert rows == {NAMES[team_id]: GRUPPENPHASE.get(team_id, FLTeamStatistik()) for team_id in NAMES if team_id != EXTERN}
 
-    async def test_the_season_row_supplies_the_name_the_gruppe_and_the_whole_austritt(self, seeded: AsyncDatabase):
+    async def test_the_saison_row_supplies_the_name_the_gruppe_and_the_whole_austritt(self, seeded: AsyncDatabase):
         """The club's own name is one it took later; the record travels whole, as a flag would pass a presence check."""
 
-        rows = await standings(seeded)
+        rows = await tabelle_rows(seeded)
 
         assert "Anna-Schule" not in rows
         assert (rows["Dirk"]["gruppe"], rows["Dirk"]["austritt"]) == ("B", AUSTRITT)

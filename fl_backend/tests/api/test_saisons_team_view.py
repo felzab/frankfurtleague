@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -9,6 +9,7 @@ from app.api.saisons.public_router import get_team, get_teams
 from app.core.collections import Collection
 from tests import documents
 from tests.database import held_corpus, shared_client
+from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_saisons_team_view_test")
@@ -26,14 +27,14 @@ def side(name: str, tore: int | None) -> dict[str, Any]:
 
 
 def spiel(spiel_nr: int, home: str, away: str, ergebnis: str | None = None) -> dict[str, Any]:
-    goals = (None, None) if ergebnis is None else tuple(int(count) for count in ergebnis.split(":"))
+    tore = (None, None) if ergebnis is None else tuple(int(count) for count in ergebnis.split(":"))
     return documents.spiel_document(
         spiel_id=ObjectId(),
         saison_id=SAISON,
         spiel_nr=spiel_nr,
         spieltag_id=SPIELTAG,
-        team1=side(home, goals[0]),
-        team2=side(away, goals[1]),
+        team1=side(home, tore[0]),
+        team2=side(away, tore[1]),
         ergebnis=ergebnis,
     )
 
@@ -78,37 +79,16 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         yield mongo_replica_set_url
 
 
-async def on_a_league(url: str, body: Callable[[AsyncDatabase], Awaitable[Any]]) -> Any:
-    return await body(shared_client(url)[DATABASE_NAME])
-
-
-def page_of(team: str) -> Callable[[AsyncDatabase], Awaitable[Any]]:
-    async def body(database: AsyncDatabase) -> Any:
-        return await get_team(
-            saison_id=SAISON,
-            team_id=TEAMS[team],
-            saisons_collection=database[Collection.SAISONS],
-            teams_collection=database[Collection.TEAMS],
-            spiele_collection=database[Collection.SPIELE],
-            saison_spieler_collection=database[Collection.SAISON_SPIELER],
-        )
-
-    return body
-
-
 @pytest.mark.db
-async def test_the_teams_page_lists_the_season_s_teams_by_name_each_departure_marked(seeded_url: str):
-    async def body(database: AsyncDatabase) -> Any:
-        return await get_teams(saison_id=SAISON, saisons_collection=database[Collection.SAISONS], teams_collection=database[Collection.TEAMS])
-
-    response = await on_a_league(seeded_url, body)
+async def test_the_teams_page_lists_the_saison_s_teams_by_name_each_departure_marked(seeded_url: str):
+    response = await get_teams(saison_id=SAISON, **wired(get_teams, shared_client(seeded_url)[DATABASE_NAME]))
 
     assert [(team.name, team.austritt_type) for team in response.teams] == [("Alpha", None), ("Beta", "disqualifikation"), ("Delta", None)]
 
 
 @pytest.mark.db
-async def test_the_team_page_holds_its_own_row_matches_and_kader(seeded_url: str):
-    response = await on_a_league(seeded_url, page_of("Delta"))
+async def test_the_team_page_holds_its_own_row_spiele_and_kader(seeded_url: str):
+    response = await get_team(saison_id=SAISON, team_id=TEAMS["Delta"], **wired(get_team, shared_client(seeded_url)[DATABASE_NAME]))
 
     assert response.standing is not None
     assert (response.team.name, response.standing.id, response.standing.platz) == ("Delta", TEAMS["Delta"], 2)

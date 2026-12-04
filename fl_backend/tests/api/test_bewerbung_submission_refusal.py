@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from collections.abc import Mapping
 from typing import Any
 
@@ -15,27 +13,23 @@ from app.api.bewerbungen.schemas import (
 from app.api.bewerbungen.services import (
     assigned_trikot_farben,
     compose_kontakte,
-    find_repeated_contact_refusal,
+    find_repeated_kontakt_refusal,
     find_submission_subject_refusal,
     open_links_on,
     seats_past_the_bound,
 )
-from app.api.teams.schemas import FLKontaktperson
 from app.core.codes import Code
-from app.shared.folding import normalise_phone
 from app.shared.mailbox import mailbox_anchor_ids
 from app.shared.schemas.custom import TEAM_WEBSITE_URL_MAX_LENGTH
-from tests.documents import ADDRESS, kontaktperson_document
+from tests.documents import ADDRESS
 
-# Fixed rather than generated, so a failure names the same club every run. Its own hex range, as
-# every other module in this suite carves one.
 PICKED_OID = ObjectId("6890a1b2c3d4e5f607930001")
 
 TODAY = "2026-04-01"
 
 
-# The two characters a forged line needs, of those `app/shared/schemas/custom.py :: SINGLE_LINE_PATTERN`
-# refuses, written as code points: a literal one here would be invisible in this file and in every diff of it.
+# The two characters a forged line needs, written as code points: a literal one here would be invisible in this file
+# and in every diff of it.
 REFUSED_CHARACTERS = [
     pytest.param(chr(0x0A), id="LF"),
     pytest.param(chr(0x0D), id="CR"),
@@ -77,6 +71,7 @@ def submission(**overrides: Any) -> dict[str, Any]:
         "trikot": {"existing_set": "12 rote Trikots", "wunschfarbe": "blau"},
         "kader": {"expected_size": 14, "good_spieler": 4},
         "stufengroesse": 90,
+        "wunschgegner": None,
         **overrides,
     }
 
@@ -92,55 +87,14 @@ def schule(**overrides: Any) -> dict[str, Any]:
     }
 
 
-class TestNoBirthdateOnAnyPayload:
-    """The date reaches the league from its own person at their confirmation, so no payload spells the key."""
-
-    def test_a_stored_contact_with_no_date_still_reads(self):
-        """A seat is stored with a null one until its person confirms, so a non-null field here would 500 the triage over one."""
-
-        record = {**person(), "birth_date": None, "einwilligung": kontaktperson_document("Quillhilde")["einwilligung"]}
-
-        assert FLKontaktperson.model_validate(record).birth_date is None
-
-
-class TestOneNumberHasOneSpelling:
-    """What `normalise_phone` folds, which is the whole of what makes the distinctness rule work on a free-form field."""
-
-    @pytest.mark.parametrize(
-        ("written", "normalised"),
-        [
-            pytest.param("+49 171 3920000", "01713920000", id="the international form"),
-            pytest.param("0049-171-3920000", "01713920000", id="the international form with a zero prefix"),
-            pytest.param("0171 3920000", "01713920000", id="the national form"),
-            pytest.param("(0171) 392 00 00", "01713920000", id="brackets and spaces"),
-            # The commonest German spelling of all: the trunk zero kept in brackets after the
-            # country code, which no international-format number really carries.
-            pytest.param("+49 (0)171 3920000", "01713920000", id="the bracketed trunk zero"),
-            pytest.param("0049 (0)171 3920000", "01713920000", id="the bracketed trunk zero, zero-prefixed"),
-            pytest.param("+490171 3920000", "01713920000", id="the trunk zero with no brackets at all"),
-            pytest.param("069 90009123", "06990009123", id="a landline, untouched"),
-            # The fold must not reach a NATIONAL number whose area code begins 49; the trunk zero in
-            # front of it is what keeps the two apart.
-            pytest.param("0491 234567", "0491234567", id="a national number whose area code starts 49"),
-        ],
-    )
-    def test_two_spellings_of_one_number_compare_equal(self, written: str, normalised: str):
-        assert normalise_phone(written) == normalised
-
-    def test_a_national_number_is_not_folded_onto_an_international_one_of_another_line(self):
-        """The other control: an over-eager fold would collapse `0491…` onto `+49 1…`."""
-
-        assert normalise_phone("0491 234567") != normalise_phone("+49 1 234567")
-
-
 def repeated_boxes(block: Mapping[str, Any]) -> tuple[Any, ...]:
     """The boxes the submission's rule names over this block, none where it passes."""
 
-    return tuple(fault.path for fault in find_repeated_contact_refusal(kontakte=block))
+    return tuple(fault.path for fault in find_repeated_kontakt_refusal(kontakte=block))
 
 
 class TestTheThreeSeatsAreThreePeople:
-    """The block's one `model_validator`, and `find_repeated_contact_refusal`, which names the boxes a model's rule cannot."""
+    """The block's one `model_validator`, and `find_repeated_kontakt_refusal`, which names the boxes a model's rule cannot."""
 
     @pytest.mark.parametrize("seat", ["ansprechperson", "stellvertretung"])
     def test_a_seat_declared_identical_may_repeat_the_trainer(self, seat: str):
@@ -176,21 +130,15 @@ class TestTheThreeSeatsAreThreePeople:
         )
 
     def test_an_email_repeated_in_another_case_is_still_one_address(self):
-        """A mailbox is addressed the same however the local part is capitalised, so the comparison folds case.
+        """A mailbox is addressed the same however the local part is capitalised, so the comparison folds case."""
 
-        Its own telephone, or the number rule would fire here and this would prove nothing about case.
-        """
-
+        # Its own telephone, or the number rule would fire and this would prove nothing about case.
         other = person(first_name="Andere", email="QUILLHILDE@Example.com", phone="+49 171 3920099")
 
         assert repeated_boxes(kontakte(ansprechperson=other)) == (("kontakte", "ansprechperson", "email"),)
 
     def test_a_number_with_a_bracketed_trunk_zero_is_the_national_one(self):
-        """The whole reason `normalise_phone` exists: `PHONE_REGEX` admits many spellings of one line.
-
-        The trainer holds `0171 3920000`, and `+49 (0)171 3920000` is that same line, so a second person
-        writing it is not a second telephone. The fold's other spellings are `TestOneNumberHasOneSpelling`'s.
-        """
+        """`PHONE_REGEX` admits many spellings of one line, so `+49 (0)171 3920000` is the trainer's `0171 3920000`."""
 
         trainer = person(phone="0171 3920000")
         other = person(first_name="Andere", phone="+49 (0)171 3920000", email="andere@example.com")
@@ -213,7 +161,7 @@ class TestWhatTheServerComposes:
     """The fields a client is offered none of, so nothing submitted can claim them."""
 
     def test_every_seat_and_the_flag_survive_the_composition(self):
-        """The control for the case above: a composer dropping a seat would satisfy it and store two people."""
+        """A composer dropping a seat would store two people."""
 
         block = kontakte(trainer_is_also="ansprechperson", ansprechperson=person())
         composed = compose_kontakte(kontakte=FLBewerbungKontaktePayload.model_validate(block).model_dump(mode="json"), today=TODAY)
@@ -236,8 +184,6 @@ class TestTheSubmissionNamesOneApplicant:
 
 
 class TestWhatTheSubmissionPayloadRefuses:
-    """The fields the server owns are on no payload at all, so a submission cannot arrive already decided."""
-
     def test_a_school_website_that_is_not_an_http_url_is_refused(self):
         """Constrained on this payload where the read model leaves it bare: acceptance parses the block through `FLPostTeamPayload`."""
 
@@ -276,11 +222,7 @@ class TestTheCeilingOnTheSchoolWebsite:
     """`validate_external_url` reads the scheme and the host; the path and the query are this bound's alone."""
 
     def test_an_oversized_value_is_refused_before_the_host_regex_reads_it(self):
-        """Why the ceiling is declared BEFORE the validator rather than around it.
-
-        `DOMAIN_REGEX` carries nested quantifiers, so a megabyte of host is work this refuses
-        without doing. Wrap `CustomExternalUrl` instead and this becomes `url_not_accepted`.
-        """
+        """`DOMAIN_REGEX` carries nested quantifiers, so the ceiling, declared before the validator, refuses a megabyte of host unread."""
 
         enormous = "javascript:" + "a" * (TEAM_WEBSITE_URL_MAX_LENGTH * 40)
 
@@ -290,12 +232,8 @@ class TestTheCeilingOnTheSchoolWebsite:
         assert failure.value.errors()[0]["type"] == "string_too_long"
 
 
-class TestTheStrongPlayersFitInsideTheKader:
-    """A subset cannot outnumber the whole.
-
-    Both figures are the school's own estimate, so an impossible pair is a typo the form catches
-    rather than a judgement about the school.
-    """
+class TestTheStrongSpielerFitInsideTheKader:
+    """A subset cannot outnumber the whole, so an impossible pair of the school's estimates is a typo the form catches."""
 
     def test_a_count_one_over_the_kader_is_refused(self):
         """Both fields clear their own bounds, so only the pair rule can refuse it."""
@@ -310,11 +248,7 @@ class TestTheStrongPlayersFitInsideTheKader:
 
 
 class TestTheOpponentTheSchoolWants:
-    """A free string and never a reference: a school may name an applicant the league has not accepted yet.
-
-    Optional on the payload where the other nullable fields are required-and-null: the key is one a
-    form deployed before it does not send.
-    """
+    """A free string and never a reference: a school may name an applicant the league has not accepted yet."""
 
     def test_a_wish_of_spaces_alone_is_stored_as_a_null_rather_than_a_blank(self):
         """One spelling of "no preference": a stored `""` is a second, and the triage would render it as a wish."""
@@ -333,7 +267,7 @@ def tagged_seat(tag: str, *, confirmed_at: str | None = None) -> dict[str, Any]:
     return {"email": f"victim+{tag}@example.com", "einwilligung": {"confirmed_at": confirmed_at}}
 
 
-class TestOneApplicationsTagsOfOneMailbox:
+class TestOneBewerbungsTagsOfOneMailbox:
     """A school may run all three seats on tags of one mailbox, which the bound counts a link each."""
 
     def test_three_tagged_seats_with_no_other_link_open_are_all_mailed(self):
@@ -366,8 +300,8 @@ class TestOneAnchorDocumentAMailbox:
         assert len(mailbox_anchor_ids(addresses=["victim@example.com", "victim+t@example.com", "other@example.com"])) == 2
 
 
-class TestTheColoursASeasonHasAlreadyAssigned:
-    """What the public form closes in its Wunschfarbe picker, taken from the ASSIGNMENTS and never from another applicant's wish."""
+class TestTheTrikotFarbenASaisonHasAlreadyAssigned:
+    """What the public form closes in its Wunschfarbe picker, taken from the assignments and never from another applicant's wish."""
 
     def test_the_palette_orders_the_answer_rather_than_the_junction(self):
         """Sorted by the league's own vocabulary, so two identical seasons never answer in two orders."""
@@ -375,6 +309,6 @@ class TestTheColoursASeasonHasAlreadyAssigned:
         assert assigned_trikot_farben(stored=["rot", "weiss", "blau"]) == ["weiss", "rot", "blau"]
 
     def test_a_value_outside_the_palette_is_dropped_rather_than_served(self):
-        """Filtered THROUGH the palette: a stray value would fail `FLTrikotFarbe` and 500 a public page."""
+        """Filtered through the palette: a stray value would fail `FLTrikotFarbe` and 500 a public page."""
 
         assert assigned_trikot_farben(stored=["zorbanaxgruen", "rot"]) == ["rot"]

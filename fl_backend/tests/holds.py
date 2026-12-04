@@ -1,3 +1,5 @@
+"""A write parked mid-transaction until a concurrent one commits."""
+
 import asyncio
 from typing import Any, ClassVar
 
@@ -5,10 +7,7 @@ import pytest
 
 
 class HeldCollection:
-    """A collection one write's transaction reaches through, parked after one of its operations until another write commits.
-
-    Records each insert's failure: how the server ordered the two.
-    """
+    """A collection one write reaches through, parked after one operation until another commits, each insert's failure recorded."""
 
     # What `until_held` fails with when the task answers without reaching the operation that holds it.
     MISSED: ClassVar[str]

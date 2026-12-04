@@ -1,7 +1,7 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, lineOf, runsText, seatsText, spieleNamed, textOf, waitWords } from "./copy";
+import { boundBy, catalogue, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
 import { ACCOUNT_COPY } from "./copy/account";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
@@ -13,9 +13,8 @@ import type {
   Code,
   FLBookingResource,
   FLCardColour,
-  FLGrantDataChange,
-  FLGrantDataStage,
-  FLKontaktSeat,
+  FLGrantChange,
+  FLGrantNoticeStage,
   FLOverviewCardName,
   FLRefusedField,
   FLSpielberichtOpenState,
@@ -162,6 +161,8 @@ export const SERVER_COPY = catalogue({
     grant_barred: ADDRESS_BARRED,
     /** A club the form or the acceptance picked that already stands in the season. */
     bewerbung_picked_team_already_entered: "Diese Schule spielt in dieser Saison schon mit.",
+    /** A club's name another club of the season plays under, on the acceptance and the replacement, which show no name box. */
+    team_name_taken: "Der Teamname ist schon vergeben.",
     /** A seat write or a fresh link for a seat erased at its person's request, which its row marks „Gelöscht“. */
     bewerbung_seat_erased: "Dieser Sitz ist gelöscht.",
     /**
@@ -347,6 +348,10 @@ export const SERVER_COPY = catalogue({
         },
       },
 
+      /** A call-off lifted, to each party the call-off told, at its address as it stands, around the moment the match is set for. */
+      reinstatedSubject: (day: CalendarDay) => `Findet statt: Spiel am ${formatDateLong(day)}`,
+      reinstated: (spiel: Words, moment: string) => [`${textOf(spiel)} am `, { strong: moment }, " findet doch statt."] as const,
+
       /** The referee's Einteilung, which they answer on their own Übersicht, signed in. */
       bookedSubject: (day: CalendarDay) => `Einteilung: Spiel am ${formatDateLong(day)}`,
       booked: (spiel: Words) => `Du pfeifst ${textOf(spiel)}.`,
@@ -393,18 +398,6 @@ export const SERVER_COPY = catalogue({
       deadline: (day: string) => applicationDeadline(day),
       registeredAs: "Eingetragen als",
       status: "Stand der Bewerbung",
-
-      /**
-       * The Ansprechperson's link mail. It says an application came in, never that the reader sent it, and names no
-       * school and no person: behind a mistyped address a stranger learns nobody's name.
-       */
-      received: {
-        subject: (saison: string) => `Bewerbung für die ${COPY.shared.saisonName(saison)} eingegangen`,
-        lead: (saison: string) => `Für die ${COPY.shared.saisonNameBound(saison)} ist eine Bewerbung eingegangen.`,
-        named: (seats: readonly FLKontaktSeat[]) => `Darin bist du als ${seatsText(seats)} genannt.`,
-        others: "Die anderen Kontaktpersonen bestätigen selbst. Sag ihnen Bescheid.",
-        pending: "Noch offen",
-      },
       /**
        * A seat's link mail, and the fresh link „Sitz bearbeiten“ mails: each seat holds its own days, so it says one day
        * alone. It opens on its page's opening, `kontaktConfirmation.opening.named`, as every confirmation mail does.
@@ -454,9 +447,6 @@ export const SERVER_COPY = catalogue({
     /** A seat on a team's season: its sentences are the confirmation page's, `kontaktConfirmation`. */
     kontakt: {
       subject: (team: string) => `${COPY.page.entryConfirmation}: ${team}`,
-      /** A closed row's subject and button, which have nothing to confirm. */
-      closedSubject: (team: string) => `Dein Eintrag für ${team}`,
-      toEntry: "Zum Eintrag",
     },
 
     /** The sign-in code: no button, since a link carrying the code would sign in whoever opened a forwarded mail. */
@@ -544,8 +534,8 @@ export const SERVER_COPY = catalogue({
           handover: `Übergabe der ${ownerTier} gilt jetzt`,
           address: "Neue Adresse in der Verwaltung gilt jetzt",
         },
-      } satisfies Record<FLGrantDataChange | Exclude<FLGrantDataStage, "started" | "completed">, string> & {
-        completed: Record<Exclude<FLGrantDataChange, "granted" | "revoked">, string>;
+      } satisfies Record<FLGrantChange | Exclude<FLGrantNoticeStage, "started" | "completed">, string> & {
+        completed: Record<Exclude<FLGrantChange, "granted" | "revoked">, string>;
       },
       lead: {
         granted: (address: string) => `${address} bekommt Zugang zur Verwaltung.`,
@@ -935,7 +925,7 @@ export const SERVER_COPY = catalogue({
           `Jede Kontaktperson bestätigt ihren Eintrag innerhalb von ${boundBy(formatNumber(days), "Tagen")} über einen eigenen Link mit ihrem Geburtsdatum, oder sie widerspricht ihm. Das gilt auch, wenn die Liga sie selbst einträgt. Liegen an einer E-Mail-Adresse schon mehrere offene Links der Saison, bekommt sie keinen weiteren, außer die Liga sendet ihn. Das Mindestalter ist ${boundBy(formatNumber(otherAge), "Jahre")}. Für eine Trainerin oder einen Trainer ohne zweite Rolle ist es ${boundBy(formatNumber(trainerAge), "Jahre")}.`,
         // An objection's mail names the seat it emptied, never its holder.
         visibility:
-          "Sobald wir die Ansprechperson angeschrieben haben, erfährt sie die Rollen der anderen Kontaktpersonen. Widerspricht eine Kontaktperson, erfährt die Ansprechperson ihre Rolle, nicht ihren Namen. Die Kontaktpersonen eines Teams sehen in dessen Übersicht die Namen und Rollen der anderen und wer bestätigt hat. E-Mail-Adresse, Telefonnummer und Geburtsdatum der anderen sehen sie nicht.",
+          "Widerspricht eine Kontaktperson, erfährt die Ansprechperson ihre Rolle, nicht ihren Namen. Die Kontaktpersonen eines Teams sehen in dessen Übersicht die Namen und Rollen der anderen und wer bestätigt hat. E-Mail-Adresse, Telefonnummer und Geburtsdatum der anderen sehen sie nicht.",
         outcome:
           "Widerspricht eine Kontaktperson, entfernen wir ihre Angaben aus der Bewerbung. Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung und schreiben das allen, die ihren Eintrag bestätigt haben. Hat die Liga sie direkt bei einem Team eingetragen, löschen wir nur ihren Eintrag.",
       },
@@ -1231,8 +1221,8 @@ export const SERVER_COPY = catalogue({
       closed: "Das Bewerbungsfenster ist gerade geschlossen",
       over: "Die Saison ist vorbei",
       none: "Keine Bewerbung für diese Saison",
-      /** The outcome replacing the form, a replayed press alike. */
-      submitted: "Jede Kontaktperson bestätigt per E-Mail",
+      /** The outcome replacing the form, a replayed press alike, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
+      submitted: "Jede Kontaktperson bestätigt per E-\u2060Mail",
     },
   },
 
@@ -1249,8 +1239,8 @@ export const SERVER_COPY = catalogue({
      */
     objection: (link: TextLink<string>) => objectionRight(link),
     end: {
-      /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next. */
-      submitted: "Bestätige deine Registrierung per E-Mail",
+      /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole as the application's does. */
+      submitted: "Bestätige deine Registrierung per E-\u2060Mail",
       /** A paused link, as `bewerbung.end.closed` words a paused window; an ended season reads `bewerbung.end.over`. */
       closed: "Die Registrierung ist gerade geschlossen",
       kaderFull: "Der Kader ist voll",

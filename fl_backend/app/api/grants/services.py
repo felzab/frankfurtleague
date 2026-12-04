@@ -11,7 +11,6 @@ from app.api.outbox.schemas import FLGrantData
 from app.core.codes import Code
 from app.core.exceptions import APIError, FieldFault
 from app.core.security import refused_session, signed_in_since
-from app.shared.schemas.custom import as_utc
 from app.shared.schemas.literals import FLAdminTier
 
 OWNER: Final[FLAdminTier] = "owner"
@@ -19,9 +18,9 @@ ADMINISTRATION: Final[FLAdminTier] = "administration"
 
 
 def in_effect(row: Mapping[str, Any], now: datetime) -> bool:
-    """Whether a stored grant holds at `now`, the one comparison every reader in effect shares: a waiting row is who will hold."""
+    """Whether a stored grant holds at `now`, a waiting row holding nothing yet."""
 
-    return as_utc(row["effective_from"]) <= now.astimezone(UTC)
+    return row["effective_from"] <= now.astimezone(UTC)
 
 
 def admin_tier_of(address: str, grants: Sequence[Mapping[str, Any]]) -> FLAdminTier | None:
@@ -31,10 +30,7 @@ def admin_tier_of(address: str, grants: Sequence[Mapping[str, Any]]) -> FLAdminT
 
 
 def holds_an_owners_power(*, actor: str, grants: Sequence[Mapping[str, Any]]) -> bool:
-    """Whether this folded address's own row is `owner`, its session left to the caller.
-
-    One judgement for every refusal keyed on an owner's power, so no two of them can part on who holds it.
-    """
+    """Whether this folded address's own row is `owner`, its session left to the caller."""
 
     return admin_tier_of(actor, grants) == OWNER
 
@@ -42,7 +38,7 @@ def holds_an_owners_power(*, actor: str, grants: Sequence[Mapping[str, Any]]) ->
 def handover_due(grants: Sequence[Mapping[str, Any]], now: datetime) -> Mapping[str, Any] | None:
     """The row whose waiting handover has reached its date: at most one, a second being refused at its start."""
 
-    return next((grant for grant in grants if grant.get("owner_from") is not None and as_utc(grant["owner_from"]) <= now.astimezone(UTC)), None)
+    return next((grant for grant in grants if grant.get("owner_from") is not None and grant["owner_from"] <= now.astimezone(UTC)), None)
 
 
 def find_exists_refusal(*, address: str, grants: Sequence[Mapping[str, Any]]) -> FieldFault | None:
@@ -55,11 +51,7 @@ def find_exists_refusal(*, address: str, grants: Sequence[Mapping[str, Any]]) ->
 
 
 def find_only_owner_refusal(*, actor: str, auth_time: int, grants: Sequence[Mapping[str, Any]]) -> APIError | None:
-    """`grant_only_owner`: only the owner adds, removes, hands over or withdraws, judged inside the transaction.
-
-    The guard's refused session where the owner's row is dated after the sign-in: a handover completing between the
-    guard's read and this transaction dates the row anew, and a session older than it holds nothing of the role.
-    """
+    """`grant_only_owner`: only the owner adds, removes, hands over or withdraws, judged inside the transaction."""
 
     if not holds_an_owners_power(actor=actor, grants=grants):
         return APIError(HTTPStatus.FORBIDDEN, Code.GRANT_ONLY_OWNER)
@@ -67,22 +59,21 @@ def find_only_owner_refusal(*, actor: str, auth_time: int, grants: Sequence[Mapp
     # Here and never in `holds_an_owners_power`, whose other caller judges the owner's own erasure, which no session's
     # age may let through.
     own = next(grant for grant in grants if grant["address"] == actor)
-    if not signed_in_since(auth_time, as_utc(own["effective_from"])):
+    # A handover completing between the guard's read and this transaction dates the row anew, and a session older than
+    # it holds nothing of the role.
+    if not signed_in_since(auth_time, own["effective_from"]):
         return refused_session()
 
     return None
 
 
 def find_barred_refusal(*, barred: bool) -> FieldFault | None:
-    """`grant_barred` on the typed address: it is on the ban list, which another administrator decided.
-
-    The target's state, so 409: lifting the ban is what changes it. A handover asks it of the stored grant's address,
-    which no box holds, through `as_judged_on_stored_state`.
-    """
+    """`grant_barred` on the typed address: it is on the ban list, which another administrator decided."""
 
     if not barred:
         return None
 
+    # The target's state, so 409: lifting the ban is what changes it.
     return FieldFault(path=("email",), code=Code.GRANT_BARRED, status=HTTPStatus.CONFLICT)
 
 

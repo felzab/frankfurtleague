@@ -9,7 +9,6 @@ from app.api.spielbestaetigungen.services import (
     asked_with_its_move,
     compose_ansetzung,
     compose_spielbestaetigung,
-    deadline_of,
     notice_owed,
     parties_told_of_the_change,
     reason_to_close,
@@ -60,13 +59,10 @@ def row(party: dict[str, Any], **overrides: Any) -> dict[str, Any]:
 
 
 TEAM = {"kind": "team", "team_id": ALPHA}
-REFEREE = {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}
+SCHIEDSRICHTER_PARTY = {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}
 
 
 class TestTheDeadline:
-    def test_a_week_before_the_spiel(self):
-        assert deadline_of(date=days_after(day=TODAY, days=10), today=TODAY) == days_after(day=TODAY, days=3)
-
     def test_a_row_minted_inside_the_notice_period_is_due_today(self):
         """Read off the row the mint writes, so the deadline it stores is the one judged."""
 
@@ -79,10 +75,7 @@ class TestTheDeadline:
 
 class TestTheMintFirstAsksInsideItsWindow:
     def test_a_spiel_today_is_not_asked(self):
-        """The floor's edge, a day and not the kick-off: a match today is asked of nobody, though it kicks off hours from now.
-
-        A request asks ahead of the day, its deadline lying before it.
-        """
+        """The floor's edge is a day and not the kick-off: a request's deadline lies before the day, so a match today is asked of nobody."""
 
         assert request_is_due(spiel=spiel(date=TODAY), austritte={}, now=NOW, asked_before=False) is False
 
@@ -135,16 +128,20 @@ class TestWhyARowCloses:
                     "austritt",
                     id=f"the {kind} told of an exit, ahead of a no-show before the day",
                 )
-                for kind, party in (("club", TEAM), ("referee", REFEREE))
+                for kind, party in (("club", TEAM), ("referee", SCHIEDSRICHTER_PARTY))
             ),
-            pytest.param(REFEREE, {"schiedsrichter": None}, {}, "schiedsrichter_switched", id="the referee taken off"),
+            pytest.param(SCHIEDSRICHTER_PARTY, {"schiedsrichter": None}, {}, "schiedsrichter_switched", id="the referee taken off"),
             pytest.param(
-                REFEREE, {"schiedsrichter": None, "time": "19:00:00"}, {}, "schiedsrichter_switched", id="taken off, ahead of the move"
+                SCHIEDSRICHTER_PARTY,
+                {"schiedsrichter": None, "time": "19:00:00"},
+                {},
+                "schiedsrichter_switched",
+                id="taken off, ahead of the move",
             ),
             pytest.param(TEAM, {"schiedsrichter": None}, {}, None, id="a club's row keeps its referee change"),
             # A party taken off is told so, never of a call-off of a match it no longer plays or officiates.
             pytest.param(
-                REFEREE,
+                SCHIEDSRICHTER_PARTY,
                 {"schiedsrichter": None, "sonderereignis": "ausgefallen"},
                 {},
                 "schiedsrichter_switched",
@@ -159,7 +156,7 @@ class TestWhyARowCloses:
             ),
             # Told it no longer plays or officiates the match, never that it was decided, which reaches nobody.
             pytest.param(
-                REFEREE,
+                SCHIEDSRICHTER_PARTY,
                 {"schiedsrichter": None, "team1": {"team_id": ALPHA, "tore": 2}, "team2": {"team_id": BETA, "tore": 1}},
                 {},
                 "schiedsrichter_switched",
@@ -174,7 +171,7 @@ class TestWhyARowCloses:
             ),
             # Nor of the call-off an early no-show records.
             pytest.param(
-                REFEREE,
+                SCHIEDSRICHTER_PARTY,
                 {"schiedsrichter": None, "sonderereignis": "nichtantreten_team1"},
                 {},
                 "schiedsrichter_switched",
@@ -213,19 +210,19 @@ class TestADiscardEndsWhereAnAgreementWouldEnd:
 
 
 # `spiel()`'s kick-off, on the zone the request's clock reads, as the report's own rule converts it.
-KICK_OFF = clock.german_instant(spiel()["date"], spiel()["time"]).astimezone(clock.GERMANY)
+ANPFIFF = clock.german_instant(spiel()["date"], spiel()["time"]).astimezone(clock.GERMANY)
 
-A_MINUTE_BEFORE_AND_AT_THE_KICK_OFF = (KICK_OFF - timedelta(minutes=1), KICK_OFF)
+A_MINUTE_BEFORE_AND_AT_THE_ANPFIFF = (ANPFIFF - timedelta(minutes=1), ANPFIFF)
 
 
 class TestANoticeIsAboutASlotStillToCome:
     """Judged by the day instead, a party would be told of a match already under way, or not, by the hour the next pass ran."""
 
-    def test_a_call_off_entered_after_the_kick_off_tells_nobody(self):
+    def test_a_call_off_entered_after_the_anpfiff_tells_nobody(self):
         asked = row(TEAM, asked_at=TODAY)
         called_off = spiel(sonderereignis="ausgefallen")
 
-        owed = [notice_owed(row=asked, reason="cancelled", spiel=called_off, now=now) for now in A_MINUTE_BEFORE_AND_AT_THE_KICK_OFF]
+        owed = [notice_owed(row=asked, reason="cancelled", spiel=called_off, now=now) for now in A_MINUTE_BEFORE_AND_AT_THE_ANPFIFF]
 
         assert owed == [True, False]
 
@@ -250,26 +247,19 @@ class TestANoticeIsAboutASlotStillToCome:
         assert notice_owed(row=row(TEAM, asked_at=None), reason="cancelled", spiel=spiel(sonderereignis="ausgefallen"), now=NOW) is False
 
     def test_a_closing_other_than_a_move_is_about_the_slot_its_row_asked(self):
-        """The fixture moved a week on and its referee taken off, both after the kick-off: the referee is told nothing.
+        """The referee change ranks ahead of the move, so its notice would be about a slot gone by: the referee is told nothing."""
 
-        Only a move's notice names the slot moved to. The referee change ranks ahead of the move, so its notice would be
-        about the slot gone by, and the referee was never asked about the new one.
-        """
-
-        asked = row(REFEREE, asked_at=TODAY)
+        asked = row(SCHIEDSRICHTER_PARTY, asked_at=TODAY)
         moved_and_taken_off = spiel(schiedsrichter=None, date=days_after(day=spiel()["date"], days=7))
 
         # The premise: the close shuts the row for the referee change, not the move.
-        assert reason_to_close(row=asked, spiel=moved_and_taken_off, austritte={}, now=KICK_OFF) == "schiedsrichter_switched"
-        assert notice_owed(row=asked, reason="schiedsrichter_switched", spiel=moved_and_taken_off, now=KICK_OFF) is False
+        assert reason_to_close(row=asked, spiel=moved_and_taken_off, austritte={}, now=ANPFIFF) == "schiedsrichter_switched"
+        assert notice_owed(row=asked, reason="schiedsrichter_switched", spiel=moved_and_taken_off, now=ANPFIFF) is False
 
 
 class TestASaveNamesOnlyThoseItsOwnChangeTells:
     def test_a_second_move_before_the_pass_names_nobody_the_first_already_tells(self):
-        """A row the first move already closes is that move's mail: named again, the editor's question would promise a second one.
-
-        The pass sends one notice per row, at the close, whichever save left the fixture where it stands.
-        """
+        """The pass sends one notice per row, so a row the first move closes is that move's mail and a second save names it no more."""
 
         asked = [row(TEAM, asked_at=TODAY)]
         first, second = spiel(time="19:00:00"), spiel(time="20:00:00")
@@ -295,7 +285,7 @@ class TestASaveNamesOnlyThoseItsOwnChangeTells:
         assert told == [TEAM, opponent]
 
 
-class TestATeamsPagesDropARowItsMatchDecided:
+class TestATeamsPagesDropARowItsSpielDecided:
     @pytest.mark.parametrize(
         "decided",
         [pytest.param({"ergebnis": "2:1"}, id="a result"), pytest.param({"sonderereignis": "nichtantreten_team2"}, id="a no-show")],
@@ -308,7 +298,7 @@ class TestATeamsPagesDropARowItsMatchDecided:
         state = AnsetzungState(spiel=spiel(**decided), junctions=[])
 
         assert (
-            team_state_of(spielbestaetigung_raw=unclosed, ansetzung_state=state, now=KICK_OFF + timedelta(hours=2), vorschlag_open=None) is None
+            team_state_of(spielbestaetigung_raw=unclosed, ansetzung_state=state, now=ANPFIFF + timedelta(hours=2), vorschlag_open=None) is None
         )
 
     @pytest.mark.parametrize("answer", [pytest.param(None, id="unanswered"), pytest.param({"kind": "declined"}, id="declined")])

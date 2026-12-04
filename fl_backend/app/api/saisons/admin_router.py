@@ -1,15 +1,15 @@
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Annotated, Any, Literal, NamedTuple
+from typing import Any, Literal, NamedTuple
 
-from fastapi import APIRouter, Body, status
+from fastapi import APIRouter, status
 from pymongo import AsyncMongoClient, ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import PyMongoError
-from pymongo.results import InsertOneResult
 
-from app.api.aufstellungen.crud import remove_the_seasons_aufstellungen
+from app.api.aufstellungen.crud import remove_the_saisons_aufstellungen
 from app.api.grants.guard import ADMIN_TIER
 from app.api.invitations.schemas import (
     FLInvitation,
@@ -23,7 +23,6 @@ from app.api.invitations.services import (
     build_live_team_filter,
     compose_invitation,
     compose_revocation_update,
-    find_invitation_saison_past_refusal,
     owed_invitation_mails,
     plan_invitation_mail,
 )
@@ -34,15 +33,13 @@ from app.api.saisons.crud import (
     listed_create_state,
     pull_create_state,
     pull_finale_by_saison,
-    saisons_with_a_spiel_taken_place,
 )
 from app.api.saisons.overview import SPIELE_AS, FLSaisonOverviewResponse, build_overview_pipeline, overview_of
 from app.api.saisons.schemas import (
-    FLGenerateSpielplanPayload,
+    SAISON_FRAME_ORDER,
     FLGruppenNamesAdapter,
     FLPatchSaisonPayload,
     FLPostSaisonPayload,
-    FLPostSaisonResponse,
     FLSaisonActRefusals,
     FLSaisonAdmin,
     FLSaisonAdminIncomingTeam,
@@ -57,13 +54,16 @@ from app.api.saisons.schemas import (
 )
 from app.api.saisons.services import (
     RECORDED_FACT_FIELDS,
+    WORKABLE_SHAPES,
     decided_podium,
     find_activation_refusal,
     find_berichte_refusal,
     find_gruppe_swap_refusal,
+    find_registrierung_window_refusal,
     find_rules_freeze_refusal,
     find_rules_refusal,
     find_saison_create_refusal,
+    find_saison_past_refusal,
     find_saison_span_refusal,
     find_saison_start_austritt_refusal,
     find_saison_start_refusal,
@@ -72,14 +72,14 @@ from app.api.saisons.services import (
     find_undraw_refusal,
     has_started,
     holds_a_recorded_fact,
-    workable_shapes,
 )
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
 from app.api.spielberichte.crud import count_submitted_berichte
+from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
+from app.api.spielbestaetigungen.services import changes_keyed_by_version
 from app.api.spiele.crud import bracket_faults_of
 from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternalListAdapter, has_taken_place, unplayed_filter
 from app.api.spieler.services import CAPPED_KADER_ROW
-from app.core import clock
 from app.core.codes import Code
 from app.core.concurrency import concurrently
 from app.core.crud import (
@@ -92,6 +92,7 @@ from app.core.crud import (
     patch_one_in_db,
     post_many_to_db,
     post_one_to_db,
+    pull_and_anchor_one_in_db,
     pull_many_from_db,
     pull_one_from_db,
     pull_whole_from_db,
@@ -112,10 +113,12 @@ from app.core.dependencies import (
     SaisonsReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
+    SchiedsrichterCollection,
     SchiedsrichterReadCollection,
     SpielberichteCollection,
     SpielberichteReadCollection,
     SpielbestaetigungenCollection,
+    SpielbestaetigungenReadCollection,
     SpieleCollection,
     SpieleReadCollection,
     SpielorteReadCollection,
@@ -128,7 +131,7 @@ from app.core.logging import fl_logger
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.transactions import transact
-from app.shared.schemas.literals import FLGruppenNames
+from app.shared.schemas.literals import SIDES
 from app.shared.schemas.responses import FLVersionResponse
 
 router = APIRouter(
@@ -144,20 +147,16 @@ async def _rewrite_gruppenphase_sides(
     spiele_collection: AsyncCollection,
     session: AsyncClientSession,
 ) -> None:
-    """Rewrite each club's side of these fixtures to the other, by its `team_id` alone.
+    """Rewrite each club's side of these fixtures to the other, naming them by `_id` so a pass never swaps back what the last wrote."""
 
-    Neither the club's name nor `tore` moves: every read joins a side's name from its season row, and goals belong to
-    whoever scored them: a swap runs only before the season's start, when the save refuses a result. Named by `_id` from a snapshot
-    read before any write: filtering on the club would let the second pass match what the first just wrote and swap it
-    back.
-    """
-
+    # Neither a name nor `tore` moves: every read joins a side's name from its season row, and a swap runs only before
+    # the season's start, when the save refuses a result.
     other_of = {team_ids[0]: team_ids[1], team_ids[1]: team_ids[0]}
 
     # One `update_many` writes one path with one value, so the passes split by `(slot, occupant)`.
     by_pass: dict[tuple[str, Any], list[Any]] = {}
     for spiel in spiele:
-        for slot in ("team1", "team2"):
+        for slot in SIDES:
             occupant = (spiel.get(slot) or {}).get("team_id")
             if occupant in other_of:
                 by_pass.setdefault((slot, occupant), []).append(spiel["_id"])
@@ -169,6 +168,10 @@ async def _rewrite_gruppenphase_sides(
             update={"$set": {f"{slot}.team_id": other_of[occupant]}},
             session=session,
         )
+
+
+def _code_of(refusal: APIError | None) -> Code | None:
+    return None if refusal is None else refusal.error_code
 
 
 @router.get("", summary="Every Saison for the admin surfaces")
@@ -184,8 +187,8 @@ async def get_saisons_admin(
     now, or null.
     """
 
-    # Oldest first: a season's id is its starting year.
-    saisons_raw = await pull_whole_from_db(collection=saisons_collection, db_filter={}, sort_by=[("_id", 1)])
+    # Newest first, as every season list orders them: a season's id is its starting year.
+    saisons_raw = await pull_whole_from_db(collection=saisons_collection, db_filter={}, sort_by=list(SAISON_FRAME_ORDER.items()))
 
     saison_ids = [str(raw["_id"]) for raw in saisons_raw]
     finale_by_saison, teams_by_saison, spiele_by_saison = await concurrently(
@@ -210,7 +213,7 @@ async def get_saisons_admin(
         {
             "saisons": saisons,
             "next_saison_id": next_saison_id,
-            "refusals": FLSaisonsAdminRefusals(create=None if create_refusal is None else create_refusal.error_code),
+            "refusals": FLSaisonsAdminRefusals(create=_code_of(create_refusal)),
         }
     )
 
@@ -275,8 +278,8 @@ async def get_saison_admin(
         ),
     )
     recorded_spiele = sum(1 for spiel in recorded_rows if holds_a_recorded_fact(spiel))
-    # The rows a first draw refuses on, and the undraw and the replace remove: the season is drawn exactly while it holds
-    # one, so the editor offers the draw's acts where their writes take them. The draw that wrote them dated the season.
+    # Drawn exactly while it holds a fixture, as the draw refuses and the undraw removes, so the editor offers the acts
+    # their writes take.
     spielplan = (
         None
         if not recorded_rows
@@ -286,9 +289,6 @@ async def get_saison_admin(
             generated_at=FLSaisonSpielplan.model_validate(saison_raw["spielplan"]).generated_at,
         )
     )
-
-    def code_of(refusal: APIError | None) -> Code | None:
-        return None if refusal is None else refusal.error_code
 
     entered = {row["team_id"] for row in rows}
     saison = FLSaisonAdmin.model_validate(
@@ -301,32 +301,23 @@ async def get_saison_admin(
     )
 
     # Withdrawn rows included, as the draw counts them: a club that left keeps its place.
-    occupancy: dict[FLGruppenNames, int] = {}
-    for row in rows:
-        occupancy[row["gruppe"]] = occupancy.get(row["gruppe"], 0) + 1
-
-    def draw_refusal(*, replace: bool) -> APIError | None:
-        return find_spielplan_refusal(
-            saison_status=saison_status,
-            spiele_drawn=len(recorded_rows),
-            rules=saison.rules,
-            occupancy_by_gruppe=occupancy,
-            replace=replace,
-            recorded_spiele=recorded_spiele,
-        )
+    occupancy = Counter(row["gruppe"] for row in rows)
 
     return FLSaisonAdminResponse(
         saison=saison,
         teams=[FLSaisonAdminTeam.model_validate(row) for row in rows],
         incoming_teams=[FLSaisonAdminIncomingTeam.model_validate(team) for team in teams if team["_id"] not in entered],
-        shapes=workable_shapes(saison.rules),
+        shapes=list(WORKABLE_SHAPES),
         spielplan=spielplan,
         refusals=FLSaisonActRefusals(
-            activate=code_of(activation[1]),
-            # The draw's own judgement of the stored rules, the ones both presses draw, over the clubs entered.
-            create=code_of(draw_refusal(replace=False)),
-            recreate=code_of(draw_refusal(replace=True) or find_berichte_refusal(berichte=berichte)),
-            undraw=code_of(_find_undraw_refusal_of(saison_status=saison_status, recorded_spiele=recorded_spiele, berichte=berichte)),
+            activate=_code_of(activation[1]),
+            # The draw's own judgement of the stored rules, the ones its press draws, over the clubs entered.
+            create=_code_of(
+                find_spielplan_refusal(
+                    saison_status=saison_status, spiele_drawn=len(recorded_rows), rules=saison.rules, occupancy_by_gruppe=occupancy
+                )
+            ),
+            undraw=_code_of(_find_undraw_refusal_of(saison_status=saison_status, recorded_spiele=recorded_spiele, berichte=berichte)),
         ),
         invitations=[
             FLInvitationLinkRow(
@@ -350,6 +341,7 @@ async def get_saison_overview(
     spielorte_collection: SpielorteReadCollection,
     schiedsrichter_collection: SchiedsrichterReadCollection,
     germany_now: GermanyNow,
+    today: GermanDay,
 ) -> FLSaisonOverviewResponse:
     """The administrator's Übersicht for one season: its open work on the cards `due`, `ergebnisse`, `dates` and `bewerbungen`.
 
@@ -357,18 +349,16 @@ async def get_saison_overview(
     among it.
     """
 
-    read = await aggregate_many_from_db(
-        collection=saisons_collection, pipeline=build_overview_pipeline(saison_id=saison_id, today=clock.german_day(germany_now))
-    )
+    read = await aggregate_many_from_db(collection=saisons_collection, pipeline=build_overview_pipeline(saison_id=saison_id, today=today))
     if not read:
         raise DocumentNotFoundError()
 
-    (season,) = read
+    (saison,) = read
     # The internal fixture, which the fault walk needs; every row serves it in the admin shape.
-    spiele = FLSpielJoinedInternalListAdapter.validate_python(season[SPIELE_AS])
+    spiele = FLSpielJoinedInternalListAdapter.validate_python(saison[SPIELE_AS])
     faults = await bracket_faults_of(
         spiele=spiele,
-        rules=FLSaisonRules.model_validate(season["rules"]),
+        rules=FLSaisonRules.model_validate(saison["rules"]),
         saison_id=saison_id,
         spiele_collection=spiele_collection,
         teams_collection=teams_collection,
@@ -376,26 +366,26 @@ async def get_saison_overview(
         schiedsrichter_collection=schiedsrichter_collection,
     )
 
-    return overview_of(read=season, spiele=spiele, faults=faults, now=germany_now)
+    return overview_of(read=saison, spiele=spiele, faults=faults, now=germany_now)
 
 
 @router.post(
     "",
-    status_code=201,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Create a Saison",
 )
 async def post_saison(
     saison_data: FLPostSaisonPayload,
     saisons_collection: SaisonsCollection,
     db: DBClient,
-) -> FLPostSaisonResponse:
-    """Create the next season, always `future`, from its two days, answering the id it minted.
+) -> None:
+    """Create the next season, always `future`, from its two days.
 
     Its id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league
     holds at most one planned season.
     """
 
-    async def enter_the_season(session: AsyncClientSession) -> InsertOneResult:
+    async def enter_the_saison(session: AsyncClientSession) -> None:
         state = await pull_create_state(saisons_collection=saisons_collection, session=session)
         refuse(find_saison_create_refusal(future_stands=state.future_stands))
         refuse(find_shape_refusal(stored=None, proposed=state.rules))
@@ -410,7 +400,7 @@ async def post_saison(
                 spieltag_spans=[],
             ),
         )
-        created = await post_one_to_db(
+        await post_one_to_db(
             collection=saisons_collection,
             document={
                 **saison_data.model_dump(mode="json"),
@@ -424,13 +414,7 @@ async def post_saison(
         )
         await record_act(collection=saisons_collection, action="saison.created", saison_id=state.saison_id, session=session)
 
-        return created
-
-    post_operation = await transact(db, enter_the_season)
-
-    return FLPostSaisonResponse(
-        created_id=str(post_operation.inserted_id),
-    )
+    await transact(db, enter_the_saison)
 
 
 @router.patch(
@@ -462,36 +446,34 @@ async def patch_saison(
 
         # Disqualified rows included: a team never leaves a season. The same read says whether any club's exit is
         # stored, which a start moved later must not leave on a season reading as unstarted.
-        occupancy: dict[Any, int] = {}
-        austritt_stored = False
-        for row in await pull_whole_from_db(
+        entered_rows = await pull_whole_from_db(
             collection=saison_teams_collection, db_filter={"saison_id": saison_id}, projection={"gruppe": 1, "austritt": 1}, session=session
-        ):
-            gruppe = row.get("gruppe")
-            if gruppe is not None:
-                occupancy[gruppe] = occupancy.get(gruppe, 0) + 1
-            austritt_stored = austritt_stored or row.get("austritt") is not None
+        )
+        occupancy = Counter(row["gruppe"] for row in entered_rows)
+        austritt_stored = any(row.get("austritt") is not None for row in entered_rows)
 
-        # In the transaction's session: what `rules_shape_after_spielplan` freezes is the draw, and only a draw or an
-        # undraw moves whether a fixture stands, and both write `saisons`, so one landing under this save conflicts.
-        drawn = await spiele_collection.find_one({"saison_id": saison_id}, {"_id": 1}, session=session) is not None
+        # In the transaction's session: what the shape rule freezes is the draw, and only a draw or an undraw moves
+        # whether a fixture stands, and both write `saisons`, so one landing under this save conflicts.
+        recorded_rows = await _pull_recorded_fact_rows(spiele_collection=spiele_collection, saison_id=saison_id, session=session)
+        drawn = bool(recorded_rows)
+        taken_place = any(has_taken_place(spiel) for spiel in recorded_rows)
 
-        largest_kader_rows = await (
-            await saison_spieler_collection.aggregate(
-                [
-                    {"$match": {"saison_id": saison_id, **CAPPED_KADER_ROW}},
-                    {"$group": {"_id": "$team_id", "held": {"$sum": 1}}},
-                    {"$sort": {"held": -1}},
-                    {"$limit": 1},
-                ],
-                session=session,
-            )
-        ).to_list(length=1)
+        largest_kader_rows = await aggregate_many_from_db(
+            collection=saison_spieler_collection,
+            pipeline=[
+                {"$match": {"saison_id": saison_id, **CAPPED_KADER_ROW}},
+                {"$group": {"_id": "$team_id", "held": {"$sum": 1}}},
+                {"$sort": {"held": -1}},
+                {"$limit": 1},
+            ],
+            session=session,
+            # The squad index's, without which the match walks every squad row of every kept season.
+            collation=GERMAN_COLLATION,
+        )
         largest_kader = int(largest_kader_rows[0]["held"]) if largest_kader_rows else 0
 
-        # Dated rows only, filtered in the query rather than after `str()`: a generated matchday carries
-        # no span until somebody sets one, and a null stringified to "None" sorts above every date and
-        # would be reported as falling outside the season.
+        # Dated rows only, filtered in the query, since an undated matchday's null stringified to "None" sorts above every
+        # date and would be reported as falling outside the season.
         spieltag_spans = [
             (str(row["start"]), str(row["end"]))
             for row in await pull_whole_from_db(
@@ -501,10 +483,6 @@ async def patch_saison(
                 session=session,
             )
         ]
-
-        taken_place = saison_id in await saisons_with_a_spiel_taken_place(
-            spiele_collection=spiele_collection, saison_ids=[saison_id], session=session
-        )
 
         # Validated, not read raw: a season missing a rules key fails here rather than comparing
         # against a default nobody chose.
@@ -537,6 +515,7 @@ async def patch_saison(
                 rules=None if rules else saison_data.rules,
                 spieltag_spans=spieltag_spans,
             ),
+            find_registrierung_window_refusal(start_date=saison_data.start_date, registrierung=saison_data.registrierung),
         )
 
         # `AFTER`, read back inside the transaction at no extra round trip: the version answered is the one this commit stores.
@@ -575,11 +554,7 @@ async def _judge_the_activation(
     spieltage_collection: ReadCollection,
     session: AsyncClientSession | None,
 ) -> tuple[list[Any], APIError | None]:
-    """The seasons activating this one would close, and why it must be refused, or `None`.
-
-    Read by the activation in its transaction and by the editor's read outside one, so the act the editor offers is the act
-    the write takes.
-    """
+    """The seasons activating this one would close, and why it must be refused, or `None`, judged alike by the write and the editor."""
 
     # `$ne` on the target, so re-activating the current season is not blocked by its own fixtures.
     outgoing = await pull_whole_from_db(
@@ -616,14 +591,7 @@ async def _judge_the_activation(
 async def _pull_recorded_fact_rows(
     *, spiele_collection: ReadCollection, saison_id: str, session: AsyncClientSession | None
 ) -> list[Mapping[str, Any]]:
-    """The season's fixtures as `holds_a_recorded_fact` and `has_taken_place` read them.
-
-    The first is what the planning window of the replace and the undraw turns on, the second the start's lock. The
-    predicates' own fields, so the projection cannot fall behind what either reads: a venue, a referee or an admin's
-    note is work a replace would destroy, and the window closes on one exactly as on a result. Read one over the cap and
-    refused past it: a truncated list counts fewer records than the season holds, and the window opens on work the
-    removal would destroy, or the start stays open while a fixture that took place fell past the page.
-    """
+    """The season's fixtures on the recorded-fact and taken-place predicates' own fields, so the projection never falls behind them."""
 
     return await pull_whole_from_db(
         collection=spiele_collection,
@@ -736,18 +704,18 @@ async def swap_gruppen(
     saisons_collection: SaisonsCollection,
     saison_teams_collection: SaisonTeamsCollection,
     spiele_collection: SpieleCollection,
+    spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
+    schiedsrichter_collection: SchiedsrichterCollection,
+    outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
+    germany_now: GermanyNow,
 ) -> None:
     """Exchange the groups of two clubs entered in this season, as one write.
 
     Every group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither
-    `tore` nor `austritt` moves.
+    `tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.
     """
-
-    # A read first, so an unknown season is a 404 rather than a 409 about clubs holding no row in it. It is also what
-    # judges the path id ahead of every write: an id of any other width names no season.
-    await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
 
     async def exchange_the_two_gruppen(session: AsyncClientSession) -> None:
         both_ids = [swap_data.team1_id, swap_data.team2_id]
@@ -762,13 +730,13 @@ async def swap_gruppen(
         # rather than being written onto the other club.
         gruppe_of = {row["team_id"]: FLGruppenNamesAdapter.validate_python(row["gruppe"]) for row in rows}
 
-        saison_raw = await pull_one_from_db(
+        # A season id naming nothing, an id of any other width among them, raises the 404 here, ahead of the refusal about
+        # clubs holding no row in it and of every write. Anchored, so the start and the status this is judged on belong to
+        # its write set: `PATCH /saisons/{saison_id}` moves the one and `activate_saison` the other, each writing this
+        # document, so either landing under the judgement conflicts and the retry judges the season it left.
+        saison_raw = await pull_and_anchor_one_in_db(
             collection=saisons_collection, db_filter={"_id": saison_id}, projection={"status": 1, "start_date": 1}, session=session
         )
-        # Anchored, so the start and the status this is judged on belong to its write set: `PATCH /saisons/{saison_id}`
-        # moves the one and `activate_saison` the other, each writing this document, so either landing under the
-        # judgement conflicts and the retry judges the season it left.
-        await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
 
         refuse(
             find_gruppe_swap_refusal(
@@ -779,21 +747,33 @@ async def swap_gruppen(
             )
         )
 
-        gruppenphase_spiele = await pull_whole_from_db(
-            collection=spiele_collection,
+        # Named and with each version, as the notices to the parties a lift told read them.
+        stored = await pull_told_spiele(
+            spiele_collection=spiele_collection,
             db_filter={
                 "saison_id": saison_id,
                 "saison_phase": "gruppenphase",
                 "$or": [{"team1.team_id": {"$in": both_ids}}, {"team2.team_id": {"$in": both_ids}}],
             },
-            projection=["team1.team_id", "team2.team_id"],
             session=session,
         )
 
         await _rewrite_gruppenphase_sides(
-            spiele=gruppenphase_spiele,
+            spiele=list(stored.values()),
             team_ids=both_ids,
             spiele_collection=spiele_collection,
+            session=session,
+        )
+        # No club holds an exit before the season's start, which a swap runs ahead of.
+        changed = await pull_told_spiele(spiele_collection=spiele_collection, db_filter={"_id": {"$in": list(stored)}}, session=session)
+        await owe_the_told_notices_in_session(
+            changes=changes_keyed_by_version(stored=stored, changed=changed, austritte={}),
+            saison_id=saison_id,
+            spielbestaetigungen_collection=spielbestaetigungen_collection,
+            saison_teams_collection=saison_teams_collection,
+            schiedsrichter_collection=schiedsrichter_collection,
+            outbox_collection=outbox_collection,
+            now=germany_now,
             session=session,
         )
 
@@ -829,25 +809,16 @@ async def post_spielplan(
     saison_teams_collection: SaisonTeamsCollection,
     spiele_collection: SpieleCollection,
     spieltage_collection: SpieltageCollection,
-    spielbestaetigungen_collection: SpielbestaetigungenCollection,
-    spielberichte_collection: SpielberichteCollection,
-    aufstellungen_collection: AufstellungenCollection,
     db: DBClient,
-    # An absent body is `replace: false`, so a first draw needs no confirmation and nothing replaces
-    # a season by leaving the flag out.
-    spielplan_data: Annotated[FLGenerateSpielplanPayload, Body(default_factory=FLGenerateSpielplanPayload)],
     today: GermanDay,
 ) -> None:
     """Draw the whole season at once, every matchday and every fixture undated, from the season's rules.
 
-    `replace` first deletes what a planned season holds, its fixtures' confirmations, reports and line-ups with it;
-    nothing writes the removed rows back.
+    A drawn season is drawn again after its undraw.
     """
 
-    # A read first, so an unknown season is a 404 rather than a refusal about what it does not hold.
-    await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
-
-    async def draw_the_whole_season(session: AsyncClientSession) -> None:
+    async def draw_the_whole_saison(session: AsyncClientSession) -> None:
+        # A season id naming nothing raises the 404 here, ahead of any refusal about what it does not hold.
         saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
         rules = FLSaisonRules.model_validate(saison_raw["rules"])
 
@@ -855,77 +826,33 @@ async def post_spielplan(
         entered_rows = await pull_whole_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id},
-            # `name` and `shorthand` off the junction: that is the name the season is played under,
-            # and `teams` may since have been renamed.
-            projection=["team_id", "gruppe", "name", "shorthand"],
+            projection=["team_id", "gruppe"],
             session=session,
         )
 
-        occupancy: dict[FLGruppenNames, int] = {}
-        for row in entered_rows:
-            gruppe = row["gruppe"]
-            occupancy[gruppe] = occupancy.get(gruppe, 0) + 1
-
-        # Listed rather than counted: one read answers `spielplan_already_drawn` and supplies what
-        # `spielplan_replace_outside_its_window` weighs, so the two cannot disagree about what a replace would destroy.
-        stored_spiele = await _pull_recorded_fact_rows(spiele_collection=spiele_collection, saison_id=saison_id, session=session)
+        occupancy = Counter(row["gruppe"] for row in entered_rows)
 
         refuse(
             find_spielplan_refusal(
                 saison_status=str(saison_raw["status"]),
-                spiele_drawn=len(stored_spiele),
+                spiele_drawn=await spiele_collection.count_documents({"saison_id": saison_id}, session=session),
                 rules=rules,
                 occupancy_by_gruppe=occupancy,
-                replace=spielplan_data.replace,
-                recorded_spiele=sum(1 for spiel in stored_spiele if holds_a_recorded_fact(spiel)),
             )
         )
-        if spielplan_data.replace:
-            # Ahead of the rules, so the administrator reads the reports first. A report written since this snapshot
-            # anchors its fixture and the season, which the replace deletes and writes below, so the two conflict and the
-            # retry counts it.
-            refuse(
-                find_berichte_refusal(
-                    berichte=await count_submitted_berichte(
-                        spielberichte_collection=spielberichte_collection, saison_id=saison_id, session=session
-                    )
-                )
-            )
 
-        # `stored=None` is the create's reading, and the one this wants: every rule judging the numbers alone fires on
-        # the stored rules, which a save judged only against the rules it replaced, and every rule judging a standing
-        # fixture is skipped, each of those weighing a draw about to cease to exist. On the status line alone: the draw's
-        # body has no rules box for a field to name. The span is not judged again: every create and every save judge it
-        # whole against the rules they store.
+        # `stored=None`, the create's reading, judges the stored rules' numbers afresh and skips every rule weighing a
+        # standing fixture, which a season not yet drawn holds none of, its refusal reaching the status line alone.
         refuse(find_shape_refusal(stored=None, proposed=rules))
         refuse(as_judged_on_stored_state(find_rules_refusal(stored=None, proposed=rules, occupancy_by_gruppe=occupancy)))
 
-        # `find_wiring_refusal`, `judge_spieltag_occupancy`, `find_clash_refusal` and
-        # `find_eligibility_refusal` are all unasked: each judges one payload against a stored season,
-        # and would see a draw half written. The construction is what is verified instead.
+        # No fixture's payload judgement is asked: each judges one payload against a stored season and would see a draw
+        # half written, so the construction is what is verified instead.
         drawn = draw_spielplan(
             saison_id=saison_id,
             rules=rules,
-            entered=[
-                EnteredTeam(
-                    row_id=row["_id"],
-                    team_id=row["team_id"],
-                    gruppe=row["gruppe"],
-                    name=str(row["name"]),
-                    shorthand=str(row["shorthand"]),
-                )
-                for row in entered_rows
-            ],
+            entered=[EnteredTeam(row_id=row["_id"], team_id=row["team_id"], gruppe=row["gruppe"]) for row in entered_rows],
         )
-
-        # Both collections together, fixtures first, the reverse of the draw's write order, as the undraw removes them.
-        if spielplan_data.replace:
-            # Not extracted, though `delete_spielplan` repeats it: two sites are no pattern yet.
-            await delete_many_from_db(collection=spielbestaetigungen_collection, db_filter={"saison_id": saison_id}, session=session)
-            await delete_many_from_db(collection=spielberichte_collection, db_filter={"saison_id": saison_id}, session=session)
-            await remove_the_seasons_aufstellungen(aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, session=session)
-            await delete_many_from_db(collection=spiele_collection, db_filter={"saison_id": saison_id}, session=session)
-            await delete_many_from_db(collection=spieltage_collection, db_filter={"saison_id": saison_id}, session=session)
 
         # Matchdays first: every fixture already carries the `spieltag_id` of a row in this list, the
         # draw having generated both ids together rather than reading one back.
@@ -945,16 +872,11 @@ async def post_spielplan(
             expected_version=None,
             return_document=ReturnDocument.BEFORE,
         )
-        await record_act(
-            collection=saisons_collection,
-            action="saison.spielplan_recreated" if spielplan_data.replace else "saison.spielplan_created",
-            saison_id=saison_id,
-            session=session,
-        )
+        await record_act(collection=saisons_collection, action="saison.spielplan_created", saison_id=saison_id, session=session)
 
     # `transact`, not a bare `start_transaction`, and a retry is safe because the draw
     # generates its own ids and wires by `spiel_nr`, never by one.
-    await transact(db, draw_the_whole_season)
+    await transact(db, draw_the_whole_saison)
 
 
 @router.delete(
@@ -977,7 +899,7 @@ async def delete_spielplan(
     Undoing the draw reopens the shape rules to an edit and the groups to an entry.
     """
 
-    async def undraw_the_whole_season(session: AsyncClientSession) -> None:
+    async def undraw_the_whole_saison(session: AsyncClientSession) -> None:
         # A season id naming nothing raises the 404 here.
         saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
 
@@ -1000,7 +922,7 @@ async def delete_spielplan(
         # all, each naming the fixture it is about.
         await delete_many_from_db(collection=spielbestaetigungen_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spielberichte_collection, db_filter={"saison_id": saison_id}, session=session)
-        await remove_the_seasons_aufstellungen(aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, session=session)
+        await remove_the_saisons_aufstellungen(aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, session=session)
         await delete_many_from_db(collection=spiele_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spieltage_collection, db_filter={"saison_id": saison_id}, session=session)
 
@@ -1019,15 +941,11 @@ async def delete_spielplan(
 
     # `transact`, not a bare `start_transaction`, and a retry is safe because the undraw
     # removes a set by filter rather than by any id it read.
-    await transact(db, undraw_the_whole_season)
+    await transact(db, undraw_the_whole_saison)
 
 
 async def _entered_teams(*, saison_teams_collection: ReadCollection, saison_id: str) -> list[Mapping[str, Any]]:
-    """Every team this season holds, ordered as its other lists are.
-
-    Read one over the cap and refused past it: a truncated list silently leaves teams unmailed, which is what this press
-    exists to stop.
-    """
+    """Every team this season holds, ordered as its other lists are."""
 
     return await pull_whole_from_db(
         collection=saison_teams_collection,
@@ -1052,10 +970,7 @@ async def _plan_the_mail(
     saison_teams_collection: ReadCollection,
     invitations_collection: ReadCollection,
 ) -> list[_PlannedTeam]:
-    """Every team of the season planned by `plan_invitation_mail`, the function the press decides each team by.
-
-    Read outside any transaction, for the editor's read: the press plans each team again in its own.
-    """
+    """Every team of the season planned as the press decides each, read outside any transaction for the editor."""
 
     entered = await _entered_teams(saison_teams_collection=saison_teams_collection, saison_id=saison_id)
     team_ids = [team["team_id"] for team in entered]
@@ -1098,19 +1013,10 @@ async def _mail_one_team(
     today: str,
     now: datetime,
 ) -> _PressOutcome:
-    """One team's whole share of the press, its revoke, its fresh row and the mails it owes, in a transaction of its own.
-
-    Per team rather than one for all: a season's worth of mints in one transaction would take back
-    the teams already done on a write conflict. A team's commit holds its fresh row and every mail
-    owed about it together, so no team is left holding a link nobody is owed.
-    """
+    """One team's share of the press in a transaction of its own, so a conflict takes back no other team and no row stands unmailed."""
 
     async def mint_where_the_team_qualifies(session: AsyncClientSession) -> _PressOutcome:
-        """The invite and its mails alone are read in-session.
-
-        The withdrawal and the contacts come from the read before the loop, so a retry re-decides on those as they stood
-        then.
-        """
+        """The invite and its mails alone are read in-session; a retry re-decides on the withdrawal and the contacts the loop read."""
 
         live = await pull_many_from_db(
             collection=invitations_collection,
@@ -1153,7 +1059,7 @@ async def _mail_one_team(
                 team_id=team["team_id"],
                 team_name=team["name"],
                 saison_id=saison_id,
-                recipient=plan.recipient,
+                recipients=plan.recipients,
                 occasion="dispatch",
             ),
             now=now,
@@ -1205,7 +1111,7 @@ async def post_invitations_mail(
     """
 
     saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"])
-    refuse(find_invitation_saison_past_refusal(saison_status=str(saison_raw["status"])))
+    refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
     entered = await _entered_teams(saison_teams_collection=saison_teams_collection, saison_id=saison_id)
 

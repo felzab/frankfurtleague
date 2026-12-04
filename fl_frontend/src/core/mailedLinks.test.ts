@@ -67,8 +67,9 @@ const FACTS: DataPerKind = {
     team_id: "6890a1b2c3d4e5f607250011",
   },
   spiel_einteilung: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, moved_from: null },
-  spiel_moved: { kind: "spiel_moved", appointment: APPOINTMENT, moved_to: null, stays: false, recipient: "team" },
-  spiel_cancelled: { kind: "spiel_cancelled", appointment: APPOINTMENT, recipient: "team", sonderereignis: "ausgefallen" },
+  spiel_moved: { kind: "spiel_moved", appointment: APPOINTMENT, moved_to: null, stays: false },
+  spiel_cancelled: { kind: "spiel_cancelled", appointment: APPOINTMENT, sonderereignis: "ausgefallen" },
+  spiel_reinstated: { kind: "spiel_reinstated", appointment: APPOINTMENT },
   spiel_einteilung_lifted: { kind: "spiel_einteilung_lifted", appointment: APPOINTMENT },
   spiel_vorschlag_discarded: { kind: "spiel_vorschlag_discarded", appointment: APPOINTMENT },
   aufstellung_reminder: {
@@ -83,13 +84,6 @@ const FACTS: DataPerKind = {
   registrierung_confirmation: { kind: "registrierung_confirmation", saison_id: "2627", team: "Goethe-Gymnasium", deadline: "2026-10-17" },
   registrierung_absage: { kind: "registrierung_absage", saison_id: "2627", team: "Goethe-Gymnasium", reason: null },
   invitation: { kind: "invitation", saison_id: "2627", team: "Goethe-Gymnasium" },
-  bewerbung_received: {
-    kind: "bewerbung_received",
-    deadline: "2026-10-17",
-    pending: ["stellvertretung"],
-    seats: ["trainer"],
-    saison_id: "2627",
-  },
   bewerbung_confirmation: {
     kind: "bewerbung_confirmation",
     deadline: "2026-10-17",
@@ -119,7 +113,6 @@ const FACTS: DataPerKind = {
     kind: "kontakt_confirmation",
     deadline: "2026-10-17",
     seats: ["ansprechperson"],
-    row: "open",
     saison_id: "2627",
     schule: "Lessing-Kolleg",
   },

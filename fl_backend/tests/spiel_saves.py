@@ -1,8 +1,4 @@
-"""
-TESTS · a season whose fixtures a case saves, and the save run by the route's own function outside a request
-
-Each suite seeds it on a database of its own.
-"""
+"""A season whose fixtures a case saves, and the save run by the route's own function outside a request."""
 
 from datetime import datetime
 from typing import Any
@@ -12,6 +8,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.spiele.admin_router import patch_spiel
+from app.api.spiele.crud import SpielSaveCollections
 from app.api.spiele.schemas import (
     FLPatchSpielDataPayload,
     FLPatchSpielDataResponse,
@@ -26,12 +23,11 @@ from tests.stored import the_row
 
 SAISON_ID = "2026"
 
-# The reference's OWN figure, which no fixture here agrees: a booking carries the rent it was made
+# The reference's own figure, which no fixture here agrees: a booking carries the rent it was made
 # at, so a leak of either default would show up as this number on a fixture.
 DEFAULT_MIETPREIS = 65
 DEFAULT_PAYMENT = 15
 
-# Fixed rather than generated, so a failure names the same club every run.
 ALPHA = ObjectId("6890a1b2c3d4e5f607220001")
 BETA = ObjectId("6890a1b2c3d4e5f607220002")
 GAMMA = ObjectId("6890a1b2c3d4e5f607220003")
@@ -43,8 +39,7 @@ SPIELTAG_GRUPPE = ObjectId("6890a1b2c3d4e5f6072200a1")
 SPIELTAG_VIERTELFINALE = ObjectId("6890a1b2c3d4e5f6072200a2")
 SPIELTAG_HALBFINALE = ObjectId("6890a1b2c3d4e5f6072200a3")
 
-# Each matchday's phase and span. The span is real seed data: the handler reads it back to judge the
-# saved fixture's date, and a fixture takes its phase and its date from the matchday it sits on.
+# Each matchday's phase and span, which the handler reads back to judge a saved fixture's date and lends its fixtures.
 SPIELTAGE = {
     SPIELTAG_GRUPPE: ("gruppenphase", "2026-03-15", "2026-03-15"),
     SPIELTAG_VIERTELFINALE: ("viertelfinale", "2026-05-01", "2026-05-01"),
@@ -82,7 +77,7 @@ def junction(team_id: ObjectId) -> dict[str, Any]:
 
 
 def saison_document() -> dict[str, Any]:
-    """`rules` is all this path reads a season for: the points and the tiebreak decide the placings `bracket_season` resolves."""
+    """`rules` is all this path reads a season for: the points and the tiebreak decide the placings `bracket_saison` resolves."""
 
     rules = documents.rules_document(win_points=3, draw_points=1, qualifiers_per_gruppe=2, tiebreak_order="tordifferenz")
 
@@ -129,11 +124,8 @@ def spiel_document(
     )
 
 
-def bracket_season() -> list[dict[str, Any]]:
-    """A quarter-final Beta won, and the semi-final its winner feeds -- played out, shoot-out and all.
-
-    Consistent as seeded, so the only advancement a test here sees is the one its own save causes.
-    """
+def bracket_saison() -> list[dict[str, Any]]:
+    """A quarter-final Beta won and the semi-final its winner feeds, consistent as seeded, so any advancement is the save's."""
 
     return [
         spiel_document(
@@ -167,27 +159,24 @@ SCHIEDSRICHTER_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f6072200c3")
 
 RETIRED_ON = "2026-02-01"
 
-VENUES = {SPIELORT: ("Sportplatz Ost", None), SPIELORT_RETIRED: ("Bezirkssportanlage West", RETIRED_ON)}
-REFEREES = {
+SPIELORT_RECORDS = {SPIELORT: ("Sportplatz Ost", None), SPIELORT_RETIRED: ("Bezirkssportanlage West", RETIRED_ON)}
+SCHIEDSRICHTER_RECORDS = {
     SCHIEDSRICHTER: ("A. Referee", None),
     SCHIEDSRICHTER_RETIRED: ("B. Whistle", RETIRED_ON),
     SCHIEDSRICHTER_UNCONFIRMED: ("C. Pfiff", None),
 }
 
 
-def venue_documents() -> list[dict[str, Any]]:
-    """One live ground and one retired, so a refusal about RETIREMENT cannot pass because the id resolved to nothing.
-
-    The default rent is the ground's own and never the rent a fixture agreed, which `booking` sets.
-    """
+def spielort_documents() -> list[dict[str, Any]]:
+    """One live ground and one retired, so a refusal about retirement cannot pass because the id resolved to nothing."""
 
     return [
         documents.spielort_document(spielort_id, name, default_mietpreis=DEFAULT_MIETPREIS, inactive_since=inactive_since)
-        for spielort_id, (name, inactive_since) in VENUES.items()
+        for spielort_id, (name, inactive_since) in SPIELORT_RECORDS.items()
     ]
 
 
-def referee_documents() -> list[dict[str, Any]]:
+def schiedsrichter_documents() -> list[dict[str, Any]]:
     return [
         documents.schiedsrichter_document(
             schiedsrichter_id,
@@ -203,11 +192,11 @@ def referee_documents() -> list[dict[str, Any]]:
             ),
             inactive_since=inactive_since,
         )
-        for schiedsrichter_id, (name, inactive_since) in REFEREES.items()
+        for schiedsrichter_id, (name, inactive_since) in SCHIEDSRICHTER_RECORDS.items()
     ]
 
 
-async def the_season(database: AsyncDatabase, spiele: list[dict[str, Any]]) -> None:
+async def the_saison(database: AsyncDatabase, spiele: list[dict[str, Any]]) -> None:
     """The season, its clubs, matchdays, venues and referees, and `spiele` on it."""
 
     await database[Collection.SAISONS].insert_one(saison_document())
@@ -216,9 +205,15 @@ async def the_season(database: AsyncDatabase, spiele: list[dict[str, Any]]) -> N
     await database[Collection.SAISON_TEAMS].insert_many([junction(team_id) for team_id in NAMES])
     await database[Collection.SPIELTAGE].insert_many(spieltag_documents())
     # Always, not per scenario: every save composes its stored names from these rows.
-    await database[Collection.SPIELORTE].insert_many(venue_documents())
-    await database[Collection.SCHIEDSRICHTER].insert_many(referee_documents())
+    await database[Collection.SPIELORTE].insert_many(spielort_documents())
+    await database[Collection.SCHIEDSRICHTER].insert_many(schiedsrichter_documents())
     await database[Collection.SPIELE].insert_many(spiele)
+
+
+def save_collections(database: AsyncDatabase, **replaced: Any) -> SpielSaveCollections:
+    """The fixture save's bundle as a request holds it, over one database, any handle replaced by name."""
+
+    return SpielSaveCollections(**wired(SpielSaveCollections, database, **replaced))
 
 
 async def call_patch(
@@ -233,6 +228,7 @@ async def call_patch(
     now: datetime | None = None,
     aufstellungen: Any = None,
     spiele: Any = None,
+    saisons: Any = None,
     spielbestaetigungen: Any = None,
 ) -> FLPatchSpielDataResponse:
     """The save as the editor sends it: confirming the later results its own dry run says it deletes, unless `confirming` names them."""
@@ -240,8 +236,12 @@ async def call_patch(
     if not dry_run and confirming is None:
         confirming = (await call_patch(database, client, spiel_id, spiel_data, dry_run=True, now=now)).voided_ergebnisse
 
-    # The handles a case hands in by name, each in place of the one wired off `database`.
-    replaced = {"spiele_collection": spiele, "aufstellungen_collection": aufstellungen, "spielbestaetigungen_collection": spielbestaetigungen}
+    replaced = {
+        "spiele_collection": spiele,
+        "aufstellungen_collection": aufstellungen,
+        "saisons_collection": saisons,
+        "spielbestaetigungen_collection": spielbestaetigungen,
+    }
 
     # The request's snapshot session, which the administrator's guard opens and the dry run reads in.
     async with client.start_session(snapshot=True) as session:
@@ -249,7 +249,8 @@ async def call_patch(
             spiel_id=spiel_id,
             spiel_data=spiel_data if confirming is None else spiel_data.model_copy(update={"voided_ergebnisse": confirming}),
             db=client,
-            **wired(patch_spiel, database, **{name: handle for name, handle in replaced.items() if handle is not None}),
+            collections=save_collections(database, **{name: handle for name, handle in replaced.items() if handle is not None}),
+            **wired(patch_spiel, database),
             adopts_bericht=adopts_bericht,
             germany_now=ADOPTED_AT if now is None else now,
             dry_run=dry_run,
@@ -258,11 +259,7 @@ async def call_patch(
 
 
 async def payload_for(database: AsyncDatabase, spiel_id: ObjectId, **overrides: Any) -> FLPatchSpielDataPayload:
-    """The stored fixture as a payload changing nothing but `overrides`.
-
-    Read off the document because this endpoint writes wholesale: a field a test left out would be
-    erased rather than kept, and the test would be about that instead.
-    """
+    """The stored fixture as a payload changing nothing but `overrides`, read off the document, since the save writes wholesale."""
 
     stored = await the_row(database, Collection.SPIELE, {"_id": spiel_id}, f"the seed holds no fixture {spiel_id}")
 
@@ -270,24 +267,23 @@ async def payload_for(database: AsyncDatabase, spiel_id: ObjectId, **overrides: 
 
 
 async def spiele_now(database: AsyncDatabase) -> dict[int, dict[str, Any]]:
-    """The RAW documents, keyed by `spiel_nr`: a model would answer with its own defaults for a key the write dropped."""
+    """The raw documents, keyed by `spiel_nr`: a model would answer with its own defaults for a key the write dropped."""
 
     rows = await database[Collection.SPIELE].find({"saison_id": SAISON_ID}).to_list(length=None)
 
     return {row["spiel_nr"]: row for row in rows}
 
 
-# The instant the save runs at.
 ADOPTED_AT = datetime(2026, 5, 2, 12, tzinfo=clock.GERMANY)
 # Past the first write, so a stamp matching a constant rather than the version the editor read cannot pass.
 SEEDED_VERSION = 2
 
 
-def a_report_on(spiel: dict[str, Any], *, version: int) -> dict[str, Any]:
+def a_spielbericht_on(spiel: dict[str, Any], *, version: int) -> dict[str, Any]:
     return documents.spielbericht_document(spiel, version=version)
 
 
-async def reports_now(database: AsyncDatabase) -> dict[ObjectId, dict[str, Any]]:
+async def spielberichte_now(database: AsyncDatabase) -> dict[ObjectId, dict[str, Any]]:
     """Each report's document, keyed by its fixture."""
 
     rows = await database[Collection.SPIELBERICHTE].find({}).to_list(length=None)
@@ -295,18 +291,18 @@ async def reports_now(database: AsyncDatabase) -> dict[ObjectId, dict[str, Any]]
     return {row["spiel_id"]: row for row in rows}
 
 
-async def with_reports(database: AsyncDatabase, reports: list[dict[str, Any]]) -> dict[ObjectId, dict[str, Any]]:
-    """`reports` stored, and each document as read back: a stored instant returns without the zone it was written with."""
+async def with_spielberichte(database: AsyncDatabase, spielberichte: list[dict[str, Any]]) -> dict[ObjectId, dict[str, Any]]:
+    """`spielberichte` stored, and each document as read back: a stored instant returns without the zone it was written with."""
 
-    await database[Collection.SPIELBERICHTE].insert_many(reports)
+    await database[Collection.SPIELBERICHTE].insert_many(spielberichte)
 
-    return await reports_now(database)
+    return await spielberichte_now(database)
 
 
-def a_bracket_with_reports(*, quarter_final_at: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def a_bracket_with_spielberichte(*, quarter_final_at: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The bracket season, its quarter-final's report at `quarter_final_at` and the semi-final's at the seeded version."""
 
-    spiele = bracket_season()
+    spiele = bracket_saison()
     quarter, semi = spiele
 
-    return spiele, [a_report_on(quarter, version=quarter_final_at), a_report_on(semi, version=SEEDED_VERSION)]
+    return spiele, [a_spielbericht_on(quarter, version=quarter_final_at), a_spielbericht_on(semi, version=SEEDED_VERSION)]

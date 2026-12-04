@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import Grants, find_own_entry_refusal, press_own_einwilligung
+from app.api.account.services import GivingCriteria, find_own_entry_refusal, press_own_einwilligung
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_schiedsrichter, may_grant_on_schiedsrichter
@@ -9,8 +9,8 @@ from app.api.saisons.schemas import FLOwnSaisonsResponse
 from app.api.schiedsrichter.schemas import FLSchiedsrichterSpieleResponse
 from app.api.schiedsrichter.services import (
     EINWILLIGUNG_FIELD,
-    build_self_referee_filter,
     build_self_saisons_pipeline,
+    build_self_schiedsrichter_filter,
     build_self_spiele_pipeline,
     compose_self_spiel,
 )
@@ -29,7 +29,6 @@ from app.core.security import PERSON_TIER, PersonIdentifier
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSchiedsrichterAccountEinwilligungPayload
 
-# A person's own router, apart from the admin one and the confirmation one.
 router = APIRouter(
     prefix="/schiedsrichter",
     dependencies=PERSON_TIER,
@@ -63,11 +62,11 @@ async def patch_einwilligung(
         einwilligung_data=einwilligung_data,
         kind=Collection.SCHIEDSRICHTER,
         collection=schiedsrichter_collection,
-        own_entry=build_self_referee_filter(identifier, schiedsrichter_id=schiedsrichter_id),
+        own_entry=build_self_schiedsrichter_filter(identifier, schiedsrichter_id=schiedsrichter_id),
         projection={"kontakt.email": 1, "birth_date": 1, EINWILLIGUNG_FIELD: 1},
-        # The fold decides, as it does for the read: the filter's pattern is the wider rule.
+        # The fold decides: the filter's pattern is the wider rule.
         owns=lambda row: is_own_schiedsrichter(row, identifier),
-        grants=Grants(may_give=may_give, today=today),
+        giving=GivingCriteria(may_give=may_give, today=today),
         # Past the record's `version`: the consent is no field the editor saves, and the press's read, in its
         # transaction, is what a second press is judged on.
         write=patch_past_the_version_in_db,

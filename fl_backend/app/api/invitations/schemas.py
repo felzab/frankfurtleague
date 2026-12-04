@@ -10,9 +10,8 @@ class FLInvitation(BaseReadModel):
     """One team's live link as it is served: never its hash."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
-    # The German day the link's mails were last owed to the team's confirmed seats, by the season's press or the team's own;
-    # null where none ever was, a link minted for copying. Stored rather than read off `outbox`, whose rows are erased a
-    # retention after their final state.
+    # The German day the link's mails were last owed to the team's confirmed seats, null for a link minted for copying,
+    # stored since `outbox` erases its rows a retention after their final state.
     sent_at: CustomOptionalDateString
 
 

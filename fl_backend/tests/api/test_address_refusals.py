@@ -1,11 +1,4 @@
-"""
-API · each administrator operation of `ACTS_ON_AN_ADDRESS` refuses the administrator's own address and a grant holder's
-
-`own_address` refuses the address the administrator acts as, and `admin_address` an address holding a grant to anyone
-without an owner's power, each through `app/api/identity/services.py :: find_off_limits_refusal`: on the box where the
-address is typed, and as a gate where a change's id names it. Each row is asked by an administrator holding no owner's
-power.
-"""
+"""Each operation of `ACTS_ON_AN_ADDRESS` refuses the administrator's own address and a grant holder's to one without an owner's power."""
 
 import logging
 from collections.abc import Awaitable, Callable
@@ -20,8 +13,8 @@ from app.core.codes import Code
 from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY
-from tests.erasure_corpus import everything_in
 from tests.session_headers import StampedHeaders
+from tests.whole_database import everything_in
 from tests.worker import worker_database
 
 from .address_change_harness import ADMIN, EMAIL, NEW_EMAIL, NOW, OWNER, administrator_starts, granted, on_a_person
@@ -80,15 +73,12 @@ ACTS_ON_AN_ADDRESS: dict[tuple[str, str], Act] = {
 async def asked(
     url: str, caplog: pytest.LogCaptureFixture, key: tuple[str, str], address: str, *, granted_first: bool
 ) -> tuple[str, bool, list[Any]]:
-    """The operation asked at `address` by an administrator holding no owner's power: its refusal, whether nothing moved, its journal.
-
-    The refusal stands on the box the address was typed into, and on none where a change's id names it.
-    """
+    """The operation asked at `address` by an administrator holding no owner's power: its refusal, whether nothing moved, its journal."""
 
     method, _ = key
     box = ACTS_ON_AN_ADDRESS[key].box
 
-    async def body(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[str, bool, list[Any]]:
+    async with on_a_person(url, DATABASE_NAME) as (database, client):
         if granted_first:
             await granted(database, address)
         path, json = await ACTS_ON_AN_ADDRESS[key].request(database, client, address)
@@ -98,13 +88,13 @@ async def asked(
         with caplog.at_level(logging.INFO):
             async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
                 response = await http.request(method, path, json=json, headers=StampedHeaders(ADMIN, ADMIN_KEY))
-        assert response.status_code == 403, response.text
-        refused = response.json()
-        assert [field["path"] for field in refused["fields"]] == ([] if box is None else [[box]]), response.text
+        unmoved, journal = held == await everything_in(database), journal_records(caplog)
 
-        return refused["error_code"], held == await everything_in(database), journal_records(caplog)
+    assert response.status_code == 403, response.text
+    refused = response.json()
+    assert [field["path"] for field in refused["fields"]] == ([] if box is None else [[box]]), response.text
 
-    return await on_a_person(url, DATABASE_NAME, body)
+    return refused["error_code"], unmoved, journal
 
 
 @pytest.mark.db

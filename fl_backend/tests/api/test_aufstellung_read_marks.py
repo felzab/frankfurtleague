@@ -1,9 +1,4 @@
-"""
-API · a line-up's marks counted from its fixture's kick-off, pinned against fixed instants so each boundary is provable without a clock
-
-Every read serving a line-up's phase and the save's lock judge by `aufstellung_marks`, so an instant off here moves the
-lock for every team at once.
-"""
+"""A line-up's marks counted from its fixture's kick-off, which every phase read and the save's lock judge by, at fixed instants."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -55,7 +50,7 @@ def test_each_mark_opens_the_phase_it_names(now: datetime, phase: str):
         ),
     ],
 )
-def test_a_day_back_across_a_clock_change_keeps_the_kickoffs_clock_time(
+def test_a_day_back_across_a_clock_change_keeps_the_anpfiffs_clock_time(
     date: str, reminder_from: datetime, due_at: datetime, locks_at: datetime
 ):
     """A Sunday 16:00 kick-off is due at 16:00 on the Saturday and reminded from 16:00 on the Friday; the lock is one real hour."""
@@ -78,7 +73,7 @@ def test_a_day_back_across_a_clock_change_keeps_the_kickoffs_clock_time(
 
 
 @pytest.mark.parametrize(("date", "time"), [(None, TIME), (DATE, None)])
-def test_a_fixture_without_a_day_or_an_hour_has_no_marks(date: str | None, time: str | None):
+def test_a_spiel_without_a_day_or_an_hour_has_no_marks(date: str | None, time: str | None):
     """A fixture holding no kick-off owes no line-up, so a read serves no phase and the pass mails nobody."""
 
     assert aufstellung_marks(date=date, time=time, stored=False, now=ANPFIFF) is None

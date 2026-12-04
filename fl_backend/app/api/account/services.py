@@ -1,10 +1,4 @@
-"""One module for every kind of own record, deciding from what the routers pass.
-
-One module, so the kinds' PATCHes cannot answer one press differently and the account page's read judges a grant
-exactly as the PATCH it offers does. It reads only through what a router passes: the one press a person's own block
-takes runs on the collection, the client and the write its router hands it. An administrator's entry of a withdrawal a
-person asked for by mail is here too, so it reaches the blocks their own press reaches.
-"""
+"""One module for every kind of own record, deciding from what the routers pass."""
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
@@ -24,12 +18,20 @@ from app.api.identity.services import holds_a_seat, is_own_registrierung, own_se
 from app.api.kontakte.services import rows_seating
 from app.api.registrierungen.services import build_erasure_registrierung_filter, build_own_registrierung_filter
 from app.api.saisons.services import SAISON_LOOKUP
-from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_REFEREE_ORDER, build_self_referee_filter
+from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_SCHIEDSRICHTER_ORDER, build_self_schiedsrichter_filter
 from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter
 from app.core.clock import utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection as DbCollection
 from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, refuse, refuse_faults
+from app.core.dependencies import (
+    BewerbungenCollection,
+    RegistrierungenCollection,
+    SaisonTeamsCollection,
+    SchiedsrichterCollection,
+    SpielerCollection,
+    TeamsReadCollection,
+)
 from app.core.exceptions import APIError
 from app.core.journal import Journal
 from app.core.readonly import ReadCollection
@@ -57,11 +59,9 @@ from app.shared.schemas.literals import KONTAKT_SEATS
 
 
 def gives_anything(*, saved: Mapping[str, Any], chosen: Mapping[FLEinwilligungChoice, Any]) -> bool:
-    """Whether a press grants a choice the stored record withholds, in either vocabulary.
+    """Whether a press grants a choice the stored record withholds, in either vocabulary."""
 
-    A grant is admitted only where its record's grant predicate allows it, a withdrawal on every confirmed one (Art. 7(3) DSGVO).
-    """
-
+    # Only a grant asks its record's grant predicate: a withdrawal is admitted on every confirmed one (Art. 7(3) DSGVO).
     return any(is_given(choice, value) and not is_given(choice, saved.get(choice)) for choice, value in chosen.items())
 
 
@@ -72,15 +72,13 @@ def _moved(saved: Mapping[str, Any], choice: FLEinwilligungChoice, value: Any) -
 def compose_person_move(
     *, saved: Mapping[str, Any], chosen: Mapping[FLEinwilligungChoice, Any], at: str, text_versions: TextVersions
 ) -> dict[str, dict[str, Any]] | None:
-    """The update moving a person's own block, at `einwilligung`, by the choices that change; `None` where none does.
-
-    Never `confirmed_at`, read by the panel and the publication mask: each press's labels are its evidence's.
-    """
+    """The update moving a person's own block, at `einwilligung`, by the choices that change; `None` where none does."""
 
     moved: list[FLEinwilligungChoice] = [choice for choice in CHOICES if choice in chosen and _moved(saved, choice, chosen[choice])]
     if not moved:
         return None
 
+    # Never `confirmed_at`: each press's labels are its evidence's.
     return {
         "$set": compose_choices(
             path="einwilligung",
@@ -115,11 +113,9 @@ def compose_seat_move(
 def withdrawal_line(
     *, blocks: Sequence[Mapping[str, Any]], chosen: Mapping[FLEinwilligungChoice, Any]
 ) -> tuple[FLEinwilligungChoice, ...] | None:
-    """The choices a press moved off a grant on any of `blocks`, for its journal line; `None` where it withdrew none.
+    """The choices a press moved off a grant on any of `blocks`, for its journal line; `None` where it withdrew none."""
 
-    A grant is never journalled: a restore taking one back leaves the person less exposed, never more.
-    """
-
+    # A grant is never journalled: a restore taking one back leaves the person less exposed, never more.
     return (
         tuple(
             choice
@@ -131,34 +127,25 @@ def withdrawal_line(
 
 
 def find_own_entry_refusal(*, held: bool) -> APIError | None:
-    """`role_not_held` on a person's own record: the address holds no record this operation may read or change.
-
-    One answer for another person's id, an unconfirmed record and none at all, so the refusal tells
-    nobody which ids exist.
-    """
+    """`role_not_held` on a person's own record: the address holds no record this operation may read or change."""
 
     if held:
         return None
 
+    # One answer for another person's id, an unconfirmed record and none at all, so the refusal tells nobody which ids exist.
     return APIError(HTTPStatus.FORBIDDEN, Code.ROLE_NOT_HELD)
 
 
 def find_evidence_state_refusal(*, expected: Mapping[str, Any], blocks: Sequence[Any]) -> APIError | None:
-    """`choices_stale`: a choice's evidence moved since the page was served.
-
-    Refused rather than merged: a stale page sends the other choice as it last saw it, and taking that
-    would re-grant what the person withdrew elsewhere.
-    """
+    """`choices_stale`: a choice's evidence moved since the page was served."""
 
     if dict(expected) == evidence_state_of(blocks=blocks):
         return None
 
+    # Refused rather than merged: a stale page sends the other choice as it last saw it, and taking that would re-grant
+    # what the person withdrew elsewhere.
     return APIError(HTTPStatus.CONFLICT, Code.CHOICES_STALE)
 
-
-# Every consent press runs the one sequence below between finding its record and writing it, a refusal at any step
-# writing nothing. One sequence for every kind, so no two presses judge in two orders: the stale page first, then a
-# grant the record may not take, then the media age.
 
 # Whether the record the press found may take a grant, asked only of a press granting something: the
 # read behind it is the Funktion lookup, and a withdrawal needs none.
@@ -166,7 +153,7 @@ MayGive = Callable[[], Awaitable[bool]]
 
 
 async def may_always_give(_session: AsyncClientSession) -> bool:
-    """`Grants.may_give` of a record no state of which refuses a grant: a pupil's, whose every confirmed record stands live."""
+    """`GivingCriteria.may_give` of a record no state of which refuses a grant: a pupil's, whose every confirmed record stands live."""
 
     return True
 
@@ -198,10 +185,7 @@ async def press_einwilligung(
     may_give: MayGive,
     today: str,
 ) -> None:
-    """A press on a kind that takes grants, refused where a step refuses it, leaving the write to the handler.
-
-    `blocks` are the consent blocks the press moves, each beside its person's stored birthdate in `birth_dates`.
-    """
+    """A press on a kind that takes grants, refused where a step refuses it, leaving the write to the handler."""
 
     await _before_giving(
         blocks=blocks,
@@ -231,7 +215,7 @@ async def press_withdrawal(
 
 
 @dataclass(frozen=True, kw_only=True)
-class Grants:
+class GivingCriteria:
     """What a kind taking grants judges one by: whether its found record may take one, and the day the media age is reckoned on."""
 
     # Asked in the press's own transaction, so a read behind it sees what the press's read saw.
@@ -255,15 +239,14 @@ async def press_own_einwilligung(
     own_entry: Mapping[str, Any],
     projection: Mapping[str, Any],
     owns: Callable[[Mapping[str, Any]], bool],
-    grants: Grants | None,
+    giving: GivingCriteria | None,
     write: OwnWrite,
     db: AsyncMongoClient,
     now: datetime,
 ) -> None:
     """One press on a person's own consent record of `kind`, found by `own_entry` and refused unless it `owns` it.
 
-    `grants` is `None` for a kind taking withdrawals alone. A refusal at any step writes nothing, and what the press
-    withdrew is journalled once its transaction lands.
+    `giving` is `None` for a kind taking withdrawals alone, and what the press withdrew is journalled once its transaction lands.
     """
 
     chosen: dict[FLEinwilligungChoice, object] = {"scope": einwilligung_data.scope, "media": einwilligung_data.media}
@@ -279,7 +262,7 @@ async def press_own_einwilligung(
         assert row is not None
         saved = row["einwilligung"]
 
-        if grants is None:
+        if giving is None:
             await press_withdrawal(blocks=[saved], chosen=chosen, evidence_state=evidence_state)
         else:
             await press_einwilligung(
@@ -287,8 +270,8 @@ async def press_own_einwilligung(
                 birth_dates=[row.get("birth_date")],
                 chosen=chosen,
                 evidence_state=evidence_state,
-                may_give=partial(grants.may_give, session),
-                today=grants.today,
+                may_give=partial(giving.may_give, session),
+                today=giving.today,
             )
 
         update = compose_person_move(saved=saved, chosen=chosen, at=at, text_versions=by_choice(einwilligung_data.text_versions))
@@ -329,12 +312,12 @@ def _held_on_the_seats(row: Mapping[str, Any], identifier: str) -> Held:
 class AddressRecords:
     """The collections an address's consent records stand in, and the clubs an application's school may be named by."""
 
-    spieler: AsyncCollection
-    schiedsrichter: AsyncCollection
-    saison_teams: AsyncCollection
-    bewerbungen: AsyncCollection
-    registrierungen: AsyncCollection
-    teams: ReadCollection
+    spieler: SpielerCollection
+    schiedsrichter: SchiedsrichterCollection
+    saison_teams: SaisonTeamsCollection
+    bewerbungen: BewerbungenCollection
+    registrierungen: RegistrierungenCollection
+    teams: TeamsReadCollection
 
 
 # The kinds of record an address holds a consent on, each as `FLEinwilligungWithdrawalReport` names it.
@@ -372,7 +355,7 @@ _KINDS: Final = (
     _Kind(
         report="schiedsrichter",
         collection=DbCollection.SCHIEDSRICHTER,
-        select=build_self_referee_filter,
+        select=build_self_schiedsrichter_filter,
         projection={EINWILLIGUNG_FIELD: 1},
         held_of=_held_by_the_record,
         withheld=WITHHELD_BY_A_PERSON,
@@ -482,10 +465,7 @@ async def withdraw_at_address(
 ) -> FLEinwilligungWithdrawalReport:
     """An administrator's entry of a withdrawal the person asked for by mail, on every record the address holds, in one write.
 
-    Withholds each named choice on every block at the address granting it, the name and the media consent on a person's
-    own record and WhatsApp and the media consent on a seat, and grants nothing. The records are read again inside the
-    transaction, so a record changed since the dry run is judged as it stands. Each record moved is recorded under its
-    kind's act and journalled once the transaction lands, as the person's own press is.
+    The records are read again inside the transaction, so a record changed since the dry run is judged as it stands.
     """
 
     at = utc_stamp(now)
@@ -515,12 +495,10 @@ async def withdraw_at_address(
 
 
 async def _record(withdrawal: _Withdrawal, *, collection: AsyncCollection, teams: ReadCollection, session: AsyncClientSession) -> None:
-    """The Protokoll's row of one record moved: a season row by its club and the row's name, an application by its school.
-
-    Each act a literal at its own call, so the closed list of acts is held to the lines recording them.
-    """
+    """The Protokoll's row of one record moved: a season row by its club and the row's name, an application by its school."""
 
     row = withdrawal.row
+    # Each act a literal at its own call, so the closed list of acts is held to the lines recording them.
     match withdrawal.kind.report:
         case "spieler":
             await record_act(collection=collection, action="spieler.einwilligung_withdrawn", record_id=row["_id"], session=session)
@@ -601,11 +579,11 @@ def _compose_schiedsrichter_person(row: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_account_referee_pipeline(identifier: str) -> list[Mapping[str, Any]]:
+def build_account_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     """This address's referee rows as their account entries and the Funktionen the page judges a grant by read them."""
 
     return [
-        {"$match": build_self_referee_filter(identifier)},
+        {"$match": build_self_schiedsrichter_filter(identifier)},
         {
             "$project": {
                 "name": 1,
@@ -617,7 +595,7 @@ def build_account_referee_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 EINWILLIGUNG_FIELD: 1,
             }
         },
-        {"$sort": SELF_REFEREE_ORDER},
+        {"$sort": SELF_SCHIEDSRICHTER_ORDER},
     ]
 
 
@@ -639,13 +617,10 @@ _SEAT_PERSON_FIELDS: Final = ("first_name", "last_name", "phone", "birth_date")
 
 
 def build_self_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
-    """Every season row one of whose seats names the address, `own_seats` judging each seat.
-
-    No `austritt` term: a withdrawal reaches a withdrawn team's seat too. Each row carries its season's status, so the page
-    reads none apart.
-    """
+    """Every season row one of whose seats names the address, `own_seats` judging each seat."""
 
     return [
+        # No `austritt` term: a withdrawal reaches a withdrawn team's seat too.
         {"$match": rows_seating(identifier)},
         {
             "$project": {
@@ -653,24 +628,21 @@ def build_self_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 "team_id": 1,
                 "name": 1,
                 "shorthand": 1,
-                # Read by the Funktionen the page judges a grant by, which come from these rows.
+                # With the season joined below, what the Funktionen the page judges a grant by read off these rows.
                 "austritt": 1,
                 **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung", *_SEAT_PERSON_FIELDS)},
             }
         },
         # A past season's row after a running one's, the last key unique so no two rows tie.
         {"$sort": {"saison_id": -1, "name": 1, "team_id": 1}},
-        # Read by the same Funktionen.
         SAISON_LOOKUP,
     ]
 
 
 def seat_choices_of_row(blocks: Sequence[Mapping[str, Any]]) -> dict[FLEinwilligungChoice, Any]:
-    """Each choice as the account page serves one person's seats on a row: on where any held seat's is, so a withdrawal stays offered.
+    """Each choice as the account page serves one person's seats on a row: on where any held seat's is, so a withdrawal stays offered."""
 
-    One person's seats on a row may disagree, each seat's link being answered on its own.
-    """
-
+    # One person's seats on a row may disagree, each seat's link being answered on its own.
     return {
         "scope": "kontakt_data_whatsapp" if any(is_given("scope", block.get("scope")) for block in blocks) else "kontakt_data",
         "media": any(is_given("media", block.get("media")) for block in blocks),
@@ -680,13 +652,11 @@ def seat_choices_of_row(blocks: Sequence[Mapping[str, Any]]) -> dict[FLEinwillig
 def changed_seat_choices(
     *, blocks: Sequence[Mapping[str, Any]], pressed: Mapping[FLEinwilligungChoice, Any]
 ) -> dict[FLEinwilligungChoice, Any]:
-    """The choices a seat press changed against the row its page served; one sent back as shown is no grant and no move.
-
-    On seats answered apart, moving it would grant one what was never pressed.
-    """
+    """The choices a seat press changed against the row its page served; one sent back as shown is no grant and no move."""
 
     shown = seat_choices_of_row(blocks)
 
+    # On seats answered apart, moving a choice sent back as shown would grant one seat what was never pressed.
     return {choice: value for choice, value in pressed.items() if value != shown[choice]}
 
 

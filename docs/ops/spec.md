@@ -473,12 +473,12 @@ starts the connector, and logs to `json-file`, Docker Desktop having no journald
 the end-to-end stack publish binds loopback (`scripts/checks/check_compose_model.py :: local`).
 **Both application services read its own database through one inline config**,
 `docker-compose.local.yml :: local_mongodb_uri`, which names the stack's `mongo` and holds no
-credential, so no machine needs a login to run it (`:: local_logins`). The database runs
-unauthenticated: authentication on `--replSet` wants a keyfile whose permissions `mongod` checks,
-which a Windows host does not reliably give it
-(`fl_backend/tests/conftest.py :: _replica_set_mongod`). It sets `APP_ENV` to `local` and hands the
-frontend no key to the mail provider, so every mail lands in the sink, `.tmp-mail/`, which each
-start empties of what earlier runs filed.
+credential, so no machine needs a login to run it
+(`scripts/checks/check_compose_model.py :: local_logins`). The database runs unauthenticated:
+authentication on `--replSet` wants a keyfile whose permissions `mongod` checks, which a Windows
+host does not reliably give it (`fl_backend/tests/conftest.py :: _replica_set_mongod`). It sets
+`APP_ENV` to `local` and hands the frontend no key to the mail provider, so every mail lands in the
+sink, `.tmp-mail/`, which each start empties of what earlier runs filed.
 
 **The local database starts empty, and `--seed-made-up` fills it with the made-up league**
 (`fl_backend/tests/made_up_seed.py`): three seasons, ten clubs, venues, referees and grants, every

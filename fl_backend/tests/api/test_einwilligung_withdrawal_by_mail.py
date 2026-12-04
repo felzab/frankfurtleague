@@ -1,12 +1,4 @@
-"""
-API · an administrator's entry of a withdrawal a person asked for by mail, on every record the address holds
-
-The entry withholds each choice the mail names wherever a record at the address grants it and never grants: the name
-on a pupil's, a referee's and a registration's own record, WhatsApp on a seat, the media consent on every one. Each
-receipt is marked `via` `mail` where a press names a wording, and names the grant it ended, so the record still proves
-what was given before. It moves past each record's count, as the person's own press does, and is recorded in the
-Protokoll and journalled per record. Its dry run answers the same report and writes nothing.
-"""
+"""An administrator's entry of a withdrawal a person asked for by mail, on every record the address holds, and its dry run."""
 
 import logging
 from collections.abc import Mapping
@@ -30,7 +22,7 @@ from tests.documents import (
     SPIELER_TEXT_VERSIONS,
     bewerbung_document,
     confirmed_instant,
-    confirmed_referee_document,
+    confirmed_schiedsrichter_document,
     kontakte_document,
     kontaktperson_document,
     registrierung_confirmed,
@@ -40,10 +32,9 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
-from tests.erasure_corpus import everything_in
+from tests.whole_database import everything_in
 from tests.worker import worker_database
 
-# Module level: each entry is one transaction on a real mongod.
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_einwilligung_withdrawal_by_mail_test")
@@ -55,10 +46,10 @@ ROW_NAME = "Helmholtz"
 
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607860001")
 ROW_OID = ObjectId("6890a1b2c3d4e5f607860002")
-APPLICATION_OID = ObjectId("6890a1b2c3d4e5f607860003")
+BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607860003")
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607860004")
-REFEREE_OID = ObjectId("6890a1b2c3d4e5f607860005")
-REGISTRATION_OID = ObjectId("6890a1b2c3d4e5f607860006")
+SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607860005")
+REGISTRIERUNG_OID = ObjectId("6890a1b2c3d4e5f607860006")
 
 # The person whose mail asked, holding a record of every kind and two seats of each seat's record, and somebody else
 # holding the third seat. Typed as the mail's sender wrote it, which the entry folds as the records store it.
@@ -84,7 +75,7 @@ KONTAKTE: Final = kontakte_document(
 
 # The pupil's own confirmation, publishing the name and granting media.
 PUPIL_EINWILLIGUNG: Final = compose_initial(
-    block={"scope": "kader_public", "date": "2026-01-20", "confirmed_at": "2026-01-20", "media": True},
+    block={"scope": "kader_public", "confirmed_at": "2026-01-20", "media": True},
     at=confirmed_instant("2026-01-20"),
     text_versions=SPIELER_TEXT_VERSIONS,
 )
@@ -98,16 +89,16 @@ async def seeded(database: AsyncDatabase) -> None:
         {**saison_team_document(SAISON_ID, TEAM_OID, ROW_NAME, "HEX", kontakte=KONTAKTE), "_id": ROW_OID}
     )
     await database[Collection.BEWERBUNGEN].insert_one(
-        bewerbung_document(APPLICATION_OID, SAISON_ID, "submitted", kontakte=KONTAKTE, submitted_at="2026-02-01", team_id=TEAM_OID)
+        bewerbung_document(BEWERBUNG_OID, SAISON_ID, "submitted", kontakte=KONTAKTE, submitted_at="2026-02-01", team_id=TEAM_OID)
     )
     await database[Collection.SPIELER].insert_one(spieler_document(PUPIL_OID, "Anna", "Muster", email=PERSON, einwilligung=PUPIL_EINWILLIGUNG))
     # Retired, which a withdrawal reaches too; publishing the name and no media, as their own confirmation left it.
     await database[Collection.SCHIEDSRICHTER].insert_one(
-        confirmed_referee_document(REFEREE_OID, PERSON, "Rita Ref", confirmed_at="2026-02-01", inactive_since="2026-07-01")
+        confirmed_schiedsrichter_document(SCHIEDSRICHTER_OID, PERSON, "Rita Ref", confirmed_at="2026-02-01", inactive_since="2026-07-01")
     )
     await database[Collection.REGISTRIERUNGEN].insert_one(
         registrierung_document(
-            REGISTRATION_OID,
+            REGISTRIERUNG_OID,
             PERSON,
             saison_id=SAISON_ID,
             team_id=TEAM_OID,
@@ -126,7 +117,7 @@ async def seeded(database: AsyncDatabase) -> None:
 # Each record at the address: its collection, its id, the blocks the person holds there, by path, and the seats they sit in.
 RECORDS: Final[dict[str, tuple[Collection, ObjectId, tuple[str, ...], list[str]]]] = {
     "spieler": (Collection.SPIELER, PUPIL_OID, ("einwilligung",), []),
-    "schiedsrichter": (Collection.SCHIEDSRICHTER, REFEREE_OID, ("einwilligung",), []),
+    "schiedsrichter": (Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID, ("einwilligung",), []),
     "kontakt_seats": (
         Collection.SAISON_TEAMS,
         ROW_OID,
@@ -135,11 +126,11 @@ RECORDS: Final[dict[str, tuple[Collection, ObjectId, tuple[str, ...], list[str]]
     ),
     "bewerbung_seats": (
         Collection.BEWERBUNGEN,
-        APPLICATION_OID,
+        BEWERBUNG_OID,
         ("kontakte.trainer.einwilligung", "kontakte.ansprechperson.einwilligung"),
         ["trainer", "ansprechperson"],
     ),
-    "registrierungen": (Collection.REGISTRIERUNGEN, REGISTRATION_OID, ("einwilligung",), []),
+    "registrierungen": (Collection.REGISTRIERUNGEN, REGISTRIERUNG_OID, ("einwilligung",), []),
 }
 
 # What the mail naming every choice ends on each kind: every grant the seed gives, the referee's and the registration's
@@ -164,10 +155,10 @@ EVERY_CHOICE_MOVES: Final = {
 # The Protokoll's row of each kind, as `acts_of` reads it, and its label.
 ACTS: Final = {
     "spieler": (("spieler.einwilligung_withdrawn", ADMIN_AUTH.email, None, PUPIL_OID), None),
-    "schiedsrichter": (("schiedsrichter.einwilligung_withdrawn", ADMIN_AUTH.email, None, REFEREE_OID), None),
+    "schiedsrichter": (("schiedsrichter.einwilligung_withdrawn", ADMIN_AUTH.email, None, SCHIEDSRICHTER_OID), None),
     "kontakt_seats": (("team.seat_einwilligung_withdrawn", ADMIN_AUTH.email, None, TEAM_OID), ROW_NAME),
-    "bewerbung_seats": (("bewerbung.seat_einwilligung_withdrawn", ADMIN_AUTH.email, None, APPLICATION_OID), TEAM_NAME),
-    "registrierungen": (("registrierung.einwilligung_withdrawn", ADMIN_AUTH.email, None, REGISTRATION_OID), None),
+    "bewerbung_seats": (("bewerbung.seat_einwilligung_withdrawn", ADMIN_AUTH.email, None, BEWERBUNG_OID), TEAM_NAME),
+    "registrierungen": (("registrierung.einwilligung_withdrawn", ADMIN_AUTH.email, None, REGISTRIERUNG_OID), None),
 }
 
 
@@ -223,35 +214,32 @@ def kept(was: Mapping[str, Any], choice: str) -> tuple[Any, Any]:
     return was[choice], was["evidence"][choice]
 
 
-@pytest.mark.parametrize("kind", RECORDS, ids=RECORDS)
-async def test_every_kind_at_the_address_ends_each_named_choice_it_grants(
-    mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture, kind: str
-):
+async def test_every_kind_at_the_address_ends_each_named_choice_it_grants(mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
     """Each kind's record moves, recorded under its own act and journalled once, and the other person's seat stays."""
-
-    collection, record_id, paths, seats = RECORDS[kind]
-    moves = EVERY_CHOICE_MOVES[kind]
 
     with caplog.at_level(logging.INFO):
         response, before, after, acts, labels = await entered(mongo_replica_set_url, EVERY_CHOICE)
-    lines = [vars(line) for line in journal_records(caplog) if vars(line)["records"] == [f"{collection}/{record_id}"]]
+    journalled = [vars(line) for line in journal_records(caplog)]
 
     assert (response.status_code, response.json()) == (200, report(**EVERY_CHOICE_ENDS))
-    for path in paths:
-        was, held = block(before[kind], path), block(after[kind], path)
-        for choice in ("scope", "media"):
-            # A choice withheld already keeps its own evidence, so the record keeps who set it and when.
-            expected = withdrawn(was, choice) if choice in moves else kept(was, choice)
-            assert (held[choice], held["evidence"][choice]) == expected, (path, choice)
-    if seats:
-        assert after[kind]["kontakte"]["stellvertretung"] == before[kind]["kontakte"]["stellvertretung"]
-    # Past the count, as the person's own press is: no form saves the consent.
-    assert after[kind].get("version") == before[kind].get("version")
-    act, label = ACTS[kind]
-    assert act in acts
-    assert labels[acts.index(act)] == label
     assert len(acts) == len(RECORDS)
-    assert [(line["act"], line["choices"], line["seats"]) for line in lines] == [("withdrawal", moves, seats)]
+    for kind, (collection, record_id, paths, seats) in RECORDS.items():
+        moves = EVERY_CHOICE_MOVES[kind]
+        for path in paths:
+            was, held = block(before[kind], path), block(after[kind], path)
+            for choice in ("scope", "media"):
+                # A choice withheld already keeps its own evidence, so the record keeps who set it and when.
+                expected = withdrawn(was, choice) if choice in moves else kept(was, choice)
+                assert (held[choice], held["evidence"][choice]) == expected, (kind, path, choice)
+        if seats:
+            assert after[kind]["kontakte"]["stellvertretung"] == before[kind]["kontakte"]["stellvertretung"], kind
+        # Past the count, as the person's own press is: no form saves the consent.
+        assert after[kind].get("version") == before[kind].get("version"), kind
+        act, label = ACTS[kind]
+        assert act in acts, kind
+        assert labels[acts.index(act)] == label, kind
+        lines = [line for line in journalled if line["records"] == [f"{collection}/{record_id}"]]
+        assert [(line["act"], line["choices"], line["seats"]) for line in lines] == [("withdrawal", moves, seats)], kind
 
 
 # Each choice alone, on an address holding a pupil and seats: the kinds it ends and the record choice it moves there.
@@ -263,7 +251,7 @@ ONE_CHOICE: Final = {
 
 
 @pytest.mark.parametrize("choice", ONE_CHOICE, ids=ONE_CHOICE)
-async def test_each_choice_ends_its_own_consent_and_leaves_the_others_granted(mongo_replica_set_url: str, choice: str):
+async def test_each_choice_ends_its_own_einwilligung_and_leaves_the_others_granted(mongo_replica_set_url: str, choice: str):
     """The name off the website leaves a seat's WhatsApp consent granted, and WhatsApp leaves the pupil's name published."""
 
     ends, record_choice = ONE_CHOICE[choice]

@@ -16,7 +16,6 @@ from app.core.codes import Code
 from app.core.exceptions import APIError, Bound, FieldLocation, FieldPath, is_bound
 from app.core.logging import fl_logger, trace_id_var
 from app.core.middlewares import record_error_code
-from app.core.routing import writes_nothing
 
 # FastAPI's error type for a body that is not JSON at all, reported before any field is read.
 UNDECODABLE_BODY = "json_invalid"
@@ -41,10 +40,7 @@ def error_response(
     *,
     fields: Sequence[dict[str, Any]] = (),
 ) -> JSONResponse:
-    """The one failure body every handler returns, whatever its status: the code, the id to quote, and the fields it names.
-
-    The code reaches the request's access line from here, which is the one log line a refusal writes.
-    """
+    """The one failure body every handler returns, whatever its status: the code, the id to quote, and the fields it names."""
     record_error_code(error_code)
     content: dict[str, Any] = {"error_code": error_code, "trace_id": trace_id_var.get(), "fields": list(fields)}
 
@@ -52,9 +48,7 @@ def error_response(
 
 
 async def api_error_handler(request: Request, exc: APIError):
-    # Each fault's own code is its field's `kind`, where a `payload_refused` carries pydantic's error type, and its
-    # bounds the field's `ctx`, where a `payload_refused` carries a domain rule's context. A gate names at most its
-    # subject, under the gate's own code.
+    # A fault's code stands as its field's `kind` and its bounds as `ctx`, where a `payload_refused` carries pydantic's.
     fields = [_refused_entry("body", fault.path, fault.code, fault.bounds) for fault in exc.faults]
     if exc.subject is not None:
         fields.append(_refused_entry(exc.subject.location, exc.subject.path, exc.error_code, exc.subject.bounds))
@@ -81,11 +75,7 @@ async def routing_exception_handler(request: Request, exc: StarletteHTTPExceptio
 
 
 def served_methods(request: Request) -> list[str]:
-    """Every method some route serving this path accepts, for a 405's `Allow`.
-
-    RFC 9110 section 15.5.6 says that header MUST list them all, and Starlette's router names the first matching route's
-    alone, which leaves the other out where a read and a write router split one path.
-    """
+    """Every method some route serving this path accepts, which a 405's `Allow` lists, where Starlette names one route's."""
 
     # Matched as each route is served, under the prefix its router was included with: the router's own route lacks it.
     return sorted(
@@ -115,11 +105,7 @@ async def request_validation_exception_handler(request: Request, exc: RequestVal
 
 
 def refused_fields_of(errors: Sequence[Any]) -> list[dict[str, Any]]:
-    """Where each refusal sits and pydantic's machine-readable `type` for it, so a form can mark the field.
-
-    Never `msg`, English no visitor reads, and never `input`, the refused value, which the log
-    itself withholds.
-    """
+    """Where each refusal sits and pydantic's `type` for it, never `msg`, which no visitor reads, nor `input`, the refused value."""
 
     return [_refused_field(error) for error in errors]
 
@@ -128,9 +114,7 @@ def _refused_field(error: Any) -> dict[str, Any]:
     # FastAPI prefixes every `loc` with where the value arrived; the rest is the path inside it.
     location, *path = error["loc"]
 
-    # A domain rule's bounds, which its caller words the field's line from: what the rule holds the
-    # refused value to, which can be another field of the same payload, as a span's start is. A member
-    # that is no bound names nothing a caller could word.
+    # A domain rule's bounds, which can be another field of the payload, as a span's start is.
     bounds = {key: value for key, value in error.get("ctx", {}).items() if is_bound(value)}
     context = {} if error["type"] in PYDANTIC_KINDS else bounds
 
@@ -138,27 +122,21 @@ def _refused_field(error: Any) -> dict[str, Any]:
 
 
 def rejected_fields_of(errors: Sequence[Any]) -> list[dict[str, str]]:
-    """Where each error sits, what kind it is and what it says -- never `input`, the value submitted for it.
-
-    A person's erasure clears every collection and reaches no log
-    sink, so a value written here outlives them.
-    """
+    """Where each error sits, its kind and what it says, never `input`: an erasure reaches no log, so a value here outlives them."""
 
     return [{"loc": ".".join(str(part) for part in error["loc"]), "type": error["type"], "msg": error["msg"]} for error in errors]
 
 
 async def duplicate_key_exception_handler(request: Request, exc: DuplicateKeyError):
-    """A unique index refused the write. 409, not a 500, and the index's name is never returned: it names a collection and its fields."""
+    """A unique index refused the write: a 409, never returning the index's name, which names a collection and its fields."""
 
     return error_response(status.HTTP_409_CONFLICT, Code.DUPLICATE_KEY)
 
 
 async def db_exception_handler(request: Request, exc: PyMongoError):
-    # A write outside a transaction carries no label, so a deadline cutting any request but a safe one
-    # is answered unknown: it may have sent a write that landed, and unknown never sends a person to
-    # repeat one. The frontend judges its own lost answers the same way, by the method and the
-    # operation's `x-safe` or `x-safe-when`.
-    unknown = exc.has_error_label("UnknownTransactionCommitResult") or (exc.timeout and not writes_nothing(request))
+    # A write outside a transaction carries no label, so a deadline's cut may have sent a write that landed, and
+    # unknown never sends a person to repeat one.
+    unknown = exc.has_error_label("UnknownTransactionCommitResult") or exc.timeout
     error_code = Code.UNKNOWN_OUTCOME if unknown else Code.DATABASE_FAILED
 
     # Never `str(exc)`, which quotes the document the server refused -- the whole `op` and its

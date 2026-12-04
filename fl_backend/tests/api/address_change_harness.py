@@ -1,13 +1,8 @@
-"""
-TESTS · one person holding every kind of record an address change moves, and every route driving a change, for the address-change suites
-
-Each route is called as its handler, every collection it takes by its own name off one database, so a case names only
-what it changes: the address, the instant, the actor.
-"""
+"""One person holding every record an address change moves, and each route driving a change, called as its handler off one database."""
 
 import inspect
-from collections.abc import Awaitable, Callable, Mapping
-from contextlib import nullcontext
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, get_args, get_type_hints
@@ -19,7 +14,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.account.person_router import delete_address_change as stop_on_the_account_page
 from app.api.account.person_router import get_address_change, post_address_change
-from app.api.account.schemas import FLAccountAddressChangePayload
 from app.api.address_change.admin_router import (
     delete_address_change,
     get_address_changes,
@@ -33,24 +27,25 @@ from app.api.address_change.schemas import (
 )
 from app.api.address_change.services import build_address_filter
 from app.api.address_change.system_router import sweep_address_change
+from app.api.outbox.schemas import FLAddressChangeLinkData, FLAddressChangeNoticeData
+from app.api.outbox.services import final_update
 from app.api.outbox.system_router import post_handout
 from app.core.collections import Collection
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
 from app.shared.schemas.confirmation import FLTokenPayload
+from app.shared.schemas.kontakt import FLEmailPayload
+from app.shared.schemas.literals import FLAdminTier
 from tests import documents
 from tests.acts import acting_as
 from tests.config import ADMINISTRATORS, GRANTED_FROM, build_test_config, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.handles import wired
-from tests.outbox import claimable
 from tests.records import record_collections
 from tests.session_headers import verified_actor
 from tests.stored import the_row
 
 SAISON_ID = "2026"
-# A century ahead of the real clock: the TTL monitor deletes an expired tombstone or day's count at its next pass,
-# under a case reading it back. Every seeded day moves with it.
 TODAY = "2126-04-01"
 NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 # Past a step's 24 hours, and past a confirmed change's waiting time.
@@ -64,13 +59,12 @@ NEW_EMAIL = "lenore.q@neupost.example.org"
 OTHER_EMAIL = "jonte.wirbelauer@schule.example"
 FOREIGN_EMAIL = "fremd@anderswo.example"
 
-# The suite's owner and three administrators (`tests/config.py :: grants_for_the_suite`).
 OWNER, ADMIN, SECOND_ADMIN, THIRD_ADMIN = ADMINISTRATORS
 
 SPIELER_OID = ObjectId("6890a1b2c3d4e5f607850001")
 OTHER_OID = ObjectId("6890a1b2c3d4e5f607850002")
-REFEREE_OID = ObjectId("6890a1b2c3d4e5f607850011")
-UNCONFIRMED_REFEREE_OID = ObjectId("6890a1b2c3d4e5f607850012")
+SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607850011")
+UNCONFIRMED_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607850012")
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607850021")
 SECOND_TEAM_OID = ObjectId("6890a1b2c3d4e5f607850022")
 ROW_OID = ObjectId("6890a1b2c3d4e5f607850031")
@@ -79,7 +73,7 @@ ACCEPTED_OID = ObjectId("6890a1b2c3d4e5f607850042")
 CONFIRMED_REG_OID = ObjectId("6890a1b2c3d4e5f607850051")
 UNCONFIRMED_REG_OID = ObjectId("6890a1b2c3d4e5f607850052")
 SPIEL_OID = ObjectId("6890a1b2c3d4e5f607850061")
-CONFIRMATION_OID = ObjectId("6890a1b2c3d4e5f607850062")
+SPIELBESTAETIGUNG_OID = ObjectId("6890a1b2c3d4e5f607850062")
 
 UNCONFIRMED_REG_LINK = "the-unconfirmed-registrations-link"
 
@@ -89,7 +83,7 @@ def _seat(email: str, *, confirmed: bool) -> dict[str, Any]:
     return {**seat, "last_name": "Quastenbach", "email": email}
 
 
-def registration(registrierung_id: ObjectId, team_id: ObjectId, *, confirmed: bool, token: str) -> dict[str, Any]:
+def registrierung(registrierung_id: ObjectId, team_id: ObjectId, *, confirmed: bool, token: str) -> dict[str, Any]:
     return documents.registrierung_document(
         registrierung_id,
         EMAIL,
@@ -128,7 +122,7 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
             documents.schiedsrichter_document(
-                REFEREE_OID,
+                SCHIEDSRICHTER_OID,
                 email=EMAIL,
                 name="Lenore Quastenbach",
                 default_payment=20,
@@ -138,7 +132,9 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
                 confirmation={"token_hashes": ["c" * 64], "sent_at": "2126-03-01", "deadline": "2126-03-15"},
             ),
             # Entered by an administrator under the same address and never confirmed: not this person's record yet.
-            documents.schiedsrichter_document(UNCONFIRMED_REFEREE_OID, email=EMAIL, name="Lenore Q.", default_payment=20, einwilligung=None),
+            documents.schiedsrichter_document(
+                UNCONFIRMED_SCHIEDSRICHTER_OID, email=EMAIL, name="Lenore Q.", default_payment=20, einwilligung=None
+            ),
         ]
     )
     await database[Collection.SAISON_TEAMS].insert_one(
@@ -174,7 +170,7 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
         documents.spielbestaetigung_document(
             spiel,
             party={"kind": "team", "team_id": TEAM_OID},
-            _id=CONFIRMATION_OID,
+            _id=SPIELBESTAETIGUNG_OID,
             asked_at="2126-03-30",
         )
     )
@@ -201,21 +197,19 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
     )
     await database[Collection.REGISTRIERUNGEN].insert_many(
         [
-            registration(CONFIRMED_REG_OID, TEAM_OID, confirmed=True, token="the-confirmed-registrations-link"),
-            registration(UNCONFIRMED_REG_OID, SECOND_TEAM_OID, confirmed=False, token=UNCONFIRMED_REG_LINK),
+            registrierung(CONFIRMED_REG_OID, TEAM_OID, confirmed=True, token="the-confirmed-registrations-link"),
+            registrierung(UNCONFIRMED_REG_OID, SECOND_TEAM_OID, confirmed=False, token=UNCONFIRMED_REG_LINK),
         ]
     )
 
 
-Body = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
-
-
+@asynccontextmanager
 async def on_a_person(
-    url: str, database_name: str, body: Body, *, pupil: bool = True, records: bool = True, stores_a_refused_shape: str | None = None
-) -> Any:
+    url: str, database_name: str, *, pupil: bool = True, records: bool = True, stores_a_refused_shape: str | None = None
+) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, database_name, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
         await _seed(database, pupil=pupil, records=records)
-        return await body(database, client)
+        yield database, client
 
 
 async def granted(database: AsyncDatabase, address: str = EMAIL, *, admin_tier: str = "administration") -> ObjectId:
@@ -228,11 +222,7 @@ async def granted(database: AsyncDatabase, address: str = EMAIL, *, admin_tier: 
 
 
 def call(handler: Callable[..., Awaitable[Any]], database: AsyncDatabase, client: AsyncMongoClient, **given: Any) -> Awaitable[Any]:
-    """The handler with every collection it names taken off `database` by its parameter's spelling, and the rest defaulted.
-
-    An administrator's call acts as the suite's first administrator, signed in a minute ago, unless the case names another;
-    a person's as the suite's person, by code a minute ago.
-    """
+    """The handler with each collection it names taken off `database`, acting as the suite's first administrator or its person."""
 
     supplied: dict[str, Any] = {}
     handles = wired(handler, database)
@@ -245,9 +235,9 @@ def call(handler: Callable[..., Awaitable[Any]], database: AsyncDatabase, client
         elif name == "records":
             supplied[name] = record_collections(database)
         elif name == "collections":
-            # Built by the dependency the handler declares, so a handle it wires to the wrong collection fails here.
-            dependency = get_args(get_type_hints(handler, include_extras=True)[name])[1].dependency
-            supplied[name] = dependency(**wired(dependency, database))
+            # The class the handler declares as its own dependency, each field taken off `database` by its name.
+            bundle = get_args(get_type_hints(handler, include_extras=True)[name])[0]
+            supplied[name] = bundle(**wired(bundle, database))
         elif name == "db":
             supplied[name] = client
         elif name == "config":
@@ -266,7 +256,7 @@ def call(handler: Callable[..., Awaitable[Any]], database: AsyncDatabase, client
         # A person's handler names no operator, and its route binds no administrator.
         with acting_as(supplied["operator"]) if "operator" in supplied else nullcontext():
             if "session" in parameters and "session" not in given:
-                # The request's snapshot session (`app/core/dependencies.py :: SnapshotSession`), open for the handler's run.
+                # The snapshot session the route's dependency opens for the handler's run.
                 async with client.start_session(snapshot=True) as session:
                     return await handler(**supplied, session=session)
 
@@ -285,14 +275,13 @@ _LINKS = {"address_change_link": "token", "address_change_notice": "stop_token"}
 
 @dataclass(frozen=True)
 class Minted:
-    """The change a write started or re-sent, and the raw links the hand-out minted for the mails it owed, as the drain receives them.
-
-    A link is `None` where the write owed no such mail.
-    """
+    """The change a write started or re-sent, and the raw links the hand-out minted for the mails it owed, `None` where it owed none."""
 
     id: ObjectId
     token: str | None
     stop_token: str | None
+    # The `holder` each link's mail carried, keyed as the link is: the tier whose wait the mail words.
+    holders: Mapping[str, FLAdminTier | None]
 
 
 async def the_live_change(database: AsyncDatabase, address: str) -> ObjectId:
@@ -308,37 +297,29 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, address_
 
     # Claim after claim until one holds nothing, each holding its rows past the next: a page of older mail comes first.
     mails = []
-    while (
-        claim := await post_handout(
-            outbox_collection=database[Collection.OUTBOX],
-            ban_list_collection=database[Collection.BAN_LIST],
-            db=database,
-            db_client=client,
-            germany_now=claimable(now),
-        )
-    ).mails:
+    while (claim := await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=now)).mails:
         mails += claim.mails
     links = {_LINKS[mail.data.kind]: mail.token for mail in mails if mail.data.kind in _LINKS}
+    holders: dict[str, FLAdminTier | None] = {
+        _LINKS[mail.data.kind]: mail.data.holder for mail in mails if isinstance(mail.data, FLAddressChangeLinkData | FLAddressChangeNoticeData)
+    }
     held = [mail.id for mail in mails if mail.data.kind in _LINKS]
     others = [mail.id for mail in mails if mail.data.kind not in _LINKS]
     if held:
-        await database[Collection.OUTBOX].update_many({"_id": {"$in": held}}, {"$set": {"state": "sent"}})
+        await database[Collection.OUTBOX].update_many({"_id": {"$in": held}}, final_update("sent", now=now))
     if others:
         await database[Collection.OUTBOX].update_many(
             {"_id": {"$in": others}}, {"$set": {"lease": None, "leased_until": None}, "$inc": {"attempts": -1}}
         )
 
-    return Minted(id=address_change_id, token=links.get("token"), stop_token=links.get("stop_token"))
+    return Minted(id=address_change_id, token=links.get("token"), stop_token=links.get("stop_token"), holders=holders)
 
 
 async def start(database: AsyncDatabase, client: AsyncMongoClient, *, email: str = NEW_EMAIL, released: bool = True, **given: Any) -> Minted:
-    """The person's start, and unless `released` is off the address on file's confirmation through its link.
-
-    That confirmation is what owes the new mailbox its link, which the answer then carries beside the address on file's.
-    """
+    """The person's start and, unless `released` is off, the confirmation through the address on file's link that owes the new one its link."""
 
     now = given.get("germany_now", NOW)
-    await call(post_address_change, database, client, address_change_data=FLAccountAddressChangePayload(email=email), **given)
+    await call(post_address_change, database, client, address_change_data=FLEmailPayload(email=email), **given)
     started = await handed_out(database, client, await the_live_change(database, given.get("identifier", EMAIL)), now=now)
     if not released:
         return started
@@ -346,7 +327,7 @@ async def start(database: AsyncDatabase, client: AsyncMongoClient, *, email: str
     await answer(database, client, started.stop_token, germany_now=now)
     confirmed = await handed_out(database, client, started.id, now=now)
 
-    return Minted(id=started.id, token=confirmed.token, stop_token=started.stop_token)
+    return Minted(id=started.id, token=confirmed.token, stop_token=started.stop_token, holders={**started.holders, **confirmed.holders})
 
 
 def stop_here(database: AsyncDatabase, client: AsyncMongoClient, **given: Any) -> Awaitable[Any]:
@@ -433,10 +414,10 @@ async def everything(database: AsyncDatabase) -> dict[str, Mapping[str, Any]]:
 
     return {
         "pupil": await the_row(database, Collection.SPIELER, SPIELER_OID),
-        "referee": await the_row(database, Collection.SCHIEDSRICHTER, REFEREE_OID),
-        "unconfirmed referee": await the_row(database, Collection.SCHIEDSRICHTER, UNCONFIRMED_REFEREE_OID),
+        "referee": await the_row(database, Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID),
+        "unconfirmed referee": await the_row(database, Collection.SCHIEDSRICHTER, UNCONFIRMED_SCHIEDSRICHTER_OID),
         "season row": await the_row(database, Collection.SAISON_TEAMS, ROW_OID),
-        "confirmation": await the_row(database, Collection.SPIELBESTAETIGUNGEN, CONFIRMATION_OID),
+        "spielbestaetigung": await the_row(database, Collection.SPIELBESTAETIGUNGEN, SPIELBESTAETIGUNG_OID),
         "pending application": await the_row(database, Collection.BEWERBUNGEN, PENDING_OID),
         "accepted application": await the_row(database, Collection.BEWERBUNGEN, ACCEPTED_OID),
         "confirmed registration": await the_row(database, Collection.REGISTRIERUNGEN, CONFIRMED_REG_OID),

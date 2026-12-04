@@ -1,4 +1,4 @@
-"""The registrations' database reads and writes, kept apart from `services.py`, which decides from its arguments."""
+"""The registrations' database reads and writes."""
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -11,14 +11,14 @@ from pymongo.asynchronous.collection import AsyncCollection
 from app.api.registrierungen.services import (
     PERSON_IDENTITY_FIELDS,
     WITHOUT_TOKEN_HASHES,
-    build_addresses_filter,
     build_confirmed_open_filter,
     build_open_link_filter,
     build_registrierungen_sort,
     build_unconfirmed_open_filter,
 )
+from app.api.spieler.services import build_self_pupil_filter
 from app.core.codes import Code
-from app.core.crud import aggregate_many_from_db, anchor_mailboxes_in_db, delete_many_from_db
+from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, anchor_mailboxes_in_db, delete_many_from_db
 from app.core.exceptions import APIError
 from app.core.readonly import ReadCollection
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids
@@ -31,13 +31,10 @@ PERSON_FIELDS: tuple[str, ...] = (*PERSON_IDENTITY_FIELDS, "birth_date", "email"
 async def pull_registrierung(
     *, registrierungen_collection: AsyncCollection, registrierung_id: Any, session: AsyncClientSession
 ) -> Mapping[str, Any]:
-    """The registration this id names, of any status, or `role_not_held` where no row holds it.
-
-    Never a 404, which would answer before the caller judges the seat: an unknown id and another team's row answer alike,
-    so nobody learns which ids exist. An admitted row is gone, so its id is one no row holds.
-    """
+    """The registration this id names, of any status, or `role_not_held` where no row holds it."""
 
     row = await registrierungen_collection.find_one({"_id": registrierung_id}, projection=dict(WITHOUT_TOKEN_HASHES), session=session)
+    # Never a 404, so an unknown id and another team's row answer alike and nobody learns which ids exist.
     if row is None:
         raise APIError(HTTPStatus.FORBIDDEN, Code.ROLE_NOT_HELD)
 
@@ -55,11 +52,7 @@ async def judge_the_mailbox_in_session(
     at: datetime,
     session: AsyncClientSession,
 ) -> bool:
-    """Whether the season may mail this address's mailbox another confirmation link, anchoring the mailbox where it may.
-
-    Below `OPEN_LINKS_PER_MAILBOX` unanswered mailed links, as the application's press judges it: the anchor puts two
-    writes mailing one mailbox in one write set, so neither passes on a count the other is about to raise.
-    """
+    """Whether the season may mail this address's mailbox another confirmation link, anchoring the mailbox where it may."""
 
     waiting = await registrierungen_collection.count_documents(
         {**build_open_link_filter(saison_id=saison_id, address=address), **({} if excluding_id is None else {"_id": {"$ne": excluding_id}})},
@@ -69,6 +62,7 @@ async def judge_the_mailbox_in_session(
     if waiting >= OPEN_LINKS_PER_MAILBOX:
         return False
 
+    # The anchor puts two writes mailing one mailbox in one write set, so neither passes on a count the other is about to raise.
     await anchor_mailboxes_in_db(collection=mailbox_anchors_collection, ids=mailbox_anchor_ids(addresses=[address]), at=at, session=session)
 
     return True
@@ -82,14 +76,9 @@ OPEN_REGISTRIERUNGEN_CAP: Final = LIST_LIMIT_DEFAULT
 async def pull_open_registrierungen(
     *, registrierungen_collection: ReadCollection, saison_id: str, team_id: Any, session: AsyncClientSession
 ) -> list[Mapping[str, Any]]:
-    """One team's pending rows, newest first, `OPEN_REGISTRIERUNGEN_CAP` at most, the confirmed ones taken first.
+    """One team's pending rows, newest first, `OPEN_REGISTRIERUNGEN_CAP` at most, the confirmed ones taken first."""
 
-    Anybody holding the team's link writes an unconfirmed row with every press, so a cap taking the newest alone lets one
-    flood of them bury every row a pupil confirmed. A confirmed row costs more: its own bot-checked submission and a
-    mailed link opened and answered, a mailbox holding `OPEN_LINKS_PER_MAILBOX` unanswered at a time. Rows past the cap
-    stay unread. Two reads, each newest first, the second only for the room the first left.
-    """
-
+    # The confirmed first: anybody holding the team's link writes an unconfirmed row with every press, so those may fill the cap.
     rows: list[Mapping[str, Any]] = []
     # Each on its own index, so neither fetches a row of the other kind to discard it.
     for db_filter in (build_confirmed_open_filter, build_unconfirmed_open_filter):
@@ -134,7 +123,7 @@ async def persons_at(
 
     return await aggregate_many_from_db(
         collection=spieler_collection,
-        pipeline=[{"$match": build_addresses_filter(addresses)}, {"$project": {field: 1 for field in PERSON_FIELDS}}],
+        pipeline=[{"$match": build_self_pupil_filter(*addresses)}, {"$project": {field: 1 for field in PERSON_FIELDS}}],
         session=session,
     )
 
@@ -148,6 +137,8 @@ async def nummern_rows(
         collection=saison_spieler_collection,
         pipeline=[{"$match": {"saison_id": saison_id, "team_id": team_id, "inactive_since": None}}, {"$project": {"nummer": 1}}],
         session=session,
+        # The squad index's, without which the match walks every squad row of every kept season.
+        collation=GERMAN_COLLATION,
     )
 
 
@@ -179,7 +170,6 @@ async def erase_registrierungen_in_session(
 ) -> int:
     """Remove these registrations whole, answering how many went: the document is the person's own."""
 
-    # No command for none.
     if not registrierungen:
         return 0
 

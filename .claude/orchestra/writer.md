@@ -14,8 +14,11 @@ through every import form the tree uses: the `@/` alias, a relative path and a d
 Add the tests naming a registry that gains a member, and the sweeps, which judge a whole tree rather
 than the modules they import:
 
-- where you touched `fl_backend/app`, every test importing `fl_backend/tests/core/app_source.py`,
-  which judges every operation of the mounted application;
+- where you touched `fl_backend/app`, every test reading the routes or the OpenAPI document of the
+  app `fl_backend/tests/app_client.py :: app_under_test` builds, through
+  `fl_backend/tests/core/app_source.py :: api_routes` or the app's `openapi()`, since the sweeps
+  among them judge every operation of the mounted application, and
+  `fl_backend/tests/core/test_recording.py`, which reads every module's source;
 - where you touched `fl_frontend/src`, every test importing
   `fl_frontend/src/test-support/treeWalk.ts`, which reads the tree's source, directly or through a
   module importing it.

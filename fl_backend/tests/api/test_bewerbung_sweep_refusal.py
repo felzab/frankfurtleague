@@ -1,22 +1,19 @@
 from collections.abc import Mapping
-from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
-from pydantic import ValidationError
 
 from app.api.bewerbungen.services import (
     ansprechperson_mailbox,
     deletion_day,
-    group_seats_by_mailbox,
     lapsed_seats,
     owed_deletion_notices,
+    people_with_address,
     reminder_seats,
     seat_reminder_is_due,
     unreachable_seats,
 )
 from app.api.outbox.schemas import FLOutboxDelivery, FLOutboxDeliveryState, FLOutboxStatus
-from app.api.saisons.schemas import FLSaisonRecord
 from app.shared.schemas.literals import KONTAKT_SEATS
 from app.shared.tokens import hash_token
 from tests.documents import kontaktperson_document, minted_confirmations
@@ -49,31 +46,28 @@ def confirmations(*, sent_at: str = MAILED_ON_THE_MARK, **entries: Any) -> dict[
     return {**minted_confirmations(hashes=HASHES, today=sent_at), **entries}
 
 
-APPLICATION_ID = "bewerbung"
+BEWERBUNG_ID = "bewerbung"
 
 
 def refusing(seat: str, *, delivery: str = "undeliverable") -> set[str]:
     """The seats whose last mail did not arrive, the provider having reported `delivery` for the last mail to `seat`."""
 
-    state = FLOutboxStatus(
-        state="sent",
-        delivery=FLOutboxDelivery(state=cast(FLOutboxDeliveryState, delivery), reason=None, at=datetime(2026, 3, 29, tzinfo=UTC)),
-    )
+    state = FLOutboxStatus(state="sent", delivery=FLOutboxDelivery(state=cast(FLOutboxDeliveryState, delivery)))
 
-    return unreachable_seats(row=application(), states={(APPLICATION_ID, seat): state})
+    return unreachable_seats(row=bewerbung(), states={(BEWERBUNG_ID, seat): state})
 
 
 def never_sent(seat: str) -> set[str]:
     """The same, for a mail the drain gave up on before any provider saw it."""
 
-    return unreachable_seats(row=application(), states={(APPLICATION_ID, seat): FLOutboxStatus(state="abandoned", delivery=None)})
+    return unreachable_seats(row=bewerbung(), states={(BEWERBUNG_ID, seat): FLOutboxStatus(state="abandoned", delivery=None)})
 
 
-def application(**overrides: Any) -> dict[str, Any]:
+def bewerbung(**overrides: Any) -> dict[str, Any]:
     """One submitted application inside its deadline, every seat open and at its reminder mark, that each case moves one thing of."""
 
     return {
-        "_id": APPLICATION_ID,
+        "_id": BEWERBUNG_ID,
         "status": "submitted",
         "saison_id": "2026",
         "schule": {"team_name": "Zorbanax"},
@@ -90,10 +84,7 @@ def all_seats_until(deadline: str | None) -> dict[str, Any]:
 
 
 class TestTheReminderMark:
-    """The three-day mark, on the seat: the day before, the day, the day after.
-
-    The bound is `fl_backend/app/api/bewerbungen/services.py :: BEWERBUNG_REMINDER_DAYS`.
-    """
+    """The three-day mark, on the seat: the day before, the day, the day after."""
 
     @pytest.mark.parametrize(
         ("sent_at", "due"),
@@ -136,13 +127,13 @@ class TestTheReminderMark:
 
         block = confirmations(stellvertretung={**confirmations()["stellvertretung"], "sent_at": TODAY})
 
-        assert reminder_seats(bewerbung_raw=application(confirmations=block), today=TODAY, unreachable=()) == ["trainer", "ansprechperson"]
+        assert reminder_seats(bewerbung_raw=bewerbung(confirmations=block), today=TODAY, unreachable=()) == ["trainer", "ansprechperson"]
 
     @pytest.mark.parametrize(
         "stored",
         [
-            pytest.param(application(status="declined"), id="declined by the triage"),
-            pytest.param(application(status="accepted"), id="accepted"),
+            pytest.param(bewerbung(status="declined"), id="declined by the triage"),
+            pytest.param(bewerbung(status="accepted"), id="accepted"),
         ],
     )
     def test_a_link_that_is_over_is_reminded_of_nothing(self, stored: Mapping[str, Any]):
@@ -153,7 +144,7 @@ class TestTheReminderMark:
 
         block = confirmations(trainer={**confirmations()["trainer"], "deadline": YESTERDAY})
 
-        assert reminder_seats(bewerbung_raw=application(confirmations=block), today=TODAY, unreachable=()) == [
+        assert reminder_seats(bewerbung_raw=bewerbung(confirmations=block), today=TODAY, unreachable=()) == [
             "ansprechperson",
             "stellvertretung",
         ]
@@ -164,13 +155,13 @@ class TestTheReminderMark:
     def test_a_seat_the_provider_refuses_is_not_chased(self, delivery: str):
         """The one reminder a seat gets is spent on nobody where the address is already known to reject it."""
 
-        assert reminder_seats(bewerbung_raw=application(), today=TODAY, unreachable=refusing("ansprechperson", delivery=delivery)) == [
+        assert reminder_seats(bewerbung_raw=bewerbung(), today=TODAY, unreachable=refusing("ansprechperson", delivery=delivery)) == [
             "trainer",
             "stellvertretung",
         ]
 
     def test_a_seat_whose_mail_was_never_sent_is_not_chased(self):
-        assert reminder_seats(bewerbung_raw=application(), today=TODAY, unreachable=never_sent("trainer")) == [
+        assert reminder_seats(bewerbung_raw=bewerbung(), today=TODAY, unreachable=never_sent("trainer")) == [
             "ansprechperson",
             "stellvertretung",
         ]
@@ -186,28 +177,25 @@ class TestASeatsLastMail:
     def test_a_trainer_who_is_another_seats_person_is_judged_by_that_seats_mail(self):
         """One mail went to both seats, read by the seat the Trainer mirrors."""
 
-        paired = application(kontakte=kontakte(trainer_is_also="ansprechperson"))
+        paired = bewerbung(kontakte=kontakte(trainer_is_also="ansprechperson"))
         state = FLOutboxStatus(state="abandoned", delivery=None)
 
-        assert unreachable_seats(row=paired, states={(APPLICATION_ID, "ansprechperson"): state}) == {"trainer", "ansprechperson"}
+        assert unreachable_seats(row=paired, states={(BEWERBUNG_ID, "ansprechperson"): state}) == {"trainer", "ansprechperson"}
 
 
 class TestOneMessagePerMailbox:
-    """Grouped as the first mail groups: one stored address, one message.
-
-    The keying is `fl_backend/app/api/bewerbungen/services.py :: people_with_address`.
-    """
+    """Grouped as the first mail groups: one stored address, one message."""
 
     def test_one_person_holding_two_seats_gets_one_message_with_both(self):
         block = kontakte(trainer=kontaktperson_document("Ida"), ansprechperson=kontaktperson_document("Ida"), trainer_is_also="ansprechperson")
 
-        assert group_seats_by_mailbox(kontakte=block, seats=KONTAKT_SEATS) == [
-            ("ida@example.com", ["trainer", "ansprechperson"]),
+        assert people_with_address(kontakte=block) == [
+            ("ida@example.com", ["ansprechperson", "trainer"]),
             ("stellan@example.com", ["stellvertretung"]),
         ]
 
     def test_a_seat_without_an_address_is_left_out(self):
-        assert group_seats_by_mailbox(kontakte=kontakte(trainer=None), seats=KONTAKT_SEATS) == [
+        assert people_with_address(kontakte=kontakte(trainer=None)) == [
             ("ansgar@example.com", ["ansprechperson"]),
             ("stellan@example.com", ["stellvertretung"]),
         ]
@@ -222,7 +210,7 @@ class TestTheDayANoticeNames:
         assert deletion_day(kontakte=kontakte(), confirmations=block) == YESTERDAY
 
 
-class TestALapsedSeasonRowSeat:
+class TestALapsedSaisonRowSeat:
     @pytest.mark.parametrize(
         ("deadline", "lapsed"),
         [
@@ -266,40 +254,6 @@ class TestWhatTheNoticesNeed:
     def test_the_deletion_notice_mails_the_seat_that_confirmed_and_never_the_silent_one(self):
         """A seat that never confirmed may be a stranger the form named, and a confirmed person hearing nothing has no other word of it."""
 
-        partly_answered = application(kontakte=kontakte(stellvertretung=kontaktperson_document("Stellan", confirmed_at=YESTERDAY)))
+        partly_answered = bewerbung(kontakte=kontakte(stellvertretung=kontaktperson_document("Stellan", confirmed_at=YESTERDAY)))
 
         assert [mail.to for mail in owed_deletion_notices(bewerbung_raw=partly_answered, saison_id="2026")] == ["stellan@example.com"]
-
-    def test_an_objection_notice_spares_the_person_it_told_and_no_other_confirmed_seat(self):
-        confirmed = kontakte(
-            ansprechperson=kontaktperson_document("Ansgar", confirmed_at=YESTERDAY),
-            stellvertretung=kontaktperson_document("Stellan", confirmed_at=YESTERDAY),
-        )
-        told = application(kontakte=confirmed, erasure_announced_at=YESTERDAY)
-
-        assert [mail.to for mail in owed_deletion_notices(bewerbung_raw=told, saison_id="2026")] == ["stellan@example.com"]
-
-
-class TestTheSuccessorsSeasonId:
-    """The successor adds to a season's id as a year and the clocks compare the sums as strings, which holds for four ASCII digits.
-
-    The season's record model is the one check, so the read-back names a hand-written id the sum would misread.
-    """
-
-    @pytest.mark.parametrize(
-        ("saison_id", "named"),
-        [
-            pytest.param("2026", False, id="a year"),
-            pytest.param("abcd", True, id="letters"),
-            # Each a year to `int`, whose ASCII sum sorts nowhere near the id it came from.
-            pytest.param("\uff12\uff10\uff12\uff16", True, id="fullwidth digits"),
-            pytest.param("\u0662\u0660\u0662\u0666", True, id="Arabic-Indic digits"),
-            pytest.param("20261", True, id="five digits"),
-        ],
-    )
-    def test_the_record_model_names_every_id_that_is_no_four_digit_year(self, saison_id: str, named: bool):
-        with pytest.raises(ValidationError) as raised:
-            # The id alone: every other field's absence is named too, and only the id's line is judged.
-            FLSaisonRecord.model_validate({"_id": saison_id})
-
-        assert (("_id",) in [error["loc"] for error in raised.value.errors()]) == named

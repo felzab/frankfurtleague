@@ -18,8 +18,10 @@ from app.api.spieler.services import (
     find_kader_rolle_refusal,
 )
 from app.core.crud import (
+    GERMAN_COLLATION,
     anchor_in_db,
     delete_many_from_db,
+    pull_and_anchor_one_in_db,
     pull_one_from_db,
     refuse,
 )
@@ -44,15 +46,10 @@ async def refuse_a_full_kader(
     # TypeError at the call rather than a silent reopening of it.
     session: AsyncClientSession,
 ) -> None:
-    """Refuse `kader_full` when this team's squad for this season is already at the season's cap.
+    """Refuse `kader_full` when this team's squad for this season is already at the season's cap."""
 
-    Shared by every writer that grows a squad: the cap is a property of the destination squad, not of the verb.
-    """
-
-    # A count is a read, which a snapshot re-validates nowhere, so two writers pass one figure
-    # unless something puts them in one write set. A nominee's write anchors too: it still contends
-    # with a window moved under the verdict that made them one.
-
+    # A count is a read no snapshot re-validates, so two writers pass one figure unless this anchor puts them in one
+    # write set; a nominee's write anchors too, contending with a window moved under the verdict that made them one.
     await anchor_in_db(
         collection=saisons_collection,
         db_filter={"_id": saison_id},
@@ -83,10 +80,13 @@ async def pull_kader_room(
     excluding_spieler_id: CustomObjectId | None,
     session: AsyncClientSession | None,
 ) -> KaderRoom:
-    """How many capped rows the squad holds and the season's cap on them: the one read every judgement of the cap takes."""
+    """How many capped rows the squad holds and the season's cap on them."""
 
+    # Under the squad index's collation, without which the count walks every squad row of every kept season.
     size = await saison_spieler_collection.count_documents(
-        build_live_kader_filter(saison_id=saison_id, team_id=team_id, excluding_spieler_id=excluding_spieler_id), session=session
+        build_live_kader_filter(saison_id=saison_id, team_id=team_id, excluding_spieler_id=excluding_spieler_id),
+        session=session,
+        collation=GERMAN_COLLATION,
     )
 
     return KaderRoom(size=size, cap=rules.max_kader_size)
@@ -99,16 +99,13 @@ async def refuse_a_closed_kader(
     # Required: the anchor below closes the race.
     session: AsyncClientSession,
 ) -> None:
-    """Refuse `saison_past` when the season has finished: its squad rows are its record, as its other records are.
+    """Refuse `saison_past` to a write moving a finished season's squad row, never to a person's own facts, which belong to no season."""
 
-    For a write moving a squad row, its number, position, level or role, or taking it out or back; a person's own facts
-    belong to no season and stay open.
-    """
-
-    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
-    # Anchored, so the status belongs to this write set: `activate_saison` writes this document, so a rollover landing
-    # under the write conflicts and the retry reads `past`.
-    await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
+    # Anchored, so the status belongs to this write set: a rollover landing under the write conflicts and the retry
+    # reads `past`.
+    saison_raw = await pull_and_anchor_one_in_db(
+        collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session
+    )
 
     refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
@@ -124,10 +121,7 @@ async def find_a_taken_rolle(
     # Required: the anchor below closes the race.
     session: AsyncClientSession,
 ) -> FieldFault | None:
-    """`kader_rolle_taken` when another live row in this squad already holds `rolle`, for the caller's one collecting call.
-
-    Shared by every squad write: the role belongs to the destination squad, never to the verb.
-    """
+    """`kader_rolle_taken` when another live row in this squad already holds `rolle`, for the caller's one collecting call."""
 
     # Before the anchor: a row holding no role competes with nobody, so there is no count to protect.
     if rolle is None:
@@ -146,6 +140,8 @@ async def find_a_taken_rolle(
             build_live_rolle_filter(saison_id=saison_id, team_id=team_id, rolle=rolle, excluding_spieler_id=spieler_id),
             projection={"_id": 1},
             session=session,
+            # The squad index's, without which the match walks every squad row of every kept season.
+            collation=GERMAN_COLLATION,
         )
     ) is not None
 
@@ -161,7 +157,7 @@ async def another_pupil_holds(
     # The writing transaction's, so the judgement is read where the write lands; `None` for the link's view alone.
     session: AsyncClientSession | None,
 ) -> bool:
-    """Whether a pupil other than this one signs in on the address, which `address_change_taken` refuses and the view reads alike."""
+    """Whether a pupil other than this one signs in on the address."""
 
     # One holder at most, `uniq_spieler_email` being unique, so the one read is compared rather than
     # narrowed by an `_id` term the composed filter would part from the address under `$and`.
@@ -181,15 +177,13 @@ async def erase_person_in_session(
     saison_spieler_collection: AsyncCollection,
     spielberichte_collection: AsyncCollection,
     aufstellungen_collection: AsyncCollection,
+    # A pupil the caller has judged erasable, which nothing here asks again.
     spieler_id: CustomObjectId,
     now: datetime,
     # Required, so a caller forgetting it is a TypeError rather than writes committing one by one.
     session: AsyncClientSession,
 ) -> PersonErased:
-    """Empty their report entries and their played matches' line-up entries, drop their other ones, remove them and their squad rows.
-
-    Whether they may be erased is the caller's to judge.
-    """
+    """Empty their report entries and their played matches' line-up entries, drop their other ones, remove them and their squad rows."""
 
     # Before any write, so an id no person holds is a 404 rather than an erasure of nothing.
     await pull_one_from_db(collection=spieler_collection, db_filter={"_id": spieler_id}, projection={"_id": 1}, session=session)

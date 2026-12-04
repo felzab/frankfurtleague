@@ -1,29 +1,18 @@
 from collections.abc import Mapping
 from datetime import date, datetime, time
-from typing import Annotated, Final, Literal, LiteralString, get_args
+from typing import Annotated, Final, Literal, get_args
 
-from pydantic import (
-    BaseModel,
-    Field,
-    TypeAdapter,
-    ValidationError,
-    ValidationInfo,
-    field_validator,
-)
-from pydantic_core import InitErrorDetails
+from pydantic import BaseModel, Field, TypeAdapter, ValidationInfo, field_validator
 
 from app.api.aufstellungen.schemas import FLAufstellungenPublic
 from app.api.invitations.schemas import FLInvitationLinkRow
 from app.api.spielberichte.schemas import FLSpielberichtPublic
 from app.api.spiele.schemas import FLSpielJoined
 from app.api.spieler.schemas import FLSpielerPublic, FLSpielerSelfKaderRow
-
-# Imported rather than restated. Acyclic: no model of `teams` imports this file.
-from app.api.teams.schemas import MAX_NUMBER_OF_GROUPS, FLAustritt, FLSaisonTeamEntry, FLTabelleRow, FLTeamPageTeam
+from app.api.teams.schemas import MAX_NUMBER_OF_GRUPPEN, FLAustritt, FLSaisonTeamEntry, FLTabelleRow, FLTeamPageTeam
 from app.core import clock
-from app.core.codes import Code, Rule
+from app.core.codes import Code
 from app.core.crud import Anchored
-from app.core.exceptions import Bound, rule_refusal
 from app.shared.schemas.bounds import KADER_SIZE_MAX, SAISON_ID_LENGTH
 from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion, refuse_reversed_span
 from app.shared.schemas.literals import FLGruppenNames, FLSaisonStatus, FLSonderereignis, FLSpielerStufe
@@ -42,15 +31,15 @@ class FLSaisonForfeitErgebnis(BaseModel):
 
 # The three the fixture list is a function of. Named types because `FLSpielplanShape` carries the
 # same three, and a bound spelled at two sites is a bound that drifts.
-QualifiersPerGroup = Annotated[int, Field(gt=0)]
+QualifiersPerGruppe = Annotated[int, Field(gt=0)]
 # The season's capacity: a team enters only a group the season offers -- a prefix of the closed set
 # -- and only while it has room.
-NumberOfGroups = Annotated[int, Field(gt=0, le=MAX_NUMBER_OF_GROUPS)]
+NumberOfGruppen = Annotated[int, Field(gt=0, le=MAX_NUMBER_OF_GRUPPEN)]
 # The floor stops a group phase generating no fixture at all. The ceiling keeps the widest season the two bounds admit,
 # every group full and the bracket at its cap, inside one page of a season-scoped read.
-MIN_TEAMS_PER_GROUP: Final = 2
-MAX_TEAMS_PER_GROUP: Final = 8
-TeamsPerGroup = Annotated[int, Field(ge=MIN_TEAMS_PER_GROUP, le=MAX_TEAMS_PER_GROUP)]
+MIN_TEAMS_PER_GRUPPE: Final = 2
+MAX_TEAMS_PER_GRUPPE: Final = 8
+TeamsPerGruppe = Annotated[int, Field(ge=MIN_TEAMS_PER_GRUPPE, le=MAX_TEAMS_PER_GRUPPE)]
 
 
 class FLSaisonRules(BaseModel):
@@ -59,10 +48,10 @@ class FLSaisonRules(BaseModel):
     win_points: int = Field(gt=0)
     draw_points: int = Field(ge=0)
     loss_points: int = Field(ge=0)
-    qualifiers_per_gruppe: QualifiersPerGroup
+    qualifiers_per_gruppe: QualifiersPerGruppe
 
-    number_of_gruppen: NumberOfGroups
-    teams_per_gruppe: TeamsPerGroup
+    number_of_gruppen: NumberOfGruppen
+    teams_per_gruppe: TeamsPerGruppe
 
     # Which figure separates two clubs level on points. No default: one would make the order a constant chosen here.
     tiebreak_order: Literal["tordifferenz", "direkter_vergleich"]
@@ -78,11 +67,7 @@ class FLSaisonRules(BaseModel):
 
 
 class FLSaisonSpielplan(BaseModel):
-    """The day the draw last wrote the season's Spielplan, the one fact of a draw no stored matchday or fixture gives.
-
-    No counts: what a season holds is counted off its stored matchdays and fixtures, which every write judges, so a
-    stored copy could only drift from them (`FLSaisonDrawn`).
-    """
+    """The day the draw last wrote the season's Spielplan, stored without counts, which a stored copy would let drift from the rows."""
 
     generated_at: CustomDateString
 
@@ -104,7 +89,7 @@ class FLSaisonBewerbungPayload(FLSaisonBewerbung):
     # At the window's `end`, which a field validator here places on that date, the box a reversed window is repaired on.
     @field_validator("end")
     @classmethod
-    def the_application_window_ends_after_it_opens(cls, end: str, info: ValidationInfo) -> str:
+    def the_bewerbung_window_ends_after_it_opens(cls, end: str, info: ValidationInfo) -> str:
         if "start" in info.data:
             refuse_reversed_span(start=info.data["start"], end=end, kind="bewerbung_window_ends_before_start")
 
@@ -141,31 +126,13 @@ class _SaisonWritable(_SaisonSpan):
     registrierung: FLSaisonRegistrierung | None
 
 
-def _refused_at_the_end(
-    window: FLSaisonBewerbung | FLSaisonRegistrierung, rule: Rule, message: LiteralString, bounds: Mapping[str, Bound]
-) -> ValidationError:
-    """`rule_refusal`'s refusal placed on a window's `end`, which the field validator naming the window prefixes with its own key.
-
-    A line error at `("end",)`, as `pydantic_core.InitErrorDetails` spells one: a field validator's own refusal sits at its
-    field, the window, which is no box a form can mark.
-    """
-
-    return ValidationError.from_exception_data(
-        type(window).__name__, [InitErrorDetails(type=rule_refusal(rule, message, bounds), loc=("end",), input=window.end)]
-    )
-
-
 class _SaisonSpanPayload(_SaisonSpan, BasePayload):
-    # Field validators, each at the end its rule judges, reading the start off `info.data`: a model validator's refusal sits at
-    # the model, a path no box answers. `start_date` is declared first, so it is validated first; where it failed it is absent
-    # from `info.data`, and its own refusal is the one answered.
+    # Field validators at the end each rule judges, since a model validator's refusal sits where no box answers, reading the
+    # start off `info.data`, where a start that failed is absent and its own refusal answers.
     @field_validator("end_date")
     @classmethod
-    def the_season_ends_after_it_starts(cls, end_date: str, info: ValidationInfo) -> str:
-        """Judged on every edit, a `past` season's included: its end date stays editable so a mistyped one can be repaired.
-
-        Its start date is fixed once a fixture has taken place, which `saison_start_taken_place` refuses on the stored season.
-        """
+    def the_saison_ends_after_it_starts(cls, end_date: str, info: ValidationInfo) -> str:
+        """Judged on every edit, a `past` season's included, since its end date stays editable so a mistyped one can be repaired."""
 
         if "start_date" in info.data:
             refuse_reversed_span(start=info.data["start_date"], end=end_date, kind="saison_ends_before_start")
@@ -177,34 +144,10 @@ class _SaisonPayload(_SaisonSpanPayload, _SaisonWritable):
     # The window's own payload, which judges its span at its `end`.
     bewerbung: FLSaisonBewerbungPayload | None
 
-    @field_validator("registrierung")
-    @classmethod
-    def the_registration_window_ends_before_the_season_starts(
-        cls, registrierung: FLSaisonRegistrierung | None, info: ValidationInfo
-    ) -> FLSaisonRegistrierung | None:
-        """Registration closes before the season's first day: a pupil joining once play has begun is a Nachnominierung, not a registration.
-
-        `latest` is the last day the window may end on, the day before `start_date`.
-        """
-
-        start_date = info.data.get("start_date")
-        if registrierung is not None and start_date is not None and registrierung.end >= start_date:
-            latest = clock.days_after(day=start_date, days=-1)
-            raise _refused_at_the_end(
-                registrierung,
-                "registrierung_window_reaches_saison_start",
-                "the registration window reaches the season's start",
-                {"latest": latest},
-            )
-
-        return registrierung
-
 
 class _SaisonStored(_SaisonWritable):
-    # Its year in exactly `SAISON_ID_LENGTH` ASCII digits, as every `saison_id` referencing this one demands, and as the
-    # ban's bound and the retention sweep's successor add to it and compare the sums as strings. `[0-9]`, never `\d`,
-    # which matches Arabic-Indic and fullwidth digits too. The create mints the id, so no write takes one from a payload,
-    # and the read-back names one a hand-written file stored.
+    # Its year in exactly `SAISON_ID_LENGTH` ASCII digits, since sums of it are compared as strings, by `[0-9]` and never
+    # `\d`, which matches Arabic-Indic and fullwidth digits too.
     id: str = Field(validation_alias="_id", serialization_alias="id", pattern=f"^[0-9]{{{SAISON_ID_LENGTH}}}$")
 
     status: FLSaisonStatus
@@ -219,28 +162,23 @@ class FLSaison(_SaisonStored, BaseReadModel):
 class FLSaisonRecord(_SaisonStored, Anchored):
     """A season as `saisons` stores it."""
 
-    # Defaulted: the season's creation writes no key, the draw being what writes it. Stored and never served: the
-    # editor serves its day inside `FLSaisonDrawn`, beside the counts of what the season holds.
+    # Defaulted: the season's creation writes no key, the draw being what writes it.
     spielplan: FLSaisonSpielplan | None = None
 
 
 class _SaisonAdminStates(FLSaison):
-    # The two states the list's chip and the editor both read.
-
-    # Derived per read by `has_started` off the stored `start_date`, the predicate every start lock reads, so a control
-    # closed on it closes exactly what the endpoint refuses.
+    # Derived per read by the predicate every start lock reads, so a control closed on it closes exactly what the
+    # endpoint refuses.
     begun: bool
-    # Derived per read by `decided_podium` over the season's Finale, the rule the landing reads its `decided` state by,
-    # so the list, the editor and the landing say one word of one season.
+    # Derived per read over the season's Finale by the one rule every podium read uses.
     decided: bool
 
 
 class FLSaisonAdmin(_SaisonAdminStates):
     """The season as its editor reads it, with whether it has started, whether a fixture of it has taken place and whether it is decided."""
 
-    # Derived per read by `has_taken_place` over every fixture of the season: true, the start date is fixed
-    # (`saison_start_taken_place`), so the field closes exactly where the edit refuses. The editor's alone, since the
-    # list offers no edit it would close.
+    # Derived per read over every fixture of the season: true, the start date is fixed, so the field closes exactly where
+    # the edit refuses.
     taken_place: bool
 
 
@@ -250,7 +188,7 @@ class FLSaisonAdminListed(_SaisonAdminStates):
     # Counted per read off `saison_teams`, never stored: every row, a club that left included, since a team never leaves
     # a season and the season's Teams page lists it with its Austritt.
     count_teams: int = Field(ge=0)
-    # Counted per read off `spiele`, never stored, as the editor counts them (`FLSaisonDrawn`).
+    # Counted per read off `spiele`, never stored.
     count_spiele: int = Field(ge=0)
 
 
@@ -259,10 +197,8 @@ class FLSaisonAdminListed(_SaisonAdminStates):
 FIRST_SAISON_YEAR: Final = 2026
 
 
-# The rules a league's first season starts from, where no season holds any to carry on. Only that very first season's
-# editable starting value, which its editor shows at once and keeps editable until its start, every later season copying
-# the newest one's: no hardcoded scoring, since the table always reads the season's stored rules, which its own rules
-# box sets.
+# The rules a league's first season starts from, where no season holds any to carry on: an editable starting value
+# and no hardcoded scoring, since the table always reads the season's stored rules.
 FIRST_SAISON_RULES: Final = FLSaisonRules(
     win_points=3,
     draw_points=1,
@@ -277,9 +213,8 @@ FIRST_SAISON_RULES: Final = FLSaisonRules(
 )
 
 
-# The season's two days alone: the create makes the next season, which the server names and gives the newest season's
-# rules, so no typed year can name one out of turn and no client restates the carry-over; its windows start closed,
-# each set in the season's own editor.
+# The season's two days alone, the server naming the next season and giving it the newest season's rules, so no typed
+# year names one out of turn.
 class FLPostSaisonPayload(_SaisonSpanPayload):
     pass
 
@@ -306,7 +241,7 @@ FLGruppenNamesAdapter: Final = TypeAdapter(FLGruppenNames)
 
 
 class FLSaisonAdminTeam(BaseReadModel):
-    """One club's row of the season as the swap and the replacement list it, and as its registration link's row names it."""
+    """One club's row of the season as the season editor lists it."""
 
     team_id: CustomObjectId
     name: str
@@ -372,37 +307,23 @@ class FLOwnSaisonsResponse(BaseReadModel):
     saisons: list[FLSaisonFrameEntry]
 
 
-class FLPostSaisonResponse(BaseReadModel):
-    created_id: str
-
-
 class FLSpielplanShape(BaseReadModel):
     """The three rules a season's fixture list is a function of, as one combination the season's other rules admit."""
 
-    number_of_gruppen: NumberOfGroups
-    teams_per_gruppe: TeamsPerGroup
-    qualifiers_per_gruppe: QualifiersPerGroup
-
-
-class FLGenerateSpielplanPayload(BasePayload):
-    """Whether this draw may replace what the season already holds; the draw runs on the season's stored rules.
-
-    An absent body is a first draw: nothing is destroyed by omission.
-    """
-
-    replace: bool = Field(default=False)
+    number_of_gruppen: NumberOfGruppen
+    teams_per_gruppe: TeamsPerGruppe
+    qualifiers_per_gruppe: QualifiersPerGruppe
 
 
 class FLSaisonActRefusals(BaseReadModel):
     """Why each of the editor's season acts would be refused if pressed now, judged by its write's own rules; null where it takes it.
 
-    `activate` and `undraw` are their writes' whole judgement, and `create` and `recreate` the draw's judgement of the
-    stored rules over the clubs entered, `recreate` then the reports it would delete.
+    `activate` and `undraw` are their writes' whole judgement, and `create` the draw's judgement of the stored rules
+    over the clubs entered.
     """
 
     activate: Code | None
     create: Code | None
-    recreate: Code | None
     undraw: Code | None
 
 
@@ -527,10 +448,7 @@ class FLLandingOpeningSpiel(BaseReadModel):
 
 
 def saison_start(start_date: str) -> datetime:
-    """The instant a season starts, which the landing counts down to: 00:00 in Berlin on its `start_date`, with that day's offset.
-
-    The day's first minute exists on every day: Berlin changes its clocks at two and three in the morning.
-    """
+    """The instant a season starts: 00:00 in Berlin on its `start_date`, a minute every day holds, with that day's offset."""
 
     return datetime.combine(date.fromisoformat(start_date), time(), tzinfo=clock.GERMANY)
 

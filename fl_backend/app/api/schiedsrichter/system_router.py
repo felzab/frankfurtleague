@@ -4,7 +4,7 @@ from typing import Any
 from fastapi import APIRouter
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.schiedsrichter.crud import erase_referee_in_session
+from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
 from app.api.schiedsrichter.schemas import FLSchiedsrichterSweepResponse
 from app.api.schiedsrichter.services import build_erasure_due_filter
 from app.core.crud import pull_many_from_db
@@ -43,7 +43,7 @@ async def sweep_schiedsrichter(
         if await schiedsrichter_collection.find_one({"_id": row["_id"], **due}, {"_id": 1}, session=session) is None:
             return False
 
-        await erase_referee_in_session(
+        await erase_schiedsrichter_in_session(
             schiedsrichter_collection=schiedsrichter_collection,
             spiele_collection=spiele_collection,
             spielbestaetigungen_collection=spielbestaetigungen_collection,

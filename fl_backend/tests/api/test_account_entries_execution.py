@@ -1,13 +1,6 @@
-"""
-API · the sign-in gate and the account page answer one set of own records
+"""The sign-in gate and the account page answer one set of own records."""
 
-The gate admits an address holding any own record, and the account page is where that person lands: a record
-the gate counts and the page leaves out is a person signed in to an empty page, and one the page serves and
-the gate misses is a person who cannot sign in to withdraw a consent. Both sides read through the shared
-selections and predicates, so each case also holds the set to what the seed means, where a predicate wrong on
-both sides alike would leave the two equal.
-"""
-
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -23,7 +16,7 @@ from app.shared.einwilligung_evidence import TextVersions
 from app.shared.folding import sign_in_identifier
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY
-from tests.database import a_clean_database
+from tests.database import held_corpus, shared_client
 from tests.documents import (
     AUSTRITT,
     SCHIEDSRICHTER_TEXT_VERSIONS,
@@ -58,15 +51,18 @@ PAST, ACTIVE = "2025", "2026"
 WILTRUDIS = "wiltrudis.ehrenpreis@schule.example.org"
 # Asked with its domain in capitals, stored folded.
 KAETHE = "kaethe@XN--MLLER-KVA.EXAMPLE.ORG"
+# The every-kind address's local part at another domain: a read narrowed by the local part reaches its records.
+ELSEWHERE = WILTRUDIS.replace("@schule.example.org", "@anderswo.example.org")
 NOBODY = "niemand@schule.example.org"
 
-TEAMS = [ObjectId(f"6890a1b2c3d4e5f6078600{n:02d}") for n in range(1, 6)]
+TEAMS = [ObjectId(f"6890a1b2c3d4e5f6078600{n:02d}") for n in range(1, 7)]
 
 PUPIL = ObjectId("6890a1b2c3d4e5f607860101")
-REFEREE_LIVE = ObjectId("6890a1b2c3d4e5f607860111")
-REFEREE_RETIRED = ObjectId("6890a1b2c3d4e5f607860112")
-REFEREE_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860113")
-REFEREE_KAETHE = ObjectId("6890a1b2c3d4e5f607860114")
+SCHIEDSRICHTER_LIVE = ObjectId("6890a1b2c3d4e5f607860111")
+SCHIEDSRICHTER_RETIRED = ObjectId("6890a1b2c3d4e5f607860112")
+SCHIEDSRICHTER_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860113")
+SCHIEDSRICHTER_KAETHE = ObjectId("6890a1b2c3d4e5f607860114")
+SCHIEDSRICHTER_RETIRED_UNCONFIRMED = ObjectId("6890a1b2c3d4e5f607860115")
 
 BEWERBUNG_PENDING = ObjectId("6890a1b2c3d4e5f607860121")
 BEWERBUNG_DECIDED = ObjectId("6890a1b2c3d4e5f607860122")
@@ -80,15 +76,16 @@ REGISTRIERUNG_KAETHE = ObjectId("6890a1b2c3d4e5f607860135")
 EXPECTED: dict[str, set[tuple[str, str]]] = {
     WILTRUDIS: {
         ("spieler", str(PUPIL)),
-        ("schiedsrichter", str(REFEREE_LIVE)),
-        ("schiedsrichter", str(REFEREE_RETIRED)),
+        ("schiedsrichter", str(SCHIEDSRICHTER_LIVE)),
+        ("schiedsrichter", str(SCHIEDSRICHTER_RETIRED)),
         ("seats", f"{TEAMS[0]}/{PAST}"),
         ("seats", f"{TEAMS[1]}/{ACTIVE}"),
         ("seats", f"{TEAMS[2]}/{ACTIVE}"),
         ("bewerbungen", str(BEWERBUNG_PENDING)),
         ("registrierungen", str(REGISTRIERUNG_NEW)),
     },
-    KAETHE: {("schiedsrichter", str(REFEREE_KAETHE)), ("registrierungen", str(REGISTRIERUNG_KAETHE))},
+    KAETHE: {("schiedsrichter", str(SCHIEDSRICHTER_KAETHE)), ("registrierungen", str(REGISTRIERUNG_KAETHE))},
+    ELSEWHERE: set(),
     NOBODY: set(),
 }
 
@@ -101,9 +98,9 @@ def _einwilligung(text_versions: TextVersions = SPIELER_TEXT_VERSIONS) -> dict[s
     return own_einwilligung_document(text_versions=text_versions, confirmed_at="2026-09-02")
 
 
-def _referee(referee_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
+def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
     return schiedsrichter_document(
-        referee_id,
+        schiedsrichter_id,
         email=email,
         name=name,
         default_payment=20,
@@ -172,10 +169,11 @@ async def _seed(database: AsyncDatabase) -> None:
     )
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
-            _referee(REFEREE_LIVE, WILTRUDIS, "Wiltrudis Ehrenpreis"),
-            _referee(REFEREE_RETIRED, WILTRUDIS, "Wiltrudis E.", inactive_since="2026-07-01"),
-            _referee(REFEREE_UNCONFIRMED, WILTRUDIS, "W. Ehrenpreis", einwilligung=None),
-            _referee(REFEREE_KAETHE, "kaethe@xn--mller-kva.example.org", "Käthe Müller"),
+            _schiedsrichter(SCHIEDSRICHTER_LIVE, WILTRUDIS, "Wiltrudis Ehrenpreis"),
+            _schiedsrichter(SCHIEDSRICHTER_RETIRED, WILTRUDIS, "Wiltrudis E.", inactive_since="2026-07-01"),
+            _schiedsrichter(SCHIEDSRICHTER_UNCONFIRMED, WILTRUDIS, "W. Ehrenpreis", einwilligung=None),
+            _schiedsrichter(SCHIEDSRICHTER_RETIRED_UNCONFIRMED, WILTRUDIS, "W. E. Ehrenpreis", inactive_since="2026-07-01", einwilligung=None),
+            _schiedsrichter(SCHIEDSRICHTER_KAETHE, "kaethe@xn--mller-kva.example.org", "Käthe Müller"),
         ]
     )
     await database[Collection.SAISON_TEAMS].insert_many(
@@ -191,6 +189,9 @@ async def _seed(database: AsyncDatabase) -> None:
             # A withdrawn team's seat: its consent stands, so it stays the person's to withdraw.
             saison_team_document(ACTIVE, TEAMS[2], "Schule2", "SCN", austritt=dict(AUSTRITT), kontakte=_kontakte(trainer=_seat(WILTRUDIS))),
             saison_team_document(ACTIVE, TEAMS[4], "Schule4", "SEN", kontakte=_kontakte(trainer=_seat(WILTRUDIS, confirmed_at=None))),
+            saison_team_document(
+                ACTIVE, TEAMS[5], "Schule5", "SFN", austritt=dict(AUSTRITT), kontakte=_kontakte(trainer=_seat(WILTRUDIS, confirmed_at=None))
+            ),
         ]
     )
     await database[Collection.BEWERBUNGEN].insert_many(
@@ -230,30 +231,36 @@ def _counted(entries: frozenset[tuple[str, Any]]) -> set[tuple[str, str]]:
     return {(kind, f"{key[0]}/{key[1]}" if kind == "seats" else str(key)) for kind, key in entries}
 
 
-@pytest.mark.db
-@pytest.mark.parametrize("address", list(EXPECTED), ids=["every kind and state", "a domain asked in capitals", "nothing held"])
-async def test_the_gate_counts_exactly_what_the_account_page_serves(mongo_replica_set_url: str, address: str):
-    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME, constraints=True) as (_client, database):
-        await _seed(database)
-        _subject, entries = await find_own_entries(sign_in_identifier(address), record_collections(database))
-        async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-            response = await http.get(ACCOUNT_PATH, headers=_person(address))
-            assert response.status_code == 200, response.text
+# One corpus for the module, since no case writes it, which `held_corpus` checks.
+@pytest.fixture(scope="module")
+async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
+    async with held_corpus(mongo_replica_set_url, DATABASE_NAME, _seed):
+        yield mongo_replica_set_url
 
-        counted, served = _counted(entries), _served(response.json())
+
+@pytest.mark.db
+@pytest.mark.parametrize(
+    "address", list(EXPECTED), ids=["every kind and state", "a domain asked in capitals", "the local part at another domain", "nothing held"]
+)
+async def test_the_gate_counts_exactly_what_the_account_page_serves(seeded_league: str, address: str):
+    _subject, entries = await find_own_entries(sign_in_identifier(address), record_collections(shared_client(seeded_league)[DATABASE_NAME]))
+    async with app_client(seeded_league, app=app_under_test(DATABASE_NAME), now=NOW) as http:
+        response = await http.get(ACCOUNT_PATH, headers=_person(address))
+        assert response.status_code == 200, response.text
+
+    counted, served = _counted(entries), _served(response.json())
 
     assert served == counted
+    # Both sides read through the same predicates, so one wrong on both alike leaves them equal.
     assert served == EXPECTED[address]
 
 
 @pytest.mark.db
-async def test_the_account_page_serves_a_registration_as_its_pupil_stored_it(mongo_replica_set_url: str):
+async def test_the_account_page_serves_a_registrierung_as_its_pupil_stored_it(seeded_league: str):
     """The stored fields the box names its pupil by, and the words' fill read today."""
 
-    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME, constraints=True) as (_client, database):
-        await _seed(database)
-        async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-            response = await http.get(ACCOUNT_PATH, headers=_person(WILTRUDIS))
+    async with app_client(seeded_league, app=app_under_test(DATABASE_NAME), now=NOW) as http:
+        response = await http.get(ACCOUNT_PATH, headers=_person(WILTRUDIS))
 
     assert response.status_code == 200, response.text
     [entry] = [entry for entry in response.json()["registrierungen"] if entry["registrierung_id"] == str(REGISTRIERUNG_NEW)]

@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from functools import cache
 from itertools import product
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 from bson import ObjectId
@@ -10,12 +10,10 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.spielplan import EnteredTeam, Spielplan, draw_spielplan
 from app.api.spiele.schemas import FLPatchSpielDataPayload, FLSpiel, FLSpielListAdapter
 from app.api.spiele.services import find_wiring_refusal, judge_spieltag_occupancy, resolve_bracket
-from app.api.teams.standings import DecidedStanding
-from app.shared.schemas.literals import FLGruppenNames
+from app.api.teams.tabelle import DecidedTabelle
+from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 from tests.documents import rules_document
 from tests.payloads import spiel_patch_body
-
-GRUPPEN: tuple[FLGruppenNames, ...] = get_args(FLGruppenNames.__value__)
 
 SAISON_ID = "2026"
 
@@ -33,26 +31,27 @@ SHAPE_IDS = (
 )
 
 
-def rules(*, groups: int, teams: int, qualifiers: int) -> FLSaisonRules:
+def rules(*, number_of_gruppen: int, teams: int, qualifiers: int) -> FLSaisonRules:
     return FLSaisonRules.model_validate(
         rules_document(
-            qualifiers_per_gruppe=qualifiers, number_of_gruppen=groups, teams_per_gruppe=teams, allowed_stufen=["E1", "E2", "Q1", "Q2"]
+            qualifiers_per_gruppe=qualifiers,
+            number_of_gruppen=number_of_gruppen,
+            teams_per_gruppe=teams,
+            allowed_stufen=["E1", "E2", "Q1", "Q2"],
         )
     )
 
 
-def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
-    """Every club of a full season, in entry order, the groups INTERLEAVED so no rule reads a partition by list position."""
+def entered_for(number_of_gruppen: int, teams: int) -> tuple[EnteredTeam, ...]:
+    """Every club of a full season, in entry order, the groups interleaved so no rule reads a partition by list position."""
 
     return tuple(
         EnteredTeam(
             row_id=ObjectId(f"6890a1b2c3d4e5f6071{index:05d}"),
             team_id=ObjectId(f"6890a1b2c3d4e5f6072{index:05d}"),
             gruppe=gruppe,
-            name=f"{gruppe}{seat + 1}-Schule",
-            shorthand=f"T{chr(65 + index // 26)}{chr(65 + index % 26)}",
         )
-        for index, (seat, gruppe) in enumerate(product(range(teams), GRUPPEN[:groups]))
+        for index, (_, gruppe) in enumerate(product(range(teams), GRUPPEN_NAMES[:number_of_gruppen]))
     )
 
 
@@ -60,31 +59,26 @@ def entered_for(groups: int, teams: int) -> tuple[EnteredTeam, ...]:
 def drawn(shape: Shape) -> Spielplan:
     """One season's draw, cached: the widest shape draws 495 fixtures and every class below judges the same one."""
 
-    groups, teams, qualifiers = shape
+    number_of_gruppen, teams, qualifiers = shape
 
     return draw_spielplan(
-        saison_id=SAISON_ID, rules=rules(groups=groups, teams=teams, qualifiers=qualifiers), entered=entered_for(groups, teams)
+        saison_id=SAISON_ID,
+        rules=rules(number_of_gruppen=number_of_gruppen, teams=teams, qualifiers=qualifiers),
+        entered=entered_for(number_of_gruppen, teams),
     )
 
 
 @cache
-def season_of(shape: Shape) -> tuple[FLSpiel, ...]:
-    """The drawn fixtures as the write path reads them, each with the `version` its insert stamps.
-
-    Every rule below takes the whole season as its slice.
-    """
+def saison_of(shape: Shape) -> tuple[FLSpiel, ...]:
+    """The drawn fixtures as the write path reads them, each with the `version` its insert stamps, the whole season every rule's slice."""
 
     return tuple(FLSpielListAdapter.validate_python([{**raw, "version": 0} for raw in drawn(shape).spiele]))
 
 
-def with_the_slot_cleared(season: tuple[FLSpiel, ...], spiel_id: Any) -> tuple[FLSpiel, ...]:
-    """`season` with this fixture stripped of its own sources, so resubmitting them reads as ENTERING them.
+def with_the_slot_cleared(saison: tuple[FLSpiel, ...], spiel_id: Any) -> tuple[FLSpiel, ...]:
+    """`saison` with this fixture stripped of its own sources, so resubmitting them moves them, which is what the rule judges."""
 
-    `find_wiring_refusal` judges the side whose source a save moves,
-    which a resubmission never does.
-    """
-
-    return tuple(spiel if spiel.id != spiel_id else spiel.model_copy(update={"team1_quelle": None, "team2_quelle": None}) for spiel in season)
+    return tuple(spiel if spiel.id != spiel_id else spiel.model_copy(update={"team1_quelle": None, "team2_quelle": None}) for spiel in saison)
 
 
 class TestTheDrawnWiringIsWiringTheWritePathAccepts:
@@ -92,13 +86,10 @@ class TestTheDrawnWiringIsWiringTheWritePathAccepts:
 
     @pytest.mark.parametrize("shape", SHAPES, ids=SHAPE_IDS)
     def test_no_emitted_spiel_carries_a_wiring_its_own_endpoint_would_refuse(self, shape: Shape):
-        """Wiring the write path refuses is wiring an admin who cleared the slot could never point back at.
+        """Wiring the write path refuses is wiring an admin who cleared the slot could never point back at, a group outside the shape's too."""
 
-        The shape's own group count rides along, so a draw seeding outside it would land here too.
-        """
-
-        groups, _, _ = shape
-        season = season_of(shape)
+        number_of_gruppen, _, _ = shape
+        saison = saison_of(shape)
 
         refused = [
             (raw["spiel_nr"], refusal.error_code)
@@ -107,8 +98,8 @@ class TestTheDrawnWiringIsWiringTheWritePathAccepts:
                 refusal := find_wiring_refusal(
                     raw["_id"],
                     FLPatchSpielDataPayload.model_validate(spiel_patch_body(raw)),
-                    with_the_slot_cleared(season, raw["_id"]),
-                    number_of_gruppen=groups,
+                    with_the_slot_cleared(saison, raw["_id"]),
+                    number_of_gruppen=number_of_gruppen,
                 )
             )
             is not None
@@ -117,17 +108,17 @@ class TestTheDrawnWiringIsWiringTheWritePathAccepts:
         assert refused == []
 
 
-class TestTheDrawnSeasonFieldsNobodyTwiceOnAMatchday:
+class TestTheDrawnSaisonFieldsNobodyTwiceOnASpieltag:
     """Asked of the shipped judge, not of the pairing the draw happens to have produced."""
 
     @pytest.mark.parametrize("shape", SHAPES, ids=SHAPE_IDS)
     def test_resubmitting_a_spiel_neither_refuses_nor_releases_a_team_from_another(self, shape: Shape):
         """A release is the same fault as the refusal seen from the other slot: the judge found this club already standing on the matchday."""
 
-        season = season_of(shape)
+        saison = saison_of(shape)
 
         verdicts = [
-            (raw["spiel_nr"], judge_spieltag_occupancy(raw["_id"], FLPatchSpielDataPayload.model_validate(spiel_patch_body(raw)), season))
+            (raw["spiel_nr"], judge_spieltag_occupancy(raw["_id"], FLPatchSpielDataPayload.model_validate(spiel_patch_body(raw)), saison))
             for raw in drawn(shape).spiele
         ]
 
@@ -135,41 +126,36 @@ class TestTheDrawnSeasonFieldsNobodyTwiceOnAMatchday:
         assert [nr for nr, verdict in verdicts if verdict.releases] == []
 
 
-class TestAFreshDrawResolvesToAnEmptyBracket:
+class TestAFreshSpielplanResolvesToAnEmptyBracket:
     """Nobody has qualified before a ball is kicked, so the resolver must move no team and report no fault."""
 
     @pytest.mark.parametrize("shape", SHAPES, ids=SHAPE_IDS)
     def test_the_bracket_resolver_writes_nothing_and_faults_nothing(self, shape: Shape):
         """An advancement here would be a team seeded off a table nobody has played; a fault would be wiring the draw itself wrote wrong."""
 
-        groups, teams, _ = shape
-        # Spelled from `GRUPPEN`, never read from `offered_gruppen`: the draw partitions by that
+        number_of_gruppen, teams, _ = shape
+        # Spelled from `GRUPPEN_NAMES`, never read from `offered_gruppen`: the draw partitions by that
         # helper, and an expectation taken from the code under test can only ever agree with it.
-        gruppen = GRUPPEN[:groups]
+        gruppen = GRUPPEN_NAMES[:number_of_gruppen]
 
         # `eligible` is the group's size, which is what tells a `platz` the group can never produce
         # from one it has simply not decided yet -- the first is a fault, the second an empty slot.
-        standings: Mapping[FLGruppenNames, DecidedStanding] = {
-            gruppe: DecidedStanding(eligible=teams, is_complete=False, by_platz={}) for gruppe in gruppen
+        tabellen: Mapping[FLGruppenNames, DecidedTabelle] = {
+            gruppe: DecidedTabelle(eligible=teams, is_complete=False, by_platz={}) for gruppe in gruppen
         }
 
-        resolution = resolve_bracket(season_of(shape), standings)
+        resolution = resolve_bracket(saison_of(shape), tabellen)
 
         assert resolution.advancements == []
         assert resolution.bracket_faults == []
 
 
 def played_up_to_the_finale(shape: Shape) -> tuple[tuple[FLSpiel, ...], dict[int, tuple[ObjectId, ObjectId]]]:
-    """The drawn season with every knockout round before the Finale won 1:0 by `team1`, and each such match's `(loser, winner)`.
+    """The drawn season with every knockout round before the Finale won 1:0 by `team1`, and each such match's `(loser, winner)`."""
 
-    Each side is the club its source names, so the walk keeps every stored result. The opening round's
-    clubs are any entered ones, its group references cleared as an administrator's override does: no
-    standing is handed in, and the walk reports a placing with none as wiring.
-    """
-
-    groups, teams, _ = shape
-    entered = entered_for(groups, teams)
-    teams_by_gruppe = {gruppe: [team for team in entered if team.gruppe == gruppe] for gruppe in GRUPPEN[:groups]}
+    number_of_gruppen, teams, _ = shape
+    entered = entered_for(number_of_gruppen, teams)
+    teams_by_gruppe = {gruppe: [team for team in entered if team.gruppe == gruppe] for gruppe in GRUPPEN_NAMES[:number_of_gruppen]}
     came_out: dict[tuple[int, str], EnteredTeam] = {}
     decided: dict[int, tuple[ObjectId, ObjectId]] = {}
 
@@ -187,6 +173,8 @@ def played_up_to_the_finale(shape: Shape) -> tuple[tuple[FLSpiel, ...], dict[int
         )
         came_out[(raw["spiel_nr"], "sieger")], came_out[(raw["spiel_nr"], "verlierer")] = one, other
         decided[raw["spiel_nr"]] = (other.team_id, one.team_id)
+        # Each side the club its source names, so the walk keeps every result; group references cleared as an override
+        # clears them, since no standing is handed in and the walk would report a placing with none as wiring.
         played.append(
             {
                 **raw,
@@ -200,18 +188,18 @@ def played_up_to_the_finale(shape: Shape) -> tuple[tuple[FLSpiel, ...], dict[int
     return tuple(FLSpielListAdapter.validate_python([{**raw, "version": 0} for raw in played])), decided
 
 
-class TestTheBracketWalkFillsTheMatchForThirdPlace:
+class TestTheBracketWalkFillsTheSpielForThirdPlace:
     """The draw's `verlierer` pair, resolved by the walk that fills the final."""
 
     @pytest.mark.parametrize("shape", SHAPES, ids=SHAPE_IDS)
     def test_the_semi_finals_losers_meet_and_their_winners_reach_the_final(self, shape: Shape):
         """Every shape: each bracket the rules admit has semi-finals, so each plays for third place."""
 
-        season, decided = played_up_to_the_finale(shape)
-        semi_finals = sorted(spiel.spiel_nr for spiel in season if spiel.saison_phase == "halbfinale")
-        third_place, final = sorted(spiel.spiel_nr for spiel in season if spiel.saison_phase == "finale")
+        saison, decided = played_up_to_the_finale(shape)
+        semi_finals = sorted(spiel.spiel_nr for spiel in saison if spiel.saison_phase == "halbfinale")
+        third_place, final = sorted(spiel.spiel_nr for spiel in saison if spiel.saison_phase == "finale")
 
-        resolution = resolve_bracket(season, {})
+        resolution = resolve_bracket(saison, {})
 
         assert resolution.bracket_faults == []
         assert [

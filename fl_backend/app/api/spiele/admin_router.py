@@ -5,7 +5,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
 from app.api.spiele.crud import (
-    SpielSaveCollections,
+    SpielSaveHandles,
     preview_spiel_save,
     save_spiel_in_session,
 )
@@ -22,28 +22,19 @@ from app.api.spieltage.services import build_admin_spielplan, current_spieltag_i
 from app.core.concurrency import concurrently
 from app.core.crud import aggregate_many_from_db, pull_many_from_db, pull_one_from_db
 from app.core.dependencies import (
-    AufstellungenCollection,
     AufstellungenReadCollection,
     DBClient,
     GermanyNow,
-    SaisonsCollection,
     SaisonsReadCollection,
-    SaisonTeamsCollection,
     SaisonTeamsReadCollection,
-    SchiedsrichterCollection,
     SchiedsrichterReadCollection,
     SnapshotSession,
-    SpielberichteCollection,
     SpielberichteReadCollection,
     SpielbestaetigungenReadCollection,
-    SpieleCollection,
     SpieleReadCollection,
     SpielerReadCollection,
-    SpielorteCollection,
     SpielorteReadCollection,
-    SpieltageCollection,
     SpieltageReadCollection,
-    TeamsCollection,
 )
 from app.core.routing import SAFE_WHEN, by_id
 from app.core.transactions import transact
@@ -66,8 +57,7 @@ async def get_spiele_spielplan(
     spieltage_collection: SpieltageReadCollection,
     spiele_collection: SpieleReadCollection,
 ) -> FLSpieleSpielplanAdminResponse:
-    """
-    Every matchday and knockout round of one season, a planned one included, its matches in the admin shape, in play order.
+    """Every matchday and knockout round of one season, a planned one included, its matches in the admin shape, in play order.
 
     `current_spieltag_id` is the matchday to open on: the first holding a match still to be played, else the last.
     """
@@ -102,8 +92,7 @@ async def get_spiel_admin(
     aufstellungen_collection: AufstellungenReadCollection,
     germany_now: GermanyNow,
 ) -> FLSpieleAdminSingleResponse:
-    """
-    The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
+    """The match editor's one read: the fixture in the admin shape, money and `version` included, and its season's status.
 
     Beside it come the venues and referees to book, the clubs a knockout fixture may field, and the fixture's report,
     confirmation rows and line-up counts.
@@ -133,17 +122,7 @@ async def patch_spiel(
     spiel_id: CustomObjectId,
     spiel_data: FLPatchSpielDataPayload,
     db: DBClient,
-    spiele_collection: SpieleCollection,
-    teams_collection: TeamsCollection,
-    saisons_collection: SaisonsCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    spieltage_collection: SpieltageCollection,
-    spielorte_collection: SpielorteCollection,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    spielberichte_collection: SpielberichteCollection,
-    aufstellungen_collection: AufstellungenCollection,
-    # Read on a `dry_run` alone, for whom the confirmation pass would mail of the save.
-    spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
+    collections: SpielSaveHandles,
     session: SnapshotSession,
     germany_now: GermanyNow,
     adopts_bericht: Annotated[
@@ -152,36 +131,20 @@ async def patch_spiel(
     ] = None,
     dry_run: Annotated[bool, Query(description="Report what this payload would move and destroy, and write nothing")] = False,
 ) -> FLPatchSpielDataResponse:
-    """
-    Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
+    """Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
 
-    A save storing what stands, where the bracket's resolution would move nothing either, writes no fixture and raises
-    no `version`: with `adopts_bericht` it stamps the Spielbericht alone, and it is refused where that stamp matches
-    nothing. A `dry_run` writes nothing and answers the same report, with the parties the confirmation pass would mail and the
-    later results the save would delete, which the save's `voided_ergebnisse` must name back.
+    A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
+    and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
+    fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties
+    afresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them
+    what the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off
+    again, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same
+    report, with every party the change would mail about any fixture it writes, at the save or at the next pass, and
+    the later results it would delete, which the save's `voided_ergebnisse` must name back.
     """
-
-    collections = SpielSaveCollections(
-        spiele=spiele_collection,
-        teams=teams_collection,
-        saisons=saisons_collection,
-        saison_teams=saison_teams_collection,
-        spieltage=spieltage_collection,
-        spielorte=spielorte_collection,
-        schiedsrichter=schiedsrichter_collection,
-        spielberichte=spielberichte_collection,
-        aufstellungen=aufstellungen_collection,
-    )
 
     if dry_run:
-        return await preview_spiel_save(
-            spiel_id=spiel_id,
-            payload=spiel_data,
-            collections=collections,
-            spielbestaetigungen_collection=spielbestaetigungen_collection,
-            now=germany_now,
-            session=session,
-        )
+        return await preview_spiel_save(spiel_id=spiel_id, payload=spiel_data, collections=collections, now=germany_now, session=session)
 
     async def write_and_resolve_the_bracket(session: AsyncClientSession) -> FLPatchSpielDataResponse:
         return await save_spiel_in_session(

@@ -28,7 +28,7 @@ serveBackend(({ method, path }) => {
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "5f00000000000000000000ee" }] } });
 const { SchiedsrichterOverview } = await import("../SchiedsrichterOverview");
 
-const side = (name: string, team_id: string) => ({ team_id, name, shorthand: name.slice(0, 3).toUpperCase(), tore: null, austritt_type: null });
+const side = (name: string, team_id: string) => ({ team_id, name, shorthand: name.slice(0, 3).toUpperCase(), tore: null });
 
 /** A booking still to answer, a fixture to come of the group phase's first matchday; each case moves what it is about. */
 const spiel = (overrides: Partial<FLSchiedsrichterSpiel>): FLSchiedsrichterSpiel => ({

@@ -7,7 +7,7 @@ from pymongo.asynchronous.collection import AsyncCollection
 from app.api.outbox.schemas import FLOutboxLink, FLOutboxReference, FLSchiedsrichterConfirmationData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.schiedsrichter.services import ADDRESS_PATH, TOKEN_HASHES_PATH, build_assignment_filter
-from app.api.spielbestaetigungen.services import build_referee_rows_filter
+from app.api.spielbestaetigungen.services import build_schiedsrichter_rows_filter
 from app.api.spiele.schemas import is_played
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, pull_one_from_db
@@ -26,11 +26,7 @@ async def owe_the_confirmation(
     # The mail is owed by the write that minted the block, and stands or falls with it.
     session: AsyncClientSession,
 ) -> None:
-    """Owe the referee their confirmation link at the address the write left them, the link minted when it is handed out.
-
-    The fresh link replaces every earlier one, and is minted only while the record still holds this address: a
-    correction since stops the mail rather than sending a live link to the replaced mailbox.
-    """
+    """Owe the referee their confirmation link at the address the write left them, the link minted when it is handed out."""
 
     await enqueue_mails(
         outbox_collection=outbox_collection,
@@ -41,6 +37,8 @@ async def owe_the_confirmation(
                 to=email,
                 data=FLSchiedsrichterConfirmationData(kind="schiedsrichter_confirmation", deadline=deadline),
                 reference=FLOutboxReference(collection=Collection.SCHIEDSRICHTER, id=schiedsrichter_id, seat=None),
+                # Minted only while the record still holds this address, so a correction since stops the mail rather than
+                # sending a live link to the replaced mailbox.
                 link=FLOutboxLink(paths=[TOKEN_HASHES_PATH], addresses=[ADDRESS_PATH], replaced=True),
             )
         ],
@@ -48,7 +46,7 @@ async def owe_the_confirmation(
     )
 
 
-async def erase_referee_in_session(
+async def erase_schiedsrichter_in_session(
     *,
     schiedsrichter_collection: AsyncCollection,
     spiele_collection: AsyncCollection,
@@ -64,9 +62,8 @@ async def erase_referee_in_session(
     A played fixture's booking stands naming nobody, its `payment` kept: it records what that match agreed.
     """
 
-    # In-session, so the 404 for an id already erased is decided on the snapshot the delete
-    # below writes, and a rival rename conflicts rather than landing between them. Projected
-    # to the id: nothing here reads a value this call destroys.
+    # In-session, so the 404 for an id already erased is decided on the snapshot the delete below writes, and a rival
+    # rename conflicts rather than landing between them.
     await pull_one_from_db(
         collection=schiedsrichter_collection,
         db_filter={"_id": schiedsrichter_id},
@@ -76,7 +73,7 @@ async def erase_referee_in_session(
 
     # Removed rather than emptied: a row asks its party, and nobody can answer.
     await delete_many_from_db(
-        collection=spielbestaetigungen_collection, db_filter=build_referee_rows_filter([schiedsrichter_id]), session=session
+        collection=spielbestaetigungen_collection, db_filter=build_schiedsrichter_rows_filter([schiedsrichter_id]), session=session
     )
 
     booked = await aggregate_many_from_db(

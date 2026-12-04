@@ -10,7 +10,6 @@ from app.shared.schemas.confirmation import CustomToken
 from app.shared.schemas.custom import (
     CustomDateString,
     CustomObjectId,
-    FLUtcInstant,
 )
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
 from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWaitsOn, FLAddressChangeWay, FLAdminTier
@@ -32,7 +31,7 @@ class FLAddressChangeMove(BaseModel):
 
 
 class FLAddressChange(BaseModel):
-    """One change. Its hashes are whole credentials, read by their links' lookups alone and on no read model."""
+    """One change, whose hashes are whole credentials read by their links' lookups alone and on no read model."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     # Null once ended, as `email` is: a tombstone holds no address.
@@ -109,7 +108,7 @@ class FLAddressChangeViewNew(BaseReadModel):
 
     side: Literal["new"]
     state: FLAddressChangeNewState
-    effective_from: FLUtcInstant | None
+    effective_from: datetime | None
     way: FLAddressChangeWay
     # The address this link was mailed to, exactly where `valid`: the question its holder answers names it, and the holder
     # of that mailbox knows it.
@@ -123,7 +122,7 @@ class FLAddressChangeViewPrevious(BaseReadModel):
 
     side: Literal["previous"]
     state: FLAddressChangePreviousState
-    effective_from: FLUtcInstant | None
+    effective_from: datetime | None
     way: FLAddressChangeWay
     # The new address while the change stands, null past this link's own deadline: the holder of the address on file cannot
     # judge a change without it. Masked on `waiting_period`, whose start may be a pretext for learning a person's new mailbox.
@@ -148,9 +147,8 @@ class FLAddressChangeViewEnded(BaseReadModel):
     confirmed_on: CustomDateString | None
 
 
-# What one address link opens, one member per side and state, as the other link pages answer: never a name or the id.
-# The new address only where its holder judges by it: the new mailbox's `valid` link, and the address on file's link
-# while the change stands, masked on `waiting_period`.
+# One member per side and state, never a name or the id, and the new address only where its holder judges by it, masked on
+# `waiting_period`.
 FLAddressChangeViewResponse = Annotated[
     FLAddressChangeViewNew | FLAddressChangeViewPrevious | FLAddressChangeViewEnded, Field(discriminator="state")
 ]
@@ -167,7 +165,7 @@ class FLAddressChangeAnswerResponse(BaseReadModel):
 
     answer: FLAddressChangeAnswer
     # Set where a change waiting after its confirmation now waits until then.
-    effective_from: FLUtcInstant | None
+    effective_from: datetime | None
     # Set where the change took effect: its notice is owed in the Postausgang and its account's carry on the record.
     effective: bool
 
@@ -181,8 +179,8 @@ class FLAddressChangeAdminOpen(BaseModel):
     # The tier the changing address holds, whose holders a change in its wait mails; null for anyone else.
     holder: FLAdminTier | None
     waits_on: FLAddressChangeWaitsOn
-    valid_until: FLUtcInstant | None
-    effective_from: FLUtcInstant | None
+    valid_until: datetime | None
+    effective_from: datetime | None
     # What became of the new mailbox's last link mail; null where none was owed.
     delivery: FLOutboxStatus | None
     # Judged as the hourly pass ends one, so the tool marks a lapsed change without a clock of its own.

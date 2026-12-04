@@ -1,8 +1,4 @@
-"""
-API · a confirmed referee's row, judged as the editor's save reads it
-
-A confirmed referee's address keys their sign-in, retired or not, so only an address change moves it.
-"""
+"""A confirmed referee's row as the editor's save judges it: their address keys their sign-in, retired or not."""
 
 from typing import Any
 
@@ -35,7 +31,7 @@ def sent_address(email: str) -> str:
     return payload.kontakt.email
 
 
-def test_a_save_moves_a_retired_confirmed_referee_s_address_never_and_a_respelled_address_moves_nothing():
+def test_a_save_moves_a_retired_confirmed_schiedsrichter_s_address_never_and_a_respelled_address_moves_nothing():
     """The save is refused whole on the move; an address in capitals is the same mailbox, so it lands and owes no link."""
 
     moved = find_confirmed_address_refusal(

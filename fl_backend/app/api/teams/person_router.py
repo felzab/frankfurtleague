@@ -18,8 +18,7 @@ from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
 from app.api.registrierungen.crud import pull_open_registrierungen
-from app.api.registrierungen.services import registrierung_is_confirmed
-from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, matchday_of
+from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, spieltag_of
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState
 from app.api.spielbestaetigungen.services import (
@@ -64,11 +63,11 @@ from app.core.readonly import ReadCollection
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
-from app.shared.einwilligung import seat_is_confirmed
+from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.einwilligung_evidence import FLEinwilligungChoice
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, by_choice
-from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat, FLSpielSide
+from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLKontaktSeat, FLSpielSide
 
 router = APIRouter(
     prefix="/teams",
@@ -91,10 +90,7 @@ def _as_seat(kontakte: Mapping[str, Any], seat: FLKontaktSeat, *, also: FLKontak
 
 
 def _seats_of(kontakte: Mapping[str, Any]) -> list[FLTeamSeat]:
-    """One entry per person, in `KONTAKT_SEATS` order: a Trainer holding the seat `trainer_is_also` names is one entry naming both.
-
-    Only beside a Trainer who stands: an emptied Trainer's seat names nobody whose second seat it could be.
-    """
+    """One entry per person in `KONTAKT_SEATS` order, a standing Trainer holding the seat `trainer_is_also` names being one entry."""
 
     also: FLKontaktSeat | None = kontakte.get("trainer_is_also") if kontakte.get("trainer") is not None else None
 
@@ -174,8 +170,8 @@ async def patch_einwilligung(
         await transact(db, write)
 
 
-# What a team's pages read of the confirmation rows of its fixtures: the judgement's fields, and the answer's way and
-# proposal, which the Übersicht states of the team's own row alone. Never who answered.
+# What a team's pages read of its fixtures' confirmation rows: the judgement's fields and the answer's way and proposal,
+# never who answered.
 SPIELBESTAETIGUNG_ROW_FIELDS: Final[Mapping[str, int]] = {
     "saison_id": 1,
     "spiel_id": 1,
@@ -192,10 +188,7 @@ OWN_AUFSTELLUNG_AS: Final = "own_aufstellung"
 
 
 def _team_spiele_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, Any]]:
-    """The team's fixtures of the season as the public reads join them, in the draw's order.
-
-    Each with its matchday, the team's stored line-up and every unclosed club row of the fixture.
-    """
+    """The team's fixtures of the season as the public reads join them, in the draw's order, with matchday, line-up and club rows."""
 
     return [
         *build_spiele_pipeline(db_filter=build_team_spiele_filter(saison_id=saison_id, team_id=team_id), sort_by=[("spiel_nr", 1)]),
@@ -247,7 +240,7 @@ def _spielbestaetigung_of(
     if own is None:
         return None
 
-    proposal = next(
+    vorschlag = next(
         (
             (row.get("answer") or {}).get("vorschlag")
             for row in rows
@@ -255,7 +248,7 @@ def _spielbestaetigung_of(
         ),
         None,
     )
-    vorschlag_open = None if proposal is None else FLSpielbestaetigungAppointment.model_validate(proposal)
+    vorschlag_open = None if vorschlag is None else FLSpielbestaetigungAppointment.model_validate(vorschlag)
     ansetzung_state = AnsetzungState(spiel=spiel_raw, junctions=junctions)
     state = team_state_of(spielbestaetigung_raw=own, ansetzung_state=ansetzung_state, now=now, vorschlag_open=vorschlag_open)
     if state is None:
@@ -300,7 +293,7 @@ async def _pull_team_spiele(
     spiele = await aggregate_many_from_db(
         collection=spiele_collection, pipeline=_team_spiele_pipeline(saison_id=saison_id, team_id=team_id), session=session
     )
-    team_ids = {(spiel.get(side) or {}).get("team_id") for spiel in spiele for side in ("team1", "team2")} - {None}
+    team_ids = {(spiel.get(side) or {}).get("team_id") for spiel in spiele for side in SIDES} - {None}
     # Bounded by the season's clubs, far below the read's cap.
     junctions = await pull_whole_from_db(
         collection=saison_teams_collection,
@@ -406,7 +399,7 @@ async def get_team_overview(
                     "last_name": registrierung["last_name"],
                     "position": registrierung.get("position"),
                     "stufe": registrierung.get("stufe"),
-                    "admissible": registrierung_is_confirmed(einwilligung=registrierung.get("einwilligung")),
+                    "admissible": is_confirmed(registrierung.get("einwilligung")),
                 }
             )
             for registrierung in pending
@@ -452,7 +445,7 @@ async def get_team_spiele(
 
         return {
             **spiel,
-            **matchday_of(spiel),
+            **spieltag_of(spiel),
             "spielbestaetigung": None if spielbestaetigung is None else spielbestaetigung.state,
             "aufstellung": _marks_of(spiel, germany_now),
         }

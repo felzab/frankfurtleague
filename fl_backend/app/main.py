@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from fastapi import APIRouter, FastAPI
 from fastapi.openapi.utils import get_openapi
@@ -27,7 +27,6 @@ from app.api.identity.system_router import router as identity_system_router
 from app.api.outbox.services import FLDeliveryDeadlineDays, FLOutboxRetentionDays
 from app.api.outbox.system_router import router as outbox_system_router
 from app.api.registrierungen.person_router import router as registrierungen_person_router
-from app.api.registrierungen.person_router import spieler_router as registrierungen_person_spieler_router
 from app.api.registrierungen.public_router import router as registrierungen_public_router
 from app.api.registrierungen.system_router import router as registrierungen_system_router
 from app.api.saisons.admin_router import router as saisons_admin_router
@@ -44,14 +43,13 @@ from app.api.spielbestaetigungen.system_router import router as spielbestaetigun
 from app.api.spiele.admin_router import router as spiele_admin_router
 from app.api.spieler.admin_router import router as spieler_admin_router
 from app.api.spieler.person_router import router as spieler_person_router
-from app.api.spieler.person_router import spieler_router as spieler_person_spieler_router
 from app.api.spielorte.admin_router import router as spielorte_admin_router
 from app.api.spieltage.admin_router import router as spieltage_admin_router
 from app.api.system.router import router as system_router
 from app.api.teams.admin_router import router as teams_admin_router
 from app.api.teams.person_router import router as teams_person_router
 from app.core.codes import FieldCode, Rule
-from app.core.config import BackendConfig
+from app.core.config import BackendConfig, EnvironmentValidationError, get_config  # noqa: TID251
 from app.core.db import lifespan
 from app.core.exception_handlers import register_exception_handlers
 from app.core.logging import fl_logger
@@ -60,7 +58,7 @@ from app.core.recording import FLActorRole, FLErasedActorMarker
 from app.core.security import FLAuthFactor
 from app.shared.schemas.bounds import (
     ADDRESS_CHANGE_BOUNDS,
-    CONSENT_BOUNDS,
+    AGE_AND_CONFIRMATION_BOUNDS,
     GRANT_BOUNDS,
     RETENTION_BOUNDS,
     SESSION_BOUNDS,
@@ -70,11 +68,11 @@ from app.shared.schemas.bounds import (
     FLKontaktEmailMaxLength,
     FLTeamShorthandLength,
 )
+from app.shared.schemas.einwilligung import FLEinwilligungTextVersion
 from app.shared.schemas.responses import FLFailureBody
 
-# Every router under its slice's tag, the first segment of each path it serves, so an operation's id
-# is `<tag>_<handler>`: a handler's name is unique within its slice. Which key a router takes its
-# guard publishes, as the operation's `security`.
+# Every router under its slice's tag, the first segment of each path it serves, so an operation's id is
+# `<tag>_<handler>`, a handler's name being unique within its slice.
 ROUTERS: Mapping[str, tuple[APIRouter, ...]] = {
     "address_change": (address_change_public_router, address_change_admin_router, address_change_system_router),
     "action_log": (action_log_admin_router,),
@@ -84,12 +82,7 @@ ROUTERS: Mapping[str, tuple[APIRouter, ...]] = {
     "identity": (identity_system_router, identity_admin_router, identity_person_router),
     "account": (account_person_router,),
     "outbox": (outbox_system_router,),
-    "registrierungen": (
-        registrierungen_public_router,
-        registrierungen_person_router,
-        registrierungen_person_spieler_router,
-        registrierungen_system_router,
-    ),
+    "registrierungen": (registrierungen_public_router, registrierungen_person_router, registrierungen_system_router),
     # The public and system routers first: the administration's `/{saison_id}` would take their `/frame`, `/landing` and
     # `/sweep` as season ids.
     "saisons": (saisons_public_router, saisons_system_router, saisons_admin_router),
@@ -98,7 +91,7 @@ ROUTERS: Mapping[str, tuple[APIRouter, ...]] = {
     "spielberichte": (spielberichte_person_router,),
     "spielbestaetigungen": (spielbestaetigungen_admin_router, spielbestaetigungen_person_router, spielbestaetigungen_system_router),
     "spiele": (spiele_admin_router,),
-    "spieler": (spieler_admin_router, spieler_person_router, spieler_person_spieler_router),
+    "spieler": (spieler_admin_router, spieler_person_router),
     "spielorte": (spielorte_admin_router,),
     "spieltage": (spieltage_admin_router,),
     "system": (system_router,),
@@ -126,10 +119,7 @@ FAILURE_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
 
 
 def with_failure_responses(document: Mapping[str, Any]) -> dict[str, Any]:
-    """`document` publishing the shared response every operation's `FAILURE_RESPONSES` refers to, and the bodies it carries.
-
-    FastAPI publishes a model only where an operation names it, and this one is named by reference.
-    """
+    """`document` publishing the shared failure response and its bodies, which FastAPI publishes only where an operation names one."""
 
     components = document.get("components", {})
     bodies = models_json_schema([(FLFailureBody, "serialization")], ref_template=SCHEMA_REF)[1]["$defs"]
@@ -143,13 +133,18 @@ def with_failure_responses(document: Mapping[str, Any]) -> dict[str, Any]:
     return {**document, "components": {**components, "schemas": schemas, "responses": {FAILURE_RESPONSE: failure}}}
 
 
-# Every alias a frontend constant is checked against: a value a page, a mail or a control states, and the domain
-# rules' kinds and the field codes, which the catalogue's phrases are keyed by. No model names `Rule` or `FieldCode`: a
+# The frontend's bounds on each call to this API, each call to an hourly pass and each send to the mail provider, which
+# the backend's two deadlines end inside and the outbox's lease is counted from.
+type FLFetchTimeoutMs = Literal[15000]
+type FLPassFetchTimeoutMs = Literal[65000]
+type FLMailTimeoutMs = Literal[15000]
+
+# Every alias a frontend constant is checked against, `Rule` and `FieldCode` among them, which no model names since a
 # refused field's `kind` is one of Pydantic's own error types as often.
 MIRRORED_CONSTANTS: Final = (
     *ADDRESS_CHANGE_BOUNDS,
     *GRANT_BOUNDS,
-    *CONSENT_BOUNDS,
+    *AGE_AND_CONFIRMATION_BOUNDS,
     *RETENTION_BOUNDS,
     *SESSION_BOUNDS,
     FLActionLogPageSize,
@@ -158,9 +153,13 @@ MIRRORED_CONSTANTS: Final = (
     FLAuthFactor,
     FLBanDurationSaisons,
     FLDeliveryDeadlineDays,
+    FLEinwilligungTextVersion,
     FLErasedActorMarker,
+    FLFetchTimeoutMs,
     FLKontaktEmailMaxLength,
+    FLMailTimeoutMs,
     FLOutboxRetentionDays,
+    FLPassFetchTimeoutMs,
     FLTeamShorthandLength,
     FieldCode,
     Rule,
@@ -168,10 +167,7 @@ MIRRORED_CONSTANTS: Final = (
 
 
 def with_mirrored_constants(document: Mapping[str, Any]) -> dict[str, Any]:
-    """`document` publishing each of `MIRRORED_CONSTANTS` as a schema of its own, which the frontend's constants are checked against.
-
-    No operation names one alone, and Pydantic inlines an alias that a model references only once.
-    """
+    """`document` publishing each of `MIRRORED_CONSTANTS` as its own schema, which Pydantic inlines where one model alone uses it."""
 
     components = document.get("components", {})
     adapters: list[tuple[str, JsonSchemaMode, TypeAdapter[Any]]] = [
@@ -201,11 +197,7 @@ def publish_document(app: FastAPI) -> None:
 
 
 def mount_api(app: FastAPI) -> None:
-    """Every router under `/api`, and the document they publish.
-
-    Apart from `create_app`, since nothing here reads the configuration: the document is built from
-    the routes alone, with no settings to supply.
-    """
+    """Every router under `/api` and the document they publish, built from the routes alone with no configuration read."""
 
     for tag, routers in ROUTERS.items():
         for router in routers:
@@ -224,11 +216,7 @@ BOOT_REFUSED: Final = 3
 
 
 def create_shell() -> FastAPI:
-    """The application every route is served inside: the trace layer, the failure handlers and the lifespan, with no route.
-
-    Apart from `create_app`, which mounts the routers into it, so the stack a request passes through
-    is assembled in one place.
-    """
+    """The application every route is served inside: the trace layer, the failure handlers and the lifespan, with no route."""
 
     # FastAPI's `openapi_url=None` serves no document and so no `/docs` or `/redoc` page: the published
     # contract is the committed one, built from the routes alone, and no route here answers unguarded but the two probes.
@@ -239,15 +227,7 @@ def create_shell() -> FastAPI:
 
 
 def create_app(config: BackendConfig | None = None) -> FastAPI:
-    """Build the application.
-
-    A function, so the composition root is a choice rather than an import side effect. `config` is
-    what every request reads, the environment's and the secret files' where none is passed. The caller
-    sets up logging first, so a refusal of those settings is logged in the service's format.
-    """
-    # Here rather than at module scope, so `app.main` holds no `get_config` for a caller to import;
-    # the ruff ban names that path too, since ruff matches the path an import spells.
-    from app.core.config import EnvironmentValidationError, get_config  # noqa: TID251
+    """Build the application on `config`, the environment's and the secret files' where none is passed, its caller logging first."""
 
     try:
         config = config or get_config()

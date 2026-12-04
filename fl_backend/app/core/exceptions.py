@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from http import HTTPStatus
@@ -26,12 +24,7 @@ type FaultStatus = Literal[HTTPStatus.FORBIDDEN, HTTPStatus.CONFLICT, HTTPStatus
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FieldFault:
-    """One box a judge refused: its path in the body, the code naming why, the bounds it is held to, and what it judged.
-
-    Not an exception, so nothing raises one alone: a judge hands every fault its independent checks found to
-    `app.core.crud.refuse_faults`, which raises them as one refusal naming each. `bounds` reach the caller as the
-    field's `ctx`, so a bound the server moves moves the box's phrase with it.
-    """
+    """One box a judge refused, never raised alone: its `bounds` reach the caller as `ctx`, so a moved bound moves the box's phrase."""
 
     path: FieldPath
     code: FieldCode
@@ -51,11 +44,7 @@ def faults_of(checks: Iterable[FieldCheck]) -> tuple[FieldFault, ...]:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Subject:
-    """The one field a gate's refusal stands at, beside its code: the record a by-id write names, or a stored body's field.
-
-    Never a box's fault: a gate is no box's rule, so its caller picks the gate's sentence by the path and the bounds, and
-    marks no box.
-    """
+    """The one field a gate's refusal stands at, never a box's fault: its caller picks the gate's sentence by it, marking no box."""
 
     path: FieldPath
     location: FieldLocation
@@ -72,27 +61,13 @@ def is_bound(value: Any) -> bool:
 
 
 def rule_refusal(rule: Rule, message: LiteralString, bounds: Mapping[str, Bound] | None = None) -> PydanticCustomError:
-    """A domain rule's refusal for a validator to raise: its kind one of `Rule`'s, so a kind the contract does not publish fails the type check.
-
-    `message` is the English a log line reads, never a visitor; `bounds` reach the caller as the field's `ctx`.
-    """
+    """A domain rule's refusal for a validator to raise, its kind one of `Rule`'s and its `message` English for a log line, never a visitor."""
 
     return PydanticCustomError(rule, message, None if bounds is None else dict(bounds))
 
 
 class APIError(Exception):
-    """A gate's refusal: its status, the code naming its reason and at most the one field it stands at, all a failure body carries.
-
-    A gate stops the write ahead of the boxes it makes meaningless: not found, not allowed, a closed season, a record a
-    by-id write may not take. One judging a value the boxes pass comes after them, as a stale version does where a save
-    reads none up front and its write's own filter refuses it. `headers` carry what the status asks for beside the
-    body, a 401's challenge. `subject` is the field the gate's sentence reads, written as one `fields` entry under the
-    gate's own code.
-
-    A gate check returns one unraised, or `None`, so its caller orders several through `app.core.crud.refuse` and a page
-    can be served the code a press would meet before anyone presses. A box's faults never ride on a gate: they are
-    `FieldFault`s, which `faults` lists on the one refusal `refuse_faults` raises, and which a gate holds none of.
-    """
+    """A gate's refusal: its status, the code naming its reason and at most the one field it stands at, all a failure body carries."""
 
     def __init__(
         self,
@@ -116,10 +91,7 @@ class APIError(Exception):
 
 
 class FieldRefusal(APIError):
-    """Every fault one collecting call found, as one refusal: each its own `fields` entry, with its own code and bounds.
-
-    Its code and its status are the first fault's. `app.core.crud.refuse_faults` constructs it.
-    """
+    """Every fault one collecting call found, as one refusal whose code and status are the first fault's."""
 
     def __init__(self, faults: tuple[FieldFault, ...]):
         first, *_ = faults
@@ -134,27 +106,18 @@ class FieldRefusal(APIError):
 
 
 class DocumentNotFoundError(APIError):
-    """A read or a filtered write that matched nothing: `document_not_found` at 404.
-
-    A type of its own because callers take a miss as an answer, and catching it by type keeps
-    every other refusal their call raises -- a guard's, a rule's -- out of that `except`.
-    """
+    """A read or a filtered write that matched nothing, its own type so a caller taking a miss as an answer catches no other."""
 
     def __init__(self) -> None:
         super().__init__(HTTPStatus.NOT_FOUND, Code.DOCUMENT_NOT_FOUND)
 
 
-# A mailed link's two refusals, each slice judging its own link and raising these. Factories rather than module-level
-# instances: a raised exception keeps its traceback and context, so one shared instance would carry every earlier raise's
-# frames into the next, and one request's context into another's.
+# Factories rather than shared instances: a raised exception keeps its traceback and context, which one shared instance
+# would carry from every earlier raise and request into the next.
 
 
 def link_invalid() -> APIError:
-    """`link_invalid` at 404: the link opens no record.
-
-    One answer for a token never minted, one a later mint replaced and one whose record is gone: nothing tells them from
-    a stranger's guess, and naming which would tell the guess more than it knew.
-    """
+    """`link_invalid` at 404: the link opens no record, a stranger's guess and a spent link alike."""
 
     return APIError(HTTPStatus.NOT_FOUND, Code.LINK_INVALID)
 
@@ -166,10 +129,7 @@ def link_expired() -> APIError:
 
 
 def as_judged_on_stored_state(check: FieldCheck) -> APIError | None:
-    """`check`'s faults as a write judging stored values it carries no body for answers them: one gate, its status and code the first's.
-
-    Never on a field, whose path would name a box of a body the request has not got.
-    """
+    """`check`'s faults as one gate on no field, its status and code the first's, for a write judging stored values it carries no body for."""
 
     faults = faults_of((check,))
     if not faults:

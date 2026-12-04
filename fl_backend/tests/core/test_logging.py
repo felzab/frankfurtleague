@@ -8,23 +8,20 @@ from typing import Final
 
 import pytest
 import uvicorn.config
-from starlette.applications import Starlette
-from starlette.responses import Response
-from starlette.routing import Route
-from starlette.testclient import TestClient
+from fastapi.testclient import TestClient
 
-from app.core.logging import JSONFormatter, TraceContextFilter, fl_logger, setup_logging, trace_id_var
-from app.core.middlewares import TraceContextMiddleware, record_error_code, resolve_trace_id
+from app.core.logging import FL_LOGGER_NAME, SCRUBBED, JSONFormatter, TraceContextFilter, fl_logger, setup_logging, trace_id_var
+from app.core.middlewares import resolve_trace_id
+from app.main import create_shell
 
 TRACE = "a" * 32
 PARENT = "b" * 16
-WELL_FORMED = f"00-{TRACE}-{PARENT}-01"
 
 
-# One table both formatters run, `fl_frontend/src/core/logging.test.ts` holding the other half.
+# One table the frontend's formatter is held to as well, so the two scrub alike.
 LOG_ADDRESSES: Final = json.loads((Path(__file__).resolve().parents[1] / "shared" / "log_addresses.json").read_bytes().decode("utf-8"))
 
-# One table both trace readers refuse, `fl_frontend/src/core/trace.test.ts` holding the other half.
+# One table the frontend's trace reader refuses as well.
 TRACEPARENTS: Final = json.loads((Path(__file__).resolve().parents[1] / "shared" / "traceparents.json").read_bytes().decode("utf-8"))
 
 
@@ -75,30 +72,23 @@ class TestResolveTraceId:
         assert re.fullmatch(r"[a-f0-9]{32}", resolved)
 
 
-async def refused(request):
-    record_error_code("probe")
-    return Response(status_code=409)
+@pytest.mark.parametrize("query", ["q=a%2Bb%40example.com", "q=a+b@example.com"], ids=["percent-encoded", "a plus sent unencoded"])
+def test_the_access_line_keeps_no_part_of_an_address_its_query_carries(caplog: pytest.LogCaptureFixture, query: str):
+    """The access line is kept for 30 days, and nothing else would show an address written into it."""
 
+    with caplog.at_level(logging.INFO, logger=FL_LOGGER_NAME):
+        TestClient(create_shell()).get(f"/api/no-route?{query}")
 
-def test_the_access_line_carries_the_code_the_request_was_refused_with(caplog):
-    """The refusal's one line: no handler writes another, so a code missing here is a refusal no log records."""
-    app = TraceContextMiddleware(Starlette(routes=[Route("/refused", refused)]))
+    [line] = [record for record in caplog.records if record.getMessage() == "http.answered"]
+    TraceContextFilter().filter(line)
 
-    with caplog.at_level(logging.INFO, logger=fl_logger.name):
-        TestClient(app).get("/refused", headers={"traceparent": WELL_FORMED})
-
-    assert [
-        (record.getMessage(), record.status, record.error_code, record.trace_id) for record in caplog.records if record.name == fl_logger.name
-    ] == [("http.answered", 409, "probe", TRACE)]
+    # The address's characters take the path's `/`, `?` and `=` too, so the scrubber takes the whole path with it.
+    assert json.loads(JSONFormatter().format(line))["path"] == SCRUBBED
 
 
 @pytest.fixture
 def logging_as_it_was() -> Iterator[None]:
-    """Every logger as it stood, back after the case: `setup_logging` configures the process's own.
-
-    Left configured, the root would hand every later case on this worker an INFO level and a handler writing to the stream
-    it captured, so what a case logged would hang on which case ran before it.
-    """
+    """Every logger as it stood, back after the case, since `setup_logging` configures the process's own for every later case."""
 
     loggers = [logging.getLogger(), *(logger for logger in logging.Logger.manager.loggerDict.values() if isinstance(logger, logging.Logger))]
     saved = [(logger, logger.handlers[:], logger.level, logger.propagate, logger.disabled) for logger in loggers]

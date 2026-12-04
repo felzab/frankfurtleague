@@ -1,9 +1,4 @@
-"""
-API · what a referee's link serves a caller holding nothing but the token
-
-The token is the whole credential, and a leaked one reaches whoever holds it, so the two base-tier answers carry nothing
-of the entry: a field added to either reaches a stranger with nothing failing.
-"""
+"""What a referee's link serves a caller holding nothing but the token."""
 
 from collections.abc import Mapping
 from typing import get_args
@@ -18,21 +13,22 @@ from app.api.schiedsrichter.schemas import (
 )
 from app.api.schiedsrichter.services import confirmation_view
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, SCHIEDSRICHTER_MIN_AGE_YEARS
-from tests.core.app_source import api_routes, application
+from tests.app_client import app_under_test
+from tests.core.app_source import api_routes
 
 
 class TestWhatALeakedLinkLearns:
     """No name, and no field the admin tier holds: a link is a stranger's to forward."""
 
     def test_each_state_of_the_view_declares_exactly_the_names_it_may_answer(self):
-        """An EQUALITY, not a subset, over every member: a field or a member added reaches a caller holding nothing but a token."""
+        """An equality, not a subset, over every member: a field or a member added reaches a caller holding nothing but a token."""
 
         (members, _) = get_args(FLSchiedsrichterConfirmationViewResponse)
 
         assert {member.__name__: set(member.model_fields) for member in get_args(members)} == {
             "FLSchiedsrichterConfirmationViewValid": {"state", "minimum_age", "maximum_age", "deadline"},
             "FLSchiedsrichterConfirmationViewConfirmed": {"state", "answered_at"},
-            "FLSchiedsrichterConfirmationViewExpired": {"state"},
+            "FLConfirmationViewExpired": {"state"},
         }
 
     @pytest.mark.parametrize(
@@ -58,7 +54,7 @@ class TestWhatALeakedLinkLearns:
         """The press's answer, which the same token holder reads, carries nothing: a model added to it is a field leaked."""
 
         (route,) = [
-            route for route in api_routes(application()) if route.path == "/api/schiedsrichter/confirmation" and route.methods == {"POST"}
+            route for route in api_routes(app_under_test()) if route.path == "/api/schiedsrichter/confirmation" and route.methods == {"POST"}
         ]
 
         assert (route.status_code, route.response_model) == (204, None)

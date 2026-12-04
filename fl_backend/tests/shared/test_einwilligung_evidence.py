@@ -15,7 +15,7 @@ from app.shared.einwilligung_evidence import (
     is_given,
 )
 
-# Three instants, in order, as `app/core/clock.py :: utc_stamp` spells one.
+# Three instants, in order, spelled as the clock stamps one.
 GIVEN_AT: Final = "2026-04-01T10:30:00+00:00"
 WITHDRAWN_AT: Final = "2026-05-02T07:00:00+00:00"
 LATER: Final = "2026-07-04T12:00:00+00:00"
@@ -29,7 +29,6 @@ CONFIRMED_LABELS: Final[TextVersions] = {"scope": "2026-10-name", "media": CONFI
 # A referee's record as their confirmation left it: both choices granted, each with its evidence.
 CONFIRMED: Final[Mapping[str, Any]] = {
     "scope": "kader_public",
-    "date": "2026-04-01",
     "confirmed_at": "2026-04-01",
     "media": True,
     "evidence": {
@@ -72,7 +71,7 @@ class TestWhichValueGrants:
             ("media", 1, False),
         ],
     )
-    def test_a_value_grants_only_where_it_is_a_consent(self, choice: Any, value: Any, given: bool):
+    def test_a_value_grants_only_where_it_is_an_einwilligung(self, choice: Any, value: Any, given: bool):
         assert is_given(choice, value) is given
 
 
@@ -145,7 +144,6 @@ class TestTheTwoShapesOfAWrite:
 REGISTERED_AT: Final = "2026-04-15T09:00:00+00:00"
 REGISTERED: Final[Mapping[str, Any]] = {
     "scope": "internal",
-    "date": "2026-04-15",
     "confirmed_at": "2026-04-15",
     "media": True,
     "evidence": {
@@ -195,14 +193,11 @@ class TestARenewalFromTheSamePersonsLaterAnswers:
         )
 
     def test_every_field_but_the_choices_is_renewed(self):
-        """The day and the stamp follow the newer confirmation whole."""
+        """The stamp follows the newer confirmation."""
 
         update = renew(MEDIA_WITHDRAWN, REGISTERED)
 
-        assert {key: update[f"einwilligung.{key}"] for key in ("date", "confirmed_at")} == {
-            "date": "2026-04-15",
-            "confirmed_at": "2026-04-15",
-        }
+        assert update["einwilligung.confirmed_at"] == "2026-04-15"
 
     @pytest.mark.parametrize(
         ("registered_on", "carried"),
@@ -212,24 +207,19 @@ class TestARenewalFromTheSamePersonsLaterAnswers:
             pytest.param("2026-04-15", True, id="confirmed after it"),
         ],
     )
-    def test_an_older_registration_moves_neither_the_records_day_nor_its_stamp(self, registered_on: str, carried: bool):
+    def test_an_older_registrierung_moves_not_the_records_stamp(self, registered_on: str, carried: bool):
         """Admitted after a newer one, it keeps the newer choices and must not date the record by its older confirmation."""
 
-        update = renew(CONFIRMED, {**REGISTERED, "date": registered_on, "confirmed_at": registered_on})
+        update = renew(CONFIRMED, {**REGISTERED, "confirmed_at": registered_on})
 
-        for field in ("date", "confirmed_at"):
-            assert (f"einwilligung.{field}" in update) is carried, f"{field} moved against the stored confirmation's day"
+        assert ("einwilligung.confirmed_at" in update) is carried, "the stamp moved against the stored confirmation's day"
 
     def test_a_returning_pupil_takes_the_answers_they_gave(self):
-        """The narrowed scope and the declined media land, each naming the grant it ended.
-
-        Left as stored, the name stays published while the record claims the pupil confirmed it on the day they declined.
-        """
+        """The narrowed scope and the declined media land, each naming the grant it ended, or the name would stay published."""
 
         saved = compose_initial(
             block={
                 "scope": "kader_public",
-                "date": "2025-09-01",
                 "confirmed_at": "2025-09-01",
                 "media": True,
             },
@@ -243,7 +233,6 @@ class TestARenewalFromTheSamePersonsLaterAnswers:
             "einwilligung": compose_initial(
                 block={
                     "scope": "internal",
-                    "date": "2026-10-01",
                     "confirmed_at": "2026-10-01",
                     "media": False,
                 },
@@ -265,7 +254,6 @@ class TestARenewalFromTheSamePersonsLaterAnswers:
         assert {key: value for key, value in set_fields.items() if key.startswith("einwilligung.")} == {
             "einwilligung.scope": "internal",
             "einwilligung.media": False,
-            "einwilligung.date": "2026-10-01",
             "einwilligung.confirmed_at": "2026-10-01",
             "einwilligung.evidence.scope": stamp,
             "einwilligung.evidence.media": stamp,
@@ -293,12 +281,7 @@ class TestTheStateAPressEchoes:
         assert evidence_state_of(blocks=[granted])["media"] != evidence_state_of(blocks=[withdrawn])["media"]
 
     def test_a_whatsapp_grant_its_withdrawal_and_its_renewal_answer_three_scope_states(self):
-        """A contact seat's `scope`, digested from its own value and its own evidence, as `media` is.
-
-        The withdrawal in the grant's second differs by the value alone, the renewal later by the evidence alone, so a
-        page served before either is refused. The media choice, alike in all three, keeps one state: the press judges
-        each choice by its own.
-        """
+        """A contact seat's `scope`, digested from its own value and its own evidence as `media` is, each choice judged by its own."""
 
         receipt = {"at": WITHDRAWN_AT, "text_version": ACCOUNT_LABEL}
         media = {"at": GIVEN_AT, "text_version": CONFIRMED_LABEL}
@@ -306,6 +289,7 @@ class TestTheStateAPressEchoes:
         withdrawn = {**granted, "scope": "kontakt_data"}
         renewed = {**granted, "evidence": {"scope": {"at": LATER, "text_version": ACCOUNT_LABEL}, "media": media}}
 
+        # The withdrawal in the grant's second differs by the value alone and the renewal by the evidence alone.
         states = [evidence_state_of(blocks=[block]) for block in (granted, withdrawn, renewed)]
 
         assert len({state["scope"] for state in states}) == 3

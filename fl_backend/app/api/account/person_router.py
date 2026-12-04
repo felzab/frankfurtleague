@@ -7,13 +7,12 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.schemas import (
     FLAccountAddressChangeOpen,
-    FLAccountAddressChangePayload,
     FLAccountAddressChangeResponse,
     FLAccountEinwilligungenResponse,
 )
 from app.api.account.services import (
     build_account_pupil_pipeline,
-    build_account_referee_pipeline,
+    build_account_schiedsrichter_pipeline,
     build_self_bewerbung_pipeline,
     build_self_registrierung_pipeline,
     build_self_seat_pipeline,
@@ -60,9 +59,8 @@ from app.core.exceptions import DocumentNotFoundError
 from app.core.routing import SAFE_WHEN, DryRun
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
-from app.shared.folding import sign_in_identifier
+from app.shared.schemas.kontakt import FLEmailPayload
 
-# Its one write is the address change, which crosses every record the address holds.
 router = APIRouter(
     prefix="/account",
     dependencies=PERSON_TIER,
@@ -81,19 +79,17 @@ async def get_einwilligungen(
     withdrawal stays open wherever a consent stands.
     """
 
-    # One read per kind of own record, each joined to what it names and sent at once, so the page waits one round trip.
-    # No snapshot: each press is judged against the `evidence_state` its entry served, so an entry read a moment apart
-    # from the others refuses a stale press rather than writing it.
-    pupils, referees, seat_rows, bewerbung_rows, registrierung_rows = await concurrently(
+    # No snapshot: each press is judged against the `evidence_state` its own entry served, which refuses a stale press.
+    pupils, schiedsrichter, seat_rows, bewerbung_rows, registrierung_rows = await concurrently(
         aggregate_many_from_db(collection=records.spieler_collection, pipeline=build_account_pupil_pipeline(identifier)),
-        aggregate_many_from_db(collection=records.schiedsrichter_collection, pipeline=build_account_referee_pipeline(identifier)),
+        aggregate_many_from_db(collection=records.schiedsrichter_collection, pipeline=build_account_schiedsrichter_pipeline(identifier)),
         aggregate_many_from_db(collection=records.saison_teams_collection, pipeline=build_self_seat_pipeline(identifier)),
         aggregate_many_from_db(collection=records.bewerbungen_collection, pipeline=build_self_bewerbung_pipeline(identifier)),
         aggregate_many_from_db(collection=records.registrierungen_collection, pipeline=build_self_registrierung_pipeline(identifier)),
     )
 
     # From the rows read above, which the subject's own selections choose: a second read would answer the same.
-    subject = roles_from(identifier, seat_rows=seat_rows, referee_rows=referees, pupil_rows=pupils)
+    subject = roles_from(identifier, seat_rows=seat_rows, schiedsrichter_rows=schiedsrichter, pupil_rows=pupils)
     teams = {team["_id"]: team for row in registrierung_rows for team in row["teams"]}
 
     pupil = next((row for row in pupils if is_own_spieler(row)), None)
@@ -103,7 +99,7 @@ async def get_einwilligungen(
             "spieler": None if pupil is None else compose_spieler_account(pupil, today=today),
             "schiedsrichter": [
                 compose_schiedsrichter_account(row, givable=may_grant_on_schiedsrichter(subject, row["_id"]), today=today)
-                for row in referees
+                for row in schiedsrichter
                 if is_own_schiedsrichter(row, identifier)
             ],
             "seats": compose_seats_self(seat_rows, identifier, seats_with_panel=subject.seats, today=today),
@@ -150,7 +146,7 @@ async def get_address_change(
 )
 async def post_address_change(
     identifier: PersonIdentifier,
-    address_change_data: FLAccountAddressChangePayload,
+    address_change_data: FLEmailPayload,
     records: SubjectLookup,
     address_changes_collection: AddressChangeCollection,
     grants_collection: GrantsCollection,
@@ -169,14 +165,13 @@ async def post_address_change(
     email = address_change_data.email
 
     async def judge(session: AsyncClientSession) -> Holdings:
-        # Every refusal of the start, in its transaction or the dry run's snapshot alike. First: a press repeated inside
-        # the interval asks nothing of the records.
+        # First, so a press repeated inside the interval asks nothing of the records.
         live = await address_changes_collection.find_one(build_address_filter(identifier), {"valid_until": 1}, session=session)
         refuse(find_restart_refusal(live_valid_until=None if live is None else live["valid_until"], now=germany_now))
         holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)
         refuse(find_nothing_refusal(empty=holdings.empty))
         # What the new address holds, another pupil or a grant, is never judged, so the start answers alike whatever it holds.
-        refuse_faults(find_unchanged_refusal(address=identifier, folded=sign_in_identifier(email)))
+        refuse_faults(find_unchanged_refusal(address=identifier, folded=email))
         return holdings
 
     if dry_run:

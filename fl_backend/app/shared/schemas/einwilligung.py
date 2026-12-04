@@ -8,10 +8,8 @@ from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice, Text
 from app.shared.schemas.literals import FLEinwilligungScope, FLKontaktKenntnisnahmeScope
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
-# The label of each consent's current wording, the one every press names, a withdrawal's included: a page loaded before
-# a deploy moved a label is refused once, and its person reloads to read the new words. The press fields below are also
-# the labels a stored record may cite, so a rewording that moved a label here alone would refuse every read of a record
-# citing the old one: the old label stays in `FLEinwilligungTextVersion`, and `cite_their_kind` reads a set holding both.
+# Each consent's current wording, which every press names; a rewording keeps the old label in `FLEinwilligungTextVersion`,
+# since the press fields below also name what a stored record may cite and every read of an old record would fail.
 type FLWhatsappTextVersion = Literal["2026-11-whatsapp-1"]
 type FLMediaTextVersion = Literal["2026-11-media-1"]
 type FLNameKaderTextVersion = Literal["2026-11-name-kader-1"]
@@ -50,10 +48,7 @@ class FLEinwilligungEvidence(FLEinwilligungReceipt, BaseReadModel):
 
 
 class FLEinwilligungMailWithdrawal(BaseReadModel):
-    """The evidence of a withdrawal an administrator entered from the person's mail, and the grant it ended.
-
-    No label: the person withdrew in their own words, reading none of the league's.
-    """
+    """The evidence of a withdrawal an administrator entered from the person's mail, and the grant it ended, with no label of the league's."""
 
     at: str
     via: Literal["mail"]
@@ -85,10 +80,8 @@ class FLEinwilligungStatePayload(FLEinwilligungState, BasePayload):
     pass
 
 
-# The labels a press was given under, one per choice, each recorded on that choice's evidence. Both on every press, so
-# neither choice is judged by nothing; one model per kind of record, whose scope wordings differ. Each field admits its
-# choice's current label alone, so a press from a page loaded before a rewording is refused, a withdrawal's as well; the
-# same fields name every label the kind's stored evidence may cite (`cite_their_kind`).
+# The labels a press was given under, one model per kind of record and both on every press, each field admitting its
+# choice's current label alone, so a press from a page loaded before a rewording is refused, a withdrawal's as well.
 class _TextVersions(BasePayload):
     pass
 
@@ -124,11 +117,7 @@ def by_choice(text_versions: PressTextVersions) -> TextVersions:
 
 
 def cite_their_kind(evidence_set: FLEinwilligungEvidenceSet, kind: type[_TextVersions]) -> FLEinwilligungEvidenceSet:
-    """Refuse evidence citing a label its kind's record never shows for that choice, as the read-back judges a record.
-
-    The labels are read off `kind`'s field for the choice. A withdrawal by mail cites none, and the grant it ended is
-    judged as a press's is.
-    """
+    """Refuse evidence citing a label `kind`'s field never shows for that choice, a mail withdrawal's ended grant included."""
 
     for choice in CHOICES:
         evidence = getattr(evidence_set, choice)
@@ -174,14 +163,12 @@ class FLSeatEinwilligungPayload(BasePayload):
     evidence_state: FLEinwilligungStatePayload
 
 
-# What a person withdraws by mail, in their words rather than a record's: the name on the website, the WhatsApp consent
-# and the media consent. An address holds records of several kinds, whose `scope` means the name on some and WhatsApp
-# on a seat, so a record's own two choices cannot say which the mail meant.
+# What a person withdraws by mail, in their words rather than a record's, since an address holds records whose `scope`
+# means the name on some and WhatsApp on a seat.
 type FLWithdrawalChoice = Literal["name", "whatsapp", "media"]
 
-# Each withdrawal choice as the record choice it withholds and the value it sets there: on a pupil's, a referee's and a
-# registration's own record, and on a seat, whose withheld scope is the acknowledgement alone. A choice a kind holds no
-# consent for is absent, and withholds nothing there.
+# Each withdrawal choice as the record choice it withholds and the value it sets there, a choice a kind holds no
+# consent for being absent; a seat's withheld scope is the acknowledgement alone.
 WITHHELD_BY_A_PERSON: Final[Mapping[FLWithdrawalChoice, tuple[FLEinwilligungChoice, FLEinwilligungScope | bool]]] = {
     "name": ("scope", "internal"),
     "media": ("media", False),

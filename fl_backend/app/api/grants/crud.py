@@ -2,7 +2,6 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from bson import ObjectId
 from pymongo import ASCENDING, ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
@@ -21,7 +20,6 @@ from app.core.crud import (
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.shared.schemas.bounds import GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
-from app.shared.schemas.custom import as_utc
 from app.shared.schemas.literals import FLAdminTier
 
 
@@ -38,12 +36,7 @@ async def pull_the_list_to_judge(
     # at the call rather than a silent reopening of it.
     session: AsyncClientSession,
 ) -> list[Mapping[str, Any]]:
-    """Read every grant, then write each one, in the caller's transaction.
-
-    A snapshot re-validates no read: a rival judging the list writes the same rows, so whichever
-    lands second meets a write conflict and retries. The anchor sits beside the read it protects, so
-    no caller can judge the list without writing every row of it.
-    """
+    """Read every grant, then write each one in the caller's transaction, so a rival judging the list writes the same rows and retries."""
 
     grants = await read_grants(grants_collection=grants_collection, session=session)
 
@@ -65,25 +58,19 @@ async def read_admin_tier_of(
     # The admin guard's snapshot, which an admin view shares; a caller reading the grant alone needs none.
     session: AsyncClientSession | None = None,
 ) -> tuple[FLAdminTier, datetime] | None:
-    """The tier this folded address holds at `now`, and when it took effect, or `None`, a waiting row holding nothing yet.
-
-    At sign-in, a person named on a waiting addition is admitted by nothing but their other records, and a person holding a
-    seat keeps Konto through the wait.
-    """
+    """The tier this folded address holds at `now`, and when it took effect, or `None`, a waiting row holding nothing yet."""
 
     found = await grants_collection.find_one({"address": address}, {"admin_tier": 1, "effective_from": 1}, session=session)
     if found is None or not in_effect(found, now):
         return None
 
-    return found["admin_tier"], as_utc(found["effective_from"])
+    return found["admin_tier"], found["effective_from"]
 
 
 def _named_recipients(data: FLGrantData) -> set[str]:
-    """Who a notice names, beyond the holders: a completed address change's old address alone has its short-lived mail.
+    """Who a notice names, beyond the holders: a completed address change's old address alone has its short-lived mail."""
 
-    A row kept here would hold that address for the outbox's retention past an erasure.
-    """
-
+    # A row kept here would hold that address for the outbox's retention past an erasure.
     if data.address is None or (data.change == "address" and data.stage == "completed"):
         return set()
 
@@ -136,14 +123,12 @@ async def grant_in_session(
     outbox_collection: AsyncCollection,
     now: datetime,
     session: AsyncClientSession,
-) -> ObjectId:
-    """Write an addition, which holds once its wait ends, and owe its notice, answering its id.
-
-    Its row stands from the first moment, so the address counts as held for everyone reading the list as stored.
-    """
+) -> None:
+    """Write an addition, which holds once its wait ends, and owe its notice."""
 
     # In UTC: added to a Berlin value the hours would be the wall clock's, 23 or 25 across a clock change.
     effective_from = now.astimezone(UTC) + timedelta(hours=GRANT_WAIT_HOURS)
+    # The row stands from the first moment, so the address counts as held for everyone reading the list as stored.
     created = await post_one_to_db(
         collection=grants_collection,
         document={
@@ -170,8 +155,6 @@ async def grant_in_session(
         session=session,
     )
 
-    return created.inserted_id
-
 
 async def move_the_grant_in_session(
     grant: Mapping[str, Any],
@@ -181,14 +164,12 @@ async def move_the_grant_in_session(
     now: datetime,
     session: AsyncClientSession,
 ) -> None:
-    """Move a holder's grant to their new address at the switch, a session older than the switch holding nothing of it.
-
-    `$max` rather than `$set`: a grant still waiting keeps its own later date, or the move would cut its wait short.
-    """
+    """Move a holder's grant to their new address at the switch, a session older than the switch holding nothing of it."""
 
     await patch_one_in_db(
         collection=grants_collection,
         db_filter={"_id": grant["_id"]},
+        # `$max` rather than `$set`: a grant still waiting keeps its own later date, or the move would cut its wait short.
         update={"$set": {"address": new_address}, "$max": {"effective_from": now}},
         expected_version=None,
         session=session,
@@ -204,10 +185,7 @@ async def revoke_in_session(
     now: datetime,
     session: AsyncClientSession,
 ) -> None:
-    """Remove one grant, owing the notice of its end, or of the addition's withdrawal where it had not taken effect.
-
-    A handover waiting on the row ends with it, whose holders were told a date, so that ending is owed too.
-    """
+    """Remove one grant, owing the notice of its end, or of the addition's withdrawal where it had not taken effect."""
 
     holds = in_effect(grant, now)
     await delete_many_from_db(collection=grants_collection, db_filter={"_id": grant["_id"]}, session=session)
@@ -227,6 +205,7 @@ async def revoke_in_session(
                 stage="completed" if holds else "withdrawn",
                 address=str(grant["address"]),
             ),
+            # A handover waiting on the row ends with it, whose holders were told a date, so that ending is owed too.
             *compose_handover_end(grant, address=str(grant["address"])),
         ],
         outbox_collection=outbox_collection,
@@ -315,11 +294,9 @@ async def complete_the_handover_in_session(
     now: datetime,
     session: AsyncClientSession,
 ) -> None:
-    """Move the owner role to the named row, the date set to now so the new owner's older sessions hold nothing of it.
+    """Move the owner role to the named row, the date set to now so the new owner's older sessions hold nothing of it."""
 
-    Demoted first: `uniq_grant_owner` is checked at each write, so the other order meets it inside the transaction.
-    """
-
+    # Demoted first: `uniq_grant_owner` is checked at each write, so the other order meets it inside the transaction.
     await patch_many_in_db(
         collection=grants_collection,
         db_filter={"admin_tier": OWNER},

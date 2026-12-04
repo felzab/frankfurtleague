@@ -1,15 +1,4 @@
-"""
-API · a write refused or its answer lost, and a read held: the journal, the log, the sweeps, a stamp, a repoint, the notices, a lookup
-
-The erasures' and a press's line, a recorded act's row, the confirmation pass's mint, an adoption's stamp, an erased
-pupil's repointed report entries and the notices a club's exit owes meet a refused or unanswered write; the subject
-lookup's reads are held on the server, so that the ones a transaction runs are seen going one at a time.
-
-Every case configuring `failCommand` lives in this module, through `fail_point`: MongoDB holds one configuration of a
-fail point for the whole server, which every worker shares, so a second module configuring it on another worker would
-replace this one's configuration, and either case's `off` would clear both. The `--dist loadfile` that
-`fl_backend/pyproject.toml` passes every run runs one module on one worker, its cases one after another.
-"""
+"""Writes whose commit is refused or unanswered, and reads held on the server: every case configuring `failCommand` lives here."""
 
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
@@ -27,18 +16,16 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
 
 from app.api.action_log.schemas import FLActionLogRecord
-from app.api.identity.crud import find_subject_in_session
-from app.api.teams.admin_router import put_austritt
-from app.api.teams.schemas import FLAustrittPayload
+from app.api.identity.crud import roles_of
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.db import new_client
+from app.core.db import CLIENT_OPTIONS
 from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.transactions import UNKNOWN_COMMIT_RESULT
 from app.shared.einwilligung_evidence import evidence_state_of
 from tests import austritt_corpus as austritt
 from tests import spiel_saves
-from tests import spielbestaetigung_corpus as confirmations
+from tests import spielbestaetigung_corpus as spielbestaetigungen
 from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
@@ -48,7 +35,7 @@ from tests.erasure import erased_on_request
 from tests.erasure_corpus import (
     IDENTIFIER,
     THEIR_GRANT_OID,
-    THEIR_REPORT_OID,
+    THEIR_SPIELBERICHT_OID,
     TYPED,
     a_grant,
     a_person_holding_everything,
@@ -57,7 +44,7 @@ from tests.erasure_corpus import (
 from tests.erasure_corpus import NOW as ERASURE_NOW
 from tests.erasure_corpus import PUPIL_OID as THEIR_PUPIL_OID
 from tests.erasure_corpus import erased_by_the_handler as erased_by_the_person
-from tests.erasure_sweep_corpus import a_due_pupil, a_report_naming, seeded
+from tests.erasure_sweep_corpus import a_due_pupil, a_spielbericht_naming, seeded
 from tests.erasure_sweep_corpus import numbered as pupil_numbered
 from tests.erasure_sweep_corpus import run as a_deletion_call
 from tests.erasure_sweep_corpus import the_league as the_pupils_league
@@ -67,7 +54,8 @@ from tests.session_headers import StampedHeaders
 from tests.stored import the_row
 from tests.subject_corpus import IDENTIFIER as SUBJECTS_SEAT_HOLDER
 from tests.subject_corpus import the_subjects_corpus
-from tests.whole_database import where_held
+from tests.team_writes import record_the_austritt
+from tests.whole_database import everything_in, where_held
 from tests.worker import worker_database
 
 # The one database every case here seeds, whichever suite's records it borrows.
@@ -80,13 +68,14 @@ REQUEST_REASON = "Mail vom 30.03.2126, Betreff: Bitte löscht alle meine Daten"
 Seed = Callable[[AsyncDatabase], Awaitable[None]]
 
 
-async def on_a_league(url: str, seed: Seed, body: Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]) -> Any:
-    """`body` on this suite's database, on the shipped indexes, once `seed` has run."""
+@asynccontextmanager
+async def on_a_league(url: str, seed: Seed) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+    """This suite's database, on the shipped indexes, once `seed` has run."""
 
     async with a_clean_database(url, PRESS_DATABASE, constraints=True) as (client, database):
         await seed(database)
 
-        return await body(database, client)
+        yield database, client
 
 
 async def the_administrators_league(database: AsyncDatabase) -> None:
@@ -139,10 +128,7 @@ HELD_FOR_MS = 200
 
 @asynccontextmanager
 async def fail_point(server: AsyncMongoClient, data: Mapping[str, Any], *, mode: Any) -> AsyncGenerator[None]:
-    """`failCommand` configured with `data` under `mode`, and switched off as the block ends, however it ends.
-
-    Left on, the point outlives its case and fails the next one this server runs.
-    """
+    """`failCommand` configured with `data` under `mode`, switched off however the block ends, since a point left on fails the next case."""
 
     await server.admin.command("configureFailPoint", FAIL_POINT, mode=mode, data=data)
     try:
@@ -157,7 +143,7 @@ async def failing_client(
 ) -> AsyncGenerator[AsyncMongoClient]:
     """A client of its own the point reaches by `data`'s `appName`, `listener` hearing its commands, closed after the point is off."""
 
-    client = new_client(url, serverMonitoringMode="poll", appname=data["appName"], event_listeners=[] if listener is None else [listener])
+    client = AsyncMongoClient(host=url, **CLIENT_OPTIONS, appname=data["appName"], event_listeners=[] if listener is None else [listener])
     try:
         async with fail_point(server, data, mode=mode):
             yield client
@@ -166,10 +152,7 @@ async def failing_client(
 
 
 class _Commits(monitoring.CommandListener):
-    """The code each `commitTransaction` the case's own client sends is answered with, `None` for one that committed.
-
-    Read off the client rather than the fail point's `count`, which the server keeps for every configuration of it.
-    """
+    """The code answering each of the client's `commitTransaction`s, `None` for a commit: the point's own `count` spans every configuration."""
 
     def __init__(self) -> None:
         self.answered: list[int | None] = []
@@ -231,17 +214,14 @@ class TestALookupInsideATransaction:
     async def test_inside_a_transaction_the_subjects_reads_run_one_at_a_time(self, mongo_replica_set_url: str):
         """PyMongo documents that one session runs one operation at a time and refuses nothing, so gathered here they would race unseen."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_league(mongo_replica_set_url, the_subjects_corpus) as (database, _):
+
             async def lookup(held: AsyncMongoClient) -> Any:
                 records = record_collections(held[database.name])
                 async with held.start_session() as session:
-                    return await session.with_transaction(
-                        lambda transaction: find_subject_in_session(SUBJECTS_SEAT_HOLDER, records, session=transaction)
-                    )
+                    return await session.with_transaction(lambda transaction: roles_of(SUBJECTS_SEAT_HOLDER, records, session=transaction))
 
-            return await _first_reads(mongo_replica_set_url, database, lookup)
-
-        answer, sent = await on_a_league(mongo_replica_set_url, the_subjects_corpus, lambda database, _client: body(database))
+            answer, sent = await _first_reads(mongo_replica_set_url, database, lookup)
 
         assert answer.seats, "the lookup found no seat, so a single read sent proves nothing of the others"
         assert len(sent) == 1, f"the lookup sent {sent} before the first answered"
@@ -252,38 +232,34 @@ class TestThePersonsOwnErasure:
     async def test_a_commit_whose_answer_is_lost_is_journalled_all_the_same(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
         """Catches the journal left to a commit that answered: this one landed and answered only that its time ran out."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            commits = _Commits()
-            async with failing_client(client, mongo_replica_set_url, UNANSWERED, mode={"times": 1}, listener=commits) as losing:
-                with pytest.raises(PyMongoError) as lost:
-                    await erased_by_the_person(losing[database.name], losing)
-
-            return commits.answered, lost.value.has_error_label(UNKNOWN_COMMIT_RESULT), await where_held(database, IDENTIFIER)
-
         with caplog.at_level(logging.INFO):
-            commits, labelled, after = await on_a_league(mongo_replica_set_url, a_person_holding_everything, body)
+            async with on_a_league(mongo_replica_set_url, a_person_holding_everything) as (database, client):
+                listener = _Commits()
+                async with failing_client(client, mongo_replica_set_url, UNANSWERED, mode={"times": 1}, listener=listener) as losing:
+                    with pytest.raises(PyMongoError) as lost:
+                        await erased_by_the_person(losing[database.name], losing)
+
+                commits, labelled, after = (
+                    listener.answered,
+                    lost.value.has_error_label(UNKNOWN_COMMIT_RESULT),
+                    await where_held(database, IDENTIFIER),
+                )
 
         # The premise first, so a failure names its cause: one commit ran, its answer was lost, and the erasure landed.
         assert (commits, labelled, after) == ([MAX_TIME_EXPIRED], True, {IDENTIFIER: []})
         assert len(journal_records(caplog)) == 1
 
     async def test_an_attempt_rolled_back_at_its_commit_writes_no_line(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-        """Catches the journal written inside the callback, ahead of a commit that can still fail.
-
-        The refusal is transient, so the driver reruns the erasure and the rerun commits: one line, none of the
-        first attempt's.
-        """
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            commits = _Commits()
-            await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
-            async with failing_client(client, mongo_replica_set_url, REFUSED_TRANSIENTLY, mode={"times": 1}, listener=commits) as refusing:
-                await erased_by_the_person(refusing[database.name], refusing)
-
-            return commits.answered, await database[Collection.GRANTS].count_documents({"_id": THEIR_GRANT_OID})
+        """Catches the journal written inside the transaction's callback, ahead of a commit that can still fail."""
 
         with caplog.at_level(logging.INFO):
-            refused, left = await on_a_league(mongo_replica_set_url, a_person_holding_everything, body)
+            async with on_a_league(mongo_replica_set_url, a_person_holding_everything) as (database, client):
+                listener = _Commits()
+                await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
+                async with failing_client(client, mongo_replica_set_url, REFUSED_TRANSIENTLY, mode={"times": 1}, listener=listener) as refusing:
+                    await erased_by_the_person(refusing[database.name], refusing)
+
+                refused, left = listener.answered, await database[Collection.GRANTS].count_documents({"_id": THEIR_GRANT_OID})
 
         assert len(journal_records(caplog)) == 1
         # The premise last: one commit refused, so the line counted above is the second attempt's alone.
@@ -292,41 +268,30 @@ class TestThePersonsOwnErasure:
     async def test_an_attempt_refused_at_its_commit_leaves_every_document_as_it_stood(
         self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture
     ):
-        """Catches any step writing off the erasure's session: that write would stand while the commit taking the rest failed.
-
-        Their records span every arm, a report names the pupil and the log their act, so each step reaching them writes.
-        Refused without the transient label, so nothing reruns the erasure and the database read after it is the rollback's;
-        the journal, which a restore replays, holds no line of an erasure that never landed.
-        """
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            commits = _Commits()
-            await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
-            await database[Collection.SPIELBERICHTE].update_one(
-                {"_id": THEIR_REPORT_OID}, {"$set": {"bericht.scorers.0.spieler_id": THEIR_PUPIL_OID}}
-            )
-            # An act of theirs as an administrator, which the erasure reattributes.
-            await database[Collection.ACTION_LOG].insert_one(action_log_row(ObjectId(), by=IDENTIFIER))
-            before = await _every_document(database)
-            async with failing_client(client, mongo_replica_set_url, REFUSED_FOR_GOOD, mode={"times": 1}, listener=commits) as refusing:
-                with pytest.raises(PyMongoError):
-                    await erased_by_the_person(refusing[database.name], refusing)
-
-            return commits.answered, before, await _every_document(database)
+        """Catches any step writing off the erasure's session: that write would stand while the commit taking the rest failed."""
 
         with caplog.at_level(logging.INFO):
-            commits, before, after = await on_a_league(mongo_replica_set_url, a_person_holding_everything, body)
+            async with on_a_league(mongo_replica_set_url, a_person_holding_everything) as (database, client):
+                listener = _Commits()
+                # Their records span every arm, a report names the pupil and the log their act, so each step writes.
+                await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
+                await database[Collection.SPIELBERICHTE].update_one(
+                    {"_id": THEIR_SPIELBERICHT_OID}, {"$set": {"bericht.scorers.0.spieler_id": THEIR_PUPIL_OID}}
+                )
+                # An act of theirs as an administrator, which the erasure reattributes.
+                await database[Collection.ACTION_LOG].insert_one(action_log_row(ObjectId(), by=IDENTIFIER))
+                before = await everything_in(database)
+                async with failing_client(client, mongo_replica_set_url, REFUSED_FOR_GOOD, mode={"times": 1}, listener=listener) as refusing:
+                    with pytest.raises(PyMongoError):
+                        await erased_by_the_person(refusing[database.name], refusing)
+
+                commits, after = listener.answered, await everything_in(database)
 
         # The premise first: one commit, refused, so what follows is the rollback's state.
         assert commits == [NO_SUCH_TRANSACTION]
         assert [name for name in sorted(before.keys() | after.keys()) if before.get(name) != after.get(name)] == []
+        # The journal, which a restore replays, holds no line of an erasure that never landed.
         assert journal_records(caplog) == []
-
-
-async def _every_document(database: AsyncDatabase) -> dict[str, list[Any]]:
-    """Each collection's documents in `_id` order."""
-
-    return {name: await database[name].find({}, sort=[("_id", 1)]).to_list() for name in await database.list_collection_names()}
 
 
 @pytest.mark.db
@@ -336,17 +301,15 @@ class TestAnErasureOnRequest:
     ):
         """The first commit is refused under the transient label, so the driver reruns the erasure: one line, the rerun's."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            commits = _Commits()
-            async with failing_client(client, mongo_replica_set_url, REFUSED_TRANSIENTLY, mode={"times": 1}, listener=commits) as refusing:
-                await erased_on_request(
-                    refusing[database.name], refusing, email=TYPED, reason=REQUEST_REASON, by=OPERATOR, germany_now=ERASURE_NOW
-                )
-
-            return commits.answered, await database[Collection.SPIELER].count_documents({"_id": THEIR_PUPIL_OID})
-
         with caplog.at_level(logging.INFO):
-            refused, left = await on_a_league(mongo_replica_set_url, the_administrators_league, body)
+            async with on_a_league(mongo_replica_set_url, the_administrators_league) as (database, client):
+                listener = _Commits()
+                async with failing_client(client, mongo_replica_set_url, REFUSED_TRANSIENTLY, mode={"times": 1}, listener=listener) as refusing:
+                    await erased_on_request(
+                        refusing[database.name], refusing, email=TYPED, reason=REQUEST_REASON, by=OPERATOR, germany_now=ERASURE_NOW
+                    )
+
+                refused, left = listener.answered, await database[Collection.SPIELER].count_documents({"_id": THEIR_PUPIL_OID})
 
         assert len(journal_records(caplog)) == 1
         # The premise last: one commit refused, so the line above is the rerun's alone.
@@ -355,18 +318,20 @@ class TestAnErasureOnRequest:
     async def test_a_commit_whose_answer_is_lost_is_journalled_all_the_same(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
         """Catches a route journalling once its commit answers: this one landed and answered only that its time ran out."""
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            commits = _Commits()
-            async with failing_client(client, mongo_replica_set_url, UNANSWERED, mode={"times": 1}, listener=commits) as losing:
-                with pytest.raises(PyMongoError) as lost:
-                    await erased_on_request(
-                        losing[database.name], losing, email=TYPED, reason=REQUEST_REASON, by=OPERATOR, germany_now=ERASURE_NOW
-                    )
-
-            return commits.answered, lost.value.has_error_label(UNKNOWN_COMMIT_RESULT), await where_held(database, IDENTIFIER)
-
         with caplog.at_level(logging.INFO):
-            commits, labelled, after = await on_a_league(mongo_replica_set_url, the_administrators_league, body)
+            async with on_a_league(mongo_replica_set_url, the_administrators_league) as (database, client):
+                listener = _Commits()
+                async with failing_client(client, mongo_replica_set_url, UNANSWERED, mode={"times": 1}, listener=listener) as losing:
+                    with pytest.raises(PyMongoError) as lost:
+                        await erased_on_request(
+                            losing[database.name], losing, email=TYPED, reason=REQUEST_REASON, by=OPERATOR, germany_now=ERASURE_NOW
+                        )
+
+                commits, labelled, after = (
+                    listener.answered,
+                    lost.value.has_error_label(UNKNOWN_COMMIT_RESULT),
+                    await where_held(database, IDENTIFIER),
+                )
 
         # The premise first, so a failure names its cause: one commit ran, its answer was lost, and the erasure landed.
         assert (commits, labelled, after) == ([MAX_TIME_EXPIRED], True, {IDENTIFIER: []})
@@ -374,12 +339,12 @@ class TestAnErasureOnRequest:
 
 
 # The pupil's own consent page, whose withdrawal writes the line.
-CONSENT_PRESS = "/api/spieler/self/einwilligung"
+EINWILLIGUNG_PRESS = "/api/spieler/self/einwilligung"
 PERSON = "ortrud.zwiebelmayer@schule.example.org"
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607870011")
 PRESS_NOW = datetime(2126, 10, 3, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 RECORDED_TEAM = "Lessing"
-THEIR_CONSENT = own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2126-09-02", media=True)
+THEIR_EINWILLIGUNG = own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2126-09-02", media=True)
 
 
 def _person(email: str) -> StampedHeaders:
@@ -387,17 +352,18 @@ def _person(email: str) -> StampedHeaders:
 
 
 def _withdrawal(**choices: Any) -> dict[str, Any]:
-    return {"text_versions": dict(SPIELER_TEXT_VERSIONS), "evidence_state": evidence_state_of(blocks=[THEIR_CONSENT]), **choices}
+    return {"text_versions": dict(SPIELER_TEXT_VERSIONS), "evidence_state": evidence_state_of(blocks=[THEIR_EINWILLIGUNG]), **choices}
 
 
-async def served(url: str, steps: Callable[[AsyncClient, AsyncDatabase, AsyncMongoClient], Awaitable[Any]]) -> Any:
+@asynccontextmanager
+async def served(url: str) -> AsyncGenerator[tuple[AsyncClient, AsyncDatabase, AsyncMongoClient]]:
     async with a_clean_database(url, PRESS_DATABASE, constraints=True) as (client, database):
         await database[Collection.SAISONS].insert_one(saison_document("2026", "active"))
         await database[Collection.SPIELER].insert_one(
-            spieler_document(PUPIL_OID, "Ortrud", "Zwiebelmayer", email=PERSON, birth_date="1990-05-09", einwilligung=THEIR_CONSENT)
+            spieler_document(PUPIL_OID, "Ortrud", "Zwiebelmayer", email=PERSON, birth_date="1990-05-09", einwilligung=THEIR_EINWILLIGUNG)
         )
         async with app_client(url, app=app_under_test(PRESS_DATABASE), now=PRESS_NOW) as http:
-            return await steps(http, database, client)
+            yield http, database, client
 
 
 def _as_app(url: str, app_name: str) -> str:
@@ -422,15 +388,13 @@ class TestAPersonsOwnPress:
 
             return {key: stored["einwilligung"][key] for key in withdrawn}
 
-        async def steps(http: AsyncClient, database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with served(_as_app(mongo_replica_set_url, LOST_COMMIT_APP)) as (http, database, client):
             before = await chosen(database)
             async with fail_point(client, UNANSWERED, mode={"times": 1}):
                 with caplog.at_level(logging.INFO):
-                    response = await http.patch(CONSENT_PRESS, json=_withdrawal(**withdrawn), headers=_person(PERSON))
+                    response = await http.patch(EINWILLIGUNG_PRESS, json=_withdrawal(**withdrawn), headers=_person(PERSON))
 
-            return before, await chosen(database), response.status_code, response.json()
-
-        before, after, status, body = await served(_as_app(mongo_replica_set_url, LOST_COMMIT_APP), steps)
+            after, status, body = await chosen(database), response.status_code, response.json()
 
         # The premise first: the commit landed, its answer lost.
         assert (before != withdrawn, after) == (True, withdrawn)
@@ -440,10 +404,7 @@ class TestAPersonsOwnPress:
 @pytest.mark.db
 class TestARecordedActWhoseCommitIsRefused:
     async def test_a_retried_transaction_leaves_one_row_of_the_stored_shape(self, mongo_replica_set_url: str):
-        """The driver reruns an act whose commit is refused as transient, and an insert outside the transaction would stand once per attempt.
-
-        The record model reads the row, as a drift between it and `record_act` is a page that cannot read its log.
-        """
+        """The driver reruns an act whose commit is refused as transient, and an insert outside the transaction would stand once per attempt."""
 
         async with a_clean_database(mongo_replica_set_url, PRESS_DATABASE, constraints=True) as (client, database):
             attempts = 0
@@ -463,6 +424,7 @@ class TestARecordedActWhoseCommitIsRefused:
             attempts, rows = attempts, [row async for row in database[Collection.ACTION_LOG].find()]
 
         assert len(rows) == 1
+        # A drift between the record model and `record_act` is a log page that cannot read its rows.
         FLActionLogRecord.model_validate(rows[0], extra="forbid")
         assert (rows[0]["by"], rows[0]["team"], rows[0]["record_id"]) == (ACT_BY_KONTAKT, RECORDED_TEAM, PUPIL_OID)
         # The premise last: the act ran twice, so one row is the rollback's work.
@@ -470,49 +432,45 @@ class TestARecordedActWhoseCommitIsRefused:
 
 
 @pytest.mark.db
-class TestAConfirmationMintWhoseCommitAnswerIsLost:
+class TestASpielbestaetigungMintWhoseCommitAnswerIsLost:
     """The driver's own lost answer, a `WTimeoutError` whose label the driver adds and the server's reply never carries."""
 
     async def test_the_pass_warns_and_the_mints_rows_stand_with_the_mails_they_owe(
         self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture
     ):
-        """The rows and their mails commit in one transaction, so none stands unmailed and the next pass owes them nothing more.
+        """The rows and their mails commit in one transaction, so none stands unmailed and the next pass owes them nothing more."""
 
-        The lost answer is one `transactions.pass_cut` warning rather than a raise, as every pass's deadline is, naming the
-        fixture whose commit went unanswered.
-        """
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await confirmations.sweep(database, client)
-            await database[Collection.SPIELE].update_one({"_id": confirmations.SPIEL}, {"$set": {"time": "19:00:00"}})
-            commits = _Commits()
+        spiele = [spielbestaetigungen.a_spiel(spielbestaetigungen.SPIEL, 1, spielbestaetigungen.NEXT_WEEK)]
+        async with on_a_league(mongo_replica_set_url, lambda database: spielbestaetigungen.the_league(database, spiele=spiele)) as (
+            database,
+            client,
+        ):
+            await spielbestaetigungen.sweep(database, client)
+            await database[Collection.SPIELE].update_one({"_id": spielbestaetigungen.SPIEL}, {"$set": {"time": "19:00:00"}})
+            listener = _Commits()
             # The move is the mint's to close, so the close writes nothing: the mint's commit is the first this client sends,
             # and it lands and loses its answer.
-            async with failing_client(client, mongo_replica_set_url, UNANSWERED, mode={"times": 1}, listener=commits) as losing:
+            async with failing_client(client, mongo_replica_set_url, UNANSWERED, mode={"times": 1}, listener=listener) as losing:
                 with caplog.at_level(logging.WARNING):
-                    await confirmations.a_pass(losing[database.name], losing)
-            standing = await confirmations.rows(database, closed=None)
+                    await spielbestaetigungen.a_pass(losing[database.name], losing)
+            standing = await spielbestaetigungen.rows(database, closed=None)
             owed = await database[Collection.OUTBOX].find({"reference.id": {"$in": [row["_id"] for row in standing]}}, {"kind": 1}).to_list()
 
-            return commits.answered, standing, owed, await confirmations.a_pass(database, client)
-
-        spiele = [confirmations.a_spiel(confirmations.SPIEL, 1, confirmations.NEXT_WEEK)]
-        commits, standing, owed, nxt = await on_a_league(
-            mongo_replica_set_url, lambda database: confirmations.the_league(database, spiele=spiele), body
-        )
+            commits, nxt = listener.answered, await spielbestaetigungen.a_pass(database, client)
 
         # The premise first: the mint's commit landed with its answer lost.
         assert commits[:1] == [MAX_TIME_EXPIRED]
+        # The lost answer is a warning naming the fixture, as a pass's deadline is, rather than a raise.
         assert [
             (record.getMessage(), getattr(record, "error_code", None), getattr(record, "row_id", None), getattr(record, "unanswered", None))
             for record in caplog.records
             if record.levelname == "WARNING"
-        ] == [("transactions.pass_cut", Code.UNKNOWN_OUTCOME, str(confirmations.SPIEL), True)]
+        ] == [("transactions.pass_cut", Code.UNKNOWN_OUTCOME, str(spielbestaetigungen.SPIEL), True)]
         # Each side's fresh row and the referee's, about the moved Ansetzung, each stamped with the mails it owes beside it.
         assert sorted((row["party"]["kind"], row["ansetzung"]["time"], row["asked_at"]) for row in standing) == [
-            ("schiedsrichter", "19:00:00", confirmations.TODAY),
-            ("team", "19:00:00", confirmations.TODAY),
-            ("team", "19:00:00", confirmations.TODAY),
+            ("schiedsrichter", "19:00:00", spielbestaetigungen.TODAY),
+            ("team", "19:00:00", spielbestaetigungen.TODAY),
+            ("team", "19:00:00", spielbestaetigungen.TODAY),
         ]
         assert sorted(mail["kind"] for mail in owed) == ["spiel_einteilung"] + ["spiel_request"] * 6
         assert (nxt.asked, nxt.mails) == (0, 0)
@@ -523,18 +481,18 @@ class TestASpielSaveRefusedAtItsCommit:
     async def test_takes_the_adoption_stamp_back_with_the_spiel(self, mongo_replica_set_url: str):
         """Catches a stamp written off the save's session: every rule passes, so only the commit can refuse this save."""
 
-        spiele, reports = spiel_saves.a_bracket_with_reports(quarter_final_at=spiel_saves.SEEDED_VERSION)
+        bracket, spielberichte = spiel_saves.a_bracket_with_spielberichte(quarter_final_at=spiel_saves.SEEDED_VERSION)
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            before = await spiel_saves.with_reports(database, reports)
+        async with on_a_league(mongo_replica_set_url, lambda database: spiel_saves.the_saison(database, bracket)) as (database, client):
+            before = await spiel_saves.with_spielberichte(database, spielberichte)
             spiel_data = await spiel_saves.payload_for(
                 database,
                 spiel_saves.VIERTELFINALE,
                 team1=spiel_saves.side(spiel_saves.ALPHA, 3),
                 team2=spiel_saves.side(spiel_saves.BETA, 1),
             )
-            commits = _Commits()
-            async with failing_client(client, mongo_replica_set_url, REFUSED_FOR_GOOD, mode={"times": 1}, listener=commits) as refusing:
+            listener = _Commits()
+            async with failing_client(client, mongo_replica_set_url, REFUSED_FOR_GOOD, mode={"times": 1}, listener=listener) as refusing:
                 with pytest.raises(PyMongoError):
                     await spiel_saves.call_patch(
                         refusing[database.name],
@@ -544,11 +502,7 @@ class TestASpielSaveRefusedAtItsCommit:
                         adopts_bericht=spiel_saves.SEEDED_VERSION,
                     )
 
-            return commits.answered, await spiel_saves.spiele_now(database), before, await spiel_saves.reports_now(database)
-
-        commits, spiele, before, after = await on_a_league(
-            mongo_replica_set_url, lambda database: spiel_saves.the_season(database, spiele), body
-        )
+            commits, spiele, after = listener.answered, await spiel_saves.spiele_now(database), await spiel_saves.spielberichte_now(database)
 
         # The premise first: one commit, refused, and the fixture it carried not written.
         assert (commits, spiele[spiel_saves.VIERTELFINALE_NR]["ergebnis"]) == ([NO_SUCH_TRANSACTION], "1:3")
@@ -557,88 +511,75 @@ class TestASpielSaveRefusedAtItsCommit:
 
 @pytest.mark.db
 class TestAPupilsErasureRefusedAtItsCommit:
-    async def test_takes_the_emptied_report_entries_back_with_the_pupil(self, mongo_replica_set_url: str):
-        """Catches an entry emptied off the erasure's session: the report would name nobody for a pupil who stands.
-
-        Refused without the transient label, so nothing reruns the erasure and the state read after it is the rollback's.
-        """
+    async def test_takes_the_emptied_spielbericht_entries_back_with_the_pupil(self, mongo_replica_set_url: str):
+        """Catches an entry emptied off the erasure's session: the report would name nobody for a pupil who stands."""
 
         pupil = pupil_numbered(1)
 
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            await seeded(database, a_due_pupil(1), a_report_naming(1))
-            commits = _Commits()
-            async with failing_client(client, mongo_replica_set_url, REFUSED_FOR_GOOD, mode={"times": 1}, listener=commits) as refusing:
+        async with on_a_league(mongo_replica_set_url, the_pupils_league) as (database, client):
+            await seeded(database, a_due_pupil(1), a_spielbericht_naming(1))
+            listener = _Commits()
+            async with failing_client(client, mongo_replica_set_url, REFUSED_FOR_GOOD, mode={"times": 1}, listener=listener) as refusing:
                 answer = await a_deletion_call(refusing[database.name], refusing)
 
-            report = await database[Collection.SPIELBERICHTE].find_one({}, {"bericht.scorers.spieler_id": 1})
+            spielbericht = await database[Collection.SPIELBERICHTE].find_one({}, {"bericht.scorers.spieler_id": 1})
             standing = await database[Collection.SPIELER].count_documents({"_id": pupil})
 
-            return commits.answered, (answer.spieler, answer.failed), report, standing
-
-        commits, counted, report, standing = await on_a_league(mongo_replica_set_url, the_pupils_league, body)
+            commits, counted = listener.answered, (answer.spieler, answer.failed)
 
         # The premise first: one commit, refused, and the erasure it carried counted as failed.
         assert (commits, counted) == ([NO_SUCH_TRANSACTION], (0, 1))
-        assert report is not None
-        # `a_report_naming` names the pupil as the report's first scorer.
-        assert report["bericht"]["scorers"][0]["spieler_id"] == pupil, "an erasure that rolled back repointed the report"
+        assert spielbericht is not None
+        # `a_spielbericht_naming` names the pupil as the report's first scorer.
+        assert spielbericht["bericht"]["scorers"][0]["spieler_id"] == pupil, "an erasure that rolled back repointed the report"
         assert standing == 1
 
 
 # The client whose exit the server refuses, by its name; each refusal carries no transient label, on which
 # `with_transaction` never retries.
-REFUSED_EXIT_APP = "austritt-refused"
+REFUSED_AUSTRITT_APP = "austritt-refused"
 # The server's code for a bad value, which the write recording an exit on the club's row is refused with.
 BAD_VALUE = 2
 # The exit's commit, or the write recording it on the club's row (`findAndModify`, which no notice sends): the one is
 # what notices written off its session outlive, the other what notices committed apart from it outlive.
-EXIT_REFUSALS = [
+AUSTRITT_REFUSALS = [
     pytest.param(["commitTransaction"], NO_SUCH_TRANSACTION, id="its commit refused"),
     pytest.param(["findAndModify"], BAD_VALUE, id="its row's write refused"),
 ]
 
 
-async def _exit_through(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _austritt_through(database: AsyncDatabase) -> None:
     """The exit as its route's own function records it, the day before it takes effect."""
 
-    await put_austritt(
+    await record_the_austritt(
+        database,
+        {"type": "rueckzug", "reason": "Schulwechsel", "date": austritt.AUSTRITT_DAY},
         team_id=austritt.DEPARTED,
         saison_id=austritt.SAISON_ID,
-        austritt_data=FLAustrittPayload.model_validate({"type": "rueckzug", "reason": "Schulwechsel", "date": austritt.EXIT_DAY}),
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        spiele_collection=database[Collection.SPIELE],
-        outbox_collection=database[Collection.OUTBOX],
-        db=client,
         today=austritt.DAY_BEFORE,
         germany_now=MAIL_NOW,
     )
 
 
 @pytest.mark.db
-class TestAnExitRefusedAtItsWrite:
-    @pytest.mark.parametrize(("commands", "code"), EXIT_REFUSALS)
-    async def test_the_exit_s_write_owes_the_notices_in_its_own_transaction(self, mongo_replica_set_url: str, commands: list[str], code: int):
-        """The one case holding that the route owes the notices: an exit recorded with that call gone would tell nobody.
+class TestAnAustrittRefusedAtItsWrite:
+    @pytest.mark.parametrize(("commands", "code"), AUSTRITT_REFUSALS)
+    async def test_the_austritt_s_write_owes_the_notices_in_its_own_transaction(
+        self, mongo_replica_set_url: str, commands: list[str], code: int
+    ):
+        """The one case holding that the route owes the notices, and inside the exit's transaction, or a refused exit tells every opponent."""
 
-        The Austritt suite owes them through the crud alone. Owed outside the exit's transaction, a refused exit would tell
-        every opponent of an exit that never stood.
-        """
-
-        refusal = {"failCommands": commands, "appName": REFUSED_EXIT_APP, "errorCode": code, "errorLabels": []}
-
-        async def body(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-            async with failing_client(client, mongo_replica_set_url, refusal, mode={"times": 1}) as refusing:
-                with pytest.raises(PyMongoError):
-                    await _exit_through(refusing[database.name], refusing)
-            refused = await austritt.told(database, client)
-            await _exit_through(database, client)
-
-            return refused, await austritt.told(database, client)
+        refusal = {"failCommands": commands, "appName": REFUSED_AUSTRITT_APP, "errorCode": code, "errorLabels": []}
 
         spiele = [austritt.spiel(1, austritt.DEPARTED, austritt.OPPONENT, austritt.LATER)]
-        refused, notices = await on_a_league(mongo_replica_set_url, lambda database: austritt.the_league(database, spiele=spiele), body)
+        async with on_a_league(mongo_replica_set_url, lambda database: austritt.the_league(database, spiele=spiele)) as (database, client):
+            async with failing_client(client, mongo_replica_set_url, refusal, mode={"times": 1}) as refusing:
+                with pytest.raises(PyMongoError):
+                    await _austritt_through(refusing[database.name])
+            refused = await austritt.told(database, client)
+            await _austritt_through(database)
+
+            notices = await austritt.told(database, client)
 
         assert refused == {}
         assert sorted(notices) == austritt.addresses(austritt.OPPONENT)

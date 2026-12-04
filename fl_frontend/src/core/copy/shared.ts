@@ -219,7 +219,6 @@ export const COPY = catalogue({
         withdraw: "Zurückgezogen",
         discard: "Verworfen",
         delete: DELETED,
-        recreate: "Neu angelegt",
         activate: "Umgestellt",
         enter: "Eingetragen",
         handOver: "Übergabe angekündigt",

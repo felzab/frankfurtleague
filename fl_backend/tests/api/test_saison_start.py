@@ -5,7 +5,7 @@ from app.core.codes import Code
 TODAY = "2026-04-01"
 
 
-class TestTheSeasonStartsOnItsStartDate:
+class TestTheSaisonStartsOnItsStartDate:
     """The one start every start lock, the Nachnominierung and the landing read."""
 
     def test_the_start_date_itself_is_started(self):
@@ -15,7 +15,7 @@ class TestTheSeasonStartsOnItsStartDate:
 
 
 class TestTheStartIsFixedOnceASpielHasTakenPlace:
-    """`saison_start_taken_place`: compared by value, so only a MOVED start is refused, and only after play."""
+    """`saison_start_taken_place`: compared by value, so only a moved start is refused, and only after play."""
 
     def test_a_moved_start_after_play_is_refused_on_its_box(self):
         """Bounded by the stored start on the side the proposal moved past it, the one day the box takes."""

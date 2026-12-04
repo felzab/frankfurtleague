@@ -15,8 +15,7 @@ router = APIRouter(prefix="/system")
 
 @router.get("/is_live", summary="Liveness probe")
 async def check_is_live() -> ProbeResponse:
-    """
-    Liveness: is this process serving requests?
+    """Liveness: is this process serving requests?
 
     Unauthenticated, and it does not touch the database: it must not fail for reasons a restart
     cannot fix.
@@ -26,8 +25,7 @@ async def check_is_live() -> ProbeResponse:
 
 @router.get("/is_ready", summary="Readiness probe")
 async def check_is_ready(client: DBClient) -> ProbeResponse:
-    """
-    Readiness: whether this process reaches its database, 503 where a ping does not return within the request's deadline.
+    """Readiness: whether this process reaches its database, 503 where a ping does not return within the request's deadline.
 
     Unauthenticated, for a monitor outside.
     """

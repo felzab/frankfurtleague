@@ -10,10 +10,8 @@ import { BewerbungenAcceptBewerbungBody, BewerbungenAcceptBewerbungParams } from
 const accepted = BewerbungenAcceptBewerbungBody.shape;
 
 /**
- * Accepts the application on the version its page read: enters the club into the season, creating it for a new school,
- * and owes every person the acceptance, in one write. A code another club holds and a colour another row of the season
- * holds are refused on their boxes; a club the season already holds or the league retired on the status line; anything
- * else that moved since as the stale page it is.
+ * Accepts the application on the version its page read, entering the club into the season, creating it for a new
+ * school, and owing every person the acceptance, in one write.
  */
 export const acceptBewerbung = action({
   lane: "admin",

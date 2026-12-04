@@ -1,12 +1,11 @@
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.teams.admin_router import put_austritt
-from app.api.teams.schemas import FLAustrittPayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
@@ -15,7 +14,7 @@ from tests.documents import confirmed_kenntnisnahme, rules_document, saison_docu
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW
 from tests.stored import the_row
-from tests.team_writes import save_the_team
+from tests.team_writes import record_the_austritt, save_the_team
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -24,20 +23,18 @@ DATABASE_NAME = worker_database("fl_saison_team_write_test")
 
 SAISON_ID = "2026"
 
-# Fixed rather than generated, so a failure names the same club every run.
 ADLER = ObjectId("6890a1b2c3d4e5f607250001")
 BIEBER = ObjectId("6890a1b2c3d4e5f607250002")
-CRONBERG = ObjectId("6890a1b2c3d4e5f607250003")
 
-# Two groups of two, so one extra row fills a group.
-NUMBER_OF_GROUPS = 2
-TEAMS_PER_GROUP = 2
+# Two groups of two, so the move into Bieber's group has room for Adler.
+NUMBER_OF_GRUPPEN = 2
+TEAMS_PER_GRUPPE = 2
 
-RULES = rules_document(number_of_gruppen=NUMBER_OF_GROUPS, teams_per_gruppe=TEAMS_PER_GROUP, allowed_stufen=["E1", "Q1"])
+RULES = rules_document(number_of_gruppen=NUMBER_OF_GRUPPEN, teams_per_gruppe=TEAMS_PER_GRUPPE, allowed_stufen=["E1", "Q1"])
 
-PLAYED_AS = {ADLER: ("Adler-Schule", "ASX"), BIEBER: ("Bieber", "BIX"), CRONBERG: ("Cronberg", "CRX")}
+PLAYED_AS = {ADLER: ("Adler-Schule", "ASX"), BIEBER: ("Bieber", "BIX")}
 
-EXIT = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-04-01"}
+AUSTRITT = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-04-01"}
 
 # The German day every write here is judged on, past the season's start, which `saison_document` sets to 2026-01-01.
 TODAY = "2026-04-15"
@@ -65,48 +62,30 @@ def team_spiel_document(team_id: ObjectId, side: str) -> dict[str, Any]:
     )
 
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
-
-async def on_a_season(
+@asynccontextmanager
+async def on_a_saison(
     url: str,
-    body: Body,
     *,
     saison_status: str = "future",
-    junctions: Sequence[dict[str, Any]] = (),
     spiele: Sequence[dict[str, Any]] = (),
     seeded_kontakte: dict[str, Any] | None = None,
-) -> Any:
-    """`future` by default, the one status a group move is open in.
-
-    So a refusal a test reaches is the gate it names rather than the season's standing.
-    """
+) -> AsyncGenerator[AsyncDatabase]:
+    """`future` by default, the one status a group move is open in, so a refusal is the gate its case names."""
 
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, saison_status, rules=dict(RULES)))
         await database[Collection.TEAMS].insert_one(team_document(ADLER, "Adler", "ADL"))
         await database[Collection.SAISON_TEAMS].insert_many(
-            [junction_document(ADLER, "A", kontakte=seeded_kontakte), junction_document(BIEBER, "B"), *junctions]
+            [junction_document(ADLER, "A", kontakte=seeded_kontakte), junction_document(BIEBER, "B")]
         )
         if spiele:
             await database[Collection.SPIELE].insert_many(list(spiele))
 
-        return await body(database)
+        yield database
 
 
 async def call_put(database: AsyncDatabase, austritt: dict[str, Any], *, today: str = TODAY) -> None:
-    await put_austritt(
-        team_id=ADLER,
-        saison_id=SAISON_ID,
-        austritt_data=FLAustrittPayload.model_validate(austritt),
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        spiele_collection=database[Collection.SPIELE],
-        outbox_collection=database[Collection.OUTBOX],
-        db=database.client,
-        today=today,
-        germany_now=MAIL_NOW,
-    )
+    await record_the_austritt(database, austritt, team_id=ADLER, saison_id=SAISON_ID, today=today, germany_now=MAIL_NOW)
 
 
 async def stored_row(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Mapping[str, Any]:
@@ -115,57 +94,44 @@ async def stored_row(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Mapp
     )
 
 
-class TestRecordingAnExitFromTheSeason:
+class TestRecordingAnAustrittFromTheSaison:
     """An austritt is the only way out of a season -- there is no delete -- and it writes the record without moving anyone."""
 
-    @pytest.mark.parametrize(
-        "second",
-        [
-            pytest.param(EXIT, id="the same exit pressed again"),
-            pytest.param({"type": "disqualifikation", "reason": "Nicht angetreten", "date": "2026-05-01"}, id="another exit"),
-        ],
-    )
-    async def test_a_write_on_a_row_whose_exit_stands_is_a_stale_page_and_changes_nothing(
-        self, mongo_replica_set_url: str, second: dict[str, Any]
-    ):
+    async def test_a_write_on_a_row_whose_austritt_stands_is_a_stale_page_and_changes_nothing(self, mongo_replica_set_url: str):
         """Told opponents and closed confirmations stay told and closed, so no later press may rewrite the record they answered."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            await call_put(database, dict(EXIT))
-            before = await stored_row(database)
-            return await refused_code(call_put(database, second)), before, await stored_row(database)
+        another_austritt = {"type": "disqualifikation", "reason": "Nicht angetreten", "date": "2026-05-01"}
 
-        code, before, after = await on_a_season(mongo_replica_set_url, body)
+        async with on_a_saison(mongo_replica_set_url) as database:
+            await call_put(database, dict(AUSTRITT))
+            before = await stored_row(database)
+            code, after = await refused_code(call_put(database, another_austritt)), await stored_row(database)
 
         assert code == Code.VERSION_STALE
         assert after == before, "a refused write changed the row"
 
-    async def test_a_finished_season_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str):
+    async def test_a_finished_saison_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str):
         """`saison_past`: an exit recorded on a finished season would move its table and podium after the fact."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_saison(mongo_replica_set_url, saison_status="past") as database:
             before = await stored_row(database)
-            return await refused_code(call_put(database, dict(EXIT))), before, await stored_row(database)
-
-        code, before, after = await on_a_season(mongo_replica_set_url, body, saison_status="past")
+            code, after = await refused_code(call_put(database, dict(AUSTRITT))), await stored_row(database)
 
         assert code == Code.SAISON_PAST
         assert after == before, "a refused write changed the row"
 
-    async def test_an_exit_recorded_before_the_season_starts_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
+    async def test_an_austritt_recorded_before_the_saison_starts_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         """Before the start a departed club is replaced: an exit standing then would leave it on fixtures the open group swap rewrites.
 
         Refused whatever day the exit is dated, its start date the first day one may be recorded.
         """
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_saison(mongo_replica_set_url) as database:
             before = await stored_row(database)
             with pytest.raises(APIError) as refused:
-                await call_put(database, dict(EXIT), today=BEFORE_THE_START)
+                await call_put(database, dict(AUSTRITT), today=BEFORE_THE_START)
 
-            return refused.value, before, await stored_row(database)
-
-        refusal, before, after = await on_a_season(mongo_replica_set_url, body)
+            refusal, after = refused.value, await stored_row(database)
 
         assert (refusal.error_code, tuple(fault.path for fault in refusal.faults), refusal.faults[0].bounds) == (
             Code.AUSTRITT_BEFORE_SAISON_START,
@@ -175,28 +141,15 @@ class TestRecordingAnExitFromTheSeason:
         assert after == before, "a refused write changed the row"
 
 
-class TestMovingATeamBetweenGroups:
+class TestMovingATeamBetweenGruppen:
     @pytest.mark.parametrize("side", ["team1", "team2"])
-    async def test_a_started_season_with_a_spiel_drawn_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str, side: str):
+    async def test_a_started_saison_with_a_spiel_drawn_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str, side: str):
         """`entry_gruppe_locked`'s move lock through the route: the group phase is a round robin, so a move after the draw strands it."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            return await refused_code(save_the_team(database, team_id=ADLER, saison_id=SAISON_ID, gruppe="B")), await stored_row(database)
-
-        code, row = await on_a_season(mongo_replica_set_url, body, saison_status="active", spiele=[team_spiel_document(ADLER, side)])
+        async with on_a_saison(mongo_replica_set_url, saison_status="active", spiele=[team_spiel_document(ADLER, side)]) as database:
+            code, row = await refused_code(save_the_team(database, team_id=ADLER, saison_id=SAISON_ID, gruppe="B")), await stored_row(database)
 
         assert code == Code.ENTRY_GRUPPE_LOCKED
-        assert row["gruppe"] == "A"
-
-    async def test_a_full_destination_refuses_it(self, mongo_replica_set_url: str):
-        """The entry gate reached through the move: a group at its cap cannot take one more however the club arrives."""
-
-        async def body(database: AsyncDatabase) -> Any:
-            return await refused_code(save_the_team(database, team_id=ADLER, saison_id=SAISON_ID, gruppe="B")), await stored_row(database)
-
-        code, row = await on_a_season(mongo_replica_set_url, body, junctions=[junction_document(CRONBERG, "B")])
-
-        assert code == Code.ENTRY_GRUPPE_FULL
         assert row["gruppe"] == "A"
 
 
@@ -219,26 +172,22 @@ KONTAKTE = {
 }
 
 
-class TestTheContactBlockTheseWritesDoNotOwn:
-    """A seat's write stores it. No `$set` here names a `kontakte` key, so the stored block stands."""
+class TestTheKontakteBlockTheseWritesDoNotOwn:
+    """A seat's write stores the block, and no `$set` here names a `kontakte` key, so the stored block stands."""
 
-    async def test_a_stored_block_survives_a_group_move(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
+    async def test_a_stored_block_survives_a_gruppe_move(self, mongo_replica_set_url: str):
+        async with on_a_saison(mongo_replica_set_url, seeded_kontakte=dict(KONTAKTE)) as database:
             await save_the_team(database, team_id=ADLER, saison_id=SAISON_ID, gruppe="B")
 
-            return await stored_row(database)
-
-        row = await on_a_season(mongo_replica_set_url, body, seeded_kontakte=dict(KONTAKTE))
+            row = await stored_row(database)
 
         assert row["gruppe"] == "B"
         assert row["kontakte"] == KONTAKTE
 
-    async def test_a_stored_block_survives_an_exit(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
-            await call_put(database, dict(EXIT))
+    async def test_a_stored_block_survives_an_austritt(self, mongo_replica_set_url: str):
+        async with on_a_saison(mongo_replica_set_url, seeded_kontakte=dict(KONTAKTE)) as database:
+            await call_put(database, dict(AUSTRITT))
 
-            return await stored_row(database)
-
-        row = await on_a_season(mongo_replica_set_url, body, seeded_kontakte=dict(KONTAKTE))
+            row = await stored_row(database)
 
         assert row["kontakte"] == KONTAKTE

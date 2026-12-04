@@ -1,10 +1,7 @@
-"""
-API · a contact's erasure and their Widerspruch take every reason typed from the seats they leave on the match confirmations
+"""A contact's erasure and their Widerspruch take every reason typed from the seats they leave on the match confirmations."""
 
-Matched by team, season and role, against the shipped indexes: an answer records the seat and never its holder.
-"""
-
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -16,23 +13,20 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.public_router import post_confirmation
 from app.api.bewerbungen.schemas import FLBewerbungEinwilligungDeclined
-from app.api.identity.services import build_erasure_seat_pipeline
-from app.api.kontakte.crud import erase_kontaktperson_in_session
 from app.api.teams.services import compose_kontakt_confirmation
 from app.core.collections import Collection
-from app.core.crud import aggregate_many_from_db
-from app.core.transactions import transaction_session
 from app.shared.schemas.literals import KONTAKT_SEATS
 from app.shared.tokens import hash_token
 from tests import documents
-from tests.config import build_test_config, grants_for_the_suite
+from tests.config import grants_for_the_suite
 from tests.database import a_clean_database
+from tests.erasure import erased
+from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_spielbestaetigung_seats_test")
-CONFIG = build_test_config()
 
 SAISON_ID = "2026"
 LATER_SAISON_ID = "2027"
@@ -87,7 +81,8 @@ SPIELE = [spiel(spiel_id, spiel_nr=position) for position, spiel_id in enumerate
 Write = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 
 
-async def on_a_league(url: str, body: Write) -> Any:
+@asynccontextmanager
+async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The season, two clubs, and this team's row holding `STORED` and its own links."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
@@ -118,30 +113,13 @@ async def on_a_league(url: str, body: Write) -> Any:
         )
         await database[Collection.SPIELE].insert_many([dict(spiel) for spiel in SPIELE])
 
-        await body(database, client)
+        yield database, client
 
 
 async def erase_the_trainer(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-    """The erasure's seat step, given the rows the person erasure reads for it."""
+    """The Trainer's own erasure, through the person route's function."""
 
-    identifier = "ida@example.com"
-
-    async def in_session(session: Any) -> Any:
-        rows = await aggregate_many_from_db(
-            collection=database[Collection.SAISON_TEAMS], pipeline=build_erasure_seat_pipeline(identifier), session=session
-        )
-        await erase_kontaktperson_in_session(
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            bewerbungen_collection=database[Collection.BEWERBUNGEN],
-            spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-            identifier=identifier,
-            saison_team_rows=rows,
-            bewerbung_rows=[],
-            session=session,
-        )
-
-    async with transaction_session(client) as session:
-        return await session.with_transaction(in_session)
+    return await erased(database, client, "ida@example.com", germany_now=NOW)
 
 
 async def contradict(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
@@ -149,12 +127,7 @@ async def contradict(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
 
     return await post_confirmation(
         answer_data=FLBewerbungEinwilligungDeclined(token=row_link("trainer"), answer="declined"),
-        bewerbungen_collection=database[Collection.BEWERBUNGEN],
-        saison_teams_collection=database[Collection.SAISON_TEAMS],
-        saisons_collection=database[Collection.SAISONS],
-        spielbestaetigungen_collection=database[Collection.SPIELBESTAETIGUNGEN],
-        outbox_collection=database[Collection.OUTBOX],
-        teams_collection=database[Collection.TEAMS],
+        **wired(post_confirmation, database),
         db=client,
         today=TODAY,
         germany_now=NOW,
@@ -174,8 +147,8 @@ def declined(team_id: ObjectId, spiel: Mapping[str, Any], seat: str, reason: str
     )
 
 
-# Ida holds this team's Trainer seat in this season. Every reason typed from that seat goes, her predecessor's
-# among them, the answer recording the seat alone; one from another seat, team or season stays to the season's end.
+# Ida holds this team's Trainer seat this season, so every reason typed from it goes, her predecessor's among them,
+# and one from another seat, team or season stays to the season's end.
 REASONS = {
     "from her seat": declined(TEAM_OID, SPIELE[0], "trainer", "Ida ist an dem Tag verreist"),
     "from a seat of another team": declined(OTHER_TEAM_OID, SPIELE[1], "ansprechperson", "Die Fahrt ist zu weit"),
@@ -201,7 +174,7 @@ def expected(name: str) -> tuple[str, Any]:
     return left_behind(name, REASONS[name]["answer"])
 
 
-class TestALeavingContactsReasonsGo:
+class TestALeavingKontaktsReasonsGo:
     """Every reason typed from the seat the person leaves goes from its row; the answer stays."""
 
     @pytest.mark.parametrize(
@@ -214,18 +187,14 @@ class TestALeavingContactsReasonsGo:
     async def test_theirs_go_from_the_rows_and_nobody_elses_do(self, mongo_replica_set_url: str, write: Write):
         """A reason typed from the seat an erased person held would survive them: an answer records the seat and never its holder."""
 
-        found: dict[str, Any] = {}
-
-        async def after_the_answers(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+        async with on_a_league(mongo_replica_set_url) as (database, client):
             collection = database[Collection.SPIELBESTAETIGUNGEN]
             await collection.insert_many([dict(row) for row in REASONS.values()])
 
             await write(database, client)
 
-            found["rows"] = sorted(
+            rows = sorted(
                 [left_behind(NAMED[row["spiel_id"]], row["answer"]) async for row in collection.find({"spiel_id": {"$in": list(NAMED)}})]
             )
 
-        await on_a_league(mongo_replica_set_url, after_the_answers)
-
-        assert found["rows"] == sorted(expected(name) for name in REASONS)
+        assert rows == sorted(expected(name) for name in REASONS)

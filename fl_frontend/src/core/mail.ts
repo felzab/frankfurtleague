@@ -21,7 +21,13 @@ import { boundCall, getRequestTraceId } from "./requestScope";
 import { mintTraceId } from "./trace";
 
 import type { MailSender } from "./emailShell";
-import type { FLOutboxHandout, FLOutboxResultPayload, FLOutboxResultPayloadResult, FLOutboxResultResponse } from "./generated/client/types";
+import type {
+  FLMailTimeoutMs,
+  FLOutboxHandout,
+  FLOutboxResultKind,
+  FLOutboxResultOutcome,
+  FLOutboxResultPayload,
+} from "./generated/client/types";
 
 const MAIL_ENDPOINT = "https://api.resend.com/emails";
 
@@ -43,7 +49,7 @@ const REPLY_TO = KONTAKT_EMAIL;
 
 // Bounds the whole call: a per-attempt budget would multiply by the
 // attempts below, and the backend's lease on a page of sends, its `LEASE_DURATION`, is counted from both.
-export const MAIL_TIMEOUT_MS = 15000;
+const MAIL_TIMEOUT_MS = 15000 satisfies FLMailTimeoutMs;
 
 /** Three, because the provider's own transient set is a rate limit or a blip and neither clears on the instant. */
 const MAIL_ATTEMPTS = 3;
@@ -133,8 +139,8 @@ async function writeToSink(message: OutboundMail, traceId: string): Promise<void
   }
 }
 
-/** What drains settled: the backend's counts, summed over every report they made. */
-type DrainCount = Record<keyof FLOutboxResultResponse, number>;
+/** What drains settled: how many of their reports the backend answered with each outcome. */
+type DrainCount = Record<FLOutboxResultOutcome, number>;
 
 const no = (): DrainCount => ({ sent: 0, repeated: 0, abandoned: 0, held: 0, ignored: 0 });
 
@@ -195,8 +201,8 @@ async function drain(): Promise<void> {
       const report = { lease, ...(await sendHandedOut(mail)) };
       // The provider's name for a refusal is its own token, kept only where the endpoint takes it: the outcome stands
       // without one.
-      const response = await outboxPostResult(OutboxPostResultBody.safeParse(report).data ?? { ...report, delivery_reason: null });
-      for (const field of Object.keys(response) as (keyof DrainCount)[]) sinceLastPass[field] += response[field];
+      const { outcome } = await outboxPostResult(OutboxPostResultBody.safeParse(report).data ?? { ...report, delivery_reason: null });
+      sinceLastPass[outcome] += 1;
     }
   }
 }
@@ -268,7 +274,7 @@ async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResult
  * A failed send's outcome. A refusal the provider names temporary, its quota among them, and a send that broke off are
  * tried again and never count toward giving up; any other refusal is one every send would meet.
  */
-function resultOf(error: unknown): Exclude<FLOutboxResultPayloadResult, "sent" | "held"> {
+function resultOf(error: unknown): Exclude<FLOutboxResultKind, "sent" | "held"> {
   if (error instanceof MailSendError) return error.isTransient ? "retry" : "abandon";
   if (error instanceof APINetworkError) return "retry";
 

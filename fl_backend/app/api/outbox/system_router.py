@@ -68,14 +68,10 @@ def _free(now: datetime) -> dict[str, Any]:
 
 
 def _link_record_filter(row: Mapping[str, Any]) -> dict[str, Any]:
-    """The record a mail's link is minted on, while it still holds the mail's address at every path the link names.
-
-    A seat emptied, handed on or re-addressed since the mail was owed matches nothing, and neither does a record gone,
-    so the mail is dropped rather than minting a live link for an address the record no longer names. Each array's
-    parent an object, as a write through a null one is refused, which would abort the whole claim.
-    """
+    """The record a mail's link is minted on, while it still holds the mail's address at every path the link names."""
 
     link = row["link"]
+    # Each array's parent an object, as a write through a null one is refused and would abort the whole claim.
     parents = {path.rpartition(".")[0] for path in link["paths"]} - {""}
 
     return {
@@ -129,7 +125,7 @@ async def post_handout(
             session=session,
         )
         # The mails tried once first, then the rest, each oldest first: a code or a deletion link has one attempt, and a
-        # queue of league mail ahead of it would spend the drain's deadline before its claim.
+        # queue of league mail ahead of it would spend the row's own deadline, its secret's lapse, before its claim.
         tried_once = list(TRIED_ONCE_KINDS)
         due: list[Mapping[str, Any]] = []
         for kind_filter in ({"$in": tried_once}, {"$nin": tried_once}):
@@ -261,7 +257,7 @@ async def post_result(
     outbox_collection: OutboxCollection,
     germany_now: GermanyNow,
 ) -> FLOutboxResultResponse:
-    """Settle the named mail by its send's outcome where the named claim still holds it, counting a mail it does not hold in `ignored`.
+    """Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.
 
     `held` reports a deployment that sends no mail, `abandon` a refusal every send would meet (any 4xx but a 429), and
     `retry` a 429, a 5xx or a send that never reached the provider, which hands the mail back unless it is a sign-in
@@ -283,15 +279,12 @@ async def post_result(
     state = FINAL_STATE[result]
     # A send to be tried again ends here only where it may not be: a mail tried once, or one past its deadline.
     ends = {"$or": [{"kind": {"$in": list(TRIED_ONCE_KINDS)}}, {"deadline": {"$lte": germany_now}}]} if result == "retry" else {}
-    counted: str
     if await settled(final_update(state, now=germany_now), ends):
-        counted = state
-    elif result == "retry" and await settled(retry_update(now=germany_now), {}):
-        counted = "repeated"
-    else:
-        counted = "ignored"
+        return FLOutboxResultResponse(outcome=state)
+    if result == "retry" and await settled(retry_update(now=germany_now), {}):
+        return FLOutboxResultResponse(outcome="repeated")
 
-    return FLOutboxResultResponse.model_validate({field: int(field == counted) for field in FLOutboxResultResponse.model_fields})
+    return FLOutboxResultResponse(outcome="ignored")
 
 
 @router.post("/sign_in", status_code=status.HTTP_204_NO_CONTENT, summary="Owe one mail of the sign-in library")
@@ -332,10 +325,8 @@ async def post_event(
             "_id": event_data.id,
             # Never back from a later state, so a redelivery or an event arriving after a later one changes nothing.
             "delivery.state": {"$in": list(FOLLOWS[event_data.state])},
-            # A tombstone takes no event: what its replaced mailbox reports is no longer the person's.
-            "to": {"$type": "string"},
         },
-        update={"$set": {"delivery": {"state": event_data.state, "reason": event_data.reason, "at": event_data.at}}},
+        update={"$set": {"delivery": {"state": event_data.state}}},
         session=None,
     )
 

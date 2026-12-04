@@ -5,7 +5,7 @@ import { memoryAdapterDouble, memoryStore, overriding, registerAuthDoubles } fro
 import { networkFailure, refusal, serveBackend, serveHost } from "@/test-support/backend";
 import { captureLog } from "@/test-support/stdoutCapture";
 
-import type { FLOutboxHandout } from "@/core/generated/client/types";
+import type { FLOutboxHandout, FLOutboxResultResponse } from "@/core/generated/client/types";
 
 /* Every pass here runs the seven real jobs and the real drain, the backend and the hosts they reach answered on the
    network: what a job did is what the backend saw it ask. */
@@ -47,8 +47,11 @@ let handouts: unknown[] = [];
 
 /** What every job meets on an idle day: nothing to act on, each answered as the contract shapes it. */
 const IDLE: Readonly<Record<Call, Answer>> = {
-  // Both season jobs' listing, the seasons' unfiltered and the confirmations' of the running seasons.
-  "GET /saisons/sweep": () => ({ saison_ids: [] }),
+  // The seasons' three calls, each walking every season itself.
+  "POST /bewerbungen/sweep": () => ({ failed: 0 }),
+  "POST /registrierungen/sweep": () => ({ failed: 0 }),
+  "POST /saisons/sweep": () => ({ failed: 0 }),
+  "POST /spielbestaetigungen/sweep": () => ({ closed: 0, asked: 0, reminded: 0, mails: 0, failed: 0 }),
   "POST /address_change/sweep": () => ({ removed: 0, effective: 0, discarded: 0, failed: 0 }),
   "GET /address_change/sweep/moves": () => ({ moves: [] }),
   "POST /schiedsrichter/sweep": () => ({ erased: 0, failed: 0 }),
@@ -57,7 +60,7 @@ const IDLE: Readonly<Record<Call, Answer>> = {
   "POST /identity/erasure/sweep": () => erasure(0),
   "POST /grants/handover": () => ({ handed_over: 0 }),
   "POST /outbox/handout": () => handouts.shift() ?? NOTHING_HANDED_OUT,
-  "POST /outbox/result": () => ({ sent: 1, repeated: 0, abandoned: 0, held: 0, ignored: 0 }),
+  "POST /outbox/result": () => ({ outcome: "sent" }) satisfies FLOutboxResultResponse,
 };
 
 /** Each request's answer, by its method and path; a case replaces the ones it means, and a request none names fails it. */
@@ -138,13 +141,15 @@ const schedulerLines = () =>
 
 /** Every request one idle pass sends: each job's in the order they run, then the drain's claim. */
 const EVERY_JOB: readonly Call[] = [
-  "GET /saisons/sweep",
+  "POST /bewerbungen/sweep",
+  "POST /registrierungen/sweep",
+  "POST /saisons/sweep",
   "POST /address_change/sweep",
   "GET /address_change/sweep/moves",
   "POST /schiedsrichter/sweep",
   "POST /identity/references",
   "POST /identity/erasure/sweep",
-  "GET /saisons/sweep",
+  "POST /spielbestaetigungen/sweep",
   "POST /grants/handover",
   "POST /outbox/handout",
 ];
@@ -263,17 +268,35 @@ describe("the one scheduler", () => {
     ]);
   });
 
+  /* A job making several calls answers their failures as one error, which logged alone carries no request and nothing
+     joining it to the backend's line naming the season each call stopped at. */
+  it("names each failed call of a job on a line of its own, with its request", async () => {
+    answers.set("POST /bewerbungen/sweep", () => refusal(undefined, { status: 503 }));
+    answers.set("POST /saisons/sweep", () => refusal(undefined, { status: 500 }));
+
+    await bootAndStep([MINUTE_MS]);
+
+    expect(
+      log
+        .lines()
+        .filter(({ level }) => level === "ERROR")
+        .map(({ message, fields }) => ({ message, fields })),
+    ).toStrictEqual([
+      { message: "scheduler.job_failed", fields: { job: "saisons", name: "APIBadStatusError", status: 503 } },
+      { message: "scheduler.job_failed", fields: { job: "saisons", name: "APIBadStatusError", status: 500 } },
+    ]);
+  });
+
   /* A pass slower than the hour would otherwise run beside itself over the same rows. */
   it("skips an hour that finds the pass still running, with one line", async () => {
     let release = () => {};
     let arrived = () => {};
     const held = new Promise<void>((resolve) => (arrived = resolve));
-    // The seasons' job's listing alone, which asks every status: the confirmations' asks the running seasons.
-    answers.set("GET /saisons/sweep", async ({ search }) => {
-      if (search.has("status")) return { saison_ids: [] };
+    // The pass's first call, held until the second hour has struck.
+    answers.set("POST /bewerbungen/sweep", async () => {
       arrived();
       await new Promise<void>((resolve) => (release = resolve));
-      return { saison_ids: [] };
+      return { failed: 0 };
     });
     await register();
     vi.advanceTimersByTime(MINUTE_MS);
@@ -284,7 +307,7 @@ describe("the one scheduler", () => {
     release();
     await backend.answered();
 
-    expect(second, "the second hour started a pass beside the first").toStrictEqual(["GET /saisons/sweep"]);
+    expect(second, "the second hour started a pass beside the first").toStrictEqual(["POST /bewerbungen/sweep"]);
     expect(schedulerLines().map(({ message }) => message)).toStrictEqual(["scheduler.pass_skipped"]);
     expect(sentNow()).toStrictEqual(EVERY_JOB);
   });
@@ -294,9 +317,7 @@ describe("the pass's one line", () => {
   /* One line per pass where anything happened, every job's counts and every drain's in it, the drains a write started
      among them; a warning where the pass left anything owed, so a level above INFO still shows it. */
   it("writes one line counting every job and every drain since the last pass, a warning where one did not finish", async () => {
-    // The confirmations' listing alone names a season, so no other job's pass is asked of it.
-    answers.set("GET /saisons/sweep", ({ search }) => ({ saison_ids: search.get("status") === "active" ? ["2627"] : [] }));
-    answers.set("POST /spielbestaetigungen/saisons/2627/sweep", () => ({
+    answers.set("POST /spielbestaetigungen/sweep", () => ({
       closed: 1,
       asked: 2,
       reminded: 0,
@@ -352,10 +373,8 @@ describe("the heartbeat after each pass", () => {
     answers.set("POST /address_change/sweep", () => refusal(undefined, { status: 503 }));
     answers.set("POST /schiedsrichter/sweep", () => ({ erased: 0, failed: 1 }));
     answers.set("POST /identity/erasure/sweep", () => erasure(4, { failed: 3 }));
-    // One running season whose confirmations' pass fails: the job runs to its end and answers the failure as its
-    // `error`, which no rejection carries to the scheduler.
-    answers.set("GET /saisons/sweep", ({ search }) => ({ saison_ids: search.get("status") === "active" ? ["2627"] : [] }));
-    answers.set("POST /spielbestaetigungen/saisons/2627/sweep", () => networkFailure());
+    // The confirmations' call fails, as it does where a season failed after the backend walked every season.
+    answers.set("POST /spielbestaetigungen/sweep", () => networkFailure());
     // Given up by a write's drain inside the hour, never the pass's own: the pass reports every drain's.
     handouts = [{ ...NOTHING_HANDED_OUT, abandoned: 2 }];
     await drainOutbox();

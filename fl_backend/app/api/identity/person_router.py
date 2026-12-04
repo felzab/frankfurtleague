@@ -4,21 +4,16 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.address_change.crud import known_to_the_new_mailbox, others_naming
 from app.api.grants.crud import read_grants
 from app.api.identity.crud import erase_everything, resolve_subject
-from app.api.identity.lookup import ErasureHandles
+from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import FLAccountErasureViewResponse
-from app.api.identity.services import build_season_team_pipeline, compose_account_erasure_view, find_owner_erasure_refusal
+from app.api.identity.services import build_saison_team_pipeline, compose_account_erasure_view, find_owner_erasure_refusal
 from app.core.crud import aggregate_many_from_db, refuse
 from app.core.dependencies import (
     AddressChangeReadCollection,
-    BewerbungenReadCollection,
     DBClient,
     GermanyNow,
     GrantsReadCollection,
-    RegistrierungenReadCollection,
-    SaisonTeamsReadCollection,
-    SchiedsrichterReadCollection,
     SnapshotSession,
-    SpielerReadCollection,
 )
 from app.core.journal import Journal
 from app.core.recording import ACT_BY_PERSON, record_act
@@ -58,7 +53,14 @@ async def post_account_erasure(
         # erasure deletes, so the two conflict and the retry reads the new owner.
         refuse(find_owner_erasure_refusal(identifier=identifier, grants=grants))
 
-        erasure = await erase_everything(identifier, collections=collections, now=germany_now, session=session)
+        subject = await resolve_subject(
+            identifier,
+            records=collections.records,
+            address_changes_collection=collections.address_changes_collection,
+            grants_collection=collections.grants_collection,
+            session=session,
+        )
+        erasure = await erase_everything(subject, collections=collections, now=germany_now, session=session)
         await record_act(collection=collections.action_log_collection, action="erasure.own", by=ACT_BY_PERSON, session=session)
         journal.note("erasure", erasure.records, seats=erasure.seats, rows=erasure.rows)
 
@@ -72,11 +74,7 @@ async def post_account_erasure(
 )
 async def get_account_erasure_view(
     identifier: PersonIdentifier,
-    saison_teams_collection: SaisonTeamsReadCollection,
-    bewerbungen_collection: BewerbungenReadCollection,
-    schiedsrichter_collection: SchiedsrichterReadCollection,
-    spieler_collection: SpielerReadCollection,
-    registrierungen_collection: RegistrierungenReadCollection,
+    records: SubjectLookup,
     address_changes_collection: AddressChangeReadCollection,
     grants_collection: GrantsReadCollection,
     session: SnapshotSession,
@@ -87,15 +85,9 @@ async def get_account_erasure_view(
     since its records are not this address's until it takes effect.
     """
 
-    # A snapshot, so the preview names the records of one moment; never a transaction, a read
-    # writing nothing having no conflict to retry for.
     subject = await resolve_subject(
         identifier,
-        saison_teams_collection=saison_teams_collection,
-        bewerbungen_collection=bewerbungen_collection,
-        schiedsrichter_collection=schiedsrichter_collection,
-        spieler_collection=spieler_collection,
-        registrierungen_collection=registrierungen_collection,
+        records=records,
         address_changes_collection=address_changes_collection,
         grants_collection=grants_collection,
         session=session,
@@ -103,25 +95,24 @@ async def get_account_erasure_view(
     # A registration holds its team's id alone, and the season row is what names the club that season.
     registrierung_junctions = (
         await aggregate_many_from_db(
-            collection=saison_teams_collection, pipeline=build_season_team_pipeline(subject.registrierungen), session=session
+            collection=records.saison_teams_collection, pipeline=build_saison_team_pipeline(subject.registrierungen), session=session
         )
         if subject.registrierungen
         else []
     )
-    grants = await read_grants(grants_collection=grants_collection, session=session)
-    # A live row is its own fold, so equality is the fold's judgement.
-    own = next((grant for grant in grants if grant["address"] == identifier), None)
-
     view = compose_account_erasure_view(
         identifier,
         saison_team_rows=subject.saison_teams,
         bewerbung_rows=subject.bewerbungen,
-        referee_rows=subject.schiedsrichter,
+        schiedsrichter_rows=subject.schiedsrichter,
         pupil_row=subject.spieler,
         registrierung_rows=subject.registrierungen,
         # The person's own preview counts only what reached their mailbox, which an administrator's request has not yet.
         address_change_rows=known_to_the_new_mailbox(others_naming(subject.address_change, identifier)),
         registrierung_junctions=registrierung_junctions,
     )
+
+    # `uniq_grant_address` holds one grant per address, which the subject's selection matches by equality.
+    own = next(iter(subject.grants), None)
 
     return FLAccountErasureViewResponse(**view.model_dump(), admin_tier=None if own is None else own["admin_tier"])

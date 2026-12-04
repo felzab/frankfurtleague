@@ -1,9 +1,8 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.results import InsertOneResult
 
 from app.api.address_change.services import build_incoming_filter
 from app.api.ban_list.crud import find_address_barred_refusal, read_ban_list
@@ -14,7 +13,7 @@ from app.api.grants.guard import ADMIN_TIER
 from app.api.outbox.schemas import FLBanData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.saisons.crud import pull_governing_saison_id
-from app.core.crud import anchor_in_db, delete_many_from_db, post_one_to_db, pull_one_from_db, refuse, refuse_faults
+from app.core.crud import delete_many_from_db, post_one_to_db, refuse, refuse_faults
 from app.core.dependencies import (
     AddressChangeReadCollection,
     BanListCollection,
@@ -24,15 +23,14 @@ from app.core.dependencies import (
     GermanyNow,
     GrantsCollection,
     OutboxCollection,
-    SaisonsCollection,
+    SaisonsReadCollection,
     SnapshotSession,
 )
+from app.core.exceptions import DocumentNotFoundError
 from app.core.recording import record_act
-from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
+from app.core.routing import SAFE_WHEN, DryRun, by_id
 from app.core.transactions import transact
-from app.shared.folding import sign_in_identifier
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.responses import FLCreatedResponse
 
 router = APIRouter(
     prefix="/ban_list",
@@ -51,16 +49,14 @@ async def get_ban_list_entries(ban_list_collection: BanListReadCollection) -> FL
 
 @router.post(
     "",
-    status_code=201,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Ban an email address",
-    response_model=FLCreatedResponse,
     openapi_extra=SAFE_WHEN,
-    responses=DRY_RUN_PASSED,
 )
 async def post_ban_list_entry(
     ban_list_data: FLPostBanListEntryPayload,
     ban_list_collection: BanListCollection,
-    saisons_collection: SaisonsCollection,
+    saisons_collection: SaisonsReadCollection,
     grants_collection: GrantsCollection,
     address_changes_collection: AddressChangeReadCollection,
     outbox_collection: OutboxCollection,
@@ -69,24 +65,21 @@ async def post_ban_list_entry(
     today: GermanDay,
     germany_now: GermanyNow,
     dry_run: DryRun = False,
-) -> FLCreatedResponse | Response:
+) -> None:
     """Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
 
     The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure. A
-    `dry_run` is refused as the ban would be, and answers 204 and writes nothing where it would land.
+    `dry_run` is refused as the ban would be, and writes nothing.
     """
 
     address = str(ban_list_data.email)
 
     async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> str:
-        # Every refusal of the ban, in the write's transaction or the dry run's snapshot alike, and the season it counts from.
-        # Through the session: the rollover moves the season and sweeps the lapsed bans in one
-        # transaction, and a season read outside this snapshot counts a ban one season short against
-        # a list already swept.
+        # Through the session: a season read outside it counts a ban one season short against a list the rollover swept.
         running_saison_id = await pull_governing_saison_id(saisons_collection=saisons_collection, session=session)
         refuse(find_no_saison_refusal(running_saison_id=running_saison_id))
 
-        holders = [sign_in_identifier(str(grant["address"])) for grant in grants]
+        holders = [str(grant["address"]) for grant in grants]
         incoming = await address_changes_collection.find_one(
             build_incoming_filter(email=address, holders=holders), projection={"_id": 1}, session=session
         )
@@ -103,15 +96,12 @@ async def post_ban_list_entry(
 
     if dry_run:
         await judge(await read_grants(grants_collection=grants_collection, session=session), session)
-        return dry_run_passed()
+        return
 
-    async def judge_and_ban(session: AsyncClientSession) -> InsertOneResult:
+    async def judge_and_ban(session: AsyncClientSession) -> None:
         # Through the grants' anchor: a grant of this address committing beside this ban writes the
         # same rows, so one of the two retries and meets the other's refusal.
         running_saison_id = await judge(await pull_the_list_to_judge(grants_collection=grants_collection, session=session), session)
-        # The rollover demotes this season, and its sweep cannot see a row inserted after its snapshot:
-        # without this write both commit, and a bound the sweep never judged stands past its season.
-        await anchor_in_db(collection=saisons_collection, db_filter={"_id": running_saison_id}, session=session)
         barred_until_saison_id = compose_barred_until_saison_id(running_saison_id=running_saison_id)
 
         document: dict[str, Any] = {
@@ -139,11 +129,7 @@ async def post_ban_list_entry(
                 now=germany_now,
             )
 
-        return created
-
-    post_operation = await transact(db, judge_and_ban)
-
-    return FLCreatedResponse(created_id=post_operation.inserted_id)
+    await transact(db, judge_and_ban)
 
 
 @router.delete(
@@ -159,10 +145,8 @@ async def delete_ban_list_entry(
     """Lift a ban before it lapses, deleting its row for good."""
 
     async def lift_the_ban(session: AsyncClientSession) -> None:
-        # Resolved first so a miss is a 404: a removal taking no row is an ordinary empty result and would answer 204.
-        await pull_one_from_db(collection=ban_list_collection, db_filter={"_id": ban_list_entry_id}, projection=["_id"], session=session)
-
-        await delete_many_from_db(collection=ban_list_collection, db_filter={"_id": ban_list_entry_id}, session=session)
+        if not (await delete_many_from_db(collection=ban_list_collection, db_filter={"_id": ban_list_entry_id}, session=session)).deleted_count:
+            raise DocumentNotFoundError()
         await record_act(collection=ban_list_collection, action="ban.removed", record_id=ban_list_entry_id, session=session)
 
     await transact(db, lift_the_ban)

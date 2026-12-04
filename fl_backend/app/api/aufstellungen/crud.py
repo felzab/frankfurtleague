@@ -1,7 +1,4 @@
-"""One line-up document per club per fixture, so no club's save can touch another's.
-
-A seat and an administrator saving one club's line-up write the same document: a refusal between them is a true conflict.
-"""
+"""One line-up document per club per fixture, so no club's save can touch another's."""
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -50,17 +47,12 @@ async def write_aufstellung(
     # The save's own transaction, in which its caller judged the fixture, the squad and the lock.
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """One club's line-up for one fixture written whole and recorded, created by its first save or replaced, answering the document as written.
-
-    Judged on the caller's read in the same transaction, so no second read: a save committing after that read conflicts
-    with this write, and the retry reads and judges again. Two first saves at once meet on
-    `uniq_aufstellung_spiel_id_team_id` as a write conflict, and the retry of the later one reads the earlier one's
-    document.
-    """
+    """One club's line-up for one fixture written whole and recorded, created by its first save or replaced, answering it as written."""
 
     key = {"spiel_id": spiel_id, "team_id": team_id}
     entries = [entry.model_dump(context={"keep_oid": True}) for entry in spieler]
 
+    # A save committing after the caller's read conflicts with this write, two first saves on the unique index, and the retry judges again.
     if saved is None:
         await post_one_to_db(collection=aufstellungen_collection, document={"saison_id": saison_id, **key, "spieler": entries}, session=session)
         written = await pull_one_from_db(collection=aufstellungen_collection, db_filter=key, session=session)
@@ -74,9 +66,8 @@ async def write_aufstellung(
             session=session,
             return_document=ReturnDocument.AFTER,
         )
-    # After the line-up's own write, on every save: a draw's removal writes the season, so no line-up is left on a
-    # fixture the removal took, and so does the activation ending it, which no save then outlives. The save's judgement
-    # of the season's status holds through its commit by this anchor.
+    # On every save, so the season's status the save judged holds through its commit: a draw's removal and the
+    # activation ending the season write the season too, and then conflict with this save.
     await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
 
     await record_act(
@@ -164,10 +155,7 @@ async def drop_nameless_entries(
     # The fixture's save, whose re-dating is what puts the match back among those to come.
     session: AsyncClientSession,
 ) -> None:
-    """Remove every entry naming nobody from the fixture's line-ups, once a save has put the played match back among those to come.
-
-    A match to come holds no entry naming nobody, so its clubs pick again.
-    """
+    """Remove every entry naming nobody from the fixture's line-ups, once a save has put the played match back among those to come."""
 
     # Every line-up of the fixture written, not only those this snapshot finds an entry naming nobody in: a pupil's erasure
     # judging the match played beside this save then conflicts with it, and whichever commits second judges it to come.
@@ -181,7 +169,7 @@ async def drop_nameless_entries(
     )
 
 
-async def remove_the_seasons_aufstellungen(
+async def remove_the_saisons_aufstellungen(
     *,
     aufstellungen_collection: AsyncCollection,
     saison_id: str,
@@ -190,7 +178,7 @@ async def remove_the_seasons_aufstellungen(
     # The removal is one half of what its caller does in its transaction.
     session: AsyncClientSession,
 ) -> int:
-    """Remove the line-ups a draw's removal or a club's replacement leaves naming fixtures or a club the season no longer holds."""
+    """Remove the line-ups naming fixtures or a club the season no longer holds."""
 
     db_filter: dict[str, Any] = {"saison_id": saison_id} if team_id is None else {"saison_id": saison_id, "team_id": team_id}
 

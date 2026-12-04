@@ -103,12 +103,16 @@ async function runPass({ jobs, drain, takeDrainCounts }: Awaited<ReturnType<type
   const counts: Record<string, JobRun["count"]> = {};
 
   const failed = (name: string, error: unknown) => {
-    // The job's name and the error's, never a person: a failure on any job's path can carry an address.
-    logger.error("scheduler.job_failed", undefined, {
-      job: name,
-      name: error instanceof Error ? error.name : undefined,
-      ...requestOf(error),
-    });
+    // A line per call a job's error gathers, each with its own request, so each trace joins its call's backend line.
+    const calls = error instanceof AggregateError && error.errors.length > 0 ? error.errors : [error];
+    for (const call of calls) {
+      // The job's name and the error's, never a person: a failure on any job's path can carry an address.
+      logger.error("scheduler.job_failed", undefined, {
+        job: name,
+        name: call instanceof Error ? call.name : undefined,
+        ...requestOf(call),
+      });
+    }
     failures.push(`${name} failed`);
   };
 

@@ -1,21 +1,27 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.teams.admin_router import put_kontakt_seat
-from app.api.teams.schemas import FLKontaktSeatPayload, FLKontaktSeatResponse
+from app.api.teams.schemas import FLKontaktSeatResponse
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
+from app.shared.schemas.literals import FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests.bewerbung_routes import answered
 from tests.database import a_clean_database
 from tests.documents import SEAT_TEXT_VERSIONS, kontaktperson_document, saison_document, saison_team_document
+from tests.erasure import erased, seats_cleared
+from tests.isolation import InterleavedCollection
 from tests.outbox import MAIL_NOW, drained
 from tests.stored import the_row
+from tests.team_writes import write_the_seat
 from tests.worker import worker_database
 
 # Module level: what a seat write leaves is a stored block and an owed mail, in one transaction.
@@ -28,6 +34,7 @@ PAST_SAISON_ID = "2025"
 TODAY = "2026-04-01"
 CONFIRMED_ON = "2026-03-15"
 BIRTH_DATE = "1990-05-17"
+ERASED_AT = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607910001")
 
@@ -71,49 +78,43 @@ def link_entry() -> dict[str, Any]:
     return {"token_hashes": ["held"], "sent_at": "2026-03-01", "deadline": "2026-03-15", "declined_at": None}
 
 
-Body = Callable[[AsyncDatabase], Awaitable[Any]]
-
-
-async def on_a_row(url: str, body: Body, *, kontakte: dict[str, Any] | None, confirmations: dict[str, Any] | None = None) -> Any:
+@asynccontextmanager
+async def on_a_row(
+    url: str, *, kontakte: dict[str, Any] | None, confirmations: dict[str, Any] | None = None, **row_fields: Any
+) -> AsyncGenerator[AsyncDatabase]:
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
         await database[Collection.SAISON_TEAMS].insert_one(
-            saison_team_document(SAISON_ID, TEAM_OID, "Adler", "ADX", kontakte=kontakte, confirmations=confirmations)
+            saison_team_document(SAISON_ID, TEAM_OID, "Adler", "ADX", kontakte=kontakte, confirmations=confirmations, **row_fields)
         )
 
-        return await body(database)
+        yield database
 
 
-async def write_seat(database: AsyncDatabase, seat: str, sent: dict[str, Any], *, version: int = 0) -> FLKontaktSeatResponse:
-    async with database.client.start_session(snapshot=True) as session:
-        written = await put_kontakt_seat(
-            team_id=TEAM_OID,
-            saison_id=SAISON_ID,
-            seat=seat,
-            seat_data=FLKontaktSeatPayload.model_validate({**sent, "version": version}),
-            saison_teams_collection=database[Collection.SAISON_TEAMS],
-            saisons_collection=database[Collection.SAISONS],
-            outbox_collection=database[Collection.OUTBOX],
-            db=database.client,
-            today=TODAY,
-            germany_now=MAIL_NOW,
-            session=session,
-        )
-    # Only a dry run answers the bare 204, and this call asks none.
-    assert isinstance(written, FLKontaktSeatResponse)
-    return written
+async def write_seat(
+    database: AsyncDatabase, seat: FLKontaktSeat, sent: dict[str, Any], *, version: int = 0, **replaced: Any
+) -> FLKontaktSeatResponse:
+    """`PUT .../kontakte/{seat}` on the row's `version` it read."""
+
+    return await write_the_seat(
+        database, seat, sent, team_id=TEAM_OID, saison_id=SAISON_ID, version=version, today=TODAY, germany_now=MAIL_NOW, **replaced
+    )
+
+
+async def row_now(database: AsyncDatabase) -> Mapping[str, Any]:
+    return await the_row(database, Collection.SAISON_TEAMS, {"team_id": TEAM_OID})
 
 
 async def row_and_mails(database: AsyncDatabase) -> tuple[Mapping[str, Any], list[Any]]:
-    return await the_row(database, Collection.SAISON_TEAMS, {"team_id": TEAM_OID}), await drained(database, database.client)
+    return await row_now(database), await drained(database, database.client)
 
 
 async def refused(
-    url: str, seat: str, sent: dict[str, Any], *, kontakte: dict[str, Any] | None, version: int = 0
+    url: str, seat: FLKontaktSeat, sent: dict[str, Any], *, kontakte: dict[str, Any] | None, version: int = 0
 ) -> tuple[Code, Any, Mapping[str, Any]]:
     """The refusal and the row it left, which must be the row as seeded."""
 
-    async def body(database: AsyncDatabase) -> tuple[Code, Any, Mapping[str, Any]]:
+    async with on_a_row(url, kontakte=kontakte) as database:
         with pytest.raises(APIError) as refusal:
             await write_seat(database, seat, sent, version=version)
 
@@ -121,52 +122,61 @@ async def refused(
 
         return refusal.value.error_code, tuple(fault.path for fault in refusal.value.faults), row
 
-    return await on_a_row(url, body, kontakte=kontakte)
-
 
 class TestTheSeatsStateDecidesTheWrite:
     """One write for every state of a seat, each state owing what its person is told."""
 
     async def test_a_confirmed_person_gives_way_and_the_next_is_seated_unconfirmed_with_a_link(self, mongo_replica_set_url: str):
-        """A stamp left on the seat would say the new person answered, and no link would ever ask them."""
+        """A record carried over would say the new person answered, and no link would ever ask them."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            answer = await write_seat(database, "trainer", sent_person("Lea"))
+        # A Trainer who confirmed, evidence and choices included: what a record carried over would bring along.
+        confirmed = {
+            "scope": "kontakt_data_whatsapp",
+            "date": "2026-03-01",
+            "confirmed_at": CONFIRMED_ON,
+            "media": True,
+            "evidence": {
+                "scope": {"at": "2026-03-15T09:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["scope"]},
+                "media": {"at": "2026-03-20T09:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["media"]},
+            },
+        }
+        seeded = block(trainer={**stored_person("Ida", confirmed_at=CONFIRMED_ON), "einwilligung": confirmed})
+        # Each a value an entry never writes: a wholesale `$set` would answer with the payload's absent keys as nulls.
+        own = {"gruppe": "C", "trikot_farbe": "bordeaux"}
 
-            return (answer, *await row_and_mails(database))
-
-        answer, row, mails = await on_a_row(
+        async with on_a_row(
             mongo_replica_set_url,
-            body,
-            kontakte=block(trainer=stored_person("Ida", confirmed_at=CONFIRMED_ON)),
+            kontakte=seeded,
             confirmations={"trainer": link_entry(), "ansprechperson": link_entry(), "stellvertretung": None},
-        )
+            **own,
+        ) as database:
+            answer = await write_seat(database, "trainer", sent_person("Lea"))
+            row, mails = await row_and_mails(database)
 
         assert answer.email == "lea@example.com"
         seat = row["kontakte"]["trainer"]
         assert (seat["first_name"], seat["birth_date"]) == ("Lea", None)
-        assert (seat["einwilligung"]["scope"], seat["einwilligung"]["date"]) == ("kontakt_data", TODAY)
-        assert (seat["einwilligung"]["confirmed_at"], seat["einwilligung"]["media"]) == (None, False)
+        assert seat["einwilligung"] == {"scope": "kontakt_data", "date": TODAY, "confirmed_at": None, "media": False}
         assert [(mail.to, mail.data.seats) for mail in mails] == [("lea@example.com", ["trainer"])]
-        # The seat beside it keeps its person, and with them the link they already hold.
+        # The seats beside it keep their people, and with them the link they already hold.
+        assert {key: row["kontakte"][key] for key in ("ansprechperson", "stellvertretung", "trainer_is_also")} == {
+            key: seeded[key] for key in ("ansprechperson", "stellvertretung", "trainer_is_also")
+        }
         assert row["confirmations"]["ansprechperson"] == link_entry()
+        assert ({key: row[key] for key in own}, row["name"], row["shorthand"]) == (own, "Adler", "ADX")
 
     async def test_a_corrected_number_keeps_the_person_their_record_and_their_link(self, mongo_replica_set_url: str):
         """A fresh link here would void the one the person is about to answer."""
 
-        async def body(database: AsyncDatabase) -> Any:
-            answer = await write_seat(database, "trainer", {**sent_person("Ida"), "phone": "+4917604069009"})
-            acts = database[Collection.ACTION_LOG].find({"action": "team.seat_changed"})
-
-            return (answer, *await row_and_mails(database), [(act["record_id"], act["label"]) async for act in acts])
-
         seated = stored_person("Ida", confirmed_at=CONFIRMED_ON)
-        answer, row, mails, acts = await on_a_row(
+        async with on_a_row(
             mongo_replica_set_url,
-            body,
             kontakte=block(trainer=seated),
             confirmations={"trainer": link_entry(), "ansprechperson": None, "stellvertretung": None},
-        )
+        ) as database:
+            answer = await write_seat(database, "trainer", {**sent_person("Ida"), "phone": "+4917604069009"})
+            row, mails = await row_and_mails(database)
+            acts = [(act["record_id"], act["label"]) async for act in database[Collection.ACTION_LOG].find({"action": "team.seat_changed"})]
 
         assert answer.email is None
         assert mails == []
@@ -175,23 +185,20 @@ class TestTheSeatsStateDecidesTheWrite:
         assert row["confirmations"]["trainer"] == link_entry()
 
     async def test_an_emptied_seat_is_filled_and_its_person_owed_a_link(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_row(mongo_replica_set_url, kontakte=block()) as database:
             answer = await write_seat(database, "stellvertretung", sent_person("Lea"))
-
-            return (answer, *await row_and_mails(database))
-
-        answer, row, mails = await on_a_row(mongo_replica_set_url, body, kontakte=block())
+            row, mails = await row_and_mails(database)
 
         assert answer.email == "lea@example.com"
         assert row["kontakte"]["stellvertretung"]["first_name"] == "Lea"
         assert [mail.to for mail in mails] == ["lea@example.com"]
 
 
-class TestTheSeasonsOwnRowIsWritten:
-    async def test_a_write_reads_and_writes_the_block_of_the_season_it_names(self, mongo_replica_set_url: str):
+class TestTheSaisonsOwnRowIsWritten:
+    async def test_a_write_reads_and_writes_the_block_of_the_saison_it_names(self, mongo_replica_set_url: str):
         """The club's row of a season before, stored first, holds other people: read in its place, they would be seated here."""
 
-        async def body(database: AsyncDatabase) -> Any:
+        async with on_a_row(mongo_replica_set_url, kontakte=block()) as database:
             await database[Collection.SAISONS].insert_one(saison_document(PAST_SAISON_ID, "past"))
             await database[Collection.SAISON_TEAMS].insert_one(
                 saison_team_document(PAST_SAISON_ID, TEAM_OID, "Adler", "ADX", kontakte=block(trainer=stored_person("Lea")))
@@ -201,14 +208,12 @@ class TestTheSeasonsOwnRowIsWritten:
             await database[Collection.SAISON_TEAMS].insert_one(row)
             await write_seat(database, "stellvertretung", sent_person("Klara"))
 
-            return {
+            seated = {
                 stored["saison_id"]: {
                     seat: (stored["kontakte"][seat] or {}).get("first_name") for seat in ("trainer", "ansprechperson", "stellvertretung")
                 }
                 async for stored in database[Collection.SAISON_TEAMS].find({"team_id": TEAM_OID})
             }
-
-        seated = await on_a_row(mongo_replica_set_url, body, kontakte=block())
 
         assert seated == {
             SAISON_ID: {"trainer": "Ida", "ansprechperson": "Jonas", "stellvertretung": "Klara"},
@@ -216,21 +221,28 @@ class TestTheSeasonsOwnRowIsWritten:
         }
 
 
-class TestTheTrainersSecondSeat:
-    """`trainer_is_also` names one person in two seats: the Trainer's write moves the pair as one, a claim it leaves out standing."""
+class TestAnErasureLandingMidSaveIsNotUndone:
+    """The seat write stores the block it composed off its read, so unless it judges the row anew it restores an erased seat."""
 
-    PAIRED = block(ansprechperson=stored_person("Ida"), trainer_is_also="ansprechperson")
+    async def test_a_seat_erased_under_another_seats_write_is_refused_rather_than_put_back(self, mongo_replica_set_url: str):
+        async with on_a_row(mongo_replica_set_url, kontakte=block()) as database:
+            erasures: list[Any] = []
 
-    async def test_the_trainers_write_leaving_the_claim_out_keeps_it_and_moves_the_pair(self, mongo_replica_set_url: str):
-        async def body(database: AsyncDatabase) -> Any:
-            await write_seat(database, "trainer", sent_person("Lea"))
+            async def erase_between() -> None:
+                before = await row_now(database)
+                await erased(database, database.client, "jonas@example.com", germany_now=ERASED_AT)
+                erasures.append(seats_cleared([before], [await row_now(database)]))
 
-            return await row_and_mails(database)
+            junction = InterleavedCollection(database[Collection.SAISON_TEAMS], erase_between, before="find_one_and_update")
+            with pytest.raises(APIError) as refusal:
+                # The Trainer's own seat, the person kept and their number corrected, on the version the editor read.
+                await write_seat(database, "trainer", {**sent_person("Ida"), "phone": "+4917604069009"}, saison_teams_collection=junction)
 
-        row, _ = await on_a_row(mongo_replica_set_url, body, kontakte=self.PAIRED)
+            cleared, stored = erasures[0], await row_now(database)
 
-        assert row["kontakte"]["trainer_is_also"] == "ansprechperson"
-        assert row["kontakte"]["ansprechperson"]["first_name"] == "Lea"
+        assert cleared == 1, "the interference emptied no seat, so the save had nothing to undo"
+        assert refusal.value.error_code == Code.VERSION_STALE
+        assert stored["kontakte"]["ansprechperson"] is None, "the save put the person who asked to be forgotten back on the row"
 
 
 LINK = "seat-write-trainer-link"
@@ -269,13 +281,11 @@ class TestAConfirmationLandingBeforeTheSave:
     }
 
     async def pressed_then_written(self, url: str, sent: dict[str, Any]) -> tuple[Mapping[str, Any], list[Any]]:
-        async def body(database: AsyncDatabase) -> tuple[Mapping[str, Any], list[Any]]:
+        async with on_a_row(url, kontakte=self.UNCONFIRMED, confirmations=self.LINKED) as database:
             await confirm_by_link(database)
             await write_seat(database, "trainer", sent, version=0)
 
             return await row_and_mails(database)
-
-        return await on_a_row(url, body, kontakte=self.UNCONFIRMED, confirmations=self.LINKED)
 
     async def test_the_same_person_keeps_the_fresh_confirmation(self, mongo_replica_set_url: str):
         row, mails = await self.pressed_then_written(mongo_replica_set_url, {**sent_person("Ida"), "phone": "+4917604069009"})

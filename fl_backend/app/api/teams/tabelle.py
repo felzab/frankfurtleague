@@ -3,14 +3,13 @@
 from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from itertools import combinations, product
-from typing import get_args
 
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_A_RESULT, FLSpielCommon
+from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLSpielCommon
 from app.api.teams.schemas import FLAustritt, FLGruppenTeam, FLTabelle, FLTabelleRow, FLTeam
-from app.api.teams.services import counted_goals, offered_gruppen
+from app.api.teams.services import counted_tore, offered_gruppen
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import FLGruppenNames
+from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 
 # How much enumeration the bracket's advance will pay for inside the write transaction it holds open.
 # Past it the group decides no placing yet, and seeds once no more than this many fixtures stay open.
@@ -23,13 +22,10 @@ def _goal_key(team: FLTeam) -> tuple[int, int]:
 
 @dataclass(frozen=True)
 class _MiniTable:
-    """The mini-table over one set of teams, and whether it can rank the ones that can place.
-
-    A vacuous (0, 0, 0) -- a team that met none of the others -- is indistinguishable from a real
-    one inside the keys, so the caller is told separately.
-    """
+    """The mini-table over one set of teams, and whether it can rank the ones that can place."""
 
     keys: Mapping[CustomObjectId, tuple[int, int, int]]
+    # Apart from the keys, where the vacuous (0, 0, 0) of a team that met none of the others reads as a real one.
     every_pair_met: bool
 
     def key_of(self, team: FLTeam) -> tuple[int, ...]:
@@ -42,11 +38,7 @@ def _head_to_head_table(
     rules: FLSaisonRules,
     placeable: Set[CustomObjectId],
 ) -> _MiniTable:
-    """The mini-table over the matches `teams` played against each other.
-
-    Over the whole tied set, never pair by pair: with three level, "who beat whom" is not
-    transitive, so a pairwise rule can order A above B above C above A.
-    """
+    """The mini-table over the matches `teams` played against each other, over the whole tied set since a pairwise rule is not transitive."""
 
     ids = {team.id for team in teams}
     punkte = dict.fromkeys(ids, 0)
@@ -55,7 +47,7 @@ def _head_to_head_table(
     met: set[frozenset[CustomObjectId]] = set()
 
     for spiel in spiele:
-        counted = counted_goals(spiel)
+        counted = counted_tore(spiel)
         if counted is None:
             continue
 
@@ -102,11 +94,7 @@ def _break_tie(
     rules: FLSaisonRules,
     placeable: Set[CustomObjectId],
 ) -> list[list[FLTeam]]:
-    """Teams level on points, split by one criterion then the other; `tiebreak_order` picks which leads, where it can.
-
-    Every member's figures must already be final -- the caller checks: a team with a match left has
-    an unbounded goal difference.
-    """
+    """Teams level on points with final figures, which the caller checks, split by one criterion then the other as `tiebreak_order` leads."""
 
     lead_table = _head_to_head_table(band, spiele, rules, placeable) if rules.tiebreak_order == "direkter_vergleich" else None
     if lead_table is not None and not lead_table.every_pair_met:
@@ -140,16 +128,13 @@ def _break_tie(
 
 def _tiers(
     teams: Sequence[FLTeam],
+    # Given rather than read off `statistik`, since `build_decided_tabellen` ranks these teams under results not yet played.
     punkte: Mapping[CustomObjectId, int],
     settled: Set[CustomObjectId],
     spiele: Sequence[FLSpielCommon],
     rules: FLSaisonRules,
 ) -> list[list[FLTeam]]:
-    """`teams` in descending bands; a band of one is a decided position.
-
-    `punkte` is an argument because `build_decided_standings` ranks these same teams under results
-    that have not happened yet.
-    """
+    """`teams` in descending bands, a band of one being a decided position."""
 
     by_punkte: dict[int, list[FLTeam]] = {}
     for team in teams:
@@ -177,15 +162,10 @@ def _tiers(
 
 
 def _decided_on(spiele: Iterable[FLSpielCommon]) -> str | None:
-    """The day one group's placings are decided: its last fixture's; `None` while any fixture is undated.
+    """The day one group's placings are decided, its last fixture's, or `None` while any fixture is undated."""
 
-    Dates alone, never a result: a fixture's ending is what the walk hypothesises, so a day read off one would move
-    under the walk and let a later call-off hand a departed club back a place already seeded without it. A fixture
-    called off or played without a date leaves the group undecided as one still to play does: nothing then says the
-    group was decided before a club's exit, so a club that left keeps no place on the strength of a fixture nobody
-    dated.
-    """
-
+    # Dates alone, since a day read off a result would move under the walk and let a later call-off hand a departed club
+    # back a place seeded without it.
     days: list[str] = []
     for spiel in spiele:
         if spiel.date is None:
@@ -195,52 +175,36 @@ def _decided_on(spiele: Iterable[FLSpielCommon]) -> str | None:
     return max(days, default=None)
 
 
-def in_the_season_when_decided(austritt: FLAustritt | None, decided_on: str | None) -> bool:
-    """Whether a club still stood in the season on the day a place was decided, so the place is its to keep.
-
-    Strictly before the exit, as `eligibility_disqualified` and `find_departed_occupants` order a day against it: the exit's
-    own day counts as after it, and so does a place not yet dated. One rule for a group's placings and the podium's places,
-    and for either route out, since no rule keyed on a club having left reads `type`.
-    """
+def in_the_saison_when_decided(austritt: FLAustritt | None, decided_on: str | None) -> bool:
+    """Whether a club still stood in the season, strictly before its exit's date by either route out, on the day a place was decided."""
 
     return austritt is None or (decided_on is not None and decided_on < austritt.date)
 
 
 def _may_hold_a_platz(team: FLTeam, still_to_play: int, decided_on: str | None) -> bool:
-    """Whether a team can hold a placing a bracket slot could name.
+    """Whether a team can hold a placing: in the season when its group was decided, with a match that counts or still could."""
 
-    In the season when its group was decided, with a match that counts or still could.
-    """
-
-    return in_the_season_when_decided(team.austritt, decided_on) and team.statistik.count_played_spiele + still_to_play > 0
+    return in_the_saison_when_decided(team.austritt, decided_on) and team.statistik.count_played_spiele + still_to_play > 0
 
 
 def build_tabelle(teams: Iterable[FLTeam], spiele: Iterable[FLSpielCommon], rules: FLSaisonRules) -> FLTabelle:
-    """Each group's standing as the Tabelle shows it, every row numbered as a `Platz` is.
-
-    A club that has played no match reads null and sorts below every club that has, whatever its zeroes would rank.
-    The rest are numbered as the bracket counts its placings (`_placings`), a club advancing the number only while it
-    stood in the season when its group was decided (`in_the_season_when_decided`), so a club that left before then reads
-    null and hides none, one that left after keeps its number, and clubs the chain leaves level share the
-    number their band starts at, where the bracket seeds none of them. The bracket also counts a club with no match
-    that has one still to play, so a club ranked below it prints a lower number than the bracket counts it at; the
-    bracket decides no such placing, since the club yet to play can still finish level with it on points at any goal
-    margin.
-    """
+    """Each group's standing as the Tabelle shows it, every row numbered as a `Platz` is."""
 
     teams = list(teams)
     spiele = list(spiele)
 
     # The same day `_tiers` decides each group on, so the table and the bracket agree on who holds a place.
-    by_gruppe, _ = _spiele_by_gruppe(spiele, {team.id: team.gruppe for team in teams})
-    decided_on = {gruppe: _decided_on(group_spiele) for gruppe, group_spiele in by_gruppe.items()}
-    still_in = frozenset(team.id for team in teams if in_the_season_when_decided(team.austritt, decided_on.get(team.gruppe)))
+    by_gruppe = _spiele_by_gruppe(spiele, {team.id: team.gruppe for team in teams})
+    decided_on = {gruppe: _decided_on(gruppe_spiele) for gruppe, gruppe_spiele in by_gruppe.items()}
+    still_in = frozenset(team.id for team in teams if in_the_saison_when_decided(team.austritt, decided_on.get(team.gruppe)))
 
     tabelle: dict[FLGruppenNames, list[FLTabelleRow]] = {}
     for name, ranked in _ranked_bands(teams, by_gruppe, rules).items():
         placed: list[FLTabelleRow] = []
         platz = 1
         for band in ranked:
+            # A level band shares its first number, and a club with no match or gone before its group was decided reads null and
+            # hides none, so one below a club yet to play prints a lower number than the bracket counts.
             holders = {row.id for row in band if row.id in still_in and row.statistik.count_played_spiele}
             placed.extend(FLTabelleRow.model_validate({**row.model_dump(), "platz": platz if row.id in holders else None}) for row in band)
             platz += len(holders)
@@ -253,15 +217,10 @@ def build_tabelle(teams: Iterable[FLTeam], spiele: Iterable[FLSpielCommon], rule
 def _spiele_by_gruppe(
     spiele: Iterable[FLSpielCommon],
     gruppe_of: Mapping[CustomObjectId, FLGruppenNames],
-) -> tuple[dict[FLGruppenNames, list[FLSpielCommon]], set[FLGruppenNames]]:
-    """Each group's own fixtures, and the groups holding a fixture attributable to none.
+) -> dict[FLGruppenNames, list[FLSpielCommon]]:
+    """Each group's own fixtures: those whose both sides are teams of it, which the draw makes every group fixture."""
 
-    A fixture belongs to a group when BOTH sides are teams of it; one that is not can still award
-    points inside it, so no placing there is final while it stands.
-    """
-
-    by_gruppe: dict[FLGruppenNames, list[FLSpielCommon]] = {name: [] for name in get_args(FLGruppenNames.__value__)}
-    unattributable: set[FLGruppenNames] = set()
+    by_gruppe: dict[FLGruppenNames, list[FLSpielCommon]] = {name: [] for name in GRUPPEN_NAMES}
 
     for spiel in spiele:
         left = gruppe_of.get(spiel.team1.team_id) if spiel.team1 is not None else None
@@ -269,16 +228,8 @@ def _spiele_by_gruppe(
 
         if left is not None and left == right:
             by_gruppe[left].append(spiel)
-            continue
 
-        if counted_goals(spiel) is None and spiel.sonderereignis not in SONDEREREIGNIS_WITHOUT_A_RESULT:
-            if spiel.team1 is None and spiel.team2 is None:
-                # No side to attribute, so nothing can say which group it lands in.
-                unattributable.update(get_args(FLGruppenNames.__value__))
-            else:
-                unattributable.update(name for name in (left, right) if name is not None)
-
-    return by_gruppe, unattributable
+    return by_gruppe
 
 
 def _still_to_play(spiele: Iterable[FLSpielCommon]) -> Mapping[CustomObjectId, int]:
@@ -286,7 +237,7 @@ def _still_to_play(spiele: Iterable[FLSpielCommon]) -> Mapping[CustomObjectId, i
 
     counts: dict[CustomObjectId, int] = {}
     for spiel in spiele:
-        if counted_goals(spiel) is not None or spiel.sonderereignis in SONDEREREIGNIS_WITHOUT_A_RESULT:
+        if counted_tore(spiel) is not None or spiel.sonderereignis in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS:
             continue
         for side in (spiel.team1, spiel.team2):
             if side is not None:
@@ -296,23 +247,17 @@ def _still_to_play(spiele: Iterable[FLSpielCommon]) -> Mapping[CustomObjectId, i
 
 
 @dataclass(frozen=True)
-class DecidedStanding:
-    """Which placings in one group no remaining result can still change.
-
-    An absent `by_platz` entry means "not yet" while `is_complete` is false, and a tie the chain
-    could not break once it is true.
-    """
+class DecidedTabelle:
+    """Which placings in one group no remaining result can still change."""
 
     eligible: int
     is_complete: bool
+    # An absent entry means "not yet" while `is_complete` is false, and a tie the chain could not break once it is true.
     by_platz: Mapping[int, FLTeam]
 
 
 def _endings(rules: FLSaisonRules) -> tuple[tuple[int, int, bool], ...]:
-    """The fourth ending is the call-off, which alone awards nothing to both sides and alone leaves neither club it to play.
-
-    `SONDEREREIGNIS_WITHOUT_A_RESULT` is the state a save records for it.
-    """
+    """The fourth ending is the call-off, which alone awards nothing to both sides and alone leaves neither club it to play."""
 
     return (
         (rules.win_points, rules.loss_points, True),
@@ -327,8 +272,7 @@ def _decide_one_gruppe(
     spiele: Sequence[FLSpielCommon],
     rules: FLSaisonRules,
     still_to_play: Mapping[CustomObjectId, int],
-    has_unattributable: bool,
-) -> DecidedStanding:
+) -> DecidedTabelle:
     """One group's decided placings, by walking every ending of its open fixtures; none while more than `CERTAINTY_SPIEL_LIMIT` are open."""
 
     # `_spiele_by_gruppe` attributes only fixtures with both sides known, so the two side checks
@@ -336,8 +280,8 @@ def _decide_one_gruppe(
     open_pairs: list[tuple[CustomObjectId, CustomObjectId]] = [
         (spiel.team1.team_id, spiel.team2.team_id)
         for spiel in spiele
-        if counted_goals(spiel) is None
-        and spiel.sonderereignis not in SONDEREREIGNIS_WITHOUT_A_RESULT
+        if counted_tore(spiel) is None
+        and spiel.sonderereignis not in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS
         and spiel.team1 is not None
         and spiel.team2 is not None
     ]
@@ -345,10 +289,10 @@ def _decide_one_gruppe(
     # One day for every hypothesised ending: the walk moves results, never dates, and `_decided_on` reads dates alone.
     decided_on = _decided_on(spiele)
     placeable = frozenset(team.id for team in teams if _may_hold_a_platz(team, still_to_play.get(team.id, 0), decided_on))
-    is_complete = not open_pairs and not has_unattributable
+    is_complete = not open_pairs
 
-    if has_unattributable or len(open_pairs) > CERTAINTY_SPIEL_LIMIT:
-        return DecidedStanding(eligible=len(placeable), is_complete=is_complete, by_platz={})
+    if len(open_pairs) > CERTAINTY_SPIEL_LIMIT:
+        return DecidedTabelle(eligible=len(placeable), is_complete=is_complete, by_platz={})
 
     # Every member, never `placeable` alone: filtering before the ranking drops a departed club's
     # results from the mini-table the displayed table computes with them, so the two surfaces order
@@ -392,21 +336,21 @@ def _decide_one_gruppe(
 
         # `settled` stays as the fixtures leave it: a hypothesised one would put a club into a band
         # `_tiers` breaks against a placeable set it derives itself, which is not the one here.
-        placings = _placings(teams, punkte, settled, spiele, rules, placeable - dropped)
+        plaetze = _plaetze(teams, punkte, settled, spiele, rules, placeable - dropped)
 
         # A placing survives only while every table so far has put the same team there.
         if decided is None:
-            decided = placings
+            decided = plaetze
         else:
-            decided = {platz: team for platz, team in placings.items() if platz in decided and decided[platz].id == team.id}
+            decided = {platz: team for platz, team in plaetze.items() if platz in decided and decided[platz].id == team.id}
 
         if not decided:
             break
 
-    return DecidedStanding(eligible=len(placeable), is_complete=is_complete, by_platz=decided or {})
+    return DecidedTabelle(eligible=len(placeable), is_complete=is_complete, by_platz=decided or {})
 
 
-def _placings(
+def _plaetze(
     teams: Sequence[FLTeam],
     punkte: Mapping[CustomObjectId, int],
     settled: Set[CustomObjectId],
@@ -414,9 +358,9 @@ def _placings(
     rules: FLSaisonRules,
     placeable: Set[CustomObjectId],
 ) -> Mapping[int, FLTeam]:
-    """The placings one points table pins down. A band holding several teams that can place pins none of them."""
+    """The placings one points table pins down, a band holding several teams that can place pinning none of them."""
 
-    placings: dict[int, FLTeam] = {}
+    plaetze: dict[int, FLTeam] = {}
     platz = 1
 
     for band in _tiers(teams, punkte, settled, spiele, rules):
@@ -424,22 +368,19 @@ def _placings(
         # and hides none.
         holders = [team for team in band if team.id in placeable]
         if len(holders) == 1:
-            placings[platz] = holders[0]
+            plaetze[platz] = holders[0]
         platz += len(holders)
 
-    return placings
+    return plaetze
 
 
 def _ranked_bands(
     teams: Sequence[FLTeam], by_gruppe: Mapping[FLGruppenNames, Sequence[FLSpielCommon]], rules: FLSaisonRules
 ) -> dict[FLGruppenNames, list[list[FLGruppenTeam]]]:
-    """Every group the season offers as its standing's bands, a band of several being clubs the chain leaves level.
+    """Every group the season offers as its standing's bands, a band of several being clubs the chain leaves level."""
 
-    `by_gruppe` is `_spiele_by_gruppe`'s split of the season's fixtures, which the caller has already made. Seeded from
-    the count of groups rather than the teams present: a group nobody stands in keeps its key, and the closed set here
-    would answer a smaller season groups it never ran.
-    """
-
+    # From the count of groups rather than the teams present, so a group nobody stands in keeps its key, and a smaller
+    # season answers no group it never ran.
     grouped: dict[FLGruppenNames, list[FLTeam]] = {name: [] for name in offered_gruppen(rules.number_of_gruppen)}
     for team in teams:
         grouped[team.gruppe].append(team)
@@ -449,14 +390,14 @@ def _ranked_bands(
 
     return {
         name: [
-            [_standing_row(team) for team in band]
+            [_tabelle_row(team) for team in band]
             for band in _tiers(members, {team.id: team.statistik.punkte for team in members}, everyone, by_gruppe[name], rules)
         ]
         for name, members in grouped.items()
     }
 
 
-def _standing_row(team: FLTeam) -> FLGruppenTeam:
+def _tabelle_row(team: FLTeam) -> FLGruppenTeam:
     """One ranked team as the table publishes it."""
 
     return FLGruppenTeam(
@@ -468,29 +409,25 @@ def _standing_row(team: FLTeam) -> FLGruppenTeam:
     )
 
 
-def build_decided_standings(
+def build_decided_tabellen(
     teams: Iterable[FLTeam],
     spiele: Iterable[FLSpielCommon],
     rules: FLSaisonRules,
+    # The groups worth deciding, since the walk is the expensive half of a save.
     gruppen: Set[FLGruppenNames] | None = None,
-) -> Mapping[FLGruppenNames, DecidedStanding]:
-    """Which placing in each group is beyond doubt, and which is still anybody's.
-
-    Pass the season's group-phase matches. `gruppen` narrows to the groups worth deciding: the walk
-    is the expensive half of a save.
-    """
+) -> Mapping[FLGruppenNames, DecidedTabelle]:
+    """Which placing in each group is beyond doubt and which is still anybody's, to be given the season's group-phase matches alone."""
 
     spiele = list(spiele)
     teams = list(teams)
 
     gruppe_of: dict[CustomObjectId, FLGruppenNames] = {team.id: team.gruppe for team in teams}
-    by_gruppe, unattributable = _spiele_by_gruppe(spiele, gruppe_of)
+    by_gruppe = _spiele_by_gruppe(spiele, gruppe_of)
     still_to_play = _still_to_play(spiele)
 
-    teams_by_gruppe: dict[FLGruppenNames, list[FLTeam]] = {name: [] for name in get_args(FLGruppenNames.__value__)}
+    teams_by_gruppe: dict[FLGruppenNames, list[FLTeam]] = {name: [] for name in GRUPPEN_NAMES}
     for team in teams:
-        if team.gruppe in teams_by_gruppe:
-            teams_by_gruppe[team.gruppe].append(team)
+        teams_by_gruppe[team.gruppe].append(team)
 
     return {
         name: _decide_one_gruppe(
@@ -498,8 +435,7 @@ def build_decided_standings(
             spiele=by_gruppe[name],
             rules=rules,
             still_to_play=still_to_play,
-            has_unattributable=name in unattributable,
         )
-        for name in get_args(FLGruppenNames.__value__)
+        for name in GRUPPEN_NAMES
         if gruppen is None or name in gruppen
     }

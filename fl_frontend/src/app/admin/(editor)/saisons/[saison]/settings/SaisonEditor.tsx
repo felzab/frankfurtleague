@@ -63,7 +63,7 @@ export type SaisonFacts = {
   /** The Spielplan the season holds, counted off its stored matchdays and fixtures as the draw's writes judge them. */
   spielplan: { spieltage: number; spiele: number; drawnOn: CalendarDay } | null;
   /** Why the draw and each danger act cannot run now, by the refusal its write would answer, which the read serves. */
-  locked: { activate?: Copy; create?: Copy; recreate?: Copy; undraw?: Copy };
+  locked: { activate?: Copy; create?: Copy; undraw?: Copy };
 };
 
 /** The registration links: their table's head and each team's row, and how many teams the press would mail. */
@@ -72,7 +72,6 @@ export type SaisonLinks = { head: TableHead; rows: readonly TableRow[]; mailed: 
 /** The acts the editor's sections and its danger rows press, each a server action naming its season. */
 export type SaisonActs = {
   draw: (input: { saison_id: string }) => Promise<ActionAnswer>;
-  recreate: (input: { saison_id: string; holder: string }) => Promise<ActionAnswer>;
   undraw: (input: { saison_id: string; holder: string }) => Promise<ActionAnswer>;
   activate: (input: { saison_id: string; holder: string }) => Promise<ActionAnswer>;
   swap: (input: { saison_id: string; team1_id: string; team2_id: string }) => Promise<ActionAnswer>;
@@ -195,7 +194,7 @@ function Replacement({
  * The season editor: its dates, its rules and its two windows, saved together from the editor's bar; then its draw,
  * its group swap, its replacement and its registration links, each an act of its own box, which a finished season's
  * page leaves out, a box holding nothing else going with its act; its irreversible acts, the
- * draw's regeneration and removal and the switch of the site onto it, in the danger rows behind the passkey touch, each
+ * draw's removal and the switch of the site onto it, in the danger rows behind the passkey touch, each
  * closed with its reason where its write would refuse it now.
  */
 export function SaisonEditor({
@@ -565,7 +564,7 @@ export function SaisonEditor({
     },
   ];
 
-  // What the draw's regeneration and its removal delete, which each question counts under its sentence.
+  // What the draw's removal deletes, which its question counts under its sentence.
   const drawCounts =
     facts.spielplan === null
       ? []
@@ -577,20 +576,6 @@ export function SaisonEditor({
   const danger: DangerAct[] = [
     ...(drawn
       ? [
-          {
-            name: COPY.shared.withObject(SPIELPLAN, "recreate"),
-            consequence: WORDS.recreateConsequence,
-            ...lockedBy(facts.locked.recreate),
-            confirm: {
-              verb: "recreate",
-              subject: SPIELPLAN,
-              consequence: WORDS.recreateConsequence,
-              facts: drawCounts,
-              tone: "danger",
-              onConfirm: () => acts.recreate(of),
-              touch,
-            },
-          } satisfies DangerAct,
           {
             name: COPY.shared.withObject(SPIELPLAN, "delete"),
             consequence: WORDS.deleteConsequence,
@@ -612,7 +597,7 @@ export function SaisonEditor({
       ? []
       : [
           {
-            // The act and its season, as the draw's rows name theirs, so the row never repeats the box's title.
+            // The act and its season, as the draw's row names its own, so the row never repeats the box's title.
             name: COPY.shared.withObject(WORDS.onto(saison), "activate"),
             consequence: WORDS.activateConsequence(saison),
             ...lockedBy(facts.locked.activate),
@@ -646,7 +631,7 @@ export function SaisonEditor({
       closed={closed}
       locks={locks}
       sections={sections}
-      // Titled by what its rows are about: the draw's two acts, the switch onto the season, or both.
+      // Titled by what its rows are about: the draw's removal, the switch onto the season, or both.
       danger={{ title: WORDS.dangerBox(drawn, !facts.isCurrent), acts: danger }}
     />
   );

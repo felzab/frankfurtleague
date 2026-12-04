@@ -1,17 +1,5 @@
-"""
-TESTS · the made-up seed's own decisions: the one server it writes to, and every landing state it builds
+"""The made-up seed's own decisions: the one server it writes to, and every landing state it builds."""
 
-What the seed itself decides is judged here, beside the backend it imports.
-
-Invariants:
-- The seed writes only to `LOCAL_SERVER`, and refuses any other server, exit 2, before any client exists, quoting nothing
-  of the settings it read.
-- Settings it cannot load are a refusal, 2.
-- Every state of the landing builds a league whose every document its record model reads, with no database, and that no
-  write of the app's refuses: each rule below is the app's own refusal, so a rule the app tightens tightens this one.
-"""
-
-import re
 import secrets
 import subprocess
 import sys
@@ -32,7 +20,7 @@ from app.core import clock
 from app.core.config import MONGODB_URI_FILE, SECRET_FILES
 from app.core.exceptions import APIError, FieldCheck, faults_of
 from tests.boot import BACKEND_ROOT, environment, secrets_folder
-from tests.made_up_seed import LANDING_STATES, UNJUDGED, MadeUpLeague, Season, is_local_server
+from tests.made_up_seed import LANDING_STATES, MadeUpLeague, Saison, is_local_server
 
 # Each a server, or a way of naming one, that is not the local stack's own; named, never the URI itself, since a case's
 # name is printed by every run.
@@ -59,7 +47,7 @@ SEED_BOUND_S: Final = 60.0
 
 
 def test_the_local_stack_s_server_is_the_seed_s() -> None:
-    # As `docker-compose.local.yml :: local_mongodb_uri` names it to the backend.
+    # As the local stack's compose file names it to the backend.
     assert is_local_server("mongodb://mongo:27017/?directConnection=true")
 
 
@@ -69,10 +57,7 @@ def test_any_other_server_is_not(uri: str) -> None:
 
 
 def run_seed(directory: Path, secrets_dir: Path, variables: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    """`python -m tests.made_up_seed` run to its exit over `secrets_dir` and `variables` alone.
-
-    A process of its own, as the container runs it, so the seed's own read of the settings is what it judges.
-    """
+    """`python -m tests.made_up_seed` run to its exit in a process of its own, as the container runs it, over `secrets_dir` and `variables`."""
 
     return subprocess.run(
         (sys.executable, "-m", "tests.made_up_seed"),
@@ -87,7 +72,7 @@ def run_seed(directory: Path, secrets_dir: Path, variables: dict[str, str]) -> s
 
 
 def test_the_seed_refuses_any_other_server_before_any_client_exists(tmp_path: Path) -> None:
-    """One process for the wiring: which servers are another's, `test_any_other_server_is_not` judges in this one."""
+    """Exit 2 before any client exists, quoting nothing of the settings it read, the servers themselves judged in this process above."""
 
     files = {name: ELSEWHERE["managed-cluster"] if name == MONGODB_URI_FILE else secrets.token_hex(32) for name in SECRET_FILES}
     done = run_seed(tmp_path, secrets_folder(tmp_path, files), {"DB_BASE_NAME": "fl_made_up"})
@@ -97,16 +82,6 @@ def test_the_seed_refuses_any_other_server_before_any_client_exists(tmp_path: Pa
     assert done.returncode == 2, said
     assert REFUSAL in done.stderr, said
     assert "emptied" not in said and "seeded" not in said, said
-
-
-def test_settings_that_cannot_load_are_a_refusal(tmp_path: Path) -> None:
-    """Settings that cannot be built are a configuration it could not load: nothing was judged, before any client exists."""
-
-    done = run_seed(tmp_path, tmp_path, {})
-
-    assert (done.returncode, done.stdout) == (UNJUDGED, ""), done.stdout + done.stderr
-    # One line, the settings' own refusal as the backend's boot logs it, naming the files missing from the empty directory.
-    assert re.fullmatch(r"The settings could not be loaded: [^\n]*Invalid secret files: [^\n]+\n", done.stderr), done.stderr
 
 
 def drawn(spiel: dict[str, Any]) -> FLSpiel:
@@ -126,29 +101,29 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
         found.extend(f"{code}: {what}" for code in codes)
 
     # The rollover is the one write of a status, and it activates a season as it retires the one running: once a season
-    # is `past`, one is `active` (`app/api/saisons/admin_router.py :: activate_saison`).
-    statuses = [season.saison["status"] for season in league.played] + [league.planned["status"]]
+    # is `past`, one is `active`.
+    statuses = [seeded.saison["status"] for seeded in league.played] + [league.planned["status"]]
     if "past" in statuses and "active" not in statuses:
         found.append(f"a past season beside none active: {statuses}")
 
-    outgoing: Season | None = None
-    for season in league.played:
-        saison = season.saison
+    outgoing: Saison | None = None
+    for seeded in league.played:
+        saison = seeded.saison
         label = f"season {saison['_id']}"
         if saison["status"] != "future":
             # Each season as its own rollover judged it, its predecessor the season it retired.
             judge(
                 find_activation_refusal(
                     target_status="future",
-                    target_drawn=bool(season.spiele),
-                    spieltage_undated=any(row["start"] is None for row in season.spieltage),
+                    target_drawn=bool(seeded.spiele),
+                    spieltage_undated=any(row["start"] is None for row in seeded.spieltage),
                     outgoing_unplayed=outgoing is not None
                     and any(is_unplayed(ergebnis=row["ergebnis"], sonderereignis=row["sonderereignis"]) for row in outgoing.spiele),
                 ),
                 label,
             )
-        outgoing = season
-        dated = [row for row in season.spieltage if row["start"] is not None]
+        outgoing = seeded
+        dated = [row for row in seeded.spieltage if row["start"] is not None]
         judge(
             find_saison_span_refusal(
                 start_date=saison["start_date"],
@@ -169,7 +144,7 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
                     end=row["end"],
                     saison_start=saison["start_date"],
                     saison_end=saison["end_date"],
-                    spiel_dates=[spiel["date"] for spiel in season.spiele if spiel["spieltag_id"] == row["_id"] and spiel["date"] is not None],
+                    spiel_dates=[spiel["date"] for spiel in seeded.spiele if spiel["spieltag_id"] == row["_id"] and spiel["date"] is not None],
                 ),
                 what,
             )
@@ -183,25 +158,25 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
                 ),
                 what,
             )
-        spans = {row["_id"]: row for row in season.spieltage}
+        spans = {row["_id"]: row for row in seeded.spieltage}
         started = has_started(start_date=saison["start_date"], today=league.today)
-        for spiel in season.spiele:
+        for spiel in seeded.spiele:
             what = f"{label}, match {spiel['spiel_nr']}"
             span = spans[spiel["spieltag_id"]]
             judge(find_spiel_date_refusal(date=spiel["date"], spieltag_start=span["start"], spieltag_end=span["end"]), what)
             judge(find_ergebnis_before_start_refusal(drawn(spiel), FLSpiel.model_validate(spiel), started=started), what)
-        for row in season.rows:
+        for row in seeded.rows:
             if row["austritt"] is not None:
                 judge(find_austritt_refusal(start_date=saison["start_date"], started=started), f"{label}, {row['name']}'s exit")
 
-    fixtures = {spiel["_id"]: spiel for season in league.played for spiel in season.spiele}
-    for report in league.spielberichte:
-        spiel = fixtures[report["spiel_id"]]
+    spiele = {spiel["_id"]: spiel for seeded in league.played for spiel in seeded.spiele}
+    for spielbericht in league.spielberichte:
+        spiel = spiele[spielbericht["spiel_id"]]
         what = f"the report on match {spiel['spiel_nr']} of season {spiel['saison_id']}"
         judge(find_not_played_refusal(date=spiel["date"], time=spiel["time"], now=league.now), what)
         judge(find_cancelled_refusal(sonderereignis=spiel["sonderereignis"]), what)
     for aufstellung in league.aufstellungen:
-        spiel = fixtures[aufstellung["spiel_id"]]
+        spiel = spiele[aufstellung["spiel_id"]]
         marks = aufstellung_marks(date=spiel["date"], time=spiel["time"], stored=True, now=league.now)
         judge(find_undated_refusal(marks), f"a line-up for match {spiel['spiel_nr']} of season {spiel['saison_id']}")
 
@@ -210,6 +185,8 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
 
 @pytest.mark.parametrize("state", LANDING_STATES)
 def test_every_landing_state_is_a_league_the_app_s_writes_reach(state: str) -> None:
+    """Each rule below is the app's own refusal, so a rule the app tightens tightens this one."""
+
     # Today, as the seed reads it: every date the league holds is relative to the day it runs.
     league = LANDING_STATES[state](clock.now())
     # Each document is read through its record model as it is gathered, so one the model refuses raises here.

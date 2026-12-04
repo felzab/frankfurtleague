@@ -1,9 +1,4 @@
-"""
-TESTS · pupils the erasure's season-after rule judges, the league they play in, and one run of the rule
-
-The league has two seasons ended, one running and one planned, so the rule keeps a squad row in the
-latest ended one and every later one. Each suite seeds it on a database of its own.
-"""
+"""Pupils the erasure's season-after rule judges, the league they play in, and one run of the rule."""
 
 from collections.abc import Mapping
 from datetime import datetime
@@ -26,10 +21,11 @@ from tests.documents import (
     team_document,
 )
 from tests.erasure import erasure_collections
+from tests.handles import wired
 
 NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
-# Two ended, one running, one planned: the rule keeps a squad row in 2025, 2026 and 2027.
+# Three ended, one running, one planned: the rule keeps a squad row in 2025, 2026 and 2027.
 LEAGUE = {"2023": "past", "2024": "past", "2025": "past", "2026": "active", "2027": "future"}
 
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607d10001")
@@ -53,7 +49,7 @@ def kader_row(spieler_id: ObjectId, saison_id: str, **fields: Any) -> dict[str, 
     return saison_spieler_document(spieler_id, saison_id, TEAM_OID, **fields)
 
 
-def registration(registrierung_id: ObjectId, email: str, *, declined: bool = False, last_name: str = "Muster") -> dict[str, Any]:
+def registrierung(registrierung_id: ObjectId, email: str, *, declined: bool = False, last_name: str = "Muster") -> dict[str, Any]:
     document = registrierung_document(
         registrierung_id,
         email,
@@ -77,17 +73,17 @@ def a_due_pupil(position: int) -> dict[Collection, list[dict[str, Any]]]:
     return {
         Collection.SPIELER: [pupil(spieler_id, address_of(position))],
         Collection.SAISON_SPIELER: [kader_row(spieler_id, "2023"), kader_row(spieler_id, "2024")],
-        Collection.REGISTRIERUNGEN: [registration(numbered(5000 + position), address_of(position), declined=True)],
+        Collection.REGISTRIERUNGEN: [registrierung(numbered(5000 + position), address_of(position), declined=True)],
     }
 
 
-def a_report_naming(position: int) -> dict[Collection, list[dict[str, Any]]]:
+def a_spielbericht_naming(position: int) -> dict[Collection, list[dict[str, Any]]]:
     """A report naming that due pupil among its scorers: what makes a pupil's erasure its costliest."""
 
-    report = spielbericht_document({"_id": numbered(7000 + position), "saison_id": "2024"})
-    report["bericht"]["scorers"][0]["spieler_id"] = numbered(position)
+    spielbericht = spielbericht_document({"_id": numbered(7000 + position), "saison_id": "2024"})
+    spielbericht["bericht"]["scorers"][0]["spieler_id"] = numbered(position)
 
-    return {Collection.SPIELBERICHTE: [report]}
+    return {Collection.SPIELBERICHTE: [spielbericht]}
 
 
 async def seeded(database: AsyncDatabase, *shapes: Mapping[Collection, list[dict[str, Any]]]) -> None:
@@ -105,7 +101,7 @@ async def the_league(database: AsyncDatabase, *, saisons: Mapping[str, str] = LE
 
 async def run(database: AsyncDatabase, client: AsyncMongoClient, **replaced: Any) -> Any:
     return await sweep_erasure(
-        saisons_collection=replaced.pop("saisons_collection", database[Collection.SAISONS]),
+        **wired(sweep_erasure, database),
         collections=erasure_collections(database, **replaced),
         db=client,
         germany_now=NOW,

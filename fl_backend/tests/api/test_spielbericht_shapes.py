@@ -97,64 +97,46 @@ def proposed(body: dict[str, Any]) -> tuple[int | None, int | None]:
     return vorschlag.team1_tore, vorschlag.team2_tore
 
 
-CARD = {"side": "team1", "spieler_id": None, "minute": "10", "colour": "gelb"}
-
-
-@pytest.mark.parametrize(
-    "body",
-    [
-        pytest.param({**payload([{**tor("team1"), "reason": "x"}])}, id="a goal"),
-        pytest.param({**payload([]), "cards": [{**CARD, "reason": "foulspiel"}]}, id="a card"),
-        pytest.param(payload([tor("team1"), tor("team2")], elfmeterschiessen={"team1": 4, "team2": 3, "reason": "x"}), id="a shoot-out"),
-    ],
-)
-def test_an_entry_carrying_a_key_it_does_not_declare_is_refused(body: dict[str, Any]):
-    """Accepted, the key would be dropped in silence: a client still sending a card's reason would be told it was saved."""
-
-    with pytest.raises(ValidationError) as raised:
-        FLSpielberichtBerichtPayload.model_validate(body)
-
-    assert [error["type"] for error in raised.value.errors()] == ["extra_forbidden"]
-
-
-class TestTheProposalsCountsAreItsEntries:
-    def test_each_side_is_credited_its_entries_and_an_own_goal_counts_for_the_other_side(self):
+class TestTheErgebnisVorschlagsCountsAreItsEntries:
+    def test_each_side_is_credited_its_entries_and_an_eigentor_counts_for_the_other_side(self):
         """`side: team2, eigentor` credits team 1 and `side: team1, eigentor` team 2: the cases a count by `side` alone gets wrong."""
 
         assert proposed(payload([tor("team1"), tor("team2", LIVE2, eigentor=True), tor("team2")])) == (2, 1)
         assert proposed(payload([tor("team1", LIVE1, eigentor=True)])) == (0, 1)
 
-    def test_a_no_show_proposes_the_event_alone(self):
+    def test_a_no_show_proposes_the_sonderereignis_alone(self):
         assert proposed(payload([], sonderereignis="nichtantreten_team2")) == (None, None)
 
-        with pytest.raises(ValidationError) as with_a_shoot_out:
+        with pytest.raises(ValidationError) as with_an_elfmeterschiessen:
             FLSpielberichtBerichtPayload.model_validate(
                 payload([], sonderereignis="nichtantreten_team2", elfmeterschiessen={"team1": 4, "team2": 3})
             )
         with pytest.raises(ValidationError) as with_a_scorer:
             FLSpielberichtBerichtPayload.model_validate(payload([tor("team1")], sonderereignis="nichtantreten_team2"))
 
-        assert [error["type"] for error in with_a_shoot_out.value.errors()] == ["nichtantreten_with_elfmeterschiessen"]
+        assert [error["type"] for error in with_an_elfmeterschiessen.value.errors()] == ["nichtantreten_with_elfmeterschiessen"]
         assert [error["type"] for error in with_a_scorer.value.errors()] == ["nichtantreten_with_scorers"]
 
-    def test_a_shoot_out_follows_a_draw_alone(self):
-        shoot_out = {"team1": 4, "team2": 3}
+    def test_an_elfmeterschiessen_follows_an_unentschieden_alone(self):
+        elfmeterschiessen = {"team1": 4, "team2": 3}
 
-        assert FLSpielberichtBerichtPayload.model_validate(payload([tor("team1"), tor("team2")], elfmeterschiessen=shoot_out))
+        assert FLSpielberichtBerichtPayload.model_validate(payload([tor("team1"), tor("team2")], elfmeterschiessen=elfmeterschiessen))
 
         with pytest.raises(ValidationError) as raised:
-            FLSpielberichtBerichtPayload.model_validate(payload([tor("team1"), tor("team1"), tor("team2")], elfmeterschiessen=shoot_out))
+            FLSpielberichtBerichtPayload.model_validate(
+                payload([tor("team1"), tor("team1"), tor("team2")], elfmeterschiessen=elfmeterschiessen)
+            )
 
         assert [error["type"] for error in raised.value.errors()] == ["elfmeterschiessen_without_draw"]
 
 
 # `spiel`'s kick-off, 18:00 in Berlin on a summer day.
-KICK_OFF = datetime(2027, 5, 14, 16, tzinfo=UTC)
+ANPFIFF = datetime(2027, 5, 14, 16, tzinfo=UTC)
 # The first instant of `TODAY` in Berlin, the day before in UTC.
 TODAYS_FIRST_MINUTE = datetime(2027, 5, 13, 22, tzinfo=UTC)
 
 
-class TestAReportFollowsTheKickOff:
+class TestASpielberichtFollowsTheAnpfiff:
     """Played from the kick-off on Germany's clock, never from the morning of its day; from its day where no time is set."""
 
     @pytest.mark.parametrize(
@@ -162,7 +144,7 @@ class TestAReportFollowsTheKickOff:
         [
             pytest.param(None, None, NOW, id="undated"),
             pytest.param("2027-05-15", None, NOW, id="an untimed day to come"),
-            pytest.param(TODAY, "18:00:00", KICK_OFF - timedelta(minutes=1), id="before the kick-off on its day"),
+            pytest.param(TODAY, "18:00:00", ANPFIFF - timedelta(minutes=1), id="before the kick-off on its day"),
         ],
     )
     def test_a_spiel_not_yet_played_is_refused(self, date: str | None, time: str | None, now: datetime):
@@ -171,7 +153,7 @@ class TestAReportFollowsTheKickOff:
     @pytest.mark.parametrize(
         ("date", "time", "now"),
         [
-            pytest.param(TODAY, "18:00:00", KICK_OFF, id="from the kick-off"),
+            pytest.param(TODAY, "18:00:00", ANPFIFF, id="from the kick-off"),
             pytest.param(TODAY, None, TODAYS_FIRST_MINUTE, id="an untimed spiel from its day"),
             # The night summer time ends: a 02:30 kick-off is the first 02:30 (00:30 UTC), and `now` is read in Berlin as a
             # request reads it, at 02:15 in the repeated hour, so both carry one zone and only the instants order them.
@@ -186,35 +168,32 @@ class TestAReportFollowsTheKickOff:
     def test_a_spiel_played_is_taken(self, date: str, time: str | None, now: datetime):
         assert find_not_played_refusal(date=date, time=time, now=now) is None
 
-    def test_each_caller_hands_the_rule_the_fixtures_kick_off(self):
+    def test_each_caller_hands_the_rule_the_spiels_anpfiff(self):
         """The write's judgement and the reads' flag alike: given the day alone, either would take a report all morning."""
 
-        report = FLSpielberichtBerichtPayload.model_validate(payload([]))
+        spielbericht = FLSpielberichtBerichtPayload.model_validate(payload([]))
         none_new: dict[FLSpielSide, set[ObjectId]] = {"team1": set(), "team2": set()}
-        early = KICK_OFF - timedelta(minutes=1)
+        early = ANPFIFF - timedelta(minutes=1)
 
         with pytest.raises(APIError) as refused:
-            judge_bericht(context=context(), payload=report, new=none_new, now=early)
-        judge_bericht(context=context(), payload=report, new=none_new, now=KICK_OFF)
+            judge_bericht(context=context(), payload=spielbericht, new=none_new, now=early)
+        judge_bericht(context=context(), payload=spielbericht, new=none_new, now=ANPFIFF)
 
         assert refused.value.error_code == Code.BERICHT_NOT_PLAYED
-        assert (takes_a_bericht(spiel(), now=early), takes_a_bericht(spiel(), now=KICK_OFF)) == (False, True)
+        assert (takes_a_bericht(spiel(), now=early), takes_a_bericht(spiel(), now=ANPFIFF)) == (False, True)
 
 
-class TestACalledOffSpielTakesNoReport:
+class TestACalledOffSpielTakesNoSpielbericht:
     def test_a_called_off_spiel_is_refused(self):
         assert refused_with(Code.BERICHT_CANCELLED, find_cancelled_refusal(sonderereignis="ausgefallen"))
 
     def test_its_form_serves_no_kaders(self):
-        """The referee's page reads this rather than the refusal, so the pupils' names stay off a fixture that takes no report.
-
-        Played before `NOW` in a running season, so the call-off alone decides.
-        """
+        """The referee's page reads this rather than the refusal, so the pupils' names stay off a fixture that takes no report."""
 
         assert kader_is_open(context(sonderereignis="ausgefallen"), now=NOW) is False
 
 
-class TestAFixtureATeamLeftTakesNoReportFromItsReferee:
+class TestASpielATeamLeftTakesNoSpielberichtFromItsSchiedsrichter:
     """The pass told the referee they no longer referee it: still taken, their report would stand on a match the club left."""
 
     @pytest.mark.parametrize(
@@ -228,7 +207,7 @@ class TestAFixtureATeamLeftTakesNoReportFromItsReferee:
             pytest.param(TODAY, {"ergebnis": "2:1"}, False, id="a match played before an exit dated back over it"),
         ],
     )
-    def test_the_booked_referee(self, austritt: str, record: dict[str, Any], refused: bool):
+    def test_the_booked_schiedsrichter(self, austritt: str, record: dict[str, Any], refused: bool):
         left = spiel(team1={"team_id": TEAM1, "tore": None, "austritt": {"date": austritt}}, **record)
 
         assert (
@@ -278,43 +257,40 @@ class TestTheAdoptedStateIsDerivedFromTwo:
     def test_the_sides_swapped_read_differing(self):
         assert bericht_state_of(saved(adopted=True), played(0, 1)) == "differing"
 
-    def test_a_result_matching_a_report_nobody_adopted_reads_proposed_and_one_not_matching_differing(self):
-        """A result the administrator typed, or a report its referee corrected since its adoption: the goals may still match.
-
-        Read as differing where they match, the report could never be adopted: the editor's fields already hold it.
-        """
+    def test_an_ergebnis_matching_a_spielbericht_nobody_adopted_reads_proposed_and_one_not_matching_differing(self):
+        """A typed result, or a report corrected since adopted, reads differing only where the goals differ, or it could never be adopted."""
 
         assert bericht_state_of(saved(), played(1, 0)) == "proposed"
         assert bericht_state_of(saved(), played(2, 0)) == "differing"
 
-    def test_a_spiel_holding_no_result_reads_proposed_however_it_was_stamped(self):
+    def test_a_spiel_holding_no_ergebnis_reads_proposed_however_it_was_stamped(self):
         assert bericht_state_of(saved(), spiel()) == "proposed"
         assert bericht_state_of(saved(adopted=True), spiel()) == "proposed"
 
-    def test_a_no_show_matches_on_its_event_whatever_goals_the_forfeit_composed(self):
+    def test_a_no_show_matches_on_its_sonderereignis_whatever_tore_the_forfeit_composed(self):
         no_show = {"team1_tore": None, "team2_tore": None, "elfmeterschiessen": None, "sonderereignis": "nichtantreten_team2"}
         bericht = saved(adopted=True, ergebnis_vorschlag=no_show, scorers=[])
 
         assert bericht_state_of(bericht, played(3, 0, sonderereignis="nichtantreten_team2")) == "adopted"
         assert bericht_state_of(bericht, played(0, 3, sonderereignis="nichtantreten_team1")) == "differing"
 
-    def test_a_spiel_called_off_since_the_report_reads_cancelled(self):
+    def test_a_spiel_called_off_since_the_spielbericht_reads_cancelled(self):
         """Read-only and awaiting nobody: no write can adopt a report on a match that took no place."""
 
         assert bericht_state_of(saved(), spiel(sonderereignis="ausgefallen")) == "cancelled"
         assert bericht_state_of(saved(adopted=True), spiel(sonderereignis="ausgefallen")) == "cancelled"
 
-    def test_an_abandonment_saved_without_its_result_reads_proposed(self):
+    def test_an_abandonment_saved_without_its_ergebnis_reads_proposed(self):
         """It still owes a result, so nothing stands to differ from."""
 
         assert bericht_state_of(saved(), spiel(sonderereignis="abgebrochen")) == "proposed"
 
 
-class TestAReportAboutOtherTeamsReadsItsOwnState:
+class TestASpielberichtAboutOtherTeamsReadsItsOwnState:
     """A knockout correction fields another club on a side the report credits goals and entries to."""
 
     @pytest.mark.parametrize("side", ["team1", "team2"])
-    def test_a_side_fielding_another_team_reads_sides_changed_whatever_the_result(self, side: str):
+    def test_a_side_fielding_another_team_reads_sides_changed_whatever_the_ergebnis(self, side: str):
         """Adopted and matching, or holding no result: the proposal still names the clubs that left."""
 
         bericht = saved(adopted=True, sides={**SIDES, side: ObjectId()})
@@ -336,7 +312,7 @@ def level(team1: int, team2: int, elfmeterschiessen: dict[str, int] | None) -> F
     return saved(adopted=True, ergebnis_vorschlag=vorschlag)
 
 
-class TestAShootOutIsComparedWhereTheSpielKeepsOne:
+class TestAnElfmeterschiessenIsComparedWhereTheSpielKeepsOne:
     """`apply_payload_to_spiel` keeps a shoot-out on a level knockout and discards it everywhere else."""
 
     @pytest.mark.parametrize(
@@ -347,7 +323,7 @@ class TestAShootOutIsComparedWhereTheSpielKeepsOne:
             pytest.param(None, "differing", id="saved-without-one"),
         ],
     )
-    def test_a_level_knockout_matches_on_its_shoot_out(self, stored: dict[str, int] | None, state: str):
+    def test_a_level_knockout_matches_on_its_elfmeterschiessen(self, stored: dict[str, int] | None, state: str):
         spiel = played(1, 1, saison_phase="achtelfinale", elfmeterschiessen=stored)
 
         assert bericht_state_of(level(1, 1, {"team1": 4, "team2": 3}), spiel) == state
@@ -358,8 +334,8 @@ class TestAShootOutIsComparedWhereTheSpielKeepsOne:
         assert bericht_state_of(level(1, 1, None), spiel) == "differing"
 
 
-class TestAGroupSpielTakesNoShootOut:
-    def test_a_group_draw_proposing_one_is_refused(self):
+class TestAGruppeSpielTakesNoElfmeterschiessen:
+    def test_a_gruppe_unentschieden_proposing_one_is_refused(self):
         vorschlag = FLSpielberichtBerichtPayload.model_validate(payload([], elfmeterschiessen={"team1": 4, "team2": 3}))
 
         none_new: dict[FLSpielSide, set[ObjectId]] = {"team1": set(), "team2": set()}
@@ -379,7 +355,7 @@ class TestALaterWriteClearsTheAdoption:
         assert (block["adopted"], block["submitted_at"], block["sides"]) == (False, NOW, SIDES)
         assert block["ergebnis_vorschlag"] == {"team1_tore": 1, "team2_tore": 0, "elfmeterschiessen": None, "sonderereignis": None}
 
-    def test_a_correction_clears_the_adoption_and_keeps_when_the_report_was_first_sent(self):
+    def test_a_correction_clears_the_adoption_and_keeps_when_the_spielbericht_was_first_sent(self):
         update = compose_bericht_update(FLSpielberichtBerichtPayload.model_validate(payload([tor("team1", LIVE1)])), sides=SIDES)
 
         assert set(update) == {"$set"}

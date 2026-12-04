@@ -6,12 +6,10 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.bewerbungen.services import form_window_state, saison_takes_bewerbungen
 from app.api.saisons.schemas import FIRST_SAISON_RULES, FLSaisonRules
 from app.api.saisons.services import next_saison_id
-from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternal, FLSpielJoinedInternalListAdapter, has_taken_place
+from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielJoinedInternalListAdapter
 from app.api.spiele.services import build_spiele_pipeline
-from app.core.crud import aggregate_many_from_db, pull_one_from_db, pull_whole_from_db
-from app.core.exceptions import DocumentNotFoundError
+from app.core.crud import aggregate_many_from_db, pull_whole_from_db
 from app.core.readonly import ReadCollection
-from app.shared.saison import SAISON_NOT_ENDED_FILTER
 
 CURRENT_SAISON_FILTER = {"status": "active"}
 
@@ -25,22 +23,16 @@ class CreateState(NamedTuple):
 
 
 def listed_create_state(saisons_raw: Iterable[Mapping[str, Any]]) -> tuple[str, bool]:
-    """The id the next create mints and whether a `future` season stands, judged over every season by `pull_create_state`'s rule.
+    """The id the next create mints and whether a `future` season stands, judged over every season already read."""
 
-    For the list, which already holds every season: the create reads its two facts in its own transaction instead.
-    """
+    saisons = list(saisons_raw)
+    newest = max((str(raw["_id"]) for raw in saisons), default=None)
 
-    seasons = list(saisons_raw)
-    newest = max((str(raw["_id"]) for raw in seasons), default=None)
-
-    return next_saison_id(newest), any(raw["status"] == "future" for raw in seasons)
+    return next_saison_id(newest), any(raw["status"] == "future" for raw in saisons)
 
 
 async def pull_create_state(*, saisons_collection: ReadCollection, session: AsyncClientSession | None = None) -> CreateState:
-    """What the create judges and makes.
-
-    The rules are the newest season's, the likeliest value, or the league's first season's where none is stored.
-    """
+    """What the create judges and makes, carrying on the newest season's rules, or the league's first season's where none is stored."""
 
     newest = await saisons_collection.find_one({}, projection={"_id": 1, "rules": 1}, sort=[("_id", -1)], session=session)
     future = await saisons_collection.find_one({"status": "future"}, projection={"_id": 1}, session=session)
@@ -52,20 +44,14 @@ async def pull_create_state(*, saisons_collection: ReadCollection, session: Asyn
     )
 
 
-async def pull_governing_saison_id(saisons_collection: ReadCollection, session: AsyncClientSession | None = None) -> str | None:
-    """The season a count of seasons is reckoned from: the running one.
+async def pull_governing_saison_id(saisons_collection: ReadCollection, session: AsyncClientSession) -> str | None:
+    """The running season a count of seasons is reckoned from, or `None` where none runs, for the caller to judge."""
 
-    `None` rather than a 404 where none runs, so the caller decides what that means.
-    """
+    running = await saisons_collection.find_one(CURRENT_SAISON_FILTER, projection=["_id"], session=session)
 
-    try:
-        running = await pull_one_from_db(collection=saisons_collection, db_filter=CURRENT_SAISON_FILTER, projection=["_id"], session=session)
-    except DocumentNotFoundError:
-        # Never the newest `past` season instead: after the first activation no route leaves the
-        # league without a running one, and a ban counted from a guessed season bars a person for the wrong five.
-        return None
-
-    return str(running["_id"])
+    # Never the newest `past` season instead: after the first activation no route leaves the
+    # league without a running one, and a ban counted from a guessed season bars a person for the wrong five.
+    return None if running is None else str(running["_id"])
 
 
 class LandingWindows(NamedTuple):
@@ -73,27 +59,22 @@ class LandingWindows(NamedTuple):
 
     # The season taking applications today, its window and status alone.
     open: Mapping[str, Any] | None
-    # The day the next window opens.
     opens_on: str | None
 
 
 async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str) -> LandingWindows:
-    """The season taking applications today and the day the next window opens, each `None` where there is none.
-
-    Judged over every season not yet ended by the rules the submission refuses on and the form's page reads, and never
-    by a filter restating them, so the landing cannot offer a window the submission refuses, nor word one otherwise
-    than the form. Newest season id first, ids being years: two open windows is a state an administrator can create, and
-    an arbitrary pick would move between reads.
-    """
+    """The season taking applications today and the day the next window opens, each `None` where there is none."""
 
     candidates = await pull_whole_from_db(
         collection=saisons_collection,
-        db_filter=SAISON_NOT_ENDED_FILTER,
+        db_filter={"status": {"$ne": "past"}},
+        # Newest first, since an administrator can open two windows and an arbitrary pick would move between reads.
         sort_by=[("_id", -1)],
         projection=["bewerbung", "status"],
     )
     windowed = [raw for raw in candidates if raw.get("bewerbung") is not None]
 
+    # By the rules the submission refuses on, never a filter restating them, so the landing offers no window it refuses.
     return LandingWindows(
         open=next(
             (raw for raw in windowed if saison_takes_bewerbungen(saison_status=raw["status"], bewerbung=raw["bewerbung"], today=today)),
@@ -110,37 +91,8 @@ async def pull_landing_windows(*, saisons_collection: ReadCollection, today: str
     )
 
 
-async def saisons_with_a_spiel_taken_place(
-    *,
-    spiele_collection: ReadCollection,
-    saison_ids: Collection[str],
-    # Required, `None` included: a transactional caller that forgot it would read outside its
-    # snapshot in silence, so the omission has to be a TypeError at the call.
-    session: AsyncClientSession | None,
-) -> set[str]:
-    """The seasons among these holding a fixture that has taken place, which fixes a season's start (`saison_start_taken_place`).
-
-    Judged by `has_taken_place`, never by a filter restating it, in one read over every season asked about, whose cursor
-    stops once every one of them is found.
-    """
-
-    found: set[str] = set()
-    async with spiele_collection.find({"saison_id": {"$in": list(saison_ids)}}, ["saison_id", *TAKEN_PLACE_FIELDS], session=session) as spiele:
-        async for spiel in spiele:
-            if has_taken_place(spiel):
-                found.add(spiel["saison_id"])
-                if found.issuperset(saison_ids):
-                    break
-
-    return found
-
-
 async def pull_finale_by_saison(*, spiele_collection: ReadCollection, saison_ids: Collection[str]) -> dict[str, list[FLSpielJoinedInternal]]:
-    """Each of these seasons' Finale matches, joined as every match read joins them, keyed by season; a season holding none is absent.
-
-    One read for every season asked about: `build_spiele_pipeline` marks the match for third place per fixture's own season,
-    so `decided_podium` reads each season's list as it reads the landing's.
-    """
+    """Each of these seasons' Finale matches, joined as every match read joins them, keyed by season; a season holding none is absent."""
 
     by_saison: dict[str, list[FLSpielJoinedInternal]] = {}
     for spiel in FLSpielJoinedInternalListAdapter.validate_python(
@@ -155,10 +107,7 @@ async def pull_finale_by_saison(*, spiele_collection: ReadCollection, saison_ids
 
 
 async def count_teams_by_saison(*, saison_teams_collection: ReadCollection, saison_ids: Collection[str]) -> dict[str, int]:
-    """How many clubs each of these seasons holds, counted on every read; a season holding none is absent.
-
-    Every row, a club that left included: a team never leaves a season, and the season's Teams page lists it with its Austritt.
-    """
+    """How many clubs each of these seasons holds, a club that left included, counted on every read; a season holding none is absent."""
 
     rows = await aggregate_many_from_db(
         collection=saison_teams_collection,
@@ -169,10 +118,7 @@ async def count_teams_by_saison(*, saison_teams_collection: ReadCollection, sais
 
 
 async def count_spiele_by_saison(*, spiele_collection: ReadCollection, saison_ids: Collection[str]) -> dict[str, int]:
-    """How many fixtures each of these seasons holds, counted on every read; a season holding none is absent.
-
-    Off the stored fixtures, which every draw write judges, never off a stored copy of the count.
-    """
+    """How many fixtures each of these seasons holds, counted on every read; a season holding none is absent."""
 
     rows = await aggregate_many_from_db(
         collection=spiele_collection,

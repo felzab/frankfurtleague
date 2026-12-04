@@ -1,10 +1,4 @@
-"""Read every stored document back through its record model, and name each one that model refuses.
-
-Read-only, for after a migration's files have run: `python -m app.readback` in the backend's container.
-It prints a document's id and the location of each error, never a value, and closes on a count of the
-documents read and refused. It exits 0 when every document validates, 1 when any is refused, 2 when its
-settings could not be loaded or the database could not be read, and 3 when the read-back itself failed.
-"""
+"""Read every stored document back through its record model, and name each one that model refuses."""
 
 import asyncio
 import traceback

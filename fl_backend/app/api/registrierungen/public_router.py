@@ -14,7 +14,6 @@ from app.api.registrierungen.schemas import (
     FLPostRegistrierungPayload,
     FLRegistrierungConfirmationPayload,
     FLRegistrierungConfirmationViewConfirmed,
-    FLRegistrierungConfirmationViewExpired,
     FLRegistrierungConfirmationViewResponse,
     FLRegistrierungConfirmationViewValid,
 )
@@ -27,9 +26,9 @@ from app.api.registrierungen.services import (
     confirmation_mail,
     find_already_confirmed_refusal,
     find_closed_refusal,
-    find_expired_token_refusal,
     find_stufe_refusal,
     find_team_departed_refusal,
+    link_is_over,
     saison_takes_registrierungen,
     state_of,
 )
@@ -37,7 +36,7 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import entry_is_a_nominee
 from app.api.spieler.crud import pull_kader_room
 from app.api.spieler.services import find_full_kader_refusal
-from app.core.clock import days_after, utc_stamp
+from app.core.clock import utc_stamp
 from app.core.collections import Collection
 from app.core.crud import patch_one_in_db, post_one_to_db, pull_by_token, pull_one_from_db, refuse, refuse_faults
 from app.core.dependencies import (
@@ -64,40 +63,33 @@ from app.core.security import BASE_TIER
 from app.core.transactions import transact
 from app.shared.einwilligung import find_self_media_refusal
 from app.shared.idempotency import build_key_filter
-from app.shared.links import find_age_refusal
+from app.shared.links import confirmation_deadline_from, find_age_refusal, find_expired_token_refusal
 from app.shared.schemas.bounds import (
     BIRTH_DATE_MAX_AGE_YEARS,
-    CONFIRMATION_DEADLINE_DAYS,
     REGISTRIERUNG_MIN_AGE_YEARS,
 )
-from app.shared.schemas.confirmation import FLTokenPayload
+from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice
-from app.shared.schemas.responses import FLCreatedResponse
 from app.shared.tokens import hash_token
 
 router = APIRouter(prefix="/registrierungen", dependencies=BASE_TIER)
 
 
-# What a season read takes for this tier: the rules, whole so they validate as the season's model, of which the two a
-# form is bounded by reach the holder; the window, whose `end` reaches the holder as the Nachnominierung verdict alone;
-# and the status the page words a closed link with. No other field of a season reaches an invite's holder.
+# What a season read takes for this tier, the rules whole so they validate as the season's model, and the only fields
+# of a season that reach an invite's holder.
 SAISON_PROJECTION = ["registrierung", "rules", "status"]
 
 # What a season row serves this tier: the name the club plays the season under, and the Austritt that kills its link.
 JUNCTION_PROJECTION = {"name": 1, "austritt": 1}
 
-# `resolve_public_saison` is deliberately not called below, where every other base-tier season read
-# calls it: a link minted for a season that takes no registration today, a `future` one among them,
-# reads as closed rather than as a season nobody knows. The invite authorises instead.
+# No `resolve_public_saison` below, the invite authorising instead, so a link minted for a season taking no registration
+# today, a `future` one among them, reads as closed rather than as a season nobody knows.
 
 
 async def _team_departed(
     *, saison_teams_collection: ReadCollection, registrierung_raw: Mapping[str, Any], session: AsyncClientSession | None = None
 ) -> bool:
-    """Whether this registration's club has left the season: by an exit, on the record's presence, or by a replacement, which leaves it no row.
-
-    A registration is taken only from a club holding a row, so a missing one is that club replaced, and it admits nobody.
-    """
+    """Whether this registration's club has left the season, by an exit or by a replacement, which leaves it no row and admits nobody."""
 
     junction_raw = await saison_teams_collection.find_one(
         {"saison_id": registrierung_raw["saison_id"], "team_id": registrierung_raw["team_id"]}, JUNCTION_PROJECTION, session=session
@@ -107,11 +99,7 @@ async def _team_departed(
 
 
 async def _open_invitation(*, invitations_collection: ReadCollection, token: str, session: AsyncClientSession | None = None) -> Any:
-    """The live invite a presented link opens, or a refusal.
-
-    One code for unknown and for revoked, the reason `link_invalid` records: nothing tells a
-    stranger's guess from a link an administrator replaced.
-    """
+    """The live invite a presented link opens, or one refusal for unknown and revoked alike, which tells a guess nothing."""
 
     invitation_raw = await invitations_collection.find_one(find_live_invitation_filter(token_hash=hash_token(token)), session=session)
     refuse(find_unknown_invitation_refusal(invitation_raw=invitation_raw))
@@ -172,8 +160,8 @@ async def post_invitation_view(
         saison_status=saison_raw["status"],
         running=saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=saison_raw.get("registrierung")),
         allowed_stufen=rules.allowed_stufen,
-        # The same junction row the submission judges `registrierung_closed` on, so the page words
-        # the state before anything is typed rather than after a whole form is filled in.
+        # The same junction row the submission judges, so the page words the state before anything
+        # is typed rather than after a whole form is filled in.
         team_entered=junction_raw is not None,
         kader_free=find_full_kader_refusal(room=room, nominee=nominee) is None,
         nachnominierung=nominee,
@@ -182,7 +170,7 @@ async def post_invitation_view(
 
 @router.post(
     "",
-    status_code=201,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Register through a team's link",
 )
 async def post_registrierung(
@@ -200,24 +188,21 @@ async def post_registrierung(
     # Version 4 alone: a guessable key lets a stranger store a registration under it first, and the
     # pupil's own press is then answered as that one.
     idempotency_key: Annotated[UUID4, Header()],
-) -> FLCreatedResponse:
+) -> None:
     """Store one pupil's registration for the team and season the link belongs to, and owe its confirmation mail.
 
-    A press repeating a stored `Idempotency-Key` answers the registration the first one stored, whatever its body says,
-    and owes no second mail.
+    A press repeating a stored `Idempotency-Key` answers as the first one did, whatever its body says, and owes no second
+    mail.
     """
 
     key = str(idempotency_key)
 
-    async def store_or_replay(session: AsyncClientSession) -> FLCreatedResponse:
-        # Before every judgement: a replay answers what the first request did, even where the invite
-        # has been revoked or the window has closed since.
-        # The id alone: the registration its first press stored, whose mail that press owed. A form whose details
-        # changed sends a new key. The key goes with its registration: a press after the row was admitted or lapsed is
-        # a new registration, and one after a decline answers the declined row until the sweep erases it.
+    async def store_or_replay(session: AsyncClientSession) -> None:
+        # Before every judgement, so a replay answers what the first request did even past a revoked invite or a closed
+        # window, the key going with its registration and replaying after a decline until the sweep erases the row.
         stored = await registrierungen_collection.find_one(build_key_filter(key=key), ["_id"], session=session)
         if stored is not None:
-            return FLCreatedResponse(created_id=stored["_id"])
+            return
 
         invitation_raw = await _open_invitation(invitations_collection=invitations_collection, token=registrierung_data.token, session=session)
         saison_id = str(invitation_raw["saison_id"])
@@ -240,6 +225,8 @@ async def post_registrierung(
                 saison_status=saison_raw["status"], registrierung=saison_raw.get("registrierung"), entered=junction_raw is not None
             )
         )
+        # The closed refusal has raised where the club holds no row.
+        assert junction_raw is not None
 
         refuse(find_stufe_refusal(stufe=registrierung_data.stufe, allowed_stufen=rules.allowed_stufen))
 
@@ -267,7 +254,7 @@ async def post_registrierung(
             session=session,
         )
 
-        deadline = days_after(day=today, days=CONFIRMATION_DEADLINE_DAYS)
+        deadline = confirmation_deadline_from(today=today)
 
         created = await post_one_to_db(
             collection=registrierungen_collection,
@@ -275,7 +262,6 @@ async def post_registrierung(
                 **compose_registrierung(
                     saison_id=saison_id,
                     team_id=team_id,
-                    invitation_id=invitation_raw["_id"],
                     first_name=registrierung_data.first_name,
                     last_name=registrierung_data.last_name,
                     email=str(registrierung_data.email),
@@ -299,9 +285,8 @@ async def post_registrierung(
                     registrierung_id=registrierung_id,
                     key=f"{Collection.REGISTRIERUNGEN}/{registrierung_id}/confirmation",
                     address=str(registrierung_data.email),
-                    # Off the invite the token opened. `or {}` for the type checker alone: `refuse` above has raised where
-                    # the row is missing.
-                    team=str((junction_raw or {}).get("name", "")),
+                    # Off the invite the token opened.
+                    team=str(junction_raw["name"]),
                     saison_id=saison_id,
                     deadline=deadline,
                 )
@@ -311,11 +296,9 @@ async def post_registrierung(
             now=germany_now,
         )
 
-        return FLCreatedResponse(created_id=registrierung_id)
-
     # The key lookup is the transaction's first read: a first press committed before this snapshot is
     # found, and one committed after it makes the anchor or the insert a write conflict `transact` retries.
-    return await transact(db, store_or_replay)
+    await transact(db, store_or_replay)
 
 
 # The confirmation link's two endpoints: the token is the whole credential, so both are base-tier as
@@ -350,7 +333,7 @@ async def get_confirmation_view(
         # The stamp that makes the state, so the day is there.
         return FLRegistrierungConfirmationViewConfirmed(state=state, answered_at=raw["einwilligung"]["confirmed_at"])
     if state == "expired":
-        return FLRegistrierungConfirmationViewExpired(state=state)
+        return FLConfirmationViewExpired(state=state)
 
     # `find_one` rather than `pull_one_from_db`: no team is ever deleted, so a miss is a broken
     # invariant rather than a 404 this view could answer, and never an empty slot in the consent text.
@@ -400,7 +383,11 @@ async def post_confirmation(
         # or their club's departure is told their answer stands, never that the link expired.
         refuse(find_already_confirmed_refusal(einwilligung=raw.get("einwilligung")))
         departed = await _team_departed(saison_teams_collection=saison_teams_collection, registrierung_raw=raw, session=session)
-        refuse(find_expired_token_refusal(confirmation=raw.get("confirmation"), status=raw.get("status"), departed=departed, today=today))
+        refuse(
+            find_expired_token_refusal(
+                over=link_is_over(confirmation=raw["confirmation"], status=raw.get("status"), departed=departed, today=today)
+            )
+        )
         # The pupil's own floor and never a contact seat's, so raising one cannot silently raise the other.
         age = find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=REGISTRIERUNG_MIN_AGE_YEARS)
         # The media switch is judged on the birthdate, which means nothing once refused.

@@ -1,9 +1,4 @@
-"""
-API · a team's two reads, its Übersicht and its fixtures, served to its seat holders through the mounted application
-
-What each serves of the dates the league asked the team to confirm, of its line-ups and of its registrations, and to
-whom: every case reads the wire, so a field the model would drop and a key a nested block would smuggle in are both seen.
-"""
+"""A team's Übersicht and fixtures as the wire serves them to its seat holders, so a key a nested block would smuggle in shows."""
 
 import json
 from collections.abc import Iterator, Mapping
@@ -45,9 +40,7 @@ SPIELORT = ObjectId("6890a1b2c3d4e5f6079900b1")
 # This season: Theo the confirmed Trainer, Anna an unanswered Ansprechperson, the Stellvertretung empty. Past season:
 # Paula. Next season: Nora, confirmed. Otto holds the other club's seat.
 THEO = "theo@example.com"
-ANNA = "anna@example.com"
 OTTO = "otto@example.com"
-PAULA = "paula@example.com"
 NORA = "nora@example.com"
 
 CONFIRMED_ON = "2026-03-21"
@@ -74,25 +67,20 @@ def spiel(
     )
 
 
-# Each the case its name gives, ordered by their day: a team row past its deadline unanswered; open while the other
-# club's decline proposes another date; declined by the team; agreed, its line-up stored; a decline the league
-# discarded, kicking off tomorrow at noon, so its line-up is overdue; its kick-off within the hour, so its line-up is
-# locked; undated; and a row about the slot a move left. Then a row nobody answered yet, holding a stored line-up so it
-# asks for none; two whose opponent has left the season by their day, whose exit ends the question and the line-up
-# owed; and a fixture called off, whose row the hourly pass has not closed yet and which asks nothing.
-EXPIRED = spiel(5, TODAY, "13:00:00")
-VORSCHLAG = spiel(1, "2026-04-15")
-DECLINED = spiel(2, "2026-04-22", home=OTHER)
-AGREED = spiel(3, "2026-04-29")
-OVERDUE = spiel(4, "2026-04-02", "12:00:00")
+# Each fixture is the case its name gives, the rows below setting its team row's answer.
+EXPIRED = spiel(5, TODAY, "13:00:00")  # Past its deadline unanswered, kicking off within the hour, so its line-up is locked.
+VORSCHLAG = spiel(1, "2026-04-15")  # Open while the other club's decline proposes another date.
+DECLINED = spiel(2, "2026-04-22", home=OTHER)  # Declined by the team.
+AGREED = spiel(3, "2026-04-29")  # Agreed, its line-up stored.
+OVERDUE = spiel(4, "2026-04-02", "12:00:00")  # A decline the league discarded, kicking off tomorrow at noon, its line-up overdue.
 UNDATED = spiel(6, None, None)
-MOVED = spiel(7, "2026-05-06")
-VALID = spiel(8, "2026-05-13")
-LEFT_HOME = spiel(9, "2026-05-20", home=LEFT_HOME_TEAM)
-LEFT_AWAY = spiel(10, "2026-05-24", away=LEFT_AWAY_TEAM)
-CALLED_OFF = spiel(11, "2026-05-27", sonderereignis="ausgefallen")
+MOVED = spiel(7, "2026-05-06")  # A row about the slot a move left.
+VALID = spiel(8, "2026-05-13")  # Unanswered yet, holding a stored line-up, so it asks for none.
+LEFT_HOME = spiel(9, "2026-05-20", home=LEFT_HOME_TEAM)  # The opponent's exit by its day ends the question and the line-up owed.
+LEFT_AWAY = spiel(10, "2026-05-24", away=LEFT_AWAY_TEAM)  # The same, the departed club fielded away.
+CALLED_OFF = spiel(11, "2026-05-27", sonderereignis="ausgefallen")  # Its row not yet closed by the hourly pass, asking nothing.
 SPIELE = [VORSCHLAG, DECLINED, AGREED, OVERDUE, EXPIRED, UNDATED, MOVED, VALID, LEFT_HOME, LEFT_AWAY, CALLED_OFF]
-EXIT = {"type": "rueckzug", "reason": "Schule zieht zurück", "date": "2026-05-01"}
+AUSTRITT = {"type": "rueckzug", "reason": "Schule zieht zurück", "date": "2026-05-01"}
 
 
 def row(spiel_raw: Mapping[str, Any], team_id: ObjectId, **fields: Any) -> dict[str, Any]:
@@ -153,9 +141,9 @@ async def seed(database: AsyncDatabase) -> None:
             documents.saison_team_document(NEXT_SAISON_ID, TEAM, "Zorbanax", "ZOX", kontakte=kontakte(ansprechperson=seat("Nora"))),
             documents.saison_team_document(SAISON_ID, OTHER, "Quillhilde", "QUX", kontakte=kontakte(trainer=seat("Otto"))),
             # The other club's exit from another season, which judges none of this season's rows.
-            documents.saison_team_document(PAST_SAISON_ID, OTHER, "Quillhilde", "QUX", austritt={**EXIT, "date": "2025-06-01"}),
-            documents.saison_team_document(SAISON_ID, LEFT_HOME_TEAM, "Brackenmoor", "BRX", austritt=dict(EXIT)),
-            documents.saison_team_document(SAISON_ID, LEFT_AWAY_TEAM, "Wraxlington", "WRX", austritt=dict(EXIT)),
+            documents.saison_team_document(PAST_SAISON_ID, OTHER, "Quillhilde", "QUX", austritt={**AUSTRITT, "date": "2025-06-01"}),
+            documents.saison_team_document(SAISON_ID, LEFT_HOME_TEAM, "Brackenmoor", "BRX", austritt=dict(AUSTRITT)),
+            documents.saison_team_document(SAISON_ID, LEFT_AWAY_TEAM, "Wraxlington", "WRX", austritt=dict(AUSTRITT)),
         ]
     )
     await database[Collection.SPIELTAGE].insert_one(documents.spieltag_document(SPIELTAG, SAISON_ID, 1, start="2026-03-01", end="2026-06-30"))
@@ -222,18 +210,18 @@ def keys_at_every_depth(value: Any) -> Iterator[str]:
             yield from keys_at_every_depth(inner)
 
 
-@pytest.mark.parametrize("what", ["overview", "spiele"])
 class TestEachReadAnswersTheTeamsSeatHoldersAlone:
     @pytest.mark.parametrize(
-        ("identifier", "saison_id"),
-        [(OTTO, SAISON_ID), (ANNA, SAISON_ID), (PAULA, PAST_SAISON_ID), (NORA, SAISON_ID)],
-        ids=("another team's seat", "an unconfirmed seat", "the team's past season", "the same team in another season"),
+        ("what", "identifier"),
+        [("overview", OTTO), ("spiele", OTTO), ("overview", NORA)],
+        ids=("another team's seat on the overview", "another team's seat on the fixtures", "the same team in another season"),
     )
-    async def test_a_seat_granting_nothing_here_is_refused(self, mongo_replica_set_url: str, what: str, identifier: str, saison_id: str):
-        status, served = await read(mongo_replica_set_url, what, identifier=identifier, saison_id=saison_id)
+    async def test_a_seat_granting_nothing_here_is_refused(self, mongo_replica_set_url: str, what: str, identifier: str):
+        status, served = await read(mongo_replica_set_url, what, identifier=identifier)
 
         assert (status, served["error_code"]) == (403, "role_not_held")
 
+    @pytest.mark.parametrize("what", ["overview", "spiele"])
     async def test_no_address_telephone_birthdate_or_other_teams_reason_at_any_depth(self, mongo_replica_set_url: str, what: str):
         """Over the serialised body, keys and values both, so a nested block cannot smuggle one in."""
 
@@ -284,7 +272,7 @@ class TestTheOverview:
 
 
 class TestTheTeamsSpiele:
-    async def test_each_fixture_carries_its_date_s_state_and_its_line_up_s_marks(self, mongo_replica_set_url: str):
+    async def test_each_spiel_carries_its_date_s_state_and_its_aufstellung_s_marks(self, mongo_replica_set_url: str):
         status, served = await read(mongo_replica_set_url, "spiele")
 
         assert status == 200

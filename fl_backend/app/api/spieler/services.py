@@ -16,9 +16,8 @@ from app.shared.schemas.custom import CustomObjectId
 
 AS_NAME = "person"
 
-# The surname must not reach the base tier at all, so the initial is composed here rather than by a
-# serialiser a later reader could go around. The dot belongs to the value, so the
-# one page rendering it joins the two names unchanged.
+# The surname must not reach the base tier at all, so the initial is composed here rather than by a serialiser a later
+# reader could go around; the dot belongs to the value.
 PUBLIC_LAST_NAME: Mapping[str, Any] = {
     "$cond": {
         # By type, not by `$eq: null`: an absent key and a stored null both mean no surname, and an
@@ -41,10 +40,8 @@ PUBLIC_PERSON: Mapping[str, Any] = {
 # The key a nameless row sorts by, true where the join withheld the name, so those rows come after the named ones.
 _NAMELESS = "nameless"
 
-# The squad table's own order: the named rows by position and then the forename served, the nameless ones after them.
-# Fixed rather than asked for: ordering by a key reads it out whether or not the response carries it, so no caller
-# names one, and the chain stops at the forename, a surname this tier will not serve ordering nothing. The position is
-# null on a nameless row, so its place says nothing of it.
+# Fixed rather than asked for, since ordering by a key reads it out whether or not the response carries it; it stops at
+# the forename, a withheld surname ordering nothing, and a nameless row's null position says nothing of it.
 KADER_ORDER: Mapping[str, int] = {_NAMELESS: 1, "position": 1, "first_name": 1}
 
 
@@ -84,14 +81,12 @@ def build_spieler_pipeline(*, team_id: CustomObjectId, saison_id: str) -> list[M
         },
         # Strict: a squad row naming nobody is a hand edit, and serves no slot.
         {"$unwind": f"${AS_NAME}"},
-        # An allow-list: every key here is one the squad table renders. What is projected reaches the
-        # page's payload whether rendered or not, so the `stufe`, the squad flags and the joined ids are
-        # not projected.
+        # An allow-list of what the squad table renders, since what is projected reaches the page's payload whether
+        # rendered or not.
         {
             "$project": {
-                # Named to drop the squad row's id, which `$project` keeps otherwise. `spieler_id`
-                # goes unnamed: the person's id would tie every row of a pupil whose name is withheld
-                # together.
+                # Named to drop the squad row's id; `spieler_id` goes unnamed, since the person's id would tie together
+                # every row of a pupil whose name is withheld.
                 "_id": 0,
                 "first_name": f"${AS_NAME}.first_name",
                 "last_name": f"${AS_NAME}.last_name",
@@ -115,16 +110,14 @@ CAPPED_KADER_ROW: Mapping[str, Any] = {"inactive_since": None, "is_nachnominiert
 
 
 def build_live_kader_filter(*, saison_id: str, team_id: CustomObjectId, excluding_spieler_id: CustomObjectId | None) -> Mapping[str, Any]:
-    """Which rows of one squad count towards `max_kader_size`.
-
-    The writing player is out so a no-op, a reactivate of a live row, is not refused by its own place; `None` where the
-    count is asked for nobody, a registration not yet being a squad row.
-    """
+    """Which rows of one squad count towards `max_kader_size`."""
 
     return {
         "saison_id": saison_id,
         "team_id": team_id,
         **CAPPED_KADER_ROW,
+        # The writing player is out, so a no-op reactivating a live row is not refused by its own place; `None` where the
+        # count is asked for nobody, a registration not yet being a squad row.
         **({} if excluding_spieler_id is None else {"spieler_id": {"$ne": excluding_spieler_id}}),
     }
 
@@ -137,11 +130,7 @@ class KaderRoom(NamedTuple):
 
 
 def find_full_kader_refusal(*, room: KaderRoom, nominee: bool) -> APIError | None:
-    """`kader_full` where the squad takes no further entry, or `None`.
-
-    A nominee stands outside the cap. The one verdict on whether a squad takes an entry, so a write and a read cannot
-    disagree.
-    """
+    """`kader_full` where the squad takes no further entry, or `None`, a nominee standing outside the cap."""
 
     if nominee or room.size < room.cap:
         return None
@@ -152,11 +141,7 @@ def find_full_kader_refusal(*, room: KaderRoom, nominee: bool) -> APIError | Non
 def build_live_rolle_filter(
     *, saison_id: str, team_id: CustomObjectId, rolle: FLSpielerRolle, excluding_spieler_id: CustomObjectId
 ) -> Mapping[str, Any]:
-    """Which rows already hold `rolle` in this squad.
-
-    Retired rows are out, as they are for the cap: a player who left the squad is not leading it. The
-    writing player is out so a save that changes something else is not refused by their own armband.
-    """
+    """Which other live rows already hold `rolle` in this squad, so a save is never refused by the writing player's own armband."""
 
     return {
         "saison_id": saison_id,
@@ -168,10 +153,7 @@ def build_live_rolle_filter(
 
 
 def find_kader_rolle_refusal(*, rolle: FLSpielerRolle | None, taken: bool) -> FieldFault | None:
-    """Why this squad role may not be given away, or `None`.
-
-    A role is one squad row's, where a shared shirt number is refused on no write path: the model permits it on purpose.
-    """
+    """Why this squad role may not be given away, a role being one squad row's alone, or `None`."""
 
     # A row holding no role competes with nobody, which is what makes the rule at-most-one rather
     # than exactly-one: a squad still being set up has neither.
@@ -182,11 +164,7 @@ def find_kader_rolle_refusal(*, rolle: FLSpielerRolle | None, taken: bool) -> Fi
 
 
 def build_kader_pipeline(*, saison_id: str, team_id: CustomObjectId | None) -> list[Mapping[str, Any]]:
-    """Every squad row of one season, of one team or of all, live and ausgetragen alike, with its person's two names.
-
-    The person tier's read, and the Spieler list's: the surname whole, and no e-mail address, telephone
-    number, birthdate or consent record at any depth.
-    """
+    """Every squad row of one season, of one team or of all, live and ausgetragen alike, with its person's two names whole and nothing else."""
 
     return [
         {"$match": {"saison_id": saison_id, **({} if team_id is None else {"team_id": team_id})}},
@@ -226,11 +204,9 @@ def build_kader_pipeline(*, saison_id: str, team_id: CustomObjectId | None) -> l
 
 
 def shared_nummern(rows: Sequence[Mapping[str, Any]]) -> frozenset[str]:
-    """Each `nummer` two or more live rows of one squad wear, an ausgetragen row wearing none.
+    """Each `nummer` two or more live rows of one squad wear, an ausgetragen row wearing none."""
 
-    Compared as stored, never as a number: `07` is a printed shirt and not `7`.
-    """
-
+    # Compared as stored, never as a number: `07` is a printed shirt and not `7`.
     worn = Counter(row["nummer"] for row in rows if row.get("inactive_since") is None and row.get("nummer") is not None)
 
     return frozenset(nummer for nummer, wearers in worn.items() if wearers > 1)
@@ -249,7 +225,7 @@ def mark_shared_nummern(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any
 
 
 def build_held_rollen_filter(*, saison_id: str, team_id: CustomObjectId, excluding_spieler_id: CustomObjectId) -> Mapping[str, Any]:
-    """Every other live row of this squad holding a role, whichever: the rows `build_live_rolle_filter` asks after one by one."""
+    """Every other live row of this squad holding a role, whichever."""
 
     return {
         "saison_id": saison_id,
@@ -261,14 +237,9 @@ def build_held_rollen_filter(*, saison_id: str, team_id: CustomObjectId, excludi
 
 
 def find_kader_stufe_refusal(*, stufe: str | None, stored_stufe: str | None, allowed_stufen: Sequence[str]) -> APIError | None:
-    """`kader_stufe_not_allowed`, a gate: the edit writes a Stufe the season's rules do not offer.
+    """`kader_stufe_not_allowed`, a gate: the edit writes a Stufe the season's rules do not offer."""
 
-    Only a stale page sends one, since the select offers the season's Stufen and the stored one.
-
-    The stored value passes: a season narrowed after the row was written leaves it valid,
-    and refusing it would lock the row's other fields too.
-    """
-
+    # The stored value passes, since refusing a value a season narrowed since would lock the row's other fields too.
     if stufe is None or stufe == stored_stufe or stufe in allowed_stufen:
         return None
 
@@ -289,13 +260,11 @@ SELF_PUPIL_ORDER: Final[Mapping[str, int]] = {"_id": 1}
 
 
 def build_self_saisons_pipeline(identifier: str) -> list[Mapping[str, Any]]:
-    """This address's pupil row with every season it holds a squad row in, the newest first, each with its span.
-
-    The consent block is read for the confirmation the caller judges, and no other field of the person.
-    """
+    """This address's pupil row with every season it holds a squad row in, the newest first, each with its span."""
 
     return [
         {"$match": build_self_pupil_filter(identifier)},
+        # The consent block, for the confirmation the caller judges, and no other field of the person.
         {"$project": {"einwilligung": 1}},
         {
             "$lookup": {
@@ -323,11 +292,7 @@ _AUFSTELLUNG_AS = "aufstellung"
 
 
 def _own_spiele_lookup(saison_id: str) -> Mapping[str, Any]:
-    """Run on the pupil's squad row: its club's fixtures of the season in the draw's order, each with its matchday and the pupil's `starts`.
-
-    `starts` is read off the club's own line-up, the one keyed by the squad row's club: true or false where it names
-    the pupil, null where it does not or none is stored.
-    """
+    """Run on the pupil's squad row: its club's fixtures of the season in the draw's order, each with its matchday and the pupil's `starts`."""
 
     # Both sides spelled out, never `$in` over an array of the two: a fixture's empty side leaves its path missing, and
     # the club's id equals no missing value.
@@ -369,11 +334,7 @@ def _own_spiele_lookup(saison_id: str) -> Mapping[str, Any]:
 
 
 def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mapping[str, Any]]:
-    """This address's pupil row with its squad row of one season, the name its club played the season under, and that club's fixtures.
-
-    `kader` holds that one row or none, `uniq_spieler_id_saison_id` allowing no second; its fixtures ride on it, so a
-    pupil holding no row of the season reads none. The consent block is read for the confirmation the caller judges.
-    """
+    """This address's pupil row with its squad row of one season, the name its club played the season under, and that club's fixtures."""
 
     return [
         {"$match": build_self_pupil_filter(identifier)},
@@ -388,9 +349,10 @@ def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mappi
                     {
                         "$lookup": {
                             "from": Collection.SAISON_TEAMS,
-                            "let": {"team_id": "$team_id"},
+                            "localField": "team_id",
+                            "foreignField": "team_id",
                             "pipeline": [
-                                {"$match": {"saison_id": saison_id, "$expr": {"$eq": ["$team_id", "$$team_id"]}}},
+                                {"$match": {"saison_id": saison_id}},
                                 {"$project": {"_id": 0, "name": 1}},
                             ],
                             "as": "saison_team",
@@ -414,6 +376,8 @@ def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mappi
                         }
                     },
                 ],
+                # That one row or none, `uniq_spieler_id_saison_id` allowing no second, so a pupil holding no row of the season
+                # reads no fixture.
                 "as": "kader",
             }
         },

@@ -1,9 +1,4 @@
-"""
-API · the season-after rule decided from the statuses and rows handed in
-
-Each case judges arguments alone, so the default tier holds it; the run against a real mongod is
-`tests/api/test_identity_erasure_sweep.py`'s.
-"""
+"""The season-after rule decided from the statuses and rows handed in."""
 
 from typing import Any
 
@@ -22,14 +17,14 @@ def due_for_erasure(
     return erasure_due(email=email, kader_saison_ids=kader, pending_addresses=pending_addresses, kept=kept_saison_ids(statuses))
 
 
-class TestTheKeptSeasons:
-    def test_the_latest_ended_season_and_every_one_not_ended_are_kept(self):
+class TestTheKeptSaisons:
+    def test_the_latest_ended_saison_and_every_one_not_ended_are_kept(self):
         assert kept_saison_ids(LEAGUE) == {"2025", "2026", "2027"}
 
-    def test_the_latest_ended_season_is_the_greatest_id_whatever_order_the_seasons_are_read_in(self):
+    def test_the_latest_ended_saison_is_the_greatest_id_whatever_order_the_saisons_are_read_in(self):
         assert completed_saison_id({"2025": "past", "2026": "active", "2023": "past"}) == "2025"
 
-    def test_while_no_season_has_ended_nobody_is_due(self):
+    def test_while_no_saison_has_ended_nobody_is_due(self):
         """Even a pupil holding no squad row at all: the rule counts from a season's end, and none has come."""
 
         statuses: dict[str, FLSaisonStatus] = {"2026": "active", "2027": "future"}
@@ -48,16 +43,16 @@ class TestTheDueJudgement:
             pytest.param(["2024", "2025"], False, id="a row in the season just ended"),
         ],
     )
-    def test_a_row_in_a_kept_season_keeps_its_pupil(self, kader: list[str], due: bool):
+    def test_a_row_in_a_kept_saison_keeps_its_pupil(self, kader: list[str], due: bool):
         assert due_for_erasure(kader) is due
 
-    def test_a_pending_registration_keeps_its_pupil(self):
+    def test_a_pending_registrierung_keeps_its_pupil(self):
         pending_addresses = open_addresses([{"status": "submitted", "email": ADDRESS}])
 
         assert pending_addresses == {ADDRESS}
         assert not due_for_erasure([], pending_addresses=pending_addresses)
 
-    def test_a_declined_registration_keeps_nobody(self):
+    def test_a_declined_registrierung_keeps_nobody(self):
         assert open_addresses([{"status": "declined", "email": ADDRESS}]) == frozenset()
 
     def test_a_pupil_holding_no_address_is_never_due(self):

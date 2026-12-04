@@ -25,7 +25,7 @@ async def erase_grants_in_session(
 
     # Anchored, so an addition of this address landing beside the erasure conflicts, and the retry judges a grant it can see.
     judged = await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
-    # The reveal's equality (`build_erasure_grant_pipeline`) on the list just read, every grant being stored folded.
+    # By equality, every grant being stored folded.
     grants = [grant for grant in judged if grant["address"] == identifier]
     grant_ids = [grant["_id"] for grant in grants]
 

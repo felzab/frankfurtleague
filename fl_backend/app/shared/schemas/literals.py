@@ -1,14 +1,9 @@
-"""The value lists more than one slice reads, each published once as its own schema in the document.
-
-`type` statements rather than plain assignments: Pydantic publishes a named alias as one component that
-every field referencing it points at, where a plain alias is inlined into each. `typing.get_args` returns
-`()` for one of these, so a reader takes the values from `X.__value__`.
-"""
+"""The value lists more than one slice reads, each published once as its own schema in the document."""
 
 from typing import Final, Literal, get_args
 
-# --- The season and its fixtures
-
+# `type` statements, since Pydantic publishes a named alias as one component where a plain one is inlined into each
+# field; `typing.get_args` answers `()` for one of these, so a reader takes the values from `X.__value__`.
 type FLSaisonStatus = Literal["past", "active", "future"]
 
 type FLSaisonPhase = Literal["gruppenphase", "achtelfinale", "viertelfinale", "halbfinale", "finale"]
@@ -17,8 +12,14 @@ type FLSaisonPhase = Literal["gruppenphase", "achtelfinale", "viertelfinale", "h
 # them, so widening the set is arithmetic rather than a choice.
 type FLGruppenNames = Literal["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]
 
+# Every group name in order, a season running the first `rules.number_of_gruppen` of them.
+GRUPPEN_NAMES: Final[tuple[FLGruppenNames, ...]] = get_args(FLGruppenNames.__value__)
+
 # The two sides of one fixture, as its document's fields name them.
 type FLSpielSide = Literal["team1", "team2"]
+
+# Both sides in order, for every walk over a fixture's two.
+SIDES: Final[tuple[FLSpielSide, ...]] = get_args(FLSpielSide.__value__)
 
 # What happened to a fixture beyond being played. Nullable rather than total where a fixture carries it:
 # `null` is "nothing to say", so no read site spells an ordinary fixture out.
@@ -27,8 +28,6 @@ type FLSonderereignis = Literal["ausgefallen", "nichtantreten_team1", "nichtantr
 # A withdrawal is not a sanction, so the two routes out of a season are told apart rather than both filed
 # as one.
 type FLAustrittType = Literal["disqualifikation", "rueckzug"]
-
-# --- The club
 
 # Slugs rather than the German the league's CI document spells: the value also has a label, and a stored German word
 # would be a second spelling for it to drift from.
@@ -62,8 +61,6 @@ type FLTrikotFarbe = Literal[
     "rosa",
 ]
 
-# --- The contact seats
-
 # The three seats as a closed set, in the order a season team's contact block declares them.
 type FLKontaktSeat = Literal["trainer", "ansprechperson", "stellvertretung"]
 
@@ -74,12 +71,9 @@ KONTAKT_SEATS: Final[tuple[FLKontaktSeat, ...]] = get_args(FLKontaktSeat.__value
 # team having left it.
 type FLKontaktRow = Literal["open", "saison_past", "exited"]
 
-# Wider than the administrative payload's: the WhatsApp scope is the person's own, set on their
-# confirmation page and moved by their account page's seat PATCH; an administrator's payload offering it
-# would transcribe one.
+# Wider than the administrative payload's: the WhatsApp scope is the person's own, which an administrator's payload
+# offering it would transcribe.
 type FLKontaktKenntnisnahmeScope = Literal["kontakt_data", "kontakt_data_whatsapp"]
-
-# --- The pupils
 
 # In the order a squad sheet lists them. `sort_by="position"` sorts the string, so a public squad list is
 # alphabetical instead.
@@ -96,20 +90,15 @@ type FLEinwilligungScope = Literal["kader_public", "internal"]
 # squad row, so a state naming an admitted registration would be one no document is ever read in.
 type FLRegistrierungStatus = Literal["submitted", "declined"]
 
-# --- A person's own link
-
 # What a reopened confirmation link shows. A token nothing opens is a refusal rather than a state, and an
 # unreadable one never reaches the backend.
 type FLConfirmationState = Literal["valid", "confirmed", "expired"]
 
-# --- The Verwaltung and an address's change
-
 # `owner` holds every power `administration` does, and is reached only by a handover, never by a grant.
 type FLAdminTier = Literal["owner", "administration"]
 
-# How an address change takes effect: the person's own start, confirmed at the address on file and then at the new
-# one, or an administrator's for a person who lost the address on file, waiting after its
-# confirmation. No third: whoever can still sign in at the address on file changes it themselves.
+# How an address change takes effect: the person's own, or an administrator's for a person who lost the address on
+# file, waiting after its confirmation; whoever can still sign in there changes it themselves.
 type FLAddressChangeWay = Literal["account", "waiting_period"]
 
 # Why the address tool refuses this reader an address's change: `own_address` their own address, `admin_address`

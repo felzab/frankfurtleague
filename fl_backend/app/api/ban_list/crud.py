@@ -11,24 +11,15 @@ from app.core.exceptions import FieldFault
 from app.core.readonly import ReadCollection
 from app.shared.folding import sign_in_identifier
 
-# What a served row may hold beyond `_id`, which the projection keeps unless something drops it. An
-# inclusion rather than an exclusion: a field added to the collection is withheld until somebody
-# names it here.
-SERVED_FIELDS: Mapping[str, int] = {"address": 1, "ban_reason": 1, "created_at": 1, "barred_until_saison_id": 1}
-
 
 async def read_ban_list(*, ban_list_collection: ReadCollection) -> list[Mapping[str, Any]]:
-    """Every ban, newest first, read whole: one left unread would bar an address nobody could lift it from.
-
-    `_id` decides between two bans entered on one day: `created_at` is a date, so it orders a day's rows against each other
-    not at all.
-    """
+    """Every ban, newest first, read whole: one left unread would bar an address nobody could lift it from."""
 
     return await pull_whole_from_db(
         collection=ban_list_collection,
         db_filter={},
+        # `_id` decides between two bans entered on one day, since `created_at` is a date.
         sort_by=[("created_at", DESCENDING), ("_id", DESCENDING)],
-        projection=dict(SERVED_FIELDS),
     )
 
 
@@ -53,10 +44,7 @@ async def find_address_barred_refusal(
     address: str,
     session: AsyncClientSession | None,
 ) -> FieldFault | None:
-    """`address_barred` on the ban's `email` box: a ban holds the address typed there.
-
-    Asked by the ban's own add, ahead of `uniq_ban_list_address`, which answers only a race.
-    """
+    """`address_barred` on the ban's `email` box: a ban holds the address typed there."""
 
     if not await address_is_barred(ban_list_collection=ban_list_collection, address=address, session=session):
         return None

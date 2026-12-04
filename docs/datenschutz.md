@@ -143,11 +143,11 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     confirmation or Widerspruch, and each consent choice with its evidence. Beside them, the
     school's details, its address among them. The persons are named by whoever submits the
     application or by an administrator, so their data is taken from a third party (Art. 14).
-  - Recipients: administrators; an application's Ansprechperson, who is told which other seats are
-    still open and which objected, naming no holder, at an address that may be unconfirmed; every
-    seat holder of a season row, who sees on the team's overview each other seat's holder by name,
-    the seats they hold and whether they confirmed, never their address, telephone number or
-    birthdate (`fl_backend/app/api/teams/schemas.py :: FLTeamSeat`).
+  - Recipients: administrators; an application's Ansprechperson, who is told which seats objected,
+    naming no holder, at an address that may be unconfirmed; every seat holder of a season row, who
+    sees on the team's overview each other seat's holder by name, the seats they hold and whether
+    they confirmed, never their address, telephone number or birthdate
+    (`fl_backend/app/api/teams/schemas.py :: FLTeamSeat`).
 - **Squads** (`registrierungen`, `spieler`, `saison_spieler`, `invitations`).
   - Purpose and basis: entering a pupil in a team's squad and fielding them; Art. 6(1)(f), the
     name's publication and media on consent.
@@ -339,7 +339,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - every record the address holds, outright rather than nulled;
   - a referee's bookings of fixtures still to come, removed; a played fixture keeps its booking and
     `payment`, naming nobody
-    (`fl_backend/app/api/schiedsrichter/crud.py :: erase_referee_in_session`);
+    (`fl_backend/app/api/schiedsrichter/crud.py :: erase_schiedsrichter_in_session`);
   - a pupil's goals and cards, and their entries on the line-ups of played fixtures, left naming
     nobody; their entries on the line-ups of fixtures still to come are removed
     (`fl_backend/app/api/spielberichte/crud.py :: empty_pupil_entries_in_session`,
@@ -427,12 +427,12 @@ bound's conditions follow the table.
 | Store                                        | Bound                                                                                     | Enforced by                                                                                                                                                                              |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | An application not every seat confirmed      | An unconfirmed seat's 14 days                                                             | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`                                           |
-| An application undecided at its season's end | Its season's end                                                                          | `fl_backend/app/api/bewerbungen/system_router.py :: erase_the_undecided`                                                                                                                 |
-| A declined application                       | 14 days after the decision                                                                | `fl_backend/app/api/bewerbungen/system_router.py :: erase_declined`                                                                                                                      |
-| An accepted application                      | The end of a later season                                                                 | `fl_backend/app/api/bewerbungen/system_router.py :: erase_accepted`                                                                                                                      |
+| An application undecided at its season's end | Its season's end                                                                          | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
+| A declined application                       | 14 days after the decision                                                                | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
+| An accepted application                      | The end of a later season                                                                 | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
 | A season row's contact seats                 | The end of the season after theirs                                                        | `fl_backend/app/api/saisons/system_router.py :: sweep_saison_retention`                                                                                                                  |
 | A season row's unconfirmed seat              | Its own 14 days                                                                           | `fl_backend/app/api/bewerbungen/services.py :: lapsed_seats`, `fl_backend/app/api/saisons/system_router.py :: sweep_saison_retention`                                                    |
-| Fixture answers and match reports            | The league's record                                                                       | `fl_backend/app/api/saisons/system_router.py :: strip_the_confirmations`, `:: strip_the_reports`                                                                                         |
+| Fixture answers and match reports            | The league's record                                                                       | `fl_backend/app/api/saisons/system_router.py :: strip_the_spielbestaetigungen`, `:: strip_the_spielberichte`                                                                             |
 | An unconfirmed registration                  | 14 days from the link                                                                     | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/registrierungen/services.py :: build_unconfirmed_filter`                                    |
 | A registration undecided at its season's end | Its season's end                                                                          | `fl_backend/app/api/registrierungen/system_router.py :: sweep_registrierungen`, `fl_backend/app/api/registrierungen/services.py :: build_undecided_filter`                               |
 | A declined registration                      | 14 days after the decision                                                                | `:: build_decline_filter`                                                                                                                                                                |
@@ -517,10 +517,11 @@ bound's conditions follow the table.
   (`fl_frontend/src/core/serverCopy.ts`).
 - **A seat an erasure emptied holds no day**, so it takes nobody else: its application goes once no
   seat's link runs (`fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`).
-- **Only a person who confirmed hears of an application's deletion**
+- **Only a person who confirmed is told once an application is deleted**
   (`fl_backend/app/api/bewerbungen/services.py :: owed_deletion_notices`). A seat never confirmed
-  may be a stranger's, and an Ansprechperson a Widerspruch's notice told hears nothing twice. A
-  decline's own mail names the deletion, and an application that served ends with no mail.
+  may be a stranger's. A Widerspruch's mail names the deletion day to the Ansprechperson, who, where
+  they confirmed, is told again when the deletion happens. An Absage names the deletion, and no
+  notice follows it; an application that served ends with no mail.
 - **No delivery state has a clock of its own**: each goes with what holds it, the Postausgang row
   its message was sent from or the link entry it went out for. No open or click tracking is
   subscribed ([`ops/runbooks.md`](ops/runbooks.md#10-the-mail-providers-dashboard)).
@@ -533,12 +534,11 @@ bound's conditions follow the table.
   is kept no day longer for the move
   (`fl_backend/app/api/address_change/crud.py :: _move_the_registrierung_in_session`). A move mails
   none where the new mailbox holds its three links or the registration's link is over.
-- **A sent mail's row keeps its key alone once an address change replaces its address**
-  (`fl_backend/app/api/outbox/services.py :: TOMBSTONE_UPDATE`). Its recipient, its delivery state
-  and the record it was about go at the change. The key a pass decides by stays until the row's 30
-  days are out, so the new address is owed nothing twice. A key is built from record ids, seats,
-  roles and instants, and never from an address, so the row keeps nothing about the replaced
-  mailbox.
+- **A sent mail's row goes once an address change replaces its address**, as an erasure deletes it
+  (`fl_backend/app/api/address_change/crud.py :: _carry_the_mail`). Two writes decide by such a row
+  whether a mail is owed, and may owe the new address one mail again: the line-up reminder, to a
+  club whose every reminded seat moved since, and the team's own invitation mail, pressed again on
+  the same day.
 - **A ban removes itself on the league's calendar rather than a count of days**, at the activation
   that passes its bound: somebody too young stays barred until too old. Its row goes with no
   message. The one sent at the ban goes to an address holding a sign-in account alone

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.shared.schemas.bounds import (
     ADDRESS_CITY_MAX_LENGTH,
@@ -19,7 +19,7 @@ POSTCODE_PATTERN = rf"^[0-9]{{{ADDRESS_POSTCODE_LENGTH}}}$"
 
 
 def _join_present(parts: tuple[str, ...], separator: str) -> str:
-    # `strip`, because `district` is stored unstripped: a part of spaces alone would still take a separator.
+    # `strip`, because the read shape takes a stored district of spaces alone, which would still take a separator.
     return separator.join(part for part in parts if part.strip())
 
 
@@ -32,7 +32,7 @@ class FLAddress(BaseModel):
     city: CustomNonEmptyString
 
     @property
-    def to_string(self) -> str:
+    def one_line(self) -> str:
         # Joined, so a blank part leaves no „Feldweg , 60437“ in the stored `maps_query`.
         street = _join_present((self.street, self.house_number), " ")
         locality = _join_present((self.postcode, self.district, self.city), " ")
@@ -43,11 +43,9 @@ class FLAddress(BaseModel):
 # What every write payload embeds. The ceilings are here and not on `FLAddress`, which a read model
 # embeds: refusing a stored value there would answer 500 for a whole list over one row.
 class FLAddressPayload(FLAddress, BasePayload):
-    # Redeclared, so the floor `CustomNonEmptyString` carries is restated beside the new ceiling. The
-    # ceiling counts what arrives and the floor what the strip leaves, because a floor counting
-    # characters takes spaces alone.
-    street: Annotated[str, StringConstraints(max_length=ADDRESS_STREET_MAX_LENGTH), AfterValidator(str.strip), StringConstraints(min_length=1)]
-    city: Annotated[str, StringConstraints(max_length=ADDRESS_CITY_MAX_LENGTH), AfterValidator(str.strip), StringConstraints(min_length=1)]
+    # Redeclared, so the floor `CustomNonEmptyString` carries is restated beside the new ceiling.
+    street: Annotated[str, StringConstraints(min_length=1, max_length=ADDRESS_STREET_MAX_LENGTH)]
+    city: Annotated[str, StringConstraints(min_length=1, max_length=ADDRESS_CITY_MAX_LENGTH)]
     # No floor: a district is the one part of an address a place can genuinely lack, so the read
     # model leaves it free and the payload bounds only its length.
     district: str = Field(max_length=ADDRESS_DISTRICT_MAX_LENGTH)

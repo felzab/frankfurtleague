@@ -4,23 +4,20 @@ from typing import Literal
 from pydantic import Field
 
 from app.core.crud import Anchored
-from app.shared.schemas.custom import CustomObjectId, FLUtcInstant
-from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
+from app.shared.schemas.custom import CustomObjectId
+from app.shared.schemas.kontakt import CustomStoredAddress
 from app.shared.schemas.literals import FLAdminTier
-from app.shared.schemas.responses import BasePayload, BaseReadModel
+from app.shared.schemas.responses import BaseReadModel
 
 # What a notice is about: an addition, a removal, a handover, or a holder's own address change.
-FLGrantChange = Literal["granted", "revoked", "handover", "address"]
+type FLGrantChange = Literal["granted", "revoked", "handover", "address"]
 
 # Where that change stands. `granted` never reaches `completed`, as no pass runs when an addition's wait ends.
-FLGrantNoticeStage = Literal["started", "withdrawn", "completed"]
+type FLGrantNoticeStage = Literal["started", "withdrawn", "completed"]
 
 
 class FLGrantRecord(Anchored):
-    """One grant as the collection stores it, its address folded as the sign-in folds it, for the record models alone.
-
-    The list reads its rows as `FLGrantRow`, so one stray row is named by the read-back rather than refusing the whole list.
-    """
+    """One grant as the collection stores it, its address folded as the sign-in folds it, for the record models alone."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     address: CustomStoredAddress
@@ -39,9 +36,9 @@ class FLGrantRow(BaseReadModel):
     address: str
     admin_tier: FLAdminTier
     # A future one is an addition still waiting.
-    effective_from: FLUtcInstant
+    effective_from: datetime
     # Set exactly while a handover to this row waits, and stored only then.
-    owner_from: FLUtcInstant | None = None
+    owner_from: datetime | None = None
 
 
 class FLGrantsListResponse(BaseReadModel):
@@ -54,11 +51,6 @@ class FLGrantRemovedResponse(BaseReadModel):
     """The address a removal or a withdrawal took the grant from, as the sign-in folds it."""
 
     address: str
-
-
-class FLPostGrantPayload(BasePayload):
-    # No tier on the payload: a grant is made as `administration`, and `owner` is reached only by a handover.
-    email: CustomEmail
 
 
 class FLGrantHandoverPassResponse(BaseReadModel):

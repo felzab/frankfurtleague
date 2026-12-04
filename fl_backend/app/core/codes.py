@@ -1,22 +1,14 @@
-"""Every refusal code a failure body carries, each the one spelling of its reason.
-
-A code's value is its member's own name in lower snake case, which `StrEnum`'s `auto()` derives. The
-published document lists them once, as the failure body's `error_code`. A 4xx answer promises that
-the request wrote nothing, and the frontend clears the site's cache by that promise; a write that
-may stand answers `unknown_outcome` with a 500, which promises nothing.
-
-A code a box shows is a `FieldCode` member.
-"""
+"""Every refusal code a failure body carries, each the one spelling of its reason."""
 
 from enum import StrEnum, auto
 from typing import Literal
 
 
+# A 4xx answer promises that the request wrote nothing, since the frontend clears the site's cache by that promise.
 class Code(StrEnum):
     DOCUMENT_NOT_FOUND = auto()
     DUPLICATE_KEY = auto()
-    # A save carrying the `version` its form was read at, which another write has since raised: the record changed since it
-    # was opened, a removal included.
+    # The record changed since its form read it, a removal included.
     VERSION_STALE = auto()
     DATABASE_FAILED = auto()
     # A write that may stand: its own code, because a page told "failed" sends the person to repeat a
@@ -45,20 +37,19 @@ class Code(StrEnum):
     # A link whose deadline passed, or whose application was decided: either spends it for good, a re-send minting
     # another token.
     LINK_EXPIRED = auto()
-    # The new address is a pupil's, an entry's or a grant's, which the start, the re-send and the press answer alike.
+    # The new address is a pupil's, an entry's or a grant's.
     ADDRESS_CHANGE_TAKEN = auto()
     ADDRESS_CHANGE_UNCHANGED = auto()
     # A 429: a person's own start pressed again inside the interval its last mail stands for.
     ADDRESS_CHANGE_STARTED_RECENTLY = auto()
     ADDRESS_CHANGE_NOTHING = auto()
-    # A party's answer to a row that takes none: answered, closed, its Ansetzung left or decided, or its deadline gone by.
-    # One code, since a page tells the reader alike that the question moved on, and the row as it stands says why.
+    # A party's answer to a row that takes none, answered, closed, its Ansetzung left or decided, or its deadline gone by:
+    # one code, the row as it stands saying which.
     ANSETZUNG_UNANSWERABLE = auto()
     ANSETZUNG_VORSCHLAG_PAST = auto()
     # A decline proposing the slot the fixture already holds: adopted, it would save nothing and leave the proposal open.
     ANSETZUNG_VORSCHLAG_UNCHANGED = auto()
-    # An administrator's settle, discard or adoption of a row that no longer takes it, one code for the three as for a
-    # party's answer: a 409, the row's current state refusing the act.
+    # An administrator's settle, discard or adoption of a row that no longer takes it: one 409 for the three.
     ANSETZUNG_NOT_ACTIONABLE = auto()
     ANSETZUNG_FOREIGN_ROW = auto()
     # A tier's key missing or wrong, whichever tier: the path names the tier.
@@ -83,8 +74,8 @@ class Code(StrEnum):
     BERICHT_NOT_OFFICIATED = auto()
     BERICHT_CANCELLED = auto()
     BERICHT_ELFMETER_IN_THE_GRUPPE = auto()
-    # A seat's save from one hour before kick-off: the line-up is the administration's from then. Never an
-    # administrator's refusal, and never a line-up's being due or overdue, which refuses nothing.
+    # A seat's save from one hour before kick-off, when the line-up becomes the administration's; never an administrator's,
+    # and an overdue line-up refuses nothing.
     AUFSTELLUNG_LOCKED = auto()
     # A fixture holding no day or no hour owes no line-up and takes none, from a seat or an administrator.
     AUFSTELLUNG_SPIEL_UNDATED = auto()
@@ -96,20 +87,22 @@ class Code(StrEnum):
     BEWERBUNG_SUBMISSION_SUBJECT_UNRESOLVED = auto()
     BEWERBUNG_PICKED_TEAM_UNUSABLE = auto()
     BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED = auto()
-    # A seat whose person has confirmed or objected, on their link's second answer and on a re-send of the seat's link.
+    # A seat whose person has confirmed or objected.
     BEWERBUNG_SEAT_ALREADY_ANSWERED = auto()
-    # A seat erased at its person's request, on an administrator's write into it and a re-send of its link: its own code
-    # beside `bewerbung_seat_already_answered`, since nobody answered and no write reopens the seat.
+    # A seat erased at its person's request: apart from `bewerbung_seat_already_answered`, since nobody answered and no
+    # write reopens the seat.
     BEWERBUNG_SEAT_ERASED = auto()
     CONFIRMATION_AGE = auto()
     BEWERBUNG_KONTAKTE_UNCONFIRMED = auto()
     BEWERBUNG_KONTAKT_REPEATED = auto()
     TRIKOT_FARBE_TAKEN = auto()
+    # A club named as another club of the season is, on every write putting it there.
+    TEAM_NAME_TAKEN = auto()
     # Judged on a reference the save moves, or keeps on a fixture it reopens: `spielort_still_booked` lets a venue
     # retire while only played or called-off fixtures hold it, so refusing an unrelated edit of one would be false.
     BOOKING_UNKNOWN_RESOURCE = auto()
     # Judged on the same references: a referee booked before confirming would be mailed an Einteilung for a panel that
-    # address cannot open. A code of its own, the way out being the person's confirmation rather than a reactivation.
+    # address cannot open.
     BOOKING_UNCONFIRMED_SCHIEDSRICHTER = auto()
 
     SPIEL_DOUBLE_BOOKED = auto()
@@ -120,8 +113,7 @@ class Code(StrEnum):
     SAISON_SPAN_BELOW_SPIELTAGE = auto()
     # Derived, never an arbitrary floor: no two matchdays share a day. A one-day matchday stays legal.
     SAISON_SPAN_BELOW_SPIELPLAN = auto()
-    # `position` and `start` order a phase independently, so nothing else stops a season from showing
-    # its matchdays in one order and dating them in another. `end` is left free: it is the escape a
+    # `position` and `start` order a phase independently, so this keeps them agreeing; `end` is left free, the escape a
     # postponement takes.
     SPIELTAG_START_OUT_OF_ORDER = auto()
     # The start every start lock reads, fixed once a fixture of the season has taken place: moved after play, it would
@@ -130,9 +122,9 @@ class Code(StrEnum):
     # A start moved later while a club's exit is stored: the season would read as not started again, reopening the group
     # swap, which would field a departed club, on a season whose exits are recorded only once it has started.
     SAISON_START_AUSTRITT_STORED = auto()
+    REGISTRIERUNG_WINDOW_REACHES_SAISON_START = auto()
     INVITATION_TEAM_NOT_ENTERED = auto()
-    # A consent press whose page was served choices that have moved since, on any of the account page's records: one
-    # code, so the page maps one refusal however many writes share it.
+    # A consent press whose page was served choices that have moved since, one code for every record of the account page.
     CHOICES_STALE = auto()
     # One code for every write taking a person's media consent, the account presses and the three
     # confirmations alike, so each page maps one refusal.
@@ -156,8 +148,7 @@ class Code(StrEnum):
     KONTAKT_PHONE_TAKEN = auto()
     KONTAKT_ROW_WITHOUT_SAISON = auto()
     KONTAKT_SAISON_PAST = auto()
-    # 403 and not 409, `grant_only_owner`'s precedent: the refusal is about who asks. An administrator's
-    # own records go through their account page, or through an owner (`admin_address`).
+    # 403 and not 409, the refusal being about who asks: an administrator's own records change through their account page.
     OWN_ADDRESS = auto()
     # Refused rather than warned of: with no owner nobody may name one again, and only a hand write
     # could hand the administration on.
@@ -168,9 +159,8 @@ class Code(StrEnum):
     # 403 for who asks, as `admin_address`: an erasure ends every change naming its address, and ending a grant
     # holder's change is a discard, which only an owner may make of it.
     FOREIGN_ADDRESS_CHANGE = auto()
-    # Refused rather than answered: a league always holds a live `owner`,
-    # so grants holding none were read from an empty or foreign database, which would answer every address
-    # unreferenced.
+    # Refused rather than answered: a league always holds a live `owner`, so grants holding none were read from an empty or
+    # foreign database, which would answer every address unreferenced.
     NO_OWNER = auto()
     REGISTRIERUNG_CLOSED = auto()
     REGISTRIERUNG_STUFE_NOT_ALLOWED = auto()
@@ -178,17 +168,14 @@ class Code(StrEnum):
     REGISTRIERUNG_UNCONFIRMED = auto()
     REGISTRIERUNG_PERSON_NOT_NAMED = auto()
     REGISTRIERUNG_ALREADY_IN_KADER = auto()
-    # A replacement is neither an entry nor a swap: one junction row changes hands and the season's
-    # fixtures follow it, so it carries codes of its own.
     REPLACE_SAISON_STARTED = auto()
     REPLACE_INCOMING_ALREADY_ENTERED = auto()
     # Apart from `replace_incoming_already_entered`, being the payload's own fault: no season makes a club its own
     # replacement.
     REPLACE_ONE_TEAM_ON_BOTH_ENDS = auto()
     ERGEBNIS_SIDE_EMPTIED = auto()
-    # Goals, a shoot-out, a no-show or an abandonment a save would store while the season has not started: refused,
-    # because the swap and a replacement, which the start locks, rewrite a fixture's side and would hand its record to
-    # another club.
+    # Goals, a shoot-out, a no-show or an abandonment stored before the season starts: the swap and a replacement, which
+    # the start locks, rewrite a fixture's side and would hand its record to another club.
     ERGEBNIS_BEFORE_SAISON_START = auto()
     RETIRE_BLOCKED = auto()
     # A played fixture never blocks: its `spielort` is a record of where it was played.
@@ -219,7 +206,6 @@ class Code(StrEnum):
     # `teams_per_gruppe`, short or over, and no club standing outside them.
     SPIELPLAN_GRUPPEN_OFF_RULES = auto()
     # One code for both halves of the window -- `future`, and nothing recorded.
-    SPIELPLAN_REPLACE_OUTSIDE_ITS_WINDOW = auto()
     SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW = auto()
     # A code of its own beside the window's: a report is no field of a fixture.
     SPIELPLAN_BERICHTE_SUBMITTED = auto()
@@ -245,9 +231,8 @@ class Code(StrEnum):
     SPIELER_NOT_IN_KADER = auto()
     STATE_ERGEBNIS_ON_A_NON_EVENT = auto()
     STATE_NICHTANTRETEN_WITHOUT_TWO_SIDES = auto()
-    # A swap is neither an entry nor the move `entry_gruppe_locked` locks, so it carries codes of its own.
-    # One code covers every pick of two clubs that is no swap, one club twice or a pair the season
-    # decides is none: the person's pick is what is refused, so a 422.
+    # Every pick of two clubs that is no swap, one club twice or a pair the season decides is none: the person's pick is
+    # what is refused, so a 422.
     SWAP_NOT_A_SWAP = auto()
     SWAP_SAISON_STARTED = auto()
     # An exit recorded before the season's start date: before the start a club out of the season is replaced, so no
@@ -257,8 +242,8 @@ class Code(StrEnum):
     # A body no field could be read from: malformed syntax, RFC 9110's 400, never a refused payload's 422.
     BODY_UNREADABLE = auto()
     WIRING_UNSUPPORTED = auto()
-    # Its own code because the repair differs from `find_wiring_refusal`'s: nothing moves a fixture's round,
-    # so a resend answers the same. The way out is a different source on that side, or a hand-set team.
+    # Apart from `wiring_unsupported` because nothing moves a fixture's round: the way out is a different source on that
+    # side, or a hand-set team.
     WIRING_SEED_PAST_THE_OPENING_ROUND = auto()
     # Its own code again: the picker offers only the season's groups, so this arriving means the season
     # was redrawn narrower under the open form, and the repair is a reload rather than another source.
@@ -267,9 +252,8 @@ class Code(StrEnum):
     STORED_DATA_INVALID = auto()
 
 
-# Every domain rule's kind: a refused payload's field carries one where a `PydanticCustomError` broke it. Published as
-# the API's `Rule`, so the frontend's rule phrases are keyed by it as its code phrases are by `Code`. A `Literal`, not a
-# `StrEnum`: pydantic takes the error's kind as a `LiteralString`, which no enum member is.
+# Every domain rule's kind, a `Literal` and not a `StrEnum`: pydantic takes a `PydanticCustomError`'s kind as a
+# `LiteralString`, which no enum member is.
 type Rule = Literal[
     "acceptance_with_proposal",
     "acceptance_with_reason",
@@ -283,7 +267,6 @@ type Rule = Literal[
     "good_spieler_exceed_kader",
     "nichtantreten_with_elfmeterschiessen",
     "nichtantreten_with_scorers",
-    "registrierung_window_reaches_saison_start",
     "saison_ends_before_start",
     "spieler_named_twice",
     "spieltag_ends_before_start",
@@ -301,6 +284,7 @@ type FieldCode = Literal[
     Code.KONTAKT_PHONE_TAKEN,
     Code.BEWERBUNG_KONTAKT_REPEATED,
     Code.TRIKOT_FARBE_TAKEN,
+    Code.TEAM_NAME_TAKEN,
     Code.KADER_ROLLE_TAKEN,
     Code.SPIEL_DOUBLE_BOOKED,
     Code.ADDRESS_CHANGE_TAKEN,
@@ -333,6 +317,7 @@ type FieldCode = Literal[
     Code.AUSTRITT_BEFORE_SAISON_START,
     Code.ANSETZUNG_VORSCHLAG_PAST,
     Code.SAISON_START_AUSTRITT_STORED,
+    Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START,
     Code.CONFIRMATION_AGE,
     Code.SPIEL_OUTSIDE_SPIELTAG,
     Code.SAISON_SPAN_BELOW_SPIELTAGE,

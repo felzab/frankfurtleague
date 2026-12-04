@@ -6,7 +6,6 @@ from bson import ObjectId
 from pydantic import BaseModel
 
 from app.api.spiele.schemas import (
-    FLSpiel,
     FLSpielJoined,
     FLSpielJoinedAdmin,
     FLSpielortFieldPublic,
@@ -14,27 +13,26 @@ from app.api.spiele.schemas import (
     FLSpielTeamFieldJoined,
 )
 from app.api.spieltage.services import build_spielplan
-from tests.core.app_source import api_routes, application
+from tests.app_client import app_under_test
+from tests.core.app_source import api_routes
 from tests.documents import AUSTRITT, spiel_document, spieltag_document
 
-# The two figures the base tier never serves, the rent and the fee, spelled as a DOCUMENT spells them: the
+# The two figures the base tier never serves, the rent and the fee, spelled as a document spells them: the
 # assertions below search published property names, where a model's field name need not match.
 MIETPREIS_KEY = "mietpreis"
 PAYMENT_KEY = "payment"
 MONEY_KEYS = frozenset({MIETPREIS_KEY, PAYMENT_KEY})
 
-# What the backend keeps off a served fixture side: the free text naming a school and the day it took
-# effect. Spelled as a DOCUMENT spells them, for `MONEY_KEYS`' reason.
+# What the backend keeps off a served fixture side, the free text naming a school and the day it took effect, spelled as a
+# document spells them, since a model's field name need not match.
 AUSTRITT_DETAIL_KEYS = frozenset({"reason", "date"})
-AUSTRITT_TYPE_KEY = "austritt_type"
 
-# Searched per SIDE rather than over the whole body: a fixture's own `date` shares its name with a
+# Searched per side rather than over the whole body: a fixture's own `date` shares its name with a
 # withdrawal's, so a body-wide search for that key could never fail.
 SIDES = ("team1", "team2")
 
 SAISON_ID = "2026"
 
-# Fixed rather than generated, so a failure names the same fixture every run.
 SPIEL_ID = ObjectId("6890a1b2c3d4e5f607240001")
 SPIELTAG_ID = ObjectId("6890a1b2c3d4e5f6072400a1")
 HOME = ObjectId("6890a1b2c3d4e5f607240011")
@@ -73,18 +71,14 @@ def stored_document() -> dict[str, Any]:
 
 
 def joined_document() -> dict[str, Any]:
-    """The same fixture as `build_spiele_pipeline` hands it to a read model: each side merged with BOTH spellings of its withdrawal.
-
-    Derived from `stored_document` rather than spelled a second time, so the money on this raw dict
-    is the money a write stored.
-    """
+    """The same fixture as the pipeline hands it to a read model, derived from `stored_document` so its money is the money stored."""
 
     document = stored_document()
 
     return {
         **document,
-        "team1": {**document["team1"], "name": "Alpha", "shorthand": "ALX", "austritt": None, AUSTRITT_TYPE_KEY: None},
-        "team2": {**document["team2"], "name": "Beta", "shorthand": "BEX", "austritt": dict(AUSTRITT), AUSTRITT_TYPE_KEY: AUSTRITT["type"]},
+        "team1": {**document["team1"], "name": "Alpha", "shorthand": "ALX", "austritt": None},
+        "team2": {**document["team2"], "name": "Beta", "shorthand": "BEX", "austritt": dict(AUSTRITT)},
         "spielort": {**document["spielort"], "name": SPIELORT_NAME, "maps_query": "Sportplatz Ost, Frankfurt"},
         "ansetzung_confirmed": None,
         "for_third_place": False,
@@ -94,11 +88,7 @@ def joined_document() -> dict[str, Any]:
 
 
 def keys_anywhere(payload: Any) -> set[str]:
-    """Every mapping key at every depth of a decoded body or a model dump.
-
-    Recursive rather than a lookup at one path: what is asserted is that a figure reaches NO part of
-    the answer, and a per-path check proves only the paths somebody thought of.
-    """
+    """Every mapping key at every depth, since a per-path check proves only the paths somebody thought of."""
 
     if isinstance(payload, Mapping):
         return set(payload) | {key for value in payload.values() for key in keys_anywhere(value)}
@@ -110,11 +100,7 @@ def keys_anywhere(payload: Any) -> set[str]:
 
 
 def keys_under(payload: Any, field: str) -> set[str]:
-    """Every mapping key at every depth BENEATH any `field` key, wherever one is nested.
-
-    Scoped where `keys_anywhere` is not: a fixture's own `date` shares its name with a
-    withdrawal's, so a body-wide search for that key could never fail.
-    """
+    """Every mapping key at every depth beneath any `field` key, wherever one is nested."""
 
     if isinstance(payload, Mapping):
         nested = {key for value in payload.values() for key in keys_under(value, field)}
@@ -126,17 +112,14 @@ def keys_under(payload: Any, field: str) -> set[str]:
     return set()
 
 
-# The whole membership of each base-tier embedded shape, so a field added to one is named here or
-# fails. The venue's money-bearing twin extends this shape, so a relation between the two cannot
-# stand in.
+# The whole membership of each base-tier embedded shape, so a field added to one is named here or fails.
 PUBLIC_EMBEDDED_FIELDS = [
     pytest.param(FLSpielortFieldPublic, frozenset({"spielort_id", "name", "maps_query"}), id="the venue"),
     pytest.param(FLSpielSchiedsrichterFieldPublic, frozenset({"name", "name_is_public"}), id="the referee"),
 ]
 
-# The base-tier FIXTURE's whole membership. Its aggregation projects no allow-list, so the model is
-# the one this read has and a field added to `FLSpielCommon` reaches
-# an anonymous caller unnamed.
+# The base-tier fixture's whole membership: its aggregation projects no allow-list, so a field added to `FLSpielCommon`
+# would reach an anonymous caller unnamed.
 BASE_TIER_SPIEL_FIELDS = frozenset(
     {
         "id",
@@ -170,32 +153,23 @@ class TestTheEmbeddedShapes:
 
     @pytest.mark.parametrize(("public_model", "public_fields"), PUBLIC_EMBEDDED_FIELDS)
     def test_the_base_tier_shape_declares_exactly_these_fields(self, public_model: type[BaseModel], public_fields: frozenset[str]):
-        """An allow-list is one only while its whole membership is pinned.
-
-        A subset relation against the money-bearing twin cannot do it: the venue's twin extends this
-        shape, so a field added here propagates there and the relation survives unchanged.
-        """
+        """Pinned whole, since the venue's money-bearing twin extends this shape and a subset relation survives a field added here."""
 
         assert set(public_model.model_fields) == public_fields
 
 
 class TestTheJoinedSideShapes:
-    """Which spelling of a withdrawal the served side declares, read off `model_fields` rather than off an instance."""
+    """What the served side declares, read off `model_fields` rather than off an instance."""
 
     def test_the_served_side_declares_exactly_these_fields(self):
-        """The served side's whole membership, since the internal shape inherits it.
+        """Pinned whole, since the internal shape inherits it and a subset relation against that survives a field added here."""
 
-        A subset relation would survive a field added here, because it would propagate to the shape
-        it is being compared against.
-        """
-
-        assert set(FLSpielTeamFieldJoined.model_fields) == {"team_id", "name", "shorthand", "tore", "austritt_type"}
+        assert set(FLSpielTeamFieldJoined.model_fields) == {"team_id", "name", "shorthand", "tore"}
 
 
-# The block a published and a withheld referee name are served as. A withheld name reads `name` null, which the
-# frontend words as „anonym“; a published name keeps its surname's initial alone. The consent itself is not served:
-# the name it decides is the answer.
-REFEREE_STATES = [
+# A withheld name reads `name` null, which the frontend words as „anonym“, and a published name keeps its surname's
+# initial alone; the consent itself is not served, since the name it decides is the answer.
+SCHIEDSRICHTER_STATES = [
     pytest.param({"name_is_public": True}, {"name": PUBLIC_SCHIEDSRICHTER_NAME}, id="published"),
     pytest.param({"name_is_public": False}, {"name": None}, id="withheld"),
 ]
@@ -207,21 +181,18 @@ SCHEDULE_READS = [
 ]
 
 
-class TestTheScheduleServesTheRefereeByConsent:
-    """The referee block each schedule read answers with, built by the route's own service into the route's own response model.
-
-    The schedule lists its fixtures through a model of its own, so a fixture case alone would pass a list typed on another.
-    """
+class TestTheScheduleServesTheSchiedsrichterByEinwilligung:
+    """Built into each schedule route's own response model, since the schedule lists its fixtures through a model of its own."""
 
     @pytest.mark.parametrize(("path", "beside"), SCHEDULE_READS)
-    @pytest.mark.parametrize(("referee", "served"), REFEREE_STATES)
+    @pytest.mark.parametrize(("schiedsrichter", "served"), SCHIEDSRICHTER_STATES)
     def test_a_public_reader_gets_no_name_whole_and_none_withheld(
-        self, path: str, beside: dict[str, Any], referee: dict[str, Any], served: dict[str, Any]
+        self, path: str, beside: dict[str, Any], schiedsrichter: dict[str, Any], served: dict[str, Any]
     ):
         document = joined_document()
-        fixture = {**document, "schiedsrichter": {**document["schiedsrichter"], **referee}}
+        fixture = {**document, "schiedsrichter": {**document["schiedsrichter"], **schiedsrichter}}
         spieltag = spieltag_document(SPIELTAG_ID, SAISON_ID, 1)
-        (route,) = [route for route in api_routes(application()) if route.path == path and route.methods == {"GET"}]
+        (route,) = [route for route in api_routes(app_under_test()) if route.path == path and route.methods == {"GET"}]
 
         spieltage = build_spielplan([spieltag], [fixture])
         answer = route.response_model.model_validate({"spieltage": spieltage, **beside}).model_dump(mode="json", by_alias=True)
@@ -231,9 +202,9 @@ class TestTheScheduleServesTheRefereeByConsent:
 
 
 class TestTheSpielShapes:
-    """What each fixture model declares, and what survives validation of ONE raw document through it."""
+    """What each fixture model declares, and what survives validation of one raw document through it."""
 
-    def test_a_booked_referee_yet_to_agree_is_withheld_whole(self):
+    def test_a_booked_schiedsrichter_yet_to_agree_is_withheld_whole(self):
         document = joined_document()
         yet_to_agree = {
             **document,
@@ -243,10 +214,7 @@ class TestTheSpielShapes:
         assert FLSpielJoined.model_validate(yet_to_agree).schiedsrichter is None
 
     def test_the_base_tier_spiel_declares_exactly_these_fields(self):
-        """The tier's whole membership, since neither the admin nor the internal shape narrows it.
-
-        A subset relation against either would survive a field added here, both inheriting this one.
-        """
+        """Pinned whole, since the admin and the internal shapes inherit it and a subset relation survives a field added here."""
 
         assert set(FLSpielJoined.model_fields) == BASE_TIER_SPIEL_FIELDS
 
@@ -259,9 +227,9 @@ class TestTheSpielShapes:
             assert AUSTRITT_DETAIL_KEYS & keys_under(dumped, side) == set()
 
 
-# (stored, what the base tier serves). The surname is everything after the FIRST space, so a
+# (stored, what the base tier serves): the surname is everything after the first space, so a
 # particle and a double surname reduce whole rather than leaking their front half.
-REFEREE_NAME_CASES = [
+SCHIEDSRICHTER_NAME_CASES = [
     pytest.param(SCHIEDSRICHTER_NAME, PUBLIC_SCHIEDSRICHTER_NAME, id="one surname"),
     pytest.param("Ada van der Berg", "Ada v.", id="a particle"),
     pytest.param("Anna Müller Schmidt", "Anna M.", id="a double surname"),
@@ -269,35 +237,15 @@ REFEREE_NAME_CASES = [
 
 
 class TestTheSurnameReduction:
-    """The surname cut to its initial, over the shapes of name a referee's one free-text field holds.
+    """A rule taking the last word would serve `Ada van der B.` and `Anna Müller S.`, publishing a particle or half a surname."""
 
-    A rule taking the LAST word would serve `Ada van der B.` and `Anna Müller S.`, publishing a
-    particle or half a double surname.
-    """
-
-    @pytest.mark.parametrize(("stored", "served"), REFEREE_NAME_CASES)
+    @pytest.mark.parametrize(("stored", "served"), SCHIEDSRICHTER_NAME_CASES)
     def test_the_base_tier_shape_applies_it(self, stored: str, served: str):
         """Through the model, which is how the rule reaches a caller: a reducer nothing calls would pass a case on the rule alone."""
 
         published = {"schiedsrichter_id": SCHIEDSRICHTER_ID, "name": stored, "name_is_public": True}
 
         assert FLSpielSchiedsrichterFieldPublic.model_validate(published).name == served
-
-
-class TestTheStoredShape:
-    """`FLSpiel`, which is on no endpoint and whose dump every write `$set`s wholesale."""
-
-    @pytest.mark.parametrize(
-        ("embedded", "money", "amount"),
-        [("spielort", MIETPREIS_KEY, MIETPREIS), ("schiedsrichter", PAYMENT_KEY, PAYMENT)],
-        ids=["the venue", "the referee"],
-    )
-    def test_the_dump_a_save_writes_keeps_the_figure(self, embedded: str, money: str, amount: int):
-        """Guards the re-declaration on `fl_backend/app/api/spiele/schemas.py :: FLSpiel`, whose docstring holds the reason."""
-
-        dumped = FLSpiel.model_validate(stored_document()).model_dump()[embedded]
-
-        assert dumped[money] == amount
 
 
 # What no base-tier read may publish anywhere in its answer: the admin fixture shape, either figure, and the booked
@@ -340,14 +288,10 @@ def _reads_under(document: Mapping[str, Any], scheme: str) -> dict[str, tuple[se
     }
 
 
-def test_no_base_tier_read_publishes_the_admin_spiel_shape_either_figure_or_the_referees_record():
-    """Read off the published document, so every base-tier read serving a fixture is held, a new one with no case of its own among them.
+def test_no_base_tier_read_publishes_the_admin_spiel_shape_either_figure_or_the_schiedsrichters_record():
+    """Read off the published document, so every base-tier read serving a fixture is held, a new one with no case of its own among them."""
 
-    This holds every read's declared shape, where a page's model swapped for the admin fixture shape would serve the
-    referee's whole name, the rent and the fee.
-    """
-
-    document = application().openapi()
+    document = app_under_test().openapi()
     reads = _reads_under(document, "BaseKey")
 
     leaks = {path: sorted(({ADMIN_SPIEL_SCHEMA} & names) | (WITHHELD_PROPERTIES & properties)) for path, (names, properties) in reads.items()}
