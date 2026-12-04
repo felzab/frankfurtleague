@@ -9,12 +9,6 @@ import { identityGetReferencesBodyIdentifiersMax } from "@/core/generated/zod/in
 import { logger } from "@/core/logging";
 import { lookUpSignIn } from "@/core/signInGate";
 
-/**
- * The most addresses one references read judges, as the contract publishes it: a larger batch is refused whole, every
- * pass alike.
- */
-export const REFERENCES_ADDRESSES_MAX = identityGetReferencesBodyIdentifiersMax;
-
 /** What one pass did, by count and never by address: the scheduler's pass line is all that records it. */
 type AccountSweepCount = {
   unreferenced: number;
@@ -40,10 +34,10 @@ export async function runAccountSweep(): Promise<{ count: AccountSweepCount; ope
   const accounts = await listAccounts();
   const count: AccountSweepCount = { unreferenced: 0, deleted: 0, already_deleted: 0, failed: 0, passkeys_deleted: 0, passkeys_failed: 0 };
 
-  // Batch by batch, each within the read's ceiling: a larger one, or an empty one, is refused whole,
-  // every pass alike, and the sweep would then delete nothing ever after.
-  for (let start = 0; start < accounts.length; start += REFERENCES_ADDRESSES_MAX) {
-    const batch = accounts.slice(start, start + REFERENCES_ADDRESSES_MAX);
+  // Batch by batch, each within the read's ceiling as the contract publishes it: a larger one, or an empty one, is
+  // refused whole, every pass alike, and the sweep would then delete nothing ever after.
+  for (let start = 0; start < accounts.length; start += identityGetReferencesBodyIdentifiersMax) {
+    const batch = accounts.slice(start, start + identityGetReferencesBodyIdentifiersMax);
     let unreferenced: readonly string[];
 
     try {
