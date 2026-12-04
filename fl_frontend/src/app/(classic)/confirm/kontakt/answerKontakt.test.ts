@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { SEAT_TEXT_VERSIONS } from "@/core/consentWordings";
+import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
+
+import { END } from "../ends";
 
 import type { FLBewerbungEinwilligungViewAnsweredState } from "@/core/generated/client/types";
 
@@ -20,6 +23,9 @@ const { answerKontakt, objectKontakt } = await import("./answerKontakt");
 const TOKEN = "not-a-real-token";
 
 const DONE = ROUTES.kontaktConfirmationDone.path();
+
+/** The day the link's view says the standing answer was given. */
+const ANSWERED_ON = "2026-11-20";
 
 /** The confirmation's press, with the labels the page carries beside its boxes. */
 const CONFIRMATION = {
@@ -41,7 +47,7 @@ const answeredAs = (state: FLBewerbungEinwilligungViewAnsweredState) =>
   backend.answerWith(({ method, path }) => {
     if (method !== "POST") return undefined;
     if (path === "/bewerbungen/confirmation") return refusal("bewerbung_seat_already_answered");
-    return path === "/bewerbungen/confirmation/view" ? { state, answered_at: "2026-11-20" } : undefined;
+    return path === "/bewerbungen/confirmation/view" ? { state, answered_at: ANSWERED_ON } : undefined;
   });
 
 describe("a contact person's answer", () => {
@@ -89,12 +95,12 @@ describe("a contact person's press on a seat answered since the page opened", ()
     answeredAs("declined");
     expect(await answerKontakt(posted(CONFIRMATION))).toMatchObject({
       ok: true,
-      value: { tone: "danger", title: "Widersprochen am 20. November 2026" },
+      value: { tone: "danger", title: COPY.shared.end.doneOn(END.objected.title, ANSWERED_ON) },
     });
     answeredAs("confirmed");
     expect(await answerKontakt(posted({ act: "secondary", token: TOKEN }))).toMatchObject({
       ok: true,
-      value: { tone: "info", title: "Eintrag bestätigt am 20. November 2026" },
+      value: { tone: "info", title: COPY.shared.end.doneOn(END.confirmed.title, ANSWERED_ON) },
     });
 
     expect(forgottenLinks()).toStrictEqual(FORGOTTEN);
