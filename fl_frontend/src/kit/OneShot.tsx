@@ -10,7 +10,7 @@ import { Button } from "./Button";
 import { ClassicPage, ClassicTitle, mailedCard } from "./ClassicPage";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FieldStack } from "./FieldStack";
-import { FocusOnArrival } from "./FocusOnLeave";
+import { FocusOnArrival } from "./FocusOnArrival";
 import { FormFooter } from "./FormFooter";
 import { HeldForm } from "./HeldForm";
 import { StatusCardBody } from "./StatusCard";
