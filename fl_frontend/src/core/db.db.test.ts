@@ -1,5 +1,3 @@
-import { once } from "node:events";
-
 import { isAPIError } from "better-auth/api";
 import { assert, describe, expect, it } from "vitest";
 
@@ -35,24 +33,14 @@ registerAuthDoubles({
   },
 });
 
-type Db = { signInStore: () => MongoClient; connectSignInStore: () => Promise<void> };
-
-/** A client `db.ts` builds, the evaluation `url` names. */
-async function storeOf(url: string): Promise<{ client: MongoClient; connectSignInStore: () => Promise<void> }> {
-  const { signInStore, connectSignInStore } = (await import(url)) as Db;
-  const client = signInStore();
-  closing(() => client.close());
-  return { client, connectSignInStore };
-}
-
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
-const { client } = await storeOf(PRODUCTION_DB);
+const { signInStore } = (await import(PRODUCTION_DB)) as { signInStore: () => MongoClient };
+const client = signInStore();
+closing(() => client.close());
 const { auth } = await import("./auth/library");
 const { readServedSession } = await import("./auth/session");
 const authIndexes = await import("./authIndexes");
 const { MONGO_DB_NAME, buildAuthIndexes } = authIndexes;
-// The same module evaluated again, so the boot's connect starts on a client no other case has opened.
-const boot = await storeOf(`${import.meta.resolve("./db.ts")}?boot`);
 
 signInIndexesForTheFile(authIndexes, mongod);
 
@@ -74,25 +62,6 @@ const endedWithin = (bound: number, what: string, run: () => Promise<unknown>): 
     bound + LATENESS_MS,
     `${what} had not settled ${String(bound + LATENESS_MS)} ms in`,
   );
-
-describe("the boot's connect recovers from a cold start the store refused", () => {
-  /* The driver closes the topology a refused connect built and builds no other on its own, so only the boot's retry
-     opens the client again. */
-  it("opens the client once the store answers, its first attempt having been refused", async () => {
-    // Wrapped, so the refusal ends with the attempt failed rather than waiting on the connect it started.
-    const { connecting } = await relay.refuse(async () => {
-      const attemptFailed = once(boot.client, "topologyClosed");
-      const connected = boot.connectSignInStore();
-      await endedWithin(STAGE_BOUND, "the refused attempt", () => attemptFailed);
-      return { connecting: connected };
-    });
-
-    // The attempt under way when the store answered, then the pause before the next.
-    await endedWithin(STAGE_BOUND + boot.client.options.minHeartbeatFrequencyMS, "the boot's connect", () => connecting);
-    const probe = () => boot.client.db("store_bound").collection("probe").findOne({});
-    expect(await endedWithin(STAGE_BOUND, "the read after the store answered again", probe)).toBe(null);
-  });
-});
 
 describe("the sign-in store's client bounds every operation it sends", () => {
   /* The read every admin request makes twice, in `fl_frontend/src/proxy.ts` and in each guard. The

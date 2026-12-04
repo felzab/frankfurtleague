@@ -2,7 +2,6 @@ import "server-only";
 
 import { getAuthenticatorName } from "@better-auth/passkey";
 
-import { PASSKEY_LIMIT } from "@/core/auth/enrolment";
 import { passkeysOf } from "@/core/auth/passkeys";
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
@@ -20,15 +19,6 @@ export type PasskeyRow = {
   readonly thisDevice: boolean;
 };
 
-export type HeldPasskeys = { readonly rows: readonly PasskeyRow[]; readonly canAdd: boolean };
-
-/** A stamp the adapter answered, a `Date` or its ISO text, or `null` where it holds none it can read. */
-function dateOf(stamp: unknown): Date | null {
-  if (!(stamp instanceof Date) && typeof stamp !== "string") return null;
-  const date = new Date(stamp);
-  return Number.isFinite(date.getTime()) ? date : null;
-}
-
 /**
  * The administrator's passkeys, oldest first, so a row keeps its place when another is added or renamed. Compared with the
  * session's credential on the server, so the credential id the session recorded never reaches the page.
@@ -36,21 +26,14 @@ function dateOf(stamp: unknown): Date | null {
 export async function heldPasskeysOf(served: {
   readonly user: { readonly id: string };
   readonly session: { readonly passkeyCredentialId?: unknown };
-}): Promise<HeldPasskeys> {
+}): Promise<PasskeyRow[]> {
   const held = await passkeysOf(served.user.id);
-  const rows = held
-    .map((row) => ({
-      row,
-      created: dateOf(row.createdAt) ?? new Date(0),
-    }))
-    .sort((a, b) => a.created.getTime() - b.created.getTime())
-    .map(({ row, created }): PasskeyRow => ({
+  return held
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    .map((row): PasskeyRow => ({
       id: row.id,
       name: row.name ?? getAuthenticatorName(row.aaguid) ?? COPY.shared.passkey,
-      dates: ACCOUNT_COPY.passkeys.dates(created),
+      dates: ACCOUNT_COPY.passkeys.dates(row.createdAt),
       thisDevice: served.session.passkeyCredentialId === row.credentialID,
     }));
-  // The cap is judged again at the set-up itself; this closes the act, so the person meets a sentence rather than a
-  // refused prompt.
-  return { rows, canAdd: held.length < PASSKEY_LIMIT };
 }

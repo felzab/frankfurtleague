@@ -20,28 +20,25 @@ import { asSignInIdentifier } from "../emailAddress";
 import { ERASURE_LINK_VALID_HOURS } from "../erasureEmail";
 import { identityPostAccountErasure } from "../generated/client/sdk";
 import { logger } from "../logging";
-import { declaredCredentialId, PASSKEY_ASSERTION_PATH } from "../passkeyCeremony";
 import { getRequestActor } from "../requestScope";
 import { ADMIN_LIFETIME, SESSION_EXPIRES_IN_DAYS } from "../sessionLifetimes";
-import {
-  CODE_ATTEMPTS,
-  CODE_FAILURE_LIMIT,
-  CODE_FAILURE_WINDOW_HOURS,
-  CODE_MAIL_LIMIT,
-  CODE_MAIL_WINDOW_HOURS,
-  CODE_VALIDITY_MINUTES,
-  SIGN_IN_CODE_LENGTH,
-} from "../signInCode";
+import { CODE_ATTEMPTS, CODE_VALIDITY_MINUTES, SIGN_IN_CODE_LENGTH } from "../signInCode";
 import { mayReceiveSignIn } from "../signInGate";
-import { HOUR_MS } from "../timeUnits";
 import { readTraceparent, TRACEPARENT_HEADER } from "../trace";
 import { assertionAnswer } from "./assertionAnswer";
-import { ceremonyCredentialId, challengeIssuedAt, isDuplicateCredential, refuseAnotherAccountsPasskey } from "./ceremony";
+import {
+  ceremonyCredentialId,
+  challengeIssuedAt,
+  declaredCredentialId,
+  isDuplicateCredential,
+  PASSKEY_CHALLENGE_COOKIE,
+  refuseAnotherAccountsPasskey,
+} from "./ceremony";
 import { ENROLMENT_READ, refuseBarred, refuseEnrolment, refuseWithoutGrant } from "./enrolment";
 import { enrolmentSignIn } from "./gateReads";
 import { notifyPasskey, oweSignInMail, sendDeletionLink } from "./mails";
 import { endReplacedSession, lineageOf, refuseUnadmitted, replacedToken } from "./minting";
-import { ADDRESS_ATTEMPTS_EXHAUSTED, CODE_NOT_ASKED_HERE } from "./refusalCodes";
+import { CODE_NOT_ASKED_HERE, SIGN_IN_REFUSED } from "./refusalCodes";
 import {
   CODE_FACTOR,
   endedByItsAccount,
@@ -52,21 +49,7 @@ import {
   stampsOf,
   withinLifetime,
 } from "./sessionStamps";
-import {
-  attemptRows,
-  boundIdentifier,
-  clearCodeFailures,
-  CODE_ROW_PREFIX,
-  deleteSignInRowsOf,
-  deletionLinkCapped,
-  FAILURE_ROW_PREFIX,
-  MAIL_ROW_PREFIX,
-  nextCodeStamp,
-  refusedAtMint,
-  settleCodeAttempt,
-  unlessUnsettled,
-  withinBound,
-} from "./signInRows";
+import { CODE_ROW_PREFIX, deleteSignInRowsOf, mailCapped, nextCodeStamp } from "./signInRows";
 
 import type { BetterAuthOptions, GenericEndpointContext } from "better-auth";
 import type { MongoClient } from "mongodb";
@@ -97,12 +80,19 @@ const DELETION_LINK_SENT = "Verification email sent";
 
 const PASSKEY_REGISTRATION_PATH = "/passkey/verify-registration";
 
+/**
+ * The assertion's session-creating path in `@better-auth/passkey`, whose `signIn.passkey` is a client helper over
+ * two endpoints rather than a route.
+ */
+const PASSKEY_ASSERTION_PATH = "/passkey/verify-authentication";
+
 // Both halves of an enrolment, which the plugin gates on `freshAge` and on nothing else -- so the
 // hook below is the whole of what a code-borne session meets on either.
 const ENROLMENT_PATHS: ReadonlySet<string> = new Set(["/passkey/generate-register-options", PASSKEY_REGISTRATION_PATH]);
 
-// A field the plugin's schemas take and this league's client never sends: it titles the row on the
-// surface built to spot a planted one. `createSession` stays open, so setting a passkey up signs in with it.
+// A field the plugin's schemas take and this league's client never sends, refused because the plugin bounds its
+// length nowhere: the rename holds a name to `PasskeyNameSchema`, and this refusal is the only bound on a set-up's.
+// `createSession` stays open, so setting a passkey up signs in with it.
 const ENROLMENT_FIELDS_REFUSED: readonly string[] = ["name"];
 
 // The library answers each of these with the session row it minted, or its `token` -- the cookie's own
@@ -179,6 +169,12 @@ async function askedHere(ctx: GenericEndpointContext, address: string | null): P
   return claims !== null && claims[ASKED_CLAIM] === (await askedDigest(address, ctx.context.secret));
 }
 
+/** `refuseUnadmitted`'s answers, which a code sign-in meets only once its code has verified: none of them is a guess. */
+function refusedAtMint(returned: APIError): boolean {
+  const code: unknown = returned.body?.code;
+  return code === SIGN_IN_REFUSED || returned.status === "SERVICE_UNAVAILABLE";
+}
+
 // The library mounts far more endpoints than a browser here calls, and an upgrade adds more, so the
 // surface is closed from two sides: the documented switch below, and the default-deny hook that also
 // covers what it cannot. These are what a browser of this league calls: the two passkey ceremonies'
@@ -238,23 +234,6 @@ const DISABLED_PATHS: readonly string[] = [
   "/verify-email",
   "/verify-password",
 ];
-
-// Matched on the OPENING of the library's own message, because each of these ends in the value it
-// rejected. The events are this repository's, so an upgrade that rewords one falls to the entry below
-// rather than putting the reworded message on the stream.
-const LIBRARY_EVENTS: readonly (readonly [string, string])[] = [
-  ["Invalid origin", "auth.origin_refused"],
-  ["Invalid callbackURL", "auth.callback_refused"],
-  ["Invalid redirectURL", "auth.callback_refused"],
-  ["Invalid errorCallbackURL", "auth.callback_refused"],
-  ["Invalid newUserCallbackURL", "auth.callback_refused"],
-  ["Blocked cross-site navigation login attempt", "auth.cross_site_login_blocked"],
-  // The adapter's line for an abort after a failed commit that failed too, which leaves the transaction
-  // open on the server.
-  ["Failed to abort a MongoDB transaction", "auth.transaction_left_open"],
-];
-
-const LIBRARY_EVENT_UNKNOWN = "auth.library_failed";
 
 /** The passkey plugin's line for a registration that failed past its verifier, which its error names. */
 const REGISTRATION_FAILED = "Failed to verify registration";
@@ -452,7 +431,6 @@ const authOptions = (origin: URL, client: MongoClient) =>
           after: async (session, ctx) => {
             if (!ctx) return;
             await endReplacedSession(ctx, session);
-            await unlessUnsettled(() => clearCodeFailures(ctx.context, session.userId));
             // Every factor's sign-in passes here, and the line names the account by its id alone, never its address.
             logger.info("auth.signed_in", {
               user_id: session.userId,
@@ -479,7 +457,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
     // Off everywhere: the edge meters these paths per network, the code check on a tighter budget, and
     // the library's own rules key on a network address it does not store and reach no in-process call;
-    // `withinBound` stands in for them per address.
+    // `mailCapped` stands in for them per address.
     rateLimit: { enabled: false },
 
     disabledPaths: [...DISABLED_PATHS],
@@ -491,13 +469,10 @@ const authOptions = (origin: URL, client: MongoClient) =>
       // a line with nothing in it.
       level: "error",
       log: (_level, message, ...args: unknown[]) => {
-        // Matched to an event of this repository's own and never forwarded, because the library
-        // interpolates the rejected value into the message itself.
-        const event = LIBRARY_EVENTS.find(([opening]) => message.startsWith(opening))?.[1] ?? LIBRARY_EVENT_UNKNOWN;
-
-        // `args` is dropped whole: it carries the error object itself, which the logger writes with its
-        // message and stack. The error's name is all the line keeps, so an error this league throws inside
-        // the library is a class naming itself.
+        // The message is never forwarded, because the library interpolates the rejected value into it: every line is
+        // one event of this repository's own. `args` is dropped whole: it carries the error object itself, which the
+        // logger writes with its message and stack. The error's name is all the line keeps, so an error this league
+        // throws inside the library is a class naming itself.
         const raised = args.find((argument) => argument instanceof Error);
 
         // A second row for a credential the index holds: one authenticator enrolled twice at once, or a credential
@@ -507,7 +482,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
           return;
         }
 
-        logger.error(event, undefined, { name: raised?.name ?? "unknown" });
+        logger.error("auth.library_failed", undefined, { name: raised?.name ?? "unknown" });
       },
     },
 
@@ -523,41 +498,25 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
         // The library types a request's body `any`: read here as what it is, a value nothing has checked yet.
         const body: unknown = ctx.body;
-        // Refused ahead of the count, and rather than dropped, as an enrolment's `name` is: the library
-        // writes a name and an image it is handed onto a first sign-in's account.
+        // Refused rather than dropped, as an enrolment's `name` is: the library writes a name and an image it is
+        // handed onto a first sign-in's account.
         if (ctx.path === CODE_SIGN_IN_PATH && typeof body === "object" && body !== null) {
           if (Object.keys(body).some((field) => !CODE_SIGN_IN_FIELDS.has(field))) throw APIError.fromStatus("BAD_REQUEST");
         }
-        // Over HTTP, ahead of the count: a code is checked only in the browser that asked for its address, so a
-        // stranger's guesses spend an address's day only after asking for its code, which mails the person. In
-        // process there is no browser, every caller being this
-        // repository's own code, as the deny above reads it.
+        // Over HTTP: a code is checked only in the browser that asked for its address, so each round of a stranger's
+        // guesses costs an ask, which mails the person and spends one of the address's hour. In process there is no
+        // browser, every caller being this repository's own code, as the deny above reads it.
         if (ctx.path === CODE_SIGN_IN_PATH && ctx.request !== undefined && !(await askedHere(ctx, codeSignInAddress(body)))) {
           logger.info("auth.code_not_asked_here", { trace_id: signInTrace(ctx) });
           throw new APIError("BAD_REQUEST", { code: CODE_NOT_ASKED_HERE, message: "No code was asked for this address in this browser." });
         }
-        // On both arms, ahead of the in-process return below. Counted whatever the address holds: a
-        // lock only members met would be a membership oracle.
-        const address = ctx.path === CODE_SIGN_IN_PATH ? codeSignInAddress(body) : null;
-        if (address !== null) {
-          const own = await withinBound(
-            ctx.context,
-            await boundIdentifier(FAILURE_ROW_PREFIX, address, ctx.context.secret),
-            CODE_FAILURE_LIMIT,
-            CODE_FAILURE_WINDOW_HOURS * HOUR_MS,
-          );
-          if (own === null) {
-            logger.info("auth.code_attempts_exhausted");
-            throw new APIError("TOO_MANY_REQUESTS", { code: ADDRESS_ATTEMPTS_EXHAUSTED, message: "Too many failed codes for this address." });
-          }
-          if (typeof body === "object" && body !== null) attemptRows.set(body, own);
-        }
 
         // Ahead of the library, which mints the token row before its sender runs: capped, nothing is minted or
-        // mailed and the answer reads as mailed. No session is the library's to refuse.
+        // mailed and the answer reads as mailed, never saying whether the address is known. No session is the
+        // library's to refuse. A signed-in start, the address change's, is bounded by the backend and may say so.
         if (ctx.path === DELETE_USER_PATH && asksForDeletionLink(body)) {
           const asking = await getSessionFromCtx(ctx);
-          if (asking !== null && (await deletionLinkCapped(ctx.context, asking.user.email))) {
+          if (asking !== null && (await mailCapped(ctx.context, asking.user.email, "auth.deletion_link_capped"))) {
             return ctx.json({ success: true, message: DELETION_LINK_SENT });
           }
         }
@@ -614,16 +573,9 @@ const authOptions = (origin: URL, client: MongoClient) =>
       // The `Set-Cookie` the endpoint wrote is untouched: `runAfterHooks` merges this hook's own
       // headers into the response's rather than replacing them, so the credential still travels.
       after: createAuthMiddleware(async (ctx) => {
-        const body: unknown = ctx.body;
-        // Logged and left on a failure: by now the rotation has ended the browser's old session, so a
-        // throw here would answer a right code with a 500 and no cookie.
-        if (ctx.path === CODE_SIGN_IN_PATH && typeof body === "object" && body !== null) {
-          const own = attemptRows.get(body);
-          await unlessUnsettled(() => settleCodeAttempt(ctx.context, own, ctx.context.returned));
-          // The code refused, never a mint refusing past a right one, and by trace alone: the address stays off the line.
-          if (isAPIError(ctx.context.returned) && !refusedAtMint(ctx.context.returned)) {
-            logger.info("auth.code_refused", { trace_id: signInTrace(ctx) });
-          }
+        // The code refused, never a mint refusing past a right one, and by trace alone: the address stays off the line.
+        if (ctx.path === CODE_SIGN_IN_PATH && isAPIError(ctx.context.returned) && !refusedAtMint(ctx.context.returned)) {
+          logger.info("auth.code_refused", { trace_id: signInTrace(ctx) });
         }
 
         if (!SESSION_ANSWER_PATHS.has(ctx.path)) return undefined;
@@ -703,6 +655,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
         // written. Set to "preferred" and both halves relax together, which is what WebAuthn Level 3 §7.2
         // conditions the check on.
         authenticatorSelection: { userVerification: "required", residentKey: "required" },
+        advanced: { webAuthnChallengeCookie: PASSKEY_CHALLENGE_COOKIE },
         // The callback runs before the plugin writes the passkey row, so a refusal here leaves the store
         // as it found it. The enrolment itself is judged in the before hook, once.
         registration: {
@@ -744,18 +697,11 @@ export const sendSignInCode = (email: string, requestHeaders: Headers) =>
   auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: requestHeaders });
 
 /**
- * Whether a sign-in code asked for `email` would be its address's sixth mail of the hour, this ask counted whatever
- * the address holds. Asked ahead of the gate, so the store's rows never tell a member from a stranger, and on the rows
- * the deletion link counts on, so the two mails a visitor can ask for share one bound. A store that cannot count
- * throws.
+ * Whether a sign-in code asked for `email` would be its address's sixth mail of the hour. Asked ahead of the gate, so
+ * the store's rows never tell a member from a stranger. A store that cannot count throws.
  */
 export async function codeMailCapped(email: string): Promise<boolean> {
-  const context = await auth.$context;
-  const perAddress = await boundIdentifier(MAIL_ROW_PREFIX, email, context.secret);
-  if ((await withinBound(context, perAddress, CODE_MAIL_LIMIT, CODE_MAIL_WINDOW_HOURS * HOUR_MS)) !== null) return false;
-
-  logger.info("auth.code_mail_capped");
-  return true;
+  return mailCapped(await auth.$context, email, "auth.code_mail_capped");
 }
 
 /**

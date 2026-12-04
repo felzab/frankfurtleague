@@ -2,6 +2,8 @@
 
 import { cookies, headers } from "next/headers";
 
+import { z } from "zod";
+
 import { action } from "@/core/action";
 import { afterTheResponse } from "@/core/afterResponse";
 import { codeAskedCookie, codeMailCapped, sendSignInCode } from "@/core/auth/library";
@@ -9,7 +11,7 @@ import { COPY } from "@/core/copy/shared";
 import { asSignInIdentifier } from "@/core/emailAddress";
 import { logger } from "@/core/logging";
 
-import { SignInPayloadSchema } from "./schemas";
+import { SignInAddressSchema } from "./schemas";
 
 /**
  * Mails a sign-in code, answering every address alike, member or stranger: the address the send was addressed to, or
@@ -24,7 +26,7 @@ export const handleSignIn = action({
   lane: "public",
   botCheck: true,
   name: "handleSignIn",
-  input: SignInPayloadSchema,
+  input: z.object({ email: SignInAddressSchema }),
   examples: { email: COPY.shared.field.exampleAddress },
   run: async ({ email: typed }) => {
     // Read once and closed over: the callback below runs after this action has answered.
@@ -36,8 +38,8 @@ export const handleSignIn = action({
     const email = asSignInIdentifier(typed);
 
     // In this response, never behind it, and on every press alike, capped or not: the code check takes a code only
-    // from the browser that asked for its address, so a stranger's guesses spend an address's day only after asking
-    // for its code, which mails the person.
+    // from the browser that asked for its address, so each round of a stranger's guesses costs an ask, which mails the
+    // person.
     const asked = await codeAskedCookie(email);
     (await cookies()).set(asked.name, asked.value, asked.options);
 

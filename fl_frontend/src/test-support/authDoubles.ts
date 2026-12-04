@@ -212,7 +212,7 @@ export function registerAuthDoubles({ core = {}, specifiers = {} }: AuthDoubles 
 }
 
 /** How long a held write or read waits for the requests racing it. */
-export const BARRIER_TIMEOUT_MS = 5000;
+const BARRIER_TIMEOUT_MS = 5000;
 
 /** Holds the first `expected` writes until all have arrived; every write after them passes. */
 export class Barrier {

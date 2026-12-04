@@ -58,8 +58,6 @@ export const ACCOUNT_COPY = catalogue({
     endsThisDevice: "Auch dieses Gerät wird abgemeldet.",
     /** The deletion's tooltip on an administrator's last passkey, their only way into the administration. */
     lastKeptLocked: "Letzter Passkey bleibt",
-    /** The set-up's tooltip at the cap, which no refusal on a status line words. */
-    limit: (count: number) => `Höchstens ${boundBy(formatNumber(count), "Passkeys")}`,
     /** A first passkey set up past the sign-in library's `freshAge`. */
     signInTooOld: "Deine Anmeldung liegt zu lange zurück.",
     /** A further passkey set up on an authenticator holding one of the person's already. */

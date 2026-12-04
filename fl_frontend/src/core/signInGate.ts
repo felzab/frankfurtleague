@@ -45,14 +45,15 @@ export const lookUpSignIn = cache(
 );
 
 /**
- * Why a sign-in is or is not offered; `admitted` alone is offered one. A sender that answers the
- * person before it knows the outcome answers every other reason exactly as `admitted`.
+ * Whether a sign-in is offered; `admitted` alone is offered one. A ban and an address holding nothing are one
+ * `refused`, which no caller tells apart, and `failed` is a read the backend did not answer. A sender that answers the
+ * person before it knows the outcome answers every other verdict exactly as `admitted`.
  */
-export type SignInVerdict = "admitted" | "barred" | "holds-nothing" | "failed";
+export type SignInVerdict = "admitted" | "refused" | "failed";
 
 /**
- * Whether a sign-in may be offered to this address, and why not, whichever sender asks: the whole
- * gate, never spelled a second time. It never throws.
+ * Whether a sign-in may be offered to this address, whichever sender asks: the whole gate, never spelled a second
+ * time. It never throws.
  */
 export async function mayReceiveSignIn(identifier: string): Promise<SignInVerdict> {
   const email = asSignInIdentifier(identifier);
@@ -82,12 +83,12 @@ export async function mayReceiveSignIn(identifier: string): Promise<SignInVerdic
 export function signInVerdictOf(signIn: SignInRecords): Exclude<SignInVerdict, "failed"> {
   // Ahead of every record and the grant: a barred address still holding a seat, awaiting a
   // confirmation or holding a grant written in the database directly is offered nothing.
-  if (signIn.barred) return "barred";
+  if (signIn.barred) return "refused";
 
   if (signIn.admin_tier !== null) return "admitted";
 
   // `account` and never a Funktion: a person whose only record grants no panel still has a consent to
   // take back on the account page. A pending mailbox signs in too, to be told its confirmation is
   // outstanding.
-  return signIn.account || signIn.unconfirmed ? "admitted" : "holds-nothing";
+  return signIn.account || signIn.unconfirmed ? "admitted" : "refused";
 }
