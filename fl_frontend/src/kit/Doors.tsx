@@ -56,8 +56,8 @@ export function Doors({
   school,
   question,
 }: {
-  eyebrow?: Copy;
-  more?: ComponentProps<typeof LandingSection>["more"];
+  eyebrow: Copy;
+  more: NonNullable<ComponentProps<typeof LandingSection>["more"]>;
   /** Only while a window is open. */
   school?: DoorWords & { act: { label: Copy; href: Route } };
   question: DoorWords & ComponentProps<typeof SocialButtons>;

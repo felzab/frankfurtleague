@@ -30,7 +30,7 @@ export function LandingSection({
   anchor,
   children,
 }: {
-  eyebrow?: Copy;
+  eyebrow: Copy;
   title: Copy;
   /** The page that tells more, such as „Über die Liga“ under the organisers. */
   more?: { label: Copy; href: Route };
@@ -46,7 +46,7 @@ export function LandingSection({
       aria-labelledby={id}
       className={slots.root()}>
       <div className={slots.head()}>
-        {eyebrow !== undefined && <p className={slots.eyebrow()}>{eyebrow}</p>}
+        <p className={slots.eyebrow()}>{eyebrow}</p>
         <h2
           id={id}
           className={slots.title()}>
