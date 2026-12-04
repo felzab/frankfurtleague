@@ -30,7 +30,7 @@ async function SecurityContent() {
     <SecurityBoxes
       holder={subject.email}
       passkeys={held === undefined ? undefined : passkeyBoxOf(held)}
-      devices={ACCOUNT_COPY.devices.description(devices)}
+      devices={devices}
       renameRules={boxRulesOf(renamePasskeyAction)}
     />
   );

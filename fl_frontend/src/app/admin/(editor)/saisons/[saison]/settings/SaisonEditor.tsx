@@ -485,8 +485,9 @@ export function SaisonEditor({
               ),
           },
         ]),
-    // A finished season's swap and replacement are acts it cannot run, and their pickers hold no record, so both boxes go.
-    ...(isClosed
+    // The swap and the replacement run only before the start, which a played match fixes for good, so once one has taken
+    // place, as on a finished season's page, both are acts the season can never run again and both boxes go.
+    ...(isClosed || facts.takenPlace
       ? []
       : [
           {

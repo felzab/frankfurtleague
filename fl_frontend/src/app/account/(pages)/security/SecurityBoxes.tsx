@@ -30,8 +30,8 @@ export type Passkeys = {
 
 /**
  * Sicherheit's boxes: an administrator's passkeys, each a row with its rename and its removal, the set-up in the
- * footer, each asking the passkey touch from its final press; and the devices, with „Alle anderen abmelden“, which are
- * all a person's page draws.
+ * footer, each asking the passkey touch from its final press; and the devices, with „Alle anderen abmelden“ once a
+ * second one is signed in, which are all a person's page draws.
  */
 export function SecurityBoxes({
   holder,
@@ -43,8 +43,8 @@ export function SecurityBoxes({
   holder: string;
   /** The passkey box, `undefined` for a person, who holds none. */
   passkeys: Passkeys | undefined;
-  /** Geräte's sentence, the count of devices signed in. */
-  devices: Copy;
+  /** How many devices the person is signed in on, which Geräte's sentence names. */
+  devices: number;
   /** What the rename's lane asks of its box, read on the server. */
   renameRules: BoxRules;
 }) {
@@ -118,19 +118,24 @@ export function SecurityBoxes({
       )}
       <AccountBox
         title={ACCOUNT_COPY.devices.title}
-        description={devices}
-        act={{
-          run: signOutOthers,
-          carry: { holder },
-          button: {
-            confirm: {
-              verb: "signOut",
-              subject: ACCOUNT_COPY.devices.allOthers,
-              tone: "primary",
-            },
-          },
-          done: COPY.shared.toast.othersSignedOut,
-        }}
+        description={ACCOUNT_COPY.devices.description(devices)}
+        // With this device alone there is no other to sign out, so the box holds no act until a second signs in.
+        act={
+          devices > 1
+            ? {
+                run: signOutOthers,
+                carry: { holder },
+                button: {
+                  confirm: {
+                    verb: "signOut",
+                    subject: ACCOUNT_COPY.devices.allOthers,
+                    tone: "primary",
+                  },
+                },
+                done: COPY.shared.toast.othersSignedOut,
+              }
+            : undefined
+        }
       />
     </>
   );
