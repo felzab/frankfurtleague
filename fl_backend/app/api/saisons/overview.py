@@ -291,7 +291,6 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
                     # An inclusion of what the close's judgement and the cards read, so nothing else a row stores reaches
                     # this handler.
                     {"$project": dict.fromkeys([*CLOSE_FIELDS, ROW_ANSWER, "deadline"], 1)},
-                    # Each party by its own record's name.
                     *build_party_name_stages(saison_id=saison_id),
                 ],
                 "as": QUEUE_ROWS_AS,

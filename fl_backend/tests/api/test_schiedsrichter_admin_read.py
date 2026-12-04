@@ -1,4 +1,7 @@
-"""The administration's reads of the referees: where each entry stands, and nothing of the person past what a page shows."""
+"""The administration's reads of the referees: where each entry stands, and nothing of the person past what a page shows.
+
+Beside them, whether bringing a referee back mints a link.
+"""
 
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
