@@ -11,11 +11,7 @@ import { useOpenUntilHidden } from "./useOpenUntilHidden";
 import type { Copy, Words } from "@/core/copy";
 import type { ReactElement } from "react";
 
-/**
- * A short text in a pop-up under the control that opens it, on the page, which it neither dims nor blurs: a few
- * declarative lines, each statement a line of its own. It opens from the ⓘ after a card's title, which `Card` places
- * from its `help` prop, so a card has one at most.
- */
+/** A few declarative lines in a pop-up under the control that opens it, which neither dims nor blurs the page. */
 export function HelpPopover({
   subject,
   lines,

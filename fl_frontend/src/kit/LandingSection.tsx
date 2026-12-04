@@ -19,10 +19,7 @@ const section = tv({
   },
 });
 
-/**
- * One of the landing's sections, the page's second heading step: its eyebrow, its title, a link on to the page
- * that tells more, and its block. No intro: a section's title is its explanation.
- */
+/** One of the landing's sections at the page's second heading step, with no intro, since its title is its explanation. */
 export function LandingSection({
   eyebrow,
   title,

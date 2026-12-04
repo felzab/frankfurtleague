@@ -14,13 +14,8 @@ import type { IconName } from "./Icon";
 export type GlyphChoice = { id: string; glyph: IconName; label: Copy };
 
 /**
- * A setting acting at once, each answer a glyph alone named by its tooltip, in a row the caller writes, such as the
- * account menu's theme row: the segments of `Segmented`'s frame (`ChoiceButtons`), named by `label` for assistive
- * technology. React Aria's `ToggleButtonGroup` in single selection, its segments buttons, since a tooltip opens from a
- * button's own hover and focus, which a radio's visually hidden input never takes under a pointer: no form posts it,
- * so nothing here is required or refused. `null` chooses none while the answer is not known, as a theme is not before
- * the page hydrates. A module of its own, so the theme's control (`ThemeChoice`), which every frame draws, brings no
- * radio or checkbox group with it.
+ * A setting acting at once, each answer a glyph named by its tooltip, drawn as toggle buttons rather than radios, since a
+ * tooltip opens from a button's own hover and focus, which a radio's hidden input never takes under a pointer.
  */
 export function GlyphChoices({
   label,

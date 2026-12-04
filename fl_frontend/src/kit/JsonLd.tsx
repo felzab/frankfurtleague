@@ -2,11 +2,8 @@ import { INSTAGRAM_URL, KONTAKT_EMAIL, SITE_URL, THREADS_URL, VEREIN_ADDRESS, VE
 import { COPY } from "@/core/copy/shared";
 
 /**
- * The league as schema.org describes it, for search engines, on the landing: `SportsOrganization`, the
- * subtype of `Organization` naming "sports teams, governing bodies, and sports associations"
- * (https://schema.org/SportsOrganization), since Google asks for "the most specific schema.org subtype of
- * Organization that matches your organization" (https://developers.google.com/search/docs/appearance/structured-data/organization).
- * Its logo is the installed app's 512-px icon, past Google's 112-px floor.
+ * The league for search engines as `SportsOrganization`, since Google asks for the most specific subtype of
+ * `Organization`, its logo the app's 512-px icon, past Google's 112-px floor.
  */
 const ORGANIZATION = {
   "@context": "https://schema.org",
