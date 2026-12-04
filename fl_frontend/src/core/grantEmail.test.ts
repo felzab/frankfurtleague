@@ -22,10 +22,24 @@ const facts = (fields: Partial<FLGrantData>): FLGrantData => ({
 
 const HOLDER = "henrik.halter@beispielschule.example.org";
 
-const rendered = (fields: Partial<FLGrantData>, to = ADDRESS) =>
-  renderMail(mailFor("grant", facts(fields), { token: null, secret: null, origin: "http://localhost:3000", to })).text;
+const built = (fields: Partial<FLGrantData>, to = ADDRESS) =>
+  mailFor("grant", facts(fields), { token: null, secret: null, origin: "http://localhost:3000", to });
+
+const rendered = (fields: Partial<FLGrantData>, to = ADDRESS) => renderMail(built(fields, to)).text;
 
 describe("a grant notice", () => {
+  /* A started change whose subject says it took effect, or a holder's copy without its warning, still reads plausibly,
+     and the holders let pass a change they could stop during its wait. */
+  it.each([
+    { change: "handover", subject: SERVER_COPY.mail.grant.subject.handover },
+    { change: "granted", subject: SERVER_COPY.mail.grant.subject.granted },
+  ] as const)("gives a holder's copy of a $change's start its subject and the warning", ({ change, subject }) => {
+    const mail = built({ change, effective_from: FROM }, HOLDER);
+
+    expect(mail.subjectLine).toBe(subject);
+    expect(renderMail(mail).text).toContain(SERVER_COPY.mail.grant.warn);
+  });
+
   /* The address came from the owner and may be mistyped, so this may be a stranger's first word from the league. A
      holder in office gets the same start, where the line's „reply and we delete your data“ is false. */
   it("carries the Art. 21 line and its „Nicht du?“ on the named address's copy of an addition's start alone", () => {
