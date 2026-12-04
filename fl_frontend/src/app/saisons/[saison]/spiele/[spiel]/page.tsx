@@ -6,7 +6,7 @@ import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSpielPage } from "@/features/saisons/queries";
-import { publicSaisonOf } from "@/features/saisons/resolvers";
+import { isPastPublicSaison, publicSaisonOf } from "@/features/saisons/resolvers";
 import { eventOf, headOf, matchdayOf, refereeOf, sidesOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide } from "@/features/spiele/result";
 import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/constants";
@@ -62,7 +62,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * A match's own page, on a direct load, a reload or „Zum Spiel“: its head, its five facts as tiles, the line-ups
  * folded side by side, and its goals and cards along the dotted line, each of the last two only where the match can
- * have it (`drawn`), the goals and cards also wherever the read serves one, and each saying so where it holds none yet.
+ * have it (`drawn`), the goals and cards also wherever the read serves one, and each saying so where it holds none.
  * Opened from a match card, the pop-up shows instead.
  */
 export default function SpielPage({ params }: Props) {
@@ -84,6 +84,8 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const official = bericht?.scorers == null || bericht.cards === null ? null : { tore: bericht.scorers, cards: bericht.cards };
   const events = official === null ? [] : eventsOf(spiel, official.tore, official.cards);
   const lineupHeld = [aufstellungen.team1, aufstellungen.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
+  // A finished season's match takes nothing more, so what it lacks was never recorded rather than still to come.
+  const empty: Empty = (await isPastPublicSaison(spiel.saison_id)) ? "unrecorded" : "none";
   return {
     title: { route: "spiel", team1: team1.name, team2: team2.name },
     spiel: { head: headOf(spiel, page, standings), sonderereignis: eventOf(spiel) },
@@ -98,12 +100,12 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
               folds: lineupHeld ? (
                 <ReadFolds
                   cards={[
-                    { title: team1.name, ...lineupOf(aufstellungen.team1) },
-                    { title: team2.name, ...lineupOf(aufstellungen.team2) },
+                    { title: team1.name, ...lineupOf(aufstellungen.team1, empty) },
+                    { title: team2.name, ...lineupOf(aufstellungen.team2, empty) },
                   ]}
                 />
               ) : null,
-              empty: { kind: "none" as const, plural: words.aufstellung },
+              empty: { kind: empty, plural: words.aufstellung },
             },
           ]
         : []),
@@ -115,7 +117,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
               kind: "timeline" as const,
               label: words.toreAndCards,
               items: events,
-              empty: { kind: "none" as const, plural: official === null ? words.officialToreAndCards : words.toreAndCards },
+              empty: { kind: empty, plural: official === null ? words.officialToreAndCards : words.toreAndCards },
             },
           ]
         : []),
@@ -175,14 +177,17 @@ function dateTileOf(day: CalendarDay | null): StatTile {
     : { label: date, value: { record: formatDateWithWeekday(day) }, line: { record: formatYear(day) } };
 }
 
+/** How an empty list of the match reads: still to come, or never recorded once its season is over. */
+type Empty = "none" | "unrecorded";
+
 /** A line-up's pupils as one table: a row a pupil, as every public pupils' table sets one. */
-function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[]): TableProps {
+function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empty: Empty): TableProps {
   const { column, spiel } = SERVER_COPY.season;
   return {
     label,
     ...publicPupilHead(column.nummer),
     rows: spieler.map((entry, index) => ({ id: String(index), ...publicPupilRow(entry) })),
-    empty: { kind: "none", plural: spiel.aufstellung },
+    empty: { kind: empty, plural: spiel.aufstellung },
   };
 }
 
@@ -190,8 +195,8 @@ function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[]): Tab
  * One side's line-up as its folded card holds it: the starters, then the bench, each under its head and left out
  * where it holds nobody; a side with no line-up says so.
  */
-function lineupOf(aufstellung: FLAufstellungPublic | null): Pick<FoldedCard, "count" | "tables"> {
-  const none = { tables: [tableOf(SERVER_COPY.season.spiel.aufstellung, [])] } as const;
+function lineupOf(aufstellung: FLAufstellungPublic | null, empty: Empty): Pick<FoldedCard, "count" | "tables"> {
+  const none = { tables: [tableOf(SERVER_COPY.season.spiel.aufstellung, [], empty)] } as const;
   if (aufstellung === null || aufstellung.spieler.length === 0) return none;
   const { startelf, bank } = COPY.shared;
   const parts = [
@@ -200,7 +205,7 @@ function lineupOf(aufstellung: FLAufstellungPublic | null): Pick<FoldedCard, "co
   ].filter((part) => part.spieler.length > 0);
   return {
     count: aufstellung.spieler.length,
-    tables: parts.map((part) => ({ head: part.head, table: tableOf(part.head, part.spieler) })),
+    tables: parts.map((part) => ({ head: part.head, table: tableOf(part.head, part.spieler, empty) })),
   };
 }
 

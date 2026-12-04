@@ -6,7 +6,7 @@ import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getTeamPage } from "@/features/saisons/queries";
-import { publicSaisonOf } from "@/features/saisons/resolvers";
+import { isPastPublicSaison, publicSaisonOf } from "@/features/saisons/resolvers";
 import { headedMatchOf, outcomeFor } from "@/features/spiele/blocks";
 import { publicPupilHead, publicPupilRow } from "@/features/spieler/constants";
 import { austrittChip, austrittState } from "@/features/teams/constants";
@@ -25,8 +25,8 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/saisons/[saison]/teams/[team]">;
 
-/** What an empty squad says, „Noch kein Kader.“, with the Teams page's mark. */
-const KADER_EMPTY: EmptyStateProps = { kind: "none", plural: COPY.page.teamKader, one: true, glyph: "teams" };
+/** What an empty squad says, „Noch kein Kader.“ or once its season is over „Kein Kader eingetragen.“, with the Teams mark. */
+const kaderEmpty = (kind: "none" | "unrecorded"): EmptyStateProps => ({ kind, plural: COPY.page.teamKader, one: true, glyph: "teams" });
 
 /** The club the address names, or `null` for a malformed id, a season the public may not read, or no such club in it. */
 async function findPage(params: Props["params"]): Promise<FLTeamPageResponse | null> {
@@ -97,6 +97,8 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const page = await readPage(params);
   const { team, spiele, kader } = page;
   const { column } = SERVER_COPY.season;
+  // A finished season's club takes nothing more, so what it lacks was never recorded rather than still to come.
+  const empty = (await isPastPublicSaison((await params).saison)) ? "unrecorded" : "none";
   const { addressLine, streetWithHouseNumber } = COPY.shared.address;
   const address = addressLine(streetWithHouseNumber(team.address.street, team.address.house_number), team.address.postcode, team.address.city);
   return {
@@ -139,7 +141,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
             spiel: headed.spiel,
           };
         }),
-        empty: { kind: "none", plural: COPY.page.spiele, glyph: "spielplan" },
+        empty: { kind: empty, plural: COPY.page.spiele, glyph: "spielplan" },
       },
       {
         // Unfolded while the squad is empty, under the title its card's head gives it otherwise.
@@ -157,14 +159,14 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
                       label: COPY.page.teamKader,
                       ...publicPupilHead(column.nummer),
                       rows: kader.map((spieler, index) => ({ id: String(index), ...publicPupilRow(spieler) })),
-                      empty: KADER_EMPTY,
+                      empty: kaderEmpty(empty),
                     },
                   ],
                 },
               ]}
             />
           ),
-        empty: KADER_EMPTY,
+        empty: kaderEmpty(empty),
       },
     ],
   };

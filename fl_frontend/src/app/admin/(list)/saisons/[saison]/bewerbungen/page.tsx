@@ -100,7 +100,8 @@ async function readList(params: Props["params"], searchParams: Props["searchPara
       label: ROUTES.adminBewerbungen.title,
       rows: rows.map((row) => rowOf(row, saison, read.saison.status === "past")),
       empty: {
-        kind: state === null && origin === null ? "none" : "filter",
+        // A finished season takes no more applications, so one holding none never had any.
+        kind: state !== null || origin !== null ? "filter" : read.saison.status === "past" ? "unrecorded" : "none",
         plural: ROUTES.adminBewerbungen.title,
         glyph: "bewerbungen",
       } as const,

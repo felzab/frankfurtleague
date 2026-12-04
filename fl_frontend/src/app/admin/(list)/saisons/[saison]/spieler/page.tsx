@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { getAdminSaisons } from "@/features/saisons/queries";
 import { kaderName } from "@/features/spieler/constants";
 import { getSpielerAdmin } from "@/features/spieler/queries";
 import { rowState } from "@/features/spieler/rowChip";
@@ -80,14 +81,16 @@ function filtersOf(rows: readonly FLSpielerAdminRow[], team: string | string[] |
 
 async function readSeason(params: Props["params"], searchParams: Props["searchParams"]) {
   const { saison } = await params;
-  const answer = await read(saison);
+  // The season list is the frame's own read, so its state costs no request of its own.
+  const [answer, { saisons }] = await Promise.all([read(saison), getAdminSaisons()]);
   if (answer === null) notFound();
   const named = await searchParams;
   const stateId = filterValue(named.state, STATE_OPTIONS);
   const [team, state] = filtersOf(answer.spieler, named.team, stateId);
   const chosen = stateId === null ? null : STATES[stateId];
   const shown = answer.spieler.filter((row) => (team.value === null || row.team_id === team.value) && (chosen === null || chosen.holds(row)));
-  return { saison, filters: [team, state] as const, shown };
+  const closed = saisons.some((listed) => listed.id === saison && listed.status === "past");
+  return { saison, closed, filters: [team, state] as const, shown };
 }
 
 const HEAD: TableHead = {
@@ -115,12 +118,13 @@ export default function SpielerPage({ params, searchParams }: Props) {
         kind: "table",
         search: { label: COPY.kader.search },
         head: HEAD,
-        content: season.then(({ saison, filters, shown }) => ({
+        content: season.then(({ saison, closed, filters, shown }) => ({
           table: {
             label: ROUTES.adminSpieler.title,
             rows: shown.map((row) => rowOf(saison, row)),
             empty: {
-              kind: filters.every((filter) => filter.value === null) ? "none" : "filter",
+              // A finished season registers no more players, so one holding none never had any.
+              kind: filters.some((filter) => filter.value !== null) ? "filter" : closed ? "unrecorded" : "none",
               plural: ROUTES.adminSpieler.title,
               glyph: "spieler",
             } as const,
