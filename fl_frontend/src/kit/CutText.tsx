@@ -17,6 +17,7 @@ const RowProbes = createContext<Set<Probe> | null>(null);
  * words each cut text reports under the pointer.
  */
 export function CutRow({ children }: { children: ReactNode }) {
+  // The row stays one link to a click, the keyboard and a screen reader, so no part is lifted over it.
   const [probes] = useState(() => new Set<Probe>());
   return <RowProbes value={probes}>{children}</RowProbes>;
 }
