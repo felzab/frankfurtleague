@@ -114,7 +114,7 @@ const namesIn = (list: Copy) =>
   within(screen.getByRole("table", { name: list }))
     .getAllByRole("row")
     .slice(1)
-    .map((row) => row.firstElementChild?.firstElementChild?.firstElementChild?.textContent);
+    .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
 
 const ids = (...nummern: number[]) => nummern.map(idOf).sort();
 
@@ -225,6 +225,8 @@ describe("a line-up's states", () => {
     );
 
     expect(document.activeElement).toBe(tickOf(2));
+    expect(tickOf(2).getAttribute("aria-invalid")).toBe("true");
+    expect(tickOf(1).hasAttribute("aria-invalid")).toBe(false);
     // The drawn box's red edge, which the kit draws from React Aria's invalid state.
     expect(drawnBoxOf(2)?.classList.contains("border-danger")).toBe(true);
     expect(drawnBoxOf(1)?.classList.contains("border-danger")).toBe(false);
@@ -251,7 +253,9 @@ describe("a line-up keeping entries naming nobody", () => {
     expect(kept).toHaveProperty("checked", true);
     expect(kept).toHaveProperty("disabled", true);
     expect(picked.getAllByRole("button", { name: WORDS.remove })).toHaveLength(10);
-    expect(screen.getByRole("heading", { name: WORDS.picked }).nextElementSibling?.textContent).toBe("11");
+    // The count beside the list's heading, which no figure of the card's ten numbered rows repeats.
+    const card = screen.getByRole("heading", { name: WORDS.picked }).closest("section") as HTMLElement;
+    expect(within(card).getByText("11")).toBeTruthy();
 
     // Ten named and the kept start make eleven: an eleventh named regular leaves a nominee no gap, and no twelfth starts.
     await pick(11);
