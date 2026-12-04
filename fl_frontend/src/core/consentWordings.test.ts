@@ -12,9 +12,8 @@ const DIGESTS: Readonly<Record<string, string>> = {
   "2026-11-name-spielplan-1": "36ee61a73b1f53c77b1c2300d0002cfc76bde70fd559fd846608cb220aec1968",
 };
 
-// Keys sorted, so moving a key inside an entry leaves its digest alone, and a link's address left out, which a route
-// moves without changing a word the person read. Every other key is hashed beside its words, so renaming one moves the
-// digest with no word changed.
+// Keys sorted and a link's address left out, so neither a key moved inside an entry nor a moved route changes a digest,
+// though a renamed key, hashed beside its words, does.
 const canonical = (value: unknown): string =>
   JSON.stringify(value, (key, inner: unknown) =>
     key === "href"

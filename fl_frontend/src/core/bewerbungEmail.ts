@@ -21,8 +21,8 @@ import type { MailLink, MailOrigin } from "./mailKinds";
 const WORDS = SERVER_COPY.mail.bewerbung;
 
 /**
- * Where a school starts again. The id is percent-encoded rather than interpolated raw: it lands in
- * an href, and `escapeHtml` guards an HTML context rather than a URL's own syntax.
+ * Where a school starts again, the id percent-encoded since it lands in an href and `escapeHtml` guards an HTML context
+ * rather than a URL's own syntax.
  */
 const toBewerbung = (origin: string, saisonId: string) => ({
   label: SERVER_COPY.landing.toBewerbung,
@@ -49,8 +49,8 @@ export function buildBewerbungZusageEmail(
       facts: [
         { label: COPY.team.shorthand, value: shorthand },
         { label: COPY.team.gruppe, value: gruppe },
-        // A row either way: an absent colour is a fact the reader has to be able to find where a named one stands. The
-        // hex beside the name: the name alone leaves neighbours such as Grün and Smaragd for a supplier to guess between.
+        // A row either way, an absent colour being a fact too, and the hex beside the name, which alone leaves neighbours
+        // such as Grün and Smaragd for a supplier to guess between.
         {
           label: COPY.team.trikotFarbe,
           value: farbe === undefined ? COPY.shared.notProvided : `${farbe.label} (${farbe.hex})`,
@@ -133,8 +133,8 @@ export function buildDeletionNoticeEmail({ saison_id }: FLDeletionNoticeData, { 
 }
 
 /**
- * What the Ansprechperson is told when a person refuses their entry, by the seats it emptied.
- * No button: the next step is „Sitz bearbeiten“, the league's, and a reply reaches its mailbox.
+ * What the Ansprechperson is told when a person refuses their entry, by the seats it emptied, with no button, since the
+ * next step, „Sitz bearbeiten“, is the league's, and a reply reaches its mailbox.
  */
 export function buildBewerbungObjectionEmail({ saison_id, seats, declined, deadline }: FLBewerbungObjectionData, { origin }: MailOrigin): Mail {
   return {
