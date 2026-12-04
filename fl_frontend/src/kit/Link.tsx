@@ -18,14 +18,8 @@ const linkMark = tv({ base: `text-brand underline ${hoverLook({ host: "link", an
 
 const link = tv({
   variants: {
-    // Underlined inside running text, and a link standing on its own is known by its place, save one: the title strip's
-    // way to a record's own page after its chip, which takes the text's mark (`frameLink`'s `link`), since words alone
-    // there read as the chip's sentence going on. A row's
-    // link is its record's name, stretched over the row it stands in, so the whole row opens the record.
-    // A card's link is the whole card, filling under the pointer as a row does.
+    // Underlined inside running text alone, since a link standing on its own is known by its place.
     placement: {
-      // Under the pointer every link of words takes an underline and its full colour, as a link answers, and one
-      // underlined already in text thickens its line. A link drawn as a row, a card or a button takes their layer.
       text: linkMark(),
       standalone: `text-brand ${hoverLook({ host: "link", answer: "underline" })}`,
       // A name struck through, such as a player who did not turn up: the pointer's underline joins the strike.
@@ -45,7 +39,7 @@ const link = tv({
       // the section the reader is in marked by the track's brand stretch and its words in full.
       contents: `block border-s-2 border-border py-1.5 ps-4 text-sm text-fg-muted transition-colors duration-(--motion-state) aria-[current=location]:border-brand aria-[current=location]:font-medium aria-[current=location]:text-fg ${hoverLook({ host: "link", answer: "words" })}`,
     },
-    // A card standing as a row of a list's columns (`SpielList`): a grid of those columns rather than a block.
+    // A card standing as a row of a list's columns: a grid of those columns rather than a block.
     subgrid: {
       true: "col-span-full grid grid-cols-subgrid",
       false: "",
@@ -57,10 +51,8 @@ const link = tv({
 export const frameLink = tv({
   base: "flex h-8 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors duration-(--motion-state) pointer-coarse:h-10",
   variants: {
-    // Under the pointer a link of words takes an underline and its full colour, the one in full white already too, so
-    // every link of the band and the strip answers the pointer; the rail's foot is an entry, filled as the rail's are.
     tone: {
-      // On the band: the page the visitor is on, in full white.
+      // On the band, the page the visitor is on, in full white, which still takes an underline so every link answers the pointer.
       band: `text-on-brand ${hoverLook({ host: "link", answer: "underline" })}`,
       // On the band, every other page: the white dimmed until the pointer is over it.
       bandMuted: `text-on-brand/75 ${hoverLook({ host: "link", answer: "bandUnderline" })}`,
@@ -75,10 +67,7 @@ export const frameLink = tv({
   },
 });
 
-/**
- * An entry of a list a frame opens, a desktop menu's or a phone's sheet's, as tall as every control. A phone's sheet of
- * the frame's pages marks the page the person is on as the rail marks it, the link carrying `aria-current="page"`.
- */
+/** An entry of a list a frame opens, as tall as every control, a phone sheet's marking the page one is on as the rail does. */
 export const menuEntry = tv({
   base: `flex items-center gap-3 rounded-md px-3 font-medium text-fg ${entryMark({ mark: "place" })}`,
   variants: {
@@ -89,9 +78,7 @@ export const menuEntry = tv({
   },
 });
 
-// The focus file's mark for each placement: a ring hugging the words, a ring with its gap, a ring drawn
-// inside the row the link covers, or one inside the card, which a list's card would otherwise clip; a link
-// drawn as a button rings as a button does. The footer's words hug their ring as text does.
+// A card's ring is drawn inside it, since a list's card would otherwise clip it.
 const FOCUS = {
   text: "text",
   standalone: "ring",
@@ -109,9 +96,8 @@ const FOCUS = {
 type Worded = { label: Words; children?: never };
 
 /**
- * A link drawn as a button: `primary` for a page's one next step, such as a status card's way on;
- * `secondary` for a way on beside it, or one standing where the page has no single next step; `quiet` for the
- * lesser way on beneath a primary one, as the button's quiet act is. Its words may lead with a glyph.
+ * A link drawn as a button: `primary` for a page's one next step, `secondary` for a way on beside it or where no single
+ * next step stands, and `quiet` for the lesser way on beneath a primary one.
  */
 type Button = { placement: "button"; look: "primary" | "secondary" | "quiet"; leadingIcon?: IconName } & Worded;
 
@@ -122,9 +108,8 @@ type Button = { placement: "button"; look: "primary" | "secondary" | "quiet"; le
 type IconOnly = { placement: "icon"; icon: IconName; label: Copy; children?: never; fullPage?: never; prefetch?: never };
 
 /**
- * A row's link, its record's name stretched over the row it stands in. Its
- * content may be markup, the link's accessible name as a card's is: a table row's club, its plaque with the
- * name a phone hides visually, so the stretched link keeps the full name where only the plaque shows.
+ * A row's link, its record's name stretched over the row, whose content may be markup, as a club's plaque with the name
+ * a phone hides visually, so the link keeps the full name where only the plaque shows.
  */
 type Row = { placement: "row" } & (Worded | { children: ReactNode; label?: never });
 
@@ -132,57 +117,43 @@ type Row = { placement: "row" } & (Worded | { children: ReactNode; label?: never
 type Footer = { placement: "footer" } & (Worded | { children: ReactNode; label?: never });
 
 /**
- * An entry of a reading page's contents list. `current` marks the section the reader is in as `aria-current="location"`,
- * WAI-ARIA's value for the current place in a set of links such as a table of contents.
+ * An entry of a reading page's contents list, `current` marking the reader's section as `aria-current="location"`,
+ * WAI-ARIA's value for the current place in a table of contents.
  */
 type Contents = { placement: "contents"; current: boolean } & Worded;
 
 /**
- * The title strip's way to a record's own page, in `frameLink`'s `link` tone: a whole document where `fullPage` asks
- * it, which the frames' own links, drawn with Next's client navigation, cannot be.
+ * The title strip's way to a record's own page, a whole document where `fullPage` asks it, which the frames' own links,
+ * drawn with Next's client navigation, cannot be.
  */
 type Frame = { placement: "frame" } & Worded;
 
 type Card = {
   placement: "card";
-  /**
-   * The card's content, which is the link's accessible name, so it is read as one line. Nothing interactive
-   * stands inside one: no button, link or menu, which a link may not contain.
-   */
+  /** The card's content, the link's accessible name read as one line, holding nothing interactive, which a link may not. */
   children: ReactNode;
   label?: never;
-  /** A row of a list whose columns run through it, as `SpielList`'s do: the card takes the list's columns. */
+  /** A row of a list whose columns run through it: the card takes the list's columns. */
   subgrid?: true;
 };
 
-/**
- * Another site's address: it opens in a new tab, leaving the site's page in place, and a site path or a mail
- * address never does. Decided from the address, so no caller has a flag to forget.
- */
+/** Another site's address, which opens in a new tab, decided from the address so no caller has a flag to forget. */
 const ELSEWHERE = /^https?:\/\//;
 
-/**
- * The one way to go somewhere: Next's link through `NavigationLink`, prefetching on hover and in view, its press the
- * pending navigation the frames' bar shows. The icon placement alone names its glyph
- * by React Aria's tooltip (`IconLink`), which every route loads with this module. Its ring comes from `:focus-visible`
- * in the focus file, hugging the words inside text.
- */
+/** The one way to go somewhere, its press the pending navigation the frames' bar shows. */
 export function Link<T extends string>(
   props: {
     href: Route<T>;
     /** A sponsor's site: the link is marked paid, `rel="sponsored"`, for the search engines that follow it. */
     sponsored?: boolean;
     /**
-     * Loads the target as a whole document, the plain anchor's navigation, rather than Next's client one. An
-     * intercepting route catches every client navigation to its address, so this is the one way from a pop-up
-     * to the page it stands for: Next shows that page, not the pop-up, on a full page load.
+     * Loads the target as a whole document, the one way from a pop-up to the page it stands for, since an intercepting
+     * route catches every client navigation to its address.
      */
     fullPage?: boolean;
     /**
-     * Next's own `prefetch`. Unset, the target's shell. `false` for a link of a page of many, which prefetches nothing, in
-     * view or under the pointer, which Next's guide to linking advises for a large list of links to spare the resources
-     * no click uses. `true` for the one likely next page whose content is cached reads every
-     * visitor shares, which then arrives whole, at a server render per link in view.
+     * Next's own `prefetch`: `false` for a link of a page of many, sparing what no click uses, and `true` for the one
+     * likely next page of cached reads every visitor shares, at a server render per link in view.
      */
     prefetch?: boolean;
   } & (({ placement: "text" | "standalone" | "struck" | "detail" } & Worded) | Row | Footer | Button | Card | Frame | Contents | IconOnly),

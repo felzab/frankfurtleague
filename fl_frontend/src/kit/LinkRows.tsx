@@ -13,9 +13,8 @@ import type { IconName } from "./Icon";
 type LinkRow = { glyph?: IconName; label: Copy; value: Words; href: Route };
 
 /**
- * The ways to reach the league, one row each in one box, each row one link through its name. The box is the container
- * its rows read, at a card's rows' width: from 32 rem what a way reaches stands at the right of its name's line, and
- * in a narrower box, a phone's, on the line under the name, where the league's own address stands whole at 360 px.
+ * The ways to reach the league, one link row each, what a way reaches standing beside its name from 32 rem and under it
+ * in a phone's box, where the league's own address stands whole at 360 px.
  */
 export function LinkRows({ rows }: { rows: readonly LinkRow[] }) {
   return (
@@ -26,8 +25,7 @@ export function LinkRows({ rows }: { rows: readonly LinkRow[] }) {
           className={cardHover({
             class: `relative flex ${rowHeight()} items-center gap-3 ${stacked()} px-4 py-2 text-base lg:text-sm`,
           })}>
-          {/* The link stretches over the row, so the address's whole, while it is cut, is the tooltip the link's
-              holder carries under the pointer (`CutRow`). */}
+          {/* The link stretches over the row, so the cut address's whole is the tooltip the row carries under the pointer. */}
           <CutRow>
             {row.glyph !== undefined && (
               <Icon

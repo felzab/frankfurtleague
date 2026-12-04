@@ -24,9 +24,8 @@ type HeaderLinksProps = {
 };
 
 /**
- * The classic header's links and „Konto“, the way to the sign-in, on the band: in a row from 1024 px, and on a phone behind
- * one button opening them as a sheet. The page's link is marked, „Konto“ on the sign-in's pages among them, or from its
- * press the link a navigation goes to, and the sheet goes with the page it led from, since the layout outlives the page.
+ * The classic header's links and „Konto“ on the band, a phone's in a sheet that goes with the page it led from, since the
+ * layout outlives the page.
  */
 export function HeaderLinks({ links, signIn }: HeaderLinksProps) {
   const path = usePathname();

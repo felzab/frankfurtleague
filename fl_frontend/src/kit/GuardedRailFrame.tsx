@@ -6,12 +6,8 @@ import type { ComponentProps } from "react";
 import type { BarOrBack } from "./RailFrame";
 
 /**
- * A rail frame inside the boundary answering a failure of its own reads, handed the menu once, so the error card
- * stands in the menu of the page it replaces. The boundary stands above the frame, since the reads it catches are
- * the frame's: an area's `error.tsx` stands inside the layout placing this, and catches none of them.
- *
- * An area's own way back is a read, as Konto's is, so it comes with the address the failed frame is drawn with instead
- * (`failed`): the read may be what failed.
+ * A rail frame inside the boundary answering a failure of its own reads, which an area's `error.tsx` inside the layout
+ * cannot catch, its way back `failed` standing in for the read that may be what failed.
  */
 export function GuardedRailFrame({
   bar,

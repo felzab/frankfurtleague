@@ -30,10 +30,7 @@ async function FormOnceRead<Input>({ holder, ...page }: Form<Input> & PageRun<In
   return <QuestionForm {...page} />;
 }
 
-/**
- * A page that is one question: the title in the strip and under it `QuestionForm` with its fields, nothing listed beside
- * it. `holder` is a promise the form awaits, whose read also turns a refused session away.
- */
+/** A page that is one question, its form under the title with nothing listed beside it. */
 export function QuestionPage<Input>({
   title,
   ...form

@@ -47,21 +47,19 @@ export type ListMore = {
   query: string;
   /** The page's filter values, sent beside every `load`'s request under these names, so a read stays inside them. */
   carry?: Readonly<Record<string, string>>;
-  /** A server action, so it answers what the builder does (`action`). */
+  /** A server action, so it answers what the builder does. */
   load: (request: ListRequest) => Promise<ActionAnswer<ListPageOfRows>>;
 };
 
 /**
- * How long typing rests before a search is said to a screen reader, or enters the address of a list searched on the
- * server: a page read per keystroke would read the whole list for every letter. 300 ms is the pause Next's own search
- * tutorial waits.
+ * How long typing rests before a search is said to a screen reader or enters the address, since a page read per
+ * keystroke would read the whole list for every letter.
  */
 const SEARCH_PAUSE_MS = 300;
 
 /**
- * A page of the list, or why it is not there. A read writes nothing, so a throw leaves the page as it stands, even one
- * the frontend answered, after which a form's reads it again (`answering`): that new render would take the rows drawn
- * so far away.
+ * A page of the list, or why it is not there; a read writes nothing, so a throw leaves the page as it stands rather
+ * than reading it again as a form does, which would take the rows drawn so far away.
  */
 async function pageOf({ carry, load }: ListMore, request: ListRequest): Promise<ActionAnswer<ListPageOfRows>> {
   try {
@@ -70,33 +68,30 @@ async function pageOf({ carry, load }: ListMore, request: ListRequest): Promise<
     // A redirect or a not-found is how the action leads on; React hands it to Next's boundary.
     unstable_rethrow(thrown);
     if (isEdgeRefusal(thrown)) return { ok: false, reason: COPY.shared.failure.tooManyAttempts };
-    // An action Next does not recognise means a newer build serves the page: the stale line, as a form words it, with
-    // nothing read again, which would take the rows drawn so far away.
+    // An action Next does not recognise means a newer build serves the page, which the stale line says as a form's does.
     if (unstable_isUnrecognizedActionError(thrown)) return { ok: false, reason: COPY.shared.failure.stale };
     return { ok: false, reason: COPY.shared.failure.unexpected };
   }
 }
 
 /**
- * The search field over a list, by its name. A list read whole is searched over its rows' names, or the `words` a row
- * states where more of it is searched; a list past one read's cap is searched on the server, which decides what it reads.
+ * The search field over a list: a list read whole is searched over its rows' names or `words`, and one past a read's
+ * cap on the server, which decides what it reads.
  */
 export type ListSearch = {
   label: Copy;
   /** The bound the server's search publishes, past which the read refuses the text. */
   maxLength?: number;
   /**
-   * The address parameter a list searched on the server reads its search from, and the text the page read there: the
-   * typed text replaces it once typing pauses, as a filter's choice replaces its own, so a reload and a shared link
-   * keep the search.
+   * The address parameter a list searched on the server reads its search from, and its value, which the typed text
+   * replaces once typing pauses, so a reload and a shared link keep the search.
    */
   address?: { name: string; value: string };
 };
 
 /**
- * Whether words hold what is typed, case and accents aside, by React Aria's collator in the page's locale, as a combo
- * box filters its options: „jose“ finds „José“ and „celik“ finds „Çelik“. German search rules keep an umlaut a letter of
- * its own, so „grun“ finds no „Grün“. A list searched on the server matches as the server does.
+ * Whether words hold what is typed, case and accents aside, as a combo box filters, though German rules keep an umlaut
+ * a letter of its own, so „grun“ finds no „Grün“.
  */
 const useWordsHold = () => useFilter({ sensitivity: "base" }).contains;
 
@@ -120,11 +115,8 @@ const rowWords = (row: { name: Words; words?: string }) => row.words ?? textOf(r
 const noneFound = (empty: EmptyStateProps | Clear) => sentenceOf(empty.kind === "clear" ? empty : { ...empty, kind: "search" });
 
 /**
- * What a screen reader hears of a search over a list: how many of its rows the typed text leaves, or the sentence its
- * box draws for none, once the typing rests, never on each keystroke. It stands beside the list from the first render,
- * empty, since a region drawn together with its first words is not reliably heard, and the list's box is what a search
- * that empties it replaces. `count` is `null` where the rows shown answer no search that is done: the server's still
- * answering, or a page of them with more to come, which counts not all the search found.
+ * What a screen reader hears of a search once the typing rests, standing empty from the first render, since a region
+ * drawn together with its first words is not reliably heard.
  */
 function SearchStatus({ count, empty }: { count: number | null; empty: EmptyStateProps | Clear }) {
   const { query } = useContext(ListQuery);
@@ -199,10 +191,7 @@ export function ListTiles({ tiles, empty }: { tiles: ReadonlyArray<{ tile: Schoo
   );
 }
 
-/**
- * A card of open work on the list template: its title and the count of its rows, the first five of them and the rest a
- * press away (`CappedRows`), and with none „Nichts offen.“
- */
+/** A card of open work on the list template, its first five rows shown and the rest a press away. */
 export function ListCard({
   title,
   href,
@@ -268,9 +257,8 @@ function SearchBox({ label, maxLength, onChange }: Omit<ListSearch, "address"> &
 }
 
 /**
- * A search field whose typed text replaces the address's parameter once typing pauses, every other parameter kept, as
- * Next's search tutorial debounces its field ("Adding Search and Pagination"): the page reads its rows anew, and the
- * navigation's bar shows the wait. Only typing navigates, so a page read with another search never sends one back.
+ * A search field whose typed text replaces the address's parameter once typing pauses, and only typing navigates, so a
+ * page read with another search never sends one back.
  */
 function AddressSearchField({ address: { name, value }, ...field }: ListSearch & { address: { name: string; value: string } }) {
   const { setQuery } = useContext(ListQuery);
@@ -299,7 +287,7 @@ function AddressSearchField({ address: { name, value }, ...field }: ListSearch &
   );
 }
 
-/** The search field over a list; one searched on the server carries its text in the address (`ListSearch.address`). */
+/** The search field over a list; one searched on the server carries its text in the address. */
 export function ListSearchField({ address, ...field }: ListSearch) {
   const { setQuery } = useContext(ListQuery);
   // Apart, so a list searched where it is held reads no search parameters and its page can stay static.
@@ -326,12 +314,8 @@ type Shown = {
 };
 
 /**
- * The list template's table, searched by the text its scope holds, and its paging. A list read whole is
- * searched where it is held, over every row; a list past one read's cap is searched by its page, which reads
- * the search from its address as it reads its filters (`ListSearch.address`), and shows „Weitere 50 laden“
- * only while the server reports more rows, each page inside the search and the filters. A search's or a
- * filter's change is a new render of the page, so it starts from the first page, and the button stands busy
- * for its own read alone. A read that fails says so on the list's status line and takes no row away.
+ * The list template's table and its paging, where a search's or a filter's change is a new render of the page, so it
+ * starts from the first page, and a read that fails takes no row away.
  */
 export function ListTable({ table, more }: { table: TableProps; more?: ListMore }) {
   const { query } = useContext(ListQuery);
@@ -352,7 +336,7 @@ export function ListTable({ table, more }: { table: TableProps; more?: ListMore 
   const loadMore = () => {
     if (more === undefined) return;
     const request = { query: more.query, cursor: current.cursor };
-    // Emptied first, as `statusOf` has it: the last refusal is none to the read now running.
+    // Emptied first, since the last refusal is none to the read now running.
     setShown((state) => ({ ...state, failure: null }));
     startLoading(async () => {
       const answer = await pageOf(more, request);

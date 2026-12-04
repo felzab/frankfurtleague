@@ -56,8 +56,8 @@ function drawn(page: ReactElement, before: (root: HTMLElement) => void = () => u
 }
 
 /**
- * Hydrates `page` over `container`, and renders it once more: a render is what writes React's state over a field. The
- * copy of the element is what makes it a render, since React bails out of the element it already holds.
+ * Hydrates `page` over `container` and renders a copy of it once more, since a render is what writes React's state over
+ * a field and React bails out of the element it already holds.
  */
 async function hydrated(container: HTMLElement, page: ReactElement) {
   const mismatches: unknown[] = [];
@@ -67,8 +67,8 @@ async function hydrated(container: HTMLElement, page: ReactElement) {
 }
 
 /**
- * What a person can type into or press in the markup: a native control or a date's segment. A date's form input is
- * `hidden`, and the input React Aria keeps for the browser's autofill stands where no focus reaches.
+ * What a person can type into or press in the markup, past a date's hidden form input and the input React Aria keeps
+ * for the browser's autofill where no focus reaches.
  */
 const controlsOf = (root: HTMLElement) =>
   [...root.querySelectorAll('input:not([type="hidden"], [hidden]), textarea, [contenteditable="true"]')].filter(
@@ -233,8 +233,7 @@ function Faulted({
   );
 }
 
-// The harm: a screen reader hears the status line and is left on the button, finding the faulted box by itself; a box
-// whose control is not its input, as a date's is, is the one a plain `focus()` on the input misses.
+// The harm: a screen reader hears the status line and is left on the button, to find the faulted box by itself.
 describe("a faulted box after either pass", () => {
   it("takes the focus after the browser's pass, a date's on its segments", async () => {
     const blocked = vi.fn();
@@ -443,8 +442,8 @@ function Held({ send }: { send: (email: FormDataEntryValue | null) => void }) {
 type Save = (change: EditorSave<{ name: string }, number | null>) => Promise<ActionAnswer<number>>;
 
 /**
- * An editor of a record no save has stored yet, whose untouched save is sent all the same: a field takes no input
- * before the page hydrates, and a stored record's untouched save sends nothing.
+ * An editor of a record no save has stored yet, whose untouched save still sends, since a held press is untouched and a
+ * stored record's untouched save sends nothing.
  */
 function Editor({ save }: { save: Save }) {
   const editor = useEditor<{ name: string }, number | null>({ id: "ort-1", version: null, values: { name: "Riedberg" } }, save);

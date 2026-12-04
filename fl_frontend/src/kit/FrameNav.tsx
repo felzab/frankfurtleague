@@ -41,9 +41,8 @@ type SaisonPage = {
 }[keyof typeof ROUTES];
 
 /**
- * A page a team holds once in each of its seasons, by its route in the table: a route whose address takes the team
- * and then the season, and is the team's Übersicht or lies under it. The address is part of the test: a season's page
- * of one record, such as a club's public page, takes two segments as well, the season first.
+ * A page a team holds once in each of its seasons: a route taking the team then the season and lying under the team's
+ * Übersicht, since a season's page of one record, such as a club's public page, takes two segments as well.
  */
 type TeamPage = {
   [K in keyof typeof ROUTES]: Parameters<(typeof ROUTES)[K]["path"]> extends [string, string]
@@ -53,11 +52,7 @@ type TeamPage = {
     : never;
 }[keyof typeof ROUTES];
 
-/**
- * One page a frame's menu leads to: its name, its glyph in the rail and in the phone bar, and its address, or
- * the season's page it is, whose address the frame fills in with the season the page works in, or the page of a
- * team's season it is, whose address the frame fills in with that season and the team the address names.
- */
+/** One page a frame's menu leads to, by its address or by the season's or team's page whose address the frame fills in. */
 type RailEntry = { id: string; label: Copy; icon: IconName } & (
   | { href: Route; saison?: never; team?: never }
   | { saison: SaisonPage; href?: never; team?: never }
@@ -88,10 +83,8 @@ type SaisonFrame = {
 };
 
 /**
- * A team frame's seasons, handed down unawaited as a season frame's are: every team the person holds, by its id as the
- * address spells it, each with the seasons the person holds it in. The layout reads the person and the address alone
- * names the team, so the frame takes the seasons of the team the address names; at the address of a team the person
- * does not hold it has no season to offer, and lists the team's pages at the team and season the address spells.
+ * A team frame's seasons, handed down unawaited: every team the person holds, by its id as the address spells it, since
+ * the layout reads the person and the address alone names the team.
  */
 type TeamFrame = {
   teams: Promise<ReadonlyArray<Saisons & { team: string }>>;
@@ -106,16 +99,11 @@ export type FrameSaisons = SaisonFrame | TeamFrame;
 
 type SaisonScopeValue = (SaisonFrame & { pages: readonly SaisonPage[] }) | (TeamFrame & { pages: readonly TeamPage[] });
 
-/**
- * A frame's seasons, with the season the last address naming one named, which a page whose address names none works in;
- * none once the frame's root has been shown since.
- */
 const SaisonContext = createContext<(SaisonScopeValue & { chosen: string | undefined }) | null>(null);
 
 /**
- * Hands the frame's seasons and its season pages to its menus, which a layout's server code cannot reach, and holds the
- * last season an address named for as long as the frame's layout stays mounted, until the frame's root is shown: React
- * state alone, so a reload or a new sign-in starts at the standard season, and nothing is stored.
+ * Hands the frame's seasons to its menus and holds the last season an address named in React state alone, so a reload
+ * or a new sign-in starts at the standard season.
  */
 export function SaisonScope({ value, children }: { value: SaisonScopeValue; children: ReactNode }) {
   const [chosen, setChosen] = useState<string>();
@@ -132,9 +120,8 @@ export function SaisonScope({ value, children }: { value: SaisonScopeValue; chil
 }
 
 /**
- * Records the season the address names once the page showing it is committed, and forgets it at the frame's root, which
- * works in the standard season: kept, the next page naming no season would turn back to the season shown before the
- * root. The record is read only on a page whose address names none, so the render after it changes nothing a person sees.
+ * Records the season the address names, and forgets it at the frame's root, which works in the standard season and
+ * would otherwise hand the next page naming none the season shown before it.
  */
 function SaisonMemory({ root, choose }: { root: Route | undefined; choose: (saison: string | undefined) => void }) {
   const { saison } = useParams();
@@ -161,25 +148,22 @@ type FrameSaison = {
   pages: ReadonlyArray<SaisonAddress>;
 };
 
-/** The frame's root, the address naming no season where its first page stands in the standard season (`ROLE_ROOTS`). */
+/** The frame's root, the address naming no season where its first page stands in the standard season. */
 function rootOf(frame: SaisonScopeValue | null): Route | undefined {
   return frame === null || frame.teams !== undefined ? undefined : ROLE_ROOTS[frame.home];
 }
 
 /**
- * The season the page works in: the one its address names where the frame holds it; at the frame's root, which draws
- * the standard season's page, the standard; on another page whose address names none, the one the last address naming
- * one named where the frame holds it; else the frame's standard. In a team's frame among the seasons of the team the
- * address names; `null` where there is none.
+ * The season the page works in: the one its address names, the standard at the frame's root, else the one an address
+ * last named, else the standard; `null` where the frame, or the team the address names, holds none.
  */
 export function useFrameSaison(): FrameSaison | null {
   const frame = useContext(SaisonContext);
   const { saison, team } = useParams();
   const path = usePathname();
   if (frame === null) return null;
-  // The season chosen before is sought only where the address names none and the page is no root: an address naming a
-  // season the frame does not hold, as a not-found page's, falls to the standard, as it would on the first page the
-  // frame shows, and so does a root, whose page is the standard season's.
+  // An address naming a season the frame does not hold, as a not-found page's, falls to the standard, since a menu
+  // following it would lead every entry to another not-found page.
   const sought = typeof saison === "string" ? saison : path === rootOf(frame) ? undefined : frame.chosen;
   const activeIn = (held: Saisons) => held.entries.find((entry) => entry.id === sought)?.id ?? held.standard;
 
@@ -206,10 +190,8 @@ export function useFrameSaison(): FrameSaison | null {
 }
 
 /**
- * The same page in season `to`: the path with its season swapped, so a team's page stays its team's, and the
- * Spielsuche the Spielsuche, a filter dropped with the query, since it names one season's choices, as Teams' groups. A record's
- * page, an address naming a record past the season, has no counterpart there and lands on the list it lies under,
- * the season page the rail marks for it; a page whose address names no season lands on the season's first page.
+ * The same page in season `to`, its query dropped since a filter names one season's choices; a record's page lands on
+ * the list it lies under, and a page whose address names no season on the season's first page.
  */
 export function counterpart({
   path,
@@ -229,8 +211,8 @@ export function counterpart({
   const at = typeof from === "string" ? segments.indexOf(from) : -1;
   if (typeof from !== "string" || at === -1) return home(to);
 
-  // The root's `@modal` slot catches every address none of its pop-ups intercepts, so its `catchAll` holds the whole
-  // path, a page's own name among it, and names no record: counted, it sent the Spielsuche to the season's first page.
+  // The root `@modal` slot's `catchAll` holds the whole path, a page's own name among it, so counted as a record it would
+  // send the Spielsuche to the season's first page.
   const records = Object.entries(params).flatMap(([name, value]) =>
     name === "saison" || name === "catchAll" || value === undefined ? [] : [value].flat(),
   );
@@ -252,12 +234,8 @@ export function counterpart({
 }
 
 /**
- * The entries with their addresses, a season's page in the season the page works in and a team's with the team the
- * address names; one with no address is left out. With no season at all a season's page leads to `withoutSaison`,
- * which is its own address (`own`) only where no other entry leads there: a frame of one season page has its place
- * there, and several led to one address are the place of none. A team the person does not hold keeps its pages in the
- * menu, each at the team and season the address spells and each answering with the same refusal, so the menu there is
- * the one every team's address shows.
+ * The entries with their addresses: without a season a season's page leads to `withoutSaison`, its place only where no
+ * other entry leads there, and a team the person does not hold keeps its pages at the team and season the address spells.
  */
 function useEntries(groups: ReadonlyArray<RailGroup>) {
   const frame = useContext(SaisonContext);
@@ -291,27 +269,18 @@ function useEntries(groups: ReadonlyArray<RailGroup>) {
 export type Account = {
   /** The person's name; an administrator's grant stores none, so the row names the address instead. */
   name?: RecordText;
-  /**
-   * The role the area is for, the row's second line on a page whose place gives none of its own. An area that is no
-   * one role's gives none, and the row there is the name alone.
-   */
+  /** The role the area is for, the row's second line where the page's place gives none; an area of no one role gives none. */
   role?: Copy;
   /** The sign-in address: whole at the top of the menu, under the name where there is one; the row's own name where not. */
   address: RecordText;
   /**
-   * Every Funktion the person holds, by the page each opens on; two or more open „Funktion wechseln“, one being no
-   * choice to offer. The menu marks the one the page lies under, so a reader of the person marks none. A place of
-   * several parts, as a team held in two seasons, lies under each part's address instead, and each part's `line` is
-   * the row's second line on every page under it, as the team's short code and the seats held in that season: the
-   * area's line cannot name the team, which the address alone knows.
+   * Every Funktion the person holds, by the page each opens on; a place of several parts, as a team held in two seasons,
+   * names each part's address and its `line`, since the area's line cannot name the team the address alone knows.
    */
   roles?: ReadonlyArray<Omit<MenuLink, "isCurrent"> & { parts?: ReadonlyArray<{ href: Route; line: Copy }> }>;
 };
 
-/**
- * The place of the person's the page at `path` lies under, and the part of it, read from the address: a team's layout
- * stands above the team and the season of its address, so it names neither.
- */
+/** The place and part the page at `path` lies under, read from the address, since a team's layout names neither. */
 function placeAt(account: Account, path: string) {
   const parts = (account.roles ?? []).flatMap((place) => {
     const own: ReadonlyArray<{ href: Route; line?: Copy }> = place.parts ?? [{ href: place.href }];
@@ -324,10 +293,7 @@ function placeAt(account: Account, path: string) {
   return parts.find((part) => part.href === href);
 }
 
-/**
- * Ends the session and leaves the document whole, as Next's guide advises for a sign-out: a soft navigation
- * would keep every hidden route with its rows and typed text. A failure leaves the person where they are.
- */
+/** Ends the session and leaves the document whole, since a soft navigation would keep every hidden route's rows and typed text. */
 async function signOutAndLeave() {
   if (await signOut().catch(() => false)) {
     leaveDocumentFor("/");
@@ -336,14 +302,7 @@ async function signOutAndLeave() {
   appToast("danger", COPY.shared.failure.unexpected);
 }
 
-/**
- * The account menu, the same in every area: „Funktion wechseln“ in a group of its own for a person holding two or
- * more Funktionen, its submenu marking the one the page lies under; Konto and Abmelden; Impressum and Datenschutz; and at
- * its foot the theme as one row, „Darstellung“ with the three glyphs. It heads with the person's whole address, under
- * their name where one is stored, for every role alike: the row is one line, which cuts a long address, so the menu is
- * where it is read in full. `accountPage` is the Konto page the menu opens: the phone's list of its pages, or on desktop
- * its first page, beside the rail listing the rest.
- */
+/** The account menu, the same in every area, headed by the whole address, since the row's one line cuts a long one. */
 function AccountMenu({
   account,
   accountPage,
@@ -360,9 +319,8 @@ function AccountMenu({
   const roles = (account.roles ?? []).map((place) => ({ ...place, isCurrent: place.href === here?.place.href }));
   const switchRole: ReadonlyArray<ReadonlyArray<MenuEntry>> =
     roles.length < 2 ? [] : [[{ kind: "submenu", label: COPY.shared.switchRole, links: roles }]];
-  // Over unsaved changes the frame's question comes first, while the session still stands: a person who stays keeps
-  // changes a save can still send. Discarding drops them before the session ends, so the document leaves holding
-  // nothing and the browser asks no second time.
+  // Asked while the session still stands, so staying keeps changes a save can still send, and discarding leaves the
+  // browser nothing to ask a second time.
   const signOutAsked = () => (ask === null ? void signOutAndLeave() : ask(() => void signOutAndLeave()));
   return (
     <Menu
@@ -385,8 +343,8 @@ function AccountMenu({
 }
 
 /**
- * The entry the address belongs to: only by an address of its own, since a page several entries lead to is the place of
- * none of them; at the frame's root, the first page's, which the root draws, its entry leading to the season's address.
+ * The entry the address belongs to, by an address of its own alone, since a page several entries lead to is the place of
+ * none of them; at the frame's root, the first page's, which the root draws.
  */
 function useCurrent<Entry extends { href: Route; own: boolean; home: boolean }>(entries: ReadonlyArray<Entry>) {
   const { saison } = useParams();
@@ -402,10 +360,7 @@ function useCurrent<Entry extends { href: Route; own: boolean; home: boolean }>(
   return own.find((entry) => entry.href === href);
 }
 
-/**
- * The entry a list marks current: from the press of an entry of its own, the one the navigation goes to, so the mark
- * moves at once; else the one the address belongs to (`useCurrent`).
- */
+/** The entry a list marks current: the one just pressed, so the mark moves at once, else the one the address belongs to. */
 function useMarked<Entry extends { href: Route; own: boolean; home: boolean }>(entries: ReadonlyArray<Entry>) {
   const current = useCurrent(entries);
   const own = entries.filter((entry) => entry.own);
@@ -413,39 +368,28 @@ function useMarked<Entry extends { href: Route; own: boolean; home: boolean }>(e
   return pressed === undefined ? current : own.find((entry) => entry.href === pressed);
 }
 
-// The current entry carries the rail's own mark of the page it is on (`entryMark`'s `place`), drawn from its
-// `aria-current`, its muted words and their hover giving way to it; a menu's chosen entry is marked otherwise, by its
-// check. Collapsed, the entry clips its words past its glyph's box (`railGlyph`).
+// Collapsed, the entry clips its words past its glyph's box.
 const railEntry = tv({
   base: `flex h-8 items-center gap-3 overflow-hidden rounded-lg px-3 text-sm font-medium whitespace-nowrap text-fg-muted transition-colors duration-(--motion-state) pointer-coarse:h-10 ${hoverLook({ host: "link", answer: "full" })} ${entryMark({ mark: "place" })}`,
 });
 
-// A group's heading fades as the rail collapses and its 24-px line folds away, so the entries below slide
-// up with the width rather than jump, as shadcn/ui's sidebar folds its group labels.
+// The heading's 24-px line folds away as it fades, so the entries below slide up with the rail's width rather than jump.
 const railHeading = groupHeading({
   class:
     "mb-1 overflow-hidden px-3 py-1 whitespace-nowrap transition-[margin,opacity] duration-(--motion-in) group-data-collapsed:-mt-6 group-data-collapsed:mb-0 group-data-collapsed:opacity-0",
 });
 
-// Where a heading folds away, a hairline as wide as a glyph fades in, centred in the 16-px gap above its
-// group, so the collapsed rail still reads in groups, as Linear's and Vercel's collapsed
-// sidebars do; none above the first group, which nothing precedes.
+// Fades in where a heading folds away, so the collapsed rail still reads in groups.
 const railRule = tv({
   base: "pointer-events-none absolute inset-x-0 -top-2 mx-auto h-px w-4.5 bg-border opacity-0 transition-opacity duration-(--motion-in) group-data-collapsed:opacity-100",
 });
 
-/**
- * The rail's entries in their groups, led by the seasons' read:
- * for a season the frame does not hold, to its standard, since the not-found page stands in the frame, and a menu
- * following an unknown season would lead every entry to another not-found page.
- */
 export function RailEntries({ groups: given }: { groups: ReadonlyArray<RailGroup> }) {
   const groups = useEntries(given);
   const current = useMarked(groups.flatMap((group) => group.entries));
   return (
-    // One column no wider than the rail: an implicit column grows to its group's unbreakable content, and a
-    // heading or an entry's words, each kept on one line, outgrow the collapsed rail, which would carry every
-    // entry's fill to the rail's edge and past it.
+    // An explicit column, since an implicit one grows to its words' unbreakable width and carries every entry's fill past
+    // the collapsed rail's edge.
     <nav
       aria-label={COPY.template.navigation}
       className="grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-y-auto px-3 py-2">
@@ -504,11 +448,8 @@ const avatar = tv({
 export type AccountRead = Promise<Account | null>;
 
 /**
- * The rail's foot when signed in: the avatar, the name and the role under it, the role of the place the page lies
- * under where that place gives its own, else the area's, and the name alone where neither gives one. The whole row is
- * the one button opening the account menu, filled under the pointer as the season button over it is, so it carries no
- * „…“ of its own, which would read as a second, smaller target, and the name keeps that room. Collapsed, the avatar
- * alone stands centred and the words fade, clipped by the row; the menu then opens beside the row, at the rail's edge.
+ * The rail's foot when signed in, the whole row one button opening the account menu, so it carries no „…“ of its own,
+ * which would read as a second, smaller target.
  */
 export function AccountRow({ account: read }: { account: AccountRead }) {
   const collapsed = useRailCollapsed();
@@ -532,8 +473,7 @@ export function AccountRow({ account: read }: { account: AccountRead }) {
             {initials(name)}
           </span>
           <span className={railFade({ class: "grid min-w-0 flex-1" })}>
-            {/* One line, an address standing as the name too, cut with „…“ and whole on hover, so the foot stands as
-                tall as the editor's bar beside it (`editorBarLook`); Konto shows the whole address. */}
+            {/* One line cut with „…“, so the foot stands as tall as the editor's bar beside it. */}
             <CutText
               text={name}
               className="truncate font-semibold text-fg"
@@ -546,9 +486,8 @@ export function AccountRow({ account: read }: { account: AccountRead }) {
   );
 }
 
-// The current place takes the rail's mark, the muted fill with its words in green, so it differs from the others by more
-// than hue; it keeps its green under the pointer, and every other place turns its words full colour. Drawn from the
-// variant rather than `aria-current`, which „Mehr“, a button, never carries.
+// Drawn from a variant rather than `aria-current`, which „Mehr“, a button, never carries; a fill beside the green makes
+// the current place differ by more than hue.
 const barPlace = tv({
   base: "flex h-full min-w-0 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-(--motion-state)",
   variants: {
@@ -571,9 +510,7 @@ const barPlace = tv({
 type FrameMenu = {
   groups: ReadonlyArray<RailGroup>;
   bar: ReadonlyArray<string>;
-  /**
-   * Links the rail keeps in its foot or the strip, which the phone reaches through „Mehr“.
-   */
+  /** Links the rail keeps in its foot or the strip, which the phone reaches through „Mehr“. */
   extra: ReadonlyArray<{ label: Copy; href: Route }>;
   account?: AccountRead;
 };
@@ -585,11 +522,7 @@ export function MenuScope({ value, children }: { value: FrameMenu; children: Rea
   return <MenuContext value={value}>{children}</MenuContext>;
 }
 
-/**
- * The phone's bottom bar: its pages, „Mehr“ where the menu holds more, and the account as a place of its
- * own. „Mehr“ opens the rest of the menu as a sheet, grouped as the rail is, with the frame's extra links and, where
- * nobody is signed in, the theme at its foot.
- */
+/** The phone's bottom bar, „Mehr“ opening the rest of the menu as a sheet. */
 export function BarPlaces() {
   const menu = useContext(MenuContext);
   return menu === null ? null : <Places {...menu} />;
@@ -627,8 +560,7 @@ function Places({ groups: given, bar, extra, account }: FrameMenu) {
             glyph={entry.icon}
             size={18}
           />
-          {/* No inset of its own: five places share a 360-px bar, and „K.-o.-Runde“ needs its column's whole width;
-              the words stand centred, so the room their columns leave them parts two labels. */}
+          {/* No inset, since five places share a 360-px bar and „K.-o.-Runde“ needs its column's whole width. */}
           <span className="max-w-full truncate">{entry.label}</span>
         </NavigationLink>
       ))}
@@ -716,13 +648,8 @@ function AccountPlace({ account: read }: { account: AccountRead }) {
   );
 }
 
-// On the dark-green band, as tall as a touch target; the chevron stands where the logo's edge would.
-// The way back reads a step bolder than the band's links, being the band's one act there, and answers the pointer as they do.
-// In the collapsed rail it takes an entry's place, as `railEntry` and `railGlyph` set one: its box reaches the rail's
-// 12-px inset on both sides, the chevron's 24-px box after 12 px centring it in the 72-px rail, the words fade as
-// `railFade` fades an entry's, clipped by the box, and the pointer lays the hover layer, the words' underline being
-// gone. Each from `lg:`, where the rail stands, rather than by `railFade` and `railGlyph` themselves: the phone's band
-// stands under the same root, which keeps the collapsed mark when a window folded on desktop narrows.
+// The collapsed looks hang off `lg:` rather than the rail's own recipes, since the phone's band stands under the same
+// root, which keeps the collapsed mark when a window folded on desktop narrows.
 const back = tv({
   slots: {
     root: `-ms-2 flex h-10 min-w-0 items-center gap-1 overflow-hidden rounded-lg ps-1 pe-3 text-sm font-semibold whitespace-nowrap text-on-brand lg:group-data-collapsed:-ms-3 lg:group-data-collapsed:-me-3 lg:group-data-collapsed:ps-3 lg:group-data-collapsed:hover:bg-layer lg:group-data-collapsed:active:bg-layer ${hoverLook({ host: "link", answer: "underline" })}`,
@@ -731,11 +658,7 @@ const back = tv({
   },
 });
 
-/**
- * „‹ Zurück“ in the band where the logo stands: in Konto, and on a phone in an editor, whose unsaved changes it asks
- * about first, as every link out of the editor does (`NavigationLink`). In the collapsed rail the chevron stands alone
- * and the tooltip names it, as it names an entry.
- */
+/** „‹ Zurück“ in the band where the logo stands; in the collapsed rail the chevron stands alone and the tooltip names it. */
 export function BackControl({ href }: { href: Route }) {
   const { root, glyph, words } = back();
   return (
@@ -756,10 +679,7 @@ export function BackControl({ href }: { href: Route }) {
   );
 }
 
-/**
- * The one question every way out of an editor holding unsaved changes asks, drawn once by the frame: discarding drops
- * the changes and takes the way out, „Zurück“ stays on the page with them.
- */
+/** The one question every way out of an editor holding unsaved changes asks, drawn once by the frame. */
 export function LeaveQuestion() {
   const asked = useAsked();
   const open = {
@@ -772,7 +692,7 @@ export function LeaveQuestion() {
     asked?.guard.discard();
     asked?.leave();
   };
-  // Mounted closed from the first render, as a held question is, with its words from the first way out that asks.
+  // Mounted closed from the first render, and the asked state outlives the close, so its words stay while it fades.
   return (
     <ConfirmDialog
       question={
@@ -787,9 +707,8 @@ export function LeaveQuestion() {
 }
 
 /**
- * Konto's own way back once the read naming it has landed: „‹ Zurück“ to the page of an area Konto was opened from,
- * where a navigation since the document loaded left one, else to the address the read answers; or `none`, the logo,
- * where the read answers no address, the person having nowhere to go back to.
+ * Konto's way back: to the area's page Konto was opened from where a navigation left one, else to the address the read
+ * answers, or `none` where it answers none.
  */
 export function ReadBack({ back, none }: { back: Promise<Route | null>; none: ReactNode }) {
   const href = use(back);
@@ -798,12 +717,8 @@ export function ReadBack({ back, none }: { back: Promise<Route | null>; none: Re
 }
 
 /**
- * What stands at the start of the phone's band: „‹ Zurück“ to the page the address's route belongs to, else `start`,
- * the frame's own. That page is the one the route declares (`declaredPlaceOf`), as a line-up declares its match
- * editor, which no menu lists, and Konto's pages their list; else, for an editor, the list the rail marks for it, a
- * record's page lying under its list. An editor is a page in an `(editor)` folder under the frame's layout, a route
- * group Next's segments name. Read from the address and those segments, which the server renders the page with, so the
- * band stands right before the page hydrates.
+ * The phone band's start: „‹ Zurück“ to the page the route declares, or an editor's list, else `start`, read from what
+ * the server renders with, so the band stands right before the page hydrates.
  */
 export function BandStart({ start }: { start: ReactNode }) {
   const groups = useEntries(useContext(MenuContext)?.groups ?? []);
