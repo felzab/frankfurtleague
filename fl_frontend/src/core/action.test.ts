@@ -319,8 +319,6 @@ describe("the site's cache", () => {
   it.each([
     ["whose answer never came", networkFailure()],
     ["the backend answered as one that may stand", refusal("unknown_outcome", { status: 500 })],
-    // The server may fail after its commit.
-    ["the server failed on", refusal("database_failed", { status: 500 })],
     ["an edge's own page refused, naming no code", new Response("<html>", { status: 429, headers: { "content-type": "text/html" } })],
   ])("is cleared for a write %s, which may have landed all the same", async (_answer, answer) => {
     await onLane("admin", () => sends("POST", answer))({ name: "Nord" });

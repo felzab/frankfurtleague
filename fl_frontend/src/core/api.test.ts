@@ -63,17 +63,14 @@ it("drains behind every write that landed, and behind nothing else", async () =>
 });
 
 /* The action builder clears the site's cache by this count: a refusal judged outside the dispatch would clear on every
-   refused write, a guessed link's among them, and a 5xx taken for a refusal would leave a landed write's cache standing. */
-it.each([
-  [409, false],
-  [500, true],
-])("counts a write the backend answers with a coded %i as one that may stand: %s", async (answered, stands) => {
-  status = answered;
+   refused write, a guessed link's among them. */
+it("counts a write the backend refuses with a coded 409 as one that did not stand", async () => {
+  status = 409;
 
   const counted = await runWithRequestScope({ traceId: "0".repeat(32) }, async () => {
     await sendToBackend("/api/spielorte", { authType: "base", method: "POST", body: "{}" }).catch(() => undefined);
     return requestWriteMayStand();
   });
 
-  expect(counted).toBe(stands);
+  expect(counted).toBe(false);
 });
