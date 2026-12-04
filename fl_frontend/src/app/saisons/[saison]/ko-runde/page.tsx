@@ -23,7 +23,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/** The K.-o.-Runde: the K.-o.-Baum on the page, the match for third place on its row above the Finale. */
 export default function KoRundePage({ params }: Props) {
   return (
     <ListPage
@@ -33,7 +32,6 @@ export default function KoRundePage({ params }: Props) {
   );
 }
 
-/** The K.-o.-Baum, or the empty state before the draw. */
 async function readTree(params: Props["params"]) {
   const read = await getKoRunde(await resolvePublicSaisonParam(params));
   if (read === null) notFound();

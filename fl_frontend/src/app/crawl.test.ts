@@ -10,7 +10,6 @@ import type { RouteEntry } from "@/core/routes";
 
 const frame: FLSaisonFrameResponse = { saisons: [], active_saison_id: null };
 serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? frame : undefined));
-// The frame is a cached read, which declares its tag and lifetime through `next/cache`, answering only in Next's cache scope.
 doubleNextRequest();
 
 const { default: robots } = await import("./robots");

@@ -21,7 +21,6 @@ const STATISTIK = {
   punkte: 4,
 };
 
-/** A club of group A at the place a case gives it. */
 const row = (id: string, platz: number | null): FLTabelleRow => ({
   id: id.repeat(24),
   name: `Schule ${id}`,
@@ -31,27 +30,22 @@ const row = (id: string, platz: number | null): FLTabelleRow => ({
   statistik: STATISTIK,
 });
 
-/** The seasons the public may read: 2027 alone. */
 const FRAME = {
   saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30" }],
   active_saison_id: "2027",
 } satisfies FLSaisonFrameResponse;
 
-/** The Tabelle each case serves: group A's rows, two qualifying. */
 let tabelle: FLTabelleResponse | undefined;
 
-// The frame and 2027's Tabelle; any other read goes unanswered, which fails the case.
 serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === "/saisons/frame") return FRAME;
   return path === "/saisons/2027/tabelle" ? tabelle : undefined;
 });
-// The cached reads declare their tag and lifetime through `next/cache`, which answers only inside Next's cache scope.
 doubleNextRequest();
 
 const { default: TabellePage } = await import("./page");
 
-/** The page as it lands for `gruppen`, two qualifying in each group. */
 async function landed(gruppen: FLTabelleResponse["gruppen"]) {
   tabelle = { gruppen, qualifiers_per_gruppe: 2 };
   return drawnOnServer(
@@ -65,10 +59,8 @@ async function landed(gruppen: FLTabelleResponse["gruppen"]) {
   );
 }
 
-/** The rank cell of a club's row, found by its fragment, the club's id. */
 const rankOf = (page: HTMLElement, id: string) => page.querySelector(`tr[id="${id}"] td`)?.textContent ?? "";
 
-/** Each row's bar as its rank cell says it to a screen reader, by the club's id. */
 async function barsOf(rows: FLTabelleRow[]): Promise<Record<string, TableStandingRow["qualifies"]>> {
   const page = await landed({ A: rows });
   const { qualifies } = COPY.shared.season;

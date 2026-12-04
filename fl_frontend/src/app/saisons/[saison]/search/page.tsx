@@ -22,7 +22,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(publicSaisonOf(params), (saison) => pageMetadata(ROUTES.spielSearch, ROUTES.spielSearch.path(saison)));
 }
 
-/** The season's matches, each matchday's by kick-off, each with its matchday's name as the Spielplan's tab names it. */
 async function readMatches(params: Props["params"]) {
   const spielplan = await getSpielplan(await resolvePublicSaisonParam(params));
   if (spielplan === null) notFound();
@@ -31,11 +30,7 @@ async function readMatches(params: Props["params"]) {
   return spieltage.flatMap((spieltag) => spieltag.spiele.toSorted(byKickOff).map((spiel) => ({ spiel, spieltag: nameOf(spieltag) })));
 }
 
-/**
- * What the typed text finds a match by: both clubs, or the sources of sides not yet known; its phase and its matchday's
- * name; its venue; its date as its card shows it and as a reader writes it; its number; its referee where the name is
- * public.
- */
+/** The date stands both as its card shows it and as a reader writes it, since a visitor may type either. */
 function wordsOf(spiel: FLSpielJoined, spieltag: Copy): string {
   const { team1, team2 } = sidesOf(spiel);
   return [
@@ -53,10 +48,6 @@ function wordsOf(spiel: FLSpielJoined, spieltag: Copy): string {
     .join(" ");
 }
 
-/**
- * The Spielsuche: the season's matches as the Spielplan's cards, narrowed by the text typed into its search field,
- * which stays on the page.
- */
 export default function SpielSearchPage({ params }: Props) {
   return (
     <ListPage

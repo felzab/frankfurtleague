@@ -59,12 +59,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-/**
- * A match's own page, on a direct load, a reload or „Zum Spiel“: its head, its five facts as tiles, the line-ups
- * folded side by side, and its goals and cards along the dotted line, each of the last two only where the match can
- * have it (`drawn`), the goals and cards also wherever the read serves one, and each saying so where it holds none.
- * Opened from a match card, the pop-up shows instead.
- */
+/** Opened from a match card, the pop-up shows in this page's place, so the page serves a direct load and a reload. */
 export default function SpielPage({ params }: Props) {
   return (
     <ReadPage
@@ -126,11 +121,8 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
 }
 
 /**
- * Whether the match can have what a section shows, by what befell it: a match called off or forfeited was never
- * played, so it holds no line-up; an abandoned one keeps what it reached; an annulled one may have been played, so it
- * keeps a section that `holds` something and leaves out an empty one. The goals and cards stand besides wherever the
- * read serves one: a forfeit's adopted report may carry cards, while the read serves none on a match called off or
- * annulled.
+ * A match called off or forfeited was never played, so it holds no line-up, while an annulled one may have been, so it
+ * keeps a section that `holds` something.
  */
 function drawn(sonderereignis: FLSonderereignis | null, holds: boolean): boolean {
   switch (sonderereignis) {
@@ -146,10 +138,6 @@ function drawn(sonderereignis: FLSonderereignis | null, holds: boolean): boolean
   }
 }
 
-/**
- * The match's five facts, a tile each, an absent one a dash: its matchday, a group matchday by its number over its
- * phase; its date, as a match row writes it, over its year; its time; its referee; its venue.
- */
 function tilesOf(spiel: FLSpielJoined, page: FLSpielPageResponse): readonly [StatTile, StatTile, StatTile, StatTile, StatTile] {
   const { fact } = COPY.spielplan;
   const group = spiel.saison_phase === "gruppenphase";
@@ -166,10 +154,7 @@ function tilesOf(spiel: FLSpielJoined, page: FLSpielPageResponse): readonly [Sta
   ];
 }
 
-/**
- * The date's tile: the day as a match row writes it, „Mi., 28.10.“, over its year, so the tile is no wider than a fifth
- * of the column, as the Spieltag's number stands over its phase.
- */
+/** The year stands under the day, so that the tile is no wider than a fifth of the column. */
 function dateTileOf(day: CalendarDay | null): StatTile {
   const { date } = COPY.spielplan.fact;
   return day === null
@@ -180,7 +165,6 @@ function dateTileOf(day: CalendarDay | null): StatTile {
 /** How an empty list of the match reads: still to come, or never recorded once its season is over. */
 type Empty = "none" | "unrecorded";
 
-/** A line-up's pupils as one table: a row a pupil, as every public pupils' table sets one. */
 function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empty: Empty): TableProps {
   const { column, spiel } = SERVER_COPY.season;
   return {
@@ -191,10 +175,6 @@ function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empt
   };
 }
 
-/**
- * One side's line-up as its folded card holds it: the starters, then the bench, each under its head and left out
- * where it holds nobody; a side with no line-up says so.
- */
 function lineupOf(aufstellung: FLAufstellungPublic | null, empty: Empty): Pick<FoldedCard, "count" | "tables"> {
   const none = { tables: [tableOf(SERVER_COPY.season.spiel.aufstellung, [], empty)] } as const;
   if (aufstellung === null || aufstellung.spieler.length === 0) return none;
@@ -209,10 +189,6 @@ function lineupOf(aufstellung: FLAufstellungPublic | null, empty: Empty): Pick<F
   };
 }
 
-/**
- * The goals and cards by minute, a checkpoint each: what happened and to whom, the side's Kürzel, and after a goal
- * the score it made. An own goal counts for the other side.
- */
 function eventsOf(spiel: FLSpielJoined, tore: readonly FLSpielberichtScorerPublic[], cards: readonly FLSpielberichtCardPublic[]): Checkpoint[] {
   const words = SERVER_COPY.season.spiel;
   const shorthand = { team1: { record: spiel.team1?.shorthand ?? "" }, team2: { record: spiel.team2?.shorthand ?? "" } };

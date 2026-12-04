@@ -9,7 +9,6 @@ import type { FLSaisonFrameResponse, FLSpielPageResponse } from "@/core/generate
 import type { ReadRecord } from "@/kit/ReadPage";
 import type { ReactElement } from "react";
 
-/** The seasons the public may read: 2027 alone. */
 const FRAME = {
   saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30" }],
   active_saison_id: "2027",
@@ -17,7 +16,6 @@ const FRAME = {
 
 const SPIEL_ID = "64b000000000000000000001";
 
-/** A group match Weide failed to turn up to, whose adopted report shows Birke a yellow card. */
 const FORFEIT: FLSpielPageResponse = {
   spiel: {
     id: SPIEL_ID,
@@ -47,9 +45,7 @@ const FORFEIT: FLSpielPageResponse = {
   bericht: { scorers: [], cards: [{ colour: "gelb", minute: "12", side: "team1", spieler: { first_name: "Mia", last_name: "Krause" } }] },
 };
 
-// The frame alone; a read of any match goes unanswered, which fails the case, unless the case serves it.
 const backend = serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? FRAME : undefined));
-// The cached reads declare their tag and lifetime through `next/cache`, which answers only inside Next's cache scope.
 doubleNextRequest();
 
 const { default: SpielPage, generateMetadata } = await import("./page");

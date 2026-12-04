@@ -9,9 +9,8 @@ import { getSaisonFrame } from "@/features/saisons/queries";
 import type { SAISONLESS_PAGES } from "@/core/routes";
 
 /**
- * The route handler of an address naming no season: one redirect to the page in the season the site is on, sent before
- * anything renders, so a visitor and a prefetching link alike learn the page they land on from the answer's status
- * line. A league holding no season yet has no such page, and its visitor lands on the landing.
+ * A route handler's redirect, sent before anything renders, so that a visitor and a prefetching link alike learn the
+ * page they land on from the answer's status line.
  */
 export function saisonlessRedirect(page: (typeof SAISONLESS_PAGES)[number]["page"]) {
   return async function GET(): Promise<never> {

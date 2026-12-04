@@ -23,7 +23,6 @@ const HELMHOLTZ = team("b", "Helmholtz");
 const LESSING = team("c", "Lessing");
 const KLEIST = team("d", "Kleist");
 
-/** One match `nr` of the matchday `spieltag` between two clubs. */
 const spiel = (
   nr: number,
   spieltag: string,
@@ -73,22 +72,18 @@ const SPIELPLAN = {
   ].map((spieltag) => ({ ...spieltag, saison_id: "2027", start: null, end: null, version: 1 })),
 } as FLSpielplanResponse;
 
-/** The seasons the public may read: 2027 alone. */
 const FRAME = {
   saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30" }],
   active_saison_id: "2027",
 } satisfies FLSaisonFrameResponse;
 
-/** The backend's reads the page makes: the season pages' frame and 2027's Spielplan; anything else goes unanswered. */
 const ANSWERS: Readonly<Record<string, unknown>> = { "/saisons/frame": FRAME, "/saisons/2027/spielplan": SPIELPLAN };
 
 serveBackend(({ method, path }) => (method === "GET" ? ANSWERS[path] : undefined));
-// The cached reads declare their tag and lifetime through `next/cache`, which answers only inside Next's cache scope.
 doubleNextRequest();
 
 const { default: SpielSearchPage } = await import("./page");
 
-/** The pages of the matches the list's own search leaves for `typed`, each card leading to its match's page. */
 async function found(typed: string) {
   const page = SpielSearchPage({ params: Promise.resolve({ saison: "2027" }), searchParams: Promise.resolve({}) }) as ReactElement<
     ComponentProps<typeof ListPage>
