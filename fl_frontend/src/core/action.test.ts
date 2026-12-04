@@ -49,14 +49,14 @@ const sent = () => backend.sent.map(({ method, path }) => `${method} ${path}`);
 /** Whether a line carries an address anywhere, as typed or as the placeholder the logger scrubs one to. */
 const carriesAnAddress = (raw: string): boolean => raw.includes("@") || raw.includes("[address]");
 
-const Venue = z.object({ name: z.string().min(1).max(10), postcode: z.string().regex(/^\d{5}$/) });
+const Spielort = z.object({ name: z.string().min(1).max(10), postcode: z.string().regex(/^\d{5}$/) });
 
 /** An admin create whose body records what it was handed and sends the create, which the backend answers with `answer` where given. */
 function create(answer?: Response) {
   return action({
     lane: "admin",
     name: "create",
-    input: Venue,
+    input: Spielort,
     run: async (input) => {
       ran.push(`body ${JSON.stringify(input)}`);
       await sends("POST", answer);
@@ -171,7 +171,7 @@ describe("the passkey touch a lane declares", () => {
     ran.push("body");
     return { ok: true as const, value: undefined };
   };
-  const declared = { name: "passkeyAendern", input: Venue.extend(PAGE_HOLDER), passkey: true } as const;
+  const declared = { name: "passkeyAendern", input: Spielort.extend(PAGE_HOLDER), passkey: true } as const;
   const touched = (lane: "admin" | "person") =>
     lane === "admin" ? action({ ...declared, lane, run }) : action({ ...declared, lane, claim: "account", run });
 
@@ -624,8 +624,8 @@ describe("a list of records", () => {
 // The harm: a dry run passes no touch, so a call taken for one where its lane declares none, or a body sending its write
 // on one, would write behind no touch, which neither the type check nor any page shows.
 describe("a dry run a lane declares", () => {
-  const VENUE = { name: "Nord", postcode: "60438", holder: ADMIN_EMAIL };
-  const Input = Venue.extend(PAGE_HOLDER);
+  const SPIELORT = { name: "Nord", postcode: "60438", holder: ADMIN_EMAIL };
+  const Input = Spielort.extend(PAGE_HOLDER);
   const judged = action({
     lane: "admin",
     name: "anlegen",
@@ -670,8 +670,8 @@ describe("a dry run a lane declares", () => {
   it("passes the dry run past the touch, telling the body, and judges the touch on the write", async () => {
     withoutAFreshTouch();
 
-    expect(await judged(VENUE, true)).toStrictEqual({ ok: true, value: undefined });
-    expect(await judged(VENUE)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
+    expect(await judged(SPIELORT, true)).toStrictEqual({ ok: true, value: undefined });
+    expect(await judged(SPIELORT)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
     expect(ran).toStrictEqual(["body true"]);
   });
 
@@ -679,8 +679,8 @@ describe("a dry run a lane declares", () => {
     withoutAFreshTouch();
 
     // As the browser may send it: a server action's arguments are whatever the request carries.
-    expect(await Reflect.apply(undeclared, undefined, [VENUE, true])).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
-    expect(await judged(VENUE, "true" as never)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
+    expect(await Reflect.apply(undeclared, undefined, [SPIELORT, true])).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
+    expect(await judged(SPIELORT, "true" as never)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
     expect(ran).toStrictEqual([]);
   });
 
@@ -688,7 +688,7 @@ describe("a dry run a lane declares", () => {
     withoutAFreshTouch();
     log.clear();
 
-    expect(await writingOnItsDryRun(VENUE, true)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
+    expect(await writingOnItsDryRun(SPIELORT, true)).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
     expect(sent()).toStrictEqual([]);
     expect(log.lines().map(({ message }) => message)).toContain("action.failed");
   });

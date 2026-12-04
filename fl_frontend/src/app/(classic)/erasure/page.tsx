@@ -92,7 +92,7 @@ function factsOf(email: string, passkeys: number, view: FLAccountErasureViewResp
   if (spieler !== null) add(ENTRIES.spieler, { record: personName(spieler) });
   for (const { name } of schiedsrichter) add(ENTRIES.schiedsrichter, { record: name });
   for (const { seat, team_name, saison_id } of seats) {
-    add(ENTRIES.seats([seat]), ENTRIES.teamSeason({ record: team_name }, COPY.shared.saisonName(saison_id)));
+    add(ENTRIES.seats([seat]), ENTRIES.teamSaison({ record: team_name }, COPY.shared.saisonName(saison_id)));
   }
   for (const { seat, saison_id } of bewerbungen) add(ENTRIES.seats([seat]), ENTRIES.bewerbung(COPY.shared.saisonNameBound(saison_id)));
   for (const { team_name, saison_id } of registrierungen) {

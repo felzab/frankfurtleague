@@ -43,10 +43,10 @@ async function readTeams(): Teams {
   return [...byTeam].map(([team, held]) => {
     const newerFirst = (one: TeamSeat, other: TeamSeat) => other.saison_id.localeCompare(one.saison_id);
     // One seat a season: a person holding two seats on one row holds one season there.
-    const seasons = [...new Map(held.map((seat) => [seat.saison_id, seat])).values()].sort(newerFirst);
+    const saisons = [...new Map(held.map((seat) => [seat.saison_id, seat])).values()].sort(newerFirst);
     return {
       team,
-      entries: seasons.map((seat) => ({
+      entries: saisons.map((seat) => ({
         id: seat.saison_id,
         span: formatPeriod(dayOf(seat.saison_start_date), dayOf(seat.saison_end_date)),
       })),

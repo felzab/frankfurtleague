@@ -10,7 +10,7 @@ import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { LINEUP_WORDS, playersOf } from "@/features/aufstellungen/players";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
 import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
-import { eventChipOf, matchdayOf, matchName } from "@/features/spiele/blocks";
+import { eventChipOf, matchName, spieltagOf } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { objectIdParamOf } from "@/shared/utils/routeParams";
@@ -66,7 +66,7 @@ function leadOf({ spiel, marks }: FLAufstellungResponse): Copy {
   const due =
     marks === null || marks.stored || marks.phase === "locked" || spiel.sonderereignis !== null ? null : dayIn(new Date(marks.due_at));
   const owed = due === null ? null : marks?.phase === "overdue" ? words.overdueSince(due) : words.dueBy(due);
-  return COPY.shared.line([matchName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), matchdayOf(spiel, spiel), when, owed]);
+  return COPY.shared.line([matchName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), spieltagOf(spiel, spiel), when, owed]);
 }
 
 function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined {
@@ -91,7 +91,7 @@ export default async function AufstellungPage({ params }: Props) {
         card={{
           tone: "info",
           // A match without marks has no kick-off: undated, its date is open; dated, its hour is.
-          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.season.spiel.timeOpen(COPY.spielplan.when(day, null)),
+          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null)),
           next: { label: COPY.shared.end.toOverview, href: ROUTES.teamOverview.path(seat.team_id, seat.saison_id) },
         }}
       />

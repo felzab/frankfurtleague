@@ -63,7 +63,7 @@ function rowOf(saison: string, team: FLTeamsAdminRow): TableRow {
     chip: adminTeamChip(team.inactive_since, team.austritt_type),
     muted: team.inactive_since !== null || team.austritt_type !== null,
     cells: {
-      gruppe: team.gruppe === null ? COPY.shared.noValue : COPY.shared.season.gruppe(team.gruppe),
+      gruppe: team.gruppe === null ? COPY.shared.noValue : COPY.shared.saisonPages.gruppe(team.gruppe),
       trikotFarbe: team.trikot_farbe === null ? COPY.shared.noValue : trikotFarbeLabel(team.trikot_farbe),
     },
   };
@@ -102,8 +102,8 @@ async function readFilters(list: Promise<FLTeamsAdminListResponse>, searchParams
     {
       name: "gruppe",
       label: COPY.team.gruppe,
-      all: SERVER_COPY.season.filter.all,
-      options: entry.gruppen.map((offer) => ({ id: offer.gruppe, label: COPY.shared.season.gruppe(offer.gruppe) })),
+      all: SERVER_COPY.saison.filter.all,
+      options: entry.gruppen.map((offer) => ({ id: offer.gruppe, label: COPY.shared.saisonPages.gruppe(offer.gruppe) })),
       value: gruppe,
     },
     {

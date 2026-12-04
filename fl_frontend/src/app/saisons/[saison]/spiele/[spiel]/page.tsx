@@ -7,7 +7,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSpielPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, publicSaisonOf } from "@/features/saisons/resolvers";
-import { eventOf, headOf, matchdayOf, refereeOf, sidesOf } from "@/features/spiele/blocks";
+import { eventOf, headOf, schiedsrichterOf, sidesOf, spieltagOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide } from "@/features/spiele/result";
 import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
 import { ReadFolds } from "@/kit/ReadFolds";
@@ -73,7 +73,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const page = await readPage(params);
   const { spiel, standings, aufstellungen, bericht } = page;
   const { team1, team2 } = sidesOf(spiel);
-  const words = SERVER_COPY.season.spiel;
+  const words = SERVER_COPY.saison.spiel;
   // The goals and cards as official: null until the report is adopted and where none is stored, so a result
   // awaiting its report never reads as nobody having scored, which an adopted report's empty lists say.
   const official = bericht?.scorers == null || bericht.cards === null ? null : { tore: bericht.scorers, cards: bericht.cards };
@@ -144,10 +144,10 @@ function tilesOf(spiel: FLSpielJoined, page: FLSpielPageResponse): readonly [Sta
   return [
     group
       ? { label: fact.spieltag, value: { record: formatOrdinal(page.spieltag_position) }, line: COPY.shared.phase.gruppenphase }
-      : { label: fact.spieltag, value: matchdayOf(spiel, page), words: true },
+      : { label: fact.spieltag, value: spieltagOf(spiel, page), words: true },
     dateTileOf(spiel.date === null ? null : dayOf(spiel.date)),
     { label: fact.time, value: spiel.time === null ? COPY.shared.noValue : { record: formatTime(timeOf(spiel.time)) } },
-    { label: fact.schiedsrichter, value: refereeOf(spiel), words: true },
+    { label: fact.schiedsrichter, value: schiedsrichterOf(spiel), words: true },
     spiel.spielort === null
       ? { label: fact.spielort, value: COPY.shared.noValue, words: true }
       : { label: fact.spielort, value: { record: spiel.spielort.name }, words: true, href: buildMapsSearchUrl(spiel.spielort.maps_query) },
@@ -166,7 +166,7 @@ function dateTileOf(day: CalendarDay | null): StatTile {
 type Empty = "none" | "unrecorded";
 
 function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empty: Empty): TableProps {
-  const { column, spiel } = SERVER_COPY.season;
+  const { column, spiel } = SERVER_COPY.saison;
   return {
     label,
     ...publicPupilHead(column.nummer),
@@ -176,7 +176,7 @@ function tableOf(label: Copy, spieler: readonly FLAufstellungEntryPublic[], empt
 }
 
 function lineupOf(aufstellung: FLAufstellungPublic | null, empty: Empty): Pick<FoldedCard, "count" | "tables"> {
-  const none = { tables: [tableOf(SERVER_COPY.season.spiel.aufstellung, [], empty)] } as const;
+  const none = { tables: [tableOf(SERVER_COPY.saison.spiel.aufstellung, [], empty)] } as const;
   if (aufstellung === null || aufstellung.spieler.length === 0) return none;
   const { startelf, bank } = COPY.shared;
   const parts = [
@@ -190,7 +190,7 @@ function lineupOf(aufstellung: FLAufstellungPublic | null, empty: Empty): Pick<F
 }
 
 function eventsOf(spiel: FLSpielJoined, tore: readonly FLSpielberichtScorerPublic[], cards: readonly FLSpielberichtCardPublic[]): Checkpoint[] {
-  const words = SERVER_COPY.season.spiel;
+  const words = SERVER_COPY.saison.spiel;
   const shorthand = { team1: { record: spiel.team1?.shorthand ?? "" }, team2: { record: spiel.team2?.shorthand ?? "" } };
   const events = [
     ...tore.map((tor) => ({ kind: "tor" as const, minute: tor.minute, tor })),
@@ -214,7 +214,7 @@ function eventsOf(spiel: FLSpielJoined, tore: readonly FLSpielberichtScorerPubli
       id: `t${String(index)}`,
       point: { record: tor.minute },
       title: words.event(tor.eigentor ? words.eigentor : COPY.spielplan.goal, spielerName(tor.spieler)),
-      detail: SERVER_COPY.season.labelled(shorthand[tor.side], { record: formatErgebnis(score) }),
+      detail: SERVER_COPY.saison.labelled(shorthand[tor.side], { record: formatErgebnis(score) }),
     };
   });
 }

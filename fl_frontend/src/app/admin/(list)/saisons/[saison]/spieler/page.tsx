@@ -58,21 +58,21 @@ function filtersOf(rows: readonly FLSpielerAdminRow[], team: string | string[] |
     {
       name: "team",
       label: COPY.shared.facts.team,
-      all: SERVER_COPY.season.filter.all,
+      all: SERVER_COPY.saison.filter.all,
       options,
       value: filterValue(team, options),
     },
     {
       name: "state",
       label: COPY.shared.facts.state,
-      all: SERVER_COPY.season.filter.all,
+      all: SERVER_COPY.saison.filter.all,
       options: STATE_OPTIONS,
       value: state,
     },
   ];
 }
 
-async function readSeason(params: Props["params"], searchParams: Props["searchParams"]) {
+async function readSaison(params: Props["params"], searchParams: Props["searchParams"]) {
   const { saison } = await params;
   // The season list is the frame's own read, so its state costs no request of its own.
   const [answer, { saisons }] = await Promise.all([getSpielerAdmin(saison), getAdminSaisons()]);
@@ -91,23 +91,23 @@ const HEAD: TableHead = {
   state: { label: COPY.shared.facts.state },
   columns: [
     { key: "team", label: COPY.shared.facts.team, hideOnPhone: true, width: "phone", cut: true },
-    { key: "nummer", label: SERVER_COPY.season.column.nummer, figures: true, narrow: true, width: "count" },
+    { key: "nummer", label: SERVER_COPY.saison.column.nummer, figures: true, narrow: true, width: "count" },
     { key: "stufe", label: COPY.kader.stufe, hideOnPhone: true, width: "code" },
   ],
 };
 
 /** No create, since every player enters through their team's registration link. */
 export default function SpielerPage({ params, searchParams }: Props) {
-  const season = readSeason(params, searchParams);
+  const read = readSaison(params, searchParams);
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminSpieler" } }}
-      filters={season.then(({ filters }) => filters)}
+      filters={read.then(({ filters }) => filters)}
       list={{
         kind: "table",
         search: { label: COPY.kader.search },
         head: HEAD,
-        content: season.then(({ saison, closed, filters, shown }) => ({
+        content: read.then(({ saison, closed, filters, shown }) => ({
           table: {
             label: ROUTES.adminSpieler.title,
             rows: shown.map((row) => rowOf(saison, row)),

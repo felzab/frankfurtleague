@@ -9,7 +9,7 @@ import { signedInRequest } from "@/test-support/session";
 const backend = serveBackend();
 const { store, outbox } = signedInRequest();
 
-const seasonActs = await import("@/app/admin/(editor)/saisons/[saison]/settings/saisonActs");
+const saisonActs = await import("@/app/admin/(editor)/saisons/[saison]/settings/saisonActs");
 const banActs = await import("@/app/admin/(list)/ban-list/banActs");
 const accountErasure = await import("@/app/(classic)/erasure/eraseAccount");
 const signInActs = await import("@/app/account/(pages)/signin/signInActs");
@@ -20,17 +20,24 @@ const addressChangeActs = await import("@/app/admin/(list)/address-changes/addre
 const changeActs = await import("@/features/address-change/actions");
 const teamActs = await import("@/app/admin/(editor)/saisons/[saison]/teams/[team]/teamActs");
 const bewerbungSeatActs = await import("@/app/admin/(list)/saisons/[saison]/bewerbungen/[bewerbung]/seatActs");
-const refereeSave = await import("@/app/admin/(editor)/schiedsrichter/[schiedsrichter]/saveSchiedsrichter");
-const refereeEntry = await import("@/app/admin/(list)/schiedsrichter/createSchiedsrichter");
+const schiedsrichterSave = await import("@/app/admin/(editor)/schiedsrichter/[schiedsrichter]/saveSchiedsrichter");
+const schiedsrichterEntry = await import("@/app/admin/(list)/schiedsrichter/createSchiedsrichter");
 
 const GRANT = "64b000000000000000000002";
 const ADDRESS_CHANGE = "64b000000000000000000002";
 const TEAM = "64a000000000000000000001";
 const BEWERBUNG = "64b000000000000000000002";
-const REFEREE = "64b0000000000000000000a1";
+const SCHIEDSRICHTER = "64b0000000000000000000a1";
 const SEAT_PERSON = { first_name: "Jana", last_name: "Schmidt", email: "jana@example.org", phone: "069 90009765", version: "3" };
-const REFEREE_ENTRY = { name: "Erika Neu", email: "erika.neu@example.org", phone: "", schule: "", default_payment: "20", holder: ADMIN_EMAIL };
-const REFEREE_SAVE = { id: REFEREE, version: 3, changes: { email: "erika.neu@example.org" }, holder: ADMIN_EMAIL };
+const SCHIEDSRICHTER_ENTRY = {
+  name: "Erika Neu",
+  email: "erika.neu@example.org",
+  phone: "",
+  schule: "",
+  default_payment: "20",
+  holder: ADMIN_EMAIL,
+};
+const SCHIEDSRICHTER_SAVE = { id: SCHIEDSRICHTER, version: 3, changes: { email: "erika.neu@example.org" }, holder: ADMIN_EMAIL };
 
 /** How long ago the administrator's passkey sign-in was: past the touch, well inside the administrator's window. */
 const SIGNED_IN_MS_AGO = 2 * 60 * 1000;
@@ -52,8 +59,8 @@ function withoutAFreshTouch(): void {
  * still looks guarded.
  */
 const TOUCHED: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
-  ["the draw's removal", () => seasonActs.deleteSpielplan({ saison_id: "2027", holder: ADMIN_EMAIL })],
-  ["the switch onto a season", () => seasonActs.activateSaison({ saison_id: "2027", holder: ADMIN_EMAIL })],
+  ["the draw's removal", () => saisonActs.deleteSpielplan({ saison_id: "2027", holder: ADMIN_EMAIL })],
+  ["the switch onto a season", () => saisonActs.activateSaison({ saison_id: "2027", holder: ADMIN_EMAIL })],
   ["a ban", () => banActs.enterBan({ email: "max@example.org", ban_reason: "Ein Grund", holder: ADMIN_EMAIL })],
   ["a ban's lift", () => banActs.liftBan({ id: "65a000000000000000000001", holder: ADMIN_EMAIL })],
   ["the account's erasure", () => accountErasure.eraseAccount({ token: "link-token", holder: ADMIN_EMAIL })],
@@ -83,8 +90,8 @@ const TOUCHED: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
     "an application's seat",
     () => bewerbungSeatActs.writeBewerbungSeat({ id: BEWERBUNG, seat: "trainer", ...SEAT_PERSON, holder: ADMIN_EMAIL }),
   ],
-  ["a referee's save", () => refereeSave.saveSchiedsrichter(REFEREE_SAVE)],
-  ["a referee's entry", () => refereeEntry.createSchiedsrichter(REFEREE_ENTRY)],
+  ["a referee's save", () => schiedsrichterSave.saveSchiedsrichter(SCHIEDSRICHTER_SAVE)],
+  ["a referee's entry", () => schiedsrichterEntry.createSchiedsrichter(SCHIEDSRICHTER_ENTRY)],
 ];
 
 describe("the acts behind the passkey touch", () => {

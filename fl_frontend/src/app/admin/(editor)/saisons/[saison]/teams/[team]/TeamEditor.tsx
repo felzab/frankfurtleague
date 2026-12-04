@@ -176,7 +176,7 @@ export function TeamEditor({
     fields: <AddressFields draft={{ values: draft, set }} />,
   };
 
-  const seasonBoxes: EditorSection[] =
+  const saisonBoxes: EditorSection[] =
     row === null
       ? []
       : [
@@ -334,7 +334,7 @@ export function TeamEditor({
       rules={rules}
       {...(closed === undefined ? {} : { closed })}
       locks={locks}
-      sections={[teamBox, adresse, ...seasonBoxes]}
+      sections={[teamBox, adresse, ...saisonBoxes]}
       danger={{
         title: WORDS.dangerBox(exitAct !== null, true),
         acts: exitAct === null ? [retirementAct] : [exitAct, retirementAct],

@@ -12,7 +12,7 @@ import type { SubjectSession } from "@/core/subject";
 const TEAM = seat();
 
 /** The same club's seat on the season after `TEAM`'s, held as the Trainer, under the Kürzel the club plays it under. */
-const NEXT_SEASON = seat({ saison_id: "2627", saison_status: "future", seat: "trainer", team_shorthand: "NEU" });
+const NEXT_SAISON = seat({ saison_id: "2627", saison_status: "future", seat: "trainer", team_shorthand: "NEU" });
 
 const landingOf = (subject: SubjectSession) => landingTargetOf(placesOf(subject));
 
@@ -36,10 +36,10 @@ describe("where a person's landing sends them", () => {
   // The team frame's own season button switches between the two, so a chooser listing the team once a season is a step
   // and a second place for one team.
   it("sends a contact seated on one team in two seasons to that team, in the season its frame takes by standard", () => {
-    expect(landingOf(person({ seats: [NEXT_SEASON, TEAM] }))).toBe(ROUTES.teamOverview.path(TEAM.team_id, TEAM.saison_id));
+    expect(landingOf(person({ seats: [NEXT_SAISON, TEAM] }))).toBe(ROUTES.teamOverview.path(TEAM.team_id, TEAM.saison_id));
     // Neither season running, the newest.
-    expect(landingOf(person({ seats: [NEXT_SEASON, { ...TEAM, saison_status: "future" }] }))).toBe(
-      ROUTES.teamOverview.path(TEAM.team_id, NEXT_SEASON.saison_id),
+    expect(landingOf(person({ seats: [NEXT_SAISON, { ...TEAM, saison_status: "future" }] }))).toBe(
+      ROUTES.teamOverview.path(TEAM.team_id, NEXT_SAISON.saison_id),
     );
   });
 
@@ -54,7 +54,7 @@ describe("where a person's landing sends them", () => {
 // wrong season's line, on the pages of the season the place does not open on.
 describe("a contact's place on a team held in two seasons", () => {
   it("is one, naming each seat once and no season, its parts each season's Übersicht with that season's line", () => {
-    const places = placesOf(person({ seats: [NEXT_SEASON, TEAM, seat({ seat: "trainer" })] }));
+    const places = placesOf(person({ seats: [NEXT_SAISON, TEAM, seat({ seat: "trainer" })] }));
 
     expect(places.map(placeOf)).toStrictEqual([
       {
@@ -63,7 +63,7 @@ describe("a contact's place on a team held in two seasons", () => {
         seats: COPY.team.seatsHeld(["ansprechperson", "trainer"]),
         parts: [
           {
-            href: ROUTES.teamOverview.path(TEAM.team_id, NEXT_SEASON.saison_id),
+            href: ROUTES.teamOverview.path(TEAM.team_id, NEXT_SAISON.saison_id),
             line: AREA_COPY.team.accountLine({ record: "NEU" }, ["trainer"]),
           },
           {

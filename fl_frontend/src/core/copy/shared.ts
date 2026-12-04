@@ -322,7 +322,7 @@ export const COPY = catalogue({
     schulen: "Schulen",
     kader: KADER,
 
-    season: {
+    saisonPages: {
       gruppe: GRUPPE,
       /** The fixtures that ended with no result, in the words their events' consequence says them. */
       cancelled: (count: number) => (count === 1 ? "1\u00A0Spiel nicht gewertet" : `${boundBy(formatNumber(count), "Spiele")} nicht gewertet`),

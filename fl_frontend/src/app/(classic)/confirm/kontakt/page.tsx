@@ -58,22 +58,22 @@ function closedRow(view: FLBewerbungEinwilligungViewSaisonPast, token: string): 
     title: WORDS.ownEntry,
     facts: standsFor(view),
     sentence: SERVER_COPY.paragraph(
-      WORDS.opening.seasonRow(team, view.saison_id, COPY.team.seatsHeld(seatsOf(view))),
+      WORDS.opening.saisonRow(team, view.saison_id, COPY.team.seatsHeld(seatsOf(view))),
       WORDS.closedStored,
       view.row === "exited" ? WORDS.teamDeparted(team) : SERVER_COPY.refusalLine.saison_past,
-      WORDS.objectionEffect.seasonRow,
+      WORDS.objectionEffect.saisonRow,
     ),
     more: WORDS.more,
     run: objectKontakt,
     rules: boxRulesOf(objectKontakt),
-    acts: { refusal: objection(WORDS.objectionEffect.seasonRow) },
+    acts: { refusal: objection(WORDS.objectionEffect.saisonRow) },
     carry: { token },
   };
 }
 
 function question(view: FLBewerbungEinwilligungViewValid, token: string, until: CalendarDay): MailedState {
   const team = { record: view.schule };
-  const onSeasonRow = view.record === "saison";
+  const onSaisonRow = view.record === "saison";
   const seats = COPY.team.seatsHeld(seatsOf(view));
   // Berlin's day, which the backend judges the age on.
   const today = dayIn(now());
@@ -81,17 +81,17 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
     state: "question",
     title: COPY.page.entryConfirmation,
     facts: standsFor(view),
-    sentence: onSeasonRow
-      ? SERVER_COPY.paragraph(WORDS.opening.seasonRow(team, view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.seasonRow)
+    sentence: onSaisonRow
+      ? SERVER_COPY.paragraph(WORDS.opening.saisonRow(team, view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.saisonRow)
       : SERVER_COPY.paragraph(WORDS.opening.named(view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.application),
     more: WORDS.more,
     // Last, as on every confirmation: the day the answer waits for.
-    sentenceAfter: onSeasonRow ? SERVER_COPY.entryConfirmation.deadline(until) : WORDS.applicationDeadline(until),
+    sentenceAfter: onSaisonRow ? SERVER_COPY.entryConfirmation.deadline(until) : WORDS.applicationDeadline(until),
     run: answerKontakt,
     rules: boxRulesOf(answerKontakt),
     acts: {
       primary: COPY.page.entryConfirmation,
-      refusal: objection(onSeasonRow ? WORDS.objectionEffect.seasonRow : WORDS.objectionEffect.application),
+      refusal: objection(onSaisonRow ? WORDS.objectionEffect.saisonRow : WORDS.objectionEffect.application),
     },
     // The labels of the wordings the page draws, so a press after a rewording is refused rather than stamped.
     carry: { token, "text_versions.scope": SEAT_TEXT_VERSIONS.scope, "text_versions.media": SEAT_TEXT_VERSIONS.media },

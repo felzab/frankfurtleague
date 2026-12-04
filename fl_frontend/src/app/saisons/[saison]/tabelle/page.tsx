@@ -35,7 +35,7 @@ export default function TabellePage({ params }: Props) {
   );
 }
 
-const { column } = SERVER_COPY.season;
+const { column } = SERVER_COPY.saison;
 
 const COLUMNS: TableStandingProps["columns"] = [
   { key: "spiele", label: column.spiele, width: "marked" },
@@ -99,13 +99,13 @@ async function readGroups(params: Props["params"]) {
       {groups.map(([gruppe, rows]) => (
         <Card
           key={gruppe}
-          title={SERVER_COPY.season.gruppe(gruppe)}
+          title={SERVER_COPY.saison.gruppe(gruppe)}
           // One ⓘ for each group's card, each explaining the marks its standing draws.
-          help={SERVER_COPY.season.tabelle.help}
+          help={SERVER_COPY.saison.tabelle.help}
           count={rows.length}>
           <TableStanding
             {...HEAD}
-            label={SERVER_COPY.season.gruppe(gruppe)}
+            label={SERVER_COPY.saison.gruppe(gruppe)}
             rows={rows.map((row) => rowOf(saison, row, tabelle.qualifiers_per_gruppe, rows))}
             empty={EMPTY}
           />

@@ -68,13 +68,13 @@ export type SaisonLinks = { head: TableHead; rows: readonly TableRow[]; mailed: 
 
 const optionOf = (team: SaisonTeam): Option => ({
   id: team.id,
-  label: COPY.shared.line([{ record: team.name }, COPY.shared.season.gruppe(team.gruppe)]),
+  label: COPY.shared.line([{ record: team.name }, COPY.shared.saisonPages.gruppe(team.gruppe)]),
 });
 
 /** The start locks both the swap and the replacement, and the editor's lock line says so once. */
-type SeasonState = { begun: boolean };
+type SaisonState = { begun: boolean };
 
-function Swap({ saison, teams, begun }: { saison: string; teams: readonly SaisonTeam[] } & SeasonState) {
+function Swap({ saison, teams, begun }: { saison: string; teams: readonly SaisonTeam[] } & SaisonState) {
   const [first, setFirst] = useState<string | null>(null);
   const [second, setSecond] = useState<string | null>(null);
   const chosen = teams.find((team) => team.id === first);
@@ -124,7 +124,7 @@ function Replacement({
   saison: string;
   teams: readonly SaisonTeam[];
   incoming: readonly { id: string; name: string }[];
-} & SeasonState) {
+} & SaisonState) {
   const [out, setOut] = useState<string | null>(null);
   const [into, setInto] = useState<string | null>(null);
   const leaving = teams.find((team) => team.id === out);

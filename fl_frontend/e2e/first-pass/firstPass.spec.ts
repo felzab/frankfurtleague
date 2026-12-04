@@ -21,7 +21,7 @@ const FIRST_PASS_WAIT_MS = FIRST_PASS_DELAY_MS + MAIL_WAIT_MS;
 const SINCE_THE_START = new Set<string>();
 
 /** The referee the pass tells, and the start of the notice's subject. */
-const REFEREE = PEOPLE.firstPass.referee.address;
+const SCHIEDSRICHTER = PEOPLE.firstPass.referee.address;
 const NOTICE = "Nicht mehr eingeteilt: Spiel am";
 
 test("the first pass deletes what lapsed, tells whom it owes, and logs each deletion", async ({ page }, testInfo) => {
@@ -29,7 +29,7 @@ test("the first pass deletes what lapsed, tells whom it owes, and logs each dele
   // whichever project ran before it; the budget grows by the wait, so the wait ends first and reports what it awaited.
   testInfo.setTimeout(testInfo.timeout + FIRST_PASS_WAIT_MS);
   // The referee's notice comes of the job after those that delete, so every deletion stands once it is filed.
-  const notice = await mailedMessage(REFEREE, NOTICE, SINCE_THE_START, { timeout: FIRST_PASS_WAIT_MS });
+  const notice = await mailedMessage(SCHIEDSRICHTER, NOTICE, SINCE_THE_START, { timeout: FIRST_PASS_WAIT_MS });
 
   await test.step("an application whose 14 days lapsed is deleted, and the seat that confirmed told", async () => {
     await mailedMessage(PEOPLE.firstPass.erased.address, SUBJECT.deleted, SINCE_THE_START);

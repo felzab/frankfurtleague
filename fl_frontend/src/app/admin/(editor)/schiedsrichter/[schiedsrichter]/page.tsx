@@ -48,9 +48,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * The state's chip, then what the last confirmation mail met where it met trouble, such as a complaint after a confirmed
  * entry's delivery.
  */
-function chipsOf({ schiedsrichter: referee, delivery }: FLSchiedsrichterSingleResponse): { chip: ChipProps; flag?: ChipProps } {
+function chipsOf({ schiedsrichter, delivery }: FLSchiedsrichterSingleResponse): { chip: ChipProps; flag?: ChipProps } {
   const mail = deliveryChip(delivery);
-  return { chip: schiedsrichterChip(referee), ...(mail === null ? {} : { flag: mail }) };
+  return { chip: schiedsrichterChip(schiedsrichter), ...(mail === null ? {} : { flag: mail }) };
 }
 
 /**
@@ -92,17 +92,17 @@ function confirmationFacts(read: FLSchiedsrichterSingleResponse): Fact[] {
 export default async function SchiedsrichterEditorPage({ params }: Props) {
   const [found, holder] = await Promise.all([findSchiedsrichter(params), getAdminHolder()]);
   if (found === null) notFound();
-  const referee = found.schiedsrichter;
-  const { state } = referee;
-  const retired = referee.inactive_since !== null;
+  const schiedsrichter = found.schiedsrichter;
+  const { state } = schiedsrichter;
+  const retired = schiedsrichter.inactive_since !== null;
   // A link goes only to a live entry waiting on its answer, its link standing or lapsed, as the invite's own refusals say.
   const asking = (state === "valid" || state === "expired") && !retired;
 
   return (
     <SchiedsrichterEditor
-      title={{ record: referee.name }}
+      title={{ record: schiedsrichter.name }}
       {...chipsOf(found)}
-      record={{ id: referee.id, version: referee.version, values: valuesOf(referee) }}
+      record={{ id: schiedsrichter.id, version: schiedsrichter.version, values: valuesOf(schiedsrichter) }}
       holder={holder}
       rules={boxRulesOf(saveSchiedsrichter)}
       address={state === "confirmed" ? "fixed" : "asks"}
@@ -110,7 +110,11 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
       asking={asking}
       // The return mails a fresh link where it owes one, which the read says (`reactivation_mails_link`), so the question
       // names that mail and no other.
-      danger={retired ? { kind: "reactivate", facts: referee.reactivation_mails_link ? mailToFacts([referee.name]) : [] } : { kind: "retire" }}
+      danger={
+        retired
+          ? { kind: "reactivate", facts: schiedsrichter.reactivation_mails_link ? mailToFacts([schiedsrichter.name]) : [] }
+          : { kind: "retire" }
+      }
     />
   );
 }

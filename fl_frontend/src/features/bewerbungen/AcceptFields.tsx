@@ -12,7 +12,7 @@ import type { Option } from "@/kit/OptionList";
 
 function gruppeOptions(gruppen: readonly FLBewerbungGruppeOffer[]): readonly Option[] {
   return gruppen.map(({ gruppe, free }) => {
-    const label = COPY.shared.season.gruppe(gruppe);
+    const label = COPY.shared.saisonPages.gruppe(gruppe);
     return free > 0 ? { id: gruppe, label } : { id: gruppe, label, isDisabled: true, note: ADMIN_COPY.team.gruppeFull };
   });
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
 
-import { eventOf, flatMatchRowOf, headOf, matchRowOf, outcomeFor, refereeOf, whenOf } from "./blocks";
+import { eventOf, flatMatchRowOf, headOf, matchRowOf, outcomeFor, schiedsrichterOf, whenOf } from "./blocks";
 
 import type { FLSonderereignis, FLSpielJoined } from "@/core/generated/client/types";
 
@@ -64,7 +64,7 @@ describe("a match as a row", () => {
   // third-place match named as the final misleads with nothing failing.
   it("names a knockout match's round before its date in a flat list, the third-place match by its own name", () => {
     const when = whenOf(spiel(null));
-    const { labelled, thirdPlace } = SERVER_COPY.season;
+    const { labelled, thirdPlace } = SERVER_COPY.saison;
     expect(flatMatchRowOf(spiel(null)).when).toBe(when);
     expect(flatMatchRowOf({ ...spiel(null), saison_phase: "halbfinale" }).when).toBe(labelled(COPY.shared.phase.halbfinale, when));
     expect(flatMatchRowOf({ ...spiel(null), saison_phase: "finale" }).when).toBe(labelled(COPY.shared.phase.finale, when));
@@ -88,17 +88,17 @@ describe("what befell a match", () => {
     expect(first.absent).toBe("team1");
     expect(second.absent).toBe("team2");
     const standings = { team1: null, team2: null };
-    const matchday = { spieltag_position: 1, count_spieltage_in_phase: 3 };
-    expect(headOf(spiel([3, 0], "nichtantreten_team2"), matchday, standings).absent).toBe("team2");
-    expect(headOf(spiel([3, 1]), matchday, standings).absent).toBeUndefined();
+    const spieltag = { spieltag_position: 1, count_spieltage_in_phase: 3 };
+    expect(headOf(spiel([3, 0], "nichtantreten_team2"), spieltag, standings).absent).toBe("team2");
+    expect(headOf(spiel([3, 1]), spieltag, standings).absent).toBeUndefined();
   });
 });
 
 describe("who referees a match", () => {
   // The harm: a played match whose referee was erased, or one who withheld their name, reading as no referee booked.
   it("reads a served booking without a name as „anonym“ and no booking as a dash", () => {
-    expect(refereeOf({ schiedsrichter: { name: "Ada K." } })).toStrictEqual({ record: "Ada K." });
-    expect(refereeOf({ schiedsrichter: { name: null } })).toBe(COPY.shared.anonymous);
-    expect(refereeOf({ schiedsrichter: null })).toBe(COPY.shared.noValue);
+    expect(schiedsrichterOf({ schiedsrichter: { name: "Ada K." } })).toStrictEqual({ record: "Ada K." });
+    expect(schiedsrichterOf({ schiedsrichter: { name: null } })).toBe(COPY.shared.anonymous);
+    expect(schiedsrichterOf({ schiedsrichter: null })).toBe(COPY.shared.noValue);
   });
 });

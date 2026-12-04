@@ -115,7 +115,7 @@ const hrefs = () => screen.getAllByRole("link").map((link) => link.getAttribute(
 // to the standard would send their next press into another season's pages, which looks right on every page alone.
 describe("the season a page whose address names none works in", () => {
   it("is the one the last address named, while the frame stays mounted", async () => {
-    const seasons = Promise.resolve<Saisons>({
+    const saisons = Promise.resolve<Saisons>({
       entries: [
         { id: "2026", span: "" },
         { id: "2025", span: "" },
@@ -124,7 +124,7 @@ describe("the season a page whose address names none works in", () => {
     });
     const menus = () => (
       <Suspense fallback={null}>
-        <SaisonScope value={{ saisons: seasons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
+        <SaisonScope value={{ saisons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
           <RailEntries groups={GROUPS} />
         </SaisonScope>
       </Suspense>
@@ -148,7 +148,7 @@ describe("the season a page whose address names none works in", () => {
   // A role's root draws the standard season's Übersicht, so a frame keeping the season chosen before there names 2025
   // around a page showing 2026, and marks no entry for the page the person is on.
   it("is the standard at the role's root, whose Übersicht is the entry marked, whatever was chosen before", async () => {
-    const seasons = Promise.resolve<Saisons>({
+    const saisons = Promise.resolve<Saisons>({
       entries: [
         { id: "2026", span: "" },
         { id: "2025", span: "" },
@@ -157,7 +157,7 @@ describe("the season a page whose address names none works in", () => {
     });
     const menus = () => (
       <Suspense fallback={null}>
-        <SaisonScope value={{ saisons: seasons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
+        <SaisonScope value={{ saisons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
           <RailEntries groups={GROUPS} />
         </SaisonScope>
       </Suspense>

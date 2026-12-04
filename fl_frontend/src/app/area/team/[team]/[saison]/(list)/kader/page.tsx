@@ -30,7 +30,7 @@ const HEAD: TableHead = {
   nameLabel: COPY.shared.name,
   state: { label: COPY.shared.facts.state },
   columns: [
-    { key: "nummer", label: SERVER_COPY.season.column.nummer, figures: true, narrow: true, onLine: "labelled", width: "count" },
+    { key: "nummer", label: SERVER_COPY.saison.column.nummer, figures: true, narrow: true, onLine: "labelled", width: "count" },
     { key: "position", label: WORDS.position, hideOnPhone: true, onLine: "value", width: "word" },
     { key: "stufe", label: WORDS.stufe, hideOnPhone: true, onLine: "value", width: "code" },
   ],

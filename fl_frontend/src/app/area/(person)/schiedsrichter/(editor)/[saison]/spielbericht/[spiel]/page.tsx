@@ -156,7 +156,7 @@ export default async function SpielberichtPage({ params }: Props) {
       sides={{ team1: sideOf("team1"), team2: sideOf("team2") }}
       kader={kaderOf(found)}
       rules={boxRulesOf(saveBericht)}
-      eigentor={SERVER_COPY.season.spiel.eigentor}
+      eigentor={SERVER_COPY.saison.spiel.eigentor}
       {...(found.completed ? { closed: SERVER_COPY.refusalLine.saison_past } : {})}
       {...((await isPublicSaison(saison)) ? { spielPage: ROUTES.spiel.path(saison, spiel.spiel_id) } : {})}
     />

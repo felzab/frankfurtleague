@@ -31,7 +31,7 @@ const birthday = (date: string | null, label: Copy = COPY.shared.facts.birthday)
   fact(label, date === null ? null : formatDate(dayOf(date)));
 
 /** Seats storing the person alike list them once, and a second spelling follows with its own name, birthday and telephone. */
-function seatFacts(persons: readonly FLAccountSeatPerson[], season: Fact | null, held: readonly FLKontaktSeat[]): Fact[] {
+function seatFacts(persons: readonly FLAccountSeatPerson[], saison: Fact | null, held: readonly FLKontaktSeat[]): Fact[] {
   const spellings = new Map<string, { person: FLAccountSeatPerson; seats: FLKontaktSeat[] }>();
   for (const person of persons) {
     const key = JSON.stringify([person.first_name, person.last_name, person.birth_date, person.phone]);
@@ -44,7 +44,7 @@ function seatFacts(persons: readonly FLAccountSeatPerson[], season: Fact | null,
   return [...spellings.values()].flatMap(({ person, seats }, index) => [
     fact(labelOf(COPY.shared.name, seats), personName(person)),
     birthday(person.birth_date, labelOf(COPY.shared.facts.birthday, seats)),
-    ...(index === 0 ? [...(season === null ? [] : [season]), { label: COPY.team.seat, value: COPY.team.seatsHeld(held) }] : []),
+    ...(index === 0 ? [...(saison === null ? [] : [saison]), { label: COPY.team.seat, value: COPY.team.seatsHeld(held) }] : []),
     fact(labelOf(COPY.shared.facts.phone, seats), person.phone),
   ]);
 }
@@ -87,7 +87,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
             mediaFrom: mediaFrom(spieler.media_offered),
           },
         ];
-  const referee = schiedsrichter.map((row): Entry => ({
+  const refereed = schiedsrichter.map((row): Entry => ({
     id: `schiedsrichter-${row.schiedsrichter_id}`,
     title: COPY.shared.schiedsrichter,
     description: WORDS.description.own,
@@ -117,7 +117,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
         COPY.shared.facts.team,
         row.team_name === null
           ? COPY.shared.saisonName(row.saison_id)
-          : WORDS.teamSeason({ record: row.team_name }, COPY.shared.saisonName(row.saison_id)),
+          : WORDS.teamSaison({ record: row.team_name }, COPY.shared.saisonName(row.saison_id)),
       ),
     ],
     ...saved({ kind: "registrierung", registrierung_id: row.registrierung_id }, row.evidence_state, SPIELER_TEXT_VERSIONS),
@@ -153,7 +153,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     givable: false,
     mediaFrom: null,
   }));
-  return [...pupil, ...registered, ...referee, ...seated, ...applied];
+  return [...pupil, ...registered, ...refereed, ...seated, ...applied];
 }
 
 async function EntriesContent() {

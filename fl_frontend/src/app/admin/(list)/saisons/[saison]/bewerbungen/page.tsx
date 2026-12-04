@@ -25,7 +25,7 @@ import type { Metadata } from "next";
 type Props = PageProps<"/admin/saisons/[saison]/bewerbungen">;
 
 const WORDS = ADMIN_COPY.bewerbung;
-const ALL = SERVER_COPY.season.filter.all;
+const ALL = SERVER_COPY.saison.filter.all;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { saison } = await params;

@@ -9,7 +9,7 @@ import { rowOf } from "./rows";
 import type { FLActionLogEntry } from "@/core/generated/client/types";
 
 const WORDS = ADMIN_COPY.actionLog;
-const { labelled } = SERVER_COPY.season;
+const { labelled } = SERVER_COPY.saison;
 
 const entry = (overrides: Partial<FLActionLogEntry>): FLActionLogEntry => ({
   id: "a",

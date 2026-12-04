@@ -67,7 +67,7 @@ function decisionFacts({ bewerbung: { status, decision }, entry }: FLBewerbungSi
   const farbe = entry?.trikot_farbe ?? null;
   return [
     { label: WORDS.acceptedOn, value: day },
-    { label: COPY.team.gruppe, value: entry === null ? COPY.shared.noValue : COPY.shared.season.gruppe(entry.gruppe) },
+    { label: COPY.team.gruppe, value: entry === null ? COPY.shared.noValue : COPY.shared.saisonPages.gruppe(entry.gruppe) },
     { label: COPY.team.trikotFarbe, value: orDash(farbe === null ? null : trikotFarbeLabel(farbe)) },
   ];
 }

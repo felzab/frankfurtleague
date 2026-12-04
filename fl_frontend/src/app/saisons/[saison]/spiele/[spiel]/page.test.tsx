@@ -78,7 +78,7 @@ describe("the match page's server render", () => {
     const { groups } = await page.props.record;
 
     const timeline = groups.find((group) => group.kind === "timeline");
-    expect(timeline?.title).toBe(SERVER_COPY.season.spiel.toreAndCards);
+    expect(timeline?.title).toBe(SERVER_COPY.saison.spiel.toreAndCards);
     expect(timeline?.kind === "timeline" ? timeline.items.map(({ point }) => point) : []).toStrictEqual([{ record: "12" }]);
   });
 });

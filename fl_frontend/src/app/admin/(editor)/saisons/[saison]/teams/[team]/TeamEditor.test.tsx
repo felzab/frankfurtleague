@@ -46,7 +46,7 @@ const VALUES: TeamValues = {
 
 const ROW: TeamRow = {
   saisonTitle: COPY.shared.saisonName("2027"),
-  gruppen: [{ id: "A", label: COPY.shared.season.gruppe("A") }],
+  gruppen: [{ id: "A", label: COPY.shared.saisonPages.gruppe("A") }],
   gruppeLocked: null,
   colours: [],
   colourLocked: null,

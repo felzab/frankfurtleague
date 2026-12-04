@@ -34,7 +34,7 @@ function openOn({ spielbestaetigung, aufstellung }: FLTeamPanelSpiel): ChipProps
   if (UNANSWERED.has(spielbestaetigung)) return owedChip(missing(COPY.spielplan.answer));
   if (spielbestaetigung === "expired") return EXPIRED_CHIP;
   if (aufstellung === null || aufstellung.stored) return undefined;
-  if (aufstellung.phase === "open") return owedChip(missing(SERVER_COPY.season.spiel.aufstellung));
+  if (aufstellung.phase === "open") return owedChip(missing(SERVER_COPY.saison.spiel.aufstellung));
   if (aufstellung.phase === "overdue") return { ...AUFSTELLUNG_CHIP.overdue, label: COPY.aufstellung.overdueOnCard };
   return undefined;
 }

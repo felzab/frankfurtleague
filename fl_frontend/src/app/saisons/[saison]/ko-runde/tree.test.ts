@@ -31,7 +31,7 @@ const spiel = (spiel_nr: number, saison_phase: FLSaisonPhase, feeders: [number, 
   };
 };
 
-const matchday = (saison_phase: FLSaisonPhase, spiele: ReturnType<typeof spiel>[]) =>
+const spieltag = (saison_phase: FLSaisonPhase, spiele: ReturnType<typeof spiel>[]) =>
   ({
     id: saison_phase,
     saison_id: "2027",
@@ -48,14 +48,14 @@ describe("the K.-o.-Baum read from the knockout matchdays", () => {
   // 2 the second. Drawn in number order, a semi-final would stand under two matches that do not feed it.
   it("orders each round so a match stands under the two its sides' winners come from, the third place apart", () => {
     const tree = treeOf([
-      matchday("viertelfinale", [
+      spieltag("viertelfinale", [
         spiel(1, "viertelfinale", null),
         spiel(2, "viertelfinale", null),
         spiel(3, "viertelfinale", null),
         spiel(4, "viertelfinale", null),
       ]),
-      matchday("halbfinale", [spiel(5, "halbfinale", [3, 1]), spiel(6, "halbfinale", [4, 2])]),
-      matchday("finale", [spiel(7, "finale", [5, 6], true), spiel(8, "finale", [5, 6])]),
+      spieltag("halbfinale", [spiel(5, "halbfinale", [3, 1]), spiel(6, "halbfinale", [4, 2])]),
+      spieltag("finale", [spiel(7, "finale", [5, 6], true), spiel(8, "finale", [5, 6])]),
     ]);
     expect(tree?.rounds.map((round) => round.matches.map((match) => match.id))).toStrictEqual([["s3", "s1", "s4", "s2"], ["s5", "s6"], ["s8"]]);
     expect(tree?.third?.id).toBe("s7");
@@ -72,7 +72,7 @@ describe("the K.-o.-Baum read from the knockout matchdays", () => {
       sonderereignis: "nichtantreten_team2" as const,
     };
 
-    const [card] = treeOf([{ ...matchday("finale", []), spiele: [forfeit] } as FLSpielplanSpieltag])?.rounds[0].matches ?? [];
+    const [card] = treeOf([{ ...spieltag("finale", []), spiele: [forfeit] } as FLSpielplanSpieltag])?.rounds[0].matches ?? [];
 
     expect([card?.chip, card?.muted, card?.absent]).toStrictEqual([
       {

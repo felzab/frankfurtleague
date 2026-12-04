@@ -60,8 +60,8 @@ export default function TeamPage({ params }: Props) {
 }
 
 function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, StatTile, StatTile, StatTile] {
-  const words = SERVER_COPY.season.team;
-  const group = SERVER_COPY.season.gruppe(team.gruppe);
+  const words = SERVER_COPY.saison.team;
+  const group = SERVER_COPY.saison.gruppe(team.gruppe);
   if (standing === null)
     return [
       { label: words.platz, value: COPY.shared.noValue, line: group },
@@ -89,7 +89,7 @@ function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, St
 async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const page = await readPage(params);
   const { team, spiele, kader } = page;
-  const { column } = SERVER_COPY.season;
+  const { column } = SERVER_COPY.saison;
   // A finished season's club takes nothing more, so what it lacks was never recorded rather than still to come.
   const empty = (await isPastPublicSaison((await params).saison)) ? "unrecorded" : "none";
   const { addressLine, streetWithHouseNumber } = COPY.shared.address;

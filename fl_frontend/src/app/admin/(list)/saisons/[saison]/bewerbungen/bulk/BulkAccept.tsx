@@ -57,7 +57,7 @@ function checkRow(row: FLBewerbungListRow, run: Run, outcome: Outcome | undefine
   const colour = draft === undefined || draft.trikot_farbe === "" ? null : trikotFarbeLabel(draft.trikot_farbe as FLTrikotFarbe);
   const shorthand = { record: row.shorthand ?? draft?.shorthand.toUpperCase() ?? "" };
   const cells = {
-    gruppe: draft === undefined ? COPY.shared.noValue : COPY.shared.season.gruppe(draft.gruppe),
+    gruppe: draft === undefined ? COPY.shared.noValue : COPY.shared.saisonPages.gruppe(draft.gruppe),
     farbe: colour ?? COPY.shared.notProvided,
     shorthand,
   };

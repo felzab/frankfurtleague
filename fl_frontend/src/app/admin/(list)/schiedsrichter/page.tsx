@@ -19,16 +19,16 @@ const OBJECT = COPY.shared.schiedsrichter;
 
 export const metadata = pageMetadata(ROUTES.adminSchiedsrichter);
 
-function rowOf(referee: FLSchiedsrichterAdminRow): TableRow {
+function rowOf(schiedsrichter: FLSchiedsrichterAdminRow): TableRow {
   return {
-    id: referee.id,
-    name: { record: referee.name },
-    href: ROUTES.adminSchiedsrichterRecord.path(referee.id),
-    chip: schiedsrichterChip(referee),
-    muted: referee.inactive_since !== null,
+    id: schiedsrichter.id,
+    name: { record: schiedsrichter.name },
+    href: ROUTES.adminSchiedsrichterRecord.path(schiedsrichter.id),
+    chip: schiedsrichterChip(schiedsrichter),
+    muted: schiedsrichter.inactive_since !== null,
     cells: {
-      email: { record: referee.kontakt.email },
-      phone: referee.kontakt.phone === null ? COPY.shared.noValue : { record: referee.kontakt.phone },
+      email: { record: schiedsrichter.kontakt.email },
+      phone: schiedsrichter.kontakt.phone === null ? COPY.shared.noValue : { record: schiedsrichter.kontakt.phone },
     },
   };
 }

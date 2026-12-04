@@ -8,7 +8,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { CLOSED_LINEUP_WORDS, LINEUP_WORDS, playersOf } from "@/features/aufstellungen/players";
 import { getAufstellung } from "@/features/aufstellungen/queries";
-import { eventChipOf, matchdayOf, matchName } from "@/features/spiele/blocks";
+import { eventChipOf, matchName, spieltagOf } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function leadOf({ spiel }: FLAufstellungResponse): Copy {
   return COPY.shared.line([
     matchName(spiel.team1?.name ?? null, spiel.team2?.name ?? null),
-    matchdayOf(spiel, spiel),
+    spieltagOf(spiel, spiel),
     COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time)),
   ]);
 }
@@ -72,7 +72,7 @@ export default async function AdminAufstellungPage({ params }: Props) {
         card={{
           tone: "info",
           // A match without marks has no kick-off: undated, its date is open; dated, its hour is, as the club's page says.
-          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.season.spiel.timeOpen(COPY.spielplan.when(day, null)),
+          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null)),
           next: { label: COPY.shared.toSpiel, href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.spiel_id) },
         }}
       />

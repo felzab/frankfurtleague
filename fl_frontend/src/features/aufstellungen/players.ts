@@ -10,15 +10,15 @@ import type { ChipProps } from "@/kit/Chip";
 import type { LineupPlayer, LineupWords } from "@/kit/Lineup";
 
 export const LINEUP_WORDS: LineupWords = {
-  picked: SERVER_COPY.season.spiel.aufstellung,
+  picked: SERVER_COPY.saison.spiel.aufstellung,
   rest: COPY.aufstellung.rest,
   name: COPY.shared.name,
-  nummer: SERVER_COPY.season.column.nummer,
+  nummer: SERVER_COPY.saison.column.nummer,
   position: COPY.kader.position,
   starts: COPY.shared.startelf,
   pick: COPY.shared.verb.lineUp,
   remove: COPY.shared.verb.remove,
-  none: { kind: "none", plural: SERVER_COPY.season.spiel.aufstellung },
+  none: { kind: "none", plural: SERVER_COPY.saison.spiel.aufstellung },
   noKader: { kind: "none", plural: COPY.shared.kader, one: true },
   startersFull: COPY.shared.field.max(STARTERS_MAX),
   nomineeLocked: COPY.aufstellung.nomineeLocked(STARTERS_MAX),
