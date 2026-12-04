@@ -73,7 +73,9 @@ export async function mailedMessage(
         message = await messageAmong(address, subject, before);
         return message;
       },
-      { message: `a mail „${subject}“ to ${address} in ${MAIL_SINK}`, timeout },
+      // Every 100 ms, where Playwright's default backs off to a probe a second, so a journey waits at most 100 ms past
+      // the mail's arrival.
+      { message: `a mail „${subject}“ to ${address} in ${MAIL_SINK}`, timeout, intervals: [100] },
     )
     .not.toBeNull();
 
