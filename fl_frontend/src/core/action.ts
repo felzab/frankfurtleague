@@ -27,19 +27,7 @@ import type { Words as CatalogueWords, Copy } from "./copy";
 import type { Code, FieldCode, FLRefusedField } from "./generated/client/types";
 import type { SubjectSession } from "./subject";
 
-/**
- * What a server action answers a form, as `action` builds it and the kit's `useFormAction` reads it: done, with
- * what the page needs next and, where the write did more than the form asked, the line saying so; or not done,
- * with each field's message by the field's `name`, the kind of the fault each box shows (`kinds`), the one line the
- * status line shows, and the backend's code where the backend refused. A refusal the catalogue words brings its reason,
- * every other refusal of the request the stale-page line, an ended session the sign-in line, an outage or a fault the
- * shared failure line; a refusal for its fields alone leaves the line to the form. Only the builder places a box's
- * message, so a lane's body answers its own faults through `fault` (`LaneAnswer`). `warn` marks an act that partly
- * happened, its note or its reason read in the warn tone: neither a clean save nor a refusal that left everything as it
- * stood. `done` is the done word of the act the answer did where that is not the one its press names, such as a decline
- * answered from an admission's dialog, and stands in for the press's own. `closed` marks an act whose passkey sheet the
- * person, or the browser on their behalf, closed: it never ran, and nothing is said of it.
- */
+/** What a server action answers its form: done with its value, or refused with each box's message and the status line's. */
 export type ActionAnswer<Value = undefined> =
   | Done<Value>
   | ({
@@ -49,21 +37,33 @@ export type ActionAnswer<Value = undefined> =
       kinds?: Readonly<Record<string, FLRefusedField["kind"]>>;
     } & Said);
 
-type Done<Value> = { ok: true; value: Value; note?: Copy; done?: Copy; warn?: true };
+type Done<Value> = {
+  ok: true;
+  value: Value;
+  note?: Copy;
+  /** The done word of the act that ran where its press names another, such as a decline from an admission's dialog. */
+  done?: Copy;
+  /** An act that partly happened, neither a clean save nor a refusal that left everything as it stood. */
+  warn?: true;
+};
 
 /** What a refusal says beside its boxes, a lane's own included. */
-type Said = { reason?: Copy; errorCode?: Code; ask?: SaveQuestion; warn?: true; closed?: true };
+type Said = {
+  reason?: Copy;
+  errorCode?: Code;
+  ask?: SaveQuestion;
+  /** A refusal of an act that partly happened, its reason read in the warn tone. */
+  warn?: true;
+  /** The person, or the browser on their behalf, closed the passkey sheet: the act never ran, and nothing is said. */
+  closed?: true;
+};
 
-/**
- * A save the server holds back until the person confirms what it would set off beyond the record, such as the later
- * results a match's new score deletes: the question its editor asks, the facts it rests on, and `confirm`, the token a
- * confirmed send carries back. The token names what was confirmed, so a save that would now set off something else
- * is asked about again rather than let through.
- */
+/** A save the server holds back until the person confirms what it would set off beyond the record, such as later results. */
 export type SaveQuestion = {
   subject: Copy;
   consequence: Copy;
   facts?: ReadonlyArray<{ readonly label: Copy; readonly value: CatalogueWords }>;
+  /** Names what was confirmed, so a save that would now set off something else is asked about again. */
   confirm: string;
 };
 
@@ -75,9 +75,8 @@ type RowField<Item, List extends string> = Item extends readonly unknown[]
     : never;
 
 /**
- * The dotted path of every leaf of an input: the key its box's message is answered by. A list counts as one leaf, its
- * box holding every item, and a list of records adds each record's fields, a row's own boxes, declared for every row
- * at once.
+ * The dotted path of every leaf of an input, its box's key: a list is one leaf holding every item, and a list of records
+ * adds each record's fields, declared for every row at once.
  */
 type Field<T, Above extends string = ""> = T extends readonly unknown[]
   ? never
@@ -91,32 +90,19 @@ type Field<T, Above extends string = ""> = T extends readonly unknown[]
       }[keyof T & string]
     : never;
 
-/**
- * What every lane declares: its name for the failure line, its input's schema, and where its refusals are placed. The
- * catalogue words a refusal, never the screen: each fault's field phrase, by its own kind, lands on the box its
- * refused path stands for here (`boxes`, `paths`), and a fault whose field this screen shows no box for, or whose kind
- * no phrase words, takes its kind's sentence on the status line (`placed`). A refusal no fault of which the catalogue
- * words here answers as every code the catalogue does not word does (`refused`).
- */
+/** What every lane declares: its name for the failure line, its input's schema, and the boxes its refusals land on. */
 type Declared<Schema extends z.ZodType> = {
   readonly name: string;
   /** The generated request schema, or a draft built from its fields, so every published bound holds the input. */
   readonly input: Schema;
   /**
-   * The boxes this screen shows, by their names, a box's being its input's path joined by dots (`fieldOf`). A refusal
-   * whose path names one lands on it. A row's field is declared once for every row, `*` standing where the index does,
-   * `"changes.scorers.*.minute"`, and a refusal naming row 2 lands on row 2's box. An editor's input declares its boxes
-   * itself: each field of its `changes` is a box, and a refused path naming one lands on `changes.<path>` undeclared
-   * here. A field the form carries unseen, a record's id, a page's token, its version or the replay key, is none: a
-   * phrase has no subject but its box, so a refusal only a phrase words, about a field this screen does not show, is not
-   * its own, and a row's refusal never falls back to its list's box.
+   * The boxes this screen shows by their dotted input paths, `*` standing for a row's index; an editor's `changes` need no
+   * entry, and a field the form carries unseen, such as a record's id or its version, is none.
    */
   readonly boxes?: readonly Field<z.output<Schema>>[];
   /**
-   * The box showing a field pattern's phrase where the backend names the refused field by another path than the box's
-   * name, by that path: a box standing for a whole group, or an editor's box named otherwise than the write names its
-   * field. An editor's box named for the write's own path needs no entry (`boxes`). A row's field is declared as
-   * `boxes` declares it, `*` on both sides, `"bericht.scorers.*.minute": "changes.scorers.*.minute"`.
+   * Each box by the path the backend names its field by, where the two differ, `*` on both sides for a row's field, as
+   * `"bericht.scorers.*.minute": "changes.scorers.*.minute"`.
    */
   readonly paths?: { readonly [path: string]: Field<z.output<Schema>> };
   /** The example a box's „Format: …“ message names, by the box; a row's field names it for every row. */
@@ -127,11 +113,8 @@ type Declared<Schema extends z.ZodType> = {
 const REQUIRED = "required";
 
 /**
- * A fault a lane's own judge finds on a box, by the box's key as the parse keys its issues (`fieldOf`): a backend field
- * code, or `required` for a box left empty that the save needs once another value is set. Only a judge the backend
- * cannot run builds one: a check against the sign-in store, which the backend cannot see, or a rule over the stored
- * record merged with an editor's changes, which the input alone does not hold; and the lane that built the entries a
- * backend fault names by index, which alone knows the row each index stands for.
+ * A fault a lane's own judge finds on a box, keyed as the parse keys its issues, built only where the backend cannot
+ * judge: against the sign-in store, over a stored record merged with an editor's changes, or on a row only the lane knows.
  */
 export type Fault = { readonly box: string; readonly kind: FieldCode | typeof REQUIRED; readonly ctx: FLRefusedField["ctx"] };
 
@@ -139,9 +122,8 @@ export type Fault = { readonly box: string; readonly kind: FieldCode | typeof RE
 export const fault = (box: string, kind: FieldCode | typeof REQUIRED, ctx: FLRefusedField["ctx"] = {}): Fault => ({ box, kind, ctx });
 
 /**
- * What a lane's body answers: done, a refusal of its own naming no box, or its faults, which the builder words and
- * places as it places the backend's. A body never words a box: `fieldErrors` and `kinds` are the builder's alone, so a
- * body handing either back, a value built elsewhere included, fails the type check.
+ * What a lane's body answers: done, a refusal naming no box, or its faults for the builder to word and place, since
+ * `fieldErrors` and `kinds` are the builder's alone.
  */
 // One refusal arm, its faults optional: a second arm for the faults would cost every body's `{ ok: true }` its literal.
 export type LaneAnswer<Value = undefined> =
@@ -156,9 +138,8 @@ export type Faulted = { ok: false; faults: readonly (Fault | FLRefusedField)[]; 
 type Run<Schema extends z.ZodType, Context, Value> = (input: z.output<Schema>, context: Context) => Promise<LaneAnswer<Value>>;
 
 /**
- * The address the page was drawn for, which every act of the account and every act behind the passkey touch posts: a
- * page whose own session has ended acts as whichever account the browser holds now, and its touch asks a prompt naming
- * nobody, which any account's passkey answers, signing that account in.
+ * The address the page was drawn for, which every act of the account and every touched act posts, since a page whose
+ * session ended would act as whichever account the browser holds now, a touch's own sign-in included.
  */
 export const PAGE_HOLDER = { holder: z.string().min(1).max(KONTAKT_EMAIL_MAX_LENGTH) };
 
@@ -215,11 +196,8 @@ type AdminLane<Schema extends z.ZodType, Value> = Declared<Schema> &
 type AccountContext = { readonly subject: SubjectSession; readonly served: JudgedSession };
 
 /**
- * A person's write, by the claim it makes: a record of the person's own, a seat's write on its club among them, which
- * the backend authorises in its transaction; or an act only Konto's pages reach, which the account's own guard admits
- * too, handing the body the session it judged, so a session an administrator's mailbox made changes nothing of that
- * administrator's account, their consents among it. An act of the account runs only for the address its page was drawn
- * for.
+ * A person's write by its claim: a record of their own, which the backend authorises, or an act of Konto, which the
+ * account's own guard admits too, so a session an administrator's mailbox made changes nothing of that account.
  */
 type PersonLane<Schema extends z.ZodType, Value> = Declared<Schema> & { readonly lane: "person" } & (
     | {
@@ -306,10 +284,8 @@ const posted = (raw: unknown): unknown => (raw instanceof FormData ? Object.from
 type Box = { readonly key: string; readonly declared: string; readonly rows: readonly number[] };
 
 /**
- * The box an issue belongs to. A list's box holds every item, so the indices at a path's end go: `stufen.1` is the
- * list `stufen`'s, as the list's own refusal is. An index with a name after it stays, `scorers.2.minute` being the
- * minute of the list's third row and no other's. Keyed by the whole path, two leaves sharing a last name,
- * `team1.tore` and `team2.tore`, stay two boxes.
+ * The box an issue belongs to: the indices ending a path go, since a list's box holds every item (`stufen.1` is
+ * `stufen`'s), and an index with a name after it stays, being a row's (`scorers.2.minute`).
  */
 function fieldOf(path: readonly PropertyKey[]): Box | undefined {
   const key: string[] = [];
@@ -332,17 +308,12 @@ function fieldOf(path: readonly PropertyKey[]): Box | undefined {
 }
 
 /**
- * The fields a page fills from the build that drew it, which no box shows: a consent press's labels, naming the words
- * the page shows. The parse refusing one means a deploy moved those words since the page was drawn, so the press is
- * answered as a stale page, and the page read again shows the words the labels now name.
+ * The fields a page fills from the build that drew it, a consent press's labels: one refused means a deploy moved the
+ * words since, so the press answers as a stale page, read again showing the words the labels now name.
  */
 const BUILT_INTO_THE_PAGE: ReadonlySet<PropertyKey> = new Set(["text_versions"]);
 
-/**
- * A posted form with the labels its page drew with, which it carries unseen under `text_versions.scope` and
- * `text_versions.media`, nested as a consent's write names them: a label missing or no longer current then fails the
- * parse on `text_versions`, which answers as a stale page before anything is sent.
- */
+/** A posted form with its page's unseen labels, `text_versions.scope` and `.media`, nested as a consent's write names them. */
 export const withPostedLabels = (raw: unknown): unknown => {
   if (typeof raw !== "object" || raw === null) return raw;
   const form = raw as Readonly<Record<string, unknown>>;
@@ -357,10 +328,8 @@ function inRows(box: string, rows: readonly number[]): string | undefined {
 }
 
 /**
- * The input parsed, or the answer placing each refusal on its box. Each box's line is the German error map's, asked
- * per parse: the map reads the raw issue's input and schema, which a finished parse's issues no longer carry. An
- * issue on a field built into the page is the stale page (`BUILT_INTO_THE_PAGE`), and one naming no box, or one a
- * schema's own message words past the map, the unexpected failure.
+ * The input parsed, or the answer placing each issue on its box: one on a field built into the page answers as a stale
+ * page, and one on no box as the unexpected failure.
  */
 function parsed<Schema extends z.ZodType>(
   declared: Declared<Schema>,
@@ -369,6 +338,7 @@ function parsed<Schema extends z.ZodType>(
   const examples: Readonly<Record<string, Copy | undefined>> = declared.examples ?? {};
   const fieldErrors: Record<string, Copy> = {};
   const result = declared.input.safeParse(stripped(posted(raw)), {
+    // Asked per parse: the German map reads the raw issue's input and schema, which a finished parse's issues lack.
     error: (issue) => {
       const path = issue.path ?? [];
       const field = fieldOf(path);
@@ -384,6 +354,7 @@ function parsed<Schema extends z.ZodType>(
     return { answer: { ok: false, reason: COPY.shared.failure.stale } };
   }
 
+  // A schema's own message words its issue past the map above, which leaves it on no box.
   const unplaced = result.error.issues.some((issue) => {
     const field = fieldOf(issue.path);
     return field === undefined || fieldErrors[field.key] === undefined;
@@ -406,10 +377,8 @@ function boxesIn(input: z.core.$ZodType): Boxes {
 }
 
 /**
- * The box a refused path stands for, both as `fieldOf` declares them: the box `paths` renames it to, else the path's own
- * box where the screen shows it, as `boxes` declares, else the editor's box of that name, where the input's `changes`
- * holds one, a name holding dots of its own as an editor's box named for the write's path does (`rules.win_points`).
- * `undefined` for a field the screen shows no box for, such as one its form carries unseen.
+ * The box a refused path stands for: the one `paths` renames it to, else its own where `boxes` declares it, else the
+ * editor's box of that name under `changes`, whose name may hold dots of its own (`rules.win_points`).
  */
 function boxFor<Schema extends z.ZodType>(declared: Declared<Schema>, path: string): string | undefined {
   const renamed: string | undefined = declared.paths?.[path];
@@ -432,12 +401,8 @@ const asWorded = (refused: Fault | FLRefusedField) =>
   "box" in refused ? { kind: refused.kind, ctx: refused.ctx, path: refused.box.split(".") } : refused;
 
 /**
- * Every fault of one refusal where this screen shows it, each worded by its own kind: its field phrase on the box its
- * field stands for, else its sentence on the status line, so a fault on a field this screen shows no box for, such as
- * the adoption's of a fixture it moves from a row, still says what it can, and the answer keeps every fault it placed.
- * The first phrase a box meets is the one it shows, and the first sentence the one the line shows; a fault with
- * neither leaves the line to the stale-page line, the page read again showing the record as it stands. `undefined`
- * where the catalogue words none of them here.
+ * Every fault of one refusal, each by its own kind: its phrase on its box, else its sentence on the status line, else the
+ * stale-page line; `undefined` where the catalogue words none of them here.
  */
 function placed<Schema extends z.ZodType>(
   declared: Declared<Schema>,
@@ -474,9 +439,8 @@ function placed<Schema extends z.ZodType>(
 }
 
 /**
- * A refusal in the catalogue's words where this screen can place them: each fault it names, by its own kind
- * (`placed`), a refused payload's broken rules as a judge's codes; or, for a gate naming no field, its code's sentence
- * on the status line. `undefined` where the catalogue does not word it or this screen cannot place it.
+ * A refusal in the catalogue's words where this screen can place them, each fault on its box or a gate's sentence on the
+ * status line; `undefined` where it cannot.
  */
 function worded<Schema extends z.ZodType>(
   declared: Declared<Schema>,
@@ -489,8 +453,8 @@ function worded<Schema extends z.ZodType>(
 }
 
 /**
- * A lane's answer as the form reads it: its own faults worded and placed as the backend's are, its code the first
- * code among them; any other answer as it came. Faults this screen words none of answer the stale-page line.
+ * A lane's answer as the form reads it: its faults placed as the backend's are under their first code, the stale-page
+ * line where none is worded here, and any other answer as it came.
  */
 function settled<Schema extends z.ZodType, Value>(declared: Declared<Schema>, answer: LaneAnswer<Value>): ActionAnswer<Value> {
   if (answer.ok || answer.faults === undefined) return answer;
@@ -534,9 +498,8 @@ function turnedAwayPerson(operation: string): ActionAnswer<never> {
 }
 
 /**
- * An act whose recorded actor is not the address its page was drawn for: the page's own session ended and the browser
- * holds another account's now, a touch's sign-in or any other, so the act would run as that account. Answered as the
- * page's sign-in ended, which is what happened to it. `undefined` where the two are one address.
+ * An act whose recorded actor is not the address its page was drawn for, answered as that page's sign-in ended, which is
+ * what happened to it; `undefined` where the two are one address.
  */
 function anotherHolder(input: unknown): ActionAnswer<never> | undefined {
   // `Held` declares the touch and the account's claim only over an input carrying the holder.
@@ -545,9 +508,8 @@ function anotherHolder(input: unknown): ActionAnswer<never> | undefined {
 }
 
 /**
- * Past a lane's guard: the touch it declares, judged on the actor the guard recorded and on `granted`, the grant the
- * guard read for that address, unless `dryRun` says this call is the dry run the lane declares, which writes nothing;
- * then the parse, the holder a touched act's or an account act's input names, then `run` on the input, in that order.
+ * Past a lane's guard, in this order: its touch on the guard's actor and grant, skipped on the dry run, which writes
+ * nothing; the parse; the holder a touched or account act names; and `run`.
  */
 async function admitted<Schema extends z.ZodType, Value>(
   lane: Lane<Schema, Value>,
@@ -564,13 +526,10 @@ async function admitted<Schema extends z.ZodType, Value>(
   return (held ? anotherHolder(read.input) : undefined) ?? settled(lane, await run(read.input));
 }
 
-/**
- * The lane's guard, the touch it declares, the parse and the body, in that order: no part of the input is read before
- * the guard admits. `asked` is the caller's second argument, a dry run only where it is `true` and the lane declares
- * one, so no other call skips a touch.
- */
+/** The lane's guard, its touch, the parse and the body, in that order, so no part of the input is read before the guard admits. */
 async function guarded<Schema extends z.ZodType, Value>(lane: Lane<Schema, Value>, raw: unknown, asked: unknown): Promise<ActionAnswer<Value>> {
-  // `in` first: a public lane declares no touch, so its type names no `dryRun`.
+  // `asked` crosses from the browser, a dry run only as `true` on a lane declaring one, so no other call skips a touch;
+  // `in` first, since a public lane declares no touch and its type names no `dryRun`.
   const dryRun = asked === true && "dryRun" in lane && lane.dryRun === true;
   if (dryRun) markDryRun();
   switch (lane.lane) {
@@ -609,18 +568,16 @@ async function guarded<Schema extends z.ZodType, Value>(lane: Lane<Schema, Value
 declare const DRY_RUN_FIRST: unique symbol;
 
 /**
- * An action whose lane declares `dryRun: true`, which the kit's touch sends first with `dryRun` true and runs only once
- * that call passed. Its mark is the type's alone, so a touched dialog's slot can demand it.
+ * An action whose lane declares `dryRun: true`, which the kit's touch sends first as its dry run, marked in its type
+ * alone so a touched dialog's slot can demand it.
  */
 export type DryRunAction<Raw, Value = undefined> = ((raw: Raw, dryRun?: boolean) => Promise<ActionAnswer<Value>>) & {
   readonly [DRY_RUN_FIRST]: true;
 };
 
 /**
- * The one way to build a server action: every export of a `"use server"` module is one of these, which the lint
- * rule `fl/server-action` holds. The action runs under the edge's trace, behind its lane's guard, on its input
- * stripped and parsed against its schema, and answers the kit's `ActionAnswer`: done, a field's message, the
- * backend's refusal with its code, or the one unexpected failure. A lane declaring a dry run builds a `DryRunAction`.
+ * The one way to build a server action, as every export of a `"use server"` module is: it runs under the edge's trace,
+ * behind its lane's guard, on its input stripped and parsed.
  */
 export function action<Schema extends z.ZodType, Value = undefined>(
   lane: Lane<Schema, Value> & { readonly dryRun: true },
@@ -631,8 +588,7 @@ export function action<Schema extends z.ZodType, Value = undefined>(
 export function action<Schema extends z.ZodType, Value>(
   lane: Lane<Schema, Value>,
 ): (raw: never, dryRun?: boolean) => Promise<ActionAnswer<Value>> {
-  // An async function, as Next defines a server action, though its check at runtime sees only a function. The second
-  // argument crosses from the browser, so it is judged as untrusted (`guarded`).
+  // An async function, as Next defines a server action, though its check at runtime sees only a function.
   const act = async (raw: unknown, dryRun?: unknown) => runWithIncomingTrace(() => answered(lane, raw, dryRun));
   let rules: BoxRules | undefined;
   RULES.set(act, () => (rules ??= rulesOf(boxesIn(lane.input), lane.examples)));
@@ -646,8 +602,7 @@ export function action<Schema extends z.ZodType, Value>(
 const RULES = new WeakMap<object, () => BoxRules>();
 
 /**
- * The rules of every box an action's form shows, read off its lane's input and the examples it declares: what the
- * browser's pass judges on the press, so a format fault shows before anything is sent. Read on a server page and
+ * The rules of every box an action's form shows, which the browser judges on the press, read on a server page and
  * handed to the form as data, since the schema stays on the server.
  */
 export function boxRulesOf(act: (raw: never, dryRun?: boolean) => Promise<unknown>): BoxRules {
@@ -658,25 +613,14 @@ export function boxRulesOf(act: (raw: never, dryRun?: boolean) => Promise<unknow
 }
 
 /**
- * How long a public form's failed press lets a cached read stand stale while it is read again, in seconds: past this,
- * a read waits for the fresh one. Above 0, since `{ expire: 0 }` renders the page again in the same response, as
- * `updateTag` does.
+ * How long a public form's failed press lets a cached read stand stale, in seconds, above 0 since `{ expire: 0 }` renders
+ * the page again in the same response, as `updateTag` does.
  */
 const STALE_AFTER_FAILED_PRESS = 5;
 
 /**
- * The lane and its body, answering a backend refusal by its code, a guard's lookup included, and any other throw as
- * the unexpected failure, so no throw of the server's reaches the browser, where one carrying Next's `digest` reads the
- * page again as though the press may have landed.
- *
- * Where the body sent a backend write that may have landed, the site's one cache tag is cleared, whatever the body
- * came to: the write may stand behind a throw or a lost answer, and every cached read carries the tag, so no write
- * has to know which it moves. A clean answer, and every answer of an editor or an administrator, clears it with
- * `updateTag`, which renders the page again in the same response, so a failed save shows whether it landed. A public
- * form's failed press expires the tag without that render: the form keeps its typed values and its replay key, so a
- * second press repeats the first rather than writing again. An answer whose writes were each refused, or that sent
- * none, carries only its answer and renders nothing again: a refused editor keeps what was typed into it. A body
- * changing state outside the cache, the sign-in store's, calls Next's `refresh()` itself.
+ * The lane and its body, any throw but a backend refusal answered as the unexpected failure, since a throw carrying
+ * Next's `digest` reads the page again in the browser as though the press may have landed.
  */
 async function answered<Schema extends z.ZodType, Value>(
   lane: Lane<Schema, Value>,
@@ -699,8 +643,12 @@ async function answered<Schema extends z.ZodType, Value>(
     logFailure(lane.name, error);
     return UNEXPECTED;
   } finally {
+    // Cleared whatever the answer, since a write may stand behind a throw, and never for a write refused or unsent, so a
+    // refused editor keeps what was typed.
     if (requestWriteMayStand()) {
+      // Without a render, so the failed form keeps its typed values and replay key and a second press repeats the first.
       if (lane.lane === "public" && failed) revalidateTag(SITE_CACHE_TAG, { expire: STALE_AFTER_FAILED_PRESS });
+      // Rendered again in this response, so a failed save shows whether it landed.
       else updateTag(SITE_CACHE_TAG);
     }
   }
