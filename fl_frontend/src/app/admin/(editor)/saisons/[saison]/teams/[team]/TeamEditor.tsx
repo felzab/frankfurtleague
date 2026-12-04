@@ -19,9 +19,9 @@ import { useEditor } from "@/kit/useEditor";
 
 import { exitFactsOf } from "./exitFacts";
 import { FormInvitationSection } from "./FormInvitationSection";
+import { saveTeam } from "./saveTeam";
 import { reactivateTeam, recordAustritt, retireTeam, sendSeatLink, writeSeat } from "./teamActs";
 
-import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
@@ -32,7 +32,7 @@ import type { Fact } from "@/kit/Facts";
 import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { SeatRow } from "@/kit/SeatRows";
-import type { EditorRecord, EditorSave } from "@/kit/useEditor";
+import type { EditorRecord } from "@/kit/useEditor";
 import type { InvitationView } from "./FormInvitationSection";
 import type { SeatTarget } from "./seats";
 import type { TeamValues } from "./teamValues";
@@ -94,7 +94,6 @@ export function TeamEditor({
   chip,
   closed,
   record,
-  save,
   rules,
   seatRules,
   holder,
@@ -109,7 +108,6 @@ export function TeamEditor({
   /** The reason the page opens read-only. */
   closed?: Copy;
   record: EditorRecord<TeamValues>;
-  save: (change: EditorSave<TeamValues> & { saison_id: string }) => Promise<ActionAnswer<number>>;
   /** What the save's lane asks of its boxes, read on the server, and the seat's write's and the exit's. */
   rules: BoxRules;
   seatRules: BoxRules;
@@ -121,7 +119,7 @@ export function TeamEditor({
   /** `null` for a retired club holding no row of the season. */
   row: TeamRow | null;
 }) {
-  const editor = useEditor(record, (change) => save({ ...change, saison_id: saison }));
+  const editor = useEditor(record, (change) => saveTeam({ ...change, saison_id: saison }));
   const { draft, set } = editor;
   const [route, setRoute] = useState<string>(FLAustrittType.rueckzug);
   const renamed = draft.name !== record.values.name || draft.shorthand !== record.values.shorthand;

@@ -14,6 +14,7 @@ import type { NextContexts } from "@/test-support/nextContexts";
 import type { TeamRow } from "./TeamEditor";
 import type { TeamValues } from "./teamValues";
 
+vi.mock("./saveTeam", () => ({ saveTeam: vi.fn() }));
 vi.mock("./teamActs", () => ({
   recordAustritt: vi.fn(),
   reactivateTeam: vi.fn(),
@@ -71,7 +72,6 @@ async function openExit() {
       saison="2027"
       title={{ record: VALUES.full_name }}
       record={{ id: "64b000000000000000000001", version: 1, values: VALUES }}
-      save={vi.fn()}
       rules={{}}
       seatRules={{}}
       holder="admin@example.org"

@@ -98,7 +98,6 @@ export default async function TeamEditorPage({ params }: Props) {
       chip={chip}
       {...(closed === undefined ? {} : { closed })}
       record={{ id: team.id, version: read.version, values: valuesOf(team, membership) }}
-      save={saveTeam}
       rules={boxRulesOf(saveTeam)}
       seatRules={boxRulesOf(writeSeat)}
       holder={holder}

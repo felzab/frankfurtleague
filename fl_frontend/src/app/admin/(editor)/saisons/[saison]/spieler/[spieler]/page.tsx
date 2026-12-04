@@ -16,7 +16,6 @@ import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
 import { saveSpieler } from "./saveSpieler";
-import { deregisterSpieler, reactivateSpieler } from "./spielerActs";
 import { SpielerEditor } from "./SpielerEditor";
 import { valuesOf } from "./spielerValues";
 
@@ -85,7 +84,6 @@ export default async function SpielerEditorPage({ params }: Props) {
       record={{ id, version: found.version, values: valuesOf(found) }}
       saison={saison}
       ended={found.saison_status === "past"}
-      save={saveSpieler}
       person={personFacts(found)}
       kader={kaderFacts(found)}
       einwilligung={einwilligungFacts(found)}
@@ -95,10 +93,9 @@ export default async function SpielerEditorPage({ params }: Props) {
       takenRollen={found.taken_rollen}
       danger={
         kader.inactive_since === null
-          ? { kind: "deregister", act: deregisterSpieler }
+          ? { kind: "deregister" }
           : {
               kind: "reactivate",
-              act: reactivateSpieler,
               // The return brings the row's role back, which `kader_rolle_taken` refuses while another live row holds it.
               ...(kader.rolle !== null && found.taken_rollen.includes(kader.rolle) ? { locked: COPY.shared.field.taken } : {}),
             }

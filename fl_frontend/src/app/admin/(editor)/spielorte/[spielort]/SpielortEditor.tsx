@@ -8,19 +8,18 @@ import { ACTIVE_CHIP, RETIRED_CHIP } from "@/kit/stateChips";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
-import type { ActionAnswer } from "@/core/action";
+import { saveSpielort } from "./saveSpielort";
+import { reactivateSpielort, retireSpielort } from "./spielortActs";
+
 import type { BoxRules } from "@/core/boxRules";
 import type { DangerAct } from "@/kit/EditorPage";
 import type { PageTitle } from "@/kit/RailFrame";
-import type { EditorRecord, EditorSave } from "@/kit/useEditor";
+import type { EditorRecord } from "@/kit/useEditor";
 import type { SpielortValues } from "./spielortValues";
 
 const WORDS = ADMIN_COPY.spielort;
 const RETIRE_CONSEQUENCE = ADMIN_COPY.retireConsequence(WORDS.withArticle, COPY.page.spiele);
 const REACTIVATE_CONSEQUENCE = ADMIN_COPY.reactivateConsequence(WORDS.withArticle);
-
-/** One act of the danger box: a server action taking the venue's id, which a server page passes on as it is. */
-type Act = (input: { id: string }) => Promise<ActionAnswer>;
 
 /**
  * The venue editor: its name and its price, then its address, saved together from the editor's bar, and the danger
@@ -29,22 +28,16 @@ type Act = (input: { id: string }) => Promise<ActionAnswer>;
 export function SpielortEditor({
   title,
   record,
-  save,
   rules,
   retired,
-  retire,
-  reactivate,
 }: {
   title: PageTitle;
   record: EditorRecord<SpielortValues>;
-  save: (change: EditorSave<SpielortValues>) => Promise<ActionAnswer<number>>;
   /** What the save's lane asks of its boxes, read on the server. */
   rules: BoxRules;
   retired: boolean;
-  retire: Act;
-  reactivate: Act;
 }) {
-  const editor = useEditor(record, save);
+  const editor = useEditor(record, saveSpielort);
   const { draft, set } = editor;
 
   const danger: DangerAct = retired
@@ -56,7 +49,7 @@ export function SpielortEditor({
           subject: WORDS.object,
           consequence: REACTIVATE_CONSEQUENCE,
           tone: "primary",
-          onConfirm: () => reactivate({ id: record.id }),
+          onConfirm: () => reactivateSpielort({ id: record.id }),
         },
       }
     : {
@@ -67,7 +60,7 @@ export function SpielortEditor({
           subject: WORDS.object,
           consequence: RETIRE_CONSEQUENCE,
           tone: "danger",
-          onConfirm: () => retire({ id: record.id }),
+          onConfirm: () => retireSpielort({ id: record.id }),
         },
       };
 

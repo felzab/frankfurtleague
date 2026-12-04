@@ -337,7 +337,6 @@ export default async function SpielEditorPage({ params }: Props) {
       chip={adminSpielChipOf(saved)}
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
-      save={saveSpiel}
       phase={saved.saison_phase}
       begun={begun}
       sides={{
@@ -378,7 +377,6 @@ export default async function SpielEditorPage({ params }: Props) {
       adoption={adoptionOf(saved, view.spielbericht)}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}
-      createSpielort={createSpielort}
       spielortRules={boxRulesOf(createSpielort)}
       {...(closed ? { closed: SERVER_COPY.refusalLine.saison_past } : {})}
       // A planned season's match page answers not found to the public, so the strip offers none.

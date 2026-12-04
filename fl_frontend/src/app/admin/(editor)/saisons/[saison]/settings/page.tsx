@@ -15,7 +15,6 @@ import { NOT_SENT_CHIP, outOfPlayChip, SENT_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
 import { SaisonEditor } from "./SaisonEditor";
 import { valuesOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
@@ -101,7 +100,6 @@ export default async function SaisonSettingsPage({ params }: Props) {
       title={COPY.shared.saisonName(saison.id)}
       chip={saisonChipOf(saison)}
       record={{ id: saison.id, version: saison.version, values: valuesOf(saison) }}
-      save={saveSaison}
       rules={boxRulesOf(saveSaison)}
       facts={{
         begun: saison.begun,
@@ -137,14 +135,6 @@ export default async function SaisonSettingsPage({ params }: Props) {
         mailed: mailed.length,
       }}
       holder={holder}
-      acts={{
-        draw: drawSpielplan,
-        undraw: deleteSpielplan,
-        activate: activateSaison,
-        swap: swapGruppen,
-        replace: replaceTeam,
-        sendLinks: sendInvitations,
-      }}
       // A finished season takes no change of its rules, its draw or its clubs, so the editor opens on it read-only.
       {...(saison.status === "past" ? { closed: SERVER_COPY.refusalLine.saison_past } : {})}
     />

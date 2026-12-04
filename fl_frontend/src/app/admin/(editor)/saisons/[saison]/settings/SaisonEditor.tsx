@@ -21,9 +21,10 @@ import { Table } from "@/kit/Table";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
+import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
 import { requiredOf } from "./saisonValues";
+import { saveSaison } from "./saveSaison";
 
-import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
@@ -33,7 +34,7 @@ import type { DangerAct, EditorPart } from "@/kit/EditorPage";
 import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { TableHead, TableRow } from "@/kit/Table";
-import type { EditorRecord, EditorSave } from "@/kit/useEditor";
+import type { EditorRecord } from "@/kit/useEditor";
 import type { SaisonValues } from "./saisonValues";
 
 const WORDS = ADMIN_COPY.saison;
@@ -69,16 +70,6 @@ export type SaisonFacts = {
 /** The registration links: their table's head and each team's row, and how many teams the press would mail. */
 export type SaisonLinks = { head: TableHead; rows: readonly TableRow[]; mailed: number };
 
-/** The acts the editor's sections and its danger rows press, each a server action naming its season. */
-export type SaisonActs = {
-  draw: (input: { saison_id: string }) => Promise<ActionAnswer>;
-  undraw: (input: { saison_id: string; holder: string }) => Promise<ActionAnswer>;
-  activate: (input: { saison_id: string; holder: string }) => Promise<ActionAnswer>;
-  swap: (input: { saison_id: string; team1_id: string; team2_id: string }) => Promise<ActionAnswer>;
-  replace: (input: { saison_id: string; team_id: string; incoming_team_id: string }) => Promise<ActionAnswer>;
-  sendLinks: (input: { saison_id: string }) => Promise<ActionAnswer>;
-};
-
 /** A club as a picker lists it, „Lessing · Gruppe A“. */
 const optionOf = (team: SaisonTeam): Option => ({
   id: team.id,
@@ -92,7 +83,7 @@ const optionOf = (team: SaisonTeam): Option => ({
 type SeasonState = { begun: boolean };
 
 /** The group swap: two clubs of different groups. */
-function Swap({ saison, teams, swap, begun }: { saison: string; teams: readonly SaisonTeam[]; swap: SaisonActs["swap"] } & SeasonState) {
+function Swap({ saison, teams, begun }: { saison: string; teams: readonly SaisonTeam[] } & SeasonState) {
   const [first, setFirst] = useState<string | null>(null);
   const [second, setSecond] = useState<string | null>(null);
   const chosen = teams.find((team) => team.id === first);
@@ -106,7 +97,8 @@ function Swap({ saison, teams, swap, begun }: { saison: string; teams: readonly 
           act: { verb: "swap", object: WORDS.gruppen },
           // Locked from the start, which the editor's lock line says; until both clubs are chosen, with the reason.
           locked: begun || (first === null || second === null ? ADMIN_COPY.bothTeamsLocked : undefined),
-          run: async () => (first === null || second === null ? { ok: false } : swap({ saison_id: saison, team1_id: first, team2_id: second })),
+          run: async () =>
+            first === null || second === null ? { ok: false } : swapGruppen({ saison_id: saison, team1_id: first, team2_id: second }),
         },
       ]}>
       <ComboBox
@@ -137,13 +129,11 @@ function Replacement({
   saison,
   teams,
   incoming,
-  replace,
   begun,
 }: {
   saison: string;
   teams: readonly SaisonTeam[];
   incoming: readonly { id: string; name: string }[];
-  replace: SaisonActs["replace"];
 } & SeasonState) {
   const [out, setOut] = useState<string | null>(null);
   const [into, setInto] = useState<string | null>(null);
@@ -163,7 +153,7 @@ function Replacement({
           // Asked only once both clubs are chosen, the button locked with its reason until then.
           confirm: { verb: "replace", subject: TEAM, consequence: consequence ?? COPY.shared.noValue, tone: "primary" },
           run: async () =>
-            out === null || into === null ? { ok: false } : replace({ saison_id: saison, team_id: out, incoming_team_id: into }),
+            out === null || into === null ? { ok: false } : replaceTeam({ saison_id: saison, team_id: out, incoming_team_id: into }),
         },
       ]}>
       <ComboBox
@@ -199,7 +189,6 @@ export function SaisonEditor({
   title,
   chip,
   record,
-  save,
   rules,
   facts,
   shapes,
@@ -207,14 +196,12 @@ export function SaisonEditor({
   incoming,
   links,
   holder,
-  acts,
   closed,
 }: {
   saison: string;
   title: PageTitle;
   chip: ChipProps;
   record: EditorRecord<SaisonValues>;
-  save: (change: EditorSave<SaisonValues>) => Promise<ActionAnswer<number>>;
   /** What the save's lane asks of its boxes, read on the server. */
   rules: BoxRules;
   facts: SaisonFacts;
@@ -225,11 +212,10 @@ export function SaisonEditor({
   links: SaisonLinks;
   /** The address the page was drawn for, which an act behind the passkey touch posts. */
   holder: string;
-  acts: SaisonActs;
   /** Why the season is closed read-only: it has finished. */
   closed?: Copy;
 }) {
-  const editor = useEditor(record, save);
+  const editor = useEditor(record, saveSaison);
   const { draft, set } = editor;
   const isClosed = closed !== undefined;
   const drawn = facts.spielplan !== null;
@@ -482,7 +468,7 @@ export function SaisonEditor({
                     {
                       act: { verb: "create", object: SPIELPLAN },
                       locked: facts.locked.create,
-                      run: () => acts.draw({ saison_id: saison }),
+                      run: () => drawSpielplan({ saison_id: saison }),
                     },
                   ]}
                 />
@@ -511,7 +497,6 @@ export function SaisonEditor({
               <Swap
                 saison={saison}
                 teams={teams}
-                swap={acts.swap}
                 begun={facts.begun}
               />
             ),
@@ -524,7 +509,6 @@ export function SaisonEditor({
                 saison={saison}
                 teams={teams}
                 incoming={incoming}
-                replace={acts.replace}
                 begun={facts.begun}
               />
             ),
@@ -559,7 +543,7 @@ export function SaisonEditor({
                     consequence: WORDS.dispatchConsequence(links.mailed),
                     tone: "primary",
                   },
-                  run: () => acts.sendLinks({ saison_id: saison }),
+                  run: () => sendInvitations({ saison_id: saison }),
                 },
               ]}
             />
@@ -582,7 +566,7 @@ export function SaisonEditor({
               consequence: WORDS.deleteConsequence,
               facts: drawCounts,
               tone: "danger",
-              onConfirm: () => acts.undraw(of),
+              onConfirm: () => deleteSpielplan(of),
               touch,
             },
           } satisfies DangerAct,
@@ -609,7 +593,7 @@ export function SaisonEditor({
                 { label: ADMIN_COPY.facts.fromNow, value: COPY.shared.saisonName(saison) },
               ],
               tone: "primary",
-              onConfirm: () => acts.activate(of),
+              onConfirm: () => activateSaison(of),
               touch,
             },
           } satisfies DangerAct,

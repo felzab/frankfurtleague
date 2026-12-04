@@ -9,7 +9,9 @@ import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 import { usePasskeyTouch } from "@/kit/usePasskeyTouch";
 
-import type { ActionAnswer, DryRunAction } from "@/core/action";
+import { saveSchiedsrichter } from "./saveSchiedsrichter";
+import { reactivateSchiedsrichter, retireSchiedsrichter, sendSchiedsrichterLink } from "./schiedsrichterActs";
+
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy } from "@/core/copy";
 import type { ChipProps } from "@/kit/Chip";
@@ -23,9 +25,6 @@ const WORDS = ADMIN_COPY.schiedsrichter;
 const RETIRE_CONSEQUENCE = ADMIN_COPY.retireConsequence(WORDS.withArticle, COPY.page.spiele);
 const FACTS = COPY.shared.facts;
 const OBJECT = COPY.shared.schiedsrichter;
-
-/** An act on the referee: a server action taking the referee's id, which a server page passes on as it is. */
-type Act = (input: { id: string }) => Promise<ActionAnswer>;
 
 /**
  * How the address stands for this person: `fixed` once they have confirmed, when it keys their sign-in and only an
@@ -44,11 +43,10 @@ export function SchiedsrichterEditor({
   chip,
   flag,
   record,
-  save,
   rules,
   address,
   confirmation,
-  sendLink,
+  asking,
   danger,
   holder,
 }: {
@@ -57,26 +55,27 @@ export function SchiedsrichterEditor({
   /** What the last confirmation mail met, after the state's chip where one stands. */
   flag?: ChipProps;
   record: EditorRecord<SchiedsrichterValues>;
-  /** The save, behind its dry run and the passkey touch, which posts the page's holder beside the changes. */
-  save: DryRunAction<EditorSave<SchiedsrichterValues> & { holder: string }, number>;
   /** What the save's lane asks of its boxes, read on the server. */
   rules: BoxRules;
   address: Address;
   /** The Bestätigung's facts: where it stands, and the day the last link went. */
   confirmation: readonly Fact[];
-  /** Mails a fresh link, offered only while the person's entry waits on their answer. */
-  sendLink?: Act;
+  /** The person's entry waits on their answer, which offers the act mailing a fresh link. */
+  asking: boolean;
   /** The danger box's one act: the retirement, or the return of a retired referee with its consequence. */
-  danger: { kind: "retire"; act: Act } | { kind: "reactivate"; act: Act; consequence: Copy };
+  danger: { kind: "retire" } | { kind: "reactivate"; consequence: Copy };
   /** The address the page was drawn for, the one account the save's passkey touch may answer for. */
   holder: string;
 }) {
   const touched = usePasskeyTouch(true, holder);
   // The save bar's press is the save's final one, so its dry run and then the touch are asked inside it, and not for a
-  // save of nothing, which the editor answers without calling the save.
+  // save of nothing, which the editor answers without calling the save. The save posts the page's holder beside the
+  // changes.
   const editor = useEditor(
     record,
-    touched((change: EditorSave<SchiedsrichterValues>, dryRun?: boolean) => save({ ...change, holder }, dryRun), { dryRunFirst: true }),
+    touched((change: EditorSave<SchiedsrichterValues>, dryRun?: boolean) => saveSchiedsrichter({ ...change, holder }, dryRun), {
+      dryRunFirst: true,
+    }),
   );
   const { draft, set } = editor;
 
@@ -90,7 +89,7 @@ export function SchiedsrichterEditor({
             subject: OBJECT,
             consequence: danger.consequence,
             tone: "primary",
-            onConfirm: () => danger.act({ id: record.id }),
+            onConfirm: () => reactivateSchiedsrichter({ id: record.id }),
           },
         }
       : {
@@ -101,7 +100,7 @@ export function SchiedsrichterEditor({
             subject: OBJECT,
             consequence: RETIRE_CONSEQUENCE,
             tone: "danger",
-            onConfirm: () => danger.act({ id: record.id }),
+            onConfirm: () => retireSchiedsrichter({ id: record.id }),
           },
         };
 
@@ -180,7 +179,7 @@ export function SchiedsrichterEditor({
           ),
         },
         // Nothing to say before a first link has gone, as for a retired entry never asked.
-        ...(confirmation.length === 0 && sendLink === undefined
+        ...(confirmation.length === 0 && !asking
           ? []
           : [
               {
@@ -190,13 +189,13 @@ export function SchiedsrichterEditor({
                   <>
                     {confirmation.length > 0 && <Facts facts={confirmation} />}
                     {/* An act of its box, as the season editor's are: its toast says the link went, the line under it why not. */}
-                    {sendLink !== undefined && (
+                    {asking && (
                       <SectionAct
                         acts={[
                           {
                             act: { verb: "send", object: COPY.shared.link },
                             done: COPY.shared.toast.linkSent,
-                            run: () => sendLink({ id: record.id }),
+                            run: () => sendSchiedsrichterLink({ id: record.id }),
                           },
                         ]}
                       />
