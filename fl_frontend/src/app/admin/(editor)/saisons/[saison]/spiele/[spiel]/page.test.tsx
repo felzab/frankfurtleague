@@ -301,8 +301,6 @@ describe("the match editor's answers", () => {
       answer: { ...agreement, kind: "declined", vorschlag },
       vorschlag_open: {
         vorschlag,
-        adoption_recipients: [{ kind: "team", team_id: TEAM1, name: "Ahorn" }],
-        discard_recipients: [{ kind: "team", team_id: TEAM1, name: "Ahorn" }],
       },
     }),
     row("expired", { id: "64b000000000000000000012", party: { kind: "team", team_id: TEAM2 }, lapsed_on: "2026-11-10", enterable: true }),
