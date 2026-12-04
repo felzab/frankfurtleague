@@ -27,7 +27,13 @@ import { CODE_ATTEMPTS, CODE_VALIDITY_MINUTES, SIGN_IN_CODE_LENGTH } from "../si
 import { mayReceiveSignIn } from "../signInGate";
 import { readTraceparent, TRACEPARENT_HEADER } from "../trace";
 import { assertionAnswer } from "./assertionAnswer";
-import { ceremonyCredentialId, challengeIssuedAt, isDuplicateCredential, refuseAnotherAccountsPasskey } from "./ceremony";
+import {
+  ceremonyCredentialId,
+  challengeIssuedAt,
+  isDuplicateCredential,
+  PASSKEY_CHALLENGE_COOKIE,
+  refuseAnotherAccountsPasskey,
+} from "./ceremony";
 import { ENROLMENT_READ, refuseBarred, refuseEnrolment, refuseWithoutGrant } from "./enrolment";
 import { enrolmentSignIn } from "./gateReads";
 import { notifyPasskey, oweSignInMail, sendDeletionLink } from "./mails";
@@ -643,6 +649,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
         // written. Set to "preferred" and both halves relax together, which is what WebAuthn Level 3 §7.2
         // conditions the check on.
         authenticatorSelection: { userVerification: "required", residentKey: "required" },
+        advanced: { webAuthnChallengeCookie: PASSKEY_CHALLENGE_COOKIE },
         // The callback runs before the plugin writes the passkey row, so a refusal here leaves the store
         // as it found it. The enrolment itself is judged in the before hook, once.
         registration: {

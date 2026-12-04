@@ -29,8 +29,11 @@ export function ceremonyCredentialId(ctx: Pick<GenericEndpointContext, "body">):
   return declared;
 }
 
-/** The plugin's own name for its challenge cookie, which its options leave at the default here. */
-const PASSKEY_CHALLENGE_COOKIE = "better-auth-passkey";
+/**
+ * The passkey plugin's challenge cookie, named in its options from here: the cookie it writes is the one the reads
+ * below take, whatever its default becomes.
+ */
+export const PASSKEY_CHALLENGE_COOKIE = "better-auth-passkey";
 
 /**
  * The challenge row the ceremony's cookie names, as the options request stored it, or `null` where there is none to
