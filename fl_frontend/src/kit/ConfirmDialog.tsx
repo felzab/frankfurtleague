@@ -173,8 +173,7 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
       // An update after the `await` commits outside the transition unless it opens one of its own.
       startAct(() => {
         if (answer.ok) setOpen(false);
-        // A passkey sheet the person closed leaves the question standing with no line: the act never ran.
-        else if (answer.closed !== true) setRefusal(answerLine(answer));
+        else setRefusal(answerLine(answer));
       });
       // A refusal stands in the question's own line.
       if (answer.ok) toast(answer);
