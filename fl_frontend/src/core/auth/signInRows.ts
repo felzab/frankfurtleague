@@ -32,7 +32,7 @@ export function nextCodeStamp(issued: number): number {
 
 // A prefix the plugin never writes, so these rows are told from its code rows by identifier alone,
 // and an operator can clear every address's cap at once.
-export const MAIL_ROW_PREFIX = "sign-in-mail-";
+const MAIL_ROW_PREFIX = "sign-in-mail-";
 
 /** The library's own prefix for an outstanding deletion token's row, whose value is the account's user id. */
 export const DELETE_TOKEN_ROW_PREFIX = "delete-account-";
@@ -57,7 +57,7 @@ type BoundContext = {
  * since the session cookie's signature is the same key over the bare token, and a posted address may be
  * any text: unprefixed, a counter's identifier could be the signature half of a cookie.
  */
-export async function boundIdentifier(prefix: string, email: string, secret: string): Promise<string> {
+async function boundIdentifier(prefix: string, email: string, secret: string): Promise<string> {
   return `${prefix}${await makeSignature(`sign-in-bound:${asSignInIdentifier(email)}`, secret)}`;
 }
 
@@ -66,7 +66,7 @@ export async function boundIdentifier(prefix: string, email: string, secret: str
  * its own back out, so hammering a closed bound never holds it past its window. Answers the admitted
  * row, or `null`.
  */
-export async function withinBound(context: BoundContext, identifier: string, limit: number, windowMs: number): Promise<string | null> {
+async function withinBound(context: BoundContext, identifier: string, limit: number, windowMs: number): Promise<string | null> {
   const own = await context.internalAdapter.createVerificationValue({
     identifier,
     value: "counted",
@@ -90,15 +90,19 @@ export async function withinBound(context: BoundContext, identifier: string, lim
 }
 
 /**
- * Whether a deletion link would mail past its address's hour: counted on the code's own rows, so the two mails
- * a signed-out visitor can ask for share one bound, and a capped one answers as if it were sent, never saying
- * whether the address is known. A signed-in start, the address change's, is bounded by the backend and may say so.
+ * Whether a mail asked for `email` would be its address's sixth of the hour, this ask counted whatever the address
+ * holds: a sign-in code and a deletion link count on the same rows, so the two mails a visitor can ask for share one
+ * bound. `event` names the capped mail on its info line.
  */
-export async function deletionLinkCapped(context: BoundContext, email: string): Promise<boolean> {
+export async function mailCapped(
+  context: BoundContext,
+  email: string,
+  event: "auth.code_mail_capped" | "auth.deletion_link_capped",
+): Promise<boolean> {
   const perAddress = await boundIdentifier(MAIL_ROW_PREFIX, email, context.secret);
   if ((await withinBound(context, perAddress, CODE_MAIL_LIMIT, CODE_MAIL_WINDOW_HOURS * HOUR_MS)) !== null) return false;
 
-  logger.info("auth.deletion_link_capped");
+  logger.info(event);
   return true;
 }
 

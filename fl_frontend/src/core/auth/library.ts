@@ -23,9 +23,8 @@ import { logger } from "../logging";
 import { declaredCredentialId, PASSKEY_ASSERTION_PATH } from "../passkeyCeremony";
 import { getRequestActor } from "../requestScope";
 import { ADMIN_LIFETIME, SESSION_EXPIRES_IN_DAYS } from "../sessionLifetimes";
-import { CODE_ATTEMPTS, CODE_MAIL_LIMIT, CODE_MAIL_WINDOW_HOURS, CODE_VALIDITY_MINUTES, SIGN_IN_CODE_LENGTH } from "../signInCode";
+import { CODE_ATTEMPTS, CODE_VALIDITY_MINUTES, SIGN_IN_CODE_LENGTH } from "../signInCode";
 import { mayReceiveSignIn } from "../signInGate";
-import { HOUR_MS } from "../timeUnits";
 import { readTraceparent, TRACEPARENT_HEADER } from "../trace";
 import { assertionAnswer } from "./assertionAnswer";
 import { ceremonyCredentialId, challengeIssuedAt, isDuplicateCredential, refuseAnotherAccountsPasskey } from "./ceremony";
@@ -44,15 +43,7 @@ import {
   stampsOf,
   withinLifetime,
 } from "./sessionStamps";
-import {
-  boundIdentifier,
-  CODE_ROW_PREFIX,
-  deleteSignInRowsOf,
-  deletionLinkCapped,
-  MAIL_ROW_PREFIX,
-  nextCodeStamp,
-  withinBound,
-} from "./signInRows";
+import { CODE_ROW_PREFIX, deleteSignInRowsOf, mailCapped, nextCodeStamp } from "./signInRows";
 
 import type { BetterAuthOptions, GenericEndpointContext } from "better-auth";
 import type { MongoClient } from "mongodb";
@@ -470,7 +461,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
     // Off everywhere: the edge meters these paths per network, the code check on a tighter budget, and
     // the library's own rules key on a network address it does not store and reach no in-process call;
-    // `withinBound` stands in for them per address.
+    // `mailCapped` stands in for them per address.
     rateLimit: { enabled: false },
 
     disabledPaths: [...DISABLED_PATHS],
@@ -528,10 +519,11 @@ const authOptions = (origin: URL, client: MongoClient) =>
         }
 
         // Ahead of the library, which mints the token row before its sender runs: capped, nothing is minted or
-        // mailed and the answer reads as mailed. No session is the library's to refuse.
+        // mailed and the answer reads as mailed, never saying whether the address is known. No session is the
+        // library's to refuse. A signed-in start, the address change's, is bounded by the backend and may say so.
         if (ctx.path === DELETE_USER_PATH && asksForDeletionLink(body)) {
           const asking = await getSessionFromCtx(ctx);
-          if (asking !== null && (await deletionLinkCapped(ctx.context, asking.user.email))) {
+          if (asking !== null && (await mailCapped(ctx.context, asking.user.email, "auth.deletion_link_capped"))) {
             return ctx.json({ success: true, message: DELETION_LINK_SENT });
           }
         }
@@ -711,18 +703,11 @@ export const sendSignInCode = (email: string, requestHeaders: Headers) =>
   auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: requestHeaders });
 
 /**
- * Whether a sign-in code asked for `email` would be its address's sixth mail of the hour, this ask counted whatever
- * the address holds. Asked ahead of the gate, so the store's rows never tell a member from a stranger, and on the rows
- * the deletion link counts on, so the two mails a visitor can ask for share one bound. A store that cannot count
- * throws.
+ * Whether a sign-in code asked for `email` would be its address's sixth mail of the hour. Asked ahead of the gate, so
+ * the store's rows never tell a member from a stranger. A store that cannot count throws.
  */
 export async function codeMailCapped(email: string): Promise<boolean> {
-  const context = await auth.$context;
-  const perAddress = await boundIdentifier(MAIL_ROW_PREFIX, email, context.secret);
-  if ((await withinBound(context, perAddress, CODE_MAIL_LIMIT, CODE_MAIL_WINDOW_HOURS * HOUR_MS)) !== null) return false;
-
-  logger.info("auth.code_mail_capped");
-  return true;
+  return mailCapped(await auth.$context, email, "auth.code_mail_capped");
 }
 
 /**
