@@ -10,7 +10,7 @@ import { COPY } from "@/core/copy/shared";
 import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
-import { AccountBox } from "./AccountBox";
+import { AccountBox, AccountRows } from "./AccountBox";
 import { TextField } from "./TextField";
 import { ToastRegion } from "./Toast";
 
@@ -144,6 +144,47 @@ function DevicesBox() {
     />
   );
 }
+
+/** A box of two passkeys, each row's removal taking its own row away. */
+function PasskeyRows() {
+  const [names, setNames] = useState(["Laptop", "Handy"]);
+  return (
+    <AccountBox
+      title={PASSKEY}
+      description={ACCOUNT_COPY.passkeys.description}
+      act={undefined}>
+      <AccountRows
+        rows={names.map((name) => ({
+          id: name,
+          name: { record: name },
+          detail: COPY.shared.passkey,
+          remove: {
+            verb: "delete",
+            subject: COPY.shared.passkey,
+            consequence: CONSEQUENCE,
+            run: async () => {
+              setNames((left) => left.filter((kept) => kept !== name));
+              return { ok: true, value: undefined };
+            },
+          },
+        }))}
+      />
+    </AccountBox>
+  );
+}
+
+// The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
+describe("the focus once a Konto box's row act takes its own row away", () => {
+  it("lands on the box's first control", async () => {
+    renderUnderNext(<PasskeyRows />);
+    const [first] = screen.getAllByRole("button", { name: COPY.shared.verb.delete });
+    if (first === undefined) throw new Error("no row drawn");
+    await userEvent.click(first);
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.delete }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.delete })));
+  });
+});
 
 // The harm: a keyboard or screen-reader user whose act took the page's last control starts again at the page's top.
 describe("the focus once a Konto box's act takes the box's last control", () => {
