@@ -57,6 +57,24 @@ const slate = tv({
   },
 });
 
+/** The sentence an empty list says, worded by what emptied it in the list's own plural, its box's and its search's. */
+export function sentenceOf(props: EmptyStateProps | Clear): Copy {
+  switch (props.kind) {
+    case "clear":
+      return COPY.shared.empty.nothingOpen;
+    case "none":
+      return props.one === true ? COPY.shared.empty.noneOne(props.plural) : COPY.shared.empty.none(props.plural);
+    case "search":
+      return COPY.shared.empty.search(props.searchPlural ?? props.plural);
+    case "skipped":
+      return COPY.shared.empty.skipped(props.plural);
+    case "unrecorded":
+      return props.one === true ? COPY.shared.empty.unrecordedOne(props.plural) : COPY.shared.empty.unrecorded(props.plural);
+    case "filter":
+      return COPY.shared.empty.filter(props.plural);
+  }
+}
+
 /**
  * The empty state, standing inside the list's box, which its caller draws. A list with nothing in it yet
  * shows the blank slate: its muted mark over the sentence, and the line saying where its records come from, centred.
@@ -74,7 +92,7 @@ export function EmptyState(props: EmptyStateProps | Clear) {
             size={18}
           />
         </span>
-        <p className={s.sentence()}>{props.one === true ? COPY.shared.empty.noneOne(props.plural) : COPY.shared.empty.none(props.plural)}</p>
+        <p className={s.sentence()}>{sentenceOf(props)}</p>
         {props.line !== undefined && (
           <p className="text-sm text-fg-muted">
             {props.line[0]}
@@ -89,21 +107,9 @@ export function EmptyState(props: EmptyStateProps | Clear) {
       </div>
     );
   }
-  const sentence =
-    props.kind === "clear"
-      ? COPY.shared.empty.nothingOpen
-      : props.kind === "search"
-        ? COPY.shared.empty.search(props.searchPlural ?? props.plural)
-        : props.kind === "skipped"
-          ? COPY.shared.empty.skipped(props.plural)
-          : props.kind === "unrecorded"
-            ? props.one === true
-              ? COPY.shared.empty.unrecordedOne(props.plural)
-              : COPY.shared.empty.unrecorded(props.plural)
-            : COPY.shared.empty.filter(props.plural);
   return (
     <div className={`grid ${rowHeight()} grid-cols-1 items-center px-4 py-3 text-base text-fg-muted lg:py-0 lg:text-sm`}>
-      <p>{sentence}</p>
+      <p>{sentenceOf(props)}</p>
     </div>
   );
 }

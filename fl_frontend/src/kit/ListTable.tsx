@@ -12,7 +12,7 @@ import { Button } from "./Button";
 import { CappedRows } from "./CappedRows";
 import { Card, CardActRow } from "./Card";
 import { isEdgeRefusal } from "./edgeRefusal";
-import { EmptyBox, EmptyState } from "./EmptyState";
+import { EmptyBox, EmptyState, sentenceOf } from "./EmptyState";
 import { StatusLine } from "./FieldParts";
 import { SearchField } from "./SearchField";
 import { SpielList } from "./SpielRow";
@@ -116,9 +116,8 @@ function searched<Item>(
 
 const rowWords = (row: { name: Words; words?: string }) => row.words ?? textOf(row.name);
 
-/** The sentence a list's box draws once a search finds none of its rows (`EmptyState`). */
-const noneFound = (empty: EmptyStateProps | Clear) =>
-  empty.kind === "clear" ? COPY.shared.empty.nothingOpen : COPY.shared.empty.search(empty.searchPlural ?? empty.plural);
+/** The sentence a list's box draws once a search finds none of its rows. */
+const noneFound = (empty: EmptyStateProps | Clear) => sentenceOf(empty.kind === "clear" ? empty : { ...empty, kind: "search" });
 
 /**
  * What a screen reader hears of a search over a list: how many of its rows the typed text leaves, or the sentence its
