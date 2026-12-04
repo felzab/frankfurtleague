@@ -4,12 +4,13 @@ import { useId } from "react";
 
 import { CONSENT_WORDINGS } from "@/core/consentWordings";
 import { COPY } from "@/core/copy/shared";
-import { saveConsent } from "@/features/account/personActions";
 import { AccountBox } from "@/kit/AccountBox";
 import { Checkbox } from "@/kit/Checkbox";
 import { ConsentLine } from "@/kit/ConsentLine";
 import { Facts } from "@/kit/Facts";
 import { RadioGroup } from "@/kit/RadioGroup";
+
+import { saveConsent } from "./saveConsent";
 
 import type { Copy, Words } from "@/core/copy";
 import type {

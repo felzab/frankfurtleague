@@ -5,7 +5,7 @@ import { asSignInIdentifier } from "../emailAddress";
 import { logger } from "../logging";
 import { auth } from "./library";
 import { SESSIONS_ENDED_FIELD } from "./sessionStamps";
-import { EVERY_ROW } from "./signInRows";
+import { NO_ROW_LIMIT } from "./signInRows";
 
 import type { DBTransactionAdapter } from "better-auth";
 
@@ -45,7 +45,7 @@ export async function liveSessionsOf(userId: string): Promise<LiveSessionRow[]> 
       { field: "userId", value: userId },
       { field: "expiresAt", operator: "gt", value: now() },
     ],
-    limit: EVERY_ROW,
+    limit: NO_ROW_LIMIT,
   });
 }
 

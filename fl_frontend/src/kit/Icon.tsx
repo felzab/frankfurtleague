@@ -51,15 +51,15 @@ import { tv } from "./tv";
 type GlyphProps = { className?: string; strokeWidth?: number; "aria-hidden"?: boolean };
 
 /**
- * Instagram's and Threads' marks, which Lucide does not draw: each file under `public/icons/footer/` as a
+ * Instagram's and Threads' marks, which Lucide does not draw: each one's file under `public/icons/` as a
  * mask over the text colour, so the mark takes the theme's colour as a Lucide glyph does.
  */
 const network = tv({
   base: "inline-block bg-current mask-contain mask-center mask-no-repeat",
   variants: {
     mark: {
-      instagram: "mask-[url('/icons/footer/instagram/instagram_logo_black.svg')]",
-      threads: "mask-[url('/icons/footer/threads/threads_logo_black.svg')]",
+      instagram: "mask-[url('/icons/instagram.svg')]",
+      threads: "mask-[url('/icons/threads.svg')]",
     },
   },
 });

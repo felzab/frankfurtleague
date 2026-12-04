@@ -1,10 +1,11 @@
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
-import { requestErasure, startAddressChange, withdrawAddressChange } from "@/features/account/personActions";
 import { AccountBox, AccountSentence } from "@/kit/AccountBox";
 import { Callout } from "@/kit/Callout";
 import { Facts } from "@/kit/Facts";
 import { TextField } from "@/kit/TextField";
+
+import { requestErasure, startAddressChange, withdrawAddressChange } from "./signInActs";
 
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, RecordText } from "@/core/copy";

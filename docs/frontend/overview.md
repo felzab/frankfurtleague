@@ -29,7 +29,6 @@ person read lives in a slice's `queries.ts`. A slice holds only the modules it n
 
 - `queries.ts` for reads;
 - `actions.ts` or an act's own module, such as `features/spiele/saveSpiel.ts`, for its actions;
-- `personActions.ts` for those a signed-in person's own pages call;
 - `schemas.ts` for its Zod schemas.
 
 **Imports run one way**, which ESLint holds (`fl_frontend/eslint.config.mjs`): `src/core/` imports

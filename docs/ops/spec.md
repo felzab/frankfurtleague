@@ -150,7 +150,7 @@ turn:
   (`fl_frontend/src/features/account/sweep.ts :: runAccountSweep`);
 - the pupils' deletion (`fl_frontend/src/features/spieler/sweep.ts :: runErasureSweep`);
 - the fixture confirmations
-  (`fl_frontend/src/features/spielbestaetigungen/sweep.ts :: runSpielSweep`);
+  (`fl_frontend/src/features/spielbestaetigungen/sweep.ts :: runSpielbestaetigungSweep`);
 - the handover pass (`fl_frontend/src/features/grants/sweep.ts :: runHandoverPass`).
 
 Then the Postausgang's drain (`fl_frontend/src/core/mail.ts :: drainOutbox`) sends what they owed; a

@@ -3,10 +3,10 @@
 import { parseTime } from "@internationalized/date";
 import { TimeField as AriaTimeField } from "react-aria-components/TimeField";
 
-import { Segments } from "./dateParts";
 import { FieldLabel, MessageLine, useFieldLock } from "./FieldParts";
 import { fieldRoot } from "./fieldStyles";
 import { useBoxRule } from "./HeldForm";
+import { Segments } from "./Segments";
 
 import type { Words } from "@/core/copy";
 import type { TimeOfDay } from "@/core/format";

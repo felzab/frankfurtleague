@@ -235,7 +235,7 @@ const OWN_ACCOUNT_DELETION = {
   regex: moduleNamed(String.raw`auth\x2Faccounts`),
   importNames: ["deleteOwnAccount"],
   message:
-    "deleteOwnAccount spends a mailed link and deletes the account: fl_frontend/src/features/account/personActions.ts imports it, behind the passkey touch and the owner's refusal, and a *.test.ts(x) file may; nothing else may.",
+    "deleteOwnAccount spends a mailed link and deletes the account: fl_frontend/src/app/(classic)/erasure/eraseAccount.ts imports it, behind the passkey touch and the owner's refusal, and a *.test.ts(x) file may; nothing else may.",
 };
 
 /** Next keeps the router and search-parameter contexts on private modules no public export carries. */
@@ -312,7 +312,7 @@ const IMPORT_BANS = [
   ...Object.values(SECRET_READERS).map(({ owners, ...entry }) => importBan(entry, PRODUCTION, { allow: owners })),
   importBan(AUTH_INSTANCE, PRODUCTION, { allow: ["src/app/api/auth/[...all]/route.ts", "src/core/auth/**"] }),
   importBan(SIGN_IN_STORE, PRODUCTION, { allow: ["src/core/auth/library.ts", "src/core/authIndexes.ts"] }),
-  importBan(OWN_ACCOUNT_DELETION, PRODUCTION, { allow: ["src/features/account/personActions.ts"] }),
+  importBan(OWN_ACCOUNT_DELETION, PRODUCTION, { allow: ["src/app/(classic)/erasure/eraseAccount.ts"] }),
   importBan(CATALOGUE_BRAND, EVERY, { allow: CATALOGUE_FILES }),
   importBan(ADMIN_CATALOGUE, EVERY, {
     allow: [
@@ -875,7 +875,7 @@ const DESIGN_BANS = [
     [
       ["DateInput", "DateSegment"],
       "(?:DateField|DatePicker|DateRangePicker|TimeField)",
-      ["src/kit/dateParts.tsx"],
+      ["src/kit/Segments.tsx"],
       "A date's segments are `Segments`' alone, which stand `inert` until the page's code runs: a digit typed sooner fails hydration.",
     ],
   ].map(([names, subpath, homes, message]) =>
@@ -1055,11 +1055,11 @@ const DESIGN_BANS = [
       "Text a reader sees comes from the catalogue: a property named for words holds an entry of an audience's catalogue or `SERVER_COPY`, or a record's own data as `{ record }`.",
     ),
     PRODUCTION,
-    // The league's own constants, which name it and its organisers and sponsors as data (`features/meta/constants.ts`);
+    // The league's own constants, which name it and its organisers and sponsors as data (`core/league.ts`);
     // the boot's refusal, a line for an operator; the consent wordings, the catalogue's legal sibling, whose frozen words
     // the catalogue's punctuation rules never judge.
     {
-      allow: [...CATALOGUE_FILES, "src/core/brand.ts", "src/features/meta/constants.ts", "src/core/config.ts", "src/core/consentWordings.ts"],
+      allow: [...CATALOGUE_FILES, "src/core/brand.ts", "src/core/league.ts", "src/core/config.ts", "src/core/consentWordings.ts"],
     },
   ),
   syntaxBan(

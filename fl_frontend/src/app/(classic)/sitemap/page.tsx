@@ -8,7 +8,7 @@ import { ClassicPage, PageHead } from "@/kit/ClassicPage";
 import { ProseOnceRead } from "@/kit/Prose";
 import { pageMetadata } from "@/shared/utils/metadata";
 
-import { LEGAL_LINKS, LIGA_LINKS } from "../frame";
+import { LEGAL_LINKS, LIGA_LINKS } from "../Classic";
 
 import type { ProseSection } from "@/kit/Prose";
 

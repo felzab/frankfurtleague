@@ -13,7 +13,7 @@ import { STANDING_CHIP, standingChipOf } from "@/features/bewerbungen/standing";
 import { trikotFarbeLabel } from "@/features/teams/constants";
 import { ConfirmDialog } from "@/kit/ConfirmDialog";
 import { EmptyBox } from "@/kit/EmptyState";
-import { FocusOnArrival } from "@/kit/FocusOnLeave";
+import { FocusOnArrival } from "@/kit/FocusOnArrival";
 import { RailCardBody } from "@/kit/StatusCard";
 import { CheckStep, StepCard } from "@/kit/StepCard";
 import { answering } from "@/kit/useFormAction";

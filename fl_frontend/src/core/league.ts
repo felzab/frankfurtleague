@@ -1,18 +1,17 @@
-import type { CalendarDay } from "@/core/format";
+import { VORSTAND } from "./brand";
+
 import type { Sponsor } from "@/kit/TileGrid";
+import type { CalendarDay } from "./format";
 
 // Content in code and not data: no database backing and no admin surface, so a change here is a deploy. The
 // pages it feeds change once or twice a year.
 
-/** What an organiser does, keyed into the catalogue's roles: a board member's office, else their field. */
-export type OrganiserRole = "vorsitzender" | "vorsitzende" | "schatzmeister" | "stellvertreter" | "website" | "sportliches" | "organisation";
+/** The field of an organiser off the board, keyed into the catalogue's roles. */
+export type OrganiserRole = "website" | "sportliches" | "organisation";
 
-/** By first names alone, the board first, since the Impressum names the board in full from a list of its own. */
-export const ORGANISERS: ReadonlyArray<{ name: string; role: OrganiserRole }> = [
-  { name: "David", role: "vorsitzender" },
-  { name: "Maria-Lucia", role: "vorsitzende" },
-  { name: "Janosch", role: "schatzmeister" },
-  { name: "Matteo", role: "stellvertreter" },
+/** By first names alone, the board first, each member under their office, so a change of the board is one edit. */
+export const ORGANISERS: ReadonlyArray<{ name: string; amt: string } | { name: string; role: OrganiserRole }> = [
+  ...VORSTAND.map(({ firstName, amt }) => ({ name: firstName, amt })),
   { name: "Felix", role: "website" },
   { name: "Nick", role: "sportliches" },
   { name: "Jonathan", role: "sportliches" },

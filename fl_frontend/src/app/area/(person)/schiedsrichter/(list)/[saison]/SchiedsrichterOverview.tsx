@@ -14,8 +14,8 @@ import { ListCard } from "@/kit/ListTable";
 import { SpielCards } from "@/kit/SpielCards";
 import { AGREED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, owedChip } from "@/kit/stateChips";
 
-import { isOwnSaison } from "../../ownSaison";
-import { EinteilungActs } from "./[saison]/EinteilungActs";
+import { isOwnSaison } from "../../../ownSaison";
+import { EinsatzActs } from "./EinsatzActs";
 
 import type { FLSchiedsrichterSpiel } from "@/core/generated/client/types";
 import type { CardActRowProps } from "@/kit/Card";
@@ -76,7 +76,7 @@ function openRowOf(spiel: FLSchiedsrichterSpiel & { spielbestaetigung_id: string
     ...(href === undefined ? {} : { href }),
     line: COPY.shared.line([whenOf(spiel), spiel.spielort === null ? null : { record: spiel.spielort.name }]),
     acts: (
-      <EinteilungActs
+      <EinsatzActs
         id={spiel.spielbestaetigung_id}
         spiel={name}
       />

@@ -3,11 +3,11 @@ import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { requireAccountSession } from "@/features/account/account";
-import { startAddressChange } from "@/features/account/personActions";
 import { getAccountAddressChange } from "@/features/account/queries";
 import { AccountPage } from "@/kit/AccountPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
+import { startAddressChange } from "./signInActs";
 import { SignInBoxes } from "./SignInBoxes";
 
 import type { FLAccountAddressChangeOpen } from "@/core/generated/client/types";

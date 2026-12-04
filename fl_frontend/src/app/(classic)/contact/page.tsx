@@ -10,7 +10,7 @@ const THREADS_HANDLE = INSTAGRAM_HANDLE;
 
 export const metadata = pageMetadata(ROUTES.contact, { description: SERVER_COPY.description.contact });
 
-export default function KontaktPage() {
+export default function ContactPage() {
   return (
     <ClassicPage width="form">
       <PageHead title={COPY.page.contact} />

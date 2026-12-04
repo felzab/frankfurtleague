@@ -2,7 +2,7 @@ import { ROUTES } from "@/core/routes";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { SchiedsrichterOverview, spieleOf } from "../SchiedsrichterOverview";
+import { SchiedsrichterOverview, spieleOf } from "./SchiedsrichterOverview";
 
 import type { Metadata } from "next";
 

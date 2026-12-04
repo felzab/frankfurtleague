@@ -1,6 +1,6 @@
 import { COPY } from "@/core/copy/shared";
+import { ORGANISERS } from "@/core/league";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { ORGANISERS } from "@/features/meta/constants";
 import { InfoCards } from "@/kit/InfoCards";
 import { LandingSection } from "@/kit/LandingSection";
 import { Organisers } from "@/kit/Organisers";
@@ -51,7 +51,12 @@ export function OrganisersSection({ more }: Pick<ComponentProps<typeof LandingSe
       eyebrow={words.organisers.eyebrow}
       title={words.organisers.title}
       more={more}>
-      <Organisers people={ORGANISERS.map((person) => ({ name: { record: person.name }, role: words.organisers.role[person.role] }))} />
+      <Organisers
+        people={ORGANISERS.map((person) => ({
+          name: { record: person.name },
+          role: "amt" in person ? { record: person.amt } : words.organisers.role[person.role],
+        }))}
+      />
     </LandingSection>
   );
 }

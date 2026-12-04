@@ -674,12 +674,8 @@ export const SERVER_COPY = catalogue({
     organisers: {
       eyebrow: "Organisation",
       title: "Wer dahintersteht",
-      // A board member's office, as the Impressum words it, and everyone else's field.
+      // The field of an organiser off the board, whose members stand under their office.
       role: {
-        vorsitzender: "Vorsitzender",
-        vorsitzende: "Vorsitzende",
-        schatzmeister: "Schatzmeister",
-        stellvertreter: "Stellvertretender Vorsitzender",
         website: "Website und Infrastruktur",
         sportliches: "Sportliches",
         organisation: "Organisation",
