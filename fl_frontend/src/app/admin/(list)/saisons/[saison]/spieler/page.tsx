@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { COPY } from "@/core/copy/shared";
@@ -20,12 +19,9 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/saisons/[saison]/spieler">;
 
-/** The season's squad rows, `null` for a season the league does not hold. */
-const read = cache(getSpielerAdmin);
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { saison } = await params;
-  return metadataFor(read(saison), () => pageMetadata(ROUTES.adminSpieler, ROUTES.adminSpieler.path(saison)));
+  return metadataFor(getSpielerAdmin(saison), () => pageMetadata(ROUTES.adminSpieler, ROUTES.adminSpieler.path(saison)));
 }
 
 /** What the state filter offers, each by whether a row answers it. */
@@ -82,7 +78,7 @@ function filtersOf(rows: readonly FLSpielerAdminRow[], team: string | string[] |
 async function readSeason(params: Props["params"], searchParams: Props["searchParams"]) {
   const { saison } = await params;
   // The season list is the frame's own read, so its state costs no request of its own.
-  const [answer, { saisons }] = await Promise.all([read(saison), getAdminSaisons()]);
+  const [answer, { saisons }] = await Promise.all([getSpielerAdmin(saison), getAdminSaisons()]);
   if (answer === null) notFound();
   const named = await searchParams;
   const stateId = filterValue(named.state, STATE_OPTIONS);

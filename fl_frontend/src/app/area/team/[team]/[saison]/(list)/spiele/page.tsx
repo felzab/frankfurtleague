@@ -1,5 +1,3 @@
-import { cache } from "react";
-
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -23,8 +21,7 @@ type Props = PageProps<"/area/team/[team]/[saison]/spiele">;
 const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.teamSpiele.path(team, saison);
 
 /** Keyed on the seat's two ids rather than the seat, since `cache` compares its arguments by identity. */
-const spieleRead = cache(getTeamSpiele);
-const spieleOf = (seat: TeamSeat) => spieleRead(seat.team_id, seat.saison_id);
+const spieleOf = (seat: TeamSeat) => getTeamSpiele(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(params, address, spieleOf, async () => pageMetadata(ROUTES.teamSpiele, address(await params)));

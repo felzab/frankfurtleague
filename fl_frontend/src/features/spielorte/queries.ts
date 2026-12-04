@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 import { orMissing } from "@/core/errors";
 import { spielorteGetSpielort, spielorteGetSpielorte } from "@/core/generated/client/sdk";
 import { runAdminRead } from "@/shared/utils/adminRead";
@@ -10,6 +12,6 @@ export async function getSpielorte(): Promise<FLSpielorteListResponse> {
 }
 
 /** Retired or not; `null` where no venue holds the id, which the editor answers with its not-found page. */
-export async function getSpielort(spielortId: string): Promise<FLSpielort | null> {
-  return runAdminRead(() => orMissing(spielorteGetSpielort(spielortId).then(({ spielort }) => spielort)));
-}
+export const getSpielort = cache(async (spielortId: string): Promise<FLSpielort | null> =>
+  runAdminRead(() => orMissing(spielorteGetSpielort(spielortId).then(({ spielort }) => spielort))),
+);

@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
@@ -19,8 +18,6 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/saisons/[saison]/spieltage/[spieltag]">;
 
-const read = cache(getAdminSpieltag);
-
 /**
  * The matchday the address names, as every season page reads its record: `null` for a malformed id, for none by it,
  * and for one of another season.
@@ -28,7 +25,7 @@ const read = cache(getAdminSpieltag);
 async function findSpieltag(params: Props["params"]): Promise<FLSpieltagAdminResponse | null> {
   const spieltag = await adminIdParamOf(params, "spieltag");
   const { saison } = await params;
-  const view = spieltag === null ? null : await read(spieltag);
+  const view = spieltag === null ? null : await getAdminSpieltag(spieltag);
   return view === null || view.spieltag.saison_id !== saison ? null : view;
 }
 

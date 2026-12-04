@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
@@ -28,14 +27,12 @@ type Props = PageProps<"/admin/saisons/[saison]/spieler/[spieler]">;
 const WORDS = ADMIN_COPY.spieler;
 const CONSENT = ADMIN_COPY.einwilligung;
 
-const read = cache(getSpielerSaison);
-
 /** The squad row the address names: `null` for a malformed id, and for a person out of that season's squad. */
 async function findSpieler(params: Props["params"]) {
   const id = await adminIdParamOf(params, "spieler");
   if (id === null) return null;
   const { saison } = await params;
-  const found = await read(id, saison);
+  const found = await getSpielerSaison(id, saison);
   return found === null ? null : { id, saison, found };
 }
 

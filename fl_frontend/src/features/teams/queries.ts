@@ -35,5 +35,6 @@ export const getTeamSaisonAdmin = cache(async (teamId: string, saisonId: string)
   runAdminRead(() => orMissing(teamsGetTeamSaisonAdmin(teamId, saisonId))),
 );
 
-export const getTeamOverview = (teamId: string, saisonId: string): Promise<FLTeamOverviewResponse> =>
-  runPersonRead(() => teamsGetTeamOverview(teamId, saisonId));
+export const getTeamOverview = cache(async (teamId: string, saisonId: string): Promise<FLTeamOverviewResponse> =>
+  runPersonRead(() => teamsGetTeamOverview(teamId, saisonId)),
+);

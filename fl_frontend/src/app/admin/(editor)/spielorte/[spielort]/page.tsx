@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
@@ -16,12 +15,10 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/spielorte/[spielort]">;
 
-const read = cache(getSpielort);
-
 /** The venue the address names, retired or not: `null` for a malformed id and for one no venue holds. */
 async function findSpielort(params: Props["params"]) {
   const id = await adminIdParamOf(params, "spielort");
-  return id === null ? null : read(id);
+  return id === null ? null : getSpielort(id);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

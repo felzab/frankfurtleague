@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
@@ -64,8 +63,6 @@ const REPORT_HEAD: TableHead = {
   ],
 };
 
-const read = cache(getAdminSpiel);
-
 /**
  * The fixture the address names, as every season page reads its record: `null` for a malformed id, for none by it,
  * and for one of another season.
@@ -73,7 +70,7 @@ const read = cache(getAdminSpiel);
 async function findSpiel(params: Props["params"]): Promise<FLSpieleAdminSingleResponse | null> {
   const spiel = await adminIdParamOf(params, "spiel");
   const { saison } = await params;
-  const view = spiel === null ? null : await read(spiel);
+  const view = spiel === null ? null : await getAdminSpiel(spiel);
   return view === null || view.spiel.saison_id !== saison ? null : view;
 }
 

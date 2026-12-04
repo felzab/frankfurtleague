@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 import { orMissing } from "@/core/errors";
 import { spielerGetKader, spielerGetSelfSaison, spielerGetSpielerAdmin, spielerGetSpielerSaison } from "@/core/generated/client/sdk";
 import { runAdminRead } from "@/shared/utils/adminRead";
@@ -16,16 +18,16 @@ export async function getSpielerSaisonSelf(saisonId: string): Promise<FLSpielerS
 }
 
 /** Every team's; `null` where no season holds the id. */
-export async function getSpielerAdmin(saisonId: string): Promise<FLSpielerAdminListResponse | null> {
-  return runAdminRead(() => orMissing(spielerGetSpielerAdmin({ saison_id: saisonId })));
-}
+export const getSpielerAdmin = cache(async (saisonId: string): Promise<FLSpielerAdminListResponse | null> =>
+  runAdminRead(() => orMissing(spielerGetSpielerAdmin({ saison_id: saisonId }))),
+);
 
 /** `null` where the person holds no squad row of that season. */
-export async function getSpielerSaison(spielerId: string, saisonId: string): Promise<FLSpielerSaisonAdminResponse | null> {
-  return runAdminRead(() => orMissing(spielerGetSpielerSaison(spielerId, saisonId)));
-}
+export const getSpielerSaison = cache(async (spielerId: string, saisonId: string): Promise<FLSpielerSaisonAdminResponse | null> =>
+  runAdminRead(() => orMissing(spielerGetSpielerSaison(spielerId, saisonId))),
+);
 
 /** Ausgetragen rows included, with the Stufen an edit may take. */
-export async function getKader(teamId: string, saisonId: string): Promise<FLKaderResponse> {
-  return runPersonRead(() => spielerGetKader(teamId, saisonId));
-}
+export const getKader = cache(async (teamId: string, saisonId: string): Promise<FLKaderResponse> =>
+  runPersonRead(() => spielerGetKader(teamId, saisonId)),
+);

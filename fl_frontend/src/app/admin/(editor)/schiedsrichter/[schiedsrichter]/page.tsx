@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
@@ -30,12 +29,10 @@ type Props = PageProps<"/admin/schiedsrichter/[schiedsrichter]">;
 const WORDS = ADMIN_COPY.schiedsrichter;
 const CONSENT = ADMIN_COPY.einwilligung;
 
-const read = cache(getSchiedsrichterById);
-
 /** The referee the address names, retired or not: `null` for a malformed id and for one no referee holds. */
 async function findSchiedsrichter(params: Props["params"]) {
   const id = await adminIdParamOf(params, "schiedsrichter");
-  return id === null ? null : read(id);
+  return id === null ? null : getSchiedsrichterById(id);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

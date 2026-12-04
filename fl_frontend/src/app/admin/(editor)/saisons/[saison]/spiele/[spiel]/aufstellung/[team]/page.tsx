@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
@@ -24,8 +23,6 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/saisons/[saison]/spiele/[spiel]/aufstellung/[team]">;
 
-const read = cache(getAufstellung);
-
 /**
  * The line-up the address names, as every season page reads its record: `null` for a malformed match or club id, for a
  * match that does not field the club, and for one of another season, each of which the page says is not found.
@@ -34,7 +31,7 @@ async function findAufstellung(params: Props["params"]): Promise<FLAufstellungRe
   const spiel = await adminIdParamOf(params, "spiel");
   const team = await adminIdParamOf(params, "team");
   const { saison } = await params;
-  const found = spiel === null || team === null ? null : await read(spiel, team);
+  const found = spiel === null || team === null ? null : await getAufstellung(spiel, team);
   return found === null || found.spiel.saison_id !== saison ? null : found;
 }
 
