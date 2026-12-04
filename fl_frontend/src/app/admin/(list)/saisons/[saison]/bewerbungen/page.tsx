@@ -6,7 +6,7 @@ import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getBewerbungenOfSaison } from "@/features/bewerbungen/queries";
-import { STANDING_CHIP, standingOf, TEAM_DOUBLE } from "@/features/bewerbungen/standing";
+import { STANDING_CHIP, standingChipOf, standingOf } from "@/features/bewerbungen/standing";
 import { KONTAKT_SEATS } from "@/features/teams/constants";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
@@ -38,7 +38,7 @@ const HEAD: TableHead = {
   state: { label: COPY.shared.facts.state },
   columns: [
     { key: "received", label: COPY.shared.facts.received, hideOnPhone: true, width: "date" },
-    { key: "seats", label: ADMIN_COPY.spiel.confirmations, hideOnPhone: true, width: "word" },
+    { key: "seats", label: ADMIN_COPY.confirmations, hideOnPhone: true, width: "word" },
   ],
 };
 
@@ -47,7 +47,7 @@ const STANDINGS: readonly Standing[] = ["incomplete", "complete", "accepted", "d
 const STATE_OPTIONS: ReadonlyArray<{ id: Standing; label: Copy }> = STANDINGS.map((id) => ({ id, label: STANDING_CHIP[id].label }));
 
 const ORIGIN_OPTIONS = [
-  { id: "new", label: WORDS.newSchool },
+  { id: "new", label: ADMIN_COPY.newSchool },
   { id: "existing", label: WORDS.existingTeam },
 ] as const;
 
@@ -57,7 +57,7 @@ const ORIGIN_OPTIONS = [
  */
 function chipOf(row: FLBewerbungListRow, past: boolean): ChipProps {
   if (row.unmailed) return past ? outOfPlayChip(NOT_SENT_CHIP) : NOT_SENT_CHIP;
-  return row.duplicate ? TEAM_DOUBLE : STANDING_CHIP[standingOf(row)];
+  return standingChipOf(row);
 }
 
 /** One application's row, opening its review page. */

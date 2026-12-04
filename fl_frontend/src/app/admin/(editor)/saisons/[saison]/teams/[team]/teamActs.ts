@@ -97,7 +97,7 @@ export const writeSeat = action({
     const written = await teamsPutKontaktSeat(team_id, saison_id, seat, person, { dry_run: dryRun });
     // A passing dry run answers 204, which the client reads as no body: nothing was written to name.
     if (!written || written.email === null) return { ok: true, value: undefined };
-    return { ok: true, value: undefined, note: ADMIN_COPY.schiedsrichter.sentTo(written.email) };
+    return { ok: true, value: undefined, note: ADMIN_COPY.sentTo(written.email) };
   },
 });
 

@@ -200,7 +200,7 @@ function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielb
     );
     return answer.kind === "agreed" ? { ...shown, chip: AGREED_CHIP, line: left } : { ...shown, chip: DECLINED_CHIP, line: left, ...reason };
   }
-  const day: Words = answer.by.kind === "admin" ? COPY.spielplan.enteredByLeague : { record: formatDate(dayOf(answer.at)) };
+  const day: Words = answer.by.kind === "admin" ? WORDS.enteredByLeague : { record: formatDate(dayOf(answer.at)) };
   // The chip follows the state, so a decline whose proposal the league discarded reads as the agreement it counts as.
   if (row.state === "invalid" && answer.kind === "agreed") return { ...shown, chip: AGREED_CHIP, line: day };
   if (row.state === "agreed") {
@@ -306,7 +306,7 @@ function teamsOf(view: FLSpieleAdminSingleResponse): Team[] | null {
     view.teams?.map((team) =>
       team.fieldable
         ? { id: team.id, name: team.name, shorthand: team.shorthand }
-        : { id: team.id, name: team.name, shorthand: team.shorthand, note: team.on_spieltag ? WORDS.onSpieltag : WORDS.departed },
+        : { id: team.id, name: team.name, shorthand: team.shorthand, note: team.on_spieltag ? WORDS.onSpieltag : ADMIN_COPY.departed },
     ) ?? null
   );
 }
@@ -337,7 +337,6 @@ export default async function SpielEditorPage({ params }: Props) {
       chip={adminSpielChipOf(saved)}
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
-      save={saveSpiel}
       phase={saved.saison_phase}
       begun={begun}
       sides={{
@@ -378,7 +377,6 @@ export default async function SpielEditorPage({ params }: Props) {
       adoption={adoptionOf(saved, view.spielbericht)}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}
-      createSpielort={createSpielort}
       spielortRules={boxRulesOf(createSpielort)}
       {...(closed ? { closed: SERVER_COPY.refusalLine.saison_past } : {})}
       // A planned season's match page answers not found to the public, so the strip offers none.

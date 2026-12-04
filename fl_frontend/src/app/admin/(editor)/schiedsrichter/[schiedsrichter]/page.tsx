@@ -16,7 +16,6 @@ import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
 import { saveSchiedsrichter } from "./saveSchiedsrichter";
-import { reactivateSchiedsrichter, retireSchiedsrichter, sendSchiedsrichterLink } from "./schiedsrichterActs";
 import { SchiedsrichterEditor } from "./SchiedsrichterEditor";
 import { valuesOf } from "./schiedsrichterValues";
 
@@ -88,8 +87,7 @@ function confirmationFacts(read: FLSchiedsrichterSingleResponse): Fact[] {
   return [
     { label: COPY.shared.facts.state, value: standingOf(read) ?? COPY.shared.noValue },
     {
-      // The season's key, being the one label for the day any link was mailed.
-      label: ADMIN_COPY.saison.sentOn,
+      label: ADMIN_COPY.sentOn,
       value: { record: formatDate(dayOf(read.schiedsrichter.confirmation.sent_at)) },
       figures: true,
     },
@@ -111,17 +109,12 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
       title={{ record: referee.name }}
       {...chipsOf(found)}
       record={{ id: referee.id, version: referee.version, values: valuesOf(referee) }}
-      save={saveSchiedsrichter}
       holder={holder}
       rules={boxRulesOf(saveSchiedsrichter)}
       address={state === "confirmed" ? "fixed" : "asks"}
       confirmation={confirmationFacts(found)}
-      {...(asking ? { sendLink: sendSchiedsrichterLink } : {})}
-      danger={
-        retired
-          ? { kind: "reactivate", act: reactivateSchiedsrichter, consequence: ADMIN_COPY.reactivateConsequence(WORDS.withArticle) }
-          : { kind: "retire", act: retireSchiedsrichter }
-      }
+      asking={asking}
+      danger={retired ? { kind: "reactivate", consequence: ADMIN_COPY.reactivateConsequence(WORDS.withArticle) } : { kind: "retire" }}
     />
   );
 }

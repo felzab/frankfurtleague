@@ -2,6 +2,7 @@ import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { FLWithdrawalChoice } from "@/core/generated/client/types";
 import { ROUTES } from "@/core/routes";
 import { Checkbox } from "@/kit/Checkbox";
 import { FieldGroup } from "@/kit/FieldGroup";
@@ -11,7 +12,6 @@ import { runAdminRead } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { enterWithdrawal, readWithdrawal } from "./withdrawalActs";
-import { WITHDRAWAL_CHOICES } from "./withdrawalChoices";
 
 const WORDS = ADMIN_COPY.withdrawal;
 
@@ -38,7 +38,7 @@ export default function WithdrawalsPage() {
         kind="email"
       />
       <FieldGroup name={WORDS.object}>
-        {WITHDRAWAL_CHOICES.map((choice) => (
+        {Object.values(FLWithdrawalChoice).map((choice) => (
           <Checkbox
             key={choice}
             name={choice}

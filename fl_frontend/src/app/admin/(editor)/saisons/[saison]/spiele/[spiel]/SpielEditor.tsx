@@ -5,7 +5,9 @@ import { useState } from "react";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { admitsShootOut, isNoShow, scoreOutcome } from "@/features/spiele/result";
+import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { adoptsBerichtOf, requiredOf, takesNoResult } from "@/features/spiele/spielValues";
+import { createSpielort } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
 import { AnswerRows } from "@/kit/AnswerRows";
@@ -24,7 +26,6 @@ import { TextField } from "@/kit/TextField";
 import { TimeField } from "@/kit/TimeField";
 import { useEditor } from "@/kit/useEditor";
 
-import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
 import type { FLSaisonPhase, FLSonderereignis } from "@/core/generated/client/types";
@@ -37,7 +38,7 @@ import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
 import type { ScoreOutcome, ScoreSide } from "@/kit/ScoreRows";
 import type { TableHead, TableRow } from "@/kit/Table";
-import type { EditorRecord, EditorSave } from "@/kit/useEditor";
+import type { EditorRecord } from "@/kit/useEditor";
 import type { Route } from "next";
 
 const WORDS = ADMIN_COPY.spiel;
@@ -55,9 +56,6 @@ type Booking = { option: Option; price: number };
 /** What the editor holds: the match's fields, and whether „Übernehmen“ was pressed. */
 type Draft = SpielValues & { adopting: boolean };
 
-/** What a save sends: the changes, and the report's version where the result was carried over from it. */
-type Sent = EditorSave<SpielValues> & { adoptsBericht: number | null };
-
 const goals = (text: string) => (text === "" ? null : Number(text));
 
 /**
@@ -74,7 +72,6 @@ export function SpielEditor({
   chip,
   preview,
   record,
-  save,
   phase,
   begun,
   sides,
@@ -88,7 +85,6 @@ export function SpielEditor({
   adoption,
   answers,
   aufstellungen,
-  createSpielort,
   spielortRules,
   closed,
   spielPage,
@@ -99,7 +95,6 @@ export function SpielEditor({
   /** The line under the title: the match as it is stored, read on the server. */
   preview: Copy;
   record: EditorRecord<SpielValues>;
-  save: (sent: Sent) => Promise<ActionAnswer<number>>;
   phase: FLSaisonPhase;
   /** The season has started: before it, the write takes no result, so the result's fields stand locked. */
   begun: boolean;
@@ -122,7 +117,6 @@ export function SpielEditor({
   answers: readonly AnswerRow[];
   /** A row per side whose line-up the match owes, leading to it, „Fehlt“ under it where none is stored, with its chip. */
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
-  createSpielort: (formData: FormData) => Promise<ActionAnswer>;
   /** What the venue's create asks of its boxes, read on the server. */
   spielortRules: BoxRules;
   /** Why the match is closed read-only: its season has finished, and the write refuses every change to it. */
@@ -133,11 +127,11 @@ export function SpielEditor({
   // A finished season's match takes no more goals or answers, so its empty lists say none was recorded, not „Noch keine“.
   const emptyKind = closed === undefined ? "none" : "unrecorded";
   // „Übernehmen“ pressed is one of the draft's changes, so it counts, holds the way back and goes with a discard like any
-  // field, even where the fields already hold the proposal; the save stamps the report with it.
+  // field, even where the fields already hold the proposal; the save stamps the report with it, by its version.
   const editor = useEditor<Draft>(
     { ...record, values: { ...record.values, adopting: false } },
     ({ changes: { adopting, ...changes }, ...change }) =>
-      save({ ...change, changes, adoptsBericht: adoptsBerichtOf(adoption, adopting === true, { ...record.values, ...changes }) }),
+      saveSpiel({ ...change, changes, adoptsBericht: adoptsBerichtOf(adoption, adopting === true, { ...record.values, ...changes }) }),
   );
   const { draft } = editor;
   const set = <Key extends keyof SpielValues & string>(key: Key, value: Draft[Key]) => {
@@ -466,12 +460,12 @@ export function SpielEditor({
         },
         {
           id: "confirmations",
-          title: WORDS.confirmations,
+          title: ADMIN_COPY.confirmations,
           fields: (
             <AnswerRows
-              label={WORDS.confirmations}
+              label={ADMIN_COPY.confirmations}
               rows={answers}
-              empty={{ kind: emptyKind, plural: WORDS.confirmations }}
+              empty={{ kind: emptyKind, plural: ADMIN_COPY.confirmations }}
             />
           ),
         },

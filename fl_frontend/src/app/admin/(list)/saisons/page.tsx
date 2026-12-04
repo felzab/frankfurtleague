@@ -83,8 +83,8 @@ const HEAD: TableHead = {
   nameLabel: COPY.shared.saison,
   state: { label: COPY.shared.facts.state },
   columns: [
-    { key: "start", label: WORDS.start, narrow: true, width: "date" },
-    { key: "end", label: WORDS.end, hideOnPhone: true, width: "date" },
+    { key: "start", label: ADMIN_COPY.dates.start, narrow: true, width: "date" },
+    { key: "end", label: ADMIN_COPY.dates.end, hideOnPhone: true, width: "date" },
     { key: "teams", label: COPY.page.teams, figures: true, hideOnPhone: true },
     { key: "spiele", label: COPY.page.spiele, figures: true, hideOnPhone: true },
   ],

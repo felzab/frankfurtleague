@@ -50,7 +50,6 @@ export default async function SpieltagEditorPage({ params }: Props) {
     <SpieltagEditor
       title={nameOf(spieltag)}
       record={{ id: spieltag.id, version: spieltag.version, values: valuesOf(spieltag) }}
-      save={saveSpieltag}
       rules={boxRulesOf(saveSpieltag)}
       // A finished season's matchdays take no write (`saison_past`), so the editor opens on one read-only.
       {...(saison_status === "past" ? { closed: SERVER_COPY.refusalLine.saison_past } : {})}

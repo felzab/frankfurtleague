@@ -58,7 +58,7 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
       austritt === null || stands === null
         ? null
         : [
-            { label: WORDS.austrittType, value: stands.label },
+            { label: ADMIN_COPY.kind, value: stands.label },
             { label: WORDS.austrittFrom, value: { record: formatDate(dayOf(austritt.date)) }, figures: true },
             { label: COPY.shared.reason, value: { record: austritt.reason } },
           ],
@@ -98,7 +98,6 @@ export default async function TeamEditorPage({ params }: Props) {
       chip={chip}
       {...(closed === undefined ? {} : { closed })}
       record={{ id: team.id, version: read.version, values: valuesOf(team, membership) }}
-      save={saveTeam}
       rules={boxRulesOf(saveTeam)}
       seatRules={boxRulesOf(writeSeat)}
       holder={holder}

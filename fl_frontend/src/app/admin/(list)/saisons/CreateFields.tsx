@@ -9,7 +9,7 @@ import { FieldRows } from "@/kit/FieldRows";
 import type { CalendarDay } from "@/core/format";
 import type { NextSaison } from "@/features/saisons/nextSaison";
 
-const WORDS = ADMIN_COPY.saison;
+const WORDS = ADMIN_COPY.dates;
 
 /** The create dialog's boxes, starting from the days the newest season suggests. */
 export function CreateFields({ next }: { next: NextSaison }) {
