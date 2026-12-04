@@ -29,7 +29,7 @@ import { useEditor } from "@/kit/useEditor";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
 import type { FLSaisonPhase, FLSonderereignis } from "@/core/generated/client/types";
-import type { Proposal, SpielValues } from "@/features/spiele/spielValues";
+import type { ErgebnisVorschlag, SpielValues } from "@/features/spiele/spielValues";
 import type { AnswerRow } from "@/kit/AnswerRows";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
@@ -46,7 +46,7 @@ const ORT = ADMIN_COPY.spielort;
 
 export type Team = { id: string; name: string; shorthand: string; note?: Copy };
 
-export type Adoption = Proposal & { text: Copy };
+export type Adoption = ErgebnisVorschlag & { text: Copy };
 
 type Booking = { option: Option; price: number };
 
