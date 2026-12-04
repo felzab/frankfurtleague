@@ -388,7 +388,6 @@ describe("each form's posted names meet its lane's keys", () => {
           holder={ADMIN_EMAIL}
           passkeys={{
             rows: [{ id: "pk-1", name: "Laptop", dates: ACCOUNT_COPY.passkeys.dates(new Date()), thisDevice: true }],
-            setUpClosed: undefined,
             lastKept: undefined,
           }}
           devices={ACCOUNT_COPY.devices.description(1)}
