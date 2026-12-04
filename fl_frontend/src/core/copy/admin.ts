@@ -117,7 +117,7 @@ export const ADMIN_COPY = catalogue({
   onlyPlanned: "Nur in einer geplanten Saison",
   departed: "Aus der Saison ausgeschieden",
   /** Why a squad row cannot return: a replacement took its club out of the season. */
-  teamNotInSaison: "Team nicht mehr in der Saison",
+  teamNotInSaison: "Team nicht in der Saison",
   /** A school the league holds no club of. */
   newSchool: "Neue Schule",
 
