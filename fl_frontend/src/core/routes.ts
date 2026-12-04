@@ -426,6 +426,10 @@ export const ROLE_ROOTS: Partial<Record<keyof typeof ROUTES, `/${string}`>> = {
 
 /** The league's own pages and its legal pages, in the order the classic footer lists them. */
 export const LIGA_PAGES = ["about", "contact", "sponsors"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
+/**
+ * Opened rarely, the legal pages are prefetched by no link that stands on every page, the footer's and the season strip's:
+ * a prefetch would load each one's shell on every view, and a press on one waits a server round trip instead.
+ */
 export const LEGAL_PAGES = ["legalNotice", "privacyNotice"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;
 
 /**

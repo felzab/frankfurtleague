@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
-import { renderUnderNext } from "@/test-support/nextContexts";
+import { renderUnderNext, underNext } from "@/test-support/nextContexts";
+import { drawnOnServer } from "@/test-support/server";
 
 import { BarPlaces, MenuScope, RailEntries, SaisonScope } from "./FrameNav";
 
@@ -252,5 +253,32 @@ describe("a team frame's rail", () => {
       "/area/team/linde/2025/registrierungen",
     ]);
     expect(lit()).toEqual([ROUTES.teamKader.title]);
+  });
+});
+
+// A bar laid out by the places parsed so far moves every place sideways while the document arrives, in a browser that
+// paints a document as it parses it; the one the layout checks run in holds the paint until the page is parsed.
+describe("the phone bar's tracks", () => {
+  it("are stated as the server sends the bar, one for each place it draws, the account's among them", async () => {
+    const page = await drawnOnServer(
+      underNext(
+        <SaisonScope value={{ saisons: Promise.resolve(null), home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
+          <MenuScope
+            value={{
+              groups: GROUPS,
+              bar: ["overview", "saisons"],
+              extra: [],
+              account: Promise.resolve({ address: { record: "verwaltung@example.com" } }),
+            }}>
+            <BarPlaces />
+          </MenuScope>
+        </SaisonScope>,
+        { pathname: ROUTES.adminSaisons.path(), params: {} },
+      ),
+    );
+
+    const bar = page.querySelector("nav");
+    // The two places, „Mehr“ for the two entries the bar leaves out, and the account.
+    expect([bar?.style.gridTemplateColumns, bar?.children.length]).toStrictEqual(["repeat(4, minmax(0px, 1fr))", 4]);
   });
 });

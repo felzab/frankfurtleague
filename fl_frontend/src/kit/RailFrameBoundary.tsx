@@ -11,7 +11,7 @@ import { StatusPage } from "./StatusPage";
 import type { Route } from "next";
 import type { ErrorInfo } from "next/error";
 import type { RailGroup } from "./FrameNav";
-import type { RailPageHead } from "./RailFrame";
+import type { BarOrBack, RailPageHead } from "./RailFrame";
 
 /** One read for every render, which `use` would otherwise meet as a new promise each time and wait on afresh. */
 const NOBODY = Promise.resolve(null);
@@ -22,10 +22,8 @@ const NOBODY = Promise.resolve(null);
  */
 type FailedFrame = {
   groups: ReadonlyArray<RailGroup>;
-  bar: Parameters<typeof RailFrame>[0]["bar"];
-  back?: Route;
   signIn?: Route;
-};
+} & BarOrBack<Route>;
 
 /**
  * The error card in the rail form, its title in the strip, its retry: the one card of every rail frame's failure, this
@@ -42,13 +40,11 @@ export function RailError({ error, retry, scope }: { error: unknown; retry: () =
   );
 }
 
-function FrameFailure({ groups, bar, back, signIn }: FailedFrame, { error, retry }: ErrorInfo) {
+function FrameFailure({ signIn, ...frame }: FailedFrame, { error, retry }: ErrorInfo) {
   // Drawn again without the reads that failed: no season and no account, so nothing in it can fail the same way.
   return (
     <RailFrame
-      groups={groups}
-      bar={bar}
-      back={back}
+      {...frame}
       foot={signIn === undefined ? { kind: "account", account: NOBODY } : { kind: "signIn", href: signIn }}>
       <RailError
         error={error}

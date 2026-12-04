@@ -3,7 +3,6 @@ import Image from "next/image";
 
 import { now } from "@/core/clock";
 import { COPY } from "@/core/copy/shared";
-import { LEGAL_PAGES, ROUTES } from "@/core/routes";
 import { SITE_CACHE_TAG } from "@/core/siteCache";
 
 import { Brand } from "./Brand";
@@ -20,7 +19,7 @@ import type { ReactNode } from "react";
 import type { HeaderLink } from "./HeaderLinks";
 import type { Sponsor } from "./TileGrid";
 
-/** The year the © line names, read once a day rather than on every request. */
+/** The year the © line names, kept a day at most rather than read on every request: a save's tag clears it sooner. */
 async function Year() {
   "use cache";
   cacheTag(SITE_CACHE_TAG);
@@ -28,11 +27,7 @@ async function Year() {
   return COPY.template.copyright(now().getFullYear(), COPY.brand.name);
 }
 
-// The legal pages, opened rarely: a prefetch would load each one's shell on every page the footer stands on, so their
-// links load nothing ahead, and a press on one waits a server round trip, as the site holds no `loading.tsx`.
-const UNPREFETCHED: ReadonlySet<string> = new Set(LEGAL_PAGES.map((page) => ROUTES[page].path()));
-
-function FooterGroup({ heading, links }: { heading: Copy; links: ReadonlyArray<HeaderLink> }) {
+function FooterGroup({ heading, links, prefetch }: { heading: Copy; links: ReadonlyArray<HeaderLink>; prefetch?: false }) {
   return (
     <nav
       aria-label={heading}
@@ -45,7 +40,7 @@ function FooterGroup({ heading, links }: { heading: Copy; links: ReadonlyArray<H
           href={link.href}
           placement="footer"
           label={link.label}
-          prefetch={UNPREFETCHED.has(link.href) ? false : undefined}
+          prefetch={prefetch}
         />
       ))}
     </nav>
@@ -125,9 +120,11 @@ export function ClassicFrame({
                 heading={COPY.template.liga}
                 links={liga}
               />
+              {/* The legal pages, which no link standing on every page prefetches (`LEGAL_PAGES`). */}
               <FooterGroup
                 heading={COPY.template.legal}
                 links={legal}
+                prefetch={false}
               />
             </div>
           </div>

@@ -439,7 +439,7 @@ const railRule = tv({
  * for a season the frame does not hold, to its standard, since the not-found page stands in the frame, and a menu
  * following an unknown season would lead every entry to another not-found page.
  */
-export function RailEntries({ groups: given, prefetch }: { groups: ReadonlyArray<RailGroup>; prefetch?: true }) {
+export function RailEntries({ groups: given }: { groups: ReadonlyArray<RailGroup> }) {
   const groups = useEntries(given);
   const current = useMarked(groups.flatMap((group) => group.entries));
   return (
@@ -467,7 +467,6 @@ export function RailEntries({ groups: given, prefetch }: { groups: ReadonlyArray
                 label={entry.label}>
                 <NavigationLink
                   href={entry.href}
-                  prefetch={prefetch}
                   aria-current={entry === current ? "page" : undefined}
                   data-kit-focus="inset"
                   className={railEntry()}>
@@ -577,8 +576,6 @@ type FrameMenu = {
    */
   extra: ReadonlyArray<{ label: Copy; href: Route }>;
   account?: AccountRead;
-  /** Whether the entries prefetch their pages whole (`RailFrame`'s `prefetch`); the extra links prefetch as Next does by default. */
-  prefetch?: true;
 };
 
 const MenuContext = createContext<FrameMenu | null>(null);
@@ -598,7 +595,7 @@ export function BarPlaces() {
   return menu === null ? null : <Places {...menu} />;
 }
 
-function Places({ groups: given, bar, extra, account, prefetch }: FrameMenu) {
+function Places({ groups: given, bar, extra, account }: FrameMenu) {
   const groups = useEntries(given);
   const entries = groups.flatMap((group) => group.entries);
   const current = useMarked(entries);
@@ -608,17 +605,21 @@ function Places({ groups: given, bar, extra, account, prefetch }: FrameMenu) {
     .filter((group) => group.entries.length > 0);
   // „Mehr“ is lit as the place of a page its sheet leads to, as a bar place is of its own, so the bar always marks one.
   const inSheet = rest.some((group) => group.entries.some((entry) => entry === current));
+  const more = rest.length > 0 || extra.length > 0;
+  // Counted from what the bar holds rather than from the places parsed so far, which a browser painting the document
+  // as it arrives would lay out wider, one track at a time; the account's track stands empty where its read answers nobody.
+  const tracks = placed.length + (more ? 1 : 0) + (account === undefined ? 0 : 1);
 
   return (
     // At the column's foot, by its margin, whether a page stands above it or none does yet.
     <nav
       aria-label={COPY.template.navigation}
-      className="sticky bottom-0 z-20 mt-auto grid h-(--rail-bar) auto-cols-fr grid-flow-col border-t border-border bg-bg [view-transition-name:bar] lg:hidden">
+      style={{ gridTemplateColumns: `repeat(${String(tracks)}, minmax(0, 1fr))` }}
+      className="sticky bottom-0 z-20 mt-auto grid h-(--rail-bar) border-t border-border bg-bg [view-transition-name:bar] lg:hidden">
       {placed.map((entry) => (
         <NavigationLink
           key={entry.id}
           href={entry.href}
-          prefetch={prefetch}
           aria-current={entry === current ? "page" : undefined}
           data-kit-focus="inset"
           className={barPlace({ current: entry === current, host: "link" })}>
@@ -631,7 +632,7 @@ function Places({ groups: given, bar, extra, account, prefetch }: FrameMenu) {
           <span className="max-w-full truncate">{entry.label}</span>
         </NavigationLink>
       ))}
-      {(rest.length > 0 || extra.length > 0) && (
+      {more && (
         <FreshPerPage>
           <Sheet
             label={COPY.template.more}
@@ -656,7 +657,6 @@ function Places({ groups: given, bar, extra, account, prefetch }: FrameMenu) {
                     <NavigationLink
                       key={entry.id}
                       href={entry.href}
-                      prefetch={prefetch}
                       aria-current={entry === current ? "page" : undefined}
                       data-kit-focus="inset"
                       className={menuEntry({ size: "phone" })}>
