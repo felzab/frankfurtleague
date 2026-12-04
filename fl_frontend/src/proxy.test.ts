@@ -1,5 +1,3 @@
-// First, as Next's server loads it: its request stores take this global at their own load, and the
-// adapter `visit` runs needs real ones.
 import { assert, describe, expect, it } from "vitest";
 
 import { serveBackend } from "@/test-support/backend";
@@ -9,6 +7,8 @@ import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import type { ThrownRedirect } from "@/test-support/thrownRedirect";
 
+// Ahead of Next's request stores, as Next's server loads it: they take this global at their own load, and the adapter
+// `visit` runs needs real ones.
 import "next/dist/server/node-environment-baseline.js";
 
 import { MINUTE_MS } from "@/core/timeUnits";
@@ -64,7 +64,6 @@ const { ROUTES } = await import("./core/routes");
 const { requireAdminRequest } = await import("./shared/utils/adminRead");
 const { GET: continueTo } = await import("./app/(classic)/signin/continue/route");
 
-/** What the landing reads, for the cases that put its answer and this proxy's side by side. */
 function arriveAs(cookie: string | null): void {
   arriveWith(cookie === null ? ORIGIN : { ...ORIGIN, cookie });
 }
@@ -245,8 +244,8 @@ function refreshedAgo(row: SessionRow, ago: number): void {
  */
 async function visit(url: string, cookie: string | undefined, load: "document" | "navigation" = "navigation"): Promise<Response> {
   const headers: Record<string, string> = { host: "localhost:3000" };
-  // What the router sends on a client navigation, which the proxy slides on too. A render's read refreshes
-  // nothing whatever these say: it passes `disableRefresh` (`fl_frontend/src/core/auth/session.ts :: readServedSession`).
+  // What the router sends on a client navigation, which the proxy slides on too, where a render's read passes
+  // `disableRefresh` and refreshes nothing whatever these say.
   if (load === "navigation") Object.assign(headers, { rsc: "1", "next-router-state-tree": "%5B%22%22%5D" });
   if (cookie !== undefined) headers.cookie = cookie;
 
