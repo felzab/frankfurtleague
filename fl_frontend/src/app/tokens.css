@@ -1,18 +1,15 @@
-/* Every colour is a light and a dark value on one name, switched by the `data-theme` attribute
-   next-themes sets on the root, and `@theme inline` hands a utility the variable rather than a
-   value, so `bg-bg` follows the theme. */
+/* Each colour is a light and a dark value on one name, which `@theme inline` hands a utility as the variable, so `bg-bg`
+   follows the `data-theme` attribute next-themes sets on the root. */
 @layer base {
   :root {
-    /* The page. A card stands a step brighter than the page in both themes, as the dark card does on its black page: the
-       light page is a grey, its cards white. */
+    /* The page, a grey in the light theme, so a white card stands a step brighter on it, as the dark card does on black. */
     --bg: #eaeaea;
     /* The rail's fill, and a chosen box's lift: the card's, as in the dark theme. */
     --bg-surface: #ffffff;
     /* One step off a card and off the page: the fill under the pointer on a card, and the small fills. */
     --bg-muted: #d9d9d9;
-    /* A card and a table, one step off the page; its head on the page's own grey; a dialog, menu, sheet,
-       popover, tooltip or toast. Each a role of its own rather than a step of the scale above, so a theme can
-       raise its cards without moving the rail, the fields or the overlays. */
+    /* A card, its head and an overlay are each a role of their own rather than a step of the scale above, so a theme
+       can raise its cards without moving the rail, the fields, or a dialog, menu, sheet, popover, tooltip or toast. */
     --bg-card: #ffffff;
     --bg-card-head: #eaeaea;
     --bg-overlay: #ffffff;
@@ -34,10 +31,8 @@
     --info: #1853c6;
     --warn: #855300;
     --danger: #b61920;
-    /* A status chip's ground, the neutral one's included: its hue at 12 % over a grey halfway between the page and a
-       card, as one opaque colour, so the chip paints the same whatever stands beneath it, the page, a card, a card's
-       head or a row under the pointer, and its word keeps 4.5:1 on it in both themes. Opaque, nothing composites
-       under the word, so the pair the contrast rule measures is the pair the browser paints. */
+    /* A status chip's ground is its hue at 12 % over a grey between the page and a card as one opaque colour, so the
+       pair the contrast rule measures at 4.5:1 is the pair the browser paints over whatever stands beneath. */
     --success-tint: #d7e4df;
     --info-tint: #dae1ef;
     --warn-tint: #e7e1d7;
@@ -45,9 +40,8 @@
     --fg-muted-tint: #e1e1e1;
     --danger-solid: #b71920;
     --danger-solid-hover: #d22e30;
-    /* The veil a dialog and a sheet lay over the page, one value in both themes: a dark page darkens little. Its
-       strength is a token of its own, since the root's ground under a standing veil mixes the same black into the
-       page's ground as one solid colour. */
+    /* The veil a dialog and a sheet lay over the page, its strength a token of its own because the root's ground mixes
+       the same black into the page's colour while the veil stands. */
     --scrim-strength: 10%;
     --scrim: color-mix(in srgb, #000 var(--scrim-strength), transparent);
 
@@ -84,13 +78,8 @@
     --dialog-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
   }
 
-  /* The two frames' measures, on the root rather than on a frame, since React Aria draws the toast region,
-     which they place, in the body, and the root's scroll padding reads them: the phone's band; the phone's bottom bar, which an
-     editor's bar matches there; the desktop rail's head, which the title strip shares;
-     the signed-in rail foot, which an editor's bar matches, so the two top hairlines are one line (its 1-px
-     edge, its 8-px and 12-px padding and the 48-px account row); the rail's width standing open and
-     collapsed to its glyphs, 24 px of inset at each side of one; and the classic frame's header, the phone's band
-     on a phone, so the band does not jump between a classic page and a rail page. */
+  /* The frames' measures stand on the root rather than on a frame, because the toast region React Aria draws in the
+     body and the root's scroll padding read them too. */
   :root {
     --rail-band: 3.5rem;
     --rail-bar: 3.5rem;
@@ -105,15 +94,14 @@
     }
   }
 
-  /* How long a place a link pointed to stays marked after the link brought the reader there (`kit-target`).
-     Defined under reduced motion too: the mark is a colour that fades, which moves nothing. */
+  /* How long a place a link pointed to stays marked (`kit-target`), defined under reduced motion too, since a colour
+     that fades moves nothing. */
   :root {
     --target-highlight: 2s;
   }
 
-  /* Defined only where motion is welcome: under `reduce` each name is unset, so a duration reading it
-     is invalid at computed-value time and falls back to its initial `0s`. No easing is set; CSS's
-     default `ease` applies. */
+  /* Defined only where motion is welcome, so under `reduce` a duration reading one is invalid at computed-value time
+     and falls back to its initial `0s`. */
   @media (prefers-reduced-motion: no-preference) {
     :root {
       --motion-state: 100ms;
@@ -123,33 +111,21 @@
     }
   }
 
-  /* Every view transition is the kit's cross-fade, `PageFade`, of opacity alone: each part's old
-     picture fades out as its new one fades in. A part present on both sides takes its new place and size at
-     once, since the browser's default would glide it there. The pictures inherit the group's duration, so
-     under reduced motion, where the token is unset, both fall back to 0s and the swap is immediate. */
+  /* Every view transition is the kit's cross-fade of opacity alone, so a part on both sides takes its new place at once
+     where the browser's default would glide it, and under reduced motion the unset token makes the swap immediate. */
   ::view-transition-group(*) {
     animation-name: none;
     animation-duration: var(--motion-out);
   }
 
-  /* The root takes no picture. The browser's own sheet names it `root`, which pictures everything outside the named
-     parts as one and cross-fades it whenever a navigation changes anything there, the rail's mark or a title; unnamed,
-     the page under the parts stays the live page, and such a change is immediate. */
+  /* The root takes no picture, since the browser's own `root` would cross-fade everything outside the named parts
+     whenever a navigation changes anything there, such as the rail's mark or a title. */
   :root {
     view-transition-name: none;
   }
 
-  /* The pictures stand in an overlay over the whole page, each part's in its own group, the rest of the page live
-     beneath them all. A frame's band, its phone bar, an editor's bar, a rail page's title strip and the page's title
-     standing on it, which the page scrolls under, would stay in the page beneath, and a fading part would show what
-     scrolled under them over them: each carries a `view-transition-name` of its own, `band`, `bar`, `strip` or `title`,
-     so it is pictured apart. The groups paint in the order their names were captured, and a name only in the new state
-     is captured after every name of the old one, so a part only the new page holds would paint over them;
-     `z-index` is what lifts the four over any other group, the strip and the title a step below the band and the bar,
-     since on a phone the title scrolls under the band. The strip's ground precedes the title in the document, so of
-     the two at one step the title paints over it. The classic band and the rail's phone band share `band`, and the
-     phone bar and an editor's bar, which takes its place, share `bar`, neither pair ever standing on one page
-     together. */
+  /* Groups paint in capture order, so `z-index` lifts the frame's named parts over a part only the new page holds, the
+     strip and the title a step below the band and the bar, under which a phone's title scrolls. */
   ::view-transition-group(strip),
   ::view-transition-group(title) {
     z-index: 1;
@@ -194,10 +170,8 @@
   }
 }
 
-/* A row that scrolls sideways fades the edge with more to read, driven by the scroll position: at the
-   start only the end fades, at the end only the start. Outside the gate above: the fade is a mask the
-   scroll position sets, not movement that plays, and a reader who asked for less motion still needs the
-   cue that the row holds more to the side. */
+/* A row that scrolls sideways fades the edge with more to read, outside the motion gate, since the scroll sets the mask
+   and a reader who asked for less motion still needs the cue. */
 @keyframes kit-scroll-fade {
   from {
     --kit-fade-start: 0px;
@@ -222,9 +196,8 @@
   }
 }
 
-/* A place a link may point to by its fragment, marked while the address names it, CSS's `:target`, or, after a client
-   navigation, which never sets `:target`, the kit's `TargetMark`. The root's scroll padding keeps it clear of the
-   frame's sticky parts. */
+/* A place a link's fragment names, marked by CSS's `:target` or, after a client navigation, which never sets it, by the
+   kit's `TargetMark`. */
 @layer components {
   .kit-target {
     &:target,
@@ -235,8 +208,7 @@
   }
 }
 
-/* Registered so the two fade widths interpolate rather than jump. Zero where no scroll drives them: a
-   row that fits, or a browser without scroll-driven animations, shows no fade. */
+/* Registered so the two fade widths interpolate rather than jump, and zero where no scroll drives them. */
 @property --kit-fade-start {
   syntax: "<length>";
   inherits: false;
@@ -249,8 +221,8 @@
   initial-value: 0px;
 }
 
-/* Each reset removes Tailwind's own names in its namespace, so a colour or a shadow off this block does not compile.
-   A reset deletes every name of its namespace declared before it, so it stands ahead of the names it keeps. */
+/* Each reset removes Tailwind's names, so a colour or a shadow off this block does not compile, and stands ahead of the
+   names it keeps, since it deletes every name of its namespace declared before it. */
 @theme inline {
   --color-*: initial;
   --color-bg: var(--bg);
@@ -289,25 +261,22 @@
   --shadow-menu: var(--menu-shadow);
   --shadow-dialog: var(--dialog-shadow);
 
-  /* The one hover, `bg-layer`: 12 % of the control's own text colour laid over its fill as an image, so it shows on
-     whatever ground or fill the control has, a primary button's green and a row's card alike, and a button's layer over
-     its row's reads as a step of its own. Inline, so `currentColor` is the colour of the element the class stands on. */
+  /* The one hover, `bg-layer`, 12 % of the control's own text colour laid over its fill as an image so it shows on any
+     ground, and inline so `currentColor` is the colour of the element the class stands on. */
   --background-image-layer: linear-gradient(
     color-mix(in srgb, currentColor 12%, transparent),
     color-mix(in srgb, currentColor 12%, transparent)
   );
 }
 
-/* The steps below are the only ones the kit may use. The type sizes and the corners are reset as the colours are, so a
-   size or a corner off this block does not compile. Spacing keeps Tailwind's steps, on which its widths and heights
-   are drawn too, so the lint holds a spacing class to these. */
+/* The only steps the kit may use: the sizes and corners are reset as the colours are, and spacing keeps Tailwind's
+   steps, on which its widths and heights are drawn, so the lint holds a spacing class to these. */
 @theme {
-  /* Each size with its line height, which the reset removes with Tailwind's own: a size without one sets none, and its
-     text takes whatever line height it inherits. Each ratio is Tailwind's own for the size; the 32-px size keeps the one of
-     Tailwind's 30-px size, which it replaced. */
+  /* Each size carries Tailwind's line height for it, the 32-px size that of the 30-px size it replaced, since the reset
+     removes them and a size without one inherits whatever line height stands around it. */
   --text-*: initial;
-  /* Below the reading sizes, for a phone's compact table alone: its column heads and the „+N“ over a figure. Its line
-     height is the 12-px size's, which the column head beside it sets. */
+  /* Below the reading sizes, for a phone's compact table alone, with the line height of the 12-px size, which the
+     column head beside it sets. */
   --text-2xs: 0.625rem;
   --text-2xs--line-height: calc(1 / 0.75);
   --text-xs: 0.75rem;
@@ -353,10 +322,8 @@
      groups, and the wordmark, which stands as the league's mark rather than as a title. */
   --tracking-caps: 0.04em;
 
-  /* The kit's widths, each named for what it holds, so a width is declared once and every box of its kind
-     reads it through `max-w-*` or `w-*`. A page column's width is its content's, the frame's gutter standing
-     outside it, so one name is one content width in either frame; a box's width is the box's own, its
-     padding inside it. */
+  /* The kit's widths, each named for what it holds: a page column's is its content's, the frame's gutter outside it, so
+     one name is one content width in either frame, and a box's is its own, its padding inside it. */
   --container-popover: 20rem; /* the help text behind a card's ⓘ */
   --container-signin: 22rem; /* the sign-in's column */
   --container-question: 25rem; /* a dialog asking one question */
@@ -369,9 +336,8 @@
   --container-classic: 61rem; /* the classic frame's header and footer */
   --container-content: 80rem; /* a rail page's content */
   --container-measure: 39.25rem; /* a line of running text on a legal or consent page: about 84 characters of German prose, as measured on the privacy notice; in rem so its fallback face draws the same box */
-  /* A floating panel: the page's width less its two 16-px gutters. For a root that always scrolls, CSS Values 4 has
-     `vw` leave the scrollbar's track out, which Chromium does; where scrollbars overlay the page it is the whole
-     viewport. */
+  /* A floating panel, the page's width less its two 16-px gutters, where `vw` leaves out the track of a root that always
+     scrolls, as CSS Values 4 has it and Chromium does. */
   --container-panel: calc(100vw - 2rem);
 }
 

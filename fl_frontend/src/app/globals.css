@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
-/* Tailwind scans every file it is not told to skip, so a class name a test or the lint configuration only mentions
-   would ship as a rule. Neither reaches a page. */
+/* Tailwind scans every file it is not told to skip, so a class name only a test or the lint configuration mentions would
+   ship as a rule no page uses. */
 @source not "../../eslint.config.mjs";
 @source not "../../eslint-rules";
 @source not "../../e2e";
@@ -14,31 +14,20 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @layer base {
-  /* Anton ships one weight and no italic, so without this a stray weight or an `italic` on it is
-     smeared rather than inert, and nothing reports either. The cost: a face wanting an italic must
-     load one. */
+  /* Anton ships one weight and no italic, so without this a stray weight or an `italic` on it is smeared in silence
+     rather than inert. */
   html {
     font-synthesis: none;
   }
 
-  /* A dialog's or a sheet's scroll lock hides the root's scrollbar and keeps its gutter, so the page does not
-     move. The scrim, like every box of the page, is laid out in the viewport inside that gutter, and the browser
-     paints the gutter with the root's background: while a scrim stands, that background is the ground with the
-     scrim's black mixed in, so the strip at the window's edge dims with the page. A colour and never an image:
-     Chromium paints only a solid root colour outside the scrolled contents, where the gutter is. */
+  /* While a scrim stands, the root's ground takes its black, so the gutter a scroll lock keeps dims with the page, and
+     as a colour, since Chromium paints only a solid root colour there. */
   :root:has(.bg-scrim) {
     background-color: color-mix(in srgb, #000 var(--scrim-strength), var(--bg));
   }
 
-  /* A control the keys move the focus to, and a place a link's fragment names, are scrolled clear of the frame's sticky
-     parts: the browser brings an element into view inside the root's scroll padding, the way WCAG's technique C43 gives
-     for a sticky header or footer that would hide the focus. Each frame marks its box, since the root's padding cannot
-     read a measure from inside the page. At the top stands the classic band, or a rail page's band on a phone and its
-     strip from `lg`. At a phone's foot a rail page holds its bottom bar or an editor's, a bar's height spared on Konto's
-     pages too, which hold neither; from `lg` only an editor's bar stands there, as tall as the rail's foot.
-     While a React Aria pop-over stands (each carries `data-trigger`) there is no padding: it floats above the band and
-     the bars, so nothing there hides the entry the keys move to, and React Aria's scroll of that entry into the padded
-     view would only move the page under it, which closes a combo box's list. */
+  /* The root's scroll padding keeps a focused control or a fragment's place clear of the frame's sticky parts (WCAG C43),
+     and none stands under a pop-over, whose entry's scroll into the padded view would close a combo box's list. */
   :root:has([data-kit-frame="classic"]):not(:has([data-trigger])) {
     scroll-padding-top: var(--classic-header);
   }
@@ -59,9 +48,8 @@
     }
   }
 
-  /* Every control shows the pointing hand, as a link does: Tailwind 4's preflight gives a button the browser's
-     arrow, and its upgrade guide restores the hand with this rule. A kit recipe drawing an entry that is no
-     button, a menu's or a list's, names `cursor-pointer` itself. */
+  /* Tailwind 4's preflight gives a button the browser's arrow, which its upgrade guide turns back to the pointing hand with
+     this rule, and a kit entry that is no button names `cursor-pointer` itself. */
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
@@ -72,23 +60,17 @@
   --font-heading: var(--font-anton), ui-sans-serif, system-ui;
   --font-primary: var(--font-raleway), ui-sans-serif, system-ui;
   --font-sans: var(--font-raleway);
-  /* Inter stays loaded for numerals alone: Raleway carries no tabular figures. The
-     `font-numeric` utility sets the feature beside the family, so it lines digits up in columns by itself;
-     it replaces the page's `"lnum"` there, which Inter's figures, lining by default, do not need. */
+  /* Inter stays loaded for numerals alone, since Raleway carries no tabular figures, and `font-numeric` sets `"tnum"` in
+     place of the page's `"lnum"`, which Inter's lining figures do not need. */
   --font-numeric: var(--font-inter), ui-sans-serif, system-ui;
   --font-numeric--font-feature-settings: "tnum";
-  /* Lining figures site-wide: Tailwind resolves this onto `html` through
-     --default-font-feature-settings. Never `"lnum", "tnum"` — Raleway has no `tnum`, so the
-     declaration would compile, pass every check and deliver half of what it says. */
+  /* Lining figures site-wide, never `"lnum", "tnum"`: Raleway has no `tnum`, so that declaration would compile, pass
+     every check and deliver half of what it says. */
   --font-sans--font-feature-settings: "lnum";
 }
 
-/* Anton's stand-in, which a view draws while the face is not in: on a slow first visit the browser still puts the face
-   in its place at about the page's load event, whatever `optional` asks, so a title is drawn in both. It is tuned by
-   hand because the site sets Anton in capitals alone, where next/font's own stand-in, scaled to Anton's average
-   lowercase letter, draws a title about 30 % wider than Anton, moving what stands beside it and breaking it over a line
-   more. Here Arial is scaled to Anton's average capital, by the frequency of each letter in German, and its line box
-   takes Anton's ascent and descent, so a title stands as wide and as tall as Anton's within a few pixels. */
+/* Anton's stand-in, tuned by hand to Anton's average capital in German and its ascent and descent, since next/font's own,
+   scaled to the lowercase the site never sets in Anton, draws a title about 30 % wider. */
 @font-face {
   font-family: "Anton Fallback";
   src: local("Arial");
@@ -98,17 +80,14 @@
   line-gap-override: 0%;
 }
 
-/* On the box of a page's content, the classic page's `main` and the rail page's box under its title: no
-   element inside the page's content takes part in scroll anchoring, so the browser never picks one there as
-   the anchor it keeps in place while the layout changes, and only the frame outside that box holds anchors. */
+/* On a page's content box, so the browser never picks an element inside the content as the anchor it holds in place
+   while the layout changes, and only the frame outside it holds anchors. */
 @utility overflow-anchor-none {
   overflow-anchor: none;
 }
 
-/* iOS Safari zooms the page into any focused control under 16px. The cure is the
-   control's font-size, never `maximum-scale` in the viewport tag, which would
-   disable pinch zoom for everyone. In the base layer, so a control's own size utility, the kit's
-   16 px on a touch screen among them, outranks it. */
+/* iOS Safari zooms into any focused control under 16 px, which the font size cures where `maximum-scale` would end pinch
+   zoom for everyone, set in the base layer so a control's own size utility outranks it. */
 @layer base {
   @media (pointer: coarse) {
     input,
