@@ -179,8 +179,8 @@ export const waitWords = (wait: Wait) =>
     : { span: boundBy(formatNumber(wait.days), "Tage"), after: `nach ${boundBy(formatNumber(wait.days), "Tagen")}` };
 
 /**
- * A number and its unit, „15 Tagen“, joined by a no-break space, the only binding besides an abbreviation's own spaces,
- * so a preposition before a value breaks as words do and a mail's subject, searched as typed, binds nothing.
+ * A number and its unit, „15 Tagen“, joined by a no-break space, which binds no preposition before them, so a line
+ * breaks there as between any two words.
  */
 export const boundBy = (...parts: string[]) => parts.join("\u00A0");
 

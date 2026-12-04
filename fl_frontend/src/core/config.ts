@@ -143,10 +143,11 @@ const environment = {
 
   API_URL: z.url(),
 
-  // A stray http:// ships the session cookie in plaintext, as the library sets `__Host-` and `secure` by this scheme,
-  // gated on the host rather than NODE_ENV, which the local stack sets to production too.
+  // The library sets the session cookie's `secure` flag and `__Host-` prefix by this scheme, so a stray http:// ships
+  // the cookie in plaintext.
   AUTH_URL: z.url().refine((raw) => {
     const { protocol, hostname } = new URL(raw);
+    // The host exempts the local stack, never NODE_ENV, which that stack sets to production too.
     return protocol === "https:" || hostname === "localhost" || hostname === "127.0.0.1";
   }, "AUTH_URL must use https:// unless it points at localhost"),
 
@@ -226,12 +227,10 @@ const schemaBeside = (authUrl: string | undefined) =>
 
 type Validated = z.output<ReturnType<typeof schemaBeside>>;
 
-/**
- * The input the schema reads: an empty variable as unset, as the backend's `env_ignore_empty` reads one Docker cannot leave
- * unset, and a secret from its file alone, never a variable `docker inspect` prints passing a boot that should refuse.
- */
+/** The input the schema reads, an empty variable as unset, since Docker cannot leave a variable it passes on unset. */
 function inputOf(variables: Readonly<Record<string, string | undefined>>, files: Readonly<Partial<Record<SecretKey, string>>>) {
   return {
+    // The settings alone, so a secret set as a variable, which `docker inspect` prints, never passes a boot.
     ...Object.fromEntries(Object.keys(environment).map((name) => [name, variables[name] === "" ? undefined : variables[name]])),
     ...files,
   };

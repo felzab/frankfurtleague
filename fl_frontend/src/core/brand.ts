@@ -18,10 +18,7 @@ export const VEREIN_NAME = "Frankfurt League e.\u00A0V.";
 
 export const VEREIN_ADDRESS = "Windmühlstraße 5, 60329 Frankfurt am Main";
 
-/**
- * All four, the two chairs first, since any `VORSTAND_JOINTLY` of them bind the association and a single name would
- * misstate it, selected on `vorsitz`, since one office carries two gendered spellings; `firstName` is the landing's.
- */
+/** All four, the two chairs first, since any `VORSTAND_JOINTLY` of them bind the association and one name would misstate it. */
 export const VORSTAND = [
   { name: "David Daniel Wilbers", firstName: "David", amt: "Vorsitzender", vorsitz: true },
   { name: "Maria-Lucia Uribe Pacheco", firstName: "Maria-Lucia", amt: "Vorsitzende", vorsitz: true },
