@@ -3,6 +3,7 @@ import { RailFrameBoundary } from "./RailFrameBoundary";
 
 import type { Route } from "next";
 import type { ComponentProps } from "react";
+import type { BarOrBack } from "./RailFrame";
 
 /**
  * A rail frame inside the boundary answering a failure of its own reads, handed the menu once, so the error card
@@ -13,20 +14,18 @@ import type { ComponentProps } from "react";
  * (`failed`): the read may be what failed.
  */
 export function GuardedRailFrame({
+  bar,
   back,
   ...frame
-}: Omit<ComponentProps<typeof RailFrame>, "back"> & {
-  back?: { read: Promise<Route | null>; failed: Route };
-}) {
+}: Omit<ComponentProps<typeof RailFrame>, "bar" | "back"> & BarOrBack<{ read: Promise<Route | null>; failed: Route }>) {
   return (
     <RailFrameBoundary
       groups={frame.groups}
-      bar={frame.bar}
-      back={back?.failed}
-      signIn={frame.foot.kind === "signIn" ? frame.foot.href : undefined}>
+      signIn={frame.foot.kind === "signIn" ? frame.foot.href : undefined}
+      {...(back === undefined ? { bar } : { back: back.failed })}>
       <RailFrame
         {...frame}
-        back={back?.read}
+        {...(back === undefined ? { bar } : { back: back.read })}
       />
     </RailFrameBoundary>
   );

@@ -21,7 +21,6 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
     // A failed read of the frame's own is answered in the rail frame: Konto's `error.tsx` stands inside this layout.
     <GuardedRailFrame
       groups={GROUPS}
-      bar={["signin"]}
       foot={{ kind: "account", account: readAccount(COPY.template.account) }}
       back={{ read: readAreaBack(), failed: ROUTES.area.path() }}>
       {children}

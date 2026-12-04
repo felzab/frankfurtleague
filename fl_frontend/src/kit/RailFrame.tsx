@@ -51,6 +51,9 @@ function HeadStart({ back }: { back?: Back }) {
 /** The phone bar's pages, by their entries' ids: up to four, „Mehr“ and the account taking the other places. */
 type Bar = readonly [string] | readonly [string, string] | readonly [string, string, string] | readonly [string, string, string, string];
 
+/** A frame's bottom bar, or an area's own way back, `Way`, which stands in place of the bar: never both. */
+export type BarOrBack<Way> = { bar: Bar; back?: never } | { back: Way; bar?: never };
+
 /**
  * The frame of every public season page and every signed-in area, which a layout places around its pages.
  *
@@ -71,13 +74,11 @@ export function RailFrame({
   children,
 }: {
   groups: ReadonlyArray<RailGroup>;
-  bar: Bar;
   /** The person's seasons, or those of each team they hold, for the season button and the entries that are a season's pages. */
   saison?: FrameSaisons;
   foot: RailFoot;
-  back?: Back;
   children: ReactNode;
-}) {
+} & BarOrBack<Back>) {
   const account = foot.kind === "account" ? foot.account : undefined;
   // Signed out, the phone reaches „Konto“, the way to the sign-in, and the legal pages through „Mehr“ (the strip carries them on desktop).
   const extra =
@@ -91,7 +92,7 @@ export function RailFrame({
 
   // The menus read the address and the seasons, which no prerender knows: they arrive with the page they frame.
   const frame = (
-    <MenuScope value={{ groups, bar, extra, account }}>
+    <MenuScope value={{ groups, bar: bar ?? [], extra, account }}>
       <LeaveGuardProvider>
         <RailRoot>
           {/* Clips its parts as its width changes: each keeps its words in flow, faded, so a screen reader
