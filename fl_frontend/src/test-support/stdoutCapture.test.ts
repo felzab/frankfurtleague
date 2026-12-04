@@ -1,6 +1,5 @@
-// The log capture's guarantees that every suite reading the logger's lines relies on and none would see fail: it
-// reads the logger's chunks alone, each case from an empty record, with each line's error as written, and a line
-// outside every case reaches the stream.
+// The log capture's guarantees no suite reading the logger's lines would see fail: the logger's chunks alone, each case
+// from an empty record, each line's error as written, and a line outside every case on the stream.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { captureLog } from "@/test-support/stdoutCapture";
@@ -61,7 +60,6 @@ describe("the capture", () => {
   });
 });
 
-// The harm: a line written outside every case's body is swallowed from the reporter, and no case reads it.
 describe("a line outside every case", () => {
   beforeAll(() => {
     logger.info("capture.before_all");

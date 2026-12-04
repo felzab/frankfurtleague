@@ -9,16 +9,15 @@ import type { StartedMongoDBContainer } from "@testcontainers/mongodb";
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure));
 
 /**
- * Every client of a db file's replica set polls, as the backend's tier does
- * (`fl_backend/tests/conftest.py :: POLLING_MONITORS`): a streaming monitor's close reuses its port at
- * once on Windows, where WSL's loopback relay then stalls a connect under load.
+ * Every client of a db file's replica set polls, as the backend's tier does, since on Windows a streaming monitor's close
+ * reuses its port at once and WSL's loopback relay then stalls a connect under load.
  */
 export const replicaSetUrl = (mongod: StartedMongoDBContainer): string =>
   `${mongod.getConnectionString()}/?directConnection=true&serverMonitoringMode=poll`;
 
 /**
- * Last opened first, as `ExitStack` unwinds: a client closes before the relay it dials through. Each
- * runs whatever the one before did, so one that would not close still leaves the container to stop.
+ * Last opened first, so a client closes before the relay it dials through, and each runs whatever the one before did, so
+ * one that would not close still leaves the container to stop.
  */
 async function closeInTurn(closes: readonly (() => Promise<unknown>)[]): Promise<void> {
   const failures: unknown[] = [];
@@ -41,9 +40,8 @@ export type ReplicaSet = { mongod: StartedMongoDBContainer; closing: (close: () 
 const HEALTHY_WITHIN_MS = 60_000;
 
 /**
- * The whole start's, the image pull and the container's creation ahead of the health check: every db file awaits the
- * start at module level, where neither of Vitest's bounds reaches, so without this a stalled Docker call would hang the
- * run. Built on the health check's, so a stalled check ends on testcontainers' own error, inside this one.
+ * The whole start's, image pull included, since every db file awaits the start at module level where no Vitest bound
+ * reaches, set past the health check's so a stalled check ends on testcontainers' own error.
  */
 const STARTED_WITHIN_MS = HEALTHY_WITHIN_MS + 40_000;
 
@@ -68,9 +66,8 @@ export async function settledWithin<T>(work: Promise<T>, withinMs: number, overd
 const LOCAL_STACK = path.resolve(import.meta.dirname, "..", "..", "..", "docker-compose.local.yml");
 
 /**
- * The local stack's server, read from the one line of `docker-compose.local.yml` that types it, the line Dependabot moves.
- * A line read rather than YAML, since no parser is a dependency of ours; a second mongo image or a reshaped line throws
- * rather than starting a server nothing names.
+ * The local stack's server, off the image line Dependabot moves, read as a line since no YAML parser is a dependency of
+ * ours, a second mongo image or a reshaped line throwing rather than starting a server nothing names.
  */
 function localStackMongo(): string {
   const images = [...readFileSync(LOCAL_STACK, "utf8").matchAll(/^ {4}image: (mongo:\S+)$/gm)].map((line) => line[1]);
@@ -90,11 +87,9 @@ export async function startReplicaSet(): Promise<ReplicaSet> {
   // health check alone, and the Docker calls before it (the pull, the create, the start) carry none.
   const mongod = await settledWithin(
     new MongoDBContainer(localStackMongo())
-      // Data in memory, as `fl_backend/tests/conftest.py :: TMPFS_DATA_PATH` keeps the backend's: on the
-      // Docker VM's disk under the whole gate's load, one journaled write took 3.6 to 4.9 s, past
-      // `core/db.ts :: STAGE_BOUND_MS`. Sized, since an unsized tmpfs takes half the host's memory. The
-      // backend's `--oplogSize` cannot follow, since `MongoDBContainer.start` sets the whole command; a
-      // file's cases write kilobytes, far under the mount.
+      // In memory, as the backend's tier keeps its data, since on the Docker VM's disk under the whole gate's load one
+      // journaled write took 3.6 to 4.9 s, past the sign-in store's three-second bound.
+      // Sized, since an unsized tmpfs takes half the host's memory, and a file's cases write kilobytes, far under it.
       .withTmpFs({ "/data/db": "size=1g" })
       .withStartupTimeout(HEALTHY_WITHIN_MS)
       .start(),
@@ -102,8 +97,8 @@ export async function startReplicaSet(): Promise<ReplicaSet> {
     `this file's replica set did not start within ${String(STARTED_WITHIN_MS / 1000)} s: read Docker's state, then the image pull`,
   );
 
-  // Registered last, since no earlier place helps: a file failing while it loads runs no hook at all,
-  // and the container it leaves is testcontainers' reaper's. First in the list, it stops last.
+  // Registered last, since a file failing while it loads runs no hook and leaves its container to testcontainers' reaper,
+  // and first in the list, so the container stops after every client.
   afterAll(() => closeInTurn([() => mongod.stop(), ...closes]));
 
   return { mongod, closing: (close) => void closes.push(close) };

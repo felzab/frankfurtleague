@@ -1,7 +1,5 @@
 // The helpers' own guarantee, which every suite answering the network relies on and none tests: a request no case
 // answered fails the case that sent it, nothing leaves this machine, and nothing is charged to the wrong case.
-// A fault's case is declared `it.fails`, so it is red where the fault no longer fails it; the case after it reads the
-// failure's message, which names the request and where it was sent.
 import { setTimeout as wallClock } from "node:timers/promises";
 
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -9,7 +7,6 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { BACKEND_ORIGIN, networkFailure, serveBackend, serveHost } from "@/test-support/backend";
 import { caseFailures } from "@/test-support/caseFailures";
 
-/** The backend's own address for `path`, as the real client spells one. */
 const endpoint = (path: string): string => `${BACKEND_ORIGIN}/api${path}`;
 
 /** A host that cannot resolve (RFC 2606's `.invalid`): a request sent for real fails on its name, never on a server. */
@@ -20,9 +17,7 @@ const { failsNaming } = caseFailures();
 /** The message Node's own `fetch` rejects a network failure with, a `TypeError`: what the answering one must match. */
 const PLATFORM_FETCH_FAILED = "fetch failed";
 
-/** How many answers to `/twin` have run to their end. */
 let twinsAnswered = 0;
-/** How many answers to `/twin` have begun. */
 let twinsBegun = 0;
 
 const backend = serveBackend(async ({ path }) => {
@@ -48,7 +43,6 @@ const backend = serveBackend(async ({ path }) => {
   return undefined;
 });
 
-/** Every request the file's mail provider took, served for every case. */
 const mailed = serveHost("https://mail.example", () => ({ id: "mail" }));
 
 // Both sent while the file loads, before any hook has run.
@@ -149,7 +143,6 @@ describe("an answer of a network failure", () => {
   });
 });
 
-/** What the request to `NOWHERE` met: a status, or the failure's message where it met none. */
 let nowhereMet: number | string = "not sent";
 
 describe("a request to another host", () => {

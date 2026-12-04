@@ -2,8 +2,8 @@ import type { FLSubjectSeat } from "@/core/generated/client/types";
 import type { SubjectSession } from "@/core/subject";
 
 /**
- * `value` with every object and array under it frozen. Every subject a suite builds shares these, so
- * a write into one throws at the case that made it rather than changing what a later case is handed.
+ * `value` with every object and array under it frozen, since every subject a suite builds shares these, so a write into
+ * one throws at the case that made it rather than changing what a later case is handed.
  */
 export function deepFrozen<T>(value: T): T {
   if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
@@ -15,8 +15,8 @@ export function deepFrozen<T>(value: T): T {
 }
 
 /**
- * The records a mailbox holding nothing answers. Spread under every subject a suite builds, so a field
- * the lookup gains reaches each of them here rather than by hand at every literal.
+ * The records a mailbox holding nothing answers, spread under every subject a suite builds so that a field the lookup
+ * gains reaches each of them here rather than by hand at every literal.
  */
 export const NO_RECORDS: SubjectSession["records"] = deepFrozen({
   seats: [],
@@ -28,17 +28,14 @@ export const NO_RECORDS: SubjectSession["records"] = deepFrozen({
 });
 
 /**
- * What a suite's backend holds for one address. `account` is stated, never worked out from the lists:
- * which records count is the backend's rule, and a double deriving it hands each case its own copy's answer. `barred`
- * reaches the gate's answer alone.
+ * What a suite's backend holds for one address, `account` stated rather than worked out from the lists, since which
+ * records count is the backend's rule and a double deriving it hands each case its own copy's answer.
  */
 export type LookupFixture = Partial<SubjectSession["records"]> & { readonly account: boolean; readonly barred?: boolean };
 
 /**
- * The path the sign-in gate reads, its own beside the subject read every guard takes. Spelled rather than built by
- * `getIdentityGetSignInUrl`: a suite imports this module ahead of its own doubles, and the generated client
- * loaded here would bind the real transport and config before them. A renamed path answers the gate the subject's
- * shape, which no sign-in case passes.
+ * Spelled rather than built by `getIdentityGetSignInUrl`, since a suite imports this module ahead of its own doubles and
+ * the generated client loaded here would bind the real transport and config before them.
  */
 const GATE_ENDPOINT = "/identity/sign_in";
 

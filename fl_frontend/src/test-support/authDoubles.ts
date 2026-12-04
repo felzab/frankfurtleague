@@ -16,13 +16,8 @@ import type { MemoryDB } from "better-auth/adapters/memory";
 /** A module's doubled exports, by name: a name the double leaves out fails on Vitest's missing-export error. */
 export type DoubledExports = Readonly<Record<string, unknown>>;
 
-/** What stands in for a module: its doubled exports, or a factory building them, as `vi.doMock` takes one. */
 type ModuleDouble = DoubledExports | (() => Promise<DoubledExports>);
 
-/**
- * The real module at `specifier` with the exports `overrides` names rebuilt from the real ones: every
- * other export is the module's own.
- */
 export const overriding =
   (specifier: string, overrides: Readonly<Record<string, (real: DoubledExports) => unknown>> = {}): (() => Promise<DoubledExports>) =>
   async () => {
@@ -37,7 +32,6 @@ const SERVED = new URL(TEST_ENVIRONMENT.AUTH_URL);
 /** What a request arriving at the served origin carries. */
 export const ORIGIN = { host: SERVED.host, "x-forwarded-proto": SERVED.protocol.slice(0, -1) };
 
-/** A secret's reader in the config, by its exported name, as a double answers it. */
 type SecretReaders = Readonly<Record<string, () => string | undefined>>;
 
 /** The run's own secret files, as the real config reads them, so a double hands a suite the same values. */
@@ -61,18 +55,15 @@ export function configDouble(overrides: Readonly<Record<string, unknown>> = {}, 
   return { frontend_config, ...SECRET_DOUBLES, ...secrets };
 }
 
-/* Replaced here rather than the adapter being given a seam: the real client needs a `MONGODB_URI`
-   the run's secret files omit, and with one a suite left on the real adapter would reach for a server
-   rather than fail at once. */
+// Doubled rather than given a seam: the real client needs a `MONGODB_URI`, which the run's secret files omit so that a
+// suite left on the real adapter fails at once rather than reaching for a server.
 const DB_DOUBLE: DoubledExports = { signInStore: () => ({ db: () => ({}) }) };
 
-/** What the library hands an adapter factory as it builds the adapter. */
 type AdapterOptions = Parameters<ReturnType<typeof memoryAdapter>>[0];
 
 /**
- * The library's in-memory adapter over `store`, minting ids as the Mongo adapter does rather than at
- * random: an `ObjectId` rising with each insert, which settles which of two sessions stamped in one
- * millisecond was minted first.
+ * The library's in-memory adapter minting a rising `ObjectId` as the Mongo adapter does, rather than a random id, which
+ * settles which of two sessions stamped in one millisecond was minted first.
  */
 export const insertOrderedAdapter =
   (store: MemoryDB) =>
@@ -82,13 +73,11 @@ export const insertOrderedAdapter =
       advanced: { ...options.advanced, database: { ...options.advanced?.database, generateId: () => new ObjectId().toHexString() } },
     });
 
-/** An adapter operation's first argument, as far as a fault reads it. */
 type AdapterQuery = { model?: string; where?: readonly { field: string; value: unknown }[] };
 
 /**
- * `adapter` refusing every operation `fail` answers an error for with that error, as a failing store refuses it, and
- * passing on every other. `fail` is asked at each call, so it reads what the running case set, and a transaction's own
- * adapter is wrapped alike, so a fault reaches the writes inside one too.
+ * `adapter` refusing each operation `fail` answers an error for, `fail` asked at each call so it reads what the running
+ * case set, and a transaction's own adapter wrapped alike so a fault reaches the writes inside one.
  */
 export const faultingAdapter = <T extends object>(adapter: T, fail: (operation: string, query: AdapterQuery) => Error | undefined): T =>
   new Proxy(adapter, {
@@ -117,7 +106,6 @@ export const memoryAdapterDouble = (store: string): DoubledExports => ({
   mongodbAdapter: () => insertOrderedAdapter(Reflect.get(globalThis, store) as MemoryDB),
 });
 
-/** One sign-in mail the double sent, rendered as the drain renders it. */
 type SentMail = {
   to: string;
   subject: string;
@@ -129,12 +117,11 @@ type SentMail = {
 /** How the double answers one owed sign-in mail: sent, or `lost`, a backend that never answered the enqueue. */
 type MailAnswer = (mail: SentMail) => "accepted" | "lost" | Promise<"accepted" | "lost">;
 
-/** The path the sign-in library owes its mails through, as the generated call spells it below the base path. */
 const OUTBOX_SIGN_IN_PATH = "/outbox/sign_in";
 
 /**
- * Answers the Postausgang's enqueue on the backend and drains it in one step: a sign-in mail owed is recorded as the
- * backend would store it, then opened and rendered as the drain does, under the suite's own key, and sent; every other mail is owed by the backend's own write and drained by nothing here.
+ * Answers the sign-in mail's enqueue on the Postausgang and drains it in one step, opened and rendered under the suite's
+ * own key as the drain does, while every other mail is the backend's own write and drained by nothing here.
  */
 function doubleOutbox(): {
   sent: SentMail[];
@@ -142,7 +129,6 @@ function doubleOutbox(): {
   answerWith: (next: MailAnswer) => void;
 } {
   const sent: SentMail[] = [];
-  // Every sign-in mail owed through the Postausgang, as the backend was handed it.
   const owed: FLOutboxSignInPayload[] = [];
   const accepted: MailAnswer = () => "accepted";
   let answering = accepted;
@@ -161,7 +147,6 @@ function doubleOutbox(): {
     const message = mailFor(payload.data.kind, payload.data, { token: null, secret, origin: frontend_config.AUTH_URL, to: payload.to });
     const mail = { to: payload.to, ...renderMail(message) };
 
-    // A backend that never answered the enqueue, as the client meets one: the request fails on the network.
     if ((await answering(mail)) === "lost") return networkFailure();
 
     owed.push(payload);
@@ -180,25 +165,24 @@ function doubleOutbox(): {
 }
 
 type AuthDoubles = {
-  /** By the `fl_frontend/src/core/<name>.ts` each replaces, over the store client's default. */
+  /** Keyed by the name of the `@/core` module each replaces, over the store client's default. */
   readonly core?: Readonly<Record<string, ModuleDouble>>;
   /** By the bare specifier each replaces. */
   readonly specifiers?: Readonly<Record<string, ModuleDouble>>;
 };
 
 /**
- * Doubles, through `vi.doMock`, the store client the sign-in library builds on, and answers on the
- * file's backend the lookup its grant is read over and the Postausgang its mails are owed through. The library runs
- * under the real config, over the run's environment and secret files, unless `core` names a `config` of its own.
+ * Doubles the store client the sign-in library builds on and answers the lookup and the Postausgang on the file's
+ * backend, the library running under the real config, over the run's environment and secrets, unless `core` names a `config`.
  */
 export function registerAuthDoubles({ core = {}, specifiers = {} }: AuthDoubles = {}): ReturnType<typeof doubleOutbox> {
-  // The mailer is always `doubleOutbox`'s, whose record this answers. A second one is refused rather
-  // than layered: two mailer hooks answer by registration order, and a suite would read whichever came last.
+  // A second mailer is refused rather than layered: two mailer hooks answer by registration order, and a suite would
+  // read whichever came last.
   if ("mail" in core) throw new Error("The mailer is doubleOutbox's: read the record registerAuthDoubles answers.");
   const modules = Object.entries({ db: DB_DOUBLE, ...core }).map(([name, double]): [string, ModuleDouble] => [`@/core/${name}`, double]);
 
-  // The grant is read over the lookup, so without an answer no suite has an administrator at all. Only where nothing
-  // else answers it: a suite answering the lookup, before this or after it, or the whole backend itself, keeps its own.
+  // Without a lookup answer no suite has an administrator, and as a fallback this leaves the answer a suite gives, before
+  // this call or after it, or the whole backend a suite answers, in place.
   answerWhereUnanswered(lookupBy(() => (lookupAnswer() === undefined ? DEFAULT_LOOKUP : undefined)));
 
   // Each reaches only the modules the suite imports after this call.
@@ -210,7 +194,6 @@ export function registerAuthDoubles({ core = {}, specifiers = {} }: AuthDoubles 
   return doubleOutbox();
 }
 
-/** How long a held write or read waits for the requests racing it. */
 const BARRIER_TIMEOUT_MS = 5000;
 
 /** Holds the first `expected` writes until all have arrived; every write after them passes. */
@@ -221,8 +204,8 @@ export class Barrier {
   private fill: (filled: boolean) => void = () => undefined;
 
   /**
-   * Whether every write `arm` expected arrived before any was released. A case asserts it before
-   * judging what the requests answered: one that skipped the held write ran no race.
+   * Whether every write `arm` expected arrived before any was released, which a case asserts before judging what the
+   * requests answered, since one that skipped the held write ran no race.
    */
   filled: Promise<boolean> = Promise.resolve(false);
 
@@ -251,8 +234,8 @@ export class Barrier {
       return;
     }
 
-    // Bounded, so a request that never reaches a held write ends the hold rather than hanging the
-    // run. Taken now: the timer outlives this arming, and must not answer the next one's.
+    // Bounded, so a request that never reaches a held write ends the hold rather than hanging the run, and `fill` taken
+    // now, since the timer outlives this arming and must not answer the next one's.
     const fill = this.fill;
     await new Promise<void>((resolve) => {
       this.waiters.push(resolve);
@@ -271,16 +254,14 @@ export const cookieHeader = (response: { headers: Headers }): string =>
     .map((line) => line.split(";")[0])
     .join("; ");
 
-/** One `name=value` pair of a `Cookie` header as an entry, split at its first `=`. */
 export function cookiePair(pair: string): [name: string, value: string] {
   const at = pair.indexOf("=");
   return at === -1 ? [pair, ""] : [pair.slice(0, at), pair.slice(at + 1)];
 }
 
 /**
- * A session minted the way a typed code mints one, off the plugin's own server-only mint, which
- * passes no gate and sends nothing: it serves an address the send mails nothing, and never meets
- * the mail cap.
+ * A session minted as a typed code mints one, off the plugin's own server-only mint, which passes no gate and sends
+ * nothing, so it serves an address the send mails nothing and never meets the mail cap.
  */
 export async function signInByCode(
   auth: typeof AuthInstance,
@@ -292,7 +273,6 @@ export async function signInByCode(
   return auth.api.signInEmailOTP({ body: { email, otp }, headers: new Headers(headers), returnHeaders: true });
 }
 
-/** A session row as the library's in-memory store holds one. */
 export type SessionRow = {
   id: string;
   token: string;
@@ -322,9 +302,8 @@ export function memoryStore(name: string): MemoryStore {
 }
 
 /**
- * Takes the row `id` names out of `store`'s `table` as the table stands now, failing the case where none does. By id,
- * never by a row held from before: a committed transaction writes each table anew, so a held row is no longer in it,
- * and its index of -1 would take the table's last row instead.
+ * Takes the row `id` names out of `store`'s `table` as it stands now, by id because a committed transaction writes each
+ * table anew, so a row held from before is no longer in it and its index of -1 would take the table's last row.
  */
 export function deleteRow(store: MemoryStore, table: "session" | "passkey", id: unknown): void {
   const rows: { id?: unknown }[] = store[table];
@@ -333,7 +312,6 @@ export function deleteRow(store: MemoryStore, table: "session" | "passkey", id: 
   rows.splice(at, 1);
 }
 
-/** `signInByCode`'s session, as its cookie and the row `store` holds for it. */
 export async function sessionByCode(
   auth: typeof AuthInstance,
   store: MemoryStore,
@@ -347,7 +325,6 @@ export async function sessionByCode(
   return { cookie, row };
 }
 
-/** Where the sign-in gate's one backend read goes, in every config double this file builds. */
 const GATE_BACKEND_CONFIG = {
   API_URL: BACKEND_ORIGIN,
 } as const;
@@ -372,17 +349,13 @@ let caseLookup: LookupAnswer | undefined;
 /** Whether a lookup answer stands on the backend yet: it stands once, reading whichever answer holds at each request. */
 let lookupStands = false;
 
-/** The answer a lookup meets now: the case's own, else the file's. */
 const lookupAnswer = (): LookupAnswer | undefined => caseLookup ?? fileLookup;
 
-/** The two reads the lookup answers, as the generated calls spell them below the base path. */
 const LOOKUP_PATHS: ReadonlySet<string> = new Set(["/identity/subject", "/identity/sign_in"]);
 
 /**
- * Answers the subject read and the sign-in gate on the file's backend by the address each posts, in the shape each
- * reads: `null` fails the read on the network, as an unreachable backend does, and `undefined` leaves it to the case's
- * own answer. Called outside a case it answers every case of the file; inside one, the rest of that case alone, the
- * file's answer holding again from the next.
+ * Answers the subject read and the sign-in gate by the address each posts, for every case of the file where called
+ * outside a case and for the rest of the case alone where called inside one, the file's answer holding again after it.
  */
 export function answerTheLookup(answerFor: LookupAnswer): void {
   if (!lookupStands) answerInEveryCase(lookupBy(lookupAnswer));
@@ -398,7 +371,6 @@ export function answerTheLookup(answerFor: LookupAnswer): void {
   });
 }
 
-/** The lookup answering through whichever answer `current` reads at each request. */
 const lookupBy =
   (current: () => LookupAnswer | undefined) =>
   ({ method, path, body }: { method: string; path: string; body: unknown }): unknown => {
@@ -441,8 +413,8 @@ export function madeByPasskey(store: { passkey: unknown[] }, row: { userId: stri
 }
 
 /**
- * The code out of the last message mailed to `email`, or `null` where none was. Read off the send
- * rather than the store: `storeOTP: "encrypted"` means the stored value is not the code.
+ * The code in the last message mailed to `email`, or `null` where none was, read off the send rather than the store,
+ * since `storeOTP: "encrypted"` stores no code.
  */
 export function lastMailedCode(sent: readonly { to: string; text: string }[], email: string): string | null {
   const message = [...sent].reverse().find((entry) => entry.to === email);

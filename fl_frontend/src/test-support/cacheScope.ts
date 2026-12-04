@@ -17,9 +17,8 @@ const FRONTEND_DIR = path.resolve(import.meta.dirname, "..", "..");
 /** Rooted at the frontend manifest, so a caller's own depth never reaches a dependency lookup. */
 const requireFromFrontend = createRequire(path.join(FRONTEND_DIR, "package.json"));
 
-// Loaded by path because a test resolves `react` without `react-server`, whose build is the real
-// memoizer: the client build's `cache` is a passthrough, so every count would read unmemoized and
-// blame the source.
+// Loaded by path because a test resolves `react` without `react-server`, whose build is the real memoizer, while the
+// client build's `cache` is a passthrough under which every count would read unmemoized and blame the source.
 const REACT_DIR = path.dirname(requireFromFrontend.resolve("react/package.json"));
 const SERVER_REACT_URL = pathToFileURL(path.join(REACT_DIR, "react.react-server.js")).href;
 
@@ -52,9 +51,8 @@ export function leaveRenderPass(): void {
 }
 
 /**
- * Answers `react` with the server build to every application module the suite imports after this
- * call. Packages under `node_modules`, Next's client runtime among them, are loaded by Node itself and
- * keep the client build, which they need.
+ * Answers `react` with the server build to every application module the suite imports after this call, while packages
+ * under `node_modules`, Next's client runtime among them, are loaded by Node itself and keep the client build they need.
  */
 export function serveServerReact(): void {
   vi.doMock("react", () => serverReact);
