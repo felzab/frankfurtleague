@@ -28,12 +28,14 @@ export const AddressSchema = z
   .max(KONTAKT_EMAIL_MAX_LENGTH, { abort: true })
   // The ASCII local part and the special-use domains are in this predicate too, each worded alike here.
   .refine(isDeliverableAddress)
-  // Zod's metadata, which `z.toJSONSchema` copies into the box's shape and a schema refined from this one inherits, since
-  // a refine states no format and its refusal would otherwise name no example.
+  // Zod's metadata, which `z.toJSONSchema` copies into the box's shape, since a refine states no format and its refusal
+  // would otherwise name no example.
   .meta({ format: "email" });
 
 /**
  * The library mails no code to an address it refuses though the API takes it, so a sign-in, a grant or a change onto
  * such an address is refused here, while a ban and an erasure, naming one that may stand on file, keep the box's rule.
  */
-export const SignInAddressSchema = AddressSchema.refine((email) => isSignInLibraryAddress(asSignInIdentifier(email)));
+export const SignInAddressSchema = AddressSchema.refine((email) => isSignInLibraryAddress(asSignInIdentifier(email))).meta({
+  format: "email",
+});
