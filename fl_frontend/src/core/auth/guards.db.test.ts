@@ -18,7 +18,8 @@ const PRODUCTION_DB = "@/core/db";
 doubleNextRequest();
 registerAuthDoubles({
   core: {
-    config: configDouble({}, { mongodbUri: () => replicaSetUrl(mongod) }),
+    // Command monitoring through the address, the driver's own option, so every command below is counted.
+    config: configDouble({}, { mongodbUri: () => `${replicaSetUrl(mongod)}&monitorCommands=true` }),
     db: overriding(PRODUCTION_DB, {}),
   },
 });
@@ -45,9 +46,6 @@ signInIndexesForTheFile(authIndexes, mongod);
 // Each case signs the administrator in afresh.
 beforeEach(() => emptyStore(client.db(MONGO_DB_NAME)));
 
-// Set before the first operation opens a connection, which is when the pool reads it; the option is
-// the client's own, left out of its published type.
-Reflect.set(client, "monitorCommands", true);
 /** Every command sent to the sign-in store, by its name and the collection it names. */
 const sent: string[] = [];
 client.on("commandStarted", (event) => {
