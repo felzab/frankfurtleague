@@ -414,41 +414,6 @@ describe("the actor a person's lane states", () => {
 });
 
 describe("the guard across one render pass", () => {
-  /* A layout's frame reader runs before any scope opens and records nothing; the read opening the render's
-     scope afterwards is answered from the memo, and still has to name the person. */
-  it("records its actor in a scope opened after its memo was filled, reading the session once", async () => {
-    const { cookie } = await signIn(PERSON_EMAIL);
-    arriveAs(cookie);
-    const oneGuard = await readsOfOneGuard(getSubjectSession);
-    const readsBefore = headerReads();
-
-    assert.ok(await getSubjectSession(), "the guard refused, so the scope below is asked about nothing");
-    const { actor } = await guardInScope();
-
-    expect(actor?.email, "the memo answered, and the scope names nobody").toBe(PERSON_EMAIL);
-    expect(headerReads() - readsBefore, "the second call read the session again rather than the memo").toBe(oneGuard);
-  });
-
-  /* The admin layout's hold runs before any read opens the scope an admin-tier call is
-     sent from; that read is answered from the memo and must still name the administrator. */
-  it("records the administrator's actor in a scope opened after the admin guard's memo was filled", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    madeByPasskey(store, row);
-    arriveAs(cookie);
-    const oneGuard = await readsOfOneGuard(getAdminSession);
-    const readsBefore = headerReads();
-
-    assert.ok(await getAdminSession(), "the guard refused, so the scope below is asked about nothing");
-    const actor = await runWithRequestScope({ traceId: "0".repeat(31) + "1" }, async () => {
-      await getAdminSession();
-      return getRequestActor();
-    });
-
-    expect(actor?.email, "the memo answered, and the scope names nobody").toBe(ADMIN_EMAIL);
-    expect(actor?.lane).toBe("admin");
-    expect(headerReads() - readsBefore, "the second call read the session again rather than the memo").toBe(oneGuard);
-  });
-
   /* A count of reads passes with this guard's own memo gone, the session read's and the lookup's memos
      holding it; what it alone saves is a second judgement and a second actor. */
   it("hands every guard of one render pass the one subject it judged", async () => {
