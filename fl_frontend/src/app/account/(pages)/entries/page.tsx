@@ -59,23 +59,27 @@ function seatFacts(persons: readonly FLAccountSeatPerson[], team: Fact | null, h
 const mediaFrom = (offered: boolean): Copy | null => (offered ? null : COPY.shared.mediaFrom(MEDIA_MIN_AGE));
 
 /**
+ * The kind of record an entry is, which its save names. A pupil's, a registration's and a referee's choose their name's
+ * scope; a seat's and an application's their contact scope.
+ */
+type Kind = "spieler" | "registrierung" | "schiedsrichter" | "seat" | "bewerbung";
+
+/**
  * What an entry's save posts unseen, drawn here rather than by the browser: the record's kind and ids, the evidence it
  * was served, an evidence the record holds none of posting nothing, and the labels of the words its box shows.
  */
 function saved(
-  record: { readonly kind: Entry["kind"] } & Readonly<Record<string, string>>,
+  record: { readonly kind: Kind } & Readonly<Record<string, string>>,
   evidence: FLEinwilligungState,
-  labels: { readonly scope: string; readonly media: string },
-): Pick<Entry, "kind" | "carry"> {
+  labels: Entry["labels"],
+): Pick<Entry, "carry" | "labels"> {
   return {
-    kind: record.kind,
     carry: {
       ...record,
       ...(evidence.scope === null ? {} : { "evidence_state.scope": evidence.scope }),
       ...(evidence.media === null ? {} : { "evidence_state.media": evidence.media }),
-      "text_versions.scope": labels.scope,
-      "text_versions.media": labels.media,
     },
+    labels,
   };
 }
 
