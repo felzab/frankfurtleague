@@ -22,7 +22,7 @@ export async function loadJobs(): Promise<{
   drain: () => Promise<void>;
   takeDrainCounts: () => Readonly<Record<string, number>> & { readonly abandoned: number };
 }> {
-  const [saisons, addressChange, schiedsrichter, account, erasure, spiele, grants, mail] = await Promise.all([
+  const [saisons, addressChange, schiedsrichter, account, erasure, spielbestaetigungen, grants, mail] = await Promise.all([
     import("./features/saisons/sweep"),
     import("./features/address-change/sweep"),
     import("./features/schiedsrichter/sweep"),
@@ -40,7 +40,7 @@ export async function loadJobs(): Promise<{
       { name: "schiedsrichter", run: schiedsrichter.runSchiedsrichterSweep },
       { name: "account", run: account.runAccountSweep },
       { name: "erasure", run: erasure.runErasureSweep },
-      { name: "spielbestaetigungen", run: spiele.runSpielSweep },
+      { name: "spielbestaetigungen", run: spielbestaetigungen.runSpielbestaetigungSweep },
       { name: "grants", run: grants.runHandoverPass },
     ],
     drain: mail.drainOutbox,
