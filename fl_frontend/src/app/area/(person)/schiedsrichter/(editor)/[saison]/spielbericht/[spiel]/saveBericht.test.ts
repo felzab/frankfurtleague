@@ -45,17 +45,13 @@ const READ: FLSpielberichtSchiedsrichterResponse = {
   version: 3,
 };
 
-/** What the report's read answers. */
 const state = { read: READ };
 
-// The report's read and its write, each answered only at the match the case names: a save reaching for another match
-// goes unanswered and fails the case.
 const backend = serveBackend(({ method, path }) => {
   if (path !== `/spielberichte/spiele/${SPIEL_ID}`) return undefined;
   if (method === "GET") return state.read;
   return method === "PUT" ? { version: 4 } : undefined;
 });
-// A referee's session, through the real sign-in library: the read and the write run behind the person's guard.
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "64b0000000000000000000aa" }] } });
 
 const { saveBericht } = await import("./saveBericht");
@@ -64,7 +60,6 @@ beforeEach(() => {
   state.read = READ;
 });
 
-/** Every write the save sent, by the request the backend saw. */
 const writes = () => backend.sent.filter(({ method }) => method !== "GET");
 
 const sentPayload = () => writes()[0]?.body as FLSpielberichtPayload | undefined;

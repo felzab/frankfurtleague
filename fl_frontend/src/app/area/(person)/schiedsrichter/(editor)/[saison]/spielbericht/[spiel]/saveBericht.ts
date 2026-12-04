@@ -30,10 +30,7 @@ const [namedCarded] = card.spieler_id.options;
 /** The Sonderereignis as its box holds it, „Keines“ being the empty entry. */
 const Event = blankIsNull(vorschlag.shape.sonderereignis);
 
-/**
- * A goal's row as the form sends it, each box held to the write's rule. Its player is a choice to make: „Anonym“
- * stands for the null player the write takes as a scorer nobody named, so a row's own `null` is no choice yet.
- */
+/** „Anonym“ stands for the null player the write takes as a scorer nobody named, so a row's own `null` is no choice yet. */
 const Goal = z.object({
   side: blankIsNull(scorer.side),
   spieler_id: blankIsNull(z.union([namedScorer, z.literal(UNKNOWN_PLAYER)])),
@@ -41,7 +38,6 @@ const Goal = z.object({
   eigentor: scorer.eigentor,
 });
 
-/** A card's row as the form sends it, each box held to the write's rule; its player is chosen as a goal's is. */
 const Card = z.object({
   side: blankIsNull(card.side),
   spieler_id: blankIsNull(z.union([namedCarded, z.literal(UNKNOWN_PLAYER)])),
@@ -72,9 +68,8 @@ const SaveBericht = z.object({
 type Changes = z.output<typeof SaveBericht>["changes"];
 
 /**
- * A list the form left as it was read, held to the rows' rules as a sent one is: a row whose player its side's new
- * club took out of it holds none, which reads „Pflichtfeld“ on that row's box. Nothing else of a stored row can
- * break a rule the write published.
+ * A list left as it was read is held to the rows' rules too, since a row whose player its side's new club took out
+ * holds none, which reads „Pflichtfeld“ on that row's box.
  */
 function storedRows<Row>(schema: z.ZodType<readonly Row[]>, rows: unknown, name: "scorers" | "cards", faults: Fault[]): readonly Row[] {
   const parsed = schema.safeParse(rows);
@@ -84,11 +79,8 @@ function storedRows<Row>(schema: z.ZodType<readonly Row[]>, rows: unknown, name:
 }
 
 /**
- * The whole report as the write takes it: every field the form did not change as the form opened at it, since the
- * write replaces the whole block, so a first report keeps the league's event the form opened at. A shoot-out stands
- * only where the fixture takes one, a knockout match whose counted goals are level and no no-show decided, and once
- * either of its figures is typed both are required (`requiredOf`); one typed before the goals moved off level is
- * dropped, as the write would refuse it.
+ * Every field the form did not change is sent as the form opened at it, since the write replaces the whole block; a
+ * shoot-out typed before the goals moved off level is dropped, as the write would refuse it.
  */
 function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes): FLSpielberichtBerichtPayload | LaneAnswer<never> {
   const stored = read.bericht;
@@ -123,10 +115,8 @@ function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes)
 }
 
 /**
- * Writes the referee's report of one fixture, answering the report's new version, which the form takes as its own.
- * The version sent is the one the form read, `null` where it read no report: where the report changed since, an
- * administrator's adoption among it, the write refuses it as stale rather than replacing what the referee never saw.
- * The adoption into the fixture's result is the administrator's own save, never this one's.
+ * The version sent is the one the form read, so a report changed since, an administrator's adoption among it, is refused
+ * as stale rather than replaced unseen.
  */
 export const saveBericht = action({
   lane: "person",

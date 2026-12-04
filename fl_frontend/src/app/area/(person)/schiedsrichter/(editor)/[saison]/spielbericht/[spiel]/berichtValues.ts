@@ -21,10 +21,7 @@ export type Goal = { side: FLSpielSide | null; spieler_id: string | null; minute
 /** One card as its row holds it, its side, player and colour `null` until chosen. */
 export type Card = { side: FLSpielSide | null; spieler_id: string | null; minute: string; colour: FLCardColour | null };
 
-/**
- * The report's fields as its form holds them, the Sonderereignis `""` for „Keines“, nothing beyond the match being
- * played. The goals' counts are no field: the write counts them from the goals.
- */
+/** The Sonderereignis is `""` for „Keines“, and the goals' counts are no field, since the write counts them from the goals. */
 export type BerichtValues = {
   sonderereignis: string;
   shootOut1: string;
@@ -40,11 +37,8 @@ type Read = Pick<FLSpielberichtSchiedsrichterResponse, "bericht" | "kader" | "si
 const STATED_EVENTS: ReadonlyArray<string> = Object.values(FLSpielberichtSonderereignis);
 
 /**
- * The stored report as the form's values. Where none is stored, an empty form opening at the event the league holds
- * for the match where it is one the referee may state, so the page reads as it does once the referee picked it. On a
- * side fielding another club since the report was last written, each row naming a pupil outside that side's squad now
- * loses its player: the write refuses to name them there, so the referee picks each anew, and the save writes the
- * report about the clubs playing.
+ * A first report opens at the event the league holds where the referee may state it; on a side fielding another club
+ * since, a row naming a pupil outside its squad loses its player, whom the write would refuse there.
  */
 export function valuesOf({ bericht, kader, sides_changed: changed, spiel }: Read): BerichtValues {
   if (bericht === null) {
@@ -98,10 +92,8 @@ export type RequiredValues = {
 const isBlank = (value: Figure) => value === null || value === "";
 
 /**
- * The boxes a save needs filled that are empty, by the editor's field names, judged on the report's values with the
- * editor's changes over them, and the phase of the match's season: once either of a shoot-out's figures is typed where
- * the fixture takes one, a knockout match whose counted goals are level and no no-show decided, both are required. The
- * editor's draft holds the same values, so the browser's pass asks the same.
+ * Once either of a shoot-out's figures is typed where the fixture takes one, both are required; the editor's draft holds
+ * the same values, so the browser's pass asks the same.
  */
 export function requiredOf(values: RequiredValues, saisonPhase: FLSaisonPhase): readonly ("shootOut1" | "shootOut2")[] {
   const score = counted(values.scorers);

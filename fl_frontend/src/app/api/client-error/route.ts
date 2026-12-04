@@ -8,9 +8,8 @@ import { CLIENT_ERROR_MAX } from "@/shared/utils/clientError";
 
 import type { NextRequest } from "next/server";
 
-// A boundary posts a crash only where it got no digest, a digest-bearing failure being the server's
-// own line already, and the bot check's widget posts its failure with no stack, so the report is
-// these three fields and no fourth.
+// A boundary posts a crash only where it got no digest, which the server already logged, and the bot check's widget
+// posts no stack, so the report is these three fields and no fourth.
 const ClientErrorReportSchema = z.object({
   message: z.string().max(CLIENT_ERROR_MAX.message),
   // Pathname only, so a caller cannot smuggle search text or tokens into the log.

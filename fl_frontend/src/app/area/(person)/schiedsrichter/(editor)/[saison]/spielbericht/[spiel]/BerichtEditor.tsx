@@ -31,17 +31,13 @@ import type { EditorRecord, EditorSave } from "@/kit/useEditor";
 import type { Route } from "next";
 import type { BerichtValues, Card, Goal } from "./berichtValues";
 
-/** The cells of the fields a goal's row and a card's hold alike. */
 type Cells = RowCells<Pick<Goal, "side" | "spieler_id" | "minute">>;
 
 const WORDS = AREA_COPY.schiedsrichter.spielbericht;
 const SPIEL = COPY.spielplan;
 const MINUTE_UNIT = COPY.shared.unit.minute;
 
-/**
- * A side of the fixture: its club's name, which the score's row and the no-show's entry carry, and its Kürzel, `null`
- * on a knockout slot no club fills yet, whose segment then carries its place's name.
- */
+/** `plaque` is `null` on a knockout slot no club fills yet, whose segment then carries its place's name. */
 type Side = { name: Words; plaque: RecordText | null };
 
 const UNKNOWN: Option = { id: UNKNOWN_PLAYER, label: COPY.shared.nobody };
@@ -49,11 +45,8 @@ const UNKNOWN: Option = { id: UNKNOWN_PLAYER, label: COPY.shared.nobody };
 const COLOURS = Object.values(FLCardColour).map((colour) => ({ id: colour, label: WORDS.colour[colour], mark: <CardMark colour={colour} /> }));
 
 /**
- * The referee's match report: the Ergebnis box, the goals counted from the goals entered and a shoot-out's pair on a
- * level knockout score, with the Sonderereignis under them; the goals, a row each; the cards, a row each, its colour
- * by the kit's card mark; and the remarks. Saved from the editor's bar. A no-show takes neither score nor goal, and its
- * Sonderereignis says the result follows from it, as the match editor's result switch does. The report is a proposal:
- * the result stays the administrator's to save.
+ * The report is a proposal, the result staying the administrator's to save; a no-show takes neither score nor goal,
+ * its result following from the Sonderereignis.
  */
 export function BerichtEditor({
   title,

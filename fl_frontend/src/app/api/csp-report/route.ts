@@ -67,7 +67,6 @@ function addressOf(sent: string | null | undefined): string | undefined {
   return protocol === "http:" || protocol === "https:" ? origin.slice(0, CLIENT_ERROR_MAX.path) : protocol.slice(0, -1).slice(0, WORD_MAX);
 }
 
-/** The directive's name, cut to `WORD_MAX`, or the one keyword for a name outside CSP's grammar. */
 function directiveOf(sent: string): string {
   return DIRECTIVE_NAME.test(sent) ? sent.slice(0, WORD_MAX) : NOT_A_DIRECTIVE;
 }
@@ -116,9 +115,8 @@ const NOT_JSON = Symbol("not JSON");
  * body. Every body is answered 204, since any other answer has the browser send the same batch again.
  */
 export async function POST(request: NextRequest) {
-  // No `sec-fetch-site` check: nobody has seen what each engine sends on a report, a wrong guess would drop every
-  // report unseen, and a forged post costs at most `LINES_MAX` lines and a closing one in a log no alert reads, at
-  // the rate the edge's zone allows.
+  // No `sec-fetch-site` check: nobody has seen what each engine sends on a report, so a wrong guess would drop every
+  // report unseen, while a forged post costs at most `LINES_MAX` lines and a closing one, at the edge's metered rate.
   const trace_id = readTraceparent(request.headers.get(TRACEPARENT_HEADER));
 
   const body: unknown = await request.json().catch(() => NOT_JSON);
