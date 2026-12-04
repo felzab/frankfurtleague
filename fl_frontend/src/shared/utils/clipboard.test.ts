@@ -17,7 +17,6 @@ const RECORDER = {
 
 afterEach(() => {
   handedOver.length = 0;
-  vi.unstubAllGlobals();
 });
 
 describe("copyTextToClipboard", () => {

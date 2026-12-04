@@ -7,9 +7,6 @@ import { captureLog } from "@/test-support/stdoutCapture";
 
 import type { FLOutboxHandout, FLOutboxResultResponse } from "@/core/generated/client/types";
 
-/* Every pass here runs the seven real jobs and the real drain, the backend and the hosts they reach answered on the
-   network: what a job did is what the backend saw it ask. */
-
 /** A request as a line of what a pass sent: its method and its path. */
 type Call = `${"GET" | "POST"} /${string}`;
 
@@ -26,7 +23,6 @@ const erasure = (spieler: number, { failed = 0 } = {}) => ({
   failed,
 });
 
-/** A Postausgang holding nothing to hand out. */
 const NOTHING_HANDED_OUT = { lease: null, mails: [], abandoned: 0 };
 
 /** One owed mail as the backend hands it out, which the drain sends. */
@@ -210,9 +206,8 @@ async function bootAndStep(steps: readonly number[]): Promise<string[][]> {
   return seen;
 }
 
-/* The driver builds no topology of its own after a failed first connect, so a store down at the boot would refuse every
-   sign-in until a restart: the boot starts the connect that retries, and serves without waiting on it. The index build
-   is started beside it, and the boot waits on that neither, where a store that never answers would hold every page. */
+/* Without the boot's connect a store down at the boot refuses every sign-in until a restart, and awaited, it or the
+   index build would hold every page while a store never answers. */
 it("starts the sign-in store's connect at a production boot without waiting on it", async () => {
   storeConnects = 0;
   indexesAsked.length = 0;
@@ -300,7 +295,7 @@ describe("the pass's one line", () => {
       failed: 0,
     }));
     await register();
-    // A write's drain inside the hour, as `afterResponse.ts :: drainSoon` runs it behind a response: one mail sent.
+    // A write's drain inside the hour, as one runs behind a response: one mail sent.
     handouts = [HANDING_OUT_ONE, NOTHING_HANDED_OUT, HANDING_OUT_ONE];
     await drainOutbox();
     // The pass's own drain sends the second.

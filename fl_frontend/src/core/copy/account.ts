@@ -4,7 +4,6 @@ import { formatDate, formatInstant, formatList, formatNumber } from "../format";
 import type { Copy, RecordText, Words } from "../copy";
 import type { FLKontaktSeat } from "../generated/client/types";
 
-// The pending change's opening, before its new address.
 const NEW_ADDRESS = "Die neue Adresse ";
 const teamSeason = (team: Words, saison: Copy) => `${textOf(team)}, ${saison}`;
 
@@ -12,10 +11,7 @@ const teamSeason = (team: Words, saison: Copy) => `${textOf(team)}, ${saison}`;
 export const ACCOUNT_COPY = catalogue({
   address: {
     description: "Mit dieser Adresse meldest du dich an.",
-    /**
-     * The pending change, around its new address, which the box sets semibold: waiting on the address on file's link,
-     * which confirms first, or on the new address's own, by the step's deadline.
-     */
+    /** The pending change, around its new address, which the box sets semibold. */
     pending: {
       previous: (address: RecordText, until: string | null) =>
         [
@@ -46,12 +42,8 @@ export const ACCOUNT_COPY = catalogue({
   },
   passkeys: {
     description: "Ein Passkey meldet dich ohne Code an.",
-    /** When a passkey was set up. */
     dates: (created: Date) => `Eingerichtet am ${formatDate(created)}`,
-    /**
-     * The deletion's consequence, which the question words before the passkey touch: the devices the passkey signed
-     * in, and this one where the page's session was made by it. An administrator's only passkey has no deletion.
-     */
+    /** The deletion's consequence, which the question words before the passkey touch. */
     endsDevices: "Geräte, die damit angemeldet sind, werden abgemeldet.",
     endsThisDevice: "Auch dieses Gerät wird abgemeldet.",
     /** The deletion's tooltip on an administrator's last passkey, their only way into the administration. */
@@ -67,31 +59,21 @@ export const ACCOUNT_COPY = catalogue({
       count === 1 ? "Du bist auf 1\u00A0Gerät angemeldet." : `Du bist auf ${boundBy(formatNumber(count), "Geräten")} angemeldet.`,
     allOthers: "Alle anderen",
   },
-  /**
-   * Each record an address holds, as Deine Einträge boxes it: titled by what the record is, a team's seats by the
-   * team's name, the rest by `shared`'s noun or the page's, and described by what the box holds beyond its title.
-   */
+  /** Each record an address holds, as Deine Einträge boxes it. */
   entries: {
     plural: "Einträge",
-    /**
-     * Each entry box's one phrase, by the kind of record it holds, adding to the title what the box holds: a noun
-     * phrase, so it takes no full stop.
-     */
+    /** What an entry box holds beyond its title: a noun phrase, so it takes no full stop. */
     description: {
       /** A person's own record, which the title names: a pupil's, a registration's, a referee's. */
       own: "Deine Angaben und was davon öffentlich ist",
-      /** A seat on a team's season, its seats named by a fact (`COPY.team.seatsHeld`). */
       seat: "Deine Angaben im Team",
-      /** A seat in an application, which stands for no team yet, its seats named the same way. */
+      /** A seat in an application, which stands for no team yet. */
       bewerbung: "Deine Angaben in der Bewerbung",
     },
     teamSeason,
     /** A seat entry's fact where its seats store the person typed two ways, by the seats holding this one: „Telefon als Ansprechperson“. */
     seatFact: (label: Copy, seats: readonly FLKontaktSeat[]) => `${label} als ${seatsText(seats)}`,
-    /**
-     * The labels the deletion's list names an address's records by, each the person's part in the record: one row per
-     * label, holding the records it names.
-     */
+    /** The deletion list's labels, each the person's part in the records it names. */
     spieler: "Als Spielerin oder Spieler",
     schiedsrichter: "Als Schiedsrichterin oder Schiedsrichter",
     /** The seats a contact person holds on one row, as one phrase in the seats' order: „Als Trainerin oder Trainer und Ansprechperson“. */

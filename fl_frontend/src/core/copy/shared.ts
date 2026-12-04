@@ -52,14 +52,13 @@ import type {
 } from "../generated/client/types";
 
 const infinitive = (verb: Verb): string => `${VERB[verb].charAt(0).toLowerCase()}${VERB[verb].slice(1)}`;
-// The mark beside a score a shoot-out decided, its two parts joined by a no-break space so a narrow row never parts them.
+// A no-break space, so a narrow row never parts the mark.
 const AFTER_ELFMETERSCHIESSEN = "n.\u00A0E.";
 const SIGN_IN = "Anmeldung";
 const KADER = "Kader";
 const ENTRY = "Eintrag";
 const startelfCount = (count: number, max: number) => `Startelf ${formatNumber(count)} von ${formatNumber(max)}`;
 const DELETED = "Gelöscht";
-// Words a record's state, a form's line or a toast shares with a done act's toast, kept as one string each.
 const SAVED = "Gespeichert";
 const RETIRED = "Stillgelegt";
 const SENT = "Gesendet";
@@ -70,12 +69,8 @@ const EXPIRED = "Abgelaufen";
 const FILTER = "Filter";
 const onDay = (day: CalendarDay) => `am ${formatDate(day)}`;
 
-/**
- * The words every audience reads: the kit's, the shared section's, the route titles' and the records' noun sections. It
- * keeps the catalogue's name, `COPY`, since nearly every module reads it.
- */
+/** The words more than one audience reads. */
 export const COPY = catalogue({
-  /** What every area draws from; an area adds a key of its own only for a string this lacks. */
   shared: {
     verb: VERB,
     withObject: (object: Copy, verb: Verb) => `${object} ${infinitive(verb)}`,
@@ -98,44 +93,34 @@ export const COPY = catalogue({
       exampleName: "Anna Weber",
       exampleFirstName: "Anna",
       exampleLastName: "Weber",
-      // A digits field's example: figures alone, whatever the field counts.
       exampleDigits: "123",
-      // Reserved as the address example's domain is.
+      // A reserved domain, as the address example's is.
       exampleUrl: "https://example.com",
       /** The example a phone box's message names, from the Federal Network Agency's range for media use. */
       examplePhone: "069 90009123",
       between: (from: number, to: number) => `Zwischen ${formatNumber(from)} und ${formatNumber(to)}`,
-      // One-sided bounds of a number or of a list, the box's label saying what is counted.
+      // No noun: the box's label says what is counted.
       max: (count: number) => `Höchstens ${formatNumber(count)}`,
       min: (count: number) => `Mindestens ${formatNumber(count)}`,
       without: (thing: Copy) => `Ohne ${thing}`,
       earliest: (day: CalendarDay) => `Frühestens ${formatDate(day)}`,
       latest: (day: CalendarDay) => `Spätestens ${formatDate(day)}`,
       taken: "Schon vergeben",
-      // An address's state a write refuses it for, on every box an address is typed into: the ban list holds it, a
-      // grant of the administration holds it, it is the one on file already, or it is the administrator's own, which
-      // Konto alone changes.
+      // Why a write refuses a typed address.
       barred: "Auf der Sperrliste",
       ofAdministration: "Gehört zur Verwaltung",
       onFile: "Schon hinterlegt",
       onlyInKonto: "Nur im Konto",
     },
 
-    /**
-     * The lines a refusal the catalogue does not word reads, and every failure that is no refusal
-     * (`core/action.ts :: refused`).
-     */
+    /** What a refusal the catalogue words no sentence for reads, and every failure that is no refusal. */
     failure: {
       /** The edge's outage page types it by hand, so a rewording here is made there too. */
       unexpected: "Etwas ist schiefgelaufen",
       stale: "Die Seite ist nicht mehr aktuell.",
       signInExpired: "Deine Anmeldung ist abgelaufen.",
-      /**
-       * A press past any limit on tries, whatever was counted: the edge's rate, a code's wrong tries, an address's codes.
-       * The edge's refusal page types it by hand, so a rewording here is made there too.
-       */
+      /** Any limit on tries; the edge's refusal page types it by hand, so a rewording here is made there too. */
       tooManyAttempts: "Zu viele Versuche",
-      /** An administrator's grant is gone or was never held: no sign-in and no retry repairs it. */
       accessGone: "Dein Zugang zur Verwaltung besteht nicht mehr.",
     },
     saved: SAVED,
@@ -157,7 +142,6 @@ export const COPY = catalogue({
     },
     expiredOn: (day: CalendarDay) => `${EXPIRED} ${onDay(day)}`,
     answerBy: (day: CalendarDay) => `Antwort bis ${formatDate(day)}`,
-    /** The day a state took effect, beside the chip naming the state: „am 09.11.2026“. */
     onDay,
     afterConfirmation: "Erst nach Bestätigung",
     afterHandover: `Erst nach Übergabe der ${OWNER_TIER}`,
@@ -171,11 +155,9 @@ export const COPY = catalogue({
     payment: "Honorar",
 
     emailAddress: "E-Mail-Adresse",
-    /** An address holding no record, on an erasure's question and an address change's start, Konto's and the administration's. */
     nothingAtAddress: "Unter dieser Adresse steht nichts.",
     link: "Link",
     addressChange: {
-      /** The pending change's noun, „Änderung zurückziehen“, the glossary's screen word. */
       change: "Änderung",
       current: "Bisherige E-Mail-Adresse",
       new: "Neue E-Mail-Adresse",
@@ -191,7 +173,6 @@ export const COPY = catalogue({
       postcode: "PLZ",
       district: "Stadtteil",
       city: "Stadt",
-      /** What a new address's city starts as: the league plays in one city. */
       cityDefault: "Frankfurt am Main",
       postcodeExample: "60438",
       houseNumberExample: "12a",
@@ -205,10 +186,7 @@ export const COPY = catalogue({
       copied: "Kopiert",
       linkSent: "Link gesendet",
       othersSignedOut: "Alle anderen abgemeldet",
-      /**
-       * A done act, by its verb, where its answer brings no note of its own: a closed question's or dialog's, a section
-       * act's, a box's. A handover only starts its wait, as its row under „Angekündigt“ says.
-       */
+      /** A done act, by its verb, where its answer brings no note of its own. */
       done: {
         remove: "Entfernt",
         withdraw: "Zurückgezogen",
@@ -216,6 +194,7 @@ export const COPY = catalogue({
         delete: DELETED,
         activate: "Umgestellt",
         enter: "Eingetragen",
+        // A handover only starts its wait, as its row under „Angekündigt“ says.
         handOver: "Übergabe angekündigt",
         replace: "Ersetzt",
         swap: "Getauscht",
@@ -239,31 +218,23 @@ export const COPY = catalogue({
     /** The spinner's accessible name; a busy button keeps its own label. */
     loading: "Lädt",
 
-    /** The plural is the list's own title entry where the title is a plural, else the noun the catalogue keeps for its rows. */
     empty: {
       search: (plural: Copy) => `Keine ${plural} für diese Suche.`,
       filter: (plural: Copy) => `Keine ${plural} für diese Filter.`,
       none: (plural: Copy) => `Noch keine ${plural}.`,
-      /** A list that is one record named by a masculine or neuter noun, a team's „Kader“: „Noch kein Kader.“ */
+      /** For a masculine or neuter noun: „Noch kein Kader.“ */
       noneOne: (noun: Copy) => `Noch kein ${noun}.`,
       /** An Übersicht card holding no open work: nothing is waiting, where `none` would say something is still to come. */
       nothingOpen: "Nichts offen.",
       /** A run's list a person left every row out of: the records stand, where `none` would say there are none yet. */
       skipped: (plural: Copy) => `Alle ${plural} übersprungen.`,
-      /**
-       * A closed record's list holding none, a finished season's report naming no card: none is to come, where `none`
-       * would say one still is.
-       */
+      /** A closed record's list holding none, where `none` would say one is still to come. */
       unrecorded: (plural: Copy) => `Keine ${plural} eingetragen.`,
-      /** The same of a list that is one record named by a masculine or neuter noun: „Kein Kader eingetragen.“ */
+      /** For a masculine or neuter noun: „Kein Kader eingetragen.“ */
       unrecordedOne: (noun: Copy) => `Kein ${noun} eingetragen.`,
     },
-    /** A list's search box, by the list's plural. */
     search: (plural: Copy) => searchLabel(plural),
-    /**
-     * What a screen reader hears once a searched list's typed text settles: „Treffer“ is one noun for any list's rows
-     * in the singular and the plural, and a search finding none says `empty.search`.
-     */
+    /** „Treffer“ is one noun for the singular and the plural; a search finding none says `empty.search`. */
     searchCount: (count: number) => `${boundBy(formatNumber(count), "Treffer")} für diese Suche.`,
 
     /** „Passkey löschen?“: a confirmation asks with the verb its button carries. */
@@ -287,7 +258,7 @@ export const COPY = catalogue({
     notProvided: "Nicht hinterlegt",
     /** A value not there yet: a glyph, not a word. */
     noValue: "–",
-    /** A pupil or a referee whose consent publishes no name, or one erased since; client components name a pupil too, so it stands here. */
+    /** A pupil or a referee whose consent publishes no name, or one erased since. */
     anonymous: "anonym",
     /** A list's entry naming nobody, the same word opening the entry. */
     nobody: "Anonym",
@@ -306,7 +277,7 @@ export const COPY = catalogue({
       finale: "Finale",
     } satisfies Record<FLSaisonPhase, string>,
     spieltag: spieltagName,
-    /** A knockout matchday where its phase spans several: the phase's name and the matchday's place in it. */
+    /** A knockout matchday where its phase spans several. */
     knockoutRound: (phase: Copy, position: number) => `${phase} (${formatNumber(position)})`,
     afterElfmeterschiessen: AFTER_ELFMETERSCHIESSEN,
     /**
@@ -317,7 +288,6 @@ export const COPY = catalogue({
       disqualifikation: { label: "Disqualifikation", state: "Disqualifiziert", shorthand: "DQ" },
       rueckzug: { label: "Rückzug", state: "Zurückgezogen", shorthand: "RZ" },
     } satisfies Record<FLAustrittType, { label: string; state: string; shorthand: string }>,
-    /** A club's exit note's head: its route's `state` and the day it took effect. */
     austrittSince: (state: Copy, day: CalendarDay) => `${state} seit ${formatDate(day)}`,
     startelf: "Startelf",
     bank: "Bank",
@@ -343,35 +313,22 @@ export const COPY = catalogue({
       effectiveFrom: EFFECTIVE_FROM,
     },
     teamPair: { team1: "Team 1", team2: "Team 2" } satisfies Record<FLSpielSide, string>,
-    /** The record's name, the object of its acts. */
     bewerbung: "Bewerbung",
     ban: "Sperre",
     /** The rows an erasure removes beyond the entries `shared` and `page` name. */
     erasureCount: { addressChanges: "Laufende Adressänderungen", grant: GRANT },
     spieler: SPIELER,
     schiedsrichter: SCHIEDSRICHTER,
-    /** The schools a picker lists, the plural its empty search names, and the landing's count of them. */
     schulen: "Schulen",
     kader: KADER,
 
-    /**
-     * The kit's season blocks that a client component draws: a table's rows reach the list's client table. The
-     * rest, which only the server draws, stand in `SERVER_COPY.season`.
-     */
     season: {
       gruppe: GRUPPE,
-      /**
-       * The name of the mark beside a club's figure: how many of its fixtures ended with no result, called off or struck
-       * out, in the words their events' consequence says them (\u201EDas Spiel wird nicht gewertet.\u201C).
-       */
+      /** The fixtures that ended with no result, in the words their events' consequence says them. */
       cancelled: (count: number) => (count === 1 ? "1\u00A0Spiel nicht gewertet" : `${boundBy(formatNumber(count), "Spiele")} nicht gewertet`),
-      /** The mark itself, drawn red on the corner of a club's figure and hidden from a screen reader, which hears `cancelled`. */
+      /** Hidden from a screen reader, which hears `cancelled`. */
       cancelledMark: (count: number) => `+${formatNumber(count)}`,
-      /**
-       * A screen reader's words for the bar at a qualifying row's edge, by its tone, which the eye reads from its
-       * colour: a place the row holds alone reaches the K.-o.-Runde only as the table stands now, and the bracket
-       * seeds no club of a shared one.
-       */
+      /** A screen reader's words for the qualifying bar's tone, which the eye reads from its colour. */
       qualifies: { settled: `Reicht für die ${K_O_RUNDE}`, level: "Geteilter Platz" },
     },
 
@@ -379,23 +336,15 @@ export const COPY = catalogue({
     /** A combo box's button opening its list, whether or not the box takes free text. */
     showSuggestions: "Vorschläge anzeigen",
     filter: FILTER,
-    /** The phone's filter button once filters are chosen; with none chosen it reads `filter`. */
     filterCount: (count: number) => `${FILTER} (${formatNumber(count)})`,
     done: "Fertig",
     saison: "Saison",
     /** A season by its id, which is its year and so takes no thousands separator. */
     saisonName,
-    /**
-     * The same name joined by a no-break space, for a line binding a label to it, such as a ban's
-     * „Gültig bis Saison 2027“, so the line never ends on „Saison“ apart from its year. Everywhere else the name keeps
-     * its plain space: a mail's subject, a tab's title and any words a person matches or searches as typed.
-     */
+    /** Joined by a no-break space, so a line binding a label to it („Gültig bis Saison 2027“) never ends on „Saison“. */
     saisonNameBound,
 
-    /**
-     * The bot check's one answer a person can act on, its click shown or its judgement against the token; a check that
-     * did not load, mint or reach Cloudflare is the unexpected failure.
-     */
+    /** The bot check's one failure a person can act on; one that did not load or reach Cloudflare is `failure.unexpected`. */
     botCheck: "Die Prüfung, dass du ein Mensch bist, fehlt.",
   },
 
@@ -405,7 +354,6 @@ export const COPY = catalogue({
     tabelle: "Tabelle",
     teams: "Teams",
     spielSearch: "Spielsuche",
-    /** A match's page, named by its two teams in the order the fixture lists them. */
     spiel: (team1: Words, team2: Words) => `${textOf(team1)} vs. ${textOf(team2)}`,
     about: "Über die Liga",
     contact: "Kontakt",
@@ -445,12 +393,6 @@ export const COPY = catalogue({
     kontakte: KONTAKTPERSONEN,
     seatName: KONTAKT_SEAT_LONG_FORM,
     seat: "Sitz",
-    /**
-     * The seats a person holds on a team, in the seats' order: Konto's seat entry's fact under `seat`; the line under
-     * the team's name on the chooser's card and in the account menu's „Funktion wechseln“, there each seat once
-     * whatever seasons it is held in, the team being one place across them; the seat confirmation's fact and opening,
-     * on its page and in its mails; and the lead of a seat's edit dialog.
-     */
     seatsHeld: (seats: readonly FLKontaktSeat[]) => seatsText(seats),
     /** An emptied seat holds no address, an erased one no day. */
     seatLine: (seats: readonly FLKontaktSeat[], address: string | null, day: Copy | null) => lineOf([seatsText(seats), address, day]),
@@ -518,7 +460,6 @@ export const COPY = catalogue({
 
   spielplan: {
     spieltage: "Spieltage",
-    /** Until a match is dated, what is still to settle. */
     when: (day: CalendarDay | null, time: TimeOfDay | null) =>
       day === null ? DATE_OPEN : time === null ? formatDateWithWeekday(day) : lineOf([formatDateWithWeekday(day), formatTime(time)]),
 
@@ -534,10 +475,8 @@ export const COPY = catalogue({
       open: "Noch offen",
     },
 
-    /** What befell a match: a no-show names the club that did not turn up. */
     sonderereignis: {
       label: "Sonderereignis",
-      /** The box's first entry: nothing beyond the match being played. */
       none: "Keines",
       ausgefallen: "Ausgefallen",
       nichtantreten: (team: Words) => `${textOf(team)} nicht angetreten`,
@@ -545,11 +484,7 @@ export const COPY = catalogue({
       nichtantretenChip: "Nicht angetreten",
       abgebrochen: "Abgebrochen",
       annulliert: "Annulliert",
-      /**
-       * What the event means for the result, under its name in the match's callout and in its mail: a match called off
-       * or struck out awards nothing, and an abandoned match owes a result until one is entered. A no-show's award, the
-       * forfeit the season's rules set, is the mail's alone, since the callout stands under the score that shows it.
-       */
+      /** What the event means for the result; a no-show's forfeit is the mail's alone, the callout standing under its score. */
       consequence: {
         notScored: "Das Spiel wird nicht gewertet.",
         nichtantreten: (opponent: Words) => `Das Spiel wird für ${textOf(opponent)} gewertet.`,
@@ -581,7 +516,6 @@ export const COPY = catalogue({
     /** A row's result: the goals, and after a shoot-out each side's goals and shoot-out goals added, marked „n. E.“. */
     score: (tore: Pair, elfmeterschiessen: Pair | null) =>
       elfmeterschiessen === null ? formatErgebnis(tore) : `${formatErgebnis(tore, elfmeterschiessen)} ${AFTER_ELFMETERSCHIESSEN}`,
-    /** What the result's figures decide: a club winning by the score, or a draw. */
     wins: (team: Words, score: Copy) => `${textOf(team)} gewinnt ${score}`,
     drawn: (score: Copy) => `Unentschieden ${score}`,
     noResult: "Noch kein Ergebnis",
@@ -597,7 +531,6 @@ export const COPY = catalogue({
 
   /** A squad row's fields, one word each wherever a person meets them. */
   kader: {
-    /** A squad at its cap: the registration page's end and the lock on „Aufnehmen“. */
     full: "Der Kader ist voll",
     search: searchLabel(SPIELER),
     nummer: "Nummer",
@@ -619,10 +552,7 @@ export const COPY = catalogue({
     startelfCount,
     counts: (picked: number, starting: number, max: number) => lineOf([`${formatNumber(picked)} aufgestellt`, startelfCount(starting, max)]),
     rest: "Nicht aufgestellt",
-    /**
-     * Why „Aufstellen“ is locked on a nominee's row once the line-up names `max` of the squad's own players, a nominee
-     * filling a shortage alone: the bound the backend publishes, never a typed figure.
-     */
+    /** By the bound the backend publishes, never a typed figure. */
     nomineeLocked: (max: number) => `Nur bei weniger als ${formatNumber(max)}`,
     dueBy: (day: CalendarDay) => `Aufstellung bis ${formatDate(day)}`,
     /** Beside the „Überfällig“ chip, a whole phrase still: „seit“ with the noun alone would say the line-up stands. */
@@ -643,10 +573,6 @@ export const COPY = catalogue({
     /** The account's place, one word signed in and out alike. */
     account: "Konto",
     menu: "Menü",
-    /**
-     * The theme control's name, and its three choices in the order the control shows them, the third following the
-     * device's own setting.
-     */
     theme: { label: "Darstellung", dark: "Dunkel", light: "Hell", system: "System" },
     /** Named for what the next press does. */
     sidebar: { collapse: "Seitenleiste einklappen", expand: "Seitenleiste ausklappen" },
@@ -667,10 +593,7 @@ export const COPY = catalogue({
       count === 1 ? "1\u00A0Änderung geht verloren." : `${boundBy(formatNumber(count), "Änderungen")} gehen verloren.`,
     /** While an editor's draft holds unsaved changes, which close every act of it. */
     draftUnsaved: "Gesperrt, solange Änderungen ungespeichert sind",
-    /**
-     * An editor's one lock line, muted under its title: the reasons its fields stand locked for, each once, in `LOCK`'s
-     * order, „Gesperrt seit Saisonbeginn und durch Spielplan.“; each locked field carries the lock mark at its label.
-     */
+    /** Each reason once, in `LOCK`'s order: „Gesperrt seit Saisonbeginn und durch Spielplan.“ */
     lockLine: (reasons: readonly LockReason[]) =>
       `Gesperrt ${formatList((Object.keys(LOCK) as LockReason[]).filter((by) => reasons.includes(by)).map((by) => LOCK[by]))}.`,
     /** A save refused for its fields: the fields say what, the status line that one or more are off. */
@@ -681,7 +604,6 @@ export const COPY = catalogue({
     linkInvalid: "Link nicht mehr gültig",
   },
 
-  /** The league's own name, which ends every tab title, and what an installed app calls itself. */
   brand: {
     name: "Frankfurt League",
     shortName: "FL",
