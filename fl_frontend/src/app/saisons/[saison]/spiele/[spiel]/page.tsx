@@ -8,7 +8,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { getSpielPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, publicSaisonOf } from "@/features/saisons/resolvers";
 import { eventOf, headOf, schiedsrichterOf, sidesOf, spieltagOf } from "@/features/spiele/blocks";
-import { byMinute, creditedSide } from "@/features/spiele/result";
+import { byMinute, creditedSide } from "@/features/spiele/ergebnis";
 import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
 import { ReadFolds } from "@/kit/ReadFolds";
 import { ReadPage } from "@/kit/ReadPage";

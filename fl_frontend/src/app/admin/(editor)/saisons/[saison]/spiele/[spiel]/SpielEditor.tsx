@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/result";
+import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
-import { adoptsBerichtOf, requiredOf, takesNoResult } from "@/features/spiele/spielValues";
+import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
 import { createSpielort } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
@@ -139,16 +139,16 @@ export function SpielEditor({
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
   // A result is entered on a match that was played, an abandoned one included; a no-show's is composed, and a match
   // called off or struck out carries none.
-  const resultShown = !isNoShow(sonderereignis) && !takesNoResult(sonderereignis);
-  const scored = resultShown && draft.hasResult;
+  const ergebnisShown = !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
+  const scored = ergebnisShown && draft.hasErgebnis;
   // Before the start the write takes no result: the fields stand locked, and a result stored earlier stands as it is.
-  const resultLocked = !begun;
-  const locks: LockReason[] = resultLocked ? ["untilStart"] : [];
+  const ergebnisLocked = !begun;
+  const locks: LockReason[] = ergebnisLocked ? ["untilStart"] : [];
   const elfmeterschiessen =
     scored && admitsElfmeterschiessen(phase, { tore: toreCount(draft.tore1) }, { tore: toreCount(draft.tore2) }, sonderereignis) && bothSides;
   const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
   const storedScore =
-    record.values.hasResult && record.values.tore1 !== "" && record.values.tore2 !== ""
+    record.values.hasErgebnis && record.values.tore1 !== "" && record.values.tore2 !== ""
       ? COPY.spielplan.score(
           { team1: Number(record.values.tore1), team2: Number(record.values.tore2) },
           record.values.elfmeterschiessen1 === "" || record.values.elfmeterschiessen2 === ""
@@ -225,7 +225,7 @@ export function SpielEditor({
       lead={preview}
       editor={editor}
       rules={rules}
-      requiredOf={(values) => requiredOf({ ...values, hasResult: draft.hasResult, sonderereignis }, phase)}
+      requiredOf={(values) => requiredOf({ ...values, hasErgebnis: draft.hasErgebnis, sonderereignis }, phase)}
       closed={closed}
       locks={locks}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
@@ -325,14 +325,14 @@ export function SpielEditor({
               {/* Open only once both sides stand, and closed by a Sonderereignis composing the result or leaving none. */}
               <Switch
                 label={COPY.shared.withObject(COPY.spielplan.ergebnis, "enter")}
-                name="hasResult"
-                isSelected={resultShown && draft.hasResult}
-                isDisabled={!bothSides || !resultShown}
-                isLocked={resultLocked}
-                onChange={(on) => set("hasResult", on)}
-                {...(resultLocked
+                name="hasErgebnis"
+                isSelected={ergebnisShown && draft.hasErgebnis}
+                isDisabled={!bothSides || !ergebnisShown}
+                isLocked={ergebnisLocked}
+                onChange={(on) => set("hasErgebnis", on)}
+                {...(ergebnisLocked
                   ? {}
-                  : !resultShown
+                  : !ergebnisShown
                     ? { description: COPY.spielplan.byEvent }
                     : bothSides
                       ? {}
@@ -346,7 +346,7 @@ export function SpielEditor({
                     names: ["tore1", "tore2"],
                     values: [draft.tore1, draft.tore2],
                     onChange: (side, value) => set(side === 0 ? "tore1" : "tore2", value),
-                    isLocked: resultLocked,
+                    isLocked: ergebnisLocked,
                   }}
                   // By itself on level knockout goals, and optional: left empty, the match and the bracket after it wait.
                   elfmeterschiessen={
@@ -357,7 +357,7 @@ export function SpielEditor({
                           names: ["elfmeterschiessen1", "elfmeterschiessen2"],
                           values: [draft.elfmeterschiessen1, draft.elfmeterschiessen2],
                           onChange: (side, value) => set(side === 0 ? "elfmeterschiessen1" : "elfmeterschiessen2", value),
-                          isLocked: resultLocked,
+                          isLocked: ergebnisLocked,
                         }
                       : null
                   }
@@ -369,7 +369,7 @@ export function SpielEditor({
                 />
               )}
               {/* Offered until pressed, where the fields already hold the proposal too: only the press adopts it. */}
-              {adoption !== null && !resultLocked && !draft.adopting && (
+              {adoption !== null && !ergebnisLocked && !draft.adopting && (
                 <AdoptLine
                   text={adoption.text}
                   onAdopt={() => {
@@ -412,7 +412,7 @@ export function SpielEditor({
               onChange={(id) => {
                 if (id !== null) set("sonderereignis", id);
               }}
-              {...(storedScore !== null && !resultShown ? { consequence: WORDS.resultDropped(storedScore) } : {})}
+              {...(storedScore !== null && !ergebnisShown ? { consequence: WORDS.ergebnisDropped(storedScore) } : {})}
             />
           ),
         },

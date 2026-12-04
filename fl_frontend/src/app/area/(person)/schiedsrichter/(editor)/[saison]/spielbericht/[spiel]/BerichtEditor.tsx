@@ -3,7 +3,7 @@
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { FLCardColour } from "@/core/generated/client/types";
-import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/result";
+import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
 import { CardMark } from "@/kit/CardMark";
 import { Checkbox } from "@/kit/Checkbox";
 import { Segmented } from "@/kit/ChoiceButtons";

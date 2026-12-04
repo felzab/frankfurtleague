@@ -10,9 +10,9 @@ import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
 import { mailToFacts } from "@/core/mailToFacts";
 
+import { admitsElfmeterschiessen, isNoShow } from "./ergebnis";
 import { getAdminSpiel } from "./queries";
-import { admitsElfmeterschiessen, isNoShow } from "./result";
-import { NOBODY, requiredOf, takesNoResult, valuesOf } from "./spielValues";
+import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "./spielValues";
 
 import type { LaneAnswer, SaveQuestion } from "@/core/action";
 import type {
@@ -50,7 +50,7 @@ const SaveSpiel = z.object({
       // A referee's id, `NOBODY` for a booking naming nobody, or none.
       schiedsrichter: z.union([schiedsrichterShape.shape.schiedsrichter_id, z.literal(NOBODY)]),
       payment: figure(schiedsrichterShape.shape.payment),
-      hasResult: z.boolean(),
+      hasErgebnis: z.boolean(),
       tore1: figure(z.int().min(0)),
       tore2: figure(z.int().min(0)),
       elfmeterschiessen1: figure(elfmeterschiessenShape.shape.team1),
@@ -76,7 +76,7 @@ function payloadOf(saved: FLSpielJoinedAdmin, changes: Changes): Omit<FLPatchSpi
   const schiedsrichter = changes.schiedsrichter === undefined ? stored.schiedsrichter : changes.schiedsrichter;
   const payment = changes.payment === undefined ? storedFigure(stored.payment) : changes.payment;
   const sonderereignis = changes.sonderereignis === undefined ? saved.sonderereignis : changes.sonderereignis;
-  const hasResult = changes.hasResult ?? stored.hasResult;
+  const hasErgebnis = changes.hasErgebnis ?? stored.hasErgebnis;
   const tore1 = changes.tore1 === undefined ? storedFigure(stored.tore1) : changes.tore1;
   const tore2 = changes.tore2 === undefined ? storedFigure(stored.tore2) : changes.tore2;
   const elfmeterschiessen1 = changes.elfmeterschiessen1 === undefined ? storedFigure(stored.elfmeterschiessen1) : changes.elfmeterschiessen1;
@@ -86,12 +86,12 @@ function payloadOf(saved: FLSpielJoinedAdmin, changes: Changes): Omit<FLPatchSpi
     const picked = changes[side];
     return picked === undefined ? (saved[side]?.team_id ?? null) : picked;
   };
-  const merged = { team1: pickedOf("team1"), team2: pickedOf("team2"), spielort, mietpreis, schiedsrichter, payment, hasResult };
+  const merged = { team1: pickedOf("team1"), team2: pickedOf("team2"), spielort, mietpreis, schiedsrichter, payment, hasErgebnis };
   const required = requiredOf({ ...merged, tore1, tore2, elfmeterschiessen1, elfmeterschiessen2, sonderereignis }, saved.saison_phase);
   if (required.length > 0) return { ok: false, faults: required.map((box) => fault(`changes.${box}`, "required")) };
 
   // A no-show's goals are the award the write composes, and a match called off or annulled takes none.
-  const scored = hasResult && !isNoShow(sonderereignis) && !takesNoResult(sonderereignis);
+  const scored = hasErgebnis && !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
   const sideOf = (team: string | null, tore: number | null) => (team === null ? null : { team_id: team, tore: scored ? tore : null });
   const team1 = sideOf(merged.team1, tore1);
   const team2 = sideOf(merged.team2, tore2);

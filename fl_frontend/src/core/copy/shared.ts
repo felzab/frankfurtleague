@@ -518,7 +518,7 @@ export const COPY = catalogue({
       elfmeterschiessen === null ? formatErgebnis(tore) : `${formatErgebnis(tore, elfmeterschiessen)} ${AFTER_ELFMETERSCHIESSEN}`,
     wins: (team: Words, score: Copy) => `${textOf(team)} gewinnt ${score}`,
     drawn: (score: Copy) => `Unentschieden ${score}`,
-    noResult: "Noch kein Ergebnis",
+    noErgebnis: "Noch kein Ergebnis",
     preview: (paarung: Copy, when: Copy, result: Copy | null) => lineOf([paarung, when, result]),
 
     answer: "Antwort",

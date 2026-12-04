@@ -5,7 +5,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { spieltagLabel } from "@/features/spieltage/spieltagLabel";
 
-import { isNoShow } from "./result";
+import { isNoShow } from "./ergebnis";
 
 import type { Copy, Words } from "@/core/copy";
 import type { Pair } from "@/core/format";
@@ -123,7 +123,7 @@ function namesOf(spiel: Sides): Names {
   return { team1: team1.name, team2: team2.name };
 }
 
-function resultOf(spiel: Played): Pick<SpielRowProps, "result"> {
+function ergebnisOf(spiel: Played): Pick<SpielRowProps, "result"> {
   const tore = toreOf(spiel);
   if (tore === null) return {};
   return { result: { tore, ...(spiel.elfmeterschiessen === null ? {} : { elfmeterschiessen: spiel.elfmeterschiessen }) } };
@@ -139,7 +139,7 @@ export function previewOf(spiel: Sides & Played & Pick<FLSpielJoined, "date" | "
   const { team1, team2 } = sidesOf(spiel);
   const tore = toreOf(spiel);
   const result =
-    tore !== null ? COPY.spielplan.score(tore, spiel.elfmeterschiessen) : spiel.sonderereignis === null ? COPY.spielplan.noResult : null;
+    tore !== null ? COPY.spielplan.score(tore, spiel.elfmeterschiessen) : spiel.sonderereignis === null ? COPY.spielplan.noErgebnis : null;
   return COPY.spielplan.preview(COPY.page.spiel(team1.name, team2.name), whenOf(spiel), result);
 }
 
@@ -181,7 +181,7 @@ function rowOf(spiel: Listed, when: Copy, linked = true): SpielRowProps & { id: 
     ...(linked ? { href: ROUTES.spiel.path(spiel.saison_id, spiel.id) } : {}),
     when,
     ...sidesOf(spiel),
-    ...resultOf(spiel),
+    ...ergebnisOf(spiel),
     ...befellOf(spiel),
   };
 }
@@ -254,7 +254,7 @@ export function headOf(spiel: FLSpielJoined, spieltag: Spieltag, standings: FLSp
     eyebrow,
     team1: side(team1, spiel.team1, standings.team1),
     team2: side(team2, spiel.team2, standings.team2),
-    ...resultOf(spiel),
+    ...ergebnisOf(spiel),
     ...(absent === undefined ? {} : { absent }),
   };
 }

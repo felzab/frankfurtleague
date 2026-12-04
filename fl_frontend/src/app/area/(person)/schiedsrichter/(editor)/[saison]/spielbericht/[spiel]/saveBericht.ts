@@ -13,7 +13,7 @@ import {
   SpielberichtePutSpielberichtBerichtParams,
 } from "@/core/generated/zod/inputs";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
-import { admitsElfmeterschiessen } from "@/features/spiele/result";
+import { admitsElfmeterschiessen } from "@/features/spiele/ergebnis";
 
 import { counted, requiredOf, UNKNOWN_SPIELER, valuesOf } from "./berichtValues";
 

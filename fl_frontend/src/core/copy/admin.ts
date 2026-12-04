@@ -216,7 +216,7 @@ export const ADMIN_COPY = catalogue({
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,
     onSpieltag: "Spielt schon an diesem Spieltag",
     /** An event after which the match carries no result, chosen over a stored one. */
-    resultDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
+    ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
     fromReport: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
     event: "Ereignis",
     notAsked: "Noch nicht angefragt",

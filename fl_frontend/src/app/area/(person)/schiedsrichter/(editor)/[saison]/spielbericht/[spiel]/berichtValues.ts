@@ -1,5 +1,5 @@
 import { FLSpielberichtSonderereignis } from "@/core/generated/client/types";
-import { admitsElfmeterschiessen, creditedSide } from "@/features/spiele/result";
+import { admitsElfmeterschiessen, creditedSide } from "@/features/spiele/ergebnis";
 
 import type {
   FLCardColour,

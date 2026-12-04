@@ -10,10 +10,10 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { adminMatchName, adminSpielChipOf, eventOf, previewOf, quelleWords } from "@/features/spiele/blocks";
+import { byMinute, creditedSide, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
-import { byMinute, creditedSide, isNoShow } from "@/features/spiele/result";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
-import { NOBODY, takesNoResult, valuesOf } from "@/features/spiele/spielValues";
+import { NOBODY, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
 import { spielerName } from "@/features/spieler/spielerName";
 import { createSpielort } from "@/features/spielorte/createSpielort";
 import { AGREED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, owedChip } from "@/kit/stateChips";
@@ -120,13 +120,13 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
       : {
           version: bericht.version,
           text: WORDS.fromReport(words.title),
-          values: { sonderereignis: event, hasResult: false, tore1: "", tore2: "" },
+          values: { sonderereignis: event, hasErgebnis: false, tore1: "", tore2: "" },
         };
   }
   if (tore1 === null || tore2 === null) return null;
   const values: Partial<SpielValues> = {
     sonderereignis: event,
-    hasResult: true,
+    hasErgebnis: true,
     tore1: String(tore1),
     tore2: String(tore2),
     elfmeterschiessen1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
@@ -288,7 +288,7 @@ export default async function SpielEditorPage({ params }: Props) {
     { id: "", label: COPY.spielplan.sonderereignis.none },
     ...Object.values(FLSonderereignis).map((event): Option => {
       const label = SONDEREREIGNISSE[event];
-      if (!begun && !takesNoResult(event)) return { id: event, label, isDisabled: true, note: ADMIN_COPY.untilStart };
+      if (!begun && !takesNoErgebnis(event)) return { id: event, label, isDisabled: true, note: ADMIN_COPY.untilStart };
       return !bothSides && isNoShow(event) ? { id: event, label, isDisabled: true, note: ADMIN_COPY.bothTeamsLocked } : { id: event, label };
     }),
   ];

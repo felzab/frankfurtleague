@@ -1,4 +1,4 @@
-import { admitsElfmeterschiessen, isNoShow } from "./result";
+import { admitsElfmeterschiessen, isNoShow } from "./ergebnis";
 
 import type { CalendarDay, TimeOfDay } from "@/core/format";
 import type { FLSaisonPhase, FLSonderereignis, FLSpielJoinedAdmin } from "@/core/generated/client/types";
@@ -22,7 +22,7 @@ export type SpielValues = {
   mietpreis: string;
   schiedsrichter: string | null;
   payment: string;
-  hasResult: boolean;
+  hasErgebnis: boolean;
   tore1: string;
   tore2: string;
   elfmeterschiessen1: string;
@@ -32,13 +32,13 @@ export type SpielValues = {
 };
 
 /** An event after which the match carries no result at all, which the write refuses goals beside. */
-export const takesNoResult = (sonderereignis: string | null) => sonderereignis === "ausgefallen" || sonderereignis === "annulliert";
+export const takesNoErgebnis = (sonderereignis: string | null) => sonderereignis === "ausgefallen" || sonderereignis === "annulliert";
 
 /** A figure as a box holds it, the text typed, or as the save reads it, a number; empty as `""` or `null`. */
 type Figure = string | number | null;
 
 /** The match's values `requiredOf` judges, a figure as typed or as read, no event as `null` or `""`. */
-export type RequiredValues = Pick<SpielValues, "team1" | "team2" | "spielort" | "schiedsrichter" | "hasResult"> & {
+export type RequiredValues = Pick<SpielValues, "team1" | "team2" | "spielort" | "schiedsrichter" | "hasErgebnis"> & {
   readonly [Box in "mietpreis" | "payment" | "tore1" | "tore2" | "elfmeterschiessen1" | "elfmeterschiessen2"]: Figure;
 } & { readonly sonderereignis: FLSonderereignis | "" | null };
 
@@ -50,7 +50,7 @@ const isBlank = (value: Figure) => value === null || value === "";
  */
 export function requiredOf(values: RequiredValues, saisonPhase: FLSaisonPhase): readonly (keyof RequiredValues)[] {
   const event = values.sonderereignis === "" ? null : values.sonderereignis;
-  const scored = values.hasResult && !isNoShow(event) && !takesNoResult(event);
+  const scored = values.hasErgebnis && !isNoShow(event) && !takesNoErgebnis(event);
   const sideOf = (team: string | null, tore: Figure) => (team === null ? null : { tore: scored && !isBlank(tore) ? Number(tore) : null });
   // One typed before the goals moved off level is dropped, as the write drops it, so it is judged only where it stands.
   const takesElfmeterschiessen = admitsElfmeterschiessen(
@@ -92,7 +92,7 @@ const figure = (value: number | null | undefined) => (value === null || value ==
  * unticked.
  */
 export function valuesOf(spiel: FLSpielJoinedAdmin): SpielValues {
-  const hasResult = spiel.ergebnis !== null && !isNoShow(spiel.sonderereignis);
+  const hasErgebnis = spiel.ergebnis !== null && !isNoShow(spiel.sonderereignis);
   return {
     team1: spiel.team1?.team_id ?? null,
     team2: spiel.team2?.team_id ?? null,
@@ -103,9 +103,9 @@ export function valuesOf(spiel: FLSpielJoinedAdmin): SpielValues {
     mietpreis: figure(spiel.spielort?.mietpreis),
     schiedsrichter: spiel.schiedsrichter === null ? null : (spiel.schiedsrichter.schiedsrichter_id ?? NOBODY),
     payment: figure(spiel.schiedsrichter?.payment),
-    hasResult,
-    tore1: hasResult ? figure(spiel.team1?.tore) : "",
-    tore2: hasResult ? figure(spiel.team2?.tore) : "",
+    hasErgebnis,
+    tore1: hasErgebnis ? figure(spiel.team1?.tore) : "",
+    tore2: hasErgebnis ? figure(spiel.team2?.tore) : "",
     elfmeterschiessen1: figure(spiel.elfmeterschiessen?.team1),
     elfmeterschiessen2: figure(spiel.elfmeterschiessen?.team2),
     sonderereignis: spiel.sonderereignis ?? "",
