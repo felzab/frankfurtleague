@@ -39,12 +39,8 @@
       }
     },
     "phone": {
-      "administrator": "admin.telefon@example.com",
       "twoDevices": { "first_name": "Gustav", "last_name": "Gerber", "address": "gustav.gerber@example.com" },
-      "mover": { "first_name": "Dora", "last_name": "Dahl", "address": "dora.dahl@example.com" },
-      "leaver": { "first_name": "Ingo", "last_name": "Imhof", "address": "ingo.imhof@example.com" },
       "applicants": { "declined": "Birke" },
-      "departing": { "team": "Esche", "fixture": "Esche vs. Birke" },
       "entered": { "team": "Weide" },
       "kaderPupil": "Lena",
       "contact": {

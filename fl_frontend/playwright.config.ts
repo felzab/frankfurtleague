@@ -48,7 +48,7 @@ type DesktopOnly = "administrator" | "mover" | "leaver" | "departing" | "entered
  * The options of the journeys both projects run: a project's people, clubs, fixtures and link as the seed writes them,
  * beside the new school its applicant journey types.
  */
-function optionsOf(project: typeof DESKTOP, accepted: string): Omit<JourneyOptions, DesktopOnly> {
+function optionsOf(project: typeof PEOPLE.projects.phone, accepted: string): Omit<JourneyOptions, DesktopOnly> {
   return {
     twoDevices: project.twoDevices.address,
     applicants: { accepted, declined: project.applicants.declined },
