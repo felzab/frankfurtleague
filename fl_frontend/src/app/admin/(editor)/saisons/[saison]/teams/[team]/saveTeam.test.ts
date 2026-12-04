@@ -37,9 +37,8 @@ const { saveTeam } = await import("./saveTeam");
 const written = () => backend.sent.filter(({ method }) => method === "PATCH").map(({ body }) => body);
 
 describe("a club's save", () => {
-  // The write replaces both documents whole: a field left alone sent as anything but stored erases a club's address or
-  // its description, and the bar still says „Gespeichert“. The stored count in the editor's place would write over
-  // someone else's save.
+  // The write replaces both documents whole, so a field sent as anything but stored erases a club's address under
+  // „Gespeichert“, and the stored count in the editor's place would write over someone else's save.
   it("sends what it changes with the rest as stored, on the count the editor read", async () => {
     const answer = await saveTeam({ id: TEAM_ID, saison_id: SAISON, version: EDITOR_VERSION, changes: { name: "Goethe 2" } });
 

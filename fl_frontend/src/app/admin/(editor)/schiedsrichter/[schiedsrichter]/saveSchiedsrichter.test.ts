@@ -37,8 +37,8 @@ signedInRequest();
 const { saveSchiedsrichter } = await import("./saveSchiedsrichter");
 
 describe("a referee's save", () => {
-  // The write replaces the record whole: a field left alone sent as anything but stored erases it, and the save still
-  // answers „Gespeichert“. The stored count in the editor's place would write over someone else's save.
+  // The write replaces the record whole, so a field sent as anything but stored erases it under „Gespeichert“, and the
+  // stored count in the editor's place would write over someone else's save.
   it("sends what it changes with the rest as stored, on the count the editor read", async () => {
     const answer = await saveSchiedsrichter({
       id: SCHIEDSRICHTER_ID,

@@ -34,8 +34,8 @@ export const enterBan = action({
   input: BanForm,
   boxes: ["email", "ban_reason"],
   run: async ({ email, ban_reason }, { dryRun }) => {
-    // Read ahead of the write, so the ban owes its own notice in its own transaction; a store that cannot say throws
-    // here, and nothing is written. The dry run judges no notice, so it asks no store.
+    // Read before the write, so the ban owes its notice in its own transaction and a store that cannot say throws with
+    // nothing written, and skipped on the dry run, which judges no notice.
     const account = !dryRun && (await accountStandsAt(email));
 
     try {

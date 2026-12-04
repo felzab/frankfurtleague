@@ -76,9 +76,8 @@ beforeEach(() => {
   vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
 });
 
-// The layout stands above the team and the season and is handed neither, so a frame that took the person's first
-// team, or every season they hold anywhere, still draws four links, a season button and an account row that all read
-// as some team's.
+// The layout is handed neither the team nor the season, so a frame that took the person's first team, or every season
+// they hold anywhere, still draws four links, a season button and an account row that read as some team's.
 describe("a team's frame for a person holding two teams", () => {
   it("leads its four pages to the team and the season of the address, offers that team's seasons alone and names it in the account row", async () => {
     await renderAt(ROUTES.teamKader.path, AHORN, "2026");

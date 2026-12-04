@@ -38,8 +38,8 @@ const { sent: asked } = serveBackend(answerFromTheBackend);
 /** What Cloudflare's published test site key mints (https://developers.cloudflare.com/turnstile/troubleshooting/testing/). */
 const BOT_CHECK_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 
-// Cloudflare's verdict, asked over the network by the real bot check: it passes the token every attempt posts and
-// answers nothing else, which fails the case. This file's subject is what the gate does past the check.
+// Cloudflare's verdict, asked over the network by the real bot check, passing the token every attempt posts and
+// answering nothing else, which fails the case.
 serveHost("https://challenges.cloudflare.com", ({ method, url, body }) =>
   method === "POST" && url.pathname === "/turnstile/v0/siteverify" && (body as { response?: string }).response === BOT_CHECK_TOKEN
     ? { success: true, "error-codes": [] }

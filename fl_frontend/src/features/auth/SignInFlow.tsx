@@ -68,8 +68,8 @@ export function SignInFlow({ next, siteKey, rules }: { next: string; siteKey: st
 
       const refusal = await clientRefusal((authClient) => authClient.signIn.emailOtp({ email: address, otp: code }));
 
-      // A full document load and never a soft navigation: the session has just changed, so every payload the
-      // router holds was rendered for somebody signed out. The view stays busy until the document goes.
+      // A full document load, never a soft navigation, since every payload the router holds was rendered for somebody
+      // signed out, the view staying busy until the document goes.
       if (refusal === null) return leaveDocumentFor(landing);
 
       setChecking(false);

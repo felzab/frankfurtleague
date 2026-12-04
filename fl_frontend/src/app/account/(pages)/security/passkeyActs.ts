@@ -18,8 +18,8 @@ import { COPY } from "@/core/copy/shared";
 const PasskeyId = z.string().min(1).max(64);
 
 /**
- * The name a holder gives a passkey. A bound nobody else sets: the plugin takes any non-empty string, and the name is
- * drawn in a row and in the browser's own prompt, where a longer one breaks both.
+ * The bound of the name a holder gives a passkey, since the plugin takes any non-empty string and a longer name breaks
+ * its row and the browser's own prompt.
  */
 const PASSKEY_NAME_MAX = 50;
 

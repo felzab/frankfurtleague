@@ -25,8 +25,8 @@ const SIGNING_HEADERS = [
 ] as const;
 
 /**
- * The status carries the meaning: anything but 200 starts a retry schedule of about thirty-two hours, after which Resend
- * disables the endpoint and notifies the account.
+ * Each answer's status carries the meaning, since anything but 200 starts a retry schedule of about thirty-two hours,
+ * after which Resend disables the endpoint and notifies the account.
  */
 // Built per call and never held at module scope: a `Response` carries a body stream that is consumed once, so a shared
 // instance answers the second request of its kind with an unusable body.
@@ -73,8 +73,8 @@ function outboxStateFrom({ type, data }: OutboxEvent): FLOutboxEventPayload["sta
 }
 
 /**
- * The write one event asks for, or `null` where it asks none: an event about no row and one that leaves no state. Every
- * `null` is answered 200, so the provider neither retries it nor disables the endpoint over it.
+ * The write one event asks for, or `null` for an event about no row or leaving no state, which is answered 200 so the
+ * provider neither retries it nor disables the endpoint over it.
  */
 function readOutboxEvent(raw: unknown): FLOutboxEventPayload | null {
   const read = OutboxEventSchema.safeParse(raw);
@@ -120,8 +120,8 @@ export async function POST(request: NextRequest) {
   const headers = Object.fromEntries(SIGNING_HEADERS.map(([sent, read]) => [read, request.headers.get(sent) ?? ""]));
 
   if (!signedByProvider(raw, headers)) {
-    // 400 rather than 503: neither a forgery nor a timestamp outside the verifier's tolerance is worth the provider's
-    // retries. Nothing of the body reaches the line.
+    // 400 rather than 503, since neither a forgery nor a timestamp outside the verifier's tolerance is worth the
+    // provider's retries, on a line that carries nothing of the body.
     logger.warn("mail.delivery_unsigned");
     return NO_SIGNATURE();
   }

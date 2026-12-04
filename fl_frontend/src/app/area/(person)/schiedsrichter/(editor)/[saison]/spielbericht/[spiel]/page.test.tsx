@@ -16,8 +16,8 @@ const TOM = "64b00000000000000000000d";
 const pupil = (spieler_id: string, nummer: string, first_name: string) => ({ spieler_id, nummer, first_name, last_name: "Muster" });
 
 /**
- * A played fixture whose report was written before the knockout correction put Birke on side 1 in Ahorn's place: its
- * goal names Ahorn's Mia. On side 2, the club unchanged, its card names Lena, who has since left the squad.
+ * A played fixture whose report predates the knockout correction that put Birke on side 1 in Ahorn's place, its goal
+ * naming Ahorn's Mia and its card on the unchanged side 2 naming Lena, who has since left the squad.
  */
 const READ: FLSpielberichtSchiedsrichterResponse = {
   spiel: {

@@ -44,8 +44,8 @@ const spieltag = (saison_phase: FLSaisonPhase, spiele: ReturnType<typeof spiel>[
   }) as FLSpielplanSpieltag;
 
 describe("the K.-o.-Baum read from the knockout matchdays", () => {
-  // The draw numbers the quarter-finals 1 to 4 but wires them crosswise: 3 and 1 feed the first semi-final, 4 and
-  // 2 the second. Drawn in number order, a semi-final would stand under two matches that do not feed it.
+  // The draw wires the quarter-finals crosswise, 3 and 1 feeding the first semi-final and 4 and 2 the second, so drawn
+  // in number order a semi-final would stand under two matches that do not feed it.
   it("orders each round so a match stands under the two its sides' winners come from, the third place apart", () => {
     const tree = treeOf([
       spieltag("viertelfinale", [

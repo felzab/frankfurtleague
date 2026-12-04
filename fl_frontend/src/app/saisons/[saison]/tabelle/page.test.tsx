@@ -72,9 +72,8 @@ async function barsOf(rows: FLTabelleRow[]): Promise<Record<string, TabelleTable
   );
 }
 
-// The mark tells a visitor which clubs go on to the K.-o.-Runde: one place off, or a level pair said as settled, names
-// the wrong qualifiers with nothing failing. These cases hear it as a screen reader does; the coloured edge a sighted
-// visitor sees beside it is the page's look, which no case here reads.
+// The mark tells a visitor which clubs go on to the K.-o.-Runde, so one place off, or a level pair said as settled,
+// names the wrong qualifiers with nothing failing, heard here as a screen reader hears it.
 describe("the Tabelle's spoken qualification mark", () => {
   it("marks the places up to the qualifier count, and none below it", async () => {
     expect(await barsOf([row("a", 1), row("b", 2), row("c", 3), row("d", 4)])).toStrictEqual({
