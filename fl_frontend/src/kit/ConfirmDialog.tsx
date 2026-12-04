@@ -29,21 +29,15 @@ import type { HeldOpen } from "./useOpenUntilHidden";
 /** What an act answering nothing reads as: handed to the control that asked, which answers it where it stands. */
 const HANDED: ActionAnswer<unknown> = { ok: true, value: undefined };
 
-/** A question's words; `V` narrows its verb to those a toast can word as done (`DoneVerb`) where its holder needs it. */
+/** A question's words; `V` narrows its verb to those a toast can word as done where its holder needs it. */
 export type ConfirmWords<V extends Verb = Verb> = {
   /** The act, which names the question and the button that does it. */
   verb: V;
   /** The record the act touches: „Passkey“ asks „Passkey löschen?“. */
   subject: Copy;
-  /**
-   * One sentence built from the data: what the act does and to how much, where the question does not already say it.
-   * A question without one draws no description, so React Aria names none for the alert dialog.
-   */
+  /** One sentence built from the data, where the question does not already say it. */
   consequence?: Copy;
-  /**
-   * What the sentence is about, as label and value rows under it: a move's old and new slot and whom it mails, or the
-   * counts an act removes. A question whose sentence says it all takes none.
-   */
+  /** What the sentence is about, as label and value rows under it, such as a move's old and new slot. */
   facts?: ReadonlyArray<Fact>;
   tone: Tone;
 };
@@ -52,19 +46,13 @@ export type ConfirmWords<V extends Verb = Verb> = {
 export type Tone = "danger" | "primary";
 
 /**
- * The button opening a question or a dialog, which the question or the dialog draws (`TriggerButton`), so its look
- * follows the act's tone and no caller chooses it for a destroying act: an act whose tone is `danger` takes the outlined
- * danger look (`askingLook`) and takes no `variant`; any other takes the look `variant` names, secondary unless it is
- * the page's main act.
+ * The button opening a question or a dialog, drawn by it so that its look follows the act's tone, a destroying act
+ * taking the outlined danger look and no `variant`.
  */
 export type Trigger<T extends Tone = Tone> = {
   label: Copy;
   isBusy?: boolean;
-  /**
-   * Why the act cannot run on the record as it stands, which the page read: the button, in the same look, answers a
-   * press with the reason (`Button`'s `locked`), and stands outside the dialog's trigger, which would open the question
-   * behind the reason. `true` where the editor's lock line already says why.
-   */
+  /** Why the act cannot run, `true` where the editor's lock line already says why. */
   locked?: Copy | true;
   leadingIcon?: IconName;
   isDisabled?: boolean;
@@ -86,12 +74,7 @@ export function TriggerButton({ trigger, tone }: { trigger: Trigger; tone: Tone 
 
 type ActTransition = ReturnType<typeof useTransition>;
 
-/**
- * What opens the question: its own trigger, which it draws, or the open state another control holds, as the kit's
- * `Dialog` takes it. A button opening a question is a `trigger`, but for a form's own press that asks first, whose form
- * holds the open state: `QuestionForm`'s, a mailed page's refusal (`OneShotForm`), and a way out of an editor holding
- * unsaved changes (`LeaveQuestion`).
- */
+/** What opens the question: its own trigger, or, for a form's own press that asks first, the open state it holds. */
 type Opening<T extends Tone> =
   | {
       question: ConfirmWords & { tone: T };
@@ -101,9 +84,8 @@ type Opening<T extends Tone> =
     }
   | ({
       /**
-       * The question's words, or `null` for one its holder has not asked yet, such as the save bar's before any save
-       * was held back: mounted closed from the first render, as a held dialog must be, it has nothing to say. A touch's
-       * holder mounts the sign-in client's chunk with it, ahead of the question it will ask.
+       * The question's words, or `null` for one its holder has not asked yet, since a held question is mounted closed
+       * from the first render, with nothing yet to say.
        */
       question: ConfirmWords | null;
       /** The open state, held by the control that asks, such as the save bar a held-back save answers on. */
@@ -114,29 +96,23 @@ type Opening<T extends Tone> =
 /** What a holder of a question's or a dialog's open state may also hold: the act's running, lifted up to it. */
 export type HeldAct = {
   /**
-   * The holder's transition, which the act runs in instead of the question's or the dialog's own, so the holder shows
-   * the act running where its press stands and refuses a second press while it does: a touched act runs after its
-   * question or dialog closed, and a held one draws no trigger to show it on.
+   * The holder's transition, which the act runs in so that the holder shows it running, since a touched act runs after
+   * its question closed and a held one draws no trigger to show it on.
    */
   transition?: ActTransition;
 };
 
 type Confirming = {
   /**
-   * Does the act. The dialog closes once it has run, unless the act answers with a refusal, such as a venue still
-   * booked, or throws, as a lost answer does: the dialog then stays open with the refusal in its status line beside
-   * the acts, a throw worded as every form's send words it, the page read again only where the frontend answered
-   * (`answering`). An act answering nothing hands its running to the control that asked, such as the save bar's send,
-   * which answers it on its own line, so the question closes and says nothing.
+   * The act, whose refusal or throw keeps the question open with its line, while an act answering nothing closes it
+   * silently, since the control that asked answers it.
    */
   onConfirm: () => void | Promise<void> | Promise<ActionAnswer<unknown>>;
 };
 
 /**
- * Who words a done act's toast where its answer brings no note, so no act that toasts asks under a verb the catalogue
- * has no done word for: its verb (`DoneVerb`); the holder, in its own word (`done`), as a Konto box says its act; or
- * nobody, for an act answering nothing, which hands its running to the control that asked. That last takes no touch:
- * a refused touch answers after the question closed, and only a toast is left to say it.
+ * Who words a done act's toast where its answer brings no note, an act answering nothing taking no touch, since a
+ * refused touch answers after the question closed and only a toast is left to say it.
  */
 type DoneWord =
   | { question: { verb: DoneVerb } | null; done?: never }
@@ -146,12 +122,7 @@ type DoneWord =
 /** The done words by verb, read where the props' type has already tied a toasting act to a verb holding one. */
 const DONE_WORDS: Readonly<Partial<Record<Verb, Copy>>> = COPY.shared.toast.done;
 
-/**
- * The passkey touch the act's button asks ahead of `onConfirm`, for an act on its fixed list an administrator presses,
- * whose `onConfirm` posts the address the page was drawn for, which the server holds the touch to (`usePasskeyTouch`).
- * The press closes the question for good before the browser asks, and the act answers in a toast, its refusal as well
- * as its done answer.
- */
+/** The passkey touch asked ahead of `onConfirm`, which posts the address the server holds the touch to. */
 type Touch = { touch?: true };
 
 /** A question as the part asking it is handed it, before that part opens it its own way: its words and its act. */
@@ -160,20 +131,8 @@ export type ConfirmQuestion = ConfirmWords<DoneVerb> & Confirming & Touch;
 type ConfirmDialogProps<T extends Tone> = Confirming & DoneWord & Touch & Opening<T>;
 
 /**
- * The question before an act that cannot be undone: the act and its record, one short sentence of consequence where
- * the question does not already say it, over the facts it rests on, as the „Spiel verlegt“ mail sets a move's slots as
- * rows, „Zurück“ and the act's verb, the status line beside them as every form's stands beside its acts. It has no
- * close mark; Escape and „Zurück“ are the way out, both closed while the act runs, whose answer is the question's to
- * show. A refusal stands until the next press or until the dialog closes; the line is empty while the act runs, the
- * last refusal being none to the press still running. A refusal marked `warn` is an act that partly happened: its line reads in the warn tone, and its
- * button stays, since a second press finishes what the first left. A done act closes the question, which leaves
- * nothing in it to read, and says itself in a toast: the answer's note, else the holder's own word (`done`), else its
- * verb's done word (`COPY.shared.toast.done`).
- *
- * An act behind the passkey touch is asked as an identity check is, with no modal standing (`Touch`): React Aria's modal
- * makes the rest of the page inert, and a password manager draws its prompt in the page. The final press closes the
- * question, then asks the touch and runs the act, its answer a toast, the trigger busy until it lands, or the press of
- * the holder of the open state, which hands its own transition for it (`HeldAct`).
+ * The question before an act that cannot be undone, a touched act closing it before the touch, since its modal makes
+ * the page inert and a password manager draws its prompt in the page.
  */
 export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
   const { trigger, open, onConfirm, touch, question: words } = props;
@@ -182,9 +141,8 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
   const ownAct = useTransition();
   const [isBusy, startAct] = props.transition ?? ownAct;
   const [refusal, setRefusal] = useState<FormStatus>(null);
-  // A refusal goes with the dialog however it closes, its holder's state or the page hiding included, so it never
-  // greets the next opening: reset while rendering, as React's guide adjusts state to a changed prop. Reset as it opens
-  // too, since an answer still on its way when the page hid the question arrives after it closed.
+  // A refusal is reset while rendering whenever the question closes or opens, since an answer still on its way when the
+  // page hid the question arrives after it closed.
   const [wasOpen, setWasOpen] = useState(isOpen);
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen);
@@ -198,15 +156,13 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
 
   const confirm = (verb: Verb) => {
     const done = props.done ?? DONE_WORDS[verb];
-    // An act handed to the control that asked raises no toast of the question's: that control answers it. Only such an
-    // act asks under a verb with no done word (`DoneWord`).
+    // An act handed to the control that asked raises no toast of the question's, since that control answers it.
     const toast = (answer: ActionAnswer<unknown>) => {
       if (answer !== HANDED && done !== undefined) toastAnswer(answer, done);
     };
     if (touch !== undefined) {
-      // Closed in the press, outside its transition, whose updates wait for the whole act: the close is a press's update,
-      // which React commits with its effects, React Aria's lifting of the modal's `inert` among them, before the touch's
-      // first `await` resumes, so before the browser asks.
+      // Closed in the press, outside the transition whose updates wait for the whole act, so that React lifts the
+      // modal's `inert` before the touch's first `await` resumes and the browser asks.
       setOpen(false);
       startAct(async () => toast(await act(undefined)));
       return;

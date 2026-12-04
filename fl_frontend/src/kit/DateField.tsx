@@ -79,11 +79,8 @@ function MonthCalendar() {
 }
 
 /**
- * Judges a date again when a bound it is held to moves while it shows that bound's mark. React Aria draws a box's
- * verdict when the box's own value is committed or its form pressed, so a bound another box sets, as a span's end takes
- * its start, would leave the mark standing over a value that now meets it. A box showing no such mark waits for the
- * press, as every box does, and one showing the server's fault keeps it. It draws nothing, and stands inside the picker
- * for the picker's state.
+ * Judges a date again when a bound another box sets moves while the date shows that bound's mark, since React Aria
+ * judges a box only on its own commit or the form's press.
  */
 function BoundMark({ minValue, maxValue }: { minValue: CalendarDay | undefined; maxValue: CalendarDay | undefined }) {
   const state = useContext(DatePickerStateContext);
@@ -95,10 +92,7 @@ function BoundMark({ minValue, maxValue }: { minValue: CalendarDay | undefined; 
   return null;
 }
 
-/**
- * Enter a date: segmented in German order, with the calendar button beside it. The value is the stored `YYYY-MM-DD`
- * day, so no page handles a date library's objects; a form receives the same string.
- */
+/** A date in German order, its value the stored `YYYY-MM-DD` day, so that no page handles a date library's objects. */
 export function DateField({
   label,
   description,
@@ -114,7 +108,7 @@ export function DateField({
   label: Words;
   description?: Copy;
   consequence?: Copy;
-  /** Held fixed by its record: read-only, its label marked with the lock (`useFieldLock`). */
+  /** Held fixed by its record: read-only, its label marked with the lock. */
   isLocked?: boolean;
   name?: string;
   value?: CalendarDay | null;

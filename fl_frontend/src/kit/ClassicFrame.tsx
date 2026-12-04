@@ -47,10 +47,7 @@ function FooterGroup({ heading, links, prefetch }: { heading: Copy; links: Reado
   );
 }
 
-/**
- * The classic public frame: the band with the logo, its links and „Konto“, the way to the sign-in, at the top, and the
- * footer at the foot. Each page's template writes its title and its content through `ClassicPage` and `ClassicTitle`.
- */
+/** The classic public frame: the band with the logo, its links and „Konto“ at the top, and the footer at the foot. */
 export function ClassicFrame({
   links,
   signIn,
@@ -75,7 +72,7 @@ export function ClassicFrame({
     <div
       data-kit-frame="classic"
       className="flex min-h-dvh flex-col">
-      {/* A picture of its own in a page's cross-fade, so the page scrolled under it is not drawn over it (`tokens.css`). */}
+      {/* A picture of its own in a page's cross-fade, so the page scrolled under it is not drawn over it. */}
       <header className="sticky top-0 z-20 shrink-0 bg-brand-solid px-4 text-on-brand [--focus-ring:var(--on-brand)] [view-transition-name:band] lg:px-8">
         <div className="@container mx-auto flex h-(--classic-header) w-full max-w-classic items-center gap-2 lg:gap-8">
           <Brand ground="band" />
@@ -120,7 +117,7 @@ export function ClassicFrame({
                 heading={COPY.template.liga}
                 links={liga}
               />
-              {/* The legal pages, which no link standing on every page prefetches (`LEGAL_PAGES`). */}
+              {/* The legal pages, which no link standing on every page prefetches. */}
               <FooterGroup
                 heading={COPY.template.legal}
                 links={legal}
