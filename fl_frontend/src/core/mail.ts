@@ -144,23 +144,36 @@ type DrainCount = Record<FLOutboxResultOutcome, number>;
 
 const no = (): DrainCount => ({ sent: 0, repeated: 0, abandoned: 0, held: 0, ignored: 0 });
 
-/** Every drain's counts since the hourly pass last took them, whichever started the drain: a write's or the pass. */
-let sinceLastPass = no();
+interface DrainState {
+  /** Every drain's counts since the hourly pass last took them, whichever started the drain: a write's or the pass. */
+  sinceLastPass: DrainCount;
+  /** The one drain this process runs, and the one every call made while it runs waits on. */
+  running: Promise<void> | undefined;
+  after: Promise<void> | undefined;
+}
+
+const DRAIN_STATE = Symbol.for("frankfurtleague.mail.drain");
+
+/**
+ * Held on `globalThis` under a registered symbol, as Next's `after` reference holds its request context: the build gives
+ * the instrumentation hook's scheduler and the writes each a copy of this module, and the state is one for the process.
+ */
+const state: DrainState = ((globalThis as { [DRAIN_STATE]?: DrainState })[DRAIN_STATE] ??= {
+  sinceLastPass: no(),
+  running: undefined,
+  after: undefined,
+});
 
 /**
  * What every drain in this process settled since the last call, `abandoned` the mails the heartbeat reports: a mail is
  * given up by whichever drain meets it, and most drains are a write's.
  */
 export function takeDrainCounts(): DrainCount {
-  const taken = sinceLastPass;
-  sinceLastPass = no();
+  const taken = state.sinceLastPass;
+  state.sinceLastPass = no();
 
   return taken;
 }
-
-/** The one drain this process runs, and the one every call made while it runs waits on. */
-let drainRunning: Promise<void> | undefined;
-let drainAfter: Promise<void> | undefined;
 
 /**
  * Every mail owed now: claimed a page at a time, each sent, and each outcome reported as its send returns, so a drain
@@ -171,21 +184,21 @@ let drainAfter: Promise<void> | undefined;
  * lapses.
  */
 export function drainOutbox(): Promise<void> {
-  if (drainRunning !== undefined) {
+  if (state.running !== undefined) {
     // One drain for every call made while one runs, started from the first such call's context, so its lines carry that
     // caller's trace rather than the running drain's.
     const after = () => {
-      drainAfter = undefined;
+      state.after = undefined;
       return drainOutbox();
     };
-    drainAfter ??= drainRunning.then(after, after);
-    return drainAfter;
+    state.after ??= state.running.then(after, after);
+    return state.after;
   }
 
   const run = drain().finally(() => {
-    drainRunning = undefined;
+    state.running = undefined;
   });
-  drainRunning = run;
+  state.running = run;
 
   return run;
 }
@@ -194,7 +207,7 @@ export function drainOutbox(): Promise<void> {
 async function drain(): Promise<void> {
   for (;;) {
     const { lease, mails, abandoned } = await outboxPostHandout();
-    sinceLastPass.abandoned += abandoned;
+    state.sinceLastPass.abandoned += abandoned;
     if (lease === null) return;
 
     for (const mail of mails) {
@@ -202,7 +215,7 @@ async function drain(): Promise<void> {
       // The provider's name for a refusal is its own token, kept only where the endpoint takes it: the outcome stands
       // without one.
       const { outcome } = await outboxPostResult(OutboxPostResultBody.safeParse(report).data ?? { ...report, delivery_reason: null });
-      sinceLastPass[outcome] += 1;
+      state.sinceLastPass[outcome] += 1;
     }
   }
 }

@@ -99,13 +99,16 @@ describe("one drain of the Postausgang", () => {
   });
 
   /* Most drains are a write's, and a mail is given up by whichever drain meets it: the hourly pass's heartbeat reads every
-     drain's count since the last, or a mail given up behind a write never reaches `/fail`. */
-  it("counts every drain's outcomes until the pass takes them, and starts again from none", async () => {
+     drain's count since the last, or a mail given up behind a write never reaches `/fail`. The build gives the writes a
+     copy of this module of their own, which a fresh import stands for. */
+  it("counts every drain's outcomes until the pass takes them, whichever copy of the module ran it", async () => {
     claims = [{ mails: [], abandoned: 1 }];
     await drainOutbox();
+    vi.resetModules();
+    const writes = await import("./mail");
     claims = [{ mails: [handed(1)], abandoned: 0 }];
     provider = () => Response.json({ name: "validation_error" }, { status: 422 });
-    await drainOutbox();
+    await writes.drainOutbox();
 
     expect(takeDrainCounts()).toStrictEqual({ sent: 0, repeated: 0, abandoned: 2, held: 0, ignored: 0 });
     expect(takeDrainCounts()).toStrictEqual({ sent: 0, repeated: 0, abandoned: 0, held: 0, ignored: 0 });
