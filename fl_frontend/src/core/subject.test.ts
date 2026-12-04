@@ -549,25 +549,6 @@ describe("the guard across one render pass", () => {
     beginRenderPass();
     assert.ok((await getAdminSession()) !== first, "a second request was handed the first one's session");
   });
-
-  /* Each guard called once, so each one's own memo is idle and the count is the reads the three share: the session
-     read's and the lookup's. */
-  it("reads the session once for the person guard, the account guard and the administrator's guard of one render pass", async () => {
-    const { getAccountSession } = await import("./auth/guards");
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    madeByPasskey(store, row);
-    arriveAs(cookie);
-    const oneGuard = await readsOfOneGuard(getSubjectSession);
-    const readsBefore = headerReads();
-
-    const answers = await Promise.all([getSubjectSession(), getAccountSession(), getAdminSession()]);
-
-    assert.ok(
-      answers.every((answer) => answer !== null),
-      "a guard refused, so the count below counts a refusal",
-    );
-    expect(headerReads() - readsBefore, "the guards of one render pass each read the session").toBe(oneGuard);
-  });
 });
 
 /* React's `cache` keeps nothing outside a render, so an action's body holds the administrator's judgement on

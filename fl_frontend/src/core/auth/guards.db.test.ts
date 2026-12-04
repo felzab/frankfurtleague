@@ -132,6 +132,7 @@ describe("the account and passkey pages, each across one render pass", () => {
       assert.ok(await getSubjectSession(), "the person guard refused the administrator");
       const served = await getAccountSession();
       assert.ok(served, "the account page's guard refused the administrator, so the count below counts a refusal");
+      assert.ok(await getAdminSession(), "the administrator's guard refused the administrator");
       await Promise.all([heldPasskeysOf(served), devicesOf(served)]);
     });
 
