@@ -107,7 +107,7 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
   const [switchedOn, setSwitchedOn] = useState(false);
   // The picker's pick, held here because the picker shows none while the switch is on and gives it back once it is off.
   const [picked, setPicked] = useState<string | null>(null);
-  // `""` for „Keine weitere Rolle“, the select's first entry.
+  // `""` for „Kein weiterer Sitz“, the select's first entry.
   const [trainerAlso, setTrainerAlso] = useState("");
   // Written as it is typed and read when a box comes back, so no render follows a keystroke.
   const [typed] = useState(() => new Map<string, string>());

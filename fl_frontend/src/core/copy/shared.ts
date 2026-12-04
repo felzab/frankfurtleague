@@ -519,7 +519,7 @@ export const COPY = catalogue({
     trainerAlso: {
       label: "Übernimmt zugleich",
       description: "Eine Person kann 2\u00A0Rollen haben.",
-      none: "Keine weitere Rolle",
+      none: "Kein weiterer Sitz",
     },
   },
 
