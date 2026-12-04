@@ -1,5 +1,3 @@
-import { connection } from "next/server";
-
 import { ROUTES } from "@/core/routes";
 import { getAdminSaisons } from "@/features/saisons/queries";
 import { selectSaison } from "@/features/saisons/resolvers";
@@ -14,7 +12,6 @@ export const metadata = pageMetadata(ROUTES.admin);
  * time; `null` while the league holds none. The read is the frame's own, so it costs the page no request of its own.
  */
 async function readStandard(): Promise<string | null> {
-  await connection();
   const { saisons } = await getAdminSaisons();
   return selectSaison(saisons)?.id ?? null;
 }
