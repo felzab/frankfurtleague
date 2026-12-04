@@ -41,11 +41,8 @@ const EVERY_PROJECT = "e2e/*.spec.ts";
 /** What a project's journeys type into the forms themselves: a new school, and the kit colour the editor saves. */
 type Typed = { accepted: string; colour: string };
 
-/**
- * A project's options: its people, clubs, fixtures and link as the seed writes them, beside what its journeys type. The
- * seat journey's school is the desktop project's alone, as that journey is.
- */
-function optionsOf(project: typeof PEOPLE.projects.desktop, { accepted, colour }: Typed): Omit<JourneyOptions, "objected"> {
+/** A project's options: its people, clubs, fixtures and link as the seed writes them, beside what its journeys type. */
+function optionsOf(project: typeof PEOPLE.projects.desktop, { accepted, colour }: Typed): JourneyOptions {
   return {
     administrator: project.administrator,
     twoDevices: project.twoDevices.address,
@@ -99,7 +96,6 @@ export default defineConfig<JourneyOptions>({
       use: {
         ...devices["Desktop Chrome"],
         ...optionsOf(PEOPLE.projects.desktop, { accepted: "Zeder", colour: "Grau" }),
-        objected: "Buche",
       },
     },
     {

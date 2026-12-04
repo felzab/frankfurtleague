@@ -26,7 +26,6 @@ export const SUBJECT = {
   seat: `Eintrag bestätigen: Saison ${PLANNED}`,
   accepted: `Zusage für die Saison ${PLANNED}`,
   declined: `Absage für die Saison ${PLANNED}`,
-  objected: `Widerspruch zum Eintrag: Saison ${PLANNED}`,
   deleted: `Bewerbung für die Saison ${PLANNED} gelöscht`,
 };
 
@@ -42,7 +41,7 @@ export function personOf(school: string, seat: Seat): Person {
 }
 
 /** A seat's four boxes, the labels by their start: a required field's label ends in its asterisk. */
-export async function fillSeat(scope: Locator, person: Person): Promise<void> {
+async function fillSeat(scope: Locator, person: Person): Promise<void> {
   await typeInto(scope.getByRole("textbox", { name: /^Vorname/ }), person.firstName);
   await typeInto(scope.getByRole("textbox", { name: /^Nachname/ }), person.lastName);
   await typeInto(scope.getByRole("textbox", { name: /^E-Mail-Adresse/ }), person.address);
