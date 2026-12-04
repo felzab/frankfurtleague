@@ -31,9 +31,8 @@ import type {
 
 const MAIL_ENDPOINT = "https://api.resend.com/emails";
 
-// Two senders: sign-in codes and security notices from one address, everything else from the
-// other, the mail's audience choosing. Each address needs its sender alignment at the provider, and a
-// mailbox in the league's Workspace so that a reply sent to it arrives.
+// Each address needs its sender alignment at the provider, and a mailbox in the league's Workspace so that a reply sent
+// to it arrives.
 const SENDER_ADDRESSES: Readonly<Record<MailSender, string>> = {
   signIn: "anmeldung@frankfurtleague.de",
   league: "liga@frankfurtleague.de",
@@ -176,12 +175,8 @@ export function takeDrainCounts(): DrainCount {
 }
 
 /**
- * Every mail owed now: claimed a page at a time, each sent, and each outcome reported as its send returns, so a drain
- * cut short leaves no sent mail unreported but the one in flight. What it settled joins `takeDrainCounts`.
- *
- * One drain at a time in this process: a call while one runs waits on the next, started once that one settles however
- * it settles. Rejects where a hand-out or a report fails, the rows it held going to the next drain once their lease
- * lapses.
+ * Every mail owed now, each outcome reported as its send returns, so a drain cut short leaves only the one in flight
+ * unreported; one drain runs at a time, and a failed hand-out or report rejects, its rows returning once their lease lapses.
  */
 export function drainOutbox(): Promise<void> {
   if (state.running !== undefined) {
@@ -225,14 +220,12 @@ async function drain(): Promise<void> {
 }
 
 /**
- * One handed-out mail, rendered from its row and sent under the hand-out's own idempotency key: the provider collapses a
- * repeat of this send, and a later hand-out mints a fresh link under a key of its own
- * (https://resend.com/docs/dashboard/emails/idempotency-keys). Where this deployment holds mail, it is filed instead.
+ * Sent under the hand-out's own idempotency key: the provider collapses a repeat of this send, and a later hand-out mints
+ * a fresh link under a key of its own (https://resend.com/docs/dashboard/emails/idempotency-keys).
  */
 async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResultPayload, "lease"> & { status?: number }> {
-  // The provider is handed the row's address byte for byte, and the ban was judged at the hand-out on that spelling:
-  // a name or any other spelling around a mailbox, which the provider would still reach the mailbox inside, is given
-  // up rather than sent.
+  // The ban was judged at the hand-out on this exact spelling, so a name or other wrapping the provider would still
+  // reach the mailbox inside is given up rather than sent.
   if (!isOneBareMailbox(mail.to)) return { id: mail.id, result: "abandon", delivery_reason: null };
 
   // Opened here alone, sealed under the same key where the mail was owed, and held by this scope alone: never on a
@@ -256,9 +249,8 @@ async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResult
   };
   const traceId = getRequestTraceId() ?? mintTraceId();
 
-  // Both halves fail closed: the deployment says it is not the one that mails, and outside
-  // `production` no key is demanded to authorise one. A local stack's database is a production
-  // dump, so its addresses are real people.
+  // Both halves fail closed, since a local stack's database is a production dump of real people's addresses: a
+  // deployment other than `production`, or one holding no key, mails nobody.
   const apiKey = authResendKey();
   if (frontend_config.APP_ENV !== "production" || apiKey === undefined) {
     // Never on production, which reaches this arm only where `SKIP_ENV_VALIDATION` stood the key's
@@ -296,9 +288,8 @@ function resultOf(error: unknown): Exclude<FLOutboxResultKind, "sent" | "held"> 
 }
 
 /**
- * The one call against the mail provider, the drain's alone. **A refusal never carries the
- * provider's message**, which names the recipient -- `MailSendError` takes the stable `name` field
- * instead.
+ * A refusal never carries the provider's message, which names the recipient: `MailSendError` takes the stable `name`
+ * field instead.
  */
 async function deliver(
   { to, subject, html, text, sender, tags, idempotencyKey }: OutboundMail,

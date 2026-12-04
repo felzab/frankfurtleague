@@ -46,9 +46,8 @@ const LEAGUE_WORDS = [
 ];
 
 /**
- * The English words an address may carry. An address follows the code's naming rule: a segment is German only where
- * it is the league's own word, and every word for what the website does with one is English and stands here, so a new
- * word is added here, in English, or the build fails.
+ * The English words an address may carry: a segment is German only where it is the league's own word, so a new word
+ * for what the website does is added here, in English.
  */
 const ADDRESS_WORDS = [
   "about",

@@ -5,15 +5,8 @@ type Level = "INFO" | "WARNING" | "ERROR" | "CRITICAL";
 
 export type LogMeta = Record<string, unknown>;
 
-// An address anywhere in a line: a store's duplicate-key refusal quotes the stored one in its message and
-// stack, and a failure on the sign-in or the mail path carries the submitted one, a Unicode domain included.
-// The backend's `ADDRESS` spells the same classes in Python's syntax, and a fixture of addresses both
-// suites read holds the two to one answer. The domain ends in a label
-// opening with a letter, as every top-level domain does, so pnpm's `.pnpm/<name>@<version>/` in a stack
-// frame's path is left standing. A run of local-part characters that no address ends is matched by the
-// second branch and kept, so the search goes on past it rather than from each of its characters, every one
-// of which would scan the run to its end for an `@`: the time grows with the text rather than with a run's
-// square.
+// An address anywhere in a line, as the backend's `ADDRESS` matches it: the last label opens with a letter, sparing pnpm's
+// `.pnpm/<name>@<version>/` in a stack frame, and the second branch consumes a run no address ends, keeping the scan linear.
 const ADDRESS =
   /([\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.\p{L}[\p{L}\p{N}_-]*)|[\p{L}\p{N}_.!#$%&'*+/=?^`{|}~-]+/gu;
 

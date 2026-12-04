@@ -13,9 +13,8 @@ import type { MailLink, MailOrigin } from "./mailKinds";
 const WORDS = SERVER_COPY.mail.registrierung;
 
 /**
- * The link a submission mints, named for the deadline the sweep deletes on. It names no pupil: this address has proved
- * nothing, and after a typo its stranger is owed no pupil's name. Its lead and its deadline are the confirmation
- * page's own, the deadline the stored day the row carries, so the mail and the page name one day.
+ * It names no pupil, since this address has proved nothing and after a typo its stranger is owed no pupil's name; its
+ * lead and its deadline are the confirmation page's own, so the mail and the page name one day.
  */
 export function buildRegistrierungConfirmationEmail(
   { team, saison_id: saisonId, deadline }: FLRegistrierungLinkData,
@@ -45,11 +44,8 @@ const DECLINE_NEXT_STEPS: Readonly<Record<NonNullable<FLRegistrierungAbsageData[
 };
 
 /**
- * The one note after a team declines a registration, with no button: the decision is the team's and stands, and no page
- * holds anything about it.
- *
- * **It names no other person**: the reason it states is the stored choice, so whoever holds the
- * mailbox learns that an address is taken and never by whom.
+ * No button, since the team's decision stands and no page holds anything about it; it names no other person, so whoever
+ * holds the mailbox learns that an address is taken and never by whom.
  */
 export function buildRegistrierungAbsageEmail({ team, saison_id: saisonId, reason }: FLRegistrierungAbsageData, { origin }: MailOrigin): Mail {
   return {

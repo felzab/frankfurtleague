@@ -12,12 +12,7 @@ import type { MailLink } from "./mailKinds";
 const PAGE = SERVER_COPY.schiedsrichterConfirmation;
 const ENTRY = SERVER_COPY.entryConfirmation;
 
-/**
- * What one referee is asked to confirm, from the facts the Postausgang row holds and the link its hand-out minted: the
- * page's title and its opening and deadline sentences. No season: a referee's entry is bound to none, so the deadline
- * is the only date here. `origin` is the serving origin, never `SITE_URL`; `token` is a bearer credential and is never
- * taken apart here.
- */
+/** No season: a referee's entry is bound to none, so the deadline is the only date here. */
 export function buildSchiedsrichterConfirmationEmail({ deadline }: FLSchiedsrichterConfirmationData, { origin, token }: MailLink): Mail {
   return {
     // A first contact, so the shell closes on the „not you“ line and the objection.

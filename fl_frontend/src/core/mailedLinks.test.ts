@@ -20,11 +20,7 @@ type OutboxKind = keyof DataPerKind;
 const ANSETZUNG = { date: "2026-10-24", time: "16:00:00", team1: "Ahorn", team2: "Kastanie", spielort: "Sportpark Riedberg" };
 const APPOINTMENT = { date: "2026-10-24", time: "16:00:00", team1: "Ahorn", team2: "Kastanie" };
 
-/**
- * One mail's facts for every kind the backend hands out. Typed over the hand-out's union, so a kind the backend adds
- * fails the type check here until it takes a row: the table is held to the contract rather than to how a builder
- * happens to spell its link.
- */
+/** Typed over the hand-out's union, so a kind the backend adds fails the type check here until it takes a row. */
 const FACTS: DataPerKind = {
   sign_in_code: { kind: "sign_in_code" },
   passkey_added: { kind: "passkey_added", instant: "2026-10-17T10:00:00Z" },
@@ -130,8 +126,8 @@ function tokenLinksOf(kind: OutboxKind): string[] {
 }
 
 /**
- * The segments a route folder answers at, as `core/routes.test.ts` reads them: a route group's `(…)` and a parallel slot's
- * `@…` are no segment, an interception's `(.)` prefix leaves its segment, and a dynamic `[…]` is kept as written.
+ * A route group's `(…)` and a parallel slot's `@…` are no segment, an interception's `(.)` prefix leaves its segment, and
+ * a dynamic `[…]` is kept as written.
  */
 const segmentsOf = (file: string): string[] =>
   path
@@ -140,14 +136,11 @@ const segmentsOf = (file: string): string[] =>
     .filter((folder) => folder !== "" && !/^\(.*\)$/.test(folder) && !folder.startsWith("@"))
     .map((folder) => folder.replace(/^(\(\.{1,3}\))+/, ""));
 
-/** The address each page file answers at. */
 const PAGES = new Set(filesUnder(APP, (name) => name === "page.tsx", 20).map((file) => `/${segmentsOf(file).join("/")}`));
 
 describe("a mailed link's token", () => {
-  // The edge's access line carries a request's path and never its query (`nginx/shared/http.conf :: fl_json`), so a
-  // builder spelling the token into the path writes every live token of its kind, a minor's included, into the log
-  // with nothing else failing. Every kind's mail is built, so a link a later builder spells in any way is held here.
-  // A link to an address no page answers is a dead mail, and Next's typed routes are off, so no type holds that.
+  // The edge logs a request's path and never its query, so a token spelled into the path writes every live token of its
+  // kind, a minor's included, into the log; a link no page answers is a dead mail, and Next's typed routes are off.
   it.each(KINDS)("rides in the query of a page's address, never in the path the edge logs, in a %s mail", (kind) => {
     for (const link of tokenLinksOf(kind)) {
       const { pathname, searchParams } = new URL(link);

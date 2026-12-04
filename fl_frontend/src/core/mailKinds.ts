@@ -45,7 +45,6 @@ import type { FLOutboxHandout } from "./generated/client/types";
  */
 export const OUTBOX_TAG = "outbox_id";
 
-/** One owed mail's facts: a member of the backend's discriminated union, its `kind` naming the kind. */
 type OutboxData = FLOutboxHandout["data"];
 
 type OutboxKind = OutboxData["kind"];

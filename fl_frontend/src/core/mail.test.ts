@@ -38,7 +38,6 @@ serveBackend(({ method, path, body }) => {
   return undefined;
 });
 
-// The provider's one endpoint.
 serveHost("https://api.resend.com", ({ method, url, headers, body }) => {
   if (method !== "POST" || url.pathname !== "/emails") return undefined;
   steps.push({ kind: "send", url: url.href, headers, body: body as Record<string, unknown> });
@@ -77,8 +76,7 @@ const omitClaim = ({ lease: _claim, ...result }: FLOutboxResultPayload) => resul
 
 describe("one drain of the Postausgang", () => {
   /* A send without the row's tag is an event no row is found by, and one without the hand-out's key is a second mail
-     whenever an attempt breaks off after the provider took it. Each report lands before the next send, so a drain cut
-     short leaves no sent mail unreported but the one in flight. */
+     whenever an attempt breaks off after the provider took it. */
   it("sends each mail under its hand-out's key and its row's tag, and reports it before the next goes", async () => {
     claims = [{ mails: [handed(1), handed(2, 3)], abandoned: 1 }];
 
@@ -101,9 +99,8 @@ describe("one drain of the Postausgang", () => {
     expect(takeDrainCounts()).toMatchObject({ sent: 2, abandoned: 1 });
   });
 
-  /* Most drains are a write's, and a mail is given up by whichever drain meets it: the hourly pass's heartbeat reads every
-     drain's count since the last, or a mail given up behind a write never reaches `/fail`. The build gives the writes a
-     copy of this module of their own, which a fresh import stands for. */
+  /* A mail given up by a write's drain reaches `/fail` only through the hourly pass's count, and the build gives the
+     writes their own copy of this module, which a fresh import stands for. */
   it("counts every drain's outcomes until the pass takes them, whichever copy of the module ran it", async () => {
     claims = [{ mails: [], abandoned: 1 }];
     await drainOutbox();
@@ -117,9 +114,8 @@ describe("one drain of the Postausgang", () => {
     expect(takeDrainCounts()).toStrictEqual({ sent: 0, repeated: 0, abandoned: 0, held: 0, ignored: 0 });
   });
 
-  /* A call made while a drain runs waits on the drain queued after it, however the running one settles. Handed the
-     running drain's failure instead, the call's mail, a sign-in code tried once among them, would wait for the hourly
-     pass and lapse. */
+  /* Handed the running drain's failure instead, the call's mail, a sign-in code tried once among them, would wait for the
+     hourly pass and lapse. */
   it("serves a call made during a drain that fails by the drain after it", async () => {
     claims = [refusal(undefined, { status: 503 }), { mails: [handed(1)], abandoned: 0 }];
 
@@ -132,8 +128,8 @@ describe("one drain of the Postausgang", () => {
     expect(reports()).toStrictEqual([{ id: handed(1).id, result: "sent", delivery_reason: null }]);
   });
 
-  /* The row arrives sealed under the frontend's own key (`fl_frontend/src/core/auth/mails.ts :: oweSignInMail`): a builder
-     handed the ciphertext would mail a code nobody can type. */
+  /* The row arrives sealed under the frontend's own key, and a builder handed the ciphertext would mail a code nobody can
+     type. */
   it("opens a sealed secret under the frontend's key before its kind's builder renders it", async () => {
     const { symmetricEncrypt } = await import("better-auth/crypto");
     const secret = await symmetricEncrypt({ key: TEST_SECRETS.auth_secret, data: "123456" });
@@ -177,8 +173,7 @@ describe("one drain of the Postausgang", () => {
   });
 
   /* Read the wrong way round, the league's daily quota would give up every mail queued behind it, and a refusal no
-     send can repair would be retried until its deadline. The provider's name for a refusal goes onto the row; a name
-     the endpoint would refuse is dropped rather than failing the report. */
+     send can repair would be retried until its deadline. */
   it.each([
     ["the daily quota", "retry", () => Response.json({ name: "daily_quota_exceeded" }, { status: 429 }), "daily_quota_exceeded"],
     ["an outage", "retry", () => new Response(null, { status: 503 }), null],
@@ -186,9 +181,8 @@ describe("one drain of the Postausgang", () => {
     ["a refusal of the message itself", "abandon", () => Response.json({ name: "validation_error" }, { status: 422 }), "validation_error"],
     ["a refusal named past the endpoint's bound", "abandon", () => Response.json({ name: "x".repeat(200) }, { status: 422 }), null],
   ] as const)("reports %s as %s", async (_name, result, answer, reason) => {
-    // The pauses between attempts on the case's clock, which the case runs out: `fakeNodeBuiltins` reaches the drain's
-    // `node:timers/promises` import, which a fake of the global alone leaves on the wall clock. The send's own bound is
-    // an `AbortSignal.timeout`, which stays on the wall clock and so never fires here.
+    // `fakeNodeBuiltins` puts the drain's `node:timers/promises` pauses on the case's clock, which a fake of the global
+    // alone leaves on the wall clock, where the send's own `AbortSignal.timeout` stays and so never fires here.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], fakeNodeBuiltins: true });
     onTestFinished(() => {
       vi.useRealTimers();

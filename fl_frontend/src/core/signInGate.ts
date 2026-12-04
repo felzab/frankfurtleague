@@ -15,18 +15,12 @@ import type { SubjectSession } from "./subject";
 const PAYLOAD_REFUSED: ReadonlySet<Code> = new Set<Code>(["payload_refused"]);
 
 /**
- * One folded mailbox's records and grant, every reader but the sign-in gate and the hourly pass taking them through
- * this one call: the gate, a passkey enrolment's included, reads `lookUpSignIn`, as does the account sweep, because the
- * pass serves no request. Throws on every backend failure. The guards and the switcher
- * of one render share one read, and outside a render nothing is kept.
+ * One folded mailbox's records and grant, throwing on every backend failure; one render shares one read, and outside a
+ * render nothing is kept.
  */
 export const lookUpSubject = cache((email: string): Promise<SubjectSession["records"]> =>
-  // Under the edge's trace: a render's first guard and the sign-in landing's handler reach here before anything
-  // has opened the request's scope, and a call outside one is filed under a trace no edge line carries. Inside a
-  // scope already open, an action's or the render's, the read joins it rather than opening another; but the wrapper
-  // reads the request first, which Next refuses in an `after()` a render scheduled and in a scheduler pass, which
-  // serves no request, so neither may call this. The address goes in the body and on no query parameter: a URL
-  // carrying one reaches the edge's access line, which nothing downstream un-logs.
+  // Under the edge's trace, since a render's first guard reaches here before any scope opens; the wrapper reads the
+  // request, which Next refuses in an `after()` and in a scheduler pass, so neither may call this.
   runWithIncomingTrace(() => identityGetSubject({ email })),
 );
 
@@ -34,20 +28,17 @@ export const lookUpSubject = cache((email: string): Promise<SubjectSession["reco
 export type SignInRecords = FLSignInResponse;
 
 /**
- * The gate's answer for one folded mailbox. Throws on every backend failure, which `mayReceiveSignIn` closes on. Its
- * own read rather than the subject's: only a sign-in, and the hourly pass, pay for the two collections `account` reads
- * beyond the subject's three. The pass's account sweep reads it for the grant alone, because the pass serves no request
- * and `lookUpSubject`'s wrapper reads one.
+ * Its own read rather than the subject's, so only a sign-in and the hourly pass pay for the two collections `account`
+ * reads beyond the subject's three; it throws on every backend failure.
  */
 export const lookUpSignIn = cache(
-  // In the body: a URL carrying an address reaches the edge's access line.
+  // The address in the body, as in the subject's read: a URL carrying one reaches the edge's access line.
   (email: string): Promise<SignInRecords> => identityGetSignIn({ email }),
 );
 
 /**
- * Whether a sign-in is offered; `admitted` alone is offered one. A ban and an address holding nothing are one
- * `refused`, which no caller tells apart, and `failed` is a read the backend did not answer. A sender that answers the
- * person before it knows the outcome answers every other verdict exactly as `admitted`.
+ * A ban and an address holding nothing are one `refused`, which no caller tells apart; a sender that answers the person
+ * before it knows the outcome answers every other verdict exactly as `admitted`.
  */
 export type SignInVerdict = "admitted" | "refused" | "failed";
 
@@ -76,10 +67,7 @@ export async function mayReceiveSignIn(identifier: string): Promise<SignInVerdic
   return signInVerdictOf(signIn);
 }
 
-/**
- * The gate over an answer already read, for a caller that read it where no round trip may run: the
- * registration's transaction.
- */
+/** The gate over an answer already read, where no round trip may run. */
 export function signInVerdictOf(signIn: SignInRecords): Exclude<SignInVerdict, "failed"> {
   // Ahead of every record and the grant: a barred address still holding a seat, awaiting a
   // confirmation or holding a grant written in the database directly is offered nothing.
@@ -87,8 +75,7 @@ export function signInVerdictOf(signIn: SignInRecords): Exclude<SignInVerdict, "
 
   if (signIn.admin_tier !== null) return "admitted";
 
-  // `account` and never a Funktion: a person whose only record grants no panel still has a consent to
-  // take back on the account page. A pending mailbox signs in too, to be told its confirmation is
-  // outstanding.
+  // `account` and never a Funktion: a person whose only record grants no panel still has a consent to take back, and a
+  // pending mailbox signs in to be told its confirmation is outstanding.
   return signIn.account || signIn.unconfirmed ? "admitted" : "refused";
 }

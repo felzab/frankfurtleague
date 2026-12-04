@@ -16,7 +16,7 @@ const ADDRESS = "vorstand@example.org";
 
 const TRACE = "c".repeat(32);
 
-/** One table both formatters run; `fl_backend/tests/core/test_logging.py` holds the API's half. */
+/** One table both formatters run, the backend's suite holding the API's half. */
 const LOG_ADDRESSES = z
   .array(z.object({ case: z.string(), text: z.string(), scrubbed: z.string() }))
   .parse(
@@ -65,8 +65,7 @@ describe("logger", () => {
   });
 
   // A render crash is logged while the route's prerender still runs, where Next takes reading the clock through
-  // `Date` for an unstable value and prints its own error beside the line
-  // (`next/dist/server/node-environment-extensions/date.js`). The stand-in refuses those reads as Next flags them.
+  // `Date` for an unstable value and prints its own error beside the line.
   it("stamps its line without reading the clock through Date, as a prerender requires", async () => {
     const Clock = Date;
     class PrerenderDate extends Clock {
