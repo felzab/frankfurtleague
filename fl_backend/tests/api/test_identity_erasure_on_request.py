@@ -217,7 +217,8 @@ class TestTheCounts:
 
             status, taken = erasure.status_code, what_the_erasure_took(before, await everything_in(database))
 
-        counts = view.json()
+        # Whether the erasure mails the administrators is no count of what it takes.
+        counts = {kind: count for kind, count in view.json().items() if kind != "tells_the_holders"}
 
         assert view.status_code == 200, counts
         assert (untouched, status) == (True, 204)
