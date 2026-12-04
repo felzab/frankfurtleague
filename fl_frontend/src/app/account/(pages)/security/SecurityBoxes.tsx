@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
-import { signOutOthers } from "@/features/account/personActions";
 import { clientRefusal, describeSetUpRefusal } from "@/features/auth/passkeyAnswers";
 import { AccountBox, AccountRows } from "@/kit/AccountBox";
 import { TextField } from "@/kit/TextField";
 import { leaveDocumentFor } from "@/shared/utils/documentNavigation";
 
 import { removePasskeyAction, renamePasskeyAction } from "./passkeyActs";
+import { signOutOthers } from "./signOutOthers";
 
 import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";

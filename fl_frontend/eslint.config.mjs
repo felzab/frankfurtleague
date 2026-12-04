@@ -235,7 +235,7 @@ const OWN_ACCOUNT_DELETION = {
   regex: moduleNamed(String.raw`auth\x2Faccounts`),
   importNames: ["deleteOwnAccount"],
   message:
-    "deleteOwnAccount spends a mailed link and deletes the account: fl_frontend/src/features/account/personActions.ts imports it, behind the passkey touch and the owner's refusal, and a *.test.ts(x) file may; nothing else may.",
+    "deleteOwnAccount spends a mailed link and deletes the account: fl_frontend/src/app/(classic)/erasure/eraseAccount.ts imports it, behind the passkey touch and the owner's refusal, and a *.test.ts(x) file may; nothing else may.",
 };
 
 /** Next keeps the router and search-parameter contexts on private modules no public export carries. */
@@ -312,7 +312,7 @@ const IMPORT_BANS = [
   ...Object.values(SECRET_READERS).map(({ owners, ...entry }) => importBan(entry, PRODUCTION, { allow: owners })),
   importBan(AUTH_INSTANCE, PRODUCTION, { allow: ["src/app/api/auth/[...all]/route.ts", "src/core/auth/**"] }),
   importBan(SIGN_IN_STORE, PRODUCTION, { allow: ["src/core/auth/library.ts", "src/core/authIndexes.ts"] }),
-  importBan(OWN_ACCOUNT_DELETION, PRODUCTION, { allow: ["src/features/account/personActions.ts"] }),
+  importBan(OWN_ACCOUNT_DELETION, PRODUCTION, { allow: ["src/app/(classic)/erasure/eraseAccount.ts"] }),
   importBan(CATALOGUE_BRAND, EVERY, { allow: CATALOGUE_FILES }),
   importBan(ADMIN_CATALOGUE, EVERY, {
     allow: [

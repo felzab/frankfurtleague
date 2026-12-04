@@ -11,7 +11,8 @@ const { store, outbox } = signedInRequest();
 
 const seasonActs = await import("@/app/admin/(editor)/saisons/[saison]/settings/saisonActs");
 const banActs = await import("@/app/admin/(list)/ban-list/banActs");
-const accountActs = await import("@/features/account/personActions");
+const accountErasure = await import("@/app/(classic)/erasure/eraseAccount");
+const signInActs = await import("@/app/account/(pages)/signin/signInActs");
 const erasureActs = await import("@/app/admin/(list)/erasures/erasureActs");
 const passkeyActs = await import("@/app/account/(pages)/security/passkeyActs");
 const grantActs = await import("@/app/admin/(list)/administrators/grantActs");
@@ -55,8 +56,8 @@ const TOUCHED: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
   ["the switch onto a season", () => seasonActs.activateSaison({ saison_id: "2027", holder: ADMIN_EMAIL })],
   ["a ban", () => banActs.enterBan({ email: "max@example.org", ban_reason: "Ein Grund", holder: ADMIN_EMAIL })],
   ["a ban's lift", () => banActs.liftBan({ id: "65a000000000000000000001", holder: ADMIN_EMAIL })],
-  ["the account's erasure", () => accountActs.eraseAccount({ token: "link-token", holder: ADMIN_EMAIL })],
-  ["the sign-in address change", () => accountActs.startAddressChange({ email: "neu@example.org", holder: ADMIN_EMAIL })],
+  ["the account's erasure", () => accountErasure.eraseAccount({ token: "link-token", holder: ADMIN_EMAIL })],
+  ["the sign-in address change", () => signInActs.startAddressChange({ email: "neu@example.org", holder: ADMIN_EMAIL })],
   ["a passkey's removal", () => passkeyActs.removePasskeyAction({ id: "pk-1", holder: ADMIN_EMAIL })],
   ["an administrator's addition", () => grantActs.addAdministrator({ email: "neu@example.org", holder: ADMIN_EMAIL })],
   ["an administrator's removal", () => grantActs.removeAdministrator({ id: GRANT, holder: ADMIN_EMAIL })],

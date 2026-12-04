@@ -14,13 +14,14 @@ import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSubjectSession } from "@/core/subject";
-import { eraseAccount } from "@/features/account/personActions";
 import { getErasureView } from "@/features/account/queries";
 import { kaderName } from "@/features/spieler/constants";
 import { linkInvalid } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 import { TO_ACCOUNT } from "@/kit/StatusCard";
+
+import { eraseAccount } from "./eraseAccount";
 
 import type { Copy, Words } from "@/core/copy";
 import type { FLAccountErasureViewResponse } from "@/core/generated/client/types";

@@ -33,7 +33,7 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
 - **A person who signs in changes or withdraws their own consents on the account page.** Each record
   they hold is a box of its own on Konto's „Deine Einträge“, saved by its „Speichern“
   (`fl_frontend/src/app/account/(pages)/entries/EntriesBoxes.tsx :: EntriesBoxes`, every box saved
-  by `fl_frontend/src/features/account/personActions.ts :: saveConsent`).
+  by `fl_frontend/src/app/account/(pages)/entries/saveConsent.ts :: saveConsent`).
 - **Every other request goes to the contact address**: access, rectification, erasure, objection and
   a withdrawal by mail.
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
