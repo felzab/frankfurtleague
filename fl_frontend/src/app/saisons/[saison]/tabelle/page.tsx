@@ -63,7 +63,7 @@ const HEAD: TableStandingHead = {
 /**
  * One club's row: its place as the backend numbers it, level clubs sharing one and a club that has played no
  * match holding none; the bar while its place qualifies, grey while level clubs share it; muted once it has left
- * the season, with its exit chip; the matches it played carrying the mark of those called off.
+ * the season, with its exit chip; the matches it played carrying the mark of those that ended without a result.
  */
 function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: readonly FLTabelleRow[]): TableStandingRow {
   const { statistik } = row;
