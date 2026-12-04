@@ -66,7 +66,7 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
     seats: seatsOf(membership),
     invitation: { facts: linkFactsOf(link, saison), live: link.invitation?.id ?? null },
     ...(austritt === null ? {} : { departed: true }),
-    exit:
+    austrittSetup:
       austritt !== null
         ? null
         : {

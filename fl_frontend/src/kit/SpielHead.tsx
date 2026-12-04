@@ -156,12 +156,12 @@ export type SpielPopupContent = {
 };
 
 async function PopupBody({ popup }: { popup: Promise<SpielPopupContent> }) {
-  const { title, act, head: pairing, facts, sonderereignis } = await popup;
+  const { title, act, head: paarung, facts, sonderereignis } = await popup;
   return (
     <RouteDialogBody
       title={title}
       act={act}>
-      <SpielHead {...pairing} />
+      <SpielHead {...paarung} />
       {sonderereignis !== null && (
         <Callout
           tone="danger"

@@ -260,6 +260,6 @@ both, and the kit sets the date's letters in capitals
 - **A consent's label is its whole sentence**, past a field label's 3 words, because the sentence is
   what the person agrees to.
 - **A consent wording stays as it was shown**, because a stored record cites its words by label: it
-  lives outside the catalogue, in `fl_frontend/src/core/consentWordings.ts :: CONSENT_WORDINGS`,
-  where new words are a new label beside it
-  ([the `Fassung` entry](../glossary.md#fassung--wording)).
+  lives outside the catalogue, in
+  `fl_frontend/src/core/einwilligungWordings.ts :: EINWILLIGUNG_WORDINGS`, where new words are a new
+  label beside it ([the `Fassung` entry](../glossary.md#fassung--wording)).

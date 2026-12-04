@@ -40,7 +40,7 @@ function earlierStored(one: string | null, other: string | null): number {
  * A matchday's matches as a visitor reads them, by when they kick off, an untimed match after its day's timed ones, an
  * undated one last, and the fixture number breaking a tie.
  */
-export function byKickOff(
+export function byAnpfiff(
   one: Pick<FLSpielJoined, "date" | "time" | "spiel_nr">,
   other: Pick<FLSpielJoined, "date" | "time" | "spiel_nr">,
 ): number {

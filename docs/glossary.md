@@ -612,7 +612,7 @@ the new mailbox confirms it by a link.\
 **Is:** one frozen consent wording a person was shown: the words of one consent under the label each
 choice's evidence stamps as `text_version`. A label's words never change: new words are a new
 label.\
-**In code:** `fl_frontend/src/core/consentWordings.ts :: CONSENT_WORDINGS`;
+**In code:** `fl_frontend/src/core/einwilligungWordings.ts :: EINWILLIGUNG_WORDINGS`;
 `fl_backend/app/shared/schemas/einwilligung.py :: FLEinwilligungTextVersion`.
 
 ### `Dublette` · `duplicate`

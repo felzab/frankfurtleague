@@ -71,7 +71,7 @@ export const PERIOD_CHOICES = Object.keys(PERIODS) as [PeriodChoice, ...PeriodCh
 export const PERIOD_OPTIONS = PERIOD_CHOICES.map((id) => ({ id, label: PERIODS[id].label }));
 
 const ROLE_WORDS = {
-  kontakt: WORDS.actor.contactNoTeam,
+  kontakt: WORDS.actor.kontaktpersonNoTeam,
   schiedsrichter: COPY.shared.schiedsrichter,
   system: WORDS.automatic,
   person: ADMIN_COPY.spieler.person,

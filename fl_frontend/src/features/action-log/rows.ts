@@ -32,7 +32,7 @@ function aboutOf({ action, saison_id, spiel_nr, label, count }: FLActionLogEntry
 /** A contact person is named by role and team, and never by name. A fixture's answer may stand with no team. */
 function whoOf({ by, team }: FLActionLogEntry): Words {
   if (by !== FLActorRole.kontakt) return actorWords(by);
-  return team === null ? WORDS.actor.contactNoTeam : WORDS.actor.contact({ record: team });
+  return team === null ? WORDS.actor.kontaktpersonNoTeam : WORDS.actor.kontaktperson({ record: team });
 }
 
 export function rowOf(entry: FLActionLogEntry): TableRow {

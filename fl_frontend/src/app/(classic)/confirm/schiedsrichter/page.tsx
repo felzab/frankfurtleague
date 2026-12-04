@@ -3,9 +3,9 @@ import { cache } from "react";
 import { boxRulesOf } from "@/core/action";
 import { MEDIA_MIN_AGE } from "@/core/bounds";
 import { now } from "@/core/clock";
-import { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } from "@/core/consentWordings";
 import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
+import { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayIn, dayOf } from "@/core/format";
 import { schiedsrichterGetConfirmationView } from "@/core/generated/client/sdk";
 import { mailedLinkToken } from "@/core/mailedLink";
@@ -66,7 +66,7 @@ const readState = cache(async (): Promise<MailedState> => {
         carry: { token, "text_versions.scope": SCHIEDSRICHTER_TEXT_VERSIONS.scope, "text_versions.media": SCHIEDSRICHTER_TEXT_VERSIONS.media },
         children: (
           <ConfirmationFields
-            consent={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
+            einwilligung={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
             media={SCHIEDSRICHTER_WORDINGS.media}
             // The range the write judges, as the link's view serves it.
             earliestBirth={bornAfter(today, view.maximum_age)}

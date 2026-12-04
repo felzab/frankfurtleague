@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { dayOf, formatList } from "@/core/format";
 
-import { exitFactsOf } from "./exitFacts";
+import { austrittFactsOf } from "./austrittFacts";
 
 import type { FLAustrittRecipients } from "@/core/generated/client/types";
 
@@ -25,11 +25,11 @@ describe("the exit's „E-Mail an“", () => {
     { day: "2027-04-20", named: ["Bieber", "Eule", "Otto Gruber"] },
     { day: "2027-04-21", named: ["Eule", "Otto Gruber"] },
   ])("names whom an exit from $day mails, each once", ({ day, named }) => {
-    expect(exitFactsOf(entries, dayOf(day))).toStrictEqual(mailTo(...named));
+    expect(austrittFactsOf(entries, dayOf(day))).toStrictEqual(mailTo(...named));
   });
 
   it("names nobody where the exit mails nobody, or no day is typed", () => {
-    expect(exitFactsOf([{ date: "2027-04-20", recipients: [BIEBER] }], dayOf("2027-04-21"))).toStrictEqual([]);
-    expect(exitFactsOf(entries, null)).toStrictEqual([]);
+    expect(austrittFactsOf([{ date: "2027-04-20", recipients: [BIEBER] }], dayOf("2027-04-21"))).toStrictEqual([]);
+    expect(austrittFactsOf(entries, null)).toStrictEqual([]);
   });
 });

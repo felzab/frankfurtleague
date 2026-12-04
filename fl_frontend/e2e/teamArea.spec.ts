@@ -64,11 +64,11 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   // The registration's row opens its dialog, titled by the pupil's name, whose „Aufnehmen“ admits at once: its toast,
   // and the row leaves the list.
   await openPage(page, "Registrierungen");
-  const registration = page.getByRole("main").getByRole("row").filter({ hasText: pupil });
-  await registration.getByRole("button", { name: pupil, exact: true }).click();
+  const registrierung = page.getByRole("main").getByRole("row").filter({ hasText: pupil });
+  await registrierung.getByRole("button", { name: pupil, exact: true }).click();
   await (await enteredDialog(page, pupil)).getByRole("button", { name: "Aufnehmen", exact: true }).click();
   await expect(toast(page, "Aufgenommen")).toBeVisible();
-  await expect(registration).toHaveCount(0);
+  await expect(registrierung).toHaveCount(0);
 
   // The pupil stands in the Kader, a nominee, since the registration window had closed.
   await openPage(page, "Kader");

@@ -1,12 +1,12 @@
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { positionChoices, stufeChoices } from "@/features/spieler/options";
-import { ConsentLine } from "@/kit/ConsentLine";
+import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { Section } from "@/kit/Section";
 import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 
-import type { ConsentLine as Line } from "@/core/consentWordings";
+import type { EinwilligungLine as Line } from "@/core/einwilligungWordings";
 import type { FLSpielerStufe } from "@/core/generated/client/types";
 
 const WORDS = PUBLIC_COPY.registrierung;
@@ -23,7 +23,7 @@ export function RegistrierungFields({
 }) {
   return (
     <>
-      <ConsentLine line={objection} />
+      <EinwilligungLine line={objection} />
       <Section title={WORDS.box}>
         <TextField
           label={COPY.shared.firstName}

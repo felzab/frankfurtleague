@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { apply, confirmSeat, openApplication, personOf, SEATS, SUBJECT } from "./support/application";
+import { apply, confirmSeat, openBewerbung, personOf, SEATS, SUBJECT } from "./support/bewerbung";
 import { choose, enteredDialog, typeInto } from "./support/controls";
 import { test } from "./support/journey";
 import { PLANNED } from "./support/madeUpLeague";
@@ -34,7 +34,7 @@ test("a new school applies, every seat confirms, and the administration accepts 
   }
 
   // The application stands complete, and the acceptance sets what the form never asked: a new school's Kürzel.
-  await openApplication(administration, school);
+  await openBewerbung(administration, school);
   await expect(strip(administration).getByText("Vollständig", { exact: true })).toBeVisible();
   const decided = await filedMessages();
   await administration.getByRole("main").getByRole("button", { name: "Annehmen", exact: true }).click();
@@ -62,7 +62,7 @@ test("a listed school is rejected, and every seat reads the reason", async ({ pa
   await apply(page, school, { isListed: true });
 
   // A rejection waits for no confirmation.
-  await openApplication(administration, school);
+  await openBewerbung(administration, school);
   const decided = await filedMessages();
   await administration.getByRole("main").getByRole("button", { name: "Ablehnen", exact: true }).click();
   const dialog = await enteredDialog(administration, "Bewerbung ablehnen");

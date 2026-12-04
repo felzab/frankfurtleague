@@ -85,7 +85,7 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
       const proposed = appointmentOf(row.vorschlag.date, row.vorschlag.time);
       return {
         chip: DECLINED_CHIP,
-        line: WORDS.proposal(COPY.spielplan.when(proposed.day, proposed.time), team),
+        line: WORDS.vorschlag(COPY.spielplan.when(proposed.day, proposed.time), team),
         acts: vorschlagActs(row.spielbestaetigung_id, spiel, row),
       };
     }

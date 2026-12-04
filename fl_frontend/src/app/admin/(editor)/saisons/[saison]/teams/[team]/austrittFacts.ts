@@ -8,7 +8,7 @@ import type { Fact } from "@/kit/Facts";
  * Everyone the read names for a day on or after the one typed, or for no day, each once; nobody while no whole day is
  * typed, so the dialog names no mail that is never sent.
  */
-export function exitFactsOf(entries: readonly FLAustrittRecipients[], day: CalendarDay | null): Fact[] {
+export function austrittFactsOf(entries: readonly FLAustrittRecipients[], day: CalendarDay | null): Fact[] {
   if (day === null) return [];
 
   const named = new Map<string, string>();

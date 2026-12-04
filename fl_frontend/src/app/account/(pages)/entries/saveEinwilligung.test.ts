@@ -1,6 +1,6 @@
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
-import { SCHIEDSRICHTER_TEXT_VERSIONS, SEAT_TEXT_VERSIONS, SPIELER_TEXT_VERSIONS } from "@/core/consentWordings";
+import { SCHIEDSRICHTER_TEXT_VERSIONS, SEAT_TEXT_VERSIONS, SPIELER_TEXT_VERSIONS } from "@/core/einwilligungWordings";
 import { madeByPasskey, memoryAdapterDouble, memoryStore, ORIGIN, registerAuthDoubles, sessionByCode } from "@/test-support/authDoubles";
 import { serveBackend } from "@/test-support/backend";
 import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
@@ -22,13 +22,13 @@ const store = memoryStore(STORE);
 
 const HELD = new Map<string, LookupFixture>();
 
-const consentWrites: { path: string; body: unknown }[] = [];
+const einwilligungWrites: { path: string; body: unknown }[] = [];
 
 serveBackend(({ path: endpoint, body }) => {
   // Under the base path the client sends it on, as the cases spell every path they compare.
   const path = `/api${endpoint}`;
   if (path.endsWith("/einwilligung")) {
-    consentWrites.push({ path, body });
+    einwilligungWrites.push({ path, body });
     return {};
   }
 
@@ -38,14 +38,14 @@ serveBackend(({ path: endpoint, body }) => {
 });
 
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
-const { saveConsent } = await import("./saveConsent");
+const { saveEinwilligung } = await import("./saveEinwilligung");
 const { COPY } = await import("@/core/copy/shared");
 const { auth } = await import("@/core/auth/library");
 
 beforeEach(() => {
   store.passkey.length = 0;
   store.verification.length = 0;
-  consentWrites.length = 0;
+  einwilligungWrites.length = 0;
   HELD.clear();
 });
 
@@ -83,12 +83,12 @@ describe("Deine Einträge's consent saves, behind the account's guard", () => {
     arriveAs(cookie);
 
     for (const box of BOXES) {
-      expect(await saveConsent(postedBy(box, email)), `the ${String(box.kind)} box`).toStrictEqual({
+      expect(await saveEinwilligung(postedBy(box, email)), `the ${String(box.kind)} box`).toStrictEqual({
         ok: false,
         reason: COPY.shared.failure.signInExpired,
       });
     }
-    expect(consentWrites, "the mailbox's session sent a consent save").toStrictEqual([]);
+    expect(einwilligungWrites, "the mailbox's session sent a consent save").toStrictEqual([]);
   });
 
   // The control the refusal above stands on: the same forms reach every write from the session the guard admits.
@@ -100,9 +100,9 @@ describe("Deine Einträge's consent saves, behind the account's guard", () => {
     arriveAs(byPasskey.cookie);
 
     for (const box of BOXES) {
-      expect(await saveConsent(postedBy(box, email)), `the ${String(box.kind)} box`).toStrictEqual({ ok: true, value: undefined });
+      expect(await saveEinwilligung(postedBy(box, email)), `the ${String(box.kind)} box`).toStrictEqual({ ok: true, value: undefined });
     }
-    expect(consentWrites).toHaveLength(BOXES.length);
+    expect(einwilligungWrites).toHaveLength(BOXES.length);
   });
 
   /* A tab drawn for one account, the browser signed in as another since: the save would run as the second account and
@@ -113,12 +113,12 @@ describe("Deine Einträge's consent saves, behind the account's guard", () => {
     const holder = "frueher-angemeldet@example.org";
 
     for (const box of BOXES) {
-      expect(await saveConsent(postedBy(box, holder)), `the ${String(box.kind)} box`).toStrictEqual({
+      expect(await saveEinwilligung(postedBy(box, holder)), `the ${String(box.kind)} box`).toStrictEqual({
         ok: false,
         reason: COPY.shared.failure.signInExpired,
       });
     }
-    expect(consentWrites, "the stale page saved the signed-in account's consents").toStrictEqual([]);
+    expect(einwilligungWrites, "the stale page saved the signed-in account's consents").toStrictEqual([]);
   });
 
   /* A label is the page's own, drawn under the words it shows: one a deploy replaced since names words the person was
@@ -131,11 +131,11 @@ describe("Deine Einträge's consent saves, behind the account's guard", () => {
     assert.ok(pupil !== undefined);
 
     const replaced = postedBy({ ...pupil, "text_versions.scope": "2026-01-name-kader-0" }, email);
-    expect(await saveConsent(replaced)).toStrictEqual({ ok: false, reason: COPY.shared.failure.stale });
-    expect(consentWrites, "a replaced label reached the backend").toStrictEqual([]);
+    expect(await saveEinwilligung(replaced)).toStrictEqual({ ok: false, reason: COPY.shared.failure.stale });
+    expect(einwilligungWrites, "a replaced label reached the backend").toStrictEqual([]);
 
-    expect(await saveConsent(postedBy(pupil, email))).toStrictEqual({ ok: true, value: undefined });
-    expect(consentWrites.map(({ body }) => body)).toStrictEqual([
+    expect(await saveEinwilligung(postedBy(pupil, email))).toStrictEqual({ ok: true, value: undefined });
+    expect(einwilligungWrites.map(({ body }) => body)).toStrictEqual([
       { scope: "kader_public", media: true, evidence_state: { scope: EVIDENCE, media: null }, text_versions: SPIELER_TEXT_VERSIONS },
     ]);
   });

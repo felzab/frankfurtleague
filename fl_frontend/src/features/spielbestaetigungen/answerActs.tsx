@@ -18,7 +18,7 @@ const WORDS = SERVER_COPY.overview;
 type Recipients = readonly (FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter)[];
 
 /** A club's standing proposal as the backend serves it beside its row: its slot, and whom each act on it mails. */
-type Proposal = {
+type OpenVorschlag = {
   vorschlag: FLSpielbestaetigungAppointment;
   adoption_recipients: Recipients;
   discard_recipients: Recipients;
@@ -41,9 +41,9 @@ export function zusageAct(parties: readonly [OpenParty, ...OpenParty[]]) {
  * „Übernehmen“ and „Verwerfen“ on a club's standing proposal, the fixture standing at `slot`: each question names the
  * move or the date kept and whom the act mails, the same on the Übersicht and in the match editor.
  */
-export function vorschlagActs(id: string, slot: { date: string | null; time: string | null }, proposal: Proposal) {
+export function vorschlagActs(id: string, slot: { date: string | null; time: string | null }, offered: OpenVorschlag) {
   const from = COPY.spielplan.when(dayOf(slot.date), timeOf(slot.time));
-  const to = COPY.spielplan.when(dayOf(proposal.vorschlag.date), timeOf(proposal.vorschlag.time));
+  const to = COPY.spielplan.when(dayOf(offered.vorschlag.date), timeOf(offered.vorschlag.time));
   return (
     <VorschlagActs
       id={id}
@@ -52,7 +52,7 @@ export function vorschlagActs(id: string, slot: { date: string | null; time: str
         facts: [
           { label: COPY.shared.facts.before, value: from },
           { label: COPY.shared.facts.after, value: to },
-          ...mailTo(proposal.adoption_recipients),
+          ...mailTo(offered.adoption_recipients),
         ],
       }}
       discard={{
@@ -60,7 +60,7 @@ export function vorschlagActs(id: string, slot: { date: string | null; time: str
         facts: [
           { label: COPY.spielplan.appointment, value: from },
           { label: COPY.spielplan.vorschlag, value: to },
-          ...mailTo(proposal.discard_recipients),
+          ...mailTo(offered.discard_recipients),
         ],
       }}
     />

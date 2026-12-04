@@ -2,15 +2,15 @@
 
 import { useId } from "react";
 
-import { CONSENT_WORDINGS } from "@/core/consentWordings";
 import { COPY } from "@/core/copy/shared";
+import { EINWILLIGUNG_WORDINGS } from "@/core/einwilligungWordings";
 import { AccountBox } from "@/kit/AccountBox";
 import { Checkbox } from "@/kit/Checkbox";
-import { ConsentLine } from "@/kit/ConsentLine";
+import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { Facts } from "@/kit/Facts";
 import { RadioGroup } from "@/kit/RadioGroup";
 
-import { saveConsent } from "./saveConsent";
+import { saveEinwilligung } from "./saveEinwilligung";
 
 import type { Copy, Words } from "@/core/copy";
 import type {
@@ -39,7 +39,7 @@ export type Entry = {
 
 function ScopeChoice({ entry }: { entry: Entry }) {
   const lineId = useId();
-  const wording = CONSENT_WORDINGS[entry.labels.scope];
+  const wording = EINWILLIGUNG_WORDINGS[entry.labels.scope];
   if (!("question" in wording)) {
     const held = entry.scope === "kontakt_data_whatsapp";
     return (
@@ -51,7 +51,7 @@ function ScopeChoice({ entry }: { entry: Entry }) {
           defaultSelected={held}
           isDisabled={!entry.givable && !held}
         />
-        <ConsentLine
+        <EinwilligungLine
           id={lineId}
           line={wording.line}
         />
@@ -71,7 +71,7 @@ function ScopeChoice({ entry }: { entry: Entry }) {
           isDisabled: !entry.givable && value === "kader_public" && entry.scope !== value,
         }))}
       />
-      <ConsentLine
+      <EinwilligungLine
         id={lineId}
         line={wording.line}
       />
@@ -81,7 +81,7 @@ function ScopeChoice({ entry }: { entry: Entry }) {
 
 function MediaChoice({ entry }: { entry: Entry }) {
   const lineId = useId();
-  const media = CONSENT_WORDINGS[entry.labels.media];
+  const media = EINWILLIGUNG_WORDINGS[entry.labels.media];
   return (
     <>
       <Checkbox
@@ -92,7 +92,7 @@ function MediaChoice({ entry }: { entry: Entry }) {
         isDisabled={(!entry.givable || entry.mediaFrom !== null) && !entry.media}
         description={entry.mediaFrom ?? undefined}
       />
-      <ConsentLine
+      <EinwilligungLine
         id={lineId}
         line={media.line}
       />
@@ -114,7 +114,7 @@ export function EntriesBoxes({
       title={entry.title}
       description={entry.description}
       act={{
-        run: saveConsent,
+        run: saveEinwilligung,
         carry: { ...entry.carry, "text_versions.scope": entry.labels.scope, "text_versions.media": entry.labels.media, holder },
         button: { label: COPY.shared.verb.save, variant: "primary" },
         done: COPY.shared.toast.done.save,

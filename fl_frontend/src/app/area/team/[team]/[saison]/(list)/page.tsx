@@ -75,11 +75,11 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
   switch (row.state) {
     case "valid":
     case "vorschlag": {
-      const proposal = row.state === "vorschlag" && row.vorschlag !== null ? WORDS.proposal(whenOf(row.vorschlag), opponentOf(row)) : null;
+      const vorschlag = row.state === "vorschlag" && row.vorschlag !== null ? WORDS.vorschlag(whenOf(row.vorschlag), opponentOf(row)) : null;
       const due = deadline === today ? WORDS.answerDue : COPY.shared.answerBy(deadline);
       return {
         ...base,
-        line: line([when, proposal ?? spielortOf(ansetzung), due]),
+        line: line([when, vorschlag ?? spielortOf(ansetzung), due]),
         acts: (
           <>
             <PressAct

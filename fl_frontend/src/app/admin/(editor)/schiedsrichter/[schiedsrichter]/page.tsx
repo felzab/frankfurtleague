@@ -2,9 +2,9 @@ import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
-import { SCHIEDSRICHTER_WORDINGS } from "@/core/consentWordings";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { SCHIEDSRICHTER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayOf, formatDate } from "@/core/format";
 import { mailToFacts } from "@/core/mailToFacts";
 import { ROUTES } from "@/core/routes";
@@ -28,7 +28,7 @@ import type { Metadata } from "next";
 type Props = PageProps<"/admin/schiedsrichter/[schiedsrichter]">;
 
 const WORDS = ADMIN_COPY.schiedsrichter;
-const CONSENT = ADMIN_COPY.einwilligung;
+const EINWILLIGUNG = ADMIN_COPY.einwilligung;
 
 /** The referee the address names, retired or not: `null` for a malformed id and for one no referee holds. */
 async function findSchiedsrichter(params: Props["params"]) {
@@ -72,8 +72,8 @@ function standingOf({ schiedsrichter: { state, einwilligung, confirmation } }: F
 function answerFacts({ schiedsrichter: { einwilligung } }: FLSchiedsrichterSingleResponse): Fact[] {
   if (einwilligung === null) return [];
   return [
-    { label: CONSENT.nameOnSite, value: { record: SCHIEDSRICHTER_WORDINGS.scope.options[einwilligung.scope] } },
-    { label: CONSENT.media, value: einwilligung.media ? CONSENT.yes : CONSENT.no },
+    { label: EINWILLIGUNG.nameOnSite, value: { record: SCHIEDSRICHTER_WORDINGS.scope.options[einwilligung.scope] } },
+    { label: EINWILLIGUNG.media, value: einwilligung.media ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
   ];
 }
 

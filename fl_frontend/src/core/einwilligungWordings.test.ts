@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { CONSENT_WORDINGS } from "./consentWordings";
+import { EINWILLIGUNG_WORDINGS } from "./einwilligungWordings";
 
 /** Each label's words as they were when its label was minted. A changed wording is a new label with a digest of its own. */
 const DIGESTS: Readonly<Record<string, string>> = {
@@ -28,6 +28,6 @@ const digest = (wording: unknown): string => createHash("sha256").update(canonic
 describe("the consent wordings", () => {
   // Both directions: a new label fails until its digest is minted here, and a digest whose label is gone fails.
   it("keeps every label's words as its digest was minted over", () => {
-    expect(Object.fromEntries(Object.entries(CONSENT_WORDINGS).map(([label, wording]) => [label, digest(wording)]))).toEqual(DIGESTS);
+    expect(Object.fromEntries(Object.entries(EINWILLIGUNG_WORDINGS).map(([label, wording]) => [label, digest(wording)]))).toEqual(DIGESTS);
   });
 });

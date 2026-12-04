@@ -1059,7 +1059,7 @@ const DESIGN_BANS = [
     // the boot's refusal, a line for an operator; the consent wordings, the catalogue's legal sibling, whose frozen words
     // the catalogue's punctuation rules never judge.
     {
-      allow: [...CATALOGUE_FILES, "src/core/brand.ts", "src/core/league.ts", "src/core/config.ts", "src/core/consentWordings.ts"],
+      allow: [...CATALOGUE_FILES, "src/core/brand.ts", "src/core/league.ts", "src/core/config.ts", "src/core/einwilligungWordings.ts"],
     },
   ),
   syntaxBan(

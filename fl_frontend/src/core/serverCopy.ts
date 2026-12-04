@@ -53,10 +53,10 @@ const ageCheck = (minAge: number) => `Mit deinem Geburtsdatum prüfen wir, ob du
 const entryDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deinen Eintrag."] as const;
 // The same in an application, where any seat's lapse takes the whole application with it, so the deletion names no day:
 // another seat's earlier day can overtake the reader's own.
-const applicationDeadline = (day: string) =>
+const bewerbungDeadline = (day: string) =>
   ["Bestätige bis zum ", { strong: day }, ". Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung."] as const;
 // The same in a pupil's registration, which goes alone.
-const registrationDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deine Registrierung."] as const;
+const registrierungDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deine Registrierung."] as const;
 // Around the league's address, which a mail sets as its address and a page as its link.
 const objectionRight = <Contact>(contact: Contact) =>
   [
@@ -233,7 +233,7 @@ export const SERVER_COPY = catalogue({
       sides_changed: "Spielbericht nennt andere Teams",
     } satisfies Record<FLSpielberichtOpenState, string>,
     /** A club's proposed date and hour, as a match row writes them; a club the fixture no longer fields is not named. */
-    proposal: (when: Copy, team: Words | null) => (team === null ? `Schlägt ${when} vor` : `${textOf(team)} schlägt ${when} vor`),
+    vorschlag: (when: Copy, team: Words | null) => (team === null ? `Schlägt ${when} vor` : `${textOf(team)} schlägt ${when} vor`),
     seatsConfirmed: (confirmed: number, seats: number) =>
       confirmed === seats
         ? "Alle Kontaktpersonen bestätigt"
@@ -294,9 +294,9 @@ export const SERVER_COPY = catalogue({
       movedFromSubject: (day: CalendarDay) => `Verlegt: Spiel am ${formatDateLong(day)}`,
       moved: (spiel: Words) => `${textOf(spiel)} ist verlegt.`,
       /** A new pairing at the slot the fixture keeps, by the new pairing: the change a club or a referee is told of. */
-      newPairing: (spiel: Words) => `Am selben Termin spielt jetzt ${textOf(spiel)}.`,
+      newPaarung: (spiel: Words) => `Am selben Termin spielt jetzt ${textOf(spiel)}.`,
       /** The moment a move left, where the move also changed the sides: the pairing that slot held, then the moment. */
-      previousPairing: (spiel: Words, moment: string) => `${textOf(spiel)}, ${moment}`,
+      previousPaarung: (spiel: Words, moment: string) => `${textOf(spiel)}, ${moment}`,
       /** A club taken off a fixture it was asked about, around the moment it was asked about. */
       voidSubject: (day: CalendarDay) => `Nicht mehr angefragt: Spiel am ${formatDateLong(day)}`,
       void: (spiel: Words, moment: string) => [`Die Anfrage zu ${textOf(spiel)} am `, { strong: moment }, " gilt nicht mehr."] as const,
@@ -366,7 +366,7 @@ export const SERVER_COPY = catalogue({
      */
     bewerbung: {
       /** Around its day, as `entryConfirmation.mailDeadline`. */
-      deadline: (day: string) => applicationDeadline(day),
+      deadline: (day: string) => bewerbungDeadline(day),
       registeredAs: "Eingetragen als",
       status: "Stand der Bewerbung",
       /**
@@ -555,7 +555,7 @@ export const SERVER_COPY = catalogue({
       confirmation: {
         subject: (team: string) => `Registrierung bestätigen: ${team}`,
         /** The page's deadline, around its day. */
-        deadline: (day: string) => registrationDeadline(day),
+        deadline: (day: string) => registrierungDeadline(day),
       },
       absage: {
         subject: (team: string) => `Registrierung abgelehnt: ${team}`,
@@ -1172,10 +1172,10 @@ export const SERVER_COPY = catalogue({
     /** At the birthdate's field, by the seat's floor: Art. 13 asks the purpose where the date is asked. */
     ageCheck,
     /** The seat's own last day: an application goes whole when one of its seats lapses. */
-    applicationDeadline: (until: CalendarDay) => runsText(applicationDeadline(formatDateLong(until))),
+    bewerbungDeadline: (until: CalendarDay) => runsText(bewerbungDeadline(formatDateLong(until))),
     /** At the objection's control, read before the press, by the record the seat stands on. */
     objectionEffect: {
-      application: "Widersprichst du, entfernen wir deine Angaben aus der Bewerbung.",
+      bewerbung: "Widersprichst du, entfernen wir deine Angaben aus der Bewerbung.",
       saisonRow: OBJECTION_DELETES_ENTRY,
     },
     /** Why a closed row's page confirms nothing, a club out of the season. */
@@ -1225,7 +1225,7 @@ export const SERVER_COPY = catalogue({
     stored:
       "Wir speichern deinen Namen, deine E-Mail-Adresse, dein Geburtsdatum und, wenn du sie angegeben hast, Trikotnummer, Position und Stufe, längstens bis zum Ende der Saison nach deiner letzten im Kader.",
     ageCheck,
-    deadline: (until: CalendarDay) => runsText(registrationDeadline(formatDateLong(until))),
+    deadline: (until: CalendarDay) => runsText(registrierungDeadline(formatDateLong(until))),
     more,
     /** The done card's title; the link opened again titles it with the day (`COPY.shared.end.doneOn`). */
     confirmed: "Registrierung bestätigt",

@@ -18,7 +18,7 @@ import type { ChipProps } from "@/kit/Chip";
 import type { Fact } from "@/kit/Facts";
 import type { SeatRow } from "@/kit/SeatRows";
 
-const CONSENT = ADMIN_COPY.einwilligung;
+const EINWILLIGUNG = ADMIN_COPY.einwilligung;
 
 export type SeatTarget = {
   seat: FLKontaktSeat;
@@ -56,8 +56,8 @@ function answersOf(person: FLKontaktpersonAdmin | null): Fact[] {
   if (person === null || person.einwilligung.confirmed_at === null) return [];
   const { scope, media } = person.einwilligung;
   return [
-    { label: CONSENT.whatsapp, value: scope === "kontakt_data_whatsapp" ? CONSENT.yes : CONSENT.no },
-    { label: CONSENT.media, value: media ? CONSENT.yes : CONSENT.no },
+    { label: EINWILLIGUNG.whatsapp, value: scope === "kontakt_data_whatsapp" ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
+    { label: EINWILLIGUNG.media, value: media ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
   ];
 }
 

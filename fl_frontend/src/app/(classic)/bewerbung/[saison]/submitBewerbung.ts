@@ -9,7 +9,7 @@ import { BewerbungenPostBewerbungBody } from "@/core/generated/zod/inputs";
 import { IDEMPOTENCY_KEY_FIELD, IDEMPOTENCY_KEY_HEADER } from "@/core/idempotencyKey";
 import { KONTAKT_SEATS } from "@/features/teams/team";
 
-import { applicationOf } from "./application";
+import { bewerbungOf } from "./bewerbungOf";
 import { SUBMITTED } from "./ends";
 
 import type { Copy } from "@/core/copy";
@@ -24,8 +24,8 @@ const eachSeat = <Field extends keyof FLBewerbungKontaktpersonPayload>(field: Fi
 const exampleOfEachSeat = (field: keyof FLBewerbungKontaktpersonPayload, example: Copy) =>
   Object.fromEntries(eachSeat(field).map((box) => [box, example]));
 
-const Application = z.preprocess(
-  applicationOf,
+const Bewerbung = z.preprocess(
+  bewerbungOf,
   BewerbungenPostBewerbungBody.extend({
     // A club picked, or none sent beside a new school: judged as absent rather than empty, so its box is required
     // wherever the picker posts, which it does only while it is the answer.
@@ -39,7 +39,7 @@ export const submitBewerbung = action({
   // Public by necessity, and this write mails three addresses its sender names, so the bot check answers first.
   botCheck: true,
   name: "submitBewerbung",
-  input: Application,
+  input: Bewerbung,
   boxes: [...eachSeat("email"), ...eachSeat("phone"), "schule.team_name", "schule.website_url"],
   // The squad's rule refuses its group as a whole, and its phrase stands under the count it bounds.
   paths: { kader: "kader.good_spieler" },
@@ -50,9 +50,9 @@ export const submitBewerbung = action({
     "schule.address.postcode": postcodeExample,
     "schule.address.house_number": houseNumberExample,
   },
-  run: async ({ [IDEMPOTENCY_KEY_FIELD]: key, ...application }) => {
+  run: async ({ [IDEMPOTENCY_KEY_FIELD]: key, ...bewerbung }) => {
     // The form's key: a press whose answer was lost, sent again unchanged, finds its application rather than making a second.
-    await bewerbungenPostBewerbung(application, { headers: { [IDEMPOTENCY_KEY_HEADER]: key } });
+    await bewerbungenPostBewerbung(bewerbung, { headers: { [IDEMPOTENCY_KEY_HEADER]: key } });
     return { ok: true, value: SUBMITTED };
   },
 });

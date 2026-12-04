@@ -29,9 +29,9 @@ export function austrittChip(type: FLAustrittType): ChipProps {
  * The chip after a club's name in the administration: „Stillgelegt“ once it left the league, else how it left the season
  * in the full word and the public chip's red, „Aktiv“ while it plays on.
  */
-export function adminTeamChip(retiredSince: string | null, exit: FLAustrittType | null): ChipProps {
+export function adminTeamChip(retiredSince: string | null, austritt: FLAustrittType | null): ChipProps {
   if (retiredSince !== null) return RETIRED_CHIP;
-  return exit === null ? ACTIVE_CHIP : { tone: "danger", label: austrittState(exit) };
+  return austritt === null ? ACTIVE_CHIP : { tone: "danger", label: austrittState(austritt) };
 }
 
 /**

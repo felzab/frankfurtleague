@@ -21,14 +21,14 @@ const NEW_SPIELORT = "Sportplatz Ulmenring";
 const RESCHEDULED = PEOPLE.matchEditor.rescheduled;
 const SPIELTAG = "gruppenphase-2";
 // The match card's link is named by all its words, the date and the plaques among them, as the Spielplan's is.
-const PAIRING = new RegExp(RESCHEDULED.replace(" vs. ", ".*"));
+const PAARUNG = new RegExp(RESCHEDULED.replace(" vs. ", ".*"));
 
 /** The match's id, read off its card on its matchday's tab of the season's Spiele list, whose link opens its editor. */
 async function spielId(page: Page): Promise<string> {
   await page.goto(`/admin/saisons/${RUNNING}/spiele?tab=${SPIELTAG}`);
-  const href = await page.getByRole("main").getByRole("link", { name: PAIRING }).getAttribute("href");
+  const href = await page.getByRole("main").getByRole("link", { name: PAARUNG }).getAttribute("href");
   const id = new RegExp(`^/admin/saisons/${RUNNING}/spiele/([0-9a-f]{24})$`).exec(href ?? "")?.[1];
-  if (id === undefined) throw new Error(`no editor link for ${PAIRING} on the Spiele list's ${SPIELTAG} tab`);
+  if (id === undefined) throw new Error(`no editor link for ${PAARUNG} on the Spiele list's ${SPIELTAG} tab`);
   return id;
 }
 

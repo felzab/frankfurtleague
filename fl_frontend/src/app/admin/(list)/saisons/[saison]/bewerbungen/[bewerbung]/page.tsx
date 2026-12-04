@@ -72,7 +72,7 @@ function decisionFacts({ bewerbung: { status, decision }, entry }: FLBewerbungSi
   ];
 }
 
-function applicationFacts(read: FLBewerbungSingleResponse): readonly Fact[] {
+function bewerbungFacts(read: FLBewerbungSingleResponse): readonly Fact[] {
   const { bewerbung, name } = read;
   return [
     { label: FACTS.school, value: { record: bewerbung.schule?.full_name ?? name } },
@@ -189,7 +189,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
     chip: STANDING_CHIP[standing],
     flag: read.duplicate ? TEAM_DOUBLE : undefined,
     groups: [
-      { title: COPY.shared.bewerbung, kind: "facts", facts: applicationFacts(read) },
+      { title: COPY.shared.bewerbung, kind: "facts", facts: bewerbungFacts(read) },
       // An accepted application's people are its team's, whose page its act leads to: the acceptance emptied its seats.
       ...(bewerbung.status === "accepted"
         ? []

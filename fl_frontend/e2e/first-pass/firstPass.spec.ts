@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 
 import { chooseWho } from "../support/actionLog";
-import { SUBJECT } from "../support/application";
+import { SUBJECT } from "../support/bewerbung";
 import { ADMINISTRATOR_STATE, test } from "../support/journey";
 import { PEOPLE, PLANNED } from "../support/madeUpLeague";
 import { MAIL_WAIT_MS, mailedMessage } from "../support/mailSink";

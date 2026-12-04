@@ -3,9 +3,9 @@ import { cache } from "react";
 import { boxRulesOf } from "@/core/action";
 import { MEDIA_MIN_AGE } from "@/core/bounds";
 import { now } from "@/core/clock";
-import { SPIELER_TEXT_VERSIONS, SPIELER_WORDINGS } from "@/core/consentWordings";
 import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
+import { SPIELER_TEXT_VERSIONS, SPIELER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayIn, dayOf } from "@/core/format";
 import { registrierungenGetConfirmationView } from "@/core/generated/client/sdk";
 import { mailedLinkToken } from "@/core/mailedLink";
@@ -57,7 +57,7 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
     carry: { token, "text_versions.scope": SPIELER_TEXT_VERSIONS.scope, "text_versions.media": SPIELER_TEXT_VERSIONS.media },
     children: (
       <ConfirmationFields
-        consent={{ name: "scope", wording: SPIELER_WORDINGS.scope }}
+        einwilligung={{ name: "scope", wording: SPIELER_WORDINGS.scope }}
         media={SPIELER_WORDINGS.media}
         ageCheck={WORDS.ageCheck(view.minimum_age)}
         // The range the write judges, as the link's view serves it.

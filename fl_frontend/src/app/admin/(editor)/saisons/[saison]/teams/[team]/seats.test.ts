@@ -66,15 +66,15 @@ describe("where a team's seat stands", () => {
 describe("a seat's consent answers", () => {
   const factsOf = (ansprechperson: FLKontaktpersonAdmin) =>
     seatsOf({ kontakte: { ...NOBODY, ansprechperson }, confirmations: null }).find((seat) => seat.id === "ansprechperson")?.facts;
-  const CONSENT = ADMIN_COPY.einwilligung;
+  const EINWILLIGUNG = ADMIN_COPY.einwilligung;
 
   it("reads a confirmed person's WhatsApp and photographs answers", () => {
     const anna = person("Anna", "2026-10-02");
     const given: FLKontaktpersonAdmin = { ...anna, einwilligung: { ...anna.einwilligung, scope: "kontakt_data_whatsapp", media: true } };
 
     expect(factsOf(given)).toStrictEqual([
-      { label: CONSENT.whatsapp, value: CONSENT.yes },
-      { label: CONSENT.media, value: CONSENT.yes },
+      { label: EINWILLIGUNG.whatsapp, value: EINWILLIGUNG.yes },
+      { label: EINWILLIGUNG.media, value: EINWILLIGUNG.yes },
     ]);
   });
 
