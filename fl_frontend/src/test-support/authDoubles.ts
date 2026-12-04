@@ -8,8 +8,8 @@ import { answerAt, deepFrozen, NO_RECORDS } from "@/test-support/subjectFixtures
 import { TEST_ENVIRONMENT, TEST_SECRETS } from "@/test-support/testEnvironment.mts";
 
 import type { auth as AuthInstance } from "@/core/auth/library";
-import type { MailSender } from "@/core/emailShell";
 import type { FLOutboxSignInPayload } from "@/core/generated/client/types";
+import type { MailSender } from "@/core/mail/emailShell";
 import type { LookupFixture } from "@/test-support/subjectFixtures";
 import type { MemoryDB } from "better-auth/adapters/memory";
 
@@ -140,8 +140,8 @@ function doubleOutbox(): {
     // Imported at the request, after the suite's own doubles, so the config and the kinds are the ones it loaded.
     const [{ authSecret, frontend_config }, { mailFor }, { renderMail }] = await Promise.all([
       import("@/core/config"),
-      import("@/core/mailKinds"),
-      import("@/core/emailShell"),
+      import("@/core/mail/mailKinds"),
+      import("@/core/mail/emailShell"),
     ]);
     const secret = payload.secret === null ? null : await symmetricDecrypt({ key: authSecret(), data: payload.secret });
     const message = mailFor(payload.data.kind, payload.data, { token: null, secret, origin: frontend_config.AUTH_URL, to: payload.to });

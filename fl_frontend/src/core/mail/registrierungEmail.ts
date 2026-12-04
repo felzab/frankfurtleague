@@ -1,13 +1,13 @@
 import "server-only";
 
-import { CONFIRMATION_DEADLINE_DAYS } from "./bounds";
-import { COPY } from "./copy/shared";
-import { dayOf, formatDateLong } from "./format";
-import { mailedLinkTo, ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
+import { CONFIRMATION_DEADLINE_DAYS } from "../bounds";
+import { COPY } from "../copy/shared";
+import { dayOf, formatDateLong } from "../format";
+import { mailedLinkTo, ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
 
+import type { FLRegistrierungAbsageData, FLRegistrierungLinkData } from "../generated/client/types";
 import type { Mail, Paragraph } from "./emailShell";
-import type { FLRegistrierungAbsageData, FLRegistrierungLinkData } from "./generated/client/types";
 import type { MailLink, MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.registrierung;

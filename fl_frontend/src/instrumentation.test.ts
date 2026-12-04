@@ -127,7 +127,7 @@ const log = captureLog();
 
 const { register } = await import("./instrumentation");
 const { auth } = await import("@/core/auth/library");
-const { drainOutbox } = await import("@/core/mail");
+const { drainOutbox } = await import("@/core/mail/mail");
 
 const schedulerLines = () =>
   log

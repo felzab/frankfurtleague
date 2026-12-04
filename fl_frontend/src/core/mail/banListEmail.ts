@@ -1,12 +1,12 @@
 import "server-only";
 
-import { KONTAKT_EMAIL } from "./brand";
-import { COPY } from "./copy/shared";
+import { KONTAKT_EMAIL } from "../brand";
+import { COPY } from "../copy/shared";
+import { SERVER_COPY } from "../serverCopy";
 import { OBJECTION } from "./emailShell";
-import { SERVER_COPY } from "./serverCopy";
 
+import type { FLBanData } from "../generated/client/types";
 import type { Mail } from "./emailShell";
-import type { FLBanData } from "./generated/client/types";
 import type { MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.ban;

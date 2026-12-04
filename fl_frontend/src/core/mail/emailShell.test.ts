@@ -1,8 +1,8 @@
 import { assert, describe, it } from "vitest";
 
-import { COPY } from "./copy/shared";
+import { COPY } from "../copy/shared";
+import { SERVER_COPY } from "../serverCopy";
 import { renderMail } from "./emailShell";
-import { SERVER_COPY } from "./serverCopy";
 
 import type { Mail } from "./emailShell";
 

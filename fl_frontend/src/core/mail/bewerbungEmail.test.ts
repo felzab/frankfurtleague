@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { buildBewerbungConfirmationEmail } from "./bewerbungEmail";
 import { renderMail } from "./emailShell";
 
-import type { FLBewerbungLinkData } from "./generated/client/types";
+import type { FLBewerbungLinkData } from "../generated/client/types";
 
 /** The origin the local stack serves from, its `AUTH_URL`. */
 const ORIGIN = "http://localhost:3000";

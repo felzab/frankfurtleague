@@ -6,28 +6,28 @@ import { setTimeout as pause } from "node:timers/promises";
 
 import { symmetricDecrypt } from "better-auth/crypto";
 
-import { KONTAKT_EMAIL } from "./brand";
-import { now } from "./clock";
-import { authResendKey, authSecret, frontend_config } from "./config";
-import { COPY } from "./copy/shared";
-import { isOneBareMailbox } from "./emailAddress";
+import { KONTAKT_EMAIL } from "../brand";
+import { now } from "../clock";
+import { authResendKey, authSecret, frontend_config } from "../config";
+import { COPY } from "../copy/shared";
+import { isOneBareMailbox } from "../emailAddress";
+import { APINetworkError, MailSendError } from "../errors";
+import { outboxPostHandout, outboxPostResult } from "../generated/client/sdk";
+import { OutboxPostResultBody } from "../generated/zod/inputs";
+import { logger } from "../logging";
+import { boundCall, getRequestTraceId } from "../requestScope";
+import { mintTraceId } from "../trace";
 import { renderMail } from "./emailShell";
-import { APINetworkError, MailSendError } from "./errors";
-import { outboxPostHandout, outboxPostResult } from "./generated/client/sdk";
-import { OutboxPostResultBody } from "./generated/zod/inputs";
-import { logger } from "./logging";
 import { mailFor, OUTBOX_TAG } from "./mailKinds";
-import { boundCall, getRequestTraceId } from "./requestScope";
-import { mintTraceId } from "./trace";
 
-import type { MailSender } from "./emailShell";
 import type {
   FLMailTimeoutMs,
   FLOutboxHandout,
   FLOutboxResultKind,
   FLOutboxResultOutcome,
   FLOutboxResultPayload,
-} from "./generated/client/types";
+} from "../generated/client/types";
+import type { MailSender } from "./emailShell";
 
 const MAIL_ENDPOINT = "https://api.resend.com/emails";
 

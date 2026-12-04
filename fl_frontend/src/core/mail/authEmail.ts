@@ -1,7 +1,7 @@
 import "server-only";
 
-import { SERVER_COPY } from "./serverCopy";
-import { CODE_VALIDITY_MINUTES } from "./signInCode";
+import { SERVER_COPY } from "../serverCopy";
+import { CODE_VALIDITY_MINUTES } from "../signInCode";
 
 import type { Mail } from "./emailShell";
 

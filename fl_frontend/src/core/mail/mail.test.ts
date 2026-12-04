@@ -5,7 +5,7 @@ import { networkFailure, refusal, serveBackend, serveHost } from "@/test-support
 import { captureLog } from "@/test-support/stdoutCapture";
 import { TEST_SECRETS } from "@/test-support/testEnvironment.mts";
 
-import type { FLOutboxHandout, FLOutboxResultPayload, FLOutboxResultResponse } from "./generated/client/types";
+import type { FLOutboxHandout, FLOutboxResultPayload, FLOutboxResultResponse } from "../generated/client/types";
 
 /** Everything the drain sent, in the order it sent it: a send to the provider, or a report to the backend. */
 type Step = { kind: "send"; url: string; headers: Headers; body: Record<string, unknown> } | { kind: "report"; payload: FLOutboxResultPayload };

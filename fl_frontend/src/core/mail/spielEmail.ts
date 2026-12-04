@@ -1,12 +1,11 @@
 import "server-only";
 
-import { COPY } from "./copy/shared";
-import { dayOf, formatDateLong, formatDayAndTime, formatInstant, formatTime, timeOf } from "./format";
-import { ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
+import { COPY } from "../copy/shared";
+import { dayOf, formatDateLong, formatDayAndTime, formatInstant, formatTime, timeOf } from "../format";
+import { ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
 
-import type { Copy } from "./copy";
-import type { Fact, Mail, Paragraph } from "./emailShell";
+import type { Copy } from "../copy";
 import type {
   FLAufstellungReminderData,
   FLAustrittNoticeData,
@@ -19,7 +18,8 @@ import type {
   FLSpielReinstatedData,
   FLSpielRequestData,
   FLSpielVorschlagDiscardedData,
-} from "./generated/client/types";
+} from "../generated/client/types";
+import type { Fact, Mail, Paragraph } from "./emailShell";
 import type { MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.spiel;

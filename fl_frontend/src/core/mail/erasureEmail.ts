@@ -1,9 +1,9 @@
 import "server-only";
 
-import { ACCOUNT_COPY } from "./copy/account";
-import { COPY } from "./copy/shared";
-import { mailedLinkTo, ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
+import { ACCOUNT_COPY } from "../copy/account";
+import { COPY } from "../copy/shared";
+import { mailedLinkTo, ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
 
 import type { Mail } from "./emailShell";
 

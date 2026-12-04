@@ -1,11 +1,11 @@
 import "server-only";
 
-import { ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
+import { ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
 
-import type { Copy } from "./copy";
+import type { Copy } from "../copy";
+import type { FLGrantData } from "../generated/client/types";
 import type { Mail, Paragraph } from "./emailShell";
-import type { FLGrantData } from "./generated/client/types";
 import type { MailRecipient } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.grant;

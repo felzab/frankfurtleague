@@ -8,7 +8,7 @@ import type { DataPerKind } from "./mailKinds";
 
 const { mailFor } = await import("./mailKinds");
 
-const APP = path.resolve(import.meta.dirname, "..", "app");
+const APP = path.resolve(import.meta.dirname, "..", "..", "app");
 
 const ORIGIN = "http://localhost:3000";
 
