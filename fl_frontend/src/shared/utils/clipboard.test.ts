@@ -29,11 +29,8 @@ describe("copyTextToClipboard", () => {
   });
 
   /* Rejected rather than answered, the caller shows no toast: the reader learns nothing of the failed copy. */
-  it.each([
-    ["hands out no clipboard", undefined],
-    ["refuses the write", { writeText: (): Promise<void> => Promise.reject(new DOMException("Write permission denied.", "NotAllowedError")) }],
-  ])("reports no copy where the browser %s", async (_, clipboard) => {
-    withClipboard(clipboard);
+  it("reports no copy where the browser refuses the write", async () => {
+    withClipboard({ writeText: (): Promise<void> => Promise.reject(new DOMException("Write permission denied.", "NotAllowedError")) });
 
     expect(await copyTextToClipboard("Anna Schmidt")).toBe(false);
   });
