@@ -27,17 +27,17 @@ export function PillarsSection() {
   );
 }
 
-export function SeasonSection() {
+export function SaisonSection() {
   return (
     <LandingSection
-      eyebrow={words.season.eyebrow}
-      title={words.season.title}>
+      eyebrow={words.saisonCourse.eyebrow}
+      title={words.saisonCourse.title}>
       <StepsLine
         items={[
-          { title: COPY.shared.phase.gruppenphase, text: words.season.gruppenphase },
-          { title: COPY.shared.kORunde, text: words.season.kORunde },
-          { title: SERVER_COPY.season.thirdPlace, text: words.season.platz3 },
-          { title: COPY.shared.phase.finale, text: words.season.finale },
+          { title: COPY.shared.phase.gruppenphase, text: words.saisonCourse.gruppenphase },
+          { title: COPY.shared.kORunde, text: words.saisonCourse.kORunde },
+          { title: SERVER_COPY.saison.thirdPlace, text: words.saisonCourse.platz3 },
+          { title: COPY.shared.phase.finale, text: words.saisonCourse.finale },
         ]}
       />
       <InfoCards items={[words.about.spielorte, words.about.admission, words.about.safety]} />

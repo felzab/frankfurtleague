@@ -1,4 +1,5 @@
 import { COPY } from "@/core/copy/shared";
+import { personName } from "@/features/spieler/spielerName";
 
 import type { Copy } from "@/core/copy";
 import type { FLKontaktpersonAdmin, FLKontaktSeat } from "@/core/generated/client/types";
@@ -14,7 +15,7 @@ export function seatRow(
   day: Copy | null,
 ): Pick<SeatRow, "name" | "muted" | "line"> {
   return {
-    name: person === null ? COPY.team.seatEmpty : { record: `${person.first_name} ${person.last_name}` },
+    name: person === null ? COPY.team.seatEmpty : { record: personName(person) },
     muted: person === null,
     line: COPY.team.seatLine(seats, person?.email ?? null, day),
   };

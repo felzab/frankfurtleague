@@ -3,10 +3,10 @@ import { rolesOf } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { getSubjectSession } from "@/core/subject";
 import { readAccount } from "@/features/account/account";
-import { standardSaisonOf } from "@/features/roles/utils";
+import { standardSaisonOf } from "@/features/roles/places";
 import { GuardedRailFrame } from "@/kit/GuardedRailFrame";
 
-import type { TeamSeat } from "@/features/roles/resolvers";
+import type { TeamSeat } from "@/features/roles/personGuards";
 import type { FrameSaisons, RailGroup } from "@/kit/FrameNav";
 import type { ReactNode } from "react";
 
@@ -43,10 +43,10 @@ async function readTeams(): Teams {
   return [...byTeam].map(([team, held]) => {
     const newerFirst = (one: TeamSeat, other: TeamSeat) => other.saison_id.localeCompare(one.saison_id);
     // One seat a season: a person holding two seats on one row holds one season there.
-    const seasons = [...new Map(held.map((seat) => [seat.saison_id, seat])).values()].sort(newerFirst);
+    const saisons = [...new Map(held.map((seat) => [seat.saison_id, seat])).values()].sort(newerFirst);
     return {
       team,
-      entries: seasons.map((seat) => ({
+      entries: saisons.map((seat) => ({
         id: seat.saison_id,
         span: formatPeriod(dayOf(seat.saison_start_date), dayOf(seat.saison_end_date)),
       })),

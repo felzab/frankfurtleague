@@ -4,7 +4,7 @@ import { boxRulesOf } from "@/core/action";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAdminSpieltag } from "@/features/spieltage/queries";
-import { spieltagLabel } from "@/features/spieltage/utils";
+import { spieltagLabel } from "@/features/spieltage/spieltagLabel";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";

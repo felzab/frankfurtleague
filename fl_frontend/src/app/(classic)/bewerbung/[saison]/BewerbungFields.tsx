@@ -6,10 +6,10 @@ import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { trikotFarbeOptions } from "@/core/trikotFarben";
 import { BEWERBUNG_MIN_AGE, SIGNATORY_MIN_AGE } from "@/features/bewerbungen/constants";
-import { KONTAKT_SEATS } from "@/features/teams/constants";
+import { KONTAKT_SEATS } from "@/features/teams/team";
 import { AddressFields } from "@/kit/AddressFields";
 import { ComboBox } from "@/kit/ComboBox";
-import { ConsentLine } from "@/kit/ConsentLine";
+import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { FieldGroup } from "@/kit/FieldGroup";
 import { Section } from "@/kit/Section";
 import { Select } from "@/kit/Select";
@@ -160,7 +160,7 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
           key={seat}
           title={team.seatName[seat]}>
           {seat === trainerAlso ? (
-            <ConsentLine
+            <EinwilligungLine
               id={coveredLine}
               line={[bewerbung.seatCovered]}
             />

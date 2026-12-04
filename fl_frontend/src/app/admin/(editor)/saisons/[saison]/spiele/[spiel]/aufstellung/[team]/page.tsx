@@ -6,9 +6,9 @@ import { ContractBreakError } from "@/core/errors";
 import { dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { CLOSED_LINEUP_WORDS, LINEUP_WORDS, playersOf } from "@/features/aufstellungen/players";
 import { getAufstellung } from "@/features/aufstellungen/queries";
-import { eventChipOf, matchdayOf, matchName } from "@/features/spiele/blocks";
+import { AUFSTELLUNG_WORDS, CLOSED_AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
+import { eventChipOf, matchName, spieltagOf } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function leadOf({ spiel }: FLAufstellungResponse): Copy {
   return COPY.shared.line([
     matchName(spiel.team1?.name ?? null, spiel.team2?.name ?? null),
-    matchdayOf(spiel, spiel),
+    spieltagOf(spiel, spiel),
     COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time)),
   ]);
 }
@@ -72,7 +72,7 @@ export default async function AdminAufstellungPage({ params }: Props) {
         card={{
           tone: "info",
           // A match without marks has no kick-off: undated, its date is open; dated, its hour is, as the club's page says.
-          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.season.spiel.timeOpen(COPY.spielplan.when(day, null)),
+          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null)),
           next: { label: COPY.shared.toSpiel, href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.spiel_id) },
         }}
       />
@@ -89,8 +89,8 @@ export default async function AdminAufstellungPage({ params }: Props) {
         : { chip: eventChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
       lead={leadOf(found)}
       aufstellung={{ id: found.spiel.spiel_id, version: found.version, spieler: found.spieler }}
-      players={playersOf(found)}
-      words={closed === undefined ? LINEUP_WORDS : CLOSED_LINEUP_WORDS}
+      spieler={spielerOf(found)}
+      words={closed === undefined ? AUFSTELLUNG_WORDS : CLOSED_AUFSTELLUNG_WORDS}
       // A finished season's line-up takes no write again, so its acts are left out, the lock line saying why.
       {...(closed === undefined ? {} : { closed, acts: "out" })}
     />

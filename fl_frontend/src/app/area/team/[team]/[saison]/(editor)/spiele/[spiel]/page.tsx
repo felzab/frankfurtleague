@@ -7,10 +7,10 @@ import { dayIn, dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { LINEUP_WORDS, playersOf } from "@/features/aufstellungen/players";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
-import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
-import { eventChipOf, matchdayOf, matchName } from "@/features/spiele/blocks";
+import { AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
+import { eventChipOf, matchName, spieltagOf } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { objectIdParamOf } from "@/shared/utils/routeParams";
@@ -34,7 +34,7 @@ const NO_SEAT_THEN: ReadonlySet<Code> = new Set<Code>(["role_not_held"]);
  * The line-up the address names for a seat at its team and season; `null`, said as not found, for a malformed match id,
  * a match not fielding the club, and one of another season, which the backend refuses where no seat stands in it.
  */
-async function lineupAt(params: Props["params"], team: string, saison: string): Promise<FLAufstellungResponse | null> {
+async function aufstellungAt(params: Props["params"], team: string, saison: string): Promise<FLAufstellungResponse | null> {
   const spiel = await objectIdParamOf(params, "spiel");
   if (spiel === null) return null;
   const found = await getAufstellungSelf(spiel, team).catch((error: unknown) => {
@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(
     params,
     address,
-    (seat) => lineupAt(params, seat.team_id, seat.saison_id),
+    (seat) => aufstellungAt(params, seat.team_id, seat.saison_id),
     async (found) => pageMetadata(ROUTES.teamAufstellung, address(await params), { title: titleOf(found) }),
   );
 }
@@ -66,7 +66,7 @@ function leadOf({ spiel, marks }: FLAufstellungResponse): Copy {
   const due =
     marks === null || marks.stored || marks.phase === "locked" || spiel.sonderereignis !== null ? null : dayIn(new Date(marks.due_at));
   const owed = due === null ? null : marks?.phase === "overdue" ? words.overdueSince(due) : words.dueBy(due);
-  return COPY.shared.line([matchName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), matchdayOf(spiel, spiel), when, owed]);
+  return COPY.shared.line([matchName(spiel.team1?.name ?? null, spiel.team2?.name ?? null), spieltagOf(spiel, spiel), when, owed]);
 }
 
 function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined {
@@ -78,7 +78,7 @@ function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined 
 /** A match with no day or hour takes no line-up, so the page says what of its slot is still open. */
 export default async function AufstellungPage({ params }: Props) {
   const [seat] = await requireTeamSeats(params, address);
-  const found = await lineupAt(params, seat.team_id, seat.saison_id);
+  const found = await aufstellungAt(params, seat.team_id, seat.saison_id);
   if (found === null) notFound();
 
   const title = titleOf(found);
@@ -91,7 +91,7 @@ export default async function AufstellungPage({ params }: Props) {
         card={{
           tone: "info",
           // A match without marks has no kick-off: undated, its date is open; dated, its hour is.
-          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.season.spiel.timeOpen(COPY.spielplan.when(day, null)),
+          title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null)),
           next: { label: COPY.shared.end.toOverview, href: ROUTES.teamOverview.path(seat.team_id, seat.saison_id) },
         }}
       />
@@ -107,8 +107,8 @@ export default async function AufstellungPage({ params }: Props) {
       {...(chip === undefined ? {} : { chip })}
       lead={leadOf(found)}
       aufstellung={{ id: found.spiel.spiel_id, version: found.version, spieler: found.spieler }}
-      players={playersOf(found)}
-      words={LINEUP_WORDS}
+      spieler={spielerOf(found)}
+      words={AUFSTELLUNG_WORDS}
       // The league still changes a locked line-up, so its acts stay drawn and locked, the lock line saying why.
       {...(closed === undefined ? {} : { closed, acts: "locked" })}
     />

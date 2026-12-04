@@ -5,7 +5,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonTeams } from "@/features/saisons/queries";
 import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
-import { austrittChip } from "@/features/teams/constants";
+import { austrittChip } from "@/features/teams/team";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -22,14 +22,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-async function readSeason(params: Props["params"], searchParams: Props["searchParams"]) {
+async function readSaison(params: Props["params"], searchParams: Props["searchParams"]) {
   const saison = await resolvePublicSaisonParam(params);
   const read = await getSaisonTeams(saison);
   if (read === null) notFound();
   const options = [...new Set(read.teams.map((team) => team.gruppe))]
     .sort()
-    .map((gruppe) => ({ id: gruppe, label: SERVER_COPY.season.gruppe(gruppe) }));
-  const words = SERVER_COPY.season.filter;
+    .map((gruppe) => ({ id: gruppe, label: SERVER_COPY.saison.gruppe(gruppe) }));
+  const words = SERVER_COPY.saison.filter;
   const filter: Filter = {
     name: "gruppe",
     label: words.gruppe,
@@ -42,15 +42,15 @@ async function readSeason(params: Props["params"], searchParams: Props["searchPa
 }
 
 export default function TeamsPage({ params, searchParams }: Props) {
-  const season = readSeason(params, searchParams);
+  const read = readSaison(params, searchParams);
   return (
     <ListPage
       head={{ scope: "saison", title: { route: "teams" } }}
-      filters={season.then(({ filter }) => [filter])}
+      filters={read.then(({ filter }) => [filter])}
       list={{
         kind: "tiles",
         search: { label: COPY.shared.search(COPY.page.teams) },
-        content: season.then(({ saison, teams, filter }) => ({
+        content: read.then(({ saison, teams, filter }) => ({
           tiles: teams
             .filter((team) => filter.value === null || team.gruppe === filter.value)
             .map((team) => ({
@@ -58,7 +58,7 @@ export default function TeamsPage({ params, searchParams }: Props) {
                 name: { record: team.name },
                 plaque: { record: team.shorthand },
                 href: ROUTES.team.path(saison, team.id),
-                line: SERVER_COPY.season.gruppe(team.gruppe),
+                line: SERVER_COPY.saison.gruppe(team.gruppe),
                 muted: team.austritt_type !== null,
                 ...(team.austritt_type === null ? {} : { chip: austrittChip(team.austritt_type) }),
               },

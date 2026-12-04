@@ -46,7 +46,7 @@ const VALUES: TeamValues = {
 
 const ROW: TeamRow = {
   saisonTitle: COPY.shared.saisonName("2027"),
-  gruppen: [{ id: "A", label: COPY.shared.season.gruppe("A") }],
+  gruppen: [{ id: "A", label: COPY.shared.saisonPages.gruppe("A") }],
   gruppeLocked: null,
   colours: [],
   colourLocked: null,
@@ -54,7 +54,7 @@ const ROW: TeamRow = {
   version: 1,
   seats: [],
   invitation: { facts: [], live: null },
-  exit: {
+  austrittSetup: {
     earliest: dayOf("2027-03-01"),
     today: dayOf("2027-04-20"),
     recipients: [
@@ -64,7 +64,7 @@ const ROW: TeamRow = {
   },
 };
 
-async function openExit() {
+async function openAustritt() {
   renderUnderNext(
     <TeamEditor
       team="64b000000000000000000001"
@@ -88,7 +88,7 @@ async function openExit() {
    opponent whose match lies before the exit, who is never mailed. */
 describe("the exit dialog's „E-Mail an“", () => {
   it("names whom an exit from the day typed mails", async () => {
-    const dialog = await openExit();
+    const dialog = await openAustritt();
     const mailTo = () => within(dialog).getByText(ADMIN_COPY.facts.mailTo).nextElementSibling?.textContent;
     expect(mailTo()).toBe(formatList(["Bieber", "Otto Gruber"]));
 

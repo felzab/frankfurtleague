@@ -12,23 +12,23 @@ test.use({ storageState: ADMINISTRATOR_STATE });
 const LONG_NAME = PEOPLE.venues.longest;
 
 /** The venue this journey creates, once per run of the stack, which is seeded afresh for each. */
-const NEW_VENUE = "Sportplatz Ulmenring";
+const NEW_SPIELORT = "Sportplatz Ulmenring";
 
 /**
  * The running season's match 6, today at 16:00 and today's only one at its venue and with its referee, so a later
  * kick-off meets no clash; the Spiele list is opened on its matchday by address, whichever it would open on by itself.
  */
 const RESCHEDULED = PEOPLE.matchEditor.rescheduled;
-const MATCHDAY = "gruppenphase-2";
+const SPIELTAG = "gruppenphase-2";
 // The match card's link is named by all its words, the date and the plaques among them, as the Spielplan's is.
-const PAIRING = new RegExp(RESCHEDULED.replace(" vs. ", ".*"));
+const PAARUNG = new RegExp(RESCHEDULED.replace(" vs. ", ".*"));
 
 /** The match's id, read off its card on its matchday's tab of the season's Spiele list, whose link opens its editor. */
 async function spielId(page: Page): Promise<string> {
-  await page.goto(`/admin/saisons/${RUNNING}/spiele?tab=${MATCHDAY}`);
-  const href = await page.getByRole("main").getByRole("link", { name: PAIRING }).getAttribute("href");
+  await page.goto(`/admin/saisons/${RUNNING}/spiele?tab=${SPIELTAG}`);
+  const href = await page.getByRole("main").getByRole("link", { name: PAARUNG }).getAttribute("href");
   const id = new RegExp(`^/admin/saisons/${RUNNING}/spiele/([0-9a-f]{24})$`).exec(href ?? "")?.[1];
-  if (id === undefined) throw new Error(`no editor link for ${PAIRING} on the Spiele list's ${MATCHDAY} tab`);
+  if (id === undefined) throw new Error(`no editor link for ${PAARUNG} on the Spiele list's ${SPIELTAG} tab`);
   return id;
 }
 
@@ -47,7 +47,7 @@ test("an administrator creates a venue over the Spielorte list, moves a match's 
   await page.getByRole("button", { name: "Spielort anlegen" }).click();
   const dialog = await enteredDialog(page);
   // By the label's start: a required field's label ends in its asterisk.
-  await typeInto(dialog.getByRole("textbox", { name: /^Name/ }), NEW_VENUE);
+  await typeInto(dialog.getByRole("textbox", { name: /^Name/ }), NEW_SPIELORT);
   await typeInto(dialog.getByRole("textbox", { name: /^Straße/ }), "Ulmenring");
   await typeInto(dialog.getByRole("textbox", { name: /^Nr\./ }), "3");
   await typeInto(dialog.getByRole("textbox", { name: /^PLZ/ }), "60431");
@@ -56,7 +56,7 @@ test("an administrator creates a venue over the Spielorte list, moves a match's 
 
   // The dialog closes once the venue is created, and the list behind it reads it at once.
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("main").getByRole("cell", { name: NEW_VENUE })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("cell", { name: NEW_SPIELORT })).toBeVisible();
 
   // --- The match editor --------------------------------------------------------------------------
 
@@ -79,7 +79,7 @@ test("an administrator creates a venue over the Spielorte list, moves a match's 
   // --- The matchday editor -----------------------------------------------------------------------
 
   // The matchday's „Bearbeiten“ leads to an editor page of its own, named as its tab is, on its one read.
-  await page.goto(`/admin/saisons/${RUNNING}/spiele?tab=${MATCHDAY}`);
+  await page.goto(`/admin/saisons/${RUNNING}/spiele?tab=${SPIELTAG}`);
   await page.getByRole("main").getByRole("link", { name: "Bearbeiten", exact: true }).click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "2. Spieltag" })).toBeVisible();
   await expect(page.getByRole("group", { name: /^Beginn/ })).toBeVisible();

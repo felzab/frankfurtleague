@@ -19,7 +19,7 @@ import { SchoolTiles, SponsorTiles } from "@/kit/TileGrid";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { readLanding, stateOf } from "./landing";
-import { OrganisersSection, PillarsSection, SeasonSection } from "./LeagueSections";
+import { OrganisersSection, PillarsSection, SaisonSection } from "./LeagueSections";
 
 import type { FLBewerbungWindow, FLLandingResponse } from "@/core/generated/client/types";
 import type { LandingContent } from "@/kit/LandingPage";
@@ -175,7 +175,7 @@ function sectionsOf(read: Promise<FLLandingResponse>): ReactNode {
           band={bandOf(read)}
         />
       </LandingSection>
-      <SeasonSection />
+      <SaisonSection />
       <FiguresSection read={read} />
       <OrganisersSection more={ABOUT} />
       <LandingSection

@@ -49,7 +49,7 @@ function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | nu
   if (from.date === to.date && from.time === to.time) {
     return [...whenFacts(to), ...(sidesChanged ? [{ label: COPY.shared.facts.before, value: paarung(from) }] : [])];
   }
-  const previous = sidesChanged ? WORDS.previousPairing(paarung(from), moment(from)) : moment(from);
+  const previous = sidesChanged ? WORDS.previousPaarung(paarung(from), moment(from)) : moment(from);
   return [
     { label: COPY.shared.facts.before, value: previous },
     { label: COPY.shared.facts.after, value: moment(to) },
@@ -57,7 +57,7 @@ function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | nu
 }
 
 /** Whether a change kept the day and the hour and changed the sides: a new pairing at its slot, which nothing moved. */
-const pairingOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean =>
+const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean =>
   from.date === to.date && from.time === to.time && (from.team1 !== to.team1 || from.team2 !== to.team2);
 
 /** The fixture under its pairing, its ground last; after a move, the move's rows in the day's and the time's place. */
@@ -86,12 +86,12 @@ export function buildSpielRequestEmail(
   const ask = WORDS.confirmAsk({ record: team });
   // A reminder carries no move: the move's own request is the one mail telling of it. A new pairing at its slot is asked
   // as a request is, its lead naming the new pairing and its block the pairing left.
-  const moved = movedFrom !== null && !pairingOnly(movedFrom, ansetzung);
+  const moved = movedFrom !== null && !paarungOnly(movedFrom, ansetzung);
   const [subjectLine, lead]: readonly [Copy, Paragraph] = moved
     ? [WORDS.movedSubject(day), [WORDS.moved(paarung(ansetzung)), ask]]
     : kind === "spiel_reminder"
       ? [WORDS.reminderSubject(day), [WORDS.answerMissing({ record: team }), ask]]
-      : [WORDS.requestSubject(day), movedFrom === null ? [ask] : [WORDS.newPairing(paarung(ansetzung)), ask]];
+      : [WORDS.requestSubject(day), movedFrom === null ? [ask] : [WORDS.newPaarung(paarung(ansetzung)), ask]];
 
   return {
     audience: "notice",
@@ -113,8 +113,8 @@ export function buildSpielEinteilungEmail({ ansetzung, moved_from: movedFrom }: 
   const spiel = paarung(ansetzung);
   // A new pairing at its slot books the referee under a first Einteilung's subject, its lead naming the new pairing and
   // its block the pairing left.
-  const moved = movedFrom !== null && !pairingOnly(movedFrom, ansetzung);
-  const lead = moved ? WORDS.moved(spiel) : movedFrom === null ? WORDS.booked(spiel) : WORDS.newPairing(spiel);
+  const moved = movedFrom !== null && !paarungOnly(movedFrom, ansetzung);
+  const lead = moved ? WORDS.moved(spiel) : movedFrom === null ? WORDS.booked(spiel) : WORDS.newPaarung(spiel);
 
   return {
     audience: "notice",
@@ -208,11 +208,11 @@ export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData
 
   // A new pairing at the slot moved nothing: the subject says the slot stands, the lead names the new pairing, and the
   // block the pairing left.
-  if (pairingOnly(appointment, movedTo)) {
+  if (paarungOnly(appointment, movedTo)) {
     return noticeEmail(
       WORDS.keptSubject(dayOf(movedTo.date)),
       origin,
-      [WORDS.newPairing(paarung(movedTo))],
+      [WORDS.newPaarung(paarung(movedTo))],
       ansetzungBlock(movedTo, appointment),
     );
   }

@@ -77,7 +77,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       groups={RAIL_GROUPS}
       bar={BAR}
       // A league-wide page has no counterpart in another season, so a switch there lands on the season's Übersicht.
-      saison={{ saisons: readSeasons(session), home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path() }}
+      saison={{ saisons: readSaisons(session), home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path() }}
       foot={{
         kind: "account",
         account: session.then((served) => (served === null ? null : readAccount(COPY.shared.administration))),
@@ -93,7 +93,7 @@ type Session = Promise<{ user: { email: string } } | null>;
  * `null` for a league holding none, and for a session turned away, which the list's read would redirect from inside the
  * frame.
  */
-async function readSeasons(session: Session): Promise<Saisons | null> {
+async function readSaisons(session: Session): Promise<Saisons | null> {
   if ((await session) === null) return null;
   const { saisons } = await getAdminSaisons();
   const standard = selectSaison(saisons);

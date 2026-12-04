@@ -63,7 +63,7 @@ const rankOf = (page: HTMLElement, id: string) => page.querySelector(`tr[id="${i
 
 async function barsOf(rows: FLTabelleRow[]): Promise<Record<string, TableStandingRow["qualifies"]>> {
   const page = await landed({ A: rows });
-  const { qualifies } = COPY.shared.season;
+  const { qualifies } = COPY.shared.saisonPages;
   return Object.fromEntries(
     rows.map(({ id }) => {
       const rank = rankOf(page, id);
@@ -109,8 +109,8 @@ describe("the Tabelle's groups", () => {
   it("judges a shared place within its own group", async () => {
     const page = await landed({ A: [row("a", 1), row("b", 2), row("c", 2)], B: [row("d", 1), row("e", 3)] });
 
-    expect(rankOf(page, "a".repeat(24))).toContain(COPY.shared.season.qualifies.settled);
-    expect(rankOf(page, "d".repeat(24))).toContain(COPY.shared.season.qualifies.settled);
-    expect(rankOf(page, "b".repeat(24))).toContain(COPY.shared.season.qualifies.level);
+    expect(rankOf(page, "a".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.settled);
+    expect(rankOf(page, "d".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.settled);
+    expect(rankOf(page, "b".repeat(24))).toContain(COPY.shared.saisonPages.qualifies.level);
   });
 });

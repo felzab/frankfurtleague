@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SPIELER_TEXT_VERSIONS } from "@/core/consentWordings";
+import { SPIELER_TEXT_VERSIONS } from "@/core/einwilligungWordings";
 import { ROUTES } from "@/core/routes";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";

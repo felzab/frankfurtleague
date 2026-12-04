@@ -21,7 +21,7 @@ import type { Code } from "@/core/generated/client/types";
 const { shape } = RegistrierungenPostRegistrierungBody;
 const { exampleDigits, exampleFirstName, exampleLastName } = COPY.shared.field;
 
-const Registration = z.object({
+const Registrierung = z.object({
   token: shape.token,
   first_name: shape.first_name,
   last_name: shape.last_name,
@@ -48,16 +48,16 @@ export const submitRegistrierung = action({
   // The link is handed round a class and this write mails the address its sender types, so the bot check answers first.
   botCheck: true,
   name: "submitRegistrierung",
-  input: Registration,
+  input: Registrierung,
   boxes: ["email"],
   examples: { first_name: exampleFirstName, last_name: exampleLastName, nummer: exampleDigits },
-  run: async ({ [IDEMPOTENCY_KEY_FIELD]: key, ...registration }) => {
+  run: async ({ [IDEMPOTENCY_KEY_FIELD]: key, ...registrierung }) => {
     try {
-      await registrierungenPostRegistrierung(registration, { headers: { [IDEMPOTENCY_KEY_HEADER]: key } });
+      await registrierungenPostRegistrierung(registrierung, { headers: { [IDEMPOTENCY_KEY_HEADER]: key } });
     } catch (error) {
       if (!moved(error)) throw error;
       // Read again, since one code covers both a shut window and a club out of the season.
-      const view = await readInvitation(registration.token);
+      const view = await readInvitation(registrierung.token);
       const end = view === null ? LINK_INVALID : endOf(view);
       return end === null ? { ok: false, reason: COPY.shared.failure.stale } : { ok: true, value: end };
     }

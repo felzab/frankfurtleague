@@ -10,16 +10,16 @@ import type {
 } from "./generated/client/types";
 
 /** The line under a control: its words, a link among them where it points to a page. */
-export type ConsentLine = ReadonlyArray<string | { readonly href: Route; readonly label: string }>;
+export type EinwilligungLine = ReadonlyArray<string | { readonly href: Route; readonly label: string }>;
 
 /** A consent given by one switch: the switch's own sentence, its whole label, and the line under it. */
-export type SwitchWording = { readonly label: string; readonly line: ConsentLine };
+export type SwitchWording = { readonly label: string; readonly line: EinwilligungLine };
 
 /** A consent given by picking one of the scopes `scope` stores: the question, each option by the value it writes, and the line. */
 export type ScopeWording = {
   readonly question: string;
   readonly options: Readonly<Record<FLEinwilligungScope, string>>;
-  readonly line: ConsentLine;
+  readonly line: EinwilligungLine;
 };
 
 const PRIVACY_NOTICE = ROUTES.privacyNotice.path();
@@ -28,7 +28,7 @@ const PRIVACY_NOTICE = ROUTES.privacyNotice.path();
  * Every consent wording a stored record can name, each spelled out whole under the label its evidence stamps, since a
  * record proves what its person was shown only while its words stand: new words are a new label, dated the month they go live.
  */
-export const CONSENT_WORDINGS = {
+export const EINWILLIGUNG_WORDINGS = {
   "2026-11-whatsapp-1": {
     label: "Die Liga darf mich auch über WhatsApp erreichen.",
     line: [
@@ -83,12 +83,12 @@ export const SCHIEDSRICHTER_TEXT_VERSIONS = {
 } as const satisfies FLSchiedsrichterTextVersions;
 
 /** The words a kind's page shows beside its two choices, read off its labels so a page shows what its press stamps. */
-export const SEAT_WORDINGS = { scope: CONSENT_WORDINGS[SEAT_TEXT_VERSIONS.scope], media: CONSENT_WORDINGS[SEAT_TEXT_VERSIONS.media] };
+export const SEAT_WORDINGS = { scope: EINWILLIGUNG_WORDINGS[SEAT_TEXT_VERSIONS.scope], media: EINWILLIGUNG_WORDINGS[SEAT_TEXT_VERSIONS.media] };
 export const SPIELER_WORDINGS = {
-  scope: CONSENT_WORDINGS[SPIELER_TEXT_VERSIONS.scope],
-  media: CONSENT_WORDINGS[SPIELER_TEXT_VERSIONS.media],
+  scope: EINWILLIGUNG_WORDINGS[SPIELER_TEXT_VERSIONS.scope],
+  media: EINWILLIGUNG_WORDINGS[SPIELER_TEXT_VERSIONS.media],
 };
 export const SCHIEDSRICHTER_WORDINGS = {
-  scope: CONSENT_WORDINGS[SCHIEDSRICHTER_TEXT_VERSIONS.scope],
-  media: CONSENT_WORDINGS[SCHIEDSRICHTER_TEXT_VERSIONS.media],
+  scope: EINWILLIGUNG_WORDINGS[SCHIEDSRICHTER_TEXT_VERSIONS.scope],
+  media: EINWILLIGUNG_WORDINGS[SCHIEDSRICHTER_TEXT_VERSIONS.media],
 };

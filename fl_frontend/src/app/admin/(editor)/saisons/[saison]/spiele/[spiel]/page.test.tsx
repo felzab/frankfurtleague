@@ -224,7 +224,7 @@ describe("the match editor's answers", () => {
       // Moved since it agreed: the answer is about its old slot alone, which „not asked“ would hide.
       reads: "answered about a slot the match has left",
       rows: [row("invalid", { ansetzung: { ...ansetzung, date: "2026-11-07", time: "15:00:00" }, answer: agreement })],
-      shown: { chip: agreed, line: SERVER_COPY.season.labelled(COPY.shared.facts.before, COPY.spielplan.when("2026-11-07", "15:00:00")) },
+      shown: { chip: agreed, line: SERVER_COPY.saison.labelled(COPY.shared.facts.before, COPY.spielplan.when("2026-11-07", "15:00:00")) },
     },
     {
       reads: "about a call-off since undone",
@@ -250,11 +250,13 @@ describe("the match editor's answers", () => {
       line: COPY.shared.onDay("2026-11-14"),
     },
   ])("dates the referee's answer $reads by the slot's day", async ({ fields, line }) => {
-    const referee = "64b000000000000000000005";
+    const schiedsrichterId = "64b000000000000000000005";
     const editor = await editorOver({
       ...VIEW,
-      spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: referee, name: "Kiefer", payment: 25 } },
-      spielbestaetigungen: [row("valid", { party: { kind: "schiedsrichter", schiedsrichter_id: referee }, due_by: "2026-11-14", ...fields })],
+      spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 } },
+      spielbestaetigungen: [
+        row("valid", { party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId }, due_by: "2026-11-14", ...fields }),
+      ],
     });
 
     expect(editor.props.answers.find(({ id }) => id === "schiedsrichter")?.line).toStrictEqual(line);
@@ -263,16 +265,16 @@ describe("the match editor's answers", () => {
   // The harm: a party drawn as owing an answer on a match an event ended, which takes none; or an answer a party gave
   // dropped with it, so the league loses what a club said of the match.
   it("keeps only the answers given on a match carrying any event", async () => {
-    const referee = "64b000000000000000000005";
+    const schiedsrichterId = "64b000000000000000000005";
     const rows = [
       row("expired"),
       row("declined", { party: { kind: "team", team_id: TEAM2 }, answer: { ...agreement, kind: "declined" } }),
-      row("agreed", { party: { kind: "schiedsrichter", schiedsrichter_id: referee }, answer: agreement }),
+      row("agreed", { party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId }, answer: agreement }),
     ];
     for (const sonderereignis of Object.values(FLSonderereignis)) {
       const editor = await editorOver({
         ...VIEW,
-        spiel: { ...VIEW.spiel, sonderereignis, schiedsrichter: { schiedsrichter_id: referee, name: "Kiefer", payment: 25 } },
+        spiel: { ...VIEW.spiel, sonderereignis, schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 } },
         spielbestaetigungen: rows,
       });
 

@@ -2,7 +2,7 @@ import { boxRulesOf } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { getKader } from "@/features/spieler/queries";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -10,7 +10,7 @@ import { pageMetadata } from "@/shared/utils/metadata";
 import { saveKaderRow } from "./kaderRowActs";
 import { KaderTable } from "./KaderTable";
 
-import type { TeamSeat } from "@/features/roles/resolvers";
+import type { TeamSeat } from "@/features/roles/personGuards";
 import type { TableHead } from "@/kit/Table";
 import type { Metadata } from "next";
 
@@ -30,7 +30,7 @@ const HEAD: TableHead = {
   nameLabel: COPY.shared.name,
   state: { label: COPY.shared.facts.state },
   columns: [
-    { key: "nummer", label: SERVER_COPY.season.column.nummer, figures: true, narrow: true, onLine: "labelled", width: "count" },
+    { key: "nummer", label: SERVER_COPY.saison.column.nummer, figures: true, narrow: true, onLine: "labelled", width: "count" },
     { key: "position", label: WORDS.position, hideOnPhone: true, onLine: "value", width: "word" },
     { key: "stufe", label: WORDS.stufe, hideOnPhone: true, onLine: "value", width: "code" },
   ],

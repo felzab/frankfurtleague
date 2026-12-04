@@ -64,11 +64,11 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   // The registration's row opens its dialog, titled by the pupil's name, whose „Aufnehmen“ admits at once: its toast,
   // and the row leaves the list.
   await openPage(page, "Registrierungen");
-  const registration = page.getByRole("main").getByRole("row").filter({ hasText: pupil });
-  await registration.getByRole("button", { name: pupil, exact: true }).click();
+  const registrierung = page.getByRole("main").getByRole("row").filter({ hasText: pupil });
+  await registrierung.getByRole("button", { name: pupil, exact: true }).click();
   await (await enteredDialog(page, pupil)).getByRole("button", { name: "Aufnehmen", exact: true }).click();
   await expect(toast(page, "Aufgenommen")).toBeVisible();
-  await expect(registration).toHaveCount(0);
+  await expect(registrierung).toHaveCount(0);
 
   // The pupil stands in the Kader, a nominee, since the registration window had closed.
   await openPage(page, "Kader");
@@ -84,8 +84,8 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   await expect(titleOf(page, `Aufstellung ${team}`)).toBeVisible();
 
   const main = page.getByRole("main");
-  const lineUp = main.getByRole("table", { name: "Aufstellung" });
-  const named = lineUp.getByRole("checkbox");
+  const aufstellung = main.getByRole("table", { name: "Aufstellung" });
+  const named = aufstellung.getByRole("checkbox");
   const rest = main.getByRole("table", { name: "Nicht aufgestellt" });
   // The squad's first pupils by shirt number, each moving up into the named list before the next is pressed: a press
   // landing before the move would name the same pupil twice.
@@ -95,7 +95,7 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   }
   // Each tick on its label, one label to a named pupil's row.
   for (let index = 0; index < STARTING; index++) {
-    await labelOf(lineUp, "checkbox").nth(index).click();
+    await labelOf(aufstellung, "checkbox").nth(index).click();
     await expect(named.nth(index)).toBeChecked();
   }
 
@@ -106,6 +106,6 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   // Read back from the server: everyone named, the Startelf ticked.
   await page.reload();
   await expect(named).toHaveCount(NAMED);
-  await expect(lineUp.getByRole("checkbox", { checked: true })).toHaveCount(STARTING);
+  await expect(aufstellung.getByRole("checkbox", { checked: true })).toHaveCount(STARTING);
   await expect(bar.getByText("Startelf 11 von 11", { exact: true })).toBeVisible();
 });

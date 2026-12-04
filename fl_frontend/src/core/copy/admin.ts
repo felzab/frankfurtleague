@@ -216,7 +216,7 @@ export const ADMIN_COPY = catalogue({
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,
     onSpieltag: "Spielt schon an diesem Spieltag",
     /** An event after which the match carries no result, chosen over a stored one. */
-    resultDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
+    ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
     fromReport: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
     event: "Ereignis",
     notAsked: "Noch nicht angefragt",
@@ -372,7 +372,7 @@ export const ADMIN_COPY = catalogue({
     time: {
       days: (count: number) => `Letzte ${boundBy(formatNumber(count), "Tage")}`,
     },
-    actor: { contact: (team: Words) => lineOf(["Kontaktperson", textOf(team)]), contactNoTeam: "Kontaktperson" },
+    actor: { kontaktperson: (team: Words) => lineOf(["Kontaktperson", textOf(team)]), kontaktpersonNoTeam: "Kontaktperson" },
     /** A pass's label: one form, so a count of 1 needs no singular. */
     passCount: (noun: Copy, count: number) => `${noun}: ${formatNumber(count)}`,
     /** An admission's label: the address's other pending registrations it deleted, in `passCount`'s one form. */

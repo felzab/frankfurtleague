@@ -5,9 +5,9 @@ import { dayIn, dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { matchName, whenOf } from "@/features/spiele/blocks";
-import { kaderName } from "@/features/spieler/constants";
+import { personName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
 import { ListPage } from "@/kit/ListPage";
 import { PressAct } from "@/kit/PressAct";
@@ -26,7 +26,7 @@ import type {
   FLTeamPanelSpielbestaetigung,
   FLTeamSeat,
 } from "@/core/generated/client/types";
-import type { TeamSeat } from "@/features/roles/resolvers";
+import type { TeamSeat } from "@/features/roles/personGuards";
 import type { CardActRowProps } from "@/kit/Card";
 import type { Metadata } from "next";
 
@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(params, address, overviewOf, async () => pageMetadata(ROUTES.teamOverview, address(await params)));
 }
 
-const venueOf = (ansetzung: FLSpielbestaetigungViewAnsetzung): Words | null =>
+const spielortOf = (ansetzung: FLSpielbestaetigungViewAnsetzung): Words | null =>
   ansetzung.spielort === null ? null : { record: ansetzung.spielort.name };
 
 /** The other club of the fixture, whose decline proposes the date the team is asked about. */
@@ -75,11 +75,11 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
   switch (row.state) {
     case "valid":
     case "vorschlag": {
-      const proposal = row.state === "vorschlag" && row.vorschlag !== null ? WORDS.proposal(whenOf(row.vorschlag), opponentOf(row)) : null;
+      const vorschlag = row.state === "vorschlag" && row.vorschlag !== null ? WORDS.vorschlag(whenOf(row.vorschlag), opponentOf(row)) : null;
       const due = deadline === today ? WORDS.answerDue : COPY.shared.answerBy(deadline);
       return {
         ...base,
-        line: line([when, proposal ?? venueOf(ansetzung), due]),
+        line: line([when, vorschlag ?? spielortOf(ansetzung), due]),
         acts: (
           <>
             <PressAct
@@ -101,7 +101,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
         ...base,
         chip: EXPIRED_CHIP,
         // A row an exit ended before its deadline lapsed on no day, its deadline never reached.
-        line: line([when, venueOf(ansetzung), row.lapsed_on === null ? null : COPY.shared.onDay(dayOf(row.lapsed_on)), TEAM.leagueDecides]),
+        line: line([when, spielortOf(ansetzung), row.lapsed_on === null ? null : COPY.shared.onDay(dayOf(row.lapsed_on)), TEAM.leagueDecides]),
       };
     case "declined":
       return {
@@ -132,7 +132,7 @@ function registrierungRow(row: FLTeamPanelRegistrierung): Row {
       : line([row.position === null ? null : { record: row.position }, row.stufe === null ? null : { record: row.stufe }]);
   return {
     id: row.registrierung_id,
-    name: { record: kaderName(row) },
+    name: { record: personName(row) },
     ...(row.admissible ? {} : { chip: UNCONFIRMED_CHIP }),
     ...(plays === null ? {} : { line: plays }),
   };

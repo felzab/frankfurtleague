@@ -1,5 +1,5 @@
 import { FLSpielberichtSonderereignis } from "@/core/generated/client/types";
-import { admitsShootOut, creditedSide } from "@/features/spiele/result";
+import { admitsElfmeterschiessen, creditedSide } from "@/features/spiele/ergebnis";
 
 import type {
   FLCardColour,
@@ -13,7 +13,7 @@ import type {
  * The player list's first entry on a goal and a card, a player nobody can name, which the write takes as a null player;
  * a row's `null` is a player not yet chosen, which the form refuses.
  */
-export const UNKNOWN_PLAYER = "unknown";
+export const UNKNOWN_SPIELER = "unknown";
 
 /** One goal as its row holds it: a new row's side and player are `null` until chosen, so no goal is credited by default. */
 export type Goal = { side: FLSpielSide | null; spieler_id: string | null; minute: string; eigentor: boolean };
@@ -24,8 +24,8 @@ export type Card = { side: FLSpielSide | null; spieler_id: string | null; minute
 /** The Sonderereignis is `""` for „Keines“, and the goals' counts are no field, since the write counts them from the goals. */
 export type BerichtValues = {
   sonderereignis: string;
-  shootOut1: string;
-  shootOut2: string;
+  elfmeterschiessen1: string;
+  elfmeterschiessen2: string;
   scorers: ReadonlyArray<Goal>;
   cards: ReadonlyArray<Card>;
   remarks: string;
@@ -44,24 +44,24 @@ export function valuesOf({ bericht, kader, sides_changed: changed, spiel }: Read
   if (bericht === null) {
     const held = spiel.sonderereignis;
     const sonderereignis = held !== null && STATED_EVENTS.includes(held) ? held : "";
-    return { sonderereignis, shootOut1: "", shootOut2: "", scorers: [], cards: [], remarks: "" };
+    return { sonderereignis, elfmeterschiessen1: "", elfmeterschiessen2: "", scorers: [], cards: [], remarks: "" };
   }
   const departed = (side: FLSpielSide, spielerId: string) =>
     changed.includes(side) && !kader[side].some((spieler) => spieler.spieler_id === spielerId);
   const { sonderereignis, elfmeterschiessen } = bericht.ergebnis_vorschlag;
   return {
     sonderereignis: sonderereignis ?? "",
-    shootOut1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
-    shootOut2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
+    elfmeterschiessen1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
+    elfmeterschiessen2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
     scorers: bericht.scorers.map(({ side, spieler_id: spielerId, minute, eigentor }) => ({
       side,
-      spieler_id: spielerId === null ? UNKNOWN_PLAYER : departed(side, spielerId) ? null : spielerId,
+      spieler_id: spielerId === null ? UNKNOWN_SPIELER : departed(side, spielerId) ? null : spielerId,
       minute,
       eigentor,
     })),
     cards: bericht.cards.map(({ side, spieler_id: spielerId, minute, colour }) => ({
       side,
-      spieler_id: spielerId === null ? UNKNOWN_PLAYER : departed(side, spielerId) ? null : spielerId,
+      spieler_id: spielerId === null ? UNKNOWN_SPIELER : departed(side, spielerId) ? null : spielerId,
       minute,
       colour,
     })),
@@ -84,8 +84,8 @@ type Figure = string | number | null;
 /** The report's values `requiredOf` judges, a figure as typed or as read, no event as `null` or `""`. */
 export type RequiredValues = {
   readonly scorers: ReadonlyArray<{ side: FLSpielSide | null; eigentor: boolean }>;
-  readonly shootOut1: Figure;
-  readonly shootOut2: Figure;
+  readonly elfmeterschiessen1: Figure;
+  readonly elfmeterschiessen2: Figure;
   readonly sonderereignis: FLSonderereignis | "" | null;
 };
 
@@ -95,11 +95,11 @@ const isBlank = (value: Figure) => value === null || value === "";
  * Once either of a shoot-out's figures is typed where the fixture takes one, both are required; the editor's draft holds
  * the same values, so the browser's pass asks the same.
  */
-export function requiredOf(values: RequiredValues, saisonPhase: FLSaisonPhase): readonly ("shootOut1" | "shootOut2")[] {
+export function requiredOf(values: RequiredValues, saisonPhase: FLSaisonPhase): readonly ("elfmeterschiessen1" | "elfmeterschiessen2")[] {
   const score = counted(values.scorers);
   const event = values.sonderereignis === "" ? null : values.sonderereignis;
-  if (!admitsShootOut(saisonPhase, { tore: score.team1 }, { tore: score.team2 }, event)) return [];
-  const [one, two] = [isBlank(values.shootOut1), isBlank(values.shootOut2)];
+  if (!admitsElfmeterschiessen(saisonPhase, { tore: score.team1 }, { tore: score.team2 }, event)) return [];
+  const [one, two] = [isBlank(values.elfmeterschiessen1), isBlank(values.elfmeterschiessen2)];
   if (one === two) return [];
-  return one ? ["shootOut1"] : ["shootOut2"];
+  return one ? ["elfmeterschiessen1"] : ["elfmeterschiessen2"];
 }

@@ -1,7 +1,7 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { SHORTHAND_LENGTH, trikotFarbeLabel } from "@/features/teams/constants";
 import { trikotOptions } from "@/features/teams/options";
+import { SHORTHAND_LENGTH, trikotFarbeLabel } from "@/features/teams/team";
 import { Callout } from "@/kit/Callout";
 import { FieldGroup } from "@/kit/FieldGroup";
 import { Select } from "@/kit/Select";
@@ -12,7 +12,7 @@ import type { Option } from "@/kit/OptionList";
 
 function gruppeOptions(gruppen: readonly FLBewerbungGruppeOffer[]): readonly Option[] {
   return gruppen.map(({ gruppe, free }) => {
-    const label = COPY.shared.season.gruppe(gruppe);
+    const label = COPY.shared.saisonPages.gruppe(gruppe);
     return free > 0 ? { id: gruppe, label } : { id: gruppe, label, isDisabled: true, note: ADMIN_COPY.team.gruppeFull };
   });
 }

@@ -8,7 +8,7 @@ import { orMissing } from "@/core/errors";
 import { bewerbungenGetForm } from "@/core/generated/client/sdk";
 import { ROUTES } from "@/core/routes";
 import { runWithIncomingTrace } from "@/core/traceScope";
-import { ConsentLine } from "@/kit/ConsentLine";
+import { EinwilligungLine } from "@/kit/EinwilligungLine";
 
 import { BewerbungFields } from "./BewerbungFields";
 import { endOf } from "./ends";
@@ -46,7 +46,7 @@ export function formStateOf(saison: string, form: FLBewerbungFormResponse): Mail
     botCheck: { siteKey: frontend_config.TURNSTILE_SITE_KEY },
     boxes: true,
     note: (
-      <ConsentLine
+      <EinwilligungLine
         id={NOTICE_ID}
         line={PUBLIC_COPY.bewerbung.notice({ href: ROUTES.privacyNotice.path(), label: COPY.page.privacyNotice })}
       />

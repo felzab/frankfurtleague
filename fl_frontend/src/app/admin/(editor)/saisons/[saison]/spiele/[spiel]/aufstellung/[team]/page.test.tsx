@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { LINEUP_WORDS } from "@/features/aufstellungen/players";
+import { AUFSTELLUNG_WORDS } from "@/features/aufstellungen/spieler";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { signedInRequest } from "@/test-support/session";
@@ -20,7 +20,7 @@ const PUPIL = "6890a1b2c3d4e5f607250031";
 const AT_ADDRESS: NextContexts = { pathname: "/admin/saisons/2027/spiele/spiel/aufstellung/team", params: {} };
 
 // The second side's line-up, so a page taking the first side's club for the one it read is seen.
-const LINEUP: FLAufstellungResponse = {
+const AUFSTELLUNG: FLAufstellungResponse = {
   spiel: {
     spiel_id: SPIEL,
     saison_id: "2027",
@@ -42,7 +42,7 @@ const LINEUP: FLAufstellungResponse = {
   marks: { stored: false, phase: "locked", due_at: "2026-11-13T15:00:00Z" },
   saison_status: "active",
 };
-let answered = LINEUP;
+let answered = AUFSTELLUNG;
 const ENDPOINT = `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}/admin`;
 const backend = serveBackend(({ method, path }) => {
   if (path !== ENDPOINT) return undefined;
@@ -67,7 +67,7 @@ describe("a club's line-up at the league's address", () => {
     );
 
     // The squad's one pupil: „Aufstellen“ is that pupil's alone.
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${LINEUP_WORDS.pick}`) }));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${AUFSTELLUNG_WORDS.pick}`) }));
     const bar = screen.getByRole("region", { name: COPY.shared.verb.save });
     await userEvent.click(within(bar).getByRole("button", { name: COPY.shared.verb.save }));
 
@@ -79,9 +79,9 @@ describe("a club's line-up at the league's address", () => {
   // The harm: „Noch kein Kader.“ on a finished season promises a squad that cannot come, and so rare a state never
   // meets a look at the page.
   it("says no squad and no line-up were recorded in a finished season, where none can come", async () => {
-    answered = { ...LINEUP, kader: [], saison_status: "past" };
+    answered = { ...AUFSTELLUNG, kader: [], saison_status: "past" };
     onTestFinished(() => {
-      answered = LINEUP;
+      answered = AUFSTELLUNG;
     });
     renderUnderNext(
       await AdminAufstellungPage({
@@ -92,6 +92,6 @@ describe("a club's line-up at the league's address", () => {
     );
 
     expect(screen.getByText(COPY.shared.empty.unrecordedOne(COPY.shared.kader))).toBeTruthy();
-    expect(screen.getByText(COPY.shared.empty.unrecorded(LINEUP_WORDS.picked))).toBeTruthy();
+    expect(screen.getByText(COPY.shared.empty.unrecorded(AUFSTELLUNG_WORDS.picked))).toBeTruthy();
   });
 });

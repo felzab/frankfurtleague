@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { SCHIEDSRICHTER_TEXT_VERSIONS } from "@/core/consentWordings";
 import { COPY } from "@/core/copy/shared";
+import { SCHIEDSRICHTER_TEXT_VERSIONS } from "@/core/einwilligungWordings";
 import { ROUTES } from "@/core/routes";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";

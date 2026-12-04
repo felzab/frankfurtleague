@@ -10,9 +10,9 @@ import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
 import { mailToFacts } from "@/core/mailToFacts";
 
+import { admitsElfmeterschiessen, isNoShow } from "./ergebnis";
 import { getAdminSpiel } from "./queries";
-import { admitsShootOut, isNoShow } from "./result";
-import { NOBODY, requiredOf, takesNoResult, valuesOf } from "./spielValues";
+import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "./spielValues";
 
 import type { LaneAnswer, SaveQuestion } from "@/core/action";
 import type {
@@ -27,7 +27,7 @@ const { shape } = SpielePatchSpielBody;
 const [spielortShape] = shape.spielort.options;
 const [schiedsrichterShape] = shape.schiedsrichter.options;
 const [teamShape] = shape.team1.options;
-const [shootOutShape] = shape.elfmeterschiessen.options;
+const [elfmeterschiessenShape] = shape.elfmeterschiessen.options;
 
 /** A figure's box, which the editor may leave empty: no figure where the stored fixture holds none. */
 const figure = (rule: z.ZodType<number>) => numberBox(z.union([rule, z.null()]));
@@ -50,11 +50,11 @@ const SaveSpiel = z.object({
       // A referee's id, `NOBODY` for a booking naming nobody, or none.
       schiedsrichter: z.union([schiedsrichterShape.shape.schiedsrichter_id, z.literal(NOBODY)]),
       payment: figure(schiedsrichterShape.shape.payment),
-      hasResult: z.boolean(),
+      hasErgebnis: z.boolean(),
       tore1: figure(z.int().min(0)),
       tore2: figure(z.int().min(0)),
-      shootOut1: figure(shootOutShape.shape.team1),
-      shootOut2: figure(shootOutShape.shape.team2),
+      elfmeterschiessen1: figure(elfmeterschiessenShape.shape.team1),
+      elfmeterschiessen2: figure(elfmeterschiessenShape.shape.team2),
       sonderereignis: blankIsNull(shape.sonderereignis),
       note: shape.note,
     })
@@ -76,28 +76,31 @@ function payloadOf(saved: FLSpielJoinedAdmin, changes: Changes): Omit<FLPatchSpi
   const schiedsrichter = changes.schiedsrichter === undefined ? stored.schiedsrichter : changes.schiedsrichter;
   const payment = changes.payment === undefined ? storedFigure(stored.payment) : changes.payment;
   const sonderereignis = changes.sonderereignis === undefined ? saved.sonderereignis : changes.sonderereignis;
-  const hasResult = changes.hasResult ?? stored.hasResult;
+  const hasErgebnis = changes.hasErgebnis ?? stored.hasErgebnis;
   const tore1 = changes.tore1 === undefined ? storedFigure(stored.tore1) : changes.tore1;
   const tore2 = changes.tore2 === undefined ? storedFigure(stored.tore2) : changes.tore2;
-  const shootOut1 = changes.shootOut1 === undefined ? storedFigure(stored.shootOut1) : changes.shootOut1;
-  const shootOut2 = changes.shootOut2 === undefined ? storedFigure(stored.shootOut2) : changes.shootOut2;
+  const elfmeterschiessen1 = changes.elfmeterschiessen1 === undefined ? storedFigure(stored.elfmeterschiessen1) : changes.elfmeterschiessen1;
+  const elfmeterschiessen2 = changes.elfmeterschiessen2 === undefined ? storedFigure(stored.elfmeterschiessen2) : changes.elfmeterschiessen2;
 
   const pickedOf = (side: "team1" | "team2") => {
     const picked = changes[side];
     return picked === undefined ? (saved[side]?.team_id ?? null) : picked;
   };
-  const merged = { team1: pickedOf("team1"), team2: pickedOf("team2"), spielort, mietpreis, schiedsrichter, payment, hasResult };
-  const required = requiredOf({ ...merged, tore1, tore2, shootOut1, shootOut2, sonderereignis }, saved.saison_phase);
+  const merged = { team1: pickedOf("team1"), team2: pickedOf("team2"), spielort, mietpreis, schiedsrichter, payment, hasErgebnis };
+  const required = requiredOf({ ...merged, tore1, tore2, elfmeterschiessen1, elfmeterschiessen2, sonderereignis }, saved.saison_phase);
   if (required.length > 0) return { ok: false, faults: required.map((box) => fault(`changes.${box}`, "required")) };
 
   // A no-show's goals are the award the write composes, and a match called off or annulled takes none.
-  const scored = hasResult && !isNoShow(sonderereignis) && !takesNoResult(sonderereignis);
+  const scored = hasErgebnis && !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
   const sideOf = (team: string | null, tore: number | null) => (team === null ? null : { team_id: team, tore: scored ? tore : null });
   const team1 = sideOf(merged.team1, tore1);
   const team2 = sideOf(merged.team2, tore2);
   // A shoot-out typed before the goals moved off level is dropped, as the write drops it.
-  const takesShootOut = admitsShootOut(saved.saison_phase, team1, team2, sonderereignis);
-  const shootOut = !takesShootOut || shootOut1 === null || shootOut2 === null ? null : { team1: shootOut1, team2: shootOut2 };
+  const takesElfmeterschiessen = admitsElfmeterschiessen(saved.saison_phase, team1, team2, sonderereignis);
+  const elfmeterschiessen =
+    !takesElfmeterschiessen || elfmeterschiessen1 === null || elfmeterschiessen2 === null
+      ? null
+      : { team1: elfmeterschiessen1, team2: elfmeterschiessen2 };
 
   return {
     date: changes.date === undefined ? stored.date : changes.date,
@@ -110,7 +113,7 @@ function payloadOf(saved: FLSpielJoinedAdmin, changes: Changes): Omit<FLPatchSpi
     // A hand-picked club no longer follows the side's source: the resolution keeps a side with none as it stands.
     team1_quelle: changes.team1 === undefined ? saved.team1_quelle : null,
     team2_quelle: changes.team2 === undefined ? saved.team2_quelle : null,
-    elfmeterschiessen: shootOut,
+    elfmeterschiessen,
     sonderereignis,
     note: changes.note === undefined ? stored.note : changes.note,
   };

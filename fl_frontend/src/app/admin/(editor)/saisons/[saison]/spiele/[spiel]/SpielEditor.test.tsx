@@ -40,11 +40,11 @@ const STORED: SpielValues = {
   mietpreis: "",
   schiedsrichter: null,
   payment: "",
-  hasResult: true,
+  hasErgebnis: true,
   tore1: "1",
   tore2: "0",
-  shootOut1: "",
-  shootOut2: "",
+  elfmeterschiessen1: "",
+  elfmeterschiessen2: "",
   sonderereignis: "",
   note: "",
 };
@@ -53,7 +53,7 @@ const STORED: SpielValues = {
 const ADOPTION: Adoption = {
   version: 2,
   text: WORDS.fromReport(COPY.spielplan.score({ team1: 1, team2: 0 }, null)),
-  values: { sonderereignis: "", hasResult: true, tore1: "1", tore2: "0", shootOut1: "", shootOut2: "" },
+  values: { sonderereignis: "", hasErgebnis: true, tore1: "1", tore2: "0", elfmeterschiessen1: "", elfmeterschiessen2: "" },
 };
 
 const SONDEREREIGNISSE = [

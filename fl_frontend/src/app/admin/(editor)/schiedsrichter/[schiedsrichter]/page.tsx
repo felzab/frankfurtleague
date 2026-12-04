@@ -2,15 +2,15 @@ import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
-import { SCHIEDSRICHTER_WORDINGS } from "@/core/consentWordings";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { SCHIEDSRICHTER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayOf, formatDate } from "@/core/format";
 import { mailToFacts } from "@/core/mailToFacts";
 import { ROUTES } from "@/core/routes";
-import { deliveryChip } from "@/features/bewerbungen/deliveryState";
-import { refereeChip } from "@/features/schiedsrichter/confirmationState";
+import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
+import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -28,7 +28,7 @@ import type { Metadata } from "next";
 type Props = PageProps<"/admin/schiedsrichter/[schiedsrichter]">;
 
 const WORDS = ADMIN_COPY.schiedsrichter;
-const CONSENT = ADMIN_COPY.einwilligung;
+const EINWILLIGUNG = ADMIN_COPY.einwilligung;
 
 /** The referee the address names, retired or not: `null` for a malformed id and for one no referee holds. */
 async function findSchiedsrichter(params: Props["params"]) {
@@ -48,9 +48,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * The state's chip, then what the last confirmation mail met where it met trouble, such as a complaint after a confirmed
  * entry's delivery.
  */
-function chipsOf({ schiedsrichter: referee, delivery }: FLSchiedsrichterSingleResponse): { chip: ChipProps; flag?: ChipProps } {
+function chipsOf({ schiedsrichter, delivery }: FLSchiedsrichterSingleResponse): { chip: ChipProps; flag?: ChipProps } {
   const mail = deliveryChip(delivery);
-  return { chip: refereeChip(referee), ...(mail === null ? {} : { flag: mail }) };
+  return { chip: schiedsrichterChip(schiedsrichter), ...(mail === null ? {} : { flag: mail }) };
 }
 
 /**
@@ -72,8 +72,8 @@ function standingOf({ schiedsrichter: { state, einwilligung, confirmation } }: F
 function answerFacts({ schiedsrichter: { einwilligung } }: FLSchiedsrichterSingleResponse): Fact[] {
   if (einwilligung === null) return [];
   return [
-    { label: CONSENT.nameOnSite, value: { record: SCHIEDSRICHTER_WORDINGS.scope.options[einwilligung.scope] } },
-    { label: CONSENT.media, value: einwilligung.media ? CONSENT.yes : CONSENT.no },
+    { label: EINWILLIGUNG.nameOnSite, value: { record: SCHIEDSRICHTER_WORDINGS.scope.options[einwilligung.scope] } },
+    { label: EINWILLIGUNG.media, value: einwilligung.media ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
   ];
 }
 
@@ -92,17 +92,17 @@ function confirmationFacts(read: FLSchiedsrichterSingleResponse): Fact[] {
 export default async function SchiedsrichterEditorPage({ params }: Props) {
   const [found, holder] = await Promise.all([findSchiedsrichter(params), getAdminHolder()]);
   if (found === null) notFound();
-  const referee = found.schiedsrichter;
-  const { state } = referee;
-  const retired = referee.inactive_since !== null;
+  const schiedsrichter = found.schiedsrichter;
+  const { state } = schiedsrichter;
+  const retired = schiedsrichter.inactive_since !== null;
   // A link goes only to a live entry waiting on its answer, its link standing or lapsed, as the invite's own refusals say.
   const asking = (state === "valid" || state === "expired") && !retired;
 
   return (
     <SchiedsrichterEditor
-      title={{ record: referee.name }}
+      title={{ record: schiedsrichter.name }}
       {...chipsOf(found)}
-      record={{ id: referee.id, version: referee.version, values: valuesOf(referee) }}
+      record={{ id: schiedsrichter.id, version: schiedsrichter.version, values: valuesOf(schiedsrichter) }}
       holder={holder}
       rules={boxRulesOf(saveSchiedsrichter)}
       address={state === "confirmed" ? "fixed" : "asks"}
@@ -110,7 +110,11 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
       asking={asking}
       // The return mails a fresh link where it owes one, which the read says (`reactivation_mails_link`), so the question
       // names that mail and no other.
-      danger={retired ? { kind: "reactivate", facts: referee.reactivation_mails_link ? mailToFacts([referee.name]) : [] } : { kind: "retire" }}
+      danger={
+        retired
+          ? { kind: "reactivate", facts: schiedsrichter.reactivation_mails_link ? mailToFacts([schiedsrichter.name]) : [] }
+          : { kind: "retire" }
+      }
     />
   );
 }

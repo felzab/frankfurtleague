@@ -9,8 +9,8 @@ import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
-import { orderStufen } from "@/features/spieler/constants";
-import { ConsentLine } from "@/kit/ConsentLine";
+import { orderStufen } from "@/features/spieler/spielerName";
+import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 
@@ -19,7 +19,7 @@ import { endOf, readInvitation } from "./invitation";
 import { RegistrierungFields } from "./RegistrierungFields";
 import { submitRegistrierung } from "./submitRegistrierung";
 
-import type { ConsentLine as Line } from "@/core/consentWordings";
+import type { EinwilligungLine as Line } from "@/core/einwilligungWordings";
 import type { MailedState } from "@/kit/MailedPage";
 import type { Metadata } from "next";
 
@@ -73,7 +73,7 @@ const readState = cache(async (): Promise<MailedState> => {
     botCheck: { siteKey: frontend_config.TURNSTILE_SITE_KEY },
     boxes: true,
     note: (
-      <ConsentLine
+      <EinwilligungLine
         id={NOTICE_ID}
         line={LINES.notice}
       />

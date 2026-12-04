@@ -130,11 +130,11 @@ function Cell({ cell, slot }: { cell: StandingCell | undefined; slot: boolean })
           <span
             aria-hidden
             className="absolute end-0 top-0 translate-x-3/4 -translate-y-1/2 text-2xs leading-none font-semibold text-danger">
-            {COPY.shared.season.cancelledMark(cancelled)}
+            {COPY.shared.saisonPages.cancelledMark(cancelled)}
           </span>
         )}
       </span>
-      {cancelled > 0 && <span className="sr-only">{COPY.shared.season.cancelled(cancelled)}</span>}
+      {cancelled > 0 && <span className="sr-only">{COPY.shared.saisonPages.cancelled(cancelled)}</span>}
     </span>
   );
 }
@@ -239,7 +239,7 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                       {row.place === null ? COPY.shared.noValue : formatOrdinal(row.place)}
                       {/* The edge is a colour alone, which a screen reader hears as these words; the space before them
                           stands in the read text, never beside the centred place. */}
-                      {row.qualifies !== undefined && <span className="sr-only"> {COPY.shared.season.qualifies[row.qualifies]}</span>}
+                      {row.qualifies !== undefined && <span className="sr-only"> {COPY.shared.saisonPages.qualifies[row.qualifies]}</span>}
                     </td>
                     <NameCell row={row} />
                     {columns.map((column) => (

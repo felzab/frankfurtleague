@@ -27,7 +27,7 @@ import type { FLKontaktKenntnisnahmeScope } from "@/core/generated/client/types"
 // A consent box posts both choices with the labels and the evidence its page was served, so a press on an older page is
 // refused rather than stamped, and only Konto's page reaches it, so an administrator's mailbox changes none.
 
-function consentOf(raw: unknown): unknown {
+function einwilligungOf(raw: unknown): unknown {
   const labelled = withPostedLabels(raw);
   if (typeof labelled !== "object" || labelled === null) return labelled;
   const posted = labelled as Readonly<Record<string, unknown>>;
@@ -38,8 +38,8 @@ const BOX = { media: ticked, ...PAGE_HOLDER };
 
 const whatsapp = ticked.transform((given): FLKontaktKenntnisnahmeScope => (given ? "kontakt_data_whatsapp" : "kontakt_data"));
 
-const Consent = z.preprocess(
-  consentOf,
+const Einwilligung = z.preprocess(
+  einwilligungOf,
   z.discriminatedUnion("kind", [
     SpielerPatchEinwilligungBody.extend({ kind: z.literal("spieler"), ...BOX }),
     RegistrierungenPatchEinwilligungParams.extend({ ...RegistrierungenPatchEinwilligungBody.shape, kind: z.literal("registrierung"), ...BOX }),
@@ -65,11 +65,11 @@ const choicesOf = <Press extends { scope: unknown; media: boolean; evidence_stat
  * The kind, the ids, the evidence and the labels the page carries unseen are trusted no further than the write checks
  * them again, the backend judging the record the session's own and the evidence current.
  */
-export const saveConsent = action({
+export const saveEinwilligung = action({
   lane: "person",
   claim: "account",
-  name: "saveConsent",
-  input: Consent,
+  name: "saveEinwilligung",
+  input: Einwilligung,
   boxes: ["media"],
   run: async (press) => {
     switch (press.kind) {

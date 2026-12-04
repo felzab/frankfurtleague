@@ -23,7 +23,7 @@ const seatOf = (posted: Posted, seat: FLKontaktSeat) => ({
  * The new school's fields post only while its switch stands, so posted they outrank the picker's club, which the write
  * refuses beside them; a seat the Trainer also holds has no boxes and takes the Trainer's details, which the write holds equal.
  */
-export function applicationOf(raw: unknown): unknown {
+export function bewerbungOf(raw: unknown): unknown {
   if (typeof raw !== "object" || raw === null) return raw;
   const posted = raw as Posted;
   const isNewSchool = posted["schule.team_name"] !== undefined;

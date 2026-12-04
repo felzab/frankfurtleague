@@ -6,12 +6,13 @@ import { getAccountSession } from "@/core/auth/guards";
 import { withReturnAddress } from "@/core/auth/returnAddress";
 import { ROUTES } from "@/core/routes";
 import { getSubjectSession } from "@/core/subject";
-import { landingTargetOf, placeOf, placesOf } from "@/features/roles/utils";
+import { requireSubjectSession } from "@/features/roles/personGuards";
+import { landingTargetOf, placeOf, placesOf } from "@/features/roles/places";
 
 import type { JudgedSession } from "@/core/auth/guards";
 import type { Copy } from "@/core/copy";
 import type { SubjectSession } from "@/core/subject";
-import type { RoleTarget } from "@/features/roles/utils";
+import type { RoleTarget } from "@/features/roles/places";
 import type { Account } from "@/kit/FrameNav";
 import type { Route } from "next";
 
@@ -54,8 +55,7 @@ export async function readAreaBack(): Promise<Route | null> {
  * sign-in or the passkey step it owes before its account's acts.
  */
 export async function requireAccountSession(path: string): Promise<{ subject: SubjectSession; served: JudgedSession }> {
-  const subject = await getSubjectSession();
-  if (subject === null) redirect(withReturnAddress(ROUTES.signIn.path(), path));
+  const subject = await requireSubjectSession(path);
   const served = await getAccountSession();
   if (served === null) redirect(withReturnAddress(ROUTES.signInLanding.path(), path));
   return { subject, served };

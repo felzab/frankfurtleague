@@ -10,11 +10,11 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { adminMatchName, adminSpielChipOf, eventOf, previewOf, quelleWords } from "@/features/spiele/blocks";
+import { byMinute, creditedSide, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
-import { byMinute, creditedSide, isNoShow } from "@/features/spiele/result";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
-import { NOBODY, takesNoResult, valuesOf } from "@/features/spiele/spielValues";
-import { spielerName } from "@/features/spieler/constants";
+import { NOBODY, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
+import { spielerName } from "@/features/spieler/spielerName";
 import { createSpielort } from "@/features/spielorte/createSpielort";
 import { AGREED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, owedChip } from "@/kit/stateChips";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
@@ -85,7 +85,7 @@ function scorerOf(bericht: FLSpielEditorBericht, spielerId: string | null): Word
 
 /** Read-only, since the report's referee writes them. */
 function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): TableRow[] {
-  const words = SERVER_COPY.season.spiel;
+  const words = SERVER_COPY.saison.spiel;
   const plaques = { team1: spiel.team1?.shorthand ?? null, team2: spiel.team2?.shorthand ?? null };
   const score = { team1: 0, team2: 0 };
   // The sort is stable, so goals in the same minute keep the report's order.
@@ -120,17 +120,17 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
       : {
           version: bericht.version,
           text: WORDS.fromReport(words.title),
-          values: { sonderereignis: event, hasResult: false, tore1: "", tore2: "" },
+          values: { sonderereignis: event, hasErgebnis: false, tore1: "", tore2: "" },
         };
   }
   if (tore1 === null || tore2 === null) return null;
   const values: Partial<SpielValues> = {
     sonderereignis: event,
-    hasResult: true,
+    hasErgebnis: true,
     tore1: String(tore1),
     tore2: String(tore2),
-    shootOut1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
-    shootOut2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
+    elfmeterschiessen1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
+    elfmeterschiessen2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
   };
   return { version: bericht.version, text: WORDS.fromReport(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)), values };
 }
@@ -169,7 +169,7 @@ function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielb
   // An answer about a slot the match has left stands beside that slot; one about the slot it still holds is drawn as
   // given, since „Bisher“ beside the match's own slot would name a move that never happened.
   if (row.state === "invalid" && !kept) {
-    const left = SERVER_COPY.season.labelled(
+    const left = SERVER_COPY.saison.labelled(
       COPY.shared.facts.before,
       COPY.spielplan.when(dayOf(row.ansetzung.date), timeOf(row.ansetzung.time)),
     );
@@ -187,7 +187,7 @@ function answerRow(id: string, name: Words, plaque: string | null, row: FLSpielb
   const line =
     vorschlag === null
       ? day
-      : SERVER_COPY.season.labelled(day, COPY.spielplan.proposed(COPY.spielplan.when(dayOf(vorschlag.date), timeOf(vorschlag.time))));
+      : SERVER_COPY.saison.labelled(day, COPY.spielplan.proposed(COPY.spielplan.when(dayOf(vorschlag.date), timeOf(vorschlag.time))));
   return { ...shown, chip: DECLINED_CHIP, line, ...reason };
 }
 
@@ -221,7 +221,7 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
         );
   const booked = spiel.schiedsrichter;
   // A booking naming nobody, which an erasure leaves on a played match, has no party to ask or to answer.
-  const referee =
+  const schiedsrichter =
     booked === null || booked.name === null
       ? []
       : party(
@@ -230,7 +230,7 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
           null,
           rows.find((row) => row.party.kind === "schiedsrichter" && row.party.schiedsrichter_id === booked.schiedsrichter_id),
         );
-  return [...teamRows("team1", spiel.team1), ...teamRows("team2", spiel.team2), ...referee];
+  return [...teamRows("team1", spiel.team1), ...teamRows("team2", spiel.team2), ...schiedsrichter];
 }
 
 /**
@@ -288,7 +288,7 @@ export default async function SpielEditorPage({ params }: Props) {
     { id: "", label: COPY.spielplan.sonderereignis.none },
     ...Object.values(FLSonderereignis).map((event): Option => {
       const label = SONDEREREIGNISSE[event];
-      if (!begun && !takesNoResult(event)) return { id: event, label, isDisabled: true, note: ADMIN_COPY.untilStart };
+      if (!begun && !takesNoErgebnis(event)) return { id: event, label, isDisabled: true, note: ADMIN_COPY.untilStart };
       return !bothSides && isNoShow(event) ? { id: event, label, isDisabled: true, note: ADMIN_COPY.bothTeamsLocked } : { id: event, label };
     }),
   ];

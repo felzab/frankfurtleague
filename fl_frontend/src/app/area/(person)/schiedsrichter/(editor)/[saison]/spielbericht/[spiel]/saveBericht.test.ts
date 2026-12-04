@@ -4,7 +4,7 @@ import { COPY } from "@/core/copy/shared";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
-import { UNKNOWN_PLAYER } from "./berichtValues";
+import { UNKNOWN_SPIELER } from "./berichtValues";
 
 import type { FLSpielberichtPayload, FLSpielberichtSchiedsrichterResponse } from "@/core/generated/client/types";
 
@@ -100,7 +100,7 @@ describe("each row the save sends", () => {
         scorers: [
           { side: "team1", spieler_id: NOAH, minute: "45+1", eigentor: false },
           { side: "team2", spieler_id: LENA, minute: "58", eigentor: true },
-          { side: "team2", spieler_id: UNKNOWN_PLAYER, minute: "77", eigentor: false },
+          { side: "team2", spieler_id: UNKNOWN_SPIELER, minute: "77", eigentor: false },
         ],
       },
     });
@@ -147,12 +147,12 @@ describe("a shoot-out the save sends", () => {
   it("is refused on the figure left blank once the other is typed, where the match takes one", async () => {
     // A final with no report yet, so level: no goal on either side.
     state.read = { ...READ, spiel: { ...READ.spiel, saison_phase: "finale" }, bericht: null };
-    const answer = await saveBericht({ id: SPIEL_ID, version: 3, changes: { shootOut1: "4", shootOut2: "" } });
+    const answer = await saveBericht({ id: SPIEL_ID, version: 3, changes: { elfmeterschiessen1: "4", elfmeterschiessen2: "" } });
 
     expect(answer).toStrictEqual({
       ok: false,
-      fieldErrors: { "changes.shootOut2": COPY.shared.field.required },
-      kinds: { "changes.shootOut2": "required" },
+      fieldErrors: { "changes.elfmeterschiessen2": COPY.shared.field.required },
+      kinds: { "changes.elfmeterschiessen2": "required" },
     });
     expect(writes()).toHaveLength(0);
   });

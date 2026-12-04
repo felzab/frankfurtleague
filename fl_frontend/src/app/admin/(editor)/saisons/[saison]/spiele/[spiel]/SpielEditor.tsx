@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { admitsShootOut, isNoShow, scoreOutcome } from "@/features/spiele/result";
+import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
-import { adoptsBerichtOf, requiredOf, takesNoResult } from "@/features/spiele/spielValues";
+import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
 import { createSpielort } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
@@ -52,7 +52,7 @@ type Booking = { option: Option; price: number };
 
 type Draft = SpielValues & { adopting: boolean };
 
-const goals = (text: string) => (text === "" ? null : Number(text));
+const toreCount = (text: string) => (text === "" ? null : Number(text));
 
 export function SpielEditor({
   title,
@@ -139,27 +139,28 @@ export function SpielEditor({
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
   // A result is entered on a match that was played, an abandoned one included; a no-show's is composed, and a match
   // called off or struck out carries none.
-  const resultShown = !isNoShow(sonderereignis) && !takesNoResult(sonderereignis);
-  const scored = resultShown && draft.hasResult;
+  const ergebnisShown = !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
+  const scored = ergebnisShown && draft.hasErgebnis;
   // Before the start the write takes no result: the fields stand locked, and a result stored earlier stands as it is.
-  const resultLocked = !begun;
-  const locks: LockReason[] = resultLocked ? ["untilStart"] : [];
-  const shootOut = scored && admitsShootOut(phase, { tore: goals(draft.tore1) }, { tore: goals(draft.tore2) }, sonderereignis) && bothSides;
-  const shootOutTyped = draft.shootOut1 !== "" || draft.shootOut2 !== "";
+  const ergebnisLocked = !begun;
+  const locks: LockReason[] = ergebnisLocked ? ["untilStart"] : [];
+  const elfmeterschiessen =
+    scored && admitsElfmeterschiessen(phase, { tore: toreCount(draft.tore1) }, { tore: toreCount(draft.tore2) }, sonderereignis) && bothSides;
+  const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
   const storedScore =
-    record.values.hasResult && record.values.tore1 !== "" && record.values.tore2 !== ""
+    record.values.hasErgebnis && record.values.tore1 !== "" && record.values.tore2 !== ""
       ? COPY.spielplan.score(
           { team1: Number(record.values.tore1), team2: Number(record.values.tore2) },
-          record.values.shootOut1 === "" || record.values.shootOut2 === ""
+          record.values.elfmeterschiessen1 === "" || record.values.elfmeterschiessen2 === ""
             ? null
-            : { team1: Number(record.values.shootOut1), team2: Number(record.values.shootOut2) },
+            : { team1: Number(record.values.elfmeterschiessen1), team2: Number(record.values.elfmeterschiessen2) },
         )
       : null;
 
-  const outcomeOf = (tore: readonly [string, string], shootOutGoals: readonly [string, string] | null): ScoreOutcome | null => {
-    if (tore.includes("") || shootOutGoals?.includes("") === true) return null;
+  const outcomeOf = (tore: readonly [string, string], elfmeterschiessenTore: readonly [string, string] | null): ScoreOutcome | null => {
+    if (tore.includes("") || elfmeterschiessenTore?.includes("") === true) return null;
     const scored = { team1: Number(tore[0]), team2: Number(tore[1]) };
-    const added = shootOutGoals === null ? null : { team1: Number(shootOutGoals[0]), team2: Number(shootOutGoals[1]) };
+    const added = elfmeterschiessenTore === null ? null : { team1: Number(elfmeterschiessenTore[0]), team2: Number(elfmeterschiessenTore[1]) };
     return scoreOutcome(scored, added, sideNames);
   };
 
@@ -195,7 +196,7 @@ export function SpielEditor({
           ),
         };
   // Last, each side's line-up, which its own page saves: its rows lead there, edge to edge in a box of their own.
-  const lineups =
+  const aufstellungSection =
     aufstellungen.length === 0
       ? []
       : [
@@ -215,7 +216,7 @@ export function SpielEditor({
           },
         ];
   const framed = (rest: readonly [EditorPart, ...EditorPart[]]): readonly [EditorPart, ...EditorPart[]] =>
-    begegnung === null ? [...rest, ...lineups] : [begegnung, ...rest, ...lineups];
+    begegnung === null ? [...rest, ...aufstellungSection] : [begegnung, ...rest, ...aufstellungSection];
 
   return (
     <EditorPage
@@ -224,7 +225,7 @@ export function SpielEditor({
       lead={preview}
       editor={editor}
       rules={rules}
-      requiredOf={(values) => requiredOf({ ...values, hasResult: draft.hasResult, sonderereignis }, phase)}
+      requiredOf={(values) => requiredOf({ ...values, hasErgebnis: draft.hasErgebnis, sonderereignis }, phase)}
       closed={closed}
       locks={locks}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
@@ -324,14 +325,14 @@ export function SpielEditor({
               {/* Open only once both sides stand, and closed by a Sonderereignis composing the result or leaving none. */}
               <Switch
                 label={COPY.shared.withObject(COPY.spielplan.ergebnis, "enter")}
-                name="hasResult"
-                isSelected={resultShown && draft.hasResult}
-                isDisabled={!bothSides || !resultShown}
-                isLocked={resultLocked}
-                onChange={(on) => set("hasResult", on)}
-                {...(resultLocked
+                name="hasErgebnis"
+                isSelected={ergebnisShown && draft.hasErgebnis}
+                isDisabled={!bothSides || !ergebnisShown}
+                isLocked={ergebnisLocked}
+                onChange={(on) => set("hasErgebnis", on)}
+                {...(ergebnisLocked
                   ? {}
-                  : !resultShown
+                  : !ergebnisShown
                     ? { description: COPY.spielplan.byEvent }
                     : bothSides
                       ? {}
@@ -345,27 +346,30 @@ export function SpielEditor({
                     names: ["tore1", "tore2"],
                     values: [draft.tore1, draft.tore2],
                     onChange: (side, value) => set(side === 0 ? "tore1" : "tore2", value),
-                    isLocked: resultLocked,
+                    isLocked: ergebnisLocked,
                   }}
                   // By itself on level knockout goals, and optional: left empty, the match and the bracket after it wait.
-                  shootOut={
-                    shootOut
+                  elfmeterschiessen={
+                    elfmeterschiessen
                       ? {
                           label: COPY.spielplan.elfmeterschiessen,
                           head: COPY.shared.afterElfmeterschiessen,
-                          names: ["shootOut1", "shootOut2"],
-                          values: [draft.shootOut1, draft.shootOut2],
-                          onChange: (side, value) => set(side === 0 ? "shootOut1" : "shootOut2", value),
-                          isLocked: resultLocked,
+                          names: ["elfmeterschiessen1", "elfmeterschiessen2"],
+                          values: [draft.elfmeterschiessen1, draft.elfmeterschiessen2],
+                          onChange: (side, value) => set(side === 0 ? "elfmeterschiessen1" : "elfmeterschiessen2", value),
+                          isLocked: ergebnisLocked,
                         }
                       : null
                   }
-                  outcome={outcomeOf([draft.tore1, draft.tore2], shootOut ? [draft.shootOut1, draft.shootOut2] : null)}
-                  {...(shootOut && !shootOutTyped ? { consequence: COPY.spielplan.shootOutMissing } : {})}
+                  outcome={outcomeOf(
+                    [draft.tore1, draft.tore2],
+                    elfmeterschiessen ? [draft.elfmeterschiessen1, draft.elfmeterschiessen2] : null,
+                  )}
+                  {...(elfmeterschiessen && !elfmeterschiessenTyped ? { consequence: COPY.spielplan.elfmeterschiessenMissing } : {})}
                 />
               )}
               {/* Offered until pressed, where the fields already hold the proposal too: only the press adopts it. */}
-              {adoption !== null && !resultLocked && !draft.adopting && (
+              {adoption !== null && !ergebnisLocked && !draft.adopting && (
                 <AdoptLine
                   text={adoption.text}
                   onAdopt={() => {
@@ -408,7 +412,7 @@ export function SpielEditor({
               onChange={(id) => {
                 if (id !== null) set("sonderereignis", id);
               }}
-              {...(storedScore !== null && !resultShown ? { consequence: WORDS.resultDropped(storedScore) } : {})}
+              {...(storedScore !== null && !ergebnisShown ? { consequence: WORDS.ergebnisDropped(storedScore) } : {})}
             />
           ),
         },

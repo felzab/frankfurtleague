@@ -10,9 +10,9 @@ import { AcceptFields } from "@/features/bewerbungen/AcceptFields";
 import { getBewerbungById } from "@/features/bewerbungen/queries";
 import { seatsOf } from "@/features/bewerbungen/seats";
 import { STANDING_CHIP, standingOf, TEAM_DOUBLE } from "@/features/bewerbungen/standing";
-import { trikotFarbeLabel } from "@/features/teams/constants";
 import { SeatActs } from "@/features/teams/SeatActs";
 import { seatRow } from "@/features/teams/seatRow";
+import { trikotFarbeLabel } from "@/features/teams/team";
 import { Button } from "@/kit/Button";
 import { Link } from "@/kit/Link";
 import { ReadPage } from "@/kit/ReadPage";
@@ -67,12 +67,12 @@ function decisionFacts({ bewerbung: { status, decision }, entry }: FLBewerbungSi
   const farbe = entry?.trikot_farbe ?? null;
   return [
     { label: WORDS.acceptedOn, value: day },
-    { label: COPY.team.gruppe, value: entry === null ? COPY.shared.noValue : COPY.shared.season.gruppe(entry.gruppe) },
+    { label: COPY.team.gruppe, value: entry === null ? COPY.shared.noValue : COPY.shared.saisonPages.gruppe(entry.gruppe) },
     { label: COPY.team.trikotFarbe, value: orDash(farbe === null ? null : trikotFarbeLabel(farbe)) },
   ];
 }
 
-function applicationFacts(read: FLBewerbungSingleResponse): readonly Fact[] {
+function bewerbungFacts(read: FLBewerbungSingleResponse): readonly Fact[] {
   const { bewerbung, name } = read;
   return [
     { label: FACTS.school, value: { record: bewerbung.schule?.full_name ?? name } },
@@ -189,7 +189,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
     chip: STANDING_CHIP[standing],
     flag: read.duplicate ? TEAM_DOUBLE : undefined,
     groups: [
-      { title: COPY.shared.bewerbung, kind: "facts", facts: applicationFacts(read) },
+      { title: COPY.shared.bewerbung, kind: "facts", facts: bewerbungFacts(read) },
       // An accepted application's people are its team's, whose page its act leads to: the acceptance emptied its seats.
       ...(bewerbung.status === "accepted"
         ? []

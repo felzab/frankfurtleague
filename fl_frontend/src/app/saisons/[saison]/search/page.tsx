@@ -7,7 +7,7 @@ import { ROUTES } from "@/core/routes";
 import { getSpielplan } from "@/features/saisons/queries";
 import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
 import { flatMatchRowOf, sidesOf, whenOf } from "@/features/spiele/blocks";
-import { byKickOff, spieltagNamer } from "@/features/spieltage/utils";
+import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -27,7 +27,7 @@ async function readMatches(params: Props["params"]) {
   if (spielplan === null) notFound();
   const { spieltage } = spielplan;
   const nameOf = spieltagNamer(spieltage);
-  return spieltage.flatMap((spieltag) => spieltag.spiele.toSorted(byKickOff).map((spiel) => ({ spiel, spieltag: nameOf(spieltag) })));
+  return spieltage.flatMap((spieltag) => spieltag.spiele.toSorted(byAnpfiff).map((spiel) => ({ spiel, spieltag: nameOf(spieltag) })));
 }
 
 /** The date stands both as its card shows it and as a reader writes it, since a visitor may type either. */

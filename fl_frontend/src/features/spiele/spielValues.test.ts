@@ -13,19 +13,19 @@ const STORED: SpielValues = {
   mietpreis: "",
   schiedsrichter: null,
   payment: "",
-  hasResult: false,
+  hasErgebnis: false,
   tore1: "",
   tore2: "",
-  shootOut1: "",
-  shootOut2: "",
+  elfmeterschiessen1: "",
+  elfmeterschiessen2: "",
   sonderereignis: "",
   note: "",
 };
 
 /** The referee's report proposing 3:1, at its second version. */
-const PROPOSAL: Proposal = { version: 2, values: { sonderereignis: "", hasResult: true, tore1: "3", tore2: "1" } };
+const PROPOSAL: Proposal = { version: 2, values: { sonderereignis: "", hasErgebnis: true, tore1: "3", tore2: "1" } };
 
-const ADOPTED = { ...STORED, hasResult: true, tore1: "3", tore2: "1" };
+const ADOPTED = { ...STORED, hasErgebnis: true, tore1: "3", tore2: "1" };
 
 // The harm: a report stamped adopted with a result other than the one stored, so the Übersicht drops a report
 // nobody took over, and nothing on the screen says so.

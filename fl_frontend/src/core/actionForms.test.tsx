@@ -241,10 +241,10 @@ describe("each form's posted names meet its lane's keys", () => {
   it("loses no box of the referee's confirmation", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");
     const { answerSchiedsrichter } = await import("@/app/(classic)/confirm/schiedsrichter/answerSchiedsrichter");
-    const { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } = await import("@/core/consentWordings");
+    const { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } = await import("@/core/einwilligungWordings");
     const names = namesIn(
       <ConfirmationFields
-        consent={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
+        einwilligung={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
         media={SCHIEDSRICHTER_WORDINGS.media}
         earliestBirth={"1900-01-01" as never}
         latestBirth={"2030-01-01" as never}
@@ -273,10 +273,10 @@ describe("each form's posted names meet its lane's keys", () => {
   it("loses no box of a contact person's confirmation", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");
     const { answerKontakt } = await import("@/app/(classic)/confirm/kontakt/answerKontakt");
-    const { SEAT_TEXT_VERSIONS, SEAT_WORDINGS } = await import("@/core/consentWordings");
+    const { SEAT_TEXT_VERSIONS, SEAT_WORDINGS } = await import("@/core/einwilligungWordings");
     const names = namesIn(
       <ConfirmationFields
-        consent={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
+        einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
         media={SEAT_WORDINGS.media}
         earliestBirth={"1900-01-01" as never}
         latestBirth={"2030-01-01" as never}
@@ -303,7 +303,7 @@ describe("each form's posted names meet its lane's keys", () => {
      person never saw, the record being the consent's only trace. */
   it("sends nothing for a confirmation posting a label no longer current, answering it as a stale page", async () => {
     const { answerKontakt } = await import("@/app/(classic)/confirm/kontakt/answerKontakt");
-    const { SEAT_TEXT_VERSIONS } = await import("@/core/consentWordings");
+    const { SEAT_TEXT_VERSIONS } = await import("@/core/einwilligungWordings");
     const { COPY } = await import("@/core/copy/shared");
     const typed = { birth_date: "1985-09-12", whatsapp: "on", media: "on" };
     await arriveAs(null);
@@ -317,13 +317,13 @@ describe("each form's posted names meet its lane's keys", () => {
     expect(requestsSent()).toStrictEqual([]);
   });
 
-  // The application posts dotted names `applicationOf` reads by string, so an optional box meeting no key turns silently
+  // The application posts dotted names `bewerbungOf` reads by string, so an optional box meeting no key turns silently
   // null; a digit string survives both its text's and its figure's reading.
   it.each([
     ["a new school's", []],
     ["a listed school's", [{ id: "team", name: "Schule" }]],
   ])("carries every box of %s application into its body", async (_, schulen) => {
-    const { applicationOf } = await import("@/app/(classic)/bewerbung/[saison]/application");
+    const { bewerbungOf } = await import("@/app/(classic)/bewerbung/[saison]/bewerbungOf");
     const { BewerbungFields } = await import("@/app/(classic)/bewerbung/[saison]/BewerbungFields");
     const names = namesIn(
       <BewerbungFields
@@ -332,7 +332,7 @@ describe("each form's posted names meet its lane's keys", () => {
       />,
     );
     const valueOf = (name: string) => String(100_000 + names.indexOf(name));
-    const body = JSON.stringify(applicationOf(Object.fromEntries(names.map((name) => [name, valueOf(name)]))));
+    const body = JSON.stringify(bewerbungOf(Object.fromEntries(names.map((name) => [name, valueOf(name)]))));
 
     expect(names.filter((name) => !body.includes(valueOf(name)))).toStrictEqual([]);
   });
@@ -439,7 +439,7 @@ describe("each form's posted names meet its lane's keys", () => {
               },
             ],
             invitation: { facts: [], live: null },
-            exit: null,
+            austrittSetup: null,
           }}
         />,
         COPY.shared.withObject(COPY.team.seat, "edit"),

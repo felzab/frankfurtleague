@@ -17,7 +17,7 @@ import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
-import { exitFactsOf } from "./exitFacts";
+import { austrittFactsOf } from "./austrittFacts";
 import { FormInvitationSection } from "./FormInvitationSection";
 import { saveTeam } from "./saveTeam";
 import { reactivateTeam, recordAustritt, retireTeam, sendSeatLink, writeSeat } from "./teamActs";
@@ -55,12 +55,12 @@ export type TeamRow = {
   /** The club left the season, which no write undoes. */
   departed?: true;
   /** The exit's act, which a club already out of the season no longer offers, with whom an exit would mail by day. */
-  exit: { earliest: CalendarDay; today: CalendarDay; locked?: Copy; recipients: readonly FLAustrittRecipients[] } | null;
+  austrittSetup: { earliest: CalendarDay; today: CalendarDay; locked?: Copy; recipients: readonly FLAustrittRecipients[] } | null;
 };
 
 /** The exit's day, and under it whom an exit from the day typed mails: held here, so each opening starts on today. */
-function ExitDay({ exit }: { exit: NonNullable<TeamRow["exit"]> }) {
-  const [day, setDay] = useState<CalendarDay | null>(exit.today);
+function AustrittDay({ austrittSetup }: { austrittSetup: NonNullable<TeamRow["austrittSetup"]> }) {
+  const [day, setDay] = useState<CalendarDay | null>(austrittSetup.today);
   return (
     <>
       <DateField
@@ -68,10 +68,10 @@ function ExitDay({ exit }: { exit: NonNullable<TeamRow["exit"]> }) {
         name="date"
         value={day}
         onChange={setDay}
-        minValue={exit.earliest}
+        minValue={austrittSetup.earliest}
         consequence={WORDS.austrittLine}
       />
-      <Facts facts={exitFactsOf(exit.recipients, day)} />
+      <Facts facts={austrittFactsOf(austrittSetup.recipients, day)} />
     </>
   );
 }
@@ -176,7 +176,7 @@ export function TeamEditor({
     fields: <AddressFields draft={{ values: draft, set }} />,
   };
 
-  const seasonBoxes: EditorSection[] =
+  const saisonBoxes: EditorSection[] =
     row === null
       ? []
       : [
@@ -262,13 +262,13 @@ export function TeamEditor({
           },
         ];
 
-  const exit = row?.exit ?? null;
-  const exitAct: DangerAct | null =
-    exit === null || isClosed
+  const austrittSetup = row?.austrittSetup ?? null;
+  const austrittAct: DangerAct | null =
+    austrittSetup === null || isClosed
       ? null
       : {
           name: WORDS.austrittAct,
-          ...(exit.locked === undefined ? {} : { locked: exit.locked }),
+          ...(austrittSetup.locked === undefined ? {} : { locked: austrittSetup.locked }),
           dialog: {
             title: WORDS.austrittAct,
             act: { verb: "enter" },
@@ -294,7 +294,7 @@ export function TeamEditor({
                   kind="paragraph"
                   description={WORDS.austrittReasonDescription}
                 />
-                <ExitDay exit={exit} />
+                <AustrittDay austrittSetup={austrittSetup} />
               </>
             ),
           },
@@ -334,10 +334,10 @@ export function TeamEditor({
       rules={rules}
       {...(closed === undefined ? {} : { closed })}
       locks={locks}
-      sections={[teamBox, adresse, ...seasonBoxes]}
+      sections={[teamBox, adresse, ...saisonBoxes]}
       danger={{
-        title: WORDS.dangerBox(exitAct !== null, true),
-        acts: exitAct === null ? [retirementAct] : [exitAct, retirementAct],
+        title: WORDS.dangerBox(austrittAct !== null, true),
+        acts: austrittAct === null ? [retirementAct] : [austrittAct, retirementAct],
         outlivesClosed: true,
       }}
     />

@@ -14,7 +14,7 @@ const GROUPS = [{ entries: SAISON_PAGES.map((page) => ({ id: page, label: ROUTES
  * `null` while the league has no season. Read at request time, so the frame's prerendered shell holds none: the image's
  * build reaches no backend.
  */
-async function readSeasons(): Promise<Saisons | null> {
+async function readSaisons(): Promise<Saisons | null> {
   await connection();
   const { saisons, active_saison_id: active } = await getSaisonFrame();
   if (active === null) return null;
@@ -34,7 +34,7 @@ export default function SaisonsLayout({ children }: { children: ReactNode }) {
     <GuardedRailFrame
       groups={GROUPS}
       bar={SAISON_PAGES}
-      saison={{ saisons: readSeasons(), home: "spielplan" }}
+      saison={{ saisons: readSaisons(), home: "spielplan" }}
       foot={{ kind: "signIn", href: ROUTES.signIn.path() }}>
       {children}
     </GuardedRailFrame>

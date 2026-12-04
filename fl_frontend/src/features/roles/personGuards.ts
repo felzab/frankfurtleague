@@ -15,8 +15,8 @@ import type { Metadata } from "next";
 import type { PersonKind } from "./queries";
 
 /**
- * The signed-in person a page at `path` under `/area` is drawn for, else a redirect to sign in carrying `path` back,
- * called from a page's read and never a frame's, since a redirect thrown in a frame unmounts it whole.
+ * The signed-in person a page at `path` under `/area` or `/account` is drawn for, else a redirect to sign in carrying
+ * `path` back, called from a page's read and never a frame's, since a redirect thrown in a frame unmounts it whole.
  */
 export async function requireSubjectSession(path: string): Promise<SubjectSession> {
   const subject = await getSubjectSession();

@@ -28,7 +28,7 @@ const SIDES = [
   { id: "team2", label: { record: "KAS" } },
 ];
 const KADER = [{ id: "s9", label: { record: "9 · Mia Ahornberg" } }];
-const GOALS: ReadonlyArray<Goal> = [
+const TORE: ReadonlyArray<Goal> = [
   { side: "team1", spieler_id: "s9", minute: "12" },
   { side: "team2", spieler_id: null, minute: "27" },
   { side: "team1", spieler_id: null, minute: "45+1" },
@@ -38,8 +38,8 @@ const GOALS: ReadonlyArray<Goal> = [
 const rowLabel = (number: number) => AREA_COPY.schiedsrichter.spielbericht.numbered(COPY.spielplan.goal, number);
 
 /** The list in a form serving `errors`, as an editor's page holds it: the draft in state, the refusals by box. */
-function Goals({ errors }: { errors?: Readonly<Record<string, Copy>> }) {
-  const [rows, setRows] = useState(GOALS);
+function Tore({ errors }: { errors?: Readonly<Record<string, Copy>> }) {
+  const [rows, setRows] = useState(TORE);
   return (
     <HeldForm
       rules={{ "scorers.*.minute": { required: true } }}
@@ -116,7 +116,7 @@ describe("a refused row", () => {
     ["a field's", "scorers.1.minute", (row: HTMLElement) => minuteOf(row).getAttribute("aria-invalid")],
     ["a choice's", "scorers.1.side", (row: HTMLElement) => within(row).getByRole("radiogroup", { name: TEAM }).getAttribute("data-invalid")],
   ])("says %s refusal in its own row and marks the control", (_kind, box, marked) => {
-    render(<Goals errors={{ [box]: REQUIRED }} />);
+    render(<Tore errors={{ [box]: REQUIRED }} />);
     const [first, second, third] = [rowAt(0), rowAt(1), rowAt(2)];
 
     expect(within(second).getByText(REQUIRED).hasAttribute("data-kit-message")).toBe(true);
@@ -130,7 +130,7 @@ describe("a refused row", () => {
 // The harm: a refusal of the whole list, such as too many rows, shown nowhere.
 describe("a refused list", () => {
   it("says its own refusal under the add control", () => {
-    render(<Goals errors={{ scorers: REQUIRED }} />);
+    render(<Tore errors={{ scorers: REQUIRED }} />);
 
     const line = screen.getByText(REQUIRED);
     expect(screen.getByRole("group", { name: COPY.shared.tore }).getAttribute("aria-describedby")).toBe(line.id);
@@ -141,7 +141,7 @@ describe("a refused list", () => {
 // behind on another row when one above leaves.
 describe("the add and the remove control", () => {
   it("add a row and take one out, each row keeping its own fields", async () => {
-    const { container } = render(<Goals />);
+    const { container } = render(<Tore />);
 
     await userEvent.click(screen.getByRole("button", { name: ADD }));
     expect(rowCount()).toBe(4);
@@ -155,7 +155,7 @@ describe("the add and the remove control", () => {
     expect(minuteOf(rowAt(2)).getAttribute("aria-invalid")).toBe("true");
     expect(minuteOf(rowAt(1)).getAttribute("aria-invalid")).toBeNull();
 
-    for (const _ of GOALS) await userEvent.click(within(rowAt(0)).getByRole("button", { name: REMOVE }));
+    for (const _ of TORE) await userEvent.click(within(rowAt(0)).getByRole("button", { name: REMOVE }));
     expect(rowCount()).toBe(0);
   });
 });
@@ -164,7 +164,7 @@ describe("the add and the remove control", () => {
 // served refusal judge them as another row's, and two rows can share one native group.
 describe("a row's choice after a row above it leaves", () => {
   it("posts under its own row's box", async () => {
-    render(<Goals />);
+    render(<Tore />);
 
     await userEvent.click(within(rowAt(0)).getByRole("button", { name: REMOVE }));
 

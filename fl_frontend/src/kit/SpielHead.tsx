@@ -8,7 +8,7 @@ import { CutText } from "./CutText";
 import { DialogTitle, RouteDialog, RouteDialogBody } from "./Dialog";
 import { Facts } from "./Facts";
 import { Link } from "./Link";
-import { figures, GoalSeparator, goalsOf, look, sideMarks } from "./SpielRow";
+import { figures, GoalSeparator, look, sideMarks, toreOf } from "./SpielRow";
 import { StatusCardBody } from "./StatusCard";
 import { TeamPlaque } from "./TeamPlaque";
 import { tv } from "./tv";
@@ -65,8 +65,8 @@ const head = tv({
   },
 });
 
-function Goals({ score, part }: { score: Figures; part: "team1" | "team2" }) {
-  return <span className={head(look(score, part)).goals()}>{goalsOf(score, part)}</span>;
+function Tore({ score, part }: { score: Figures; part: "team1" | "team2" }) {
+  return <span className={head(look(score, part)).tore()}>{toreOf(score, part)}</span>;
 }
 
 /**
@@ -107,7 +107,7 @@ function Side({ side, score, part, struck }: { side: SpielHeadSide; score: Figur
 /** The match head over the pop-up's facts and over a match page's, the one block naming a match by its two sides. */
 export function SpielHead({ eyebrow, team1, team2, result, absent, placement = "dialog" }: SpielHeadProps & { placement?: "dialog" | "page" }) {
   const score = figures(result);
-  const shootOut = score?.shootOut === true ? COPY.shared.afterElfmeterschiessen : null;
+  const elfmeterschiessen = score?.elfmeterschiessen === true ? COPY.shared.afterElfmeterschiessen : null;
   const style = head({ placement });
   return (
     <div className={style.root()}>
@@ -121,18 +121,18 @@ export function SpielHead({ eyebrow, team1, team2, result, absent, placement = "
         />
         <span className="grid justify-items-center pt-0.5">
           <span className="text-3xl leading-none">
-            <Goals
+            <Tore
               score={score}
               part="team1"
             />
             <GoalSeparator score={score} />
-            <Goals
+            <Tore
               score={score}
               part="team2"
             />
           </span>
           {/* Placed under the score, and read straight after it; the line keeps its height so the sides stand still. */}
-          <span className="h-4 text-xs text-fg-muted">{shootOut}</span>
+          <span className="h-4 text-xs text-fg-muted">{elfmeterschiessen}</span>
         </span>
         <Side
           side={team2}
@@ -156,12 +156,12 @@ export type SpielPopupContent = {
 };
 
 async function PopupBody({ popup }: { popup: Promise<SpielPopupContent> }) {
-  const { title, act, head: pairing, facts, sonderereignis } = await popup;
+  const { title, act, head: paarung, facts, sonderereignis } = await popup;
   return (
     <RouteDialogBody
       title={title}
       act={act}>
-      <SpielHead {...pairing} />
+      <SpielHead {...paarung} />
       {sonderereignis !== null && (
         <Callout
           tone="danger"

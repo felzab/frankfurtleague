@@ -8,9 +8,9 @@ import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { adminTeamChip } from "@/features/teams/constants";
 import { gruppeOptions, trikotOptions } from "@/features/teams/options";
 import { getTeamSaisonAdmin } from "@/features/teams/queries";
+import { adminTeamChip } from "@/features/teams/team";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -66,7 +66,7 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
     seats: seatsOf(membership),
     invitation: { facts: linkFactsOf(link, saison), live: link.invitation?.id ?? null },
     ...(austritt === null ? {} : { departed: true }),
-    exit:
+    austrittSetup:
       austritt !== null
         ? null
         : {

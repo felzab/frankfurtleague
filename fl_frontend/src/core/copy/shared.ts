@@ -322,7 +322,7 @@ export const COPY = catalogue({
     schulen: "Schulen",
     kader: KADER,
 
-    season: {
+    saisonPages: {
       gruppe: GRUPPE,
       /** The fixtures that ended with no result, in the words their events' consequence says them. */
       cancelled: (count: number) => (count === 1 ? "1\u00A0Spiel nicht gewertet" : `${boundBy(formatNumber(count), "Spiele")} nicht gewertet`),
@@ -508,7 +508,7 @@ export const COPY = catalogue({
     minute: "Minute",
     elfmeterschiessen: "Elfmeterschießen",
     /** Level knockout goals saved without a shoot-out leave the match undecided, and the bracket after it. */
-    shootOutMissing: "Ohne Elfmeterschießen steht kein Sieger fest.",
+    elfmeterschiessenMissing: "Ohne Elfmeterschießen steht kein Sieger fest.",
     /** Why the result's switch is closed: the Sonderereignis composes the result, or leaves the match without one. */
     byEvent: "Folgt aus dem Sonderereignis",
     /** The chip of a knockout match whose pairing is not yet confirmed. */
@@ -518,8 +518,8 @@ export const COPY = catalogue({
       elfmeterschiessen === null ? formatErgebnis(tore) : `${formatErgebnis(tore, elfmeterschiessen)} ${AFTER_ELFMETERSCHIESSEN}`,
     wins: (team: Words, score: Copy) => `${textOf(team)} gewinnt ${score}`,
     drawn: (score: Copy) => `Unentschieden ${score}`,
-    noResult: "Noch kein Ergebnis",
-    preview: (pairing: Copy, when: Copy, result: Copy | null) => lineOf([pairing, when, result]),
+    noErgebnis: "Noch kein Ergebnis",
+    preview: (paarung: Copy, when: Copy, result: Copy | null) => lineOf([paarung, when, result]),
 
     answer: "Antwort",
     appointment: "Termin",

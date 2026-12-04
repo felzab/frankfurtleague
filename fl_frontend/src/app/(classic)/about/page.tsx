@@ -5,7 +5,7 @@ import { ClassicPage, PageHead } from "@/kit/ClassicPage";
 import { SectionStack } from "@/kit/LandingPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
-import { OrganisersSection, PillarsSection, SeasonSection } from "../LeagueSections";
+import { OrganisersSection, PillarsSection, SaisonSection } from "../LeagueSections";
 
 export const metadata = pageMetadata(ROUTES.about, { description: SERVER_COPY.description.about });
 
@@ -18,7 +18,7 @@ export default function AboutPage() {
       />
       <SectionStack>
         <PillarsSection />
-        <SeasonSection />
+        <SaisonSection />
         <OrganisersSection />
       </SectionStack>
     </ClassicPage>

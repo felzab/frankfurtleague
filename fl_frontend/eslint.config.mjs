@@ -321,9 +321,9 @@ const IMPORT_BANS = [
       "src/features/action-log/rows.ts",
       "src/features/action-log/rows.test.ts",
       "src/features/bewerbungen/AcceptFields.tsx",
-      "src/features/bewerbungen/deliveryState.ts",
       "src/features/bewerbungen/seats.test.ts",
       "src/features/bewerbungen/standing.ts",
+      "src/features/outbox/deliveryChip.ts",
       "src/features/spiele/saveSpiel.test.ts",
       "src/features/spiele/saveSpiel.ts",
       "src/features/spielbestaetigungen/ZusageDialog.tsx",
@@ -672,7 +672,7 @@ const OFF_SCALE = (except) =>
 /** The one spacing class off the scale, and its one file: a toggle's drawn box or track sits 1 px down. */
 const TOGGLE_OFFSET = { name: "mt-px", home: "src/kit/fieldStyles.ts" };
 
-const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TableStanding.tsx", "src/kit/Lineup.tsx"] };
+const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TableStanding.tsx", "src/kit/Aufstellung.tsx"] };
 const SIDES = "(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee)";
 /** React Aria's props placing a refusal on a field: its served faults, its invalid mark and its words. */
 const PLACED = "validationErrors|errorMessage|isInvalid";
@@ -918,7 +918,7 @@ const DESIGN_BANS = [
         "src/kit/Table.tsx",
         "src/kit/TableStanding.tsx",
         "src/kit/Card.tsx",
-        "src/kit/Lineup.tsx",
+        "src/kit/Aufstellung.tsx",
         "src/kit/SpielRow.tsx",
         "src/kit/Facts.tsx",
         "src/kit/RailFrame.tsx",
@@ -1059,7 +1059,7 @@ const DESIGN_BANS = [
     // the boot's refusal, a line for an operator; the consent wordings, the catalogue's legal sibling, whose frozen words
     // the catalogue's punctuation rules never judge.
     {
-      allow: [...CATALOGUE_FILES, "src/core/brand.ts", "src/core/league.ts", "src/core/config.ts", "src/core/consentWordings.ts"],
+      allow: [...CATALOGUE_FILES, "src/core/brand.ts", "src/core/league.ts", "src/core/config.ts", "src/core/einwilligungWordings.ts"],
     },
   ),
   syntaxBan(

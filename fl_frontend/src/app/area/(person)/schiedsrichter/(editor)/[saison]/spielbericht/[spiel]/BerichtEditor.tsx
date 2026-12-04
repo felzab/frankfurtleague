@@ -3,7 +3,7 @@
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { FLCardColour } from "@/core/generated/client/types";
-import { admitsShootOut, isNoShow, scoreOutcome } from "@/features/spiele/result";
+import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
 import { CardMark } from "@/kit/CardMark";
 import { Checkbox } from "@/kit/Checkbox";
 import { Segmented } from "@/kit/ChoiceButtons";
@@ -16,7 +16,7 @@ import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
-import { counted, requiredOf, UNKNOWN_PLAYER } from "./berichtValues";
+import { counted, requiredOf, UNKNOWN_SPIELER } from "./berichtValues";
 
 import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
@@ -40,7 +40,7 @@ const MINUTE_UNIT = COPY.shared.unit.minute;
 /** `plaque` is `null` on a knockout slot no club fills yet, whose segment then carries its place's name. */
 type Side = { name: Words; plaque: RecordText | null };
 
-const UNKNOWN: Option = { id: UNKNOWN_PLAYER, label: COPY.shared.nobody };
+const UNKNOWN: Option = { id: UNKNOWN_SPIELER, label: COPY.shared.nobody };
 
 const COLOURS = Object.values(FLCardColour).map((colour) => ({ id: colour, label: WORDS.colour[colour], mark: <CardMark colour={colour} /> }));
 
@@ -87,15 +87,15 @@ export function BerichtEditor({
 
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
   const noShow = isNoShow(sonderereignis);
-  const goals = counted(draft.scorers);
-  const shootOut = !noShow && admitsShootOut(phase, { tore: goals.team1 }, { tore: goals.team2 }, sonderereignis);
-  const shootOutTyped = draft.shootOut1 !== "" || draft.shootOut2 !== "";
+  const tore = counted(draft.scorers);
+  const elfmeterschiessen = !noShow && admitsElfmeterschiessen(phase, { tore: tore.team1 }, { tore: tore.team2 }, sonderereignis);
+  const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
 
   /** What the counted goals decide, after a shoot-out with its goals added; nothing while a shoot-out figure is missing. */
   const outcome = (): ScoreOutcome | null => {
-    if (shootOut && (draft.shootOut1 === "" || draft.shootOut2 === "")) return null;
-    const added = shootOut ? { team1: Number(draft.shootOut1), team2: Number(draft.shootOut2) } : null;
-    return scoreOutcome(goals, added, [sides.team1.name, sides.team2.name]);
+    if (elfmeterschiessen && (draft.elfmeterschiessen1 === "" || draft.elfmeterschiessen2 === "")) return null;
+    const added = elfmeterschiessen ? { team1: Number(draft.elfmeterschiessen1), team2: Number(draft.elfmeterschiessen2) } : null;
+    return scoreOutcome(tore, added, [sides.team1.name, sides.team2.name]);
   };
 
   // A side drawn as its club's Kürzel is heard by the club's name.
@@ -142,7 +142,7 @@ export function BerichtEditor({
     ),
   };
   /** A row's player, from its side's squad, the list opening on „Anonym“, a player nobody can name. */
-  const playerCell: Cells["main"] = {
+  const spielerCell: Cells["main"] = {
     field: "spieler_id",
     label: COPY.shared.spieler,
     control: ({ row, name, label, change }) => (
@@ -181,21 +181,21 @@ export function BerichtEditor({
               {!noShow && (
                 <ScoreRows
                   sides={[sides.team1, sides.team2]}
-                  tore={{ label: COPY.shared.tore, counted: [goals.team1, goals.team2] }}
+                  tore={{ label: COPY.shared.tore, counted: [tore.team1, tore.team2] }}
                   // By itself on level knockout goals, and optional: left empty, the report proposes no winner.
-                  shootOut={
-                    shootOut
+                  elfmeterschiessen={
+                    elfmeterschiessen
                       ? {
                           label: SPIEL.elfmeterschiessen,
                           head: COPY.shared.afterElfmeterschiessen,
-                          names: ["shootOut1", "shootOut2"],
-                          values: [draft.shootOut1, draft.shootOut2],
-                          onChange: (side, value) => set(side === 0 ? "shootOut1" : "shootOut2", value),
+                          names: ["elfmeterschiessen1", "elfmeterschiessen2"],
+                          values: [draft.elfmeterschiessen1, draft.elfmeterschiessen2],
+                          onChange: (side, value) => set(side === 0 ? "elfmeterschiessen1" : "elfmeterschiessen2", value),
                         }
                       : null
                   }
                   outcome={outcome()}
-                  {...(shootOut && !shootOutTyped ? { consequence: SPIEL.shootOutMissing } : {})}
+                  {...(elfmeterschiessen && !elfmeterschiessenTyped ? { consequence: SPIEL.elfmeterschiessenMissing } : {})}
                 />
               )}
               {!noShow && <SectionRule />}
@@ -234,7 +234,7 @@ export function BerichtEditor({
                   cells={{
                     lead: sideCell,
                     figure: minuteCell,
-                    main: playerCell,
+                    main: spielerCell,
                     beside: {
                       field: "eigentor",
                       label: eigentor,
@@ -271,7 +271,7 @@ export function BerichtEditor({
                   cells={{
                     lead: sideCell,
                     figure: minuteCell,
-                    main: playerCell,
+                    main: spielerCell,
                     // The goals' „Eigentor“ room, so a card's player field ends where a goal's does.
                     room: eigentor,
                     below: {

@@ -183,7 +183,7 @@ export function BracketTree({ rounds, third }: { rounds: readonly [BracketRound,
               (third !== undefined && index === finale ? (
                 <ThirdPlace>
                   <Row
-                    label={SERVER_COPY.season.thirdPlace}
+                    label={SERVER_COPY.saison.thirdPlace}
                     matches={[third]}
                     width={width}
                     fed

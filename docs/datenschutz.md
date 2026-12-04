@@ -33,7 +33,7 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
 - **A person who signs in changes or withdraws their own consents on the account page.** Each record
   they hold is a box of its own on Konto's „Deine Einträge“, saved by its „Speichern“
   (`fl_frontend/src/app/account/(pages)/entries/EntriesBoxes.tsx :: EntriesBoxes`, every box saved
-  by `fl_frontend/src/app/account/(pages)/entries/saveConsent.ts :: saveConsent`).
+  by `fl_frontend/src/app/account/(pages)/entries/saveEinwilligung.ts :: saveEinwilligung`).
 - **Every other request goes to the contact address**: access, rectification, erasure, objection and
   a withdrawal by mail.
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
@@ -91,9 +91,9 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
   (`fl_backend/app/shared/einwilligung.py :: find_self_media_refusal`).
 - **Each consent choice keeps its own evidence**: when its person last set it, under which wording's
   label, and on a withdrawal the grant it ended (`fl_backend/app/shared/einwilligung_evidence.py`).
-  The labels are `fl_frontend/src/core/consentWordings.ts :: CONSENT_WORDINGS`' keys, each frozen
-  with its words. Only the person's own act grants a choice or stamps evidence under a label. An
-  administrator's entry of a withdrawal the person asked for by mail, on „Widerrufe“
+  The labels are `fl_frontend/src/core/einwilligungWordings.ts :: EINWILLIGUNG_WORDINGS`' keys, each
+  frozen with its words. Only the person's own act grants a choice or stamps evidence under a label.
+  An administrator's entry of a withdrawal the person asked for by mail, on „Widerrufe“
   (`fl_backend/app/api/account/services.py :: withdraw_at_address`), withholds the named choices on
   every record the address holds and marks its evidence `via` `mail` in a label's place, since the
   person read none of the league's words. It acts for the address the mail came from alone, and

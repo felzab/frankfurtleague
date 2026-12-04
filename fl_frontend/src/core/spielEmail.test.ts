@@ -130,7 +130,7 @@ describe("the notice of a move", () => {
       ]);
       expect(JSON.stringify(mail)).toContain(left.team1);
       // The lead opens on the change the mail exists for, the new pairing at the slot it keeps.
-      expect(mail.paragraphs[0][0]).toBe(WORDS.newPairing(paarung(replaced)));
+      expect(mail.paragraphs[0][0]).toBe(WORDS.newPaarung(paarung(replaced)));
     }
   });
 

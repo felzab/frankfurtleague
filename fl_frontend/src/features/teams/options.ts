@@ -20,7 +20,7 @@ export const schulformOptions = (): readonly Option[] => [
  */
 export const gruppeOptions = (offers: readonly FLTeamGruppeOffer[], own: FLGruppenNames | null): readonly Option[] =>
   offers.map(({ gruppe, full }) => {
-    const option = { id: gruppe, label: COPY.shared.season.gruppe(gruppe) };
+    const option = { id: gruppe, label: COPY.shared.saisonPages.gruppe(gruppe) };
     return full && gruppe !== own ? { ...option, isDisabled: true, note: ADMIN_COPY.team.gruppeFull } : option;
   });
 

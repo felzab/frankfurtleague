@@ -1,15 +1,15 @@
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
-import { SPIELER_WORDINGS } from "@/core/consentWordings";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { SPIELER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
-import { kaderName } from "@/features/spieler/constants";
 import { positionOptions, stufeOptions } from "@/features/spieler/options";
 import { getSpielerSaison } from "@/features/spieler/queries";
 import { rowState } from "@/features/spieler/rowChip";
+import { personName } from "@/features/spieler/spielerName";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -25,7 +25,7 @@ import type { Metadata } from "next";
 type Props = PageProps<"/admin/saisons/[saison]/spieler/[spieler]">;
 
 const WORDS = ADMIN_COPY.spieler;
-const CONSENT = ADMIN_COPY.einwilligung;
+const EINWILLIGUNG = ADMIN_COPY.einwilligung;
 
 /** `null` too for a person out of that season's squad. */
 async function findSpieler(params: Props["params"]) {
@@ -38,7 +38,7 @@ async function findSpieler(params: Props["params"]) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findSpieler(params), ({ id, saison, found }) =>
-    pageMetadata(ROUTES.adminSpielerRecord, ROUTES.adminSpielerRecord.path(saison, id), { title: { record: kaderName(found.person) } }),
+    pageMetadata(ROUTES.adminSpielerRecord, ROUTES.adminSpielerRecord.path(saison, id), { title: { record: personName(found.person) } }),
   );
 }
 
@@ -58,8 +58,8 @@ function kaderFacts({ kader }: FLSpielerSaisonAdminResponse): Fact[] {
 /** In the words the person chose it in. */
 function einwilligungFacts({ person: { einwilligung } }: FLSpielerSaisonAdminResponse): Fact[] {
   return [
-    { label: CONSENT.nameOnSite, value: { record: SPIELER_WORDINGS.scope.options[einwilligung.scope] } },
-    { label: CONSENT.media, value: einwilligung.media ? CONSENT.yes : CONSENT.no },
+    { label: EINWILLIGUNG.nameOnSite, value: { record: SPIELER_WORDINGS.scope.options[einwilligung.scope] } },
+    { label: EINWILLIGUNG.media, value: einwilligung.media ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
     { label: WORDS.confirmedOn, value: { record: formatDate(dayOf(einwilligung.confirmed_at)) }, figures: true },
   ];
 }
@@ -73,7 +73,7 @@ export default async function SpielerEditorPage({ params }: Props) {
 
   return (
     <SpielerEditor
-      title={{ record: kaderName(found.person) }}
+      title={{ record: personName(found.person) }}
       chip={chip}
       record={{ id, version: found.version, values: valuesOf(found) }}
       saison={saison}

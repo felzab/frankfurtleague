@@ -39,7 +39,7 @@ belongs to.\
 holds its `position` in that phase and, once somebody sets one, a date range. Its label is derived
 on read and stored nowhere.\
 **In code:** `fl_backend/app/api/spieltage/schemas.py :: FLSpieltag`; the label is
-`fl_frontend/src/features/spieltage/utils.ts :: spieltagLabel`.\
+`fl_frontend/src/features/spieltage/spieltagLabel.ts :: spieltagLabel`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
 
 ### `Team`
@@ -307,7 +307,7 @@ is a stored field of its own.\
 no boolean records the same fact.\
 **In code:** `fl_backend/app/api/teams/schemas.py :: FLAustritt`; its German is
 `fl_frontend/src/core/copy/shared.ts :: COPY.shared.austritt`, read through
-`fl_frontend/src/features/teams/constants.ts :: austrittState` and `:: austrittChip`.\
+`fl_frontend/src/features/teams/team.ts :: austrittState` and `:: austrittChip`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules).
 
 ### `is_nachnominiert`
@@ -612,7 +612,7 @@ the new mailbox confirms it by a link.\
 **Is:** one frozen consent wording a person was shown: the words of one consent under the label each
 choice's evidence stamps as `text_version`. A label's words never change: new words are a new
 label.\
-**In code:** `fl_frontend/src/core/consentWordings.ts :: CONSENT_WORDINGS`;
+**In code:** `fl_frontend/src/core/einwilligungWordings.ts :: EINWILLIGUNG_WORDINGS`;
 `fl_backend/app/shared/schemas/einwilligung.py :: FLEinwilligungTextVersion`.
 
 ### `Dublette` · `duplicate`

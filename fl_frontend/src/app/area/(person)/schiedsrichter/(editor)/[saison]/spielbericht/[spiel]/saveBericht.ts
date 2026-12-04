@@ -13,16 +13,16 @@ import {
   SpielberichtePutSpielberichtBerichtParams,
 } from "@/core/generated/zod/inputs";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
-import { admitsShootOut } from "@/features/spiele/result";
+import { admitsElfmeterschiessen } from "@/features/spiele/ergebnis";
 
-import { counted, requiredOf, UNKNOWN_PLAYER, valuesOf } from "./berichtValues";
+import { counted, requiredOf, UNKNOWN_SPIELER, valuesOf } from "./berichtValues";
 
 import type { Fault, LaneAnswer } from "@/core/action";
 import type { FLSpielberichtBerichtPayload, FLSpielberichtSchiedsrichterResponse } from "@/core/generated/client/types";
 
 const { bericht, version } = SpielberichtePutSpielberichtBerichtBody.shape;
 const { ergebnis_vorschlag: vorschlag, remarks } = bericht.shape;
-const [shootOutShape] = vorschlag.shape.elfmeterschiessen.options;
+const [elfmeterschiessenShape] = vorschlag.shape.elfmeterschiessen.options;
 const scorer = bericht.shape.scorers.element.shape;
 const card = bericht.shape.cards.element.shape;
 const [namedScorer] = scorer.spieler_id.options;
@@ -33,20 +33,20 @@ const Event = blankIsNull(vorschlag.shape.sonderereignis);
 /** „Anonym“ stands for the null player the write takes as a scorer nobody named, so a row's own `null` is no choice yet. */
 const Goal = z.object({
   side: blankIsNull(scorer.side),
-  spieler_id: blankIsNull(z.union([namedScorer, z.literal(UNKNOWN_PLAYER)])),
+  spieler_id: blankIsNull(z.union([namedScorer, z.literal(UNKNOWN_SPIELER)])),
   minute: scorer.minute,
   eigentor: scorer.eigentor,
 });
 
 const Card = z.object({
   side: blankIsNull(card.side),
-  spieler_id: blankIsNull(z.union([namedCarded, z.literal(UNKNOWN_PLAYER)])),
+  spieler_id: blankIsNull(z.union([namedCarded, z.literal(UNKNOWN_SPIELER)])),
   minute: card.minute,
   colour: blankIsNull(card.colour),
 });
 
 // Read-only, as the form's lists are: a list arrives whole and is never changed in place.
-const Goals = z.array(Goal).max(spielberichtePutSpielberichtBerichtBodyBerichtScorersMax).readonly();
+const Tore = z.array(Goal).max(spielberichtePutSpielberichtBerichtBodyBerichtScorersMax).readonly();
 const Cards = z.array(Card).max(spielberichtePutSpielberichtBerichtBodyBerichtCardsMax).readonly();
 
 const SaveBericht = z.object({
@@ -56,9 +56,9 @@ const SaveBericht = z.object({
   changes: z
     .object({
       sonderereignis: Event,
-      shootOut1: numberBox(z.union([shootOutShape.shape.team1, z.null()])),
-      shootOut2: numberBox(z.union([shootOutShape.shape.team2, z.null()])),
-      scorers: Goals,
+      elfmeterschiessen1: numberBox(z.union([elfmeterschiessenShape.shape.team1, z.null()])),
+      elfmeterschiessen2: numberBox(z.union([elfmeterschiessenShape.shape.team2, z.null()])),
+      scorers: Tore,
       cards: Cards,
       remarks: blankIsNull(remarks),
     })
@@ -88,28 +88,31 @@ function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes)
   const faults: Fault[] = [];
 
   const sonderereignis = changes.sonderereignis === undefined ? Event.parse(shown.sonderereignis) : changes.sonderereignis;
-  const goals = changes.scorers ?? storedRows(Goals, shown.scorers, "scorers", faults);
+  const tore = changes.scorers ?? storedRows(Tore, shown.scorers, "scorers", faults);
   const cardRows = changes.cards ?? storedRows(Cards, shown.cards, "cards", faults);
-  const storedShootOut = stored?.ergebnis_vorschlag.elfmeterschiessen ?? null;
-  const shootOut1 = changes.shootOut1 === undefined ? (storedShootOut?.team1 ?? null) : changes.shootOut1;
-  const shootOut2 = changes.shootOut2 === undefined ? (storedShootOut?.team2 ?? null) : changes.shootOut2;
+  const storedElfmeterschiessen = stored?.ergebnis_vorschlag.elfmeterschiessen ?? null;
+  const elfmeterschiessen1 = changes.elfmeterschiessen1 === undefined ? (storedElfmeterschiessen?.team1 ?? null) : changes.elfmeterschiessen1;
+  const elfmeterschiessen2 = changes.elfmeterschiessen2 === undefined ? (storedElfmeterschiessen?.team2 ?? null) : changes.elfmeterschiessen2;
 
   const phase = read.spiel.saison_phase;
-  for (const box of requiredOf({ scorers: goals, shootOut1, shootOut2, sonderereignis }, phase))
+  for (const box of requiredOf({ scorers: tore, elfmeterschiessen1, elfmeterschiessen2, sonderereignis }, phase))
     faults.push(fault(`changes.${box}`, "required"));
   if (faults.length > 0) return { ok: false, faults };
 
-  const score = counted(goals);
-  const takesShootOut = admitsShootOut(phase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis);
+  const score = counted(tore);
+  const takesElfmeterschiessen = admitsElfmeterschiessen(phase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis);
 
   return {
     ergebnis_vorschlag: {
       sonderereignis,
-      elfmeterschiessen: takesShootOut && shootOut1 !== null && shootOut2 !== null ? { team1: shootOut1, team2: shootOut2 } : null,
+      elfmeterschiessen:
+        takesElfmeterschiessen && elfmeterschiessen1 !== null && elfmeterschiessen2 !== null
+          ? { team1: elfmeterschiessen1, team2: elfmeterschiessen2 }
+          : null,
     },
     // „Anonym“ is the null player the write reads as a player nobody named.
-    scorers: goals.map((goal) => ({ ...goal, spieler_id: goal.spieler_id === UNKNOWN_PLAYER ? null : goal.spieler_id })),
-    cards: cardRows.map((card) => ({ ...card, spieler_id: card.spieler_id === UNKNOWN_PLAYER ? null : card.spieler_id })),
+    scorers: tore.map((goal) => ({ ...goal, spieler_id: goal.spieler_id === UNKNOWN_SPIELER ? null : goal.spieler_id })),
+    cards: cardRows.map((card) => ({ ...card, spieler_id: card.spieler_id === UNKNOWN_SPIELER ? null : card.spieler_id })),
     remarks: changes.remarks === undefined ? (stored?.remarks ?? null) : changes.remarks,
   };
 }

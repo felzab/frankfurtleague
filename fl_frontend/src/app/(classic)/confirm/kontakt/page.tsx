@@ -3,9 +3,9 @@ import { cache } from "react";
 import { boxRulesOf } from "@/core/action";
 import { MEDIA_MIN_AGE } from "@/core/bounds";
 import { now } from "@/core/clock";
-import { SEAT_TEXT_VERSIONS, SEAT_WORDINGS } from "@/core/consentWordings";
 import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
+import { SEAT_TEXT_VERSIONS, SEAT_WORDINGS } from "@/core/einwilligungWordings";
 import { dayIn, dayOf } from "@/core/format";
 import { bewerbungenGetConfirmationView } from "@/core/generated/client/sdk";
 import { mailedLinkToken } from "@/core/mailedLink";
@@ -58,22 +58,22 @@ function closedRow(view: FLBewerbungEinwilligungViewSaisonPast, token: string): 
     title: WORDS.ownEntry,
     facts: standsFor(view),
     sentence: SERVER_COPY.paragraph(
-      WORDS.opening.seasonRow(team, view.saison_id, COPY.team.seatsHeld(seatsOf(view))),
+      WORDS.opening.saisonRow(team, view.saison_id, COPY.team.seatsHeld(seatsOf(view))),
       WORDS.closedStored,
       view.row === "exited" ? WORDS.teamDeparted(team) : SERVER_COPY.refusalLine.saison_past,
-      WORDS.objectionEffect.seasonRow,
+      WORDS.objectionEffect.saisonRow,
     ),
     more: WORDS.more,
     run: objectKontakt,
     rules: boxRulesOf(objectKontakt),
-    acts: { refusal: objection(WORDS.objectionEffect.seasonRow) },
+    acts: { refusal: objection(WORDS.objectionEffect.saisonRow) },
     carry: { token },
   };
 }
 
 function question(view: FLBewerbungEinwilligungViewValid, token: string, until: CalendarDay): MailedState {
   const team = { record: view.schule };
-  const onSeasonRow = view.record === "saison";
+  const onSaisonRow = view.record === "saison";
   const seats = COPY.team.seatsHeld(seatsOf(view));
   // Berlin's day, which the backend judges the age on.
   const today = dayIn(now());
@@ -81,23 +81,23 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
     state: "question",
     title: COPY.page.entryConfirmation,
     facts: standsFor(view),
-    sentence: onSeasonRow
-      ? SERVER_COPY.paragraph(WORDS.opening.seasonRow(team, view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.seasonRow)
-      : SERVER_COPY.paragraph(WORDS.opening.named(view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.application),
+    sentence: onSaisonRow
+      ? SERVER_COPY.paragraph(WORDS.opening.saisonRow(team, view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.saisonRow)
+      : SERVER_COPY.paragraph(WORDS.opening.named(view.saison_id, seats), WORDS.stored, WORDS.objectionEffect.bewerbung),
     more: WORDS.more,
     // Last, as on every confirmation: the day the answer waits for.
-    sentenceAfter: onSeasonRow ? SERVER_COPY.entryConfirmation.deadline(until) : WORDS.applicationDeadline(until),
+    sentenceAfter: onSaisonRow ? SERVER_COPY.entryConfirmation.deadline(until) : WORDS.bewerbungDeadline(until),
     run: answerKontakt,
     rules: boxRulesOf(answerKontakt),
     acts: {
       primary: COPY.page.entryConfirmation,
-      refusal: objection(onSeasonRow ? WORDS.objectionEffect.seasonRow : WORDS.objectionEffect.application),
+      refusal: objection(onSaisonRow ? WORDS.objectionEffect.saisonRow : WORDS.objectionEffect.bewerbung),
     },
     // The labels of the wordings the page draws, so a press after a rewording is refused rather than stamped.
     carry: { token, "text_versions.scope": SEAT_TEXT_VERSIONS.scope, "text_versions.media": SEAT_TEXT_VERSIONS.media },
     children: (
       <ConfirmationFields
-        consent={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
+        einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
         media={SEAT_WORDINGS.media}
         ageCheck={WORDS.ageCheck(view.minimum_age)}
         // The range the write judges, as the link's view serves it.

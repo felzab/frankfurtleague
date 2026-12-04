@@ -23,7 +23,7 @@ function aboutOf({ action, saison_id, spiel_nr, label, count }: FLActionLogEntry
   if (saison_id !== null) {
     const saison = COPY.shared.saisonName(saison_id);
     // A fixture's number repeats each season, so the row keeps the season beside it.
-    return spiel_nr === null ? saison : SERVER_COPY.season.labelled(saison, ADMIN_COPY.spiel.number(spiel_nr));
+    return spiel_nr === null ? saison : SERVER_COPY.saison.labelled(saison, ADMIN_COPY.spiel.number(spiel_nr));
   }
   if (label === null) return null;
   return label === ERASED_ACTOR_MARKER ? ADMIN_COPY.erasedActor : { record: label };
@@ -32,7 +32,7 @@ function aboutOf({ action, saison_id, spiel_nr, label, count }: FLActionLogEntry
 /** A contact person is named by role and team, and never by name. A fixture's answer may stand with no team. */
 function whoOf({ by, team }: FLActionLogEntry): Words {
   if (by !== FLActorRole.kontakt) return actorWords(by);
-  return team === null ? WORDS.actor.contactNoTeam : WORDS.actor.contact({ record: team });
+  return team === null ? WORDS.actor.kontaktpersonNoTeam : WORDS.actor.kontaktperson({ record: team });
 }
 
 export function rowOf(entry: FLActionLogEntry): TableRow {
@@ -40,7 +40,7 @@ export function rowOf(entry: FLActionLogEntry): TableRow {
   const about = aboutOf(entry);
   return {
     id: entry.id,
-    name: about === null ? word : SERVER_COPY.season.labelled(word, about),
+    name: about === null ? word : SERVER_COPY.saison.labelled(word, about),
     cells: { who: whoOf(entry), when: { record: formatInstantShort(entry.at) } },
   };
 }

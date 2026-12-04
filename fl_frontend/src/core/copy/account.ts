@@ -5,7 +5,7 @@ import type { Copy, RecordText, Words } from "../copy";
 import type { FLKontaktSeat } from "../generated/client/types";
 
 const NEW_ADDRESS = "Die neue Adresse ";
-const teamSeason = (team: Words, saison: Copy) => `${textOf(team)}, ${saison}`;
+const teamSaison = (team: Words, saison: Copy) => `${textOf(team)}, ${saison}`;
 
 /** The words of a person's own Konto, at `/account`, and of the mailed pages acting on its address and its erasure. */
 export const ACCOUNT_COPY = catalogue({
@@ -70,7 +70,7 @@ export const ACCOUNT_COPY = catalogue({
       /** A seat in an application, which stands for no team yet. */
       bewerbung: "Deine Angaben in der Bewerbung",
     },
-    teamSeason,
+    teamSaison,
     /** A seat entry's fact where its seats store the person typed two ways, by the seats holding this one: „Telefon als Ansprechperson“. */
     seatFact: (label: Copy, seats: readonly FLKontaktSeat[]) => `${label} als ${seatsText(seats)}`,
     /** The deletion list's labels, each the person's part in the records it names. */
@@ -81,7 +81,7 @@ export const ACCOUNT_COPY = catalogue({
     bewerbung: (saison: Copy) => `Bewerbung für die ${saison}`,
     /** A pupil's registration, by its team where the team still stands. */
     registrierung: (team: Words | null, saison: Copy) =>
-      team === null ? `Registrierung für die ${saison}` : `Registrierung für ${teamSeason(team, saison)}`,
+      team === null ? `Registrierung für die ${saison}` : `Registrierung für ${teamSaison(team, saison)}`,
     /** One label's records, where an address holds several under it. */
     several: (records: readonly Words[]) => formatList(records.map(textOf)),
   },

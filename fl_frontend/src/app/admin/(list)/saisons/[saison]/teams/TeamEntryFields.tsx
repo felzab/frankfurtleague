@@ -4,8 +4,8 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { SHORTHAND_LENGTH } from "@/features/teams/constants";
 import { schulformOptions } from "@/features/teams/options";
+import { SHORTHAND_LENGTH } from "@/features/teams/team";
 import { AddressFields } from "@/kit/AddressFields";
 import { FieldGroup } from "@/kit/FieldGroup";
 import { Select } from "@/kit/Select";

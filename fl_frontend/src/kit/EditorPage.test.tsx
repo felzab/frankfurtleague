@@ -75,7 +75,7 @@ describe("the editor template's save", () => {
   // The harm: the bar's own dialog, closing after its act, calls the decline too, so a question dropped or confirmed
   // wrongly leaves a save that never completes, the bar counting the changes and saying nothing.
   it("asks the question a held-back save answers, and sends it again with its token once confirmed", async () => {
-    const consequence = COPY.spielplan.shootOutMissing;
+    const consequence = COPY.spielplan.elfmeterschiessenMissing;
     const save = vi
       .fn<(change: EditorSave<Spielort>) => Promise<ActionAnswer<number>>>()
       .mockResolvedValueOnce({ ok: false, ask: { subject: COPY.spielplan.ergebnis, consequence, confirm: "5" } })

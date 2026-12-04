@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { byKickOff } from "./utils";
+import { byAnpfiff } from "./spieltagLabel";
 
-describe("byKickOff", () => {
+describe("byAnpfiff", () => {
   // The made-up league dates every match, so a missing day or time sorting first would pass every look.
   it("puts an untimed match after its day's timed ones, and an undated one last", () => {
     const matches = [
@@ -13,6 +13,6 @@ describe("byKickOff", () => {
       { spiel_nr: 5, date: "2027-05-02", time: "10:00" },
     ];
 
-    expect(matches.toSorted(byKickOff).map((match) => match.spiel_nr)).toEqual([4, 3, 5, 2, 1]);
+    expect(matches.toSorted(byAnpfiff).map((match) => match.spiel_nr)).toEqual([4, 3, 5, 2, 1]);
   });
 });

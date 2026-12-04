@@ -32,7 +32,7 @@ const TEAM = "Team";
 const DIFFERENZ = "Diff.";
 const SPIELE_SHORT = "Sp.";
 const SPIELBETRIEB = "Spielbetrieb";
-const gruppeName = COPY.shared.season.gruppe;
+const gruppeName = COPY.shared.saisonPages.gruppe;
 const placeName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
 
 // A fixture's ground or referee booked at its time elsewhere, and a side out of the season, keyed by the path the save,
@@ -53,10 +53,10 @@ const ageCheck = (minAge: number) => `Mit deinem Geburtsdatum prüfen wir, ob du
 const entryDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deinen Eintrag."] as const;
 // The same in an application, where any seat's lapse takes the whole application with it, so the deletion names no day:
 // another seat's earlier day can overtake the reader's own.
-const applicationDeadline = (day: string) =>
+const bewerbungDeadline = (day: string) =>
   ["Bestätige bis zum ", { strong: day }, ". Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung."] as const;
 // The same in a pupil's registration, which goes alone.
-const registrationDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deine Registrierung."] as const;
+const registrierungDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deine Registrierung."] as const;
 // Around the league's address, which a mail sets as its address and a page as its link.
 const objectionRight = <Contact>(contact: Contact) =>
   [
@@ -69,8 +69,8 @@ const more = (link: TextLink) => ["Mehr unter ", link, "."] as const;
 // What an objection does to a contact's seat on a season row and to a referee's entry, each erased in its own write.
 const OBJECTION_DELETES_ENTRY = "Widersprichst du, löschen wir deinen Eintrag.";
 // A referee's confirmation's opening, which its mail opens on too, and what the league stores of the entry.
-const REFEREE_OPENING = "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.";
-const REFEREE_STORED =
+const SCHIEDSRICHTER_OPENING = "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.";
+const SCHIEDSRICHTER_STORED =
   "Wir speichern deinen Namen, deine Kontaktdaten, dein Honorar, dein Geburtsdatum und deine Schule, wenn sie angegeben ist, bis du oder wir den Eintrag beenden.";
 
 /**
@@ -233,7 +233,7 @@ export const SERVER_COPY = catalogue({
       sides_changed: "Spielbericht nennt andere Teams",
     } satisfies Record<FLSpielberichtOpenState, string>,
     /** A club's proposed date and hour, as a match row writes them; a club the fixture no longer fields is not named. */
-    proposal: (when: Copy, team: Words | null) => (team === null ? `Schlägt ${when} vor` : `${textOf(team)} schlägt ${when} vor`),
+    vorschlag: (when: Copy, team: Words | null) => (team === null ? `Schlägt ${when} vor` : `${textOf(team)} schlägt ${when} vor`),
     seatsConfirmed: (confirmed: number, seats: number) =>
       confirmed === seats
         ? "Alle Kontaktpersonen bestätigt"
@@ -294,9 +294,9 @@ export const SERVER_COPY = catalogue({
       movedFromSubject: (day: CalendarDay) => `Verlegt: Spiel am ${formatDateLong(day)}`,
       moved: (spiel: Words) => `${textOf(spiel)} ist verlegt.`,
       /** A new pairing at the slot the fixture keeps, by the new pairing: the change a club or a referee is told of. */
-      newPairing: (spiel: Words) => `Am selben Termin spielt jetzt ${textOf(spiel)}.`,
+      newPaarung: (spiel: Words) => `Am selben Termin spielt jetzt ${textOf(spiel)}.`,
       /** The moment a move left, where the move also changed the sides: the pairing that slot held, then the moment. */
-      previousPairing: (spiel: Words, moment: string) => `${textOf(spiel)}, ${moment}`,
+      previousPaarung: (spiel: Words, moment: string) => `${textOf(spiel)}, ${moment}`,
       /** A club taken off a fixture it was asked about, around the moment it was asked about. */
       voidSubject: (day: CalendarDay) => `Nicht mehr angefragt: Spiel am ${formatDateLong(day)}`,
       void: (spiel: Words, moment: string) => [`Die Anfrage zu ${textOf(spiel)} am `, { strong: moment }, " gilt nicht mehr."] as const,
@@ -366,7 +366,7 @@ export const SERVER_COPY = catalogue({
      */
     bewerbung: {
       /** Around its day, as `entryConfirmation.mailDeadline`. */
-      deadline: (day: string) => applicationDeadline(day),
+      deadline: (day: string) => bewerbungDeadline(day),
       registeredAs: "Eingetragen als",
       status: "Stand der Bewerbung",
       /**
@@ -555,7 +555,7 @@ export const SERVER_COPY = catalogue({
       confirmation: {
         subject: (team: string) => `Registrierung bestätigen: ${team}`,
         /** The page's deadline, around its day. */
-        deadline: (day: string) => registrationDeadline(day),
+        deadline: (day: string) => registrierungDeadline(day),
       },
       absage: {
         subject: (team: string) => `Registrierung abgelehnt: ${team}`,
@@ -656,7 +656,7 @@ export const SERVER_COPY = catalogue({
      * How a season runs: the numbered dotted line, worded so it holds for any number of groups and rounds. Each
      * point's text; its title is the name the season pages give the phase or the match.
      */
-    season: {
+    saisonCourse: {
       eyebrow: SPIELBETRIEB,
       title: "So läuft eine Saison",
       gruppenphase: "Die Teams spielen in Gruppen jeder gegen jeden.",
@@ -743,7 +743,7 @@ export const SERVER_COPY = catalogue({
   saisonState: { planned: "Geplant", running: "Läuft", decided: "Vorbei" },
 
   /** The public season pages and the kit's season blocks, drawn on the server alone. */
-  season: {
+  saison: {
     gruppe: gruppeName,
     thirdPlace: "Spiel um Platz 3",
     labelled: (label: Words, when: Words) => lineOf([textOf(label), textOf(when)]),
@@ -775,12 +775,12 @@ export const SERVER_COPY = catalogue({
     tabelle: {
       /** A key to the standing's marks, one short line each: each mark, then what it says. */
       help: [
-        `${COPY.shared.season.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.season.cancelled(1)}`,
+        `${COPY.shared.saisonPages.cancelledMark(1)} bei ${SPIELE_SHORT}: ${COPY.shared.saisonPages.cancelled(1)}`,
         // Each meaning is the entry the mark's own words come from, so a rewording reaches the key too.
         `${COPY.shared.austritt.disqualifikation.shorthand}: ${COPY.shared.austritt.disqualifikation.state}`,
         `${COPY.shared.austritt.rueckzug.shorthand}: ${COPY.shared.austritt.rueckzug.state}`,
-        `Grüner Rand: ${COPY.shared.season.qualifies.settled}`,
-        `Grauer Rand: ${COPY.shared.season.qualifies.level}`,
+        `Grüner Rand: ${COPY.shared.saisonPages.qualifies.settled}`,
+        `Grauer Rand: ${COPY.shared.saisonPages.qualifies.level}`,
       ],
     },
 
@@ -1163,7 +1163,7 @@ export const SERVER_COPY = catalogue({
       named: (saison: string, seats: Words) =>
         `Du bist in der Bewerbung für die ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} genannt.`,
       /** Seated by the league on a team's season, with no application. */
-      seasonRow: (team: Words, saison: string, seats: Words) =>
+      saisonRow: (team: Words, saison: string, seats: Words) =>
         `Die Liga hat dich für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
     },
     stored: "Wir speichern deinen Namen, deine Kontaktdaten und dein Geburtsdatum längstens bis zum Ende der Saison danach.",
@@ -1172,11 +1172,11 @@ export const SERVER_COPY = catalogue({
     /** At the birthdate's field, by the seat's floor: Art. 13 asks the purpose where the date is asked. */
     ageCheck,
     /** The seat's own last day: an application goes whole when one of its seats lapses. */
-    applicationDeadline: (until: CalendarDay) => runsText(applicationDeadline(formatDateLong(until))),
+    bewerbungDeadline: (until: CalendarDay) => runsText(bewerbungDeadline(formatDateLong(until))),
     /** At the objection's control, read before the press, by the record the seat stands on. */
     objectionEffect: {
-      application: "Widersprichst du, entfernen wir deine Angaben aus der Bewerbung.",
-      seasonRow: OBJECTION_DELETES_ENTRY,
+      bewerbung: "Widersprichst du, entfernen wir deine Angaben aus der Bewerbung.",
+      saisonRow: OBJECTION_DELETES_ENTRY,
     },
     /** Why a closed row's page confirms nothing, a club out of the season. */
     teamDeparted: departed,
@@ -1208,8 +1208,8 @@ export const SERVER_COPY = catalogue({
    * birthdate field's bound, read off the link's view.
    */
   schiedsrichterConfirmation: {
-    opening: REFEREE_OPENING,
-    stored: REFEREE_STORED,
+    opening: SCHIEDSRICHTER_OPENING,
+    stored: SCHIEDSRICHTER_STORED,
     /** What an objection does, the objection's question's sentence: it erases the entry at once, as a seat's empties the seat. */
     objectionEffect: OBJECTION_DELETES_ENTRY,
     /** The last words of the page's first paragraph, around the privacy notice's title, which the page sets as its link. */
@@ -1225,7 +1225,7 @@ export const SERVER_COPY = catalogue({
     stored:
       "Wir speichern deinen Namen, deine E-Mail-Adresse, dein Geburtsdatum und, wenn du sie angegeben hast, Trikotnummer, Position und Stufe, längstens bis zum Ende der Saison nach deiner letzten im Kader.",
     ageCheck,
-    deadline: (until: CalendarDay) => runsText(registrationDeadline(formatDateLong(until))),
+    deadline: (until: CalendarDay) => runsText(registrierungDeadline(formatDateLong(until))),
     more,
     /** The done card's title; the link opened again titles it with the day (`COPY.shared.end.doneOn`). */
     confirmed: "Registrierung bestätigt",

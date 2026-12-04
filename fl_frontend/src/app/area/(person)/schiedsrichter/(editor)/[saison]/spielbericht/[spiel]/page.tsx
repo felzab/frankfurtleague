@@ -9,11 +9,11 @@ import { dayOf, timeOf } from "@/core/format";
 import { CustomObjectIdStringSchema } from "@/core/objectId";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { requireRole } from "@/features/roles/resolvers";
+import { requireRole } from "@/features/roles/personGuards";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
 import { eventChipOf, matchName, matchTitle } from "@/features/spiele/blocks";
-import { spielerName } from "@/features/spieler/constants";
+import { spielerName } from "@/features/spieler/spielerName";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -156,7 +156,7 @@ export default async function SpielberichtPage({ params }: Props) {
       sides={{ team1: sideOf("team1"), team2: sideOf("team2") }}
       kader={kaderOf(found)}
       rules={boxRulesOf(saveBericht)}
-      eigentor={SERVER_COPY.season.spiel.eigentor}
+      eigentor={SERVER_COPY.saison.spiel.eigentor}
       {...(found.completed ? { closed: SERVER_COPY.refusalLine.saison_past } : {})}
       {...((await isPublicSaison(saison)) ? { spielPage: ROUTES.spiel.path(saison, spiel.spiel_id) } : {})}
     />

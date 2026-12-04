@@ -91,16 +91,16 @@ const forms = tv({
 export const sideMarks = tv({
   slots: {
     name: "",
-    goals: "font-numeric",
+    tore: "font-numeric",
   },
   variants: {
     winner: {
       true: { name: "font-semibold" },
     },
-    goals: {
-      counted: { goals: "font-bold" },
-      lost: { goals: "font-normal" },
-      none: { goals: "font-normal text-fg-muted" },
+    tore: {
+      counted: { tore: "font-bold" },
+      lost: { tore: "font-normal" },
+      none: { tore: "font-normal text-fg-muted" },
     },
     muted: {
       true: { name: "text-fg-muted" },
@@ -126,7 +126,7 @@ const row = tv({
 });
 
 /** Each side's figure, or `null` before a result. */
-export type Figures = { team1: number; team2: number; shootOut: boolean } | null;
+export type Figures = { team1: number; team2: number; elfmeterschiessen: boolean } | null;
 
 /** Each side's figure: its goals, a shoot-out's goals added, as the league reports it. */
 export function figures(result: SpielRowProps["result"]): Figures {
@@ -135,20 +135,20 @@ export function figures(result: SpielRowProps["result"]): Figures {
   return {
     team1: tore.team1 + (elfmeterschiessen?.team1 ?? 0),
     team2: tore.team2 + (elfmeterschiessen?.team2 ?? 0),
-    shootOut: elfmeterschiessen !== undefined,
+    elfmeterschiessen: elfmeterschiessen !== undefined,
   };
 }
 
 /** How one side reads, as `sideMarks`' variants: whether it won, and how its goals count. */
 export function look(score: Figures, side: "team1" | "team2") {
-  if (score === null) return { winner: false, goals: "none" } as const;
+  if (score === null) return { winner: false, tore: "none" } as const;
   const own = score[side];
   const other = score[side === "team1" ? "team2" : "team1"];
-  return { winner: own > other, goals: score.shootOut && own < other ? "lost" : "counted" } as const;
+  return { winner: own > other, tore: score.elfmeterschiessen && own < other ? "lost" : "counted" } as const;
 }
 
 /** One side's goals, or the empty mark before a result: a row's, a head's and a bracket card's figure. */
-export function goalsOf(score: Figures, part: "team1" | "team2") {
+export function toreOf(score: Figures, part: "team1" | "team2") {
   return score === null ? COPY.shared.noValue : score[part];
 }
 
@@ -180,8 +180,8 @@ function Side({ side, score, part, mirrored, muted, absent }: SideProps) {
   );
 }
 
-function Goals({ score, part }: { score: Figures; part: "team1" | "team2" }) {
-  return <span className={row(look(score, part)).goals()}>{goalsOf(score, part)}</span>;
+function Tore({ score, part }: { score: Figures; part: "team1" | "team2" }) {
+  return <span className={row(look(score, part)).tore()}>{toreOf(score, part)}</span>;
 }
 
 /**
@@ -190,7 +190,7 @@ function Goals({ score, part }: { score: Figures; part: "team1" | "team2" }) {
  */
 const scoreCell = tv({
   base: "col-start-3 row-start-1 text-center text-base",
-  variants: { shootOut: { true: "", false: "row-span-2" } },
+  variants: { elfmeterschiessen: { true: "", false: "row-span-2" } },
 });
 
 /**
@@ -202,7 +202,7 @@ const whenWords = tv({ base: "min-w-0 font-numeric text-fg-muted", variants: { c
 /** A match in a list, the whole row a link to it, every row the same height with or without a shoot-out or a chip. */
 function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefetch }: SpielRowProps) {
   const score = figures(result);
-  const shootOut = score?.shootOut === true ? COPY.shared.afterElfmeterschiessen : null;
+  const elfmeterschiessen = score?.elfmeterschiessen === true ? COPY.shared.afterElfmeterschiessen : null;
   const form = forms();
   const event = { muted, absent };
 
@@ -222,19 +222,19 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
             {...event}
           />
         </span>
-        <span className={scoreCell({ shootOut: shootOut !== null })}>
-          <Goals
+        <span className={scoreCell({ elfmeterschiessen: elfmeterschiessen !== null })}>
+          <Tore
             score={score}
             part="team1"
           />
           <GoalSeparator score={score} />
-          <Goals
+          <Tore
             score={score}
             part="team2"
           />
         </span>
         {/* Placed under the score, and read straight after it. */}
-        {shootOut !== null && <span className="col-start-3 row-start-2 text-center text-xs text-fg-muted">{shootOut}</span>}
+        {elfmeterschiessen !== null && <span className="col-start-3 row-start-2 text-center text-xs text-fg-muted">{elfmeterschiessen}</span>}
         <span className="col-start-4 row-span-2 row-start-1 flex min-w-0 items-center gap-2">
           <Side
             side={team2}
@@ -255,7 +255,7 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
         {/* „n. E.“ last, so it stays over the goals it qualifies. */}
         <span className="flex items-center justify-end gap-2 text-xs text-fg-muted">
           {chip !== undefined && <Chip {...chip} />}
-          {shootOut}
+          {elfmeterschiessen}
         </span>
         <span className="flex min-w-0 items-center gap-2">
           <Side
@@ -266,7 +266,7 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
           />
         </span>
         <span className="min-w-7 text-end">
-          <Goals
+          <Tore
             score={score}
             part="team1"
           />
@@ -280,7 +280,7 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
           />
         </span>
         <span className="min-w-7 text-end">
-          <Goals
+          <Tore
             score={score}
             part="team2"
           />

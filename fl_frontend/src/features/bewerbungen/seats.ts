@@ -1,9 +1,8 @@
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
-import { KONTAKT_SEATS, seatBesideTrainer } from "@/features/teams/constants";
+import { deliveryChip } from "@/features/outbox/deliveryChip";
+import { KONTAKT_SEATS, seatBesideTrainer } from "@/features/teams/team";
 import { CONFIRMED_CHIP, ERASED_CHIP, EXPIRED_CHIP, NOT_SENT_CHIP, OBJECTED_CHIP, outOfPlayChip, UNCONFIRMED_CHIP } from "@/kit/stateChips";
-
-import { deliveryChip } from "./deliveryState";
 
 import type { Copy } from "@/core/copy";
 import type { FLBewerbung, FLBewerbungConfirmation, FLKontaktpersonAdmin, FLKontaktSeat } from "@/core/generated/client/types";

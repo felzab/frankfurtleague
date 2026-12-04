@@ -13,8 +13,8 @@ describe("the chip on a pupil's match card", () => {
   });
 
   it.each([
-    [true, AREA_COPY.spieler.lineupPlace.starts],
-    [false, AREA_COPY.spieler.lineupPlace.bench],
+    [true, AREA_COPY.spieler.aufstellungPlace.starts],
+    [false, AREA_COPY.spieler.aufstellungPlace.bench],
   ])("names the pupil's place where the line-up names them (starts %s), over an unconfirmed date", (starts, label) => {
     expect(spielChipOf({ ...CONFIRMED, starts, ansetzung_confirmed: false }, false)?.label).toBe(label);
   });
