@@ -326,10 +326,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   only the owner, who hands over first. Anyone else asks by mail, and an administrator runs
   `fl_backend/app/api/identity/admin_router.py :: post_erasure`. Both run
   `fl_backend/app/api/identity/crud.py :: erase_everything`, and each lists the records it reaches
-  for confirmation first, read through the erasure's own selection. That confirmation names every
-  administrator as a recipient wherever the erasure tells the holders, in the two cases the list
-  below gives: a grant the address holds, and a change it ends that tells them
-  (`fl_backend/app/api/address_change/crud.py :: an_erasure_tells_the_holders`).
+  for confirmation first, read through the erasure's own selection.
 - **One address is one person: enforced among pupils, and assumed across the collections.** Every
   record stored under a folded address (`fl_backend/app/shared/folding.py :: sign_in_identifier`) is
   that one person's, and so is the account the sign-in store keys on it
