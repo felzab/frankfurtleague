@@ -18869,7 +18869,7 @@
     },
     "/api/saisons": {
       "get": {
-        "description": "Every season, the `future` ones included, each with its start, play and decision states and its counts.\n\n`next_saison_id` is the id the next create mints, and `refusals.create` the code that create would be refused with\nnow, or null.",
+        "description": "Every season, the newest first and the `future` ones included, each with its start, play and decision states and\nits counts.\n\n`next_saison_id` is the id the next create mints, and `refusals.create` the code that create would be refused with\nnow, or null.",
         "operationId": "saisons_get_saisons_admin",
         "responses": {
           "200": {
