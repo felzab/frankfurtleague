@@ -1,11 +1,10 @@
 import { formatList, formatNumber, formatOrdinal } from "./format";
+import { FLKontaktSeat } from "./generated/client/types";
 
 import type { Route } from "next";
-import type { FLKontaktSeat } from "./generated/client/types";
 
 declare const copyBrand: unique symbol;
 
-/** In the order `seatsText` joins them. */
 export const KONTAKT_SEAT_LONG_FORM = {
   ansprechperson: "Ansprechperson",
   stellvertretung: "Stellvertretung",
@@ -13,13 +12,15 @@ export const KONTAKT_SEAT_LONG_FORM = {
 } as const satisfies Record<FLKontaktSeat, string>;
 
 /**
- * The seats one reader holds, as the phrase a page or a mail addresses them by. In the table's order rather than the
- * argument's: a person holding two seats reads one phrase whichever record the seats were collected from.
+ * The seats one reader holds, as the phrase a page or a mail addresses them by. In the order the backend publishes
+ * rather than the argument's: a person holding two seats reads one phrase whichever record the seats came from.
  */
 export function seatsText(seats: readonly FLKontaktSeat[]): string {
-  const order = Object.keys(KONTAKT_SEAT_LONG_FORM) as FLKontaktSeat[];
-
-  return formatList(order.filter((seat) => seats.includes(seat)).map((seat) => KONTAKT_SEAT_LONG_FORM[seat]));
+  return formatList(
+    Object.values(FLKontaktSeat)
+      .filter((seat) => seats.includes(seat))
+      .map((seat) => KONTAKT_SEAT_LONG_FORM[seat]),
+  );
 }
 
 /**

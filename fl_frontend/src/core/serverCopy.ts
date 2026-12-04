@@ -46,8 +46,6 @@ const DISQUALIFIED = {
   team1: `${team1} ist aus der Saison ausgeschieden.`,
   team2: `${team2} ist aus der Saison ausgeschieden.`,
 };
-// An address the ban list holds, named by a handover, which holds no box for it.
-const ADDRESS_BARRED = "Diese E-Mail-Adresse steht auf der Sperrliste.";
 // An address the administration holds, named by a path rather than typed: an erasure's or an address change's.
 const ADDRESS_OF_ADMINISTRATION = "Diese Adresse gehört zur Verwaltung.";
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
@@ -143,8 +141,6 @@ export const SERVER_COPY = catalogue({
     /** A holder's address, one sentence on an erasure and an address change alike, where a path names the address. */
     admin_address: ADDRESS_OF_ADMINISTRATION,
     foreign_address_change: ADDRESS_OF_ADMINISTRATION,
-    /** A ban's last season counts from the running one. */
-    ban_list_no_saison: "Es läuft keine Saison.",
     /** An address change's start, for an address holding no record. */
     address_change_nothing: COPY.shared.nothingAtAddress,
     /** The new address another person stands at, a pupil, an entry or a grant, on the re-send, which holds no box. */
@@ -157,8 +153,6 @@ export const SERVER_COPY = catalogue({
     /** A referee retired while matches still to come name them, by the matches' numbers. */
     schiedsrichter_still_assigned: ({ spiel_nrs }: FLRefusedField["ctx"]) =>
       Array.isArray(spiel_nrs) && spiel_nrs.length > 0 ? `Die Person ist noch für ${spieleNamed(spiel_nrs)} eingeteilt.` : undefined,
-    /** A handover naming an address the ban list holds. */
-    grant_barred: ADDRESS_BARRED,
     /** A club the form or the acceptance picked that already stands in the season. */
     bewerbung_picked_team_already_entered: "Diese Schule spielt in dieser Saison schon mit.",
     /** A club's name another club of the season plays under, on the acceptance and the replacement, which show no name box. */
@@ -302,8 +296,8 @@ export const SERVER_COPY = catalogue({
      */
     spiel: {
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
-      requestSubject: (day: CalendarDay) => `Anfrage: Spieltermin am ${formatDateLong(day)}`,
-      reminderSubject: (day: CalendarDay) => `Erinnerung: Spieltermin am ${formatDateLong(day)}`,
+      requestSubject: (day: CalendarDay) => `Anfrage: Spiel am ${formatDateLong(day)}`,
+      reminderSubject: (day: CalendarDay) => `Erinnerung: Spiel am ${formatDateLong(day)}`,
       /** Both answers named before the press, as the page offers both. */
       confirmAsk: (team: Words) => `Sag den Termin für ${textOf(team)} zu oder schlag einen anderen vor.`,
       answerMissing: (team: Words) => `Die Antwort von ${textOf(team)} fehlt noch.`,
@@ -834,8 +828,8 @@ export const SERVER_COPY = catalogue({
 
     /**
      * The ⓘ after each group's title on the Tabelle, naming the marks its rows draw by the entries that draw them. The
-     * green edge marks a place the club holds alone within the qualifier count as the table stands now, so it says
-     * „derzeit“, and the grey edge of a shared place is no qualifier.
+     * green edge marks a place the club holds alone within the qualifier count as the table stands, a running season's
+     * and a finished one's alike, and the grey edge of a shared place is no qualifier.
      */
     tabelle: {
       /** A key to the standing's marks, one short line each, as the owner asked: each mark, then what it says. */

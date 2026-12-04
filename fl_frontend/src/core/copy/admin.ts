@@ -22,7 +22,7 @@ import {
   textOf,
   waitWords,
 } from "../copy";
-import { formatDate, formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
+import { formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
 import { COPY } from "./shared";
 
 import type { Copy, Wait, Words } from "../copy";
@@ -33,7 +33,6 @@ const RETIREMENT = "Stilllegung";
 const CONFIRMATIONS = "Bestätigungen";
 const BANS = "Sperren";
 const VALID_UNTIL = "Gültig bis";
-const ENTERED_ON = "Eingetragen am";
 const SINCE = "Seit";
 // One word for every retention pass, its noun saying what it took.
 const DELETED_BY_PASS = "Nach Frist gelöscht";
@@ -49,9 +48,8 @@ const SEAT_CHANGED = "Sitz geändert";
 const NAME_ON_SITE = "Name auf der Website";
 const MEDIA = "Fotos und Videos";
 const WHATSAPP = "WhatsApp";
-const SENT_ON = "Gesendet am";
-// A person's confirmation's day, as a player's fact labels it and a referee's Bestätigung states it.
-const CONFIRMED_ON = "Bestätigt am";
+// A state's day as a label, „Bestätigt am“, the day standing in the value beside it.
+const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
 
 /** The administration's own words, which no page outside it reads. */
@@ -104,7 +102,7 @@ export const ADMIN_COPY = catalogue({
   facts: {
     fromNow: "Ab sofort",
     mailTo: "E-Mail an",
-    enteredOn: ENTERED_ON,
+    enteredOn: labelOnDay(COPY.shared.toast.done.enter),
   },
   /** The place of an address the log's erasure step replaced. */
   erasedActor: "Gelöschte Person",
@@ -133,7 +131,7 @@ export const ADMIN_COPY = catalogue({
     kontaktData: "Kontaktdaten",
     confirmation: "Bestätigung",
     /** Where a confirmed entry's Bestätigung stands, by the day of its confirmation. */
-    confirmedOn: (day: CalendarDay) => `${CONFIRMED_ON} ${formatDate(day)}`,
+    confirmedOn: (day: CalendarDay) => `${COPY.shared.state.confirmed} ${COPY.shared.onDay(day)}`,
     sentTo: (address: string) => `An ${address} gesendet`,
   },
 
@@ -201,8 +199,8 @@ export const ADMIN_COPY = catalogue({
      * Each team's registration link as its row states it, by what the press would do with it; a sent one's day also on
      * the links table's line on a phone, whose box leaves the „Gesendet am“ column out.
      */
-    linkSentOn: (day: CalendarDay) => `${SENT_ON} ${formatDate(day)}`,
-    sentOn: SENT_ON,
+    linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
+    sentOn: labelOnDay(COPY.shared.state.linkSent),
     noLinkYet: "Noch kein Link",
     noConfirmedAddress: "Keine bestätigte Adresse",
     addressBarred: "Adresse auf der Sperrliste",
@@ -299,8 +297,8 @@ export const ADMIN_COPY = catalogue({
     shorthandTaken: "Kürzel vergeben",
     acceptedCount: (count: number) =>
       count === 1 ? "1\u00A0Bewerbung angenommen" : `${boundBy(formatNumber(count), "Bewerbungen")} angenommen`,
-    acceptedOn: "Angenommen am",
-    declinedOn: "Abgelehnt am",
+    acceptedOn: labelOnDay(COPY.shared.toast.done.accept),
+    declinedOn: labelOnDay(COPY.shared.state.declined),
   },
 
   team: {
@@ -354,9 +352,9 @@ export const ADMIN_COPY = catalogue({
 
   spieler: {
     person: "Person",
-    deregisteredOn: "Ausgetragen am",
+    deregisteredOn: labelOnDay(COPY.shared.toast.done.deregister),
     einwilligung: "Einwilligung",
-    confirmedOn: CONFIRMED_ON,
+    confirmedOn: labelOnDay(COPY.shared.state.confirmed),
     kaderEntry: "Kadereintrag",
     reactivateConsequence: "Die Person steht wieder im Kader.",
   },

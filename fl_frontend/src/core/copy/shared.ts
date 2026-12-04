@@ -66,7 +66,9 @@ const SENT = "Gesendet";
 const DECLINED = "Abgelehnt";
 const DEREGISTERED = "Ausgetragen";
 const AGREED = "Zugesagt";
+const EXPIRED = "Abgelaufen";
 const FILTER = "Filter";
+const onDay = (day: CalendarDay) => `am ${formatDate(day)}`;
 
 /**
  * The words every audience reads: the kit's, the shared section's, the route titles' and the records' noun sections. It
@@ -98,7 +100,6 @@ export const COPY = catalogue({
       exampleLastName: "Weber",
       // A digits field's example: figures alone, whatever the field counts.
       exampleDigits: "123",
-      exampleDate: "31.12.2026",
       // Reserved as the address example's domain is.
       exampleUrl: "https://example.com",
       /** The example a phone box's message names, from the Federal Network Agency's range for media use. */
@@ -152,7 +153,7 @@ export const COPY = catalogue({
       unconfirmed: "Unbestätigt",
       objected: "Widersprochen",
       erased: DELETED,
-      expired: "Abgelaufen",
+      expired: EXPIRED,
       agreed: AGREED,
       /** A club's decline and a referee's alike; a match called off reads as its event, „Ausgefallen“. */
       declined: DECLINED,
@@ -160,10 +161,10 @@ export const COPY = catalogue({
       linkSent: SENT,
       linkNotSent: "Nicht gesendet",
     },
-    expiredOn: (day: CalendarDay) => `Abgelaufen am ${formatDate(day)}`,
+    expiredOn: (day: CalendarDay) => `${EXPIRED} ${onDay(day)}`,
     answerBy: (day: CalendarDay) => `Antwort bis ${formatDate(day)}`,
     /** The day a state took effect, beside the chip naming the state: „am 09.11.2026“. */
-    onDay: (day: CalendarDay) => `am ${formatDate(day)}`,
+    onDay,
     afterConfirmation: "Erst nach Bestätigung",
     afterHandover: `Erst nach Übergabe der ${OWNER_TIER}`,
     reason: "Grund",
@@ -376,7 +377,7 @@ export const COPY = catalogue({
        * colour: a place the row holds alone reaches the K.-o.-Runde only as the table stands now, and the bracket
        * seeds no club of a shared one.
        */
-      qualifies: { settled: `Reicht derzeit für die ${K_O_RUNDE}`, level: "Geteilter Platz" },
+      qualifies: { settled: `Reicht für die ${K_O_RUNDE}`, level: "Geteilter Platz" },
     },
 
     help: "Hilfe",
@@ -517,7 +518,7 @@ export const COPY = catalogue({
     trainerAlso: {
       label: "Übernimmt zugleich",
       description: "Eine Person kann 2\u00A0Rollen haben.",
-      none: "Keine weitere Rolle",
+      none: "Kein weiterer Sitz",
     },
   },
 
@@ -680,8 +681,8 @@ export const COPY = catalogue({
      */
     lockLine: (reasons: readonly LockReason[]) =>
       `Gesperrt ${formatList((Object.keys(LOCK) as LockReason[]).filter((by) => reasons.includes(by)).map((by) => LOCK[by]))}.`,
-    /** A save refused for its fields: the fields say what, the status line that some are off. */
-    checkFields: "Einige Felder sind nicht richtig ausgefüllt.",
+    /** A save refused for its fields: the fields say what, the status line that one or more are off. */
+    checkFields: "Nicht alles ist richtig ausgefüllt.",
     open: "Offen",
 
     /** A page a mail opened whose link no longer holds: one title for an expired, mistyped or tampered link alike. */

@@ -55,7 +55,7 @@ export function applicationOf(raw: unknown): unknown {
       trainer,
       ansprechperson: also === "ansprechperson" ? trainer : seatOf(posted, "ansprechperson"),
       stellvertretung: also === "stellvertretung" ? trainer : seatOf(posted, "stellvertretung"),
-      // „Keine weitere Rolle“ posts the empty entry.
+      // „Kein weiterer Sitz“ posts the empty entry.
       trainer_is_also: orNull(also),
     },
     trikot: { existing_set: posted["trikot.existing_set"], wunschfarbe: orNull(posted["trikot.wunschfarbe"]) },

@@ -40,6 +40,9 @@ const notAfter = ({ latest }: Context) => (typeof latest === "string" ? field.la
 /** A day held to the first day the server names, `earliest`: the earliest day the box takes now. */
 const notBefore = ({ earliest }: Context) => (typeof earliest === "string" ? field.earliest(dayOf(earliest)) : undefined);
 
+/** A day held inside a span: its first day where the server names one, else its last. */
+const withinSpan = (context: Context) => notBefore(context) ?? notAfter(context);
+
 const taken = () => field.taken;
 const barred = () => field.barred;
 const ofAdministration = () => field.ofAdministration;
@@ -114,7 +117,7 @@ const PATTERNED = {
   // The confirmation pages' birthdate, refused for an age outside the range the write names.
   confirmation_age: ageRange,
   // A fixture's date outside its matchday, by the side of the span it falls past.
-  spiel_outside_spieltag: (context) => notBefore(context) ?? notAfter(context),
+  spiel_outside_spieltag: withinSpan,
   // One mapping for both dates, the span the dated matchdays need, named on each side that falls short: the start no
   // later than the first matchday's start, the end no earlier than the last one's end.
   saison_span_below_spieltage: ({ start, end }, [side]) =>
@@ -125,10 +128,10 @@ const PATTERNED = {
         : undefined,
   // A matchday's day outside its season, short of the fixtures it holds, or out of the matchdays' order, by the side of
   // the bound it falls past; and a season's start moved once a match of it has taken place, by the stored start.
-  spieltag_outside_saison: (context) => notBefore(context) ?? notAfter(context),
-  spieltag_span_below_spiele: (context) => notBefore(context) ?? notAfter(context),
-  spieltag_start_out_of_order: (context) => notBefore(context) ?? notAfter(context),
-  saison_start_taken_place: (context) => notBefore(context) ?? notAfter(context),
+  spieltag_outside_saison: withinSpan,
+  spieltag_span_below_spiele: withinSpan,
+  spieltag_start_out_of_order: withinSpan,
+  saison_start_taken_place: withinSpan,
   saison_ends_before_start: notBeforeStart,
   bewerbung_window_ends_before_start: notBeforeStart,
   spieltag_ends_before_start: notBeforeStart,
