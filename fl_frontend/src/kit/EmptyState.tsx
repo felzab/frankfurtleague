@@ -34,7 +34,7 @@ export type EmptyStateProps = {
    * catalogue's words around one link, such as the league's address a team's registration link comes from.
    */
   line?: readonly [Copy, TextLink<Words>, Copy];
-  /** The mark over a list with nothing in it yet: the list's own rail mark, ⓘ where it names none. */
+  /** The mark over a list with nothing in it yet or nothing recorded: the list's own rail mark, ⓘ where it names none. */
   glyph?: IconName;
 };
 
@@ -69,11 +69,11 @@ export function sentenceOf(props: EmptyStateProps | Clear): Copy {
 }
 
 /**
- * The empty state inside the list's box, a list with nothing in it yet showing the blank slate and every other emptied
- * list one row.
+ * The empty state inside the list's box, a list with nothing in it yet or nothing recorded showing the blank slate and
+ * every other emptied list one row.
  */
 export function EmptyState(props: EmptyStateProps | Clear) {
-  if (props.kind === "none") {
+  if (props.kind === "none" || props.kind === "unrecorded") {
     const s = slate();
     return (
       <div className={s.root()}>
