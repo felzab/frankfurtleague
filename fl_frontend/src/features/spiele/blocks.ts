@@ -25,10 +25,7 @@ import type { SpielHeadProps } from "@/kit/SpielHead";
 import type { SpielRowProps, SpielSide } from "@/kit/SpielRow";
 import type { Outcome } from "@/kit/Timeline";
 
-/**
- * A match's two sides, each a club or, while the draw has not settled it, where it comes from. This and the two picks
- * below take the public read's match and the admin read's alike.
- */
+/** A match's two sides, each a club or, while the draw has not settled it, where it comes from. */
 type Sides = Pick<FLSpielJoined, "team1" | "team2" | "team1_quelle" | "team2_quelle">;
 
 /** What a match's result is read from. */
@@ -41,8 +38,8 @@ type Listed = Sides & Played & Pick<FLSpielJoined, "id" | "saison_id" | "for_thi
 type Matchday = Pick<FLSpielPageResponse, "spieltag_position" | "count_spieltage_in_phase">;
 
 /**
- * What a matchday is called where the page names a single one: as the Spielplan's tabs name it (`spieltagLabel`),
- * a knockout round spread over several matchdays numbered among them, and the third-place match by its own name.
+ * What a matchday is called where the page names a single one: as the Spielplan's tabs name it, a knockout round
+ * spread over several matchdays numbered among them, and the third-place match by its own name.
  */
 export function matchdayOf(spiel: Pick<FLSpielJoined, "saison_phase" | "for_third_place">, matchday: Matchday): Copy {
   if (spiel.for_third_place) return SERVER_COPY.season.thirdPlace;
@@ -50,9 +47,8 @@ export function matchdayOf(spiel: Pick<FLSpielJoined, "saison_phase" | "for_thir
 }
 
 /**
- * A played match's goals, the first side's first, as each side carries them: the backend writes
- * `ergebnis` from these and reads it only as the mark that the match was played. A hand edit holding
- * `ergebnis` without both sides' goals shows no result, as the bracket counts none.
+ * A played match's goals as each side carries them, since the backend writes `ergebnis` from these and reads it only as
+ * the mark that the match was played, so a hand edit holding it without both sides' goals shows none.
  */
 function toreOf(spiel: Played): Pair | null {
   const team1 = spiel.team1?.tore ?? null;
@@ -61,9 +57,8 @@ function toreOf(spiel: Played): Pair | null {
 }
 
 /**
- * How a match went for one of its clubs, as the Tabelle counts it: won, drawn or lost by its goals, a shoot-out
- * deciding nothing there, and `none` while it has no result, as a match called off or struck out never has, the
- * backend refusing one on either (`state_ergebnis_on_a_non_event`).
+ * How a match went for one of its clubs as the Tabelle counts it, by its goals with a shoot-out deciding nothing, and
+ * `none` while it has no result, as a match called off or struck out never has.
  */
 export function outcomeFor(spiel: FLSpielJoined, teamId: string): Outcome {
   const tore = toreOf(spiel);
@@ -149,8 +144,8 @@ export function previewOf(spiel: Sides & Played & Pick<FLSpielJoined, "date" | "
 }
 
 /**
- * What befell a match as its chip, the one every block drawing a match takes: the event's word in the danger hue. A
- * no-show's chip leaves the club to the struck side and says it to a screen reader, which hears no strike.
+ * What befell a match as its chip in the danger hue, a no-show's leaving the club to the struck side and saying it to a
+ * screen reader, which hears no strike.
  */
 function eventChip(sonderereignis: FLSonderereignis, names: Names): ChipProps {
   const label = sonderereignisOf(sonderereignis, names);
@@ -192,8 +187,8 @@ function rowOf(spiel: Listed, when: Copy, linked = true): SpielRowProps & { id: 
 }
 
 /**
- * A match as a row or a card of a matchday's list, which opens as the pop-up over the page. The third-place match says
- * so before its date, the one line every form of the row shows, since the final's tab holds it beside the final.
+ * A match as a row of a matchday's list, the third-place match saying so before its date, since the final's tab holds it
+ * beside the final.
  */
 export function matchRowOf(spiel: Listed): SpielRowProps & { id: string } {
   const when = whenOf(spiel);
@@ -215,9 +210,8 @@ export function flatMatchRowOf(spiel: Listed & Pick<FLSpielJoined, "saison_phase
 }
 
 /**
- * A match under its own matchday's head, as a list giving every match one shows it. The head names the third-place
- * match, so its row's date line names the day alone. `linked` false where the public may not read the season, whose
- * match pages answer not found: the row then leads nowhere.
+ * A match under its own matchday's head, which names the third-place match; `linked` false where the public may not read
+ * the season, whose match pages answer not found.
  */
 export function headedMatchOf(
   spiel: Listed & Pick<FLSpielJoined, "saison_phase"> & Matchday,
@@ -244,9 +238,8 @@ function standingOf(spiel: FLSpielJoined, team: FLSpielTeamFieldJoined | null, s
 }
 
 /**
- * The match's head, as its pop-up and its page show it: the matchday over the pairing and its score, each club's
- * name a link to its page and under it where it stands, a link to that place; the side that did not turn up struck, as
- * every list's row strikes it, the box under the head naming the event.
+ * The match's head, as its pop-up and its page show it: the matchday over the pairing and its score, each club linked to
+ * its page with where it stands under it, and the side that did not turn up struck.
  */
 export function headOf(spiel: FLSpielJoined, matchday: Matchday, standings: FLSpielSideStandings): SpielHeadProps {
   const { team1, team2 } = sidesOf(spiel);
@@ -276,9 +269,8 @@ export function refereeOf(spiel: Pick<FLSpielJoined, "schiedsrichter">): Words {
 }
 
 /**
- * The pop-up's four facts under its head, each led by its glyph, an absent one a dash: when the match is played, who
- * referees it and where, in the order of the match page's tiles, whose last tile is the wide one a venue's name needs.
- * The matchday stands in the head and the result in its score, so neither is repeated here.
+ * The pop-up's four facts under its head in the order of the match page's tiles, an absent one a dash, the matchday and
+ * the result being the head's.
  */
 export function popupFactsOf(spiel: FLSpielJoined): Fact[] {
   const { fact } = COPY.spielplan;
@@ -313,8 +305,8 @@ function sonderereignisOf(sonderereignis: FLSonderereignis, names: Names): Copy 
 }
 
 /**
- * What befell the match, for the callout under its head: what happened, and under it what that means for the
- * result; `null` where the match is simply played. A no-show says nothing more, its awarded score standing above it.
+ * What befell the match and what that means for its result, for the callout under its head, `null` where it is simply
+ * played, a no-show naming no consequence since its awarded score stands above it.
  */
 export function eventOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">): { title: Copy; text?: Copy } | null {
   const sonderereignis = spiel.sonderereignis;

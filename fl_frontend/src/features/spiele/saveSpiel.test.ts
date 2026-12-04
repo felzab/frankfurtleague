@@ -89,9 +89,8 @@ function patched(dryRun: boolean, body: FLPatchSpielDataPayload) {
   return state.answer;
 }
 
-// The backend answers the editor's read with the fixture, the dry run with its report and the write with its answer,
-// so the save runs through the real guard, read, generated call and dispatch, which counts the write. A write naming
-// other results to delete than those its dry run reports is refused, as the backend refuses it, and writes nothing.
+// The backend answers the read, the dry run and the write, refusing a write that names other results to delete than its
+// dry run reports, as the backend does.
 serveBackend(({ method, path, search, body }) => {
   if (method === "GET" && path === `/spiele/${SPIEL_ID}`) return { spiel: state.read };
   if (method !== "PATCH" || path !== `/spiele/${SPIEL_ID}`) return undefined;
