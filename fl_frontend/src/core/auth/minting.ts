@@ -9,7 +9,7 @@ import { mayReceiveSignIn, signInVerdictOf } from "../signInGate";
 import { carriedEnrolmentRead } from "./enrolment";
 import { SIGN_IN_REFUSED } from "./refusalCodes";
 import { REPLACED_SESSION_FIELD } from "./sessionStamps";
-import { EVERY_ROW } from "./signInRows";
+import { NO_ROW_LIMIT } from "./signInRows";
 
 import type { AuthContext, GenericEndpointContext } from "better-auth";
 
@@ -54,7 +54,7 @@ async function endEarlierSiblings(
       { field: "userId", value: minted.userId },
       { field: REPLACED_SESSION_FIELD, value: lineage },
     ],
-    limit: EVERY_ROW,
+    limit: NO_ROW_LIMIT,
   });
 
   // Every hook keeps the latest it sees and ends the rest, its own row included: the last hook to run

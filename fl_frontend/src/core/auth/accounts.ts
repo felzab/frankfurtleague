@@ -12,7 +12,7 @@ import { deleteEndedSessions } from "./accountSessions";
 import { auth, ownErasure } from "./library";
 import { notifyAccountDeleted } from "./mails";
 import { SESSIONS_ENDED_FIELD } from "./sessionStamps";
-import { DELETE_TOKEN_ROW_PREFIX, deleteSignInRowsOf, DUPLICATE_KEY, EVERY_ROW, RemovalOutsideTransaction } from "./signInRows";
+import { DELETE_TOKEN_ROW_PREFIX, deleteSignInRowsOf, DUPLICATE_KEY, NO_ROW_LIMIT, RemovalOutsideTransaction } from "./signInRows";
 
 import type { User } from "better-auth";
 import type { DeletionPress } from "./library";
@@ -158,5 +158,5 @@ export async function deleteAccountFor(identifier: string): Promise<boolean> {
 /** Every account's folded address, past the library's default page of 100. */
 export async function listAccounts(): Promise<string[]> {
   const { internalAdapter } = await auth.$context;
-  return (await internalAdapter.listUsers(EVERY_ROW)).map((account) => asSignInIdentifier(account.email));
+  return (await internalAdapter.listUsers(NO_ROW_LIMIT)).map((account) => asSignInIdentifier(account.email));
 }

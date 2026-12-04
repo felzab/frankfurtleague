@@ -103,10 +103,10 @@ export async function mailCapped(
 }
 
 /**
- * Every row: a limit left unnamed is the adapter's default of 100, and a sign-in past it would be
+ * No limit at all: a limit left unnamed is the adapter's default of 100, and a sign-in past it would be
  * missing from the list a holder searches for a device they do not know.
  */
-export const EVERY_ROW = Number.MAX_SAFE_INTEGER;
+export const NO_ROW_LIMIT = Number.MAX_SAFE_INTEGER;
 
 /**
  * The sign-in store's rows of one address the library's own deletion leaves: its code row, its keyed count of mails, and

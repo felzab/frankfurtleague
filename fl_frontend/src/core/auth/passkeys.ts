@@ -3,7 +3,7 @@ import "server-only";
 import { asSignInIdentifier } from "../emailAddress";
 import { auth } from "./library";
 import { PASSKEY_FACTOR } from "./sessionStamps";
-import { EVERY_ROW, RemovalOutsideTransaction } from "./signInRows";
+import { NO_ROW_LIMIT, RemovalOutsideTransaction } from "./signInRows";
 
 import type { Passkey } from "@better-auth/passkey";
 
@@ -17,7 +17,7 @@ export const renamePasskey = (id: string, name: string, requestHeaders: Headers)
 export async function passkeysOf(userId: string): Promise<Passkey[]> {
   const { adapter } = await auth.$context;
   // A passkey past the default 100 is a card nobody can remove.
-  return adapter.findMany<Passkey>({ model: "passkey", where: [{ field: "userId", value: userId }], limit: EVERY_ROW });
+  return adapter.findMany<Passkey>({ model: "passkey", where: [{ field: "userId", value: userId }], limit: NO_ROW_LIMIT });
 }
 
 /**
@@ -26,14 +26,14 @@ export async function passkeysOf(userId: string): Promise<Passkey[]> {
  */
 export async function passkeyHolders(): Promise<string[]> {
   const { adapter } = await auth.$context;
-  const passkeys = await adapter.findMany<{ userId: string }>({ model: "passkey", limit: EVERY_ROW });
+  const passkeys = await adapter.findMany<{ userId: string }>({ model: "passkey", limit: NO_ROW_LIMIT });
   const userIds = [...new Set(passkeys.map(({ userId }) => userId))];
   if (userIds.length === 0) return [];
 
   const holders = await adapter.findMany<{ email: string }>({
     model: "user",
     where: [{ field: "id", operator: "in", value: userIds }],
-    limit: EVERY_ROW,
+    limit: NO_ROW_LIMIT,
   });
   return holders.map(({ email }) => asSignInIdentifier(email));
 }
