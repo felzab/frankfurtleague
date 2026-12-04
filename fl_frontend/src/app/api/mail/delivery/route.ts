@@ -8,7 +8,7 @@ import { APIBadStatusError } from "@/core/errors";
 import { outboxPostEvent } from "@/core/generated/client/sdk";
 import { OutboxPostEventBody } from "@/core/generated/zod/inputs";
 import { logger } from "@/core/logging";
-import { OUTBOX_TAG } from "@/core/mailKinds";
+import { OUTBOX_TAG } from "@/core/mail/mailKinds";
 import { runWithIncomingTrace } from "@/core/traceScope";
 
 import type { FLOutboxEventPayload } from "@/core/generated/client/types";

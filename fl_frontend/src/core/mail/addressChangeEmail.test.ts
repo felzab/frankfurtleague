@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { HOLDER_WAIT } from "./addressChange";
+import { HOLDER_WAIT } from "../addressChange";
+import { SERVER_COPY } from "../serverCopy";
 import { renderMail } from "./emailShell";
 import { mailFor } from "./mailKinds";
-import { SERVER_COPY } from "./serverCopy";
 
 const LINK = { token: "example-one", secret: null, origin: "http://localhost:3000", to: "kontakt@schule.example.org" };
 

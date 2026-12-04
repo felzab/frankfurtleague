@@ -30,7 +30,7 @@ export async function loadJobs(): Promise<{
     import("./features/spieler/sweep"),
     import("./features/spielbestaetigungen/sweep"),
     import("./features/grants/sweep"),
-    import("./core/mail"),
+    import("./core/mail/mail"),
   ]);
 
   return {

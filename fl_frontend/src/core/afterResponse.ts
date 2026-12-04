@@ -5,7 +5,7 @@ import { requestOf } from "./errors";
 import { logger } from "./logging";
 // A cycle, the drain sending through the client whose writes call `drainSoon`: each module reads the other's exports
 // only when called, never as it loads.
-import { drainOutbox } from "./mail";
+import { drainOutbox } from "./mail/mail";
 import { getRequestTraceId, runBehindTheResponse, runInBackground } from "./requestScope";
 import { mintTraceId } from "./trace";
 

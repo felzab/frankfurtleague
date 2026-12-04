@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { SERVER_COPY } from "../serverCopy";
 import { mailFor } from "./mailKinds";
-import { SERVER_COPY } from "./serverCopy";
 
 describe("a passkey notice", () => {
   /* One builder words both kinds: a removal worded as a set-up tells the holder of a hijacked account nothing to stop. */

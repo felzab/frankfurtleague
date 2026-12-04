@@ -228,7 +228,7 @@ is `fl_backend/app/api/saisons/schemas.py :: FLLandingOpeningSpiel`.\
 referee and Ansetzung and leading to their panel. It is not the booking, which is the match editor's
 write.\
 **In code:** `fl_backend/app/api/outbox/schemas.py :: FLSpielEinteilungData`; the mail
-`fl_frontend/src/core/spielEmail.ts :: buildSpielEinteilungEmail`.
+`fl_frontend/src/core/mail/spielEmail.ts :: buildSpielEinteilungEmail`.
 
 ### `Einsatz`
 
@@ -254,7 +254,7 @@ Ansetzung (`answer.kind` `agreed`, pressed as „Zusagen“), and the league's a
 `Bewerbung` and the mail announcing it. Neither is a `Bestätigung`, a person's own answer about
 their own record.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/schemas.py :: FLSpielbestaetigungAnswerKind`;
-`fl_frontend/src/core/bewerbungEmail.ts :: buildBewerbungZusageEmail`.
+`fl_frontend/src/core/mail/bewerbungEmail.ts :: buildBewerbungZusageEmail`.
 
 ### `Absage`
 
@@ -262,8 +262,8 @@ their own record.\
 code alone, a referee's decline of a booking (`answer.kind` `declined`), which on screen is
 „Ablehnen“ and reads „Abgelehnt“. A fixture called off is neither: a page names it by its
 `sonderereignis`'s own word, such as „Ausgefallen“, where the confirmation rows read `cancelled`.\
-**In code:** `fl_frontend/src/core/bewerbungEmail.ts :: buildBewerbungAbsageEmail`,
-`fl_frontend/src/core/registrierungEmail.ts :: buildRegistrierungAbsageEmail`;
+**In code:** `fl_frontend/src/core/mail/bewerbungEmail.ts :: buildBewerbungAbsageEmail`,
+`fl_frontend/src/core/mail/registrierungEmail.ts :: buildRegistrierungAbsageEmail`;
 `fl_frontend/src/app/area/(person)/schiedsrichter/(list)/[saison]/answerEinsatz.ts :: declineEinsatz`.
 
 ### `Quelle`

@@ -1,12 +1,12 @@
 import "server-only";
 
-import { BRAND_SOLID, KONTAKT_EMAIL, SITE_LOCALE, VEREIN_ADDRESS, VEREIN_NAME } from "./brand";
-import { LINE_SEPARATOR, lineOf } from "./copy";
-import { COPY } from "./copy/shared";
-import { ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
+import { BRAND_SOLID, KONTAKT_EMAIL, SITE_LOCALE, VEREIN_ADDRESS, VEREIN_NAME } from "../brand";
+import { LINE_SEPARATOR, lineOf } from "../copy";
+import { COPY } from "../copy/shared";
+import { ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
 
-import type { Copy } from "./copy";
+import type { Copy } from "../copy";
 
 /**
  * Whom a mail reaches, which decides its sender, its „Nicht du?“ line and its Art. 21 line together: a person signing

@@ -1,12 +1,12 @@
 import "server-only";
 
-import { COPY } from "./copy/shared";
-import { formatInstant } from "./format";
-import { ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
+import { COPY } from "../copy/shared";
+import { formatInstant } from "../format";
+import { ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
 
+import type { FLPasskeyData } from "../generated/client/types";
 import type { Mail } from "./emailShell";
-import type { FLPasskeyData } from "./generated/client/types";
 import type { MailOrigin } from "./mailKinds";
 
 /** A passkey set up or deleted, by its kind, around the moment; nothing here names a row or a device. */

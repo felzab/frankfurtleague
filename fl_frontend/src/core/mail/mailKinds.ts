@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ContractBreakError } from "../errors";
 import {
   buildAddressChangeDiscardedEmail,
   buildAddressChangeEffectiveEmail,
@@ -18,7 +19,6 @@ import {
 } from "./bewerbungEmail";
 import { mailOrigin } from "./emailShell";
 import { buildErasureEmail } from "./erasureEmail";
-import { ContractBreakError } from "./errors";
 import { buildGrantEmail } from "./grantEmail";
 import { buildInvitationEmail } from "./invitationEmail";
 import { buildKontaktConfirmationEmail } from "./kontaktEmail";
@@ -36,8 +36,8 @@ import {
   buildSpielVorschlagDiscardedEmail,
 } from "./spielEmail";
 
+import type { FLOutboxHandout } from "../generated/client/types";
 import type { Mail } from "./emailShell";
-import type { FLOutboxHandout } from "./generated/client/types";
 
 /**
  * The tag every mail from the Postausgang carries, its value the row's id: the provider echoes a mail's tags on every

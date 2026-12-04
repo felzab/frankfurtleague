@@ -153,19 +153,19 @@ turn:
   (`fl_frontend/src/features/spielbestaetigungen/sweep.ts :: runSpielbestaetigungSweep`);
 - the handover pass (`fl_frontend/src/features/grants/sweep.ts :: runHandoverPass`).
 
-Then the Postausgang's drain (`fl_frontend/src/core/mail.ts :: drainOutbox`) sends what they owed; a
-write that owes a mail drains at once besides. **No switch holds one job back**: every job runs
-wherever a production build runs, the local stack included. **`RESTORE_HOLD=on` in the `.env` beside
-the compose file holds them all**, which `docker-compose.yml` hands the frontend and a deploy's pin
-keeps (`scripts/ops/deploy.sh :: pin`), while the data is not yet what the jobs may act on: after a
-migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md) §2, §13). Read
-once at the boot, it arms no pass and makes a write's drain send nothing
+Then the Postausgang's drain (`fl_frontend/src/core/mail/mail.ts :: drainOutbox`) sends what they
+owed; a write that owes a mail drains at once besides. **No switch holds one job back**: every job
+runs wherever a production build runs, the local stack included. **`RESTORE_HOLD=on` in the `.env`
+beside the compose file holds them all**, which `docker-compose.yml` hands the frontend and a
+deploy's pin keeps (`scripts/ops/deploy.sh :: pin`), while the data is not yet what the jobs may act
+on: after a migration until its read-back, and during a restore ([`runbooks.md`](runbooks.md) §2,
+§13). Read once at the boot, it arms no pass and makes a write's drain send nothing
 (`fl_frontend/src/core/afterResponse.ts :: drainSoon`), the mail waiting in the Postausgang.
 
 Production declares no replicas, so one process arms one timer with no lease. Each hour runs its
 pass whether or not the previous one has finished, save the drain: one runs at a time, and a later
-pass's waits until it settles (`fl_frontend/src/core/mail.ts :: drainOutbox`). Nothing refuses a
-`deploy.replicas`. Every job selects on dates, lapses or season statuses and is idempotent, so a
+pass's waits until it settles (`fl_frontend/src/core/mail/mail.ts :: drainOutbox`). Nothing refuses
+a `deploy.replicas`. Every job selects on dates, lapses or season statuses and is idempotent, so a
 redeploy, a restart, a missed hour and a pass beside a slow one each cost nothing, and a job that
 throws stops none of the others. The deletion notice is idempotent to one floor: a crash between a
 delivery and its stamp repeats that one notice once. The backend judges each pupil of a deletion

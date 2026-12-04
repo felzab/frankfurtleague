@@ -192,10 +192,10 @@ const SECRET_READERS = Object.fromEntries(
     [["src/core/db.ts"], ["mongodbUri"], "the sign-in store's credential"],
     // The library's options carry it, and the drain opens a sign-in mail's secret with it, which `auth/mails.ts` sealed
     // (`better-auth/crypto :: symmetricDecrypt`).
-    [["src/core/auth/library.ts", "src/core/auth/mails.ts", "src/core/mail.ts"], ["authSecret"], "the key every session is signed with"],
+    [["src/core/auth/library.ts", "src/core/auth/mails.ts", "src/core/mail/mail.ts"], ["authSecret"], "the key every session is signed with"],
     // The key authorises a send, so a module holding it could mail past the Postausgang and the ban its hand-out judges;
     // the drain's own send is module-private, which the compiler holds.
-    [["src/core/mail.ts"], ["authResendKey"], "the provider's key, which sends past the Postausgang"],
+    [["src/core/mail/mail.ts"], ["authResendKey"], "the provider's key, which sends past the Postausgang"],
     [["src/app/api/mail/delivery/route.ts"], ["resendWebhookSecret"], "the key the provider's delivery reports are verified with"],
     // The system's key calls the backend as the system, past every guard on an admin's session.
     [["src/core/api.ts"], ["internalApiKeyBase", "internalApiKeySystem", "internalApiKeyAdmin"], "the backend's keys"],

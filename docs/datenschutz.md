@@ -209,7 +209,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     covers.
   - Recipients: administrators, of a grant's and a ban's rows. Every holder in effect and the person
     named, by mail, of each change of access. That mail names the address it concerns and nobody who
-    acted (`fl_frontend/src/core/grantEmail.ts :: buildGrantEmail`).
+    acted (`fl_frontend/src/core/mail/grantEmail.ts :: buildGrantEmail`).
 - **The action log and the privacy lines** (`action_log`; the `journal.act` lines).
   - Purpose and basis: who did what, and repeating what a restore would undo; Art. 6(1)(f).
   - Data:
@@ -401,7 +401,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - an erasure's typed reference;
   - the deletion link's Postausgang row, until its secret lapses with the link, 24 hours after it
     was minted (`fl_backend/app/api/outbox/services.py :: row_of`,
-    `fl_frontend/src/core/erasureEmail.ts :: ERASURE_LINK_VALID_HOURS`);
+    `fl_frontend/src/core/mail/erasureEmail.ts :: ERASURE_LINK_VALID_HOURS`);
   - the row of the deletion notice, and of the notice to an address a change replaced, until the
     row's two-day deadline;
   - a mail telling of a passkey added or removed, still owed to an address an address change
@@ -543,13 +543,14 @@ bound's conditions follow the table.
   that passes its bound: somebody too young stays barred until too old. Its row goes with no
   message. The one sent at the ban goes to an address holding a sign-in account alone
   (`fl_backend/app/api/ban_list/schemas.py :: FLPostBanListEntryPayload`,
-  `fl_frontend/src/core/banListEmail.ts`), and names its season, its reason, that the ban outlasts
-  an erasure of the person's other data, where to ask for a copy or a deletion, and how to object. A
-  lift mails nobody (`fl_backend/app/api/ban_list/admin_router.py :: delete_ban_list_entry`).
+  `fl_frontend/src/core/mail/banListEmail.ts`), and names its season, its reason, that the ban
+  outlasts an erasure of the person's other data, where to ask for a copy or a deletion, and how to
+  object. A lift mails nobody
+  (`fl_backend/app/api/ban_list/admin_router.py :: delete_ban_list_entry`).
 - **One deletion notice tells its person once a confirmed account or application is deleted**,
   whoever caused it, save a person's own deletion of their account, which the page that made it
   confirms (`fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor` owes the notice for every
-  other). It never holds the deletion up (`fl_frontend/src/core/bewerbungEmail.ts`).
+  other). It never holds the deletion up (`fl_frontend/src/core/mail/bewerbungEmail.ts`).
 
 ## 7. Processors and third parties
 

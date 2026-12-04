@@ -1,19 +1,19 @@
 import "server-only";
 
-import { ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD, HOLDER_WAIT } from "./addressChange";
-import { ACCOUNT_COPY } from "./copy/account";
-import { COPY } from "./copy/shared";
-import { formatInstant } from "./format";
-import { mailedLinkTo, ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
+import { ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD, HOLDER_WAIT } from "../addressChange";
+import { ACCOUNT_COPY } from "../copy/account";
+import { COPY } from "../copy/shared";
+import { formatInstant } from "../format";
+import { mailedLinkTo, ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
 
-import type { Mail, Paragraph } from "./emailShell";
 import type {
   FLAddressChangeDiscardedData,
   FLAddressChangeEffectiveData,
   FLAddressChangeLinkData,
   FLAddressChangeNoticeData,
-} from "./generated/client/types";
+} from "../generated/client/types";
+import type { Mail, Paragraph } from "./emailShell";
 import type { MailLink, MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.addressChange;

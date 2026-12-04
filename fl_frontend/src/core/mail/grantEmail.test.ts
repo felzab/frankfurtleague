@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { KONTAKT_EMAIL } from "./brand";
+import { KONTAKT_EMAIL } from "../brand";
+import { SERVER_COPY } from "../serverCopy";
 import { renderMail } from "./emailShell";
 import { mailFor } from "./mailKinds";
-import { SERVER_COPY } from "./serverCopy";
 
-import type { FLGrantData } from "./generated/client/types";
+import type { FLGrantData } from "../generated/client/types";
 
 const ADDRESS = "nora.neu@beispielschule.example.org";
 const FROM = "2126-04-08T10:30:00+00:00";

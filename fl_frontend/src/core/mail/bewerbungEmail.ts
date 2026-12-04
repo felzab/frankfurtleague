@@ -1,21 +1,21 @@
 import "server-only";
 
-import { CONFIRMATION_DEADLINE_DAYS } from "./bounds";
-import { ACCOUNT_COPY } from "./copy/account";
-import { COPY } from "./copy/shared";
-import { dayOf, formatDateLong } from "./format";
-import { mailedLinkTo, ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
-import { TRIKOT_FARBEN } from "./trikotFarben";
+import { CONFIRMATION_DEADLINE_DAYS } from "../bounds";
+import { ACCOUNT_COPY } from "../copy/account";
+import { COPY } from "../copy/shared";
+import { dayOf, formatDateLong } from "../format";
+import { mailedLinkTo, ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
+import { TRIKOT_FARBEN } from "../trikotFarben";
 
-import type { Mail, Sentence } from "./emailShell";
 import type {
   FLBewerbungAbsageData,
   FLBewerbungLinkData,
   FLBewerbungObjectionData,
   FLBewerbungZusageData,
   FLDeletionNoticeData,
-} from "./generated/client/types";
+} from "../generated/client/types";
+import type { Mail, Sentence } from "./emailShell";
 import type { MailLink, MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.bewerbung;

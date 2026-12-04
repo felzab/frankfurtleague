@@ -1,12 +1,12 @@
 import "server-only";
 
-import { COPY } from "./copy/shared";
-import { dayOf, formatDateLong } from "./format";
-import { mailedLinkTo, ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
+import { COPY } from "../copy/shared";
+import { dayOf, formatDateLong } from "../format";
+import { mailedLinkTo, ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
 
+import type { FLKontaktLinkData } from "../generated/client/types";
 import type { Mail } from "./emailShell";
-import type { FLKontaktLinkData } from "./generated/client/types";
 import type { MailLink } from "./mailKinds";
 
 const PAGE = SERVER_COPY.kontaktConfirmation;

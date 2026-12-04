@@ -4,9 +4,9 @@ import { symmetricEncrypt } from "better-auth/crypto";
 
 import { now } from "../clock";
 import { authSecret } from "../config";
-import { ERASURE_LINK_VALID_HOURS } from "../erasureEmail";
 import { outboxPostSignIn } from "../generated/client/sdk";
 import { logger } from "../logging";
+import { ERASURE_LINK_VALID_HOURS } from "../mail/erasureEmail";
 import { HOUR_MS } from "../timeUnits";
 
 import type { FLOutboxSignInPayload, FLPasskeyDataKind } from "../generated/client/types";

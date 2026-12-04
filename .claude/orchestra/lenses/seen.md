@@ -36,6 +36,6 @@ all.
 
 **Applies.** paths `fl_frontend/src/app/**`, `fl_frontend/src/kit/**`,
 `fl_frontend/src/features/**/*.tsx`, `fl_frontend/src/core/copy/**`,
-`fl_frontend/src/core/emailShell.ts` except `**/*.test.*`.
+`fl_frontend/src/core/mail/emailShell.ts` except `**/*.test.*`.
 
 **Run by.** driver.

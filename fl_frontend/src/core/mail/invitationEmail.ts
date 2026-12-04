@@ -1,10 +1,10 @@
 import "server-only";
 
-import { mailedLinkTo, ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
+import { mailedLinkTo, ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
 
+import type { FLInvitationData } from "../generated/client/types";
 import type { Mail } from "./emailShell";
-import type { FLInvitationData } from "./generated/client/types";
 import type { MailLink } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.invitation;

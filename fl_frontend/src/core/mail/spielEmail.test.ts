@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { COPY } from "./copy/shared";
+import { COPY } from "../copy/shared";
+import { dayOf, formatDayAndTime, timeOf } from "../format";
+import { ROUTES } from "../routes";
+import { SERVER_COPY } from "../serverCopy";
 import { renderMail } from "./emailShell";
-import { dayOf, formatDayAndTime, timeOf } from "./format";
 import { mailFor } from "./mailKinds";
-import { ROUTES } from "./routes";
-import { SERVER_COPY } from "./serverCopy";
 
 const WORDS = SERVER_COPY.mail.spiel;
 
