@@ -98,7 +98,6 @@ export function TeamEditor({
   /** The reason the page opens read-only. */
   closed?: Copy;
   record: EditorRecord<TeamValues>;
-  /** What the save's lane asks of its boxes, read on the server, and the seat's write's and the exit's. */
   rules: BoxRules;
   seatRules: BoxRules;
   /** The address the page was drawn for, which a seat's write behind the passkey touch posts. */

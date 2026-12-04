@@ -98,7 +98,6 @@ export function SpielEditor({
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
   /** Read on the server, where the venue create's lane is. */
   spielortRules: BoxRules;
-  /** Its season has finished, and the write refuses every change to it. */
   closed?: Copy;
   /** Only where the public may read the match's season. */
   spielPage?: Route;

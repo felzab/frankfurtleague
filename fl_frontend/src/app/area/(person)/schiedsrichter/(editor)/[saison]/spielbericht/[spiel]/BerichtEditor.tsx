@@ -73,7 +73,6 @@ export function BerichtEditor({
   sides: Readonly<Record<FLSpielSide, Side>>;
   /** Each side's pupils to pick from, its squad's and any a stored row names beside them, each by number and name. */
   kader: Readonly<Record<FLSpielSide, readonly Option[]>>;
-  /** What the save's lane asks of its boxes, read on the server. */
   rules: BoxRules;
   /** An own goal's toggle, the server catalogue's word for it. */
   eigentor: Copy;
