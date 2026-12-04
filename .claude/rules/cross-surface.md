@@ -33,7 +33,8 @@ Each fails silently. The ratified decisions for the seams are in `docs/decisions
   the page that sent it, read again, shows the end, which hiding the act alone does not. A code
   standing for several ends is left there only where all three hold for each of them. A writer
   leaving it there names in its report every page that offers the act, each with the line of its
-  source that hides the act once the end holds.
+  source that hides the act once the end holds, and for the page that sent it the line that shows
+  the end.
 - A bound the backend moves without naming it where its check answers leaves a frontend line stale
   in silence: a box's bound on its `FieldFault`, a path gate's on its `Subject`, which is no fault
   (each in `fl_backend/app/core/exceptions.py`), a validator's in the rule's context; and the phrase
