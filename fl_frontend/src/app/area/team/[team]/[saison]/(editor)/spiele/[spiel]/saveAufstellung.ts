@@ -14,10 +14,6 @@ import type { LaneAnswer } from "@/core/action";
 // A pupil's id: the editor names pupils alone, and the stored entries naming nobody go back as stored.
 const ids = AufstellungenPutAufstellungSelfBody.shape.spieler.element.shape.spieler_id.options[0];
 
-/**
- * What the line-up's editor sends: the club whose line-up it is, the fixture, and the half it changed. The claim is the
- * person's record, since the backend judges the seat on the club in the fixture's season inside the write.
- */
 const SaveAufstellung = z.object({
   team_id: AufstellungenPutAufstellungSelfParams.shape.team_id,
   id: AufstellungenPutAufstellungSelfParams.shape.spiel_id,
@@ -25,13 +21,10 @@ const SaveAufstellung = z.object({
   changes: z.object({ picked: z.array(ids).readonly(), starters: z.array(ids).readonly() }).partial(),
 });
 
-/**
- * Saves a club's line-up for one fixture as a seat of the club, on the version the editor was read at, answering the
- * version stored. The write takes the line-up whole, so the half the editor left alone is sent as it is stored, read
- * again here; a line-up someone saved since is refused as stale (`version_stale`) rather than written over.
- */
+/** The write takes the line-up whole, so the half the editor left alone is read again here and sent as stored. */
 export const saveAufstellung = action({
   lane: "person",
+  // The backend judges the seat on the club in the fixture's season inside the write.
   claim: "record",
   name: "saveAufstellung",
   input: SaveAufstellung,

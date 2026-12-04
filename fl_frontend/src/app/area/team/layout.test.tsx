@@ -17,9 +17,8 @@ import { seat, SEAT } from "@/test-support/subjectFixtures";
 import type { CalendarDay } from "@/core/format";
 
 /**
- * A Testing Library text matcher for the element holding `text` whole, where the words stand in parts of their own, as
- * an address standing as a name does (`fl_frontend/src/kit/AddressWords.tsx`): the default matcher reads an element's
- * own text alone and finds none of them.
+ * Matches the element holding `text` whole where its words stand in parts of their own, as an address drawn as a name
+ * does, since the default matcher reads an element's own text alone.
  */
 function wholeText(text: string) {
   return (_: string, node: Element | null) => node?.textContent === text && ![...node.children].some((part) => part.textContent === text);
@@ -53,15 +52,12 @@ const PERSON = {
 
 // No answer of its own: the frame reads nothing beyond the session's lookup, so any other request fails the case.
 serveBackend();
-// Signed in by a typed code.
 signedInRequest(PERSON);
 const { default: TeamLayout } = await import("./layout");
 
 /**
- * The team's frame around a page, at a page of `team` in `saison`. The layout is a server component the server renders
- * once, so it is called once here and its reads begin once: drawn as a component by the browser's React, each retry
- * would begin them anew, and a read answered over the network would never settle before the next retry. The render
- * stands in a boundary of its own, where a suspended read can settle before the retry.
+ * The layout is called once, as the server calls it, since drawn as a component each retry by the browser's React would
+ * begin its reads anew, and a read answered over the network would never settle.
  */
 async function renderAt(path: (team: string, saison: string) => string, team: string, saison: string) {
   const frame = TeamLayout({ children: <p>Seite</p> });
@@ -71,10 +67,8 @@ async function renderAt(path: (team: string, saison: string) => string, team: st
   await screen.findByText("Seite");
 }
 
-/** Where every link of this name leads, in the rail and in the phone's bar. */
 const hrefsOf = (name: string) => new Set(screen.getAllByRole("link", { name }).map((link) => link.getAttribute("href")));
 
-/** The season buttons the frame draws, the rail's and the band's. */
 const saisonButtons = () => screen.queryAllByRole("button", { name: new RegExp(COPY.shared.saisonName("")) });
 
 beforeEach(() => {

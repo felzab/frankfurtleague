@@ -10,7 +10,7 @@ import type { TeamSeat } from "@/features/roles/resolvers";
 import type { FrameSaisons, RailGroup } from "@/kit/FrameNav";
 import type { ReactNode } from "react";
 
-/** A team's four pages, each in the team and the season the address names, which the frame fills in. */
+/** Each entry names its route alone, which the frame fills in with the team and the season of the address. */
 const RAIL_GROUPS: RailGroup[] = [
   {
     entries: [
@@ -22,19 +22,12 @@ const RAIL_GROUPS: RailGroup[] = [
   },
 ];
 
-/**
- * The phone bar's pages, before „Mehr“, as the administration's bar holds three: a bar label is one short word, never
- * wrapped or cut, which „Registrierungen“ is not at a phone's width, so it stands under „Mehr“ by its own name.
- */
+/** A bar label is one short word, never wrapped or cut, so „Registrierungen“ stands under „Mehr“ by its own name. */
 const BAR = ["overview", "spiele", "kader"] as const;
 
 type Teams = Extract<FrameSaisons, { teams: unknown }>["teams"];
 
-/**
- * Every team the person holds a seat on, each with the seasons of those seats, the newest first, and the season its
- * pages work in where the address names one the person does not hold there: the running one where they hold it, else
- * the newest. None for a session turned away, whose page sends it to sign in.
- */
+/** None for a session turned away, whose page sends it to sign in. */
 async function readTeams(): Teams {
   const subject = await getSubjectSession();
   if (subject === null) return [];
@@ -64,11 +57,8 @@ async function readTeams(): Teams {
 }
 
 /**
- * The frame of a team's pages, for the team's contact seats. It stands above the team and the season of the address,
- * whose subtrees Next keys on their values, so a switch of season or of team remounts the page alone and keeps the
- * frame; it is handed neither, and its menus read both from the address on the client. Its seasons and the account are
- * handed down as reads still running, beside each team page's own, and it judges no page: each team page's read asks
- * for the person's seat itself.
+ * The frame judges no page, since each team page's read asks for the person's seat itself, and it stands above the
+ * team and the season, so a switch of either remounts the page alone while its menus read both from the address.
  */
 export default function TeamLayout({ children }: { children: ReactNode }) {
   return (

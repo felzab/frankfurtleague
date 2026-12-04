@@ -20,7 +20,6 @@ vi.mock("./decideRegistrierung", () => ({
 const PIA = "cccccccccccccccccccccccc";
 const KNOWN = "dddddddddddddddddddddddd";
 
-/** The dialog of Pia's registration, open, admitting as `admission` says. */
 function opened(admission: Admission) {
   renderUnderNext(
     <RegistrierungDialog

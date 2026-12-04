@@ -25,18 +25,13 @@ const WORDS = AREA_COPY.team.registrierung;
 
 const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.teamRegistrierungen.path(team, saison);
 
-/** Keyed on the seat's two ids rather than the seat, since `cache` compares its arguments by identity. */
 const registrierungenOf = (seat: TeamSeat) => getOpenRegistrierungen(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(params, address, registrierungenOf, async () => pageMetadata(ROUTES.teamRegistrierungen, address(await params)));
 }
 
-/**
- * What „Aufnehmen“ does in the row's dialog. Locked while the pupil has not confirmed, the reason the pupil can still
- * change, before a full squad, which the team changes; asked where the address is a stored person's under other details;
- * else at once, into that stored person or a new one.
- */
+/** A missing confirmation, which the pupil can still give, is named before a full squad, which the team changes. */
 function admissionOf(row: FLOpenRegistrierung): Admission {
   if (!row.admissible) return { kind: "locked", reason: COPY.shared.afterConfirmation };
   if (row.kader_full) return { kind: "locked", reason: COPY.kader.full };
@@ -44,10 +39,6 @@ function admissionOf(row: FLOpenRegistrierung): Admission {
   return { kind: "once", spieler_id: row.person?.spieler_id ?? null };
 }
 
-/**
- * One pending registration: its row, the name, whether the pupil confirmed and the received day, a row opening its
- * dialog; the dialog, its notes as the line under the pupil's name, every fact the registration holds, and its two acts.
- */
 function rowOf(row: FLOpenRegistrierung): RegistrierungRow {
   const name = kaderName(row);
   const notes = [...(row.person === null ? [] : [WORDS.returning]), ...(row.nummer_double ? [COPY.kader.nummerDouble] : [])];
@@ -74,10 +65,7 @@ function rowOf(row: FLOpenRegistrierung): RegistrierungRow {
   };
 }
 
-/**
- * The table's head: the name and the day it came in, as the administration's Registrierungen list stands in two
- * columns, every other fact and both acts in the row's dialog, so a desktop name is never pressed thin by them.
- */
+/** Every other fact and both acts stand in the row's dialog, so that a desktop name is never pressed thin by them. */
 const HEAD: TableHead = {
   nameLabel: COPY.shared.name,
   state: { label: COPY.shared.facts.state },
@@ -92,7 +80,6 @@ const EMPTY = {
   line: WORDS.linkFromLeague(KONTAKT_LINK),
 } as const;
 
-/** The page's one read, after the seat it is drawn for, handed to its template running. */
 async function readRegistrierungen(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { registrierungen } = await registrierungenOf(seat);
@@ -107,10 +94,6 @@ async function readRegistrierungen(params: Props["params"]) {
   };
 }
 
-/**
- * The team's Registrierungen: every pending registration of the season, newest first, searched by name as the Kader is,
- * each row opening its dialog, where it is admitted or declined.
- */
 export default function RegistrierungenPage({ params }: Props) {
   return (
     <ListPage

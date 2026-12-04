@@ -11,13 +11,12 @@ import type { Words } from "@/core/copy";
 import type { TableHead, TableProps, TableRow } from "@/kit/Table";
 import type { RegistrierungEntry } from "./RegistrierungDialog";
 
-/** A pending registration's row as the server draws it, the press opening its dialog added here. */
+/** The press opening its dialog is added here, since a server page may hand no function to a client component. */
 export type RegistrierungRow = Pick<TableRow, "id" | "name" | "chip" | "cells"> & { line?: Words; entry: RegistrierungEntry };
 
 /**
- * The team's pending registrations as the list template's table, searched by the template's field, each row opening
- * the one dialog, as the Kader's rows open theirs: mounted closed while a row stands, so a press opens it by its state
- * as a held dialog asks; it keeps the row last pressed, which it shows while it closes.
+ * One dialog serves every row, mounted closed so that a press opens it by its state, as a held dialog asks, and it
+ * keeps the row last pressed, which it shows while it closes.
  */
 export function RegistrierungTable({ head, rows, empty }: { head: TableHead; rows: readonly RegistrierungRow[]; empty: TableProps["empty"] }) {
   const [chosen, setChosen] = useState<string | null>(null);
