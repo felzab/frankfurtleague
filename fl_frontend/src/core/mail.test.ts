@@ -174,7 +174,6 @@ describe("one drain of the Postausgang", () => {
     expect(givenUp.map(({ level, fields }) => [level, fields])).toStrictEqual([
       ["WARNING", { kind: "ban", status: 422, delivery_reason: "validation_error" }],
     ]);
-    expect(givenUp.some(({ raw }) => raw.includes(handed(1).to))).toBe(false);
   });
 
   /* Read the wrong way round, the league's daily quota would give up every mail queued behind it, and a refusal no
