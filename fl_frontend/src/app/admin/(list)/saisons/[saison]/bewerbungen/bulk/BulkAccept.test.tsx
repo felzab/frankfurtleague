@@ -103,8 +103,8 @@ const page = () => (
   </main>
 );
 
-// The harm: the done card takes the check page's place and the confirm's button leaves with it, so the focus goes to the
-// nearest control still standing, the rail's fold, and a keyboard or screen-reader user gets no word of the outcome.
+// The harm: the done card takes the check page's place and the confirm's button leaves with it, so the focus falls to
+// the page's body, and a keyboard or screen-reader user gets no word of the outcome.
 describe("the run's done card", () => {
   it("takes the focus at its title, and keeps it once the leaving question has looked for a place", async () => {
     vi.mocked(acceptBewerbung).mockResolvedValueOnce({ ok: true, value: undefined }).mockResolvedValueOnce({ ok: true, value: undefined });
@@ -117,7 +117,7 @@ describe("the run's done card", () => {
     await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.accept }));
 
     const title = await screen.findByRole("heading", { name: ADMIN_COPY.bewerbung.acceptedCount(2) });
-    // The question's focus scope and its trigger each look for a place a frame after they leave.
+    // The question's focus scope looks for a place a frame after it leaves.
     await act(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     expect(document.activeElement).toBe(title);
   });
