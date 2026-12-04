@@ -300,10 +300,6 @@ export const ADMIN_COPY = catalogue({
     existingTeam: "Bestehendes Team",
     /** By the colour's `trikotFarbeName`. */
     wish: (farbe: string) => `Wunsch: ${farbe}`,
-    /** „E-Mail an“'s value in the acceptance: it waits on every seat's answer, so every seat holds a person to mail. */
-    allSeats: "Alle Kontaktpersonen",
-    /** „E-Mail an“'s value in the decline: a seat past the mailbox bound has heard of no application, so it hears of no decline. */
-    mailedSeats: "Angeschriebene Kontaktpersonen",
     cardOf: (position: number, total: number) => `Bewerbung ${formatNumber(position)} von ${formatNumber(total)}`,
     count: (count: number) => (count === 1 ? "1\u00A0Bewerbung" : boundBy(formatNumber(count), "Bewerbungen")),
     acceptManyConsequence: (saison: string) => `Die Teams werden endgültig Teil der ${saisonNameBound(saison)}.`,
