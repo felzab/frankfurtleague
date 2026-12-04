@@ -36,8 +36,8 @@ export type AskedInput<Input> = {
 
 /**
  * The act the question's final press runs on the read's input. One on the touch's fixed list, as an erasure is, asks
- * the touch for the address the page was drawn for, the one account it may answer for, and posts that address as
- * `holder`; one off the list, as a withdrawal is, asks none.
+ * the touch and posts the address the page was drawn for as `holder`, the one account the server lets the touch answer
+ * for; one off the list, as a withdrawal is, asks none.
  */
 type QuestionRun<Input> =
   | { touch: { holder: string }; run: (input: NoInfer<Input> & { holder: string }) => Promise<ActionAnswer> }
@@ -132,7 +132,7 @@ export function QuestionForm<Input>(
         }
         open={open}
         transition={acting}
-        {...(props.touch === undefined ? {} : { touch: props.touch })}
+        {...(props.touch === undefined ? {} : { touch: true })}
         onConfirm={
           // Unasked, the question shows no button to press.
           asked === null

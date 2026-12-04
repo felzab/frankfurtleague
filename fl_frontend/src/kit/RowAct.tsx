@@ -56,7 +56,7 @@ export function RowAct({
       ]}>
       <ConfirmDialog
         question={{ verb, subject, consequence, facts, tone: "danger" }}
-        touch={{ holder }}
+        touch
         onConfirm={() => run({ id, holder })}
         open={{ isOpen: isAsking, onOpenChange: setAsking }}
         transition={acting}

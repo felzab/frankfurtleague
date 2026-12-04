@@ -19,7 +19,7 @@ import type { Copy } from "@/core/copy";
 import type { ReactElement } from "react";
 
 const HOLDER = "anna@example.com";
-const SIGNED_IN = { data: { status: true, email: HOLDER }, error: null };
+const SIGNED_IN = { data: { status: true }, error: null };
 // A refusal carrying no code of a closed sheet: an authenticator or the server turned the touch down.
 const REFUSED = { data: null, error: { message: "refused" } };
 // The edge's limit on the sign-in's requests, as the client answers its plain-text body: the status alone.
@@ -56,12 +56,12 @@ const VERB = COPY.shared.verb.delete;
 const SUBJECT = COPY.shared.passkeys;
 const ENTER = COPY.shared.verb.enter;
 
-const question = (onConfirm: () => Promise<ActionAnswer>, touch?: { holder: string }) => (
+const question = (onConfirm: () => Promise<ActionAnswer>) => (
   <ConfirmDialog
     question={{ verb: "delete", subject: SUBJECT, consequence: COPY.shared.failure.stale, tone: "danger" }}
     onConfirm={onConfirm}
     trigger={{ label: VERB }}
-    {...(touch === undefined ? {} : { touch })}
+    touch
   />
 );
 
@@ -117,7 +117,7 @@ describe("a question behind the passkey touch", () => {
   it("closes at its final press, then asks the touch and runs the act, its trigger busy until the toast says done", async () => {
     const answer = heldPrompt();
     const onConfirm = vi.fn(async () => DONE);
-    renderWithToasts(question(onConfirm, { holder: HOLDER }));
+    renderWithToasts(question(onConfirm));
 
     const trigger = screen.getByRole("button", { name: VERB });
     await userEvent.click(trigger);
@@ -141,7 +141,7 @@ describe("a question behind the passkey touch", () => {
   ])("toasts %s, the act not run, its trigger standing for a new question that asks again", async (_refusal, refused, line) => {
     passkey.prompt.mockResolvedValueOnce(refused).mockResolvedValueOnce(SIGNED_IN);
     const onConfirm = vi.fn(async () => DONE);
-    renderWithToasts(question(onConfirm, { holder: HOLDER }));
+    renderWithToasts(question(onConfirm));
 
     const trigger = screen.getByRole("button", { name: VERB });
     await userEvent.click(trigger);
@@ -161,7 +161,7 @@ describe("a question behind the passkey touch", () => {
   it("says nothing where the person closed the sheet, the act not run", async () => {
     passkey.prompt.mockResolvedValueOnce(CLOSED_SHEET);
     const onConfirm = vi.fn(async () => DONE);
-    renderWithToasts(question(onConfirm, { holder: HOLDER }));
+    renderWithToasts(question(onConfirm));
 
     const trigger = screen.getByRole("button", { name: VERB });
     await userEvent.click(trigger);
@@ -340,7 +340,7 @@ const isBlocked = (element: Element) => element.closest('[inert], [aria-hidden="
 // The harm: the prompt drawn under a dialog's modal takes no press and cannot be dismissed, and the page hangs.
 describe("the browser's passkey prompt after a dialog", () => {
   const cases = [
-    { name: "a question", draw: (act: () => Promise<ActionAnswer>) => question(act, { holder: HOLDER }), role: "alertdialog", press: VERB },
+    { name: "a question", draw: (act: () => Promise<ActionAnswer>) => question(act), role: "alertdialog", press: VERB },
     { name: "a dialog of inputs", draw: inputs, role: "dialog", press: ENTER },
   ] as const;
 

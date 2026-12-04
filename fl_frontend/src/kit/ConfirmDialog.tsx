@@ -143,15 +143,13 @@ type DoneWord =
 /** The done words by verb, read where the props' type has already tied a toasting act to a verb holding one. */
 const DONE_WORDS: Readonly<Partial<Record<Verb, Copy>>> = COPY.shared.toast.done;
 
-/** The address the page was drawn for, the one account a passkey touch may answer for (`usePasskeyTouch`). */
-type Holder = { holder: string };
-
 /**
- * The passkey touch the act's button asks ahead of `onConfirm`, for an act on its fixed list an administrator presses.
+ * The passkey touch the act's button asks ahead of `onConfirm`, for an act on its fixed list an administrator presses,
+ * whose `onConfirm` posts the address the page was drawn for, which the server holds the touch to (`usePasskeyTouch`).
  * The press closes the question for good before the browser asks, and the act answers in a toast, its refusal as well
  * as its done answer.
  */
-type Touch = { touch?: Holder };
+type Touch = { touch?: true };
 
 /** A question as the part asking it is handed it, before that part opens it its own way: its words and its act. */
 export type ConfirmQuestion = ConfirmWords<DoneVerb> & Confirming & Touch;
@@ -189,7 +187,7 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
     setWasOpen(isOpen);
     setRefusal(null);
   }
-  const touched = usePasskeyTouch(touch !== undefined, touch?.holder);
+  const touched = usePasskeyTouch(touch !== undefined);
   const act = answering(
     touched(async () => (await onConfirm()) ?? HANDED),
     router.refresh,

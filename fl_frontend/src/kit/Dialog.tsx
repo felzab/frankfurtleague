@@ -345,7 +345,7 @@ export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening
   const [isOpen, setOpen] = useOpenUntilHidden(open);
   const ownRun = useTransition();
   const [isRunning, startRun] = transition ?? ownRun;
-  const touched = usePasskeyTouch(touch !== undefined, touch?.holder);
+  const touched = usePasskeyTouch(touch !== undefined);
   const done = COPY.shared.toast.done[act.verb];
   // The touch's slot takes its act's dry run alone (`DialogAct`), so every touched dialog judges its input first, with
   // the dialog standing; the order is the hook's (`usePasskeyTouch`), split at the close between the two.

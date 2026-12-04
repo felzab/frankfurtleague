@@ -234,7 +234,6 @@ export function SaisonEditor({
     .toSorted((one, other) => Number(one) - Number(other))
     .map((value): Option => ({ id: value, label: { record: value } }));
 
-  const touch = { holder };
   const of = { saison_id: saison, holder };
 
   // Each field locks off the write's own refusal: the start fixes the scoring, the qualifiers, the swap and the
@@ -567,7 +566,7 @@ export function SaisonEditor({
               facts: drawCounts,
               tone: "danger",
               onConfirm: () => deleteSpielplan(of),
-              touch,
+              touch: true,
             },
           } satisfies DangerAct,
         ]
@@ -594,7 +593,7 @@ export function SaisonEditor({
               ],
               tone: "primary",
               onConfirm: () => activateSaison(of),
-              touch,
+              touch: true,
             },
           } satisfies DangerAct,
         ]),

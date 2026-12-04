@@ -67,7 +67,7 @@ export function SchiedsrichterEditor({
   /** The address the page was drawn for, the one account the save's passkey touch may answer for. */
   holder: string;
 }) {
-  const touched = usePasskeyTouch(true, holder);
+  const touched = usePasskeyTouch(true);
   // The save bar's press is the save's final one, so its dry run and then the touch are asked inside it, and not for a
   // save of nothing, which the editor answers without calling the save. The save posts the page's holder beside the
   // changes.

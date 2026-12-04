@@ -25,7 +25,6 @@ import { ADMIN_LIFETIME, SESSION_EXPIRES_IN_DAYS } from "../sessionLifetimes";
 import { CODE_ATTEMPTS, CODE_VALIDITY_MINUTES, SIGN_IN_CODE_LENGTH } from "../signInCode";
 import { mayReceiveSignIn } from "../signInGate";
 import { readTraceparent, TRACEPARENT_HEADER } from "../trace";
-import { assertionAnswer } from "./assertionAnswer";
 import {
   ceremonyCredentialId,
   challengeIssuedAt,
@@ -99,10 +98,7 @@ const ENROLMENT_FIELDS_REFUSED: readonly string[] = ["name"];
 // value -- beside the user.
 const SESSION_ANSWER_PATHS: ReadonlySet<string> = new Set([PASSKEY_REGISTRATION_PATH, PASSKEY_ASSERTION_PATH, CODE_SIGN_IN_PATH]);
 
-/**
- * What every finished sign-in answers instead: the plugin's own shape for a call that carries no record back. The
- * passkey assertion adds the address it signed in.
- */
+/** What every finished sign-in answers instead: the plugin's own shape for a call that carries no record back. */
 const SIGNED_IN = { status: true };
 
 // Every endpoint that mints a session, with the factor it proves. A path missing here mints nothing,
@@ -589,11 +585,6 @@ const authOptions = (origin: URL, client: MongoClient) =>
           const enrolled = await getSessionFromCtx(ctx);
           if (enrolled !== null) await notifyPasskey("passkey_added", enrolled.user.email);
         }
-
-        // The touch reads whom the assertion signed in, to refuse another account's passkey before the act it guards; the
-        // documented `newSession` names that account, and the answer carries its address alone, never the row's token.
-        const signedIn = ctx.context.newSession;
-        if (ctx.path === PASSKEY_ASSERTION_PATH && signedIn !== null) return ctx.json(assertionAnswer(signedIn.user.email));
 
         // Neither the pages nor the passkey plugin's client read anything off these bodies but whether
         // one is there.

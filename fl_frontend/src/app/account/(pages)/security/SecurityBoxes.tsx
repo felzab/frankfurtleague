@@ -89,7 +89,7 @@ export function SecurityBoxes({
       // The removal's touch signs this device in by the passkey that answers it, which the page cannot know among the
       // several a removal is open on, so it words the session it was drawn for.
       consequence: passkey.thisDevice ? ACCOUNT_COPY.passkeys.endsThisDevice : ACCOUNT_COPY.passkeys.endsDevices,
-      touch: { holder },
+      touch: true,
       locked: passkeys?.lastKept,
       run: async () => {
         const answer = await removePasskeyAction({ id: passkey.id, holder });

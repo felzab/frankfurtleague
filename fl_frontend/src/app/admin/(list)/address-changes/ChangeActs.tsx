@@ -36,10 +36,10 @@ export function ChangeActs({
   resends: boolean;
   verb: "discard" | "withdraw";
   facts: ReadonlyArray<Fact>;
-  /** The address the page was drawn for, which the touch and each act post. */
+  /** The address the page was drawn for, which each act posts. */
   holder: string;
 }) {
-  const touched = usePasskeyTouch(true, holder);
+  const touched = usePasskeyTouch(true);
   const resend = usePressAct(COPY.shared.toast.linkSent);
   const [isAsking, setAsking] = useState(false);
   // The ending runs after its question closed, so its button or the row's „⋯“ shows it running.
@@ -65,7 +65,7 @@ export function ChangeActs({
           facts,
           tone: "danger",
         }}
-        touch={{ holder }}
+        touch
         onConfirm={() => discardChange({ id, holder })}
         open={{ isOpen: isAsking, onOpenChange: setAsking }}
         transition={ending}
