@@ -1,11 +1,5 @@
-# BACKEND · what must not enter the build context
-#
-# Short and hand-kept on purpose: everything in fl_backend/ not listed here reaches the image,
-# because the runner copies the context wholesale, so this list answers "what does the image
-# contain?". Add a line when something here is a secret, a machine-local artifact, or a file
-# nothing at run time reads. `**/` where a name can appear at any depth: a bare `__pycache__/`
-# matches the context root alone and would leave app/**/__pycache__ in the image, while `**/`
-# also matches zero directories, so the root copy needs no second line.
+# Hand-kept and short, since the runner copies the context whole: everything in fl_backend/ not listed
+# here reaches the image, so this list answers what the image contains.
 
 # Matched by shape, not inventory: a rule holds whether or not anything matches it now, because
 # a credential inside an image is a failure nobody sees until it ships.
@@ -20,6 +14,8 @@
 # from the builder stage.
 .venv/
 
+# `**/` matches at any depth, zero directories included, where a bare `__pycache__/` matches the
+# context root alone and would leave app/**/__pycache__ in the image.
 **/__pycache__/
 **/*.py[cod]
 **/.pytest_cache/
@@ -27,8 +23,7 @@
 **/*.log
 
 # The suite, which no image runs, since `uv sync --no-dev` installs no pytest, and the made-up seed,
-# which empties the database it writes: `scripts/ops/made_up_seed.sh` hands it to a local stack's
-# running container alone, so no image carries it to production.
+# which empties the database it writes and so reaches only a local stack's running container.
 tests/
 
 # The published document the frontend's contract test compares against. The running app

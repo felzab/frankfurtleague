@@ -17,9 +17,8 @@ IFS=$'\n\t'
 # `scripts/` and leave every relative path inside them one directory short.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)" || exit 3
 
-# Resolved before the `cd`: `--help` reads a script's own header back off this path. The
-# ${x-default} form (no colon) survives `set -u` on an absent array element.
-# One substitution to an assignment: the assignment answers the status of its last one alone.
+# Resolved before the `cd`, as `--help` reads a script's header off it; `${x-default}` survives `set -u` on an
+# absent element, and each assignment holds one substitution, since it answers the status of its last alone.
 _caller="${BASH_SOURCE[1]-${BASH_SOURCE[0]-$0}}"
 _caller_dir="$(cd "$(dirname "$_caller")" && pwd)" || exit 3
 SELF="${_caller_dir}/${_caller##*/}"
@@ -129,8 +128,7 @@ info() { _emit "$C_BLUE"   "   ·" "$*"; }
 warn() { _emit "$C_YELLOW" "  !!" "$*" >&2; _record_advisory; }
 
 # Under Actions, one error annotation per finding, on stdout beside the output it follows, and none
-# for a statement summing findings already annotated, which would list them a second time among the
-# run's annotations.
+# for a statement summing findings already annotated, which would list them twice.
 _annotate() {
   if [[ -z "${GITHUB_ACTIONS:-}" ]]; then return 0; fi
   local message="${*//'%'/%25}"
@@ -164,9 +162,8 @@ step() {
   printf '\n%s==> %s%s\n' "$C_BOLD" "$*" "$C_RESET"
 }
 
-# Under a section every step carries its duration, because a total no line itemises is one
-# nobody can act on. The section's own row is a wall clock, which its steps sum to only while
-# they run in order.
+# Under a section every step carries its duration, since a total no line itemises is one nobody can
+# act on; the section's row is a wall clock, which its steps sum to only while they run in order.
 ok() {
   local suffix
   suffix="$(_step_suffix)"
@@ -249,9 +246,8 @@ _record_advisory() {
   _escalate "$_RANK_ADVISORY"
 }
 
-# Empty once the open step is closed: one verdict per step is what makes the closing table's sums
-# honest. Outside a section only for a step long enough to notice, where every quick step of a
-# plain script would print a zero.
+# Empty once the open step is closed, as one verdict per step keeps the closing table's sums honest,
+# and outside a section only for a step long enough to notice, where a quick one would print a zero.
 _step_suffix() {
   local ms
   if [[ -z "$_STEP_MS0" ]]; then return 0; fi
@@ -384,9 +380,8 @@ none is a verdict on the change (exit 130)." >&2 ;;
   return 0
 }
 
-# Exits rather than returning: a script free to carry on past its closing statement prints a
-# second one. A sentence passed in is appended to the green statement alone, and `--what` names what
-# ran there in place of the count of sections.
+# Exits rather than returning, since a script carrying on past its closing statement prints a second
+# one; the sentence and `--what` reach the green statement alone, `--what` in place of the section count.
 finish() { # [--what <what ran>] · a sentence for the green statement
   local i count what="" failed=0 refused=0 crashed=0 interrupted=0
   if [[ "${1-}" == --what ]]; then what="$2"; shift 2; fi
@@ -467,9 +462,8 @@ exit status ${rc}" >&2
 
 _on_err_trap() { # $1 status, $2 line, $3 `$BASH_COMMAND`, $4 the file the line belongs to
   local text
-  # The file's own whole command, since inside another trap `$BASH_COMMAND` holds the command that
-  # trap interrupted, and `$LINENO` names one physical line of a continued one. Here, not in
-  # `on_error`, whose explicit callers pass a message.
+  # The file's own whole command, since inside another trap `$BASH_COMMAND` holds the one that trap
+  # interrupted and `$LINENO` one physical line of a continued one; here, as `on_error`'s callers pass one.
   text="$(
     # Read from where a relative `$4` was given rather than joined to that directory: under Git
     # Bash an absolute path may open with a drive letter, which a test for a leading slash misses.
@@ -548,9 +542,8 @@ Start Docker Desktop (Windows) or 'sudo systemctl start docker' (Linux),
 wait until it reports running, then try again."
 }
 
-# Compose and Buildx are plugins of the Docker CLI, so an engine that answers is no proof either is
-# installed, and without one every compose file would read as one that does not parse, or the bake as
-# a build that failed. Each prints its release, since nothing here pins the one its row was read from.
+# Compose and Buildx are CLI plugins an answering engine does not prove, without which a compose file reads
+# as unparsable or the bake as failed; each prints its release, since nothing here pins the one a row read.
 require_compose() {
   local release
   release="$(docker compose version --short 2>/dev/null)" \
@@ -599,9 +592,8 @@ $2}"; }
 
 # --- Paths and images --------------------------------------------------------------------------------
 
-# The venv layout differs by platform, and the gate runs on both. Returns 1 rather than dying: every
-# caller reads it through `$( )`, where a `die` exits the subshell alone and the ERR trap prints a
-# stack block over the message.
+# Returns 1 rather than dying, since every caller reads it through `$( )`, where a `die` exits the
+# subshell alone and the ERR trap prints a stack block over the message.
 venv_python() {
   local win="${REPO_ROOT}/fl_backend/.venv/Scripts/python.exe"
   local nix="${REPO_ROOT}/fl_backend/.venv/bin/python"
@@ -611,17 +603,15 @@ venv_python() {
   fi
 }
 
-# A path as a `docker run -v` source, the checkout where none is given, in Windows' own spelling under
-# Git Bash: Git Bash mounts %TEMP% at /tmp, so a checkout there spelled `/tmp/...` binds an unrelated
-# directory of the engine's. Git Bash is told by its `cygpath`, never by cygpath failing.
+# A `docker run -v` source in Windows' spelling under Git Bash, which mounts %TEMP% at /tmp, so a `/tmp/...`
+# spelling binds an engine directory; Git Bash is told by having `cygpath`, never by cygpath failing.
 mount_source() { # [$1 the path]
   local path="${1:-$REPO_ROOT}"
   if command -v cygpath > /dev/null; then cygpath -w "$path"; else printf '%s' "$path"; fi
 }
 
-# The image the gate runs a linter from, read off the line its stage name marks in the tools file,
-# since Dependabot moves a `FROM` line and no image typed in a shell string. Answers 1 where the file
-# holds no single such line. Read by bash, so a caller's condition reads no command's failure.
+# A linter's image, off the tools file's `FROM` line its stage marks, which Dependabot moves, answering 1
+# unless one line matches; read by bash, so a caller's condition never reads a command's failure as that.
 TOOLS_FILE="scripts/gate/tools.Dockerfile"
 tool_image() { # $1 the stage naming the tool
   local line image="" found=0
@@ -645,10 +635,8 @@ stage_compose_models() {
   cp docker-compose.yml docker-compose.local.yml docker-compose.e2e.yml "$1/"
 }
 
-# `$2` is `production`, `local` or `e2e`, written to `$1/$2.json`. The local stack is the merge
-# `local.sh` runs and the end-to-end stack the merge `e2e_stack.sh` runs, neither override being a
-# stack alone. `--output` keeps a text-mode stream off the model. Answers 1 for files that do not
-# parse or merge, for the caller to word; an interrupt and a crash end the run here.
+# Writes `$1/$2.json` for `production`, `local` or `e2e`, each override merged over the files beneath it,
+# through `--output`, which keeps a text-mode stream off the model; answers 1 where they do not parse or merge.
 render_compose_model() {
   # The base file names both images by the tag a deploy pins and refuses to parse without one, and a
   # rendered model runs no image, so any word stands in.
