@@ -1,7 +1,6 @@
 import "server-only";
 
 import { CONFIRMATION_DEADLINE_DAYS } from "./bounds";
-import { seatsText } from "./copy";
 import { COPY } from "./copy/shared";
 import { dayOf, formatDateLong } from "./format";
 import { mailedLinkTo, ROUTES } from "./routes";
@@ -57,7 +56,7 @@ export function buildBewerbungZusageEmail(
           value: farbe === undefined ? COPY.shared.notProvided : `${farbe.label} (${farbe.hex})`,
         },
         // The one row that differs per reader: each person is told the seats they were entered for.
-        { label: WORDS.registeredAs, value: seatsText(seats) },
+        { label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) },
       ],
     },
     afterBlock: [[farbe === undefined ? WORDS.zusage.fixedNoColour : WORDS.zusage.fixed], [WORDS.zusage.signIn]],
@@ -76,7 +75,7 @@ export function buildBewerbungAbsageEmail({ team, saison_id, seats, reason }: FL
       title: WORDS.absage.title,
       facts: [
         // Identification rather than a verdict: it says why the mail reached this reader.
-        { label: WORDS.registeredAs, value: seatsText(seats) },
+        { label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) },
         { label: COPY.shared.reason, value: reason },
       ],
     },
@@ -135,7 +134,7 @@ export function buildDeletionNoticeEmail({ saison_id }: FLDeletionNoticeData, { 
  * No button: the next step is „Sitz bearbeiten“, the league's, and a reply reaches its mailbox.
  */
 export function buildBewerbungObjectionEmail({ saison_id, seats, declined, deadline }: FLBewerbungObjectionData, { origin }: MailOrigin): Mail {
-  const emptied = seatsText(declined);
+  const emptied = COPY.team.seatsHeld(declined);
 
   return {
     audience: "notice",
@@ -149,7 +148,7 @@ export function buildBewerbungObjectionEmail({ saison_id, seats, declined, deadl
       title: WORDS.status,
       facts: [
         { label: COPY.shared.saison, value: COPY.shared.saisonName(saison_id) },
-        { label: WORDS.registeredAs, value: seatsText(seats) },
+        { label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) },
         { label: WORDS.objection.from, value: emptied },
       ],
     },
