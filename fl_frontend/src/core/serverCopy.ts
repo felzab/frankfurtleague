@@ -76,7 +76,7 @@ const OBJECTION_DELETES_ENTRY = "Widersprichst du, löschen wir deinen Eintrag."
 // A referee's confirmation's opening, which its mail opens on too, and what the league stores of the entry.
 const REFEREE_OPENING = "Die Liga hat dich als Schiedsrichterin oder Schiedsrichter für ihre Spiele eingetragen.";
 const REFEREE_STORED =
-  "Wir speichern deinen Namen, deine Kontaktdaten, dein Honorar, dein Geburtsdatum und deine Schule, wenn sie angegeben ist, bis du oder die Liga den Eintrag beendet.";
+  "Wir speichern deinen Namen, deine Kontaktdaten, dein Honorar, dein Geburtsdatum und deine Schule, wenn sie angegeben ist, bis du oder wir den Eintrag beenden.";
 
 /**
  * The bounds the code holds that the privacy notice's retention table states, the frontend's and the ones the backend
