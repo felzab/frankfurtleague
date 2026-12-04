@@ -402,9 +402,6 @@ export const SERVER_COPY = catalogue({
         /** The first sentence, the preview, opening on the club's name; the welcome stands apart from it. */
         lead: (team: string, saison: string) => [{ strong: team }, ` spielt in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
         welcome: "Herzlich willkommen.",
-        fixed: "Gruppe und Trikotfarbe stehen fest.",
-        /** No later mail names a colour set after the Zusage, so none is promised. */
-        fixedNoColour: "Die Gruppe steht fest.",
         signIn: "Melde dich mit dieser Adresse an, dort findest du dein Team.",
       },
       absage: {
@@ -414,11 +411,9 @@ export const SERVER_COPY = catalogue({
         decision: "In dieser Saison können wir das Team nicht aufnehmen.",
         /** After `decision`: the decline stands as the application's deletion notice, so no second mail follows. */
         deletion: (days: number) => `Die Bewerbung löschen wir in ${boundBy(formatNumber(days), "Tagen")}.`,
-        title: "Die Absage",
       },
       erasure: {
         subject: (saison: string) => `Bewerbung für die ${COPY.shared.saisonName(saison)} gelöscht`,
-        again: "Solange das Bewerbungsfenster offen ist, kann sich deine Schule neu bewerben.",
       },
       objection: {
         subject: (saison: string) => `Widerspruch zum Eintrag: ${COPY.shared.saisonName(saison)}`,
@@ -428,7 +423,6 @@ export const SERVER_COPY = catalogue({
         replace: "Soll eine andere Person übernehmen, antworte auf diese E-Mail.",
         /** Around the last day it stands, the deletion coming once that day has passed. */
         until: (day: string) => ["Sonst löschen wir die Bewerbung nach dem ", { strong: day }, "."] as const,
-        from: "Widerspruch von",
       },
     },
 
@@ -454,7 +448,6 @@ export const SERVER_COPY = catalogue({
     passkeyRemoved: {
       subject: "Passkey gelöscht",
       lead: (moment: string) => ["Am ", { strong: moment }, " wurde in deinem Konto ein Passkey gelöscht."] as const,
-      devices: "Geräte, die damit angemeldet waren, sind abgemeldet.",
     },
 
     /** The deletion link: the subject and the button are the act's own words, `COPY.page.accountErasure`. */
@@ -582,7 +575,6 @@ export const SERVER_COPY = catalogue({
     registrierung: {
       confirmation: {
         subject: (team: string) => `Registrierung bestätigen: ${team}`,
-        admission: "Erst wenn du bestätigt hast, kann dein Team dich aufnehmen.",
         /** The page's deadline, around its day. */
         deadline: (day: string) => registrationDeadline(day),
       },

@@ -23,9 +23,7 @@ const ADDED: PasskeyEvent = {
 
 const ERASED: PasskeyEvent = {
   subject: passkeyRemoved.subject,
-  // Only the devices that passkey signed in: a removal ends the sessions carrying its credential and
-  // leaves every other standing.
-  paragraph: (time) => [passkeyRemoved.lead(time), passkeyRemoved.devices],
+  paragraph: (time) => [passkeyRemoved.lead(time)],
 };
 
 type Occasion = { instant: Date; origin: string };

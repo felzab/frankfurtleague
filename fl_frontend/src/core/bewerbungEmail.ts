@@ -46,7 +46,6 @@ export function buildBewerbungZusageEmail(
     block: {
       title: COPY.shared.saisonName(saison_id),
       facts: [
-        { label: COPY.shared.facts.team, value: team },
         { label: COPY.team.shorthand, value: shorthand },
         { label: COPY.team.gruppe, value: gruppe },
         // A row either way: an absent colour is a fact the reader has to be able to find where a named one stands. The
@@ -59,7 +58,7 @@ export function buildBewerbungZusageEmail(
         { label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) },
       ],
     },
-    afterBlock: [[farbe === undefined ? WORDS.zusage.fixedNoColour : WORDS.zusage.fixed], [WORDS.zusage.signIn]],
+    afterBlock: [[WORDS.zusage.signIn]],
     button: { label: COPY.shared.verb.signIn, href: `${origin}${ROUTES.signIn.path()}` },
   };
 }
@@ -72,7 +71,7 @@ export function buildBewerbungAbsageEmail({ team, saison_id, seats, reason }: FL
     origin,
     paragraphs: [[WORDS.absage.lead(team, saison_id), WORDS.absage.decision, WORDS.absage.deletion(CONFIRMATION_DEADLINE_DAYS)]],
     block: {
-      title: WORDS.absage.title,
+      title: COPY.shared.saisonName(saison_id),
       facts: [
         // Identification rather than a verdict: it says why the mail reached this reader.
         { label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) },
@@ -124,7 +123,7 @@ export function buildDeletionNoticeEmail({ saison_id }: FLDeletionNoticeData, { 
     audience: "notice",
     subjectLine: WORDS.erasure.subject(saison_id),
     origin,
-    paragraphs: [[SERVER_COPY.mail.deletion.bewerbung.lead(saison_id), SERVER_COPY.mail.deletion.bewerbung.deleted], [WORDS.erasure.again]],
+    paragraphs: [[SERVER_COPY.mail.deletion.bewerbung.lead(saison_id), SERVER_COPY.mail.deletion.bewerbung.deleted]],
     button: toBewerbung(origin, saison_id),
   };
 }
@@ -134,23 +133,14 @@ export function buildDeletionNoticeEmail({ saison_id }: FLDeletionNoticeData, { 
  * No button: the next step is „Sitz bearbeiten“, the league's, and a reply reaches its mailbox.
  */
 export function buildBewerbungObjectionEmail({ saison_id, seats, declined, deadline }: FLBewerbungObjectionData, { origin }: MailOrigin): Mail {
-  const emptied = COPY.team.seatsHeld(declined);
-
   return {
     audience: "notice",
     subjectLine: WORDS.objection.subject(saison_id),
     origin,
     paragraphs: [
-      [WORDS.objection.lead(emptied), WORDS.objection.removed],
+      [WORDS.objection.lead(COPY.team.seatsHeld(declined)), WORDS.objection.removed],
       [WORDS.objection.replace, WORDS.objection.until(formatDateLong(dayOf(deadline)))],
     ],
-    block: {
-      title: WORDS.status,
-      facts: [
-        { label: COPY.shared.saison, value: COPY.shared.saisonName(saison_id) },
-        { label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) },
-        { label: WORDS.objection.from, value: emptied },
-      ],
-    },
+    block: { title: WORDS.status, facts: [{ label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) }] },
   };
 }
