@@ -22,7 +22,7 @@ const TO = "kontakt@schule.example.org";
 describe("the fixture request", () => {
   /* The request carries no link: the club answers on its own Übersicht, signed in. Built from a token the hand-out no
      longer mints, it would throw at the drain and no club would hear of its fixture, with nothing else failing. */
-  it("leads to the team's Übersicht on the serving origin, whether or not the hand-out carries a token", () => {
+  it("leads to the team's Übersicht on the serving origin with no token handed out", () => {
     const data = {
       kind: "spiel_request",
       team: "Goethe-Gymnasium",
