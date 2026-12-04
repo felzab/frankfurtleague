@@ -5,8 +5,9 @@ import { useEffect } from "react";
 import { postClientError } from "@/shared/utils/clientError";
 
 /**
- * The seam is a hook: Next gives each segment its own boundary and they render no component in
- * common, so a boundary that forgets to report is silent in exactly the case reporting exists for.
+ * The seam is a hook: Next gives each segment its own boundary, which reports through `RailError` or
+ * by calling this beside the classic card, so a boundary doing neither is silent in exactly the case
+ * reporting exists for.
  */
 export function useReportClientCrash(thrown: unknown): void {
   // A server error is already recorded by the server's instrumentation, so it is not re-reported; a client
