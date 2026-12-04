@@ -2015,8 +2015,8 @@ describe("which addresses the send gate mails", () => {
     expect(linesNamed("auth.sign_in_gate_failed")).toStrictEqual([{ fields: { name: "APINetworkError" }, error: undefined }]);
   });
 
-  /* Asked directly, as a sender other than the plugin's callback asks it: that sender words the
-     reason, so each is answered as itself, and a failed read as a verdict rather than a throw. */
+  /* Asked directly, as a sender other than the plugin's callback asks it: a failed read is answered as a verdict of
+     its own rather than a throw. */
   const VERDICTS: readonly (readonly [string, string, Backend | undefined, string])[] = [
     ["an address holding a grant", ADMIN_EMAIL, A_GRANT, "admitted"],
     [
@@ -2026,18 +2026,17 @@ describe("which addresses the send gate mails", () => {
       "admitted",
     ],
     // The ban ahead of the grant: the order a gate judging the grant first would answer otherwise.
-    ["a barred address holding a grant", BARRED_EMAIL, { ...A_GRANT, barred: true }, "barred"],
+    ["a barred address holding a grant", BARRED_EMAIL, { ...A_GRANT, barred: true }, "refused"],
     ["an administrator's address, the read throwing", ADMIN_EMAIL, "throws", "failed"],
     ["an address holding a live seat", SEATED_EMAIL, { ...NOTHING_HELD, seats: [A_SEAT], account: true }, "admitted"],
     ["an address whose records all await confirmation", UNCONFIRMED_EMAIL, { ...NOTHING_HELD, unconfirmed: true }, "admitted"],
-    ["a barred address holding a live seat", BARRED_EMAIL, { ...NOTHING_HELD, seats: [A_SEAT], account: true, barred: true }, "barred"],
-    // The two a gate judging the records before the ban would answer otherwise.
-    ["a barred address holding nothing", BARRED_EMAIL, { ...NOTHING_HELD, barred: true }, "barred"],
-    ["a barred address whose records all await confirmation", BARRED_EMAIL, { ...NOTHING_HELD, unconfirmed: true, barred: true }, "barred"],
-    ["an address holding nothing", PERSON_EMAIL, undefined, "holds-nothing"],
+    ["a barred address holding a live seat", BARRED_EMAIL, { ...NOTHING_HELD, seats: [A_SEAT], account: true, barred: true }, "refused"],
+    // The one a gate judging the records before the ban would answer otherwise.
+    ["a barred address whose records all await confirmation", BARRED_EMAIL, { ...NOTHING_HELD, unconfirmed: true, barred: true }, "refused"],
+    ["an address holding nothing", PERSON_EMAIL, undefined, "refused"],
     ["an address whose only record no list names", ACCOUNT_ONLY_EMAIL, ONLY_AN_ACCOUNT, "admitted"],
     // The ban ahead of the account: a gate judging `account` first would admit it.
-    ["a barred address whose only record no list names", BARRED_EMAIL, { ...ONLY_AN_ACCOUNT, barred: true }, "barred"],
+    ["a barred address whose only record no list names", BARRED_EMAIL, { ...ONLY_AN_ACCOUNT, barred: true }, "refused"],
     ["an address whose read throws", PERSON_EMAIL, "throws", "failed"],
     ["an address the backend refuses as a payload", PERSON_EMAIL, "refuses", "failed"],
   ];
