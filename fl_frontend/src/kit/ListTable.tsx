@@ -285,7 +285,7 @@ function AddressSearchField({ address: { name, value }, ...field }: ListSearch &
     if (wanted === "") next.delete(name);
     else next.set(name, wanted);
     const search = next.toString();
-    navigate((search === "" ? pathname : `${pathname}?${search}`) as Route, { replace: true, scroll: false });
+    navigate(search === "" ? pathname : `${pathname}?${search}`, { replace: true, scroll: false });
   };
   return (
     <SearchBox

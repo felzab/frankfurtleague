@@ -12,7 +12,6 @@ import { Sheet } from "./Sheet";
 import { useNavigate, usePendingQuery } from "./WholePage";
 
 import type { Copy } from "@/core/copy";
-import type { Route } from "next";
 import type { Option } from "./OptionList";
 
 export type Filter = {
@@ -41,7 +40,7 @@ function addressWith(pathname: string, held: URLSearchParams, filters: ReadonlyA
     else query.delete(filter.name);
   }
   const search = query.toString();
-  return (search === "" ? pathname : `${pathname}?${search}`) as Route;
+  return search === "" ? pathname : `${pathname}?${search}`;
 }
 
 /**

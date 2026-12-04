@@ -22,7 +22,7 @@ import { valuesOf } from "./spielerValues";
 
 import type { FLSpielerSaisonAdminResponse } from "@/core/generated/client/types";
 import type { Fact } from "@/kit/Facts";
-import type { Metadata, Route } from "next";
+import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/saisons/[saison]/spieler/[spieler]">;
 
@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** The Person box's fact: the address, a mail link to the person. */
 function personFacts({ person }: FLSpielerSaisonAdminResponse): Fact[] {
-  return [{ label: COPY.shared.emailAddress, link: { href: `mailto:${person.email}` as Route, label: { record: person.email } } }];
+  return [{ label: COPY.shared.emailAddress, link: { href: `mailto:${person.email}`, label: { record: person.email } } }];
 }
 
 /** The Kader box's facts: the team, and for an ausgetragen row the day it left. */

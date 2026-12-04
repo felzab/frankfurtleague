@@ -28,7 +28,7 @@ export type Fact = {
       link?: never;
     }
   /** A page of the site or another site's address; `Link` opens another site's in a new tab, leaving the site's page in place. */
-  | { link: { href: Route | `https://${string}`; label: Words }; value?: never; figures?: never }
+  | { link: { href: Route; label: Words }; value?: never; figures?: never }
 );
 
 const facts = tv({
