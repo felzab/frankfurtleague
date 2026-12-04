@@ -8,7 +8,7 @@ import { COPY } from "@/core/copy/shared";
 import { dayOf, formatDate } from "@/core/format";
 import { mailToFacts } from "@/core/mailToFacts";
 import { ROUTES } from "@/core/routes";
-import { deliveryChip } from "@/features/bewerbungen/deliveryState";
+import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
 import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
 import { adminIdParamOf } from "@/shared/utils/adminRead";

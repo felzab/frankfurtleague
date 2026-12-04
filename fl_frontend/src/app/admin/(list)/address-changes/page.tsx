@@ -7,7 +7,7 @@ import { formatInstantShort } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAddressChanges } from "@/features/address-change/queries";
-import { deliveryChip } from "@/features/bewerbungen/deliveryState";
+import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { ListPage } from "@/kit/ListPage";
 import { EXPIRED_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
