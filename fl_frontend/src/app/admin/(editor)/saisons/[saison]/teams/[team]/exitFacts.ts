@@ -5,9 +5,8 @@ import type { FLAustrittRecipients } from "@/core/generated/client/types";
 import type { Fact } from "@/kit/Facts";
 
 /**
- * The exit dialog's „E-Mail an“ fact for the day typed: everyone the read names for a day on or after it, or for no
- * day, each once, in their names' order as every question lists them; none where the exit mails nobody, or where no
- * whole day is typed, so the question names no mail that is never sent.
+ * Everyone the read names for a day on or after the one typed, or for no day, each once; nobody while no whole day is
+ * typed, so the dialog names no mail that is never sent.
  */
 export function exitFactsOf(entries: readonly FLAustrittRecipients[], day: CalendarDay | null): Fact[] {
   if (day === null) return [];

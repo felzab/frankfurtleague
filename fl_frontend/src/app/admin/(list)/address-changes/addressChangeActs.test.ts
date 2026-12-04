@@ -14,20 +14,16 @@ const NEW_ADDRESS = "paul.neu@example.org";
 const START = { address: "paul@example.org", email: NEW_ADDRESS, holder: ADMIN_EMAIL };
 const ID = "64b000000000000000000002";
 
-// The backend names the change's new address for its id, and answers nothing else: a start or a re-mint reaching it
-// fails the case, which reads every request off `sent`.
 const backend = serveBackend(({ method, path, body }) => {
   if (method === "POST" && path === "/address_change/address" && (body as FLAddressChangeAddressPayload).address_change_id === ID) {
     return { email: NEW_ADDRESS } satisfies FLAddressChangeAddressResponse;
   }
   return undefined;
 });
-// The administrator, signed in by passkey just now, which the touch these acts sit behind takes.
 const { store } = signedInRequest();
 
 const { resendChangeLink, startLostMailboxChange } = await import("./addressChangeActs");
 
-/** An account signing in at `email`, as the sign-in store holds one. */
 function accountAt(email: string): void {
   store.user.push({ id: "64c000000000000000000003", email, emailVerified: true, name: "", createdAt: new Date(), updatedAt: new Date() });
 }

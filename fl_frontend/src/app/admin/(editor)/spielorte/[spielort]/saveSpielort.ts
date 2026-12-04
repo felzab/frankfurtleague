@@ -31,12 +31,7 @@ const SaveSpielort = z.object({
     .partial(),
 });
 
-/**
- * Saves the venue editor's changes on the version the editor was read at, answering the version stored, which the
- * editor takes as its own. The write replaces the whole record, so every field left alone is sent as it is stored,
- * read again here; a venue changed since is refused as stale (`version_stale`) rather than written over. A name another
- * venue holds is refused on the name's box.
- */
+/** Every field left alone is read again and sent as stored, since the write replaces the whole record. */
 export const saveSpielort = action({
   lane: "admin",
   name: "saveSpielort",

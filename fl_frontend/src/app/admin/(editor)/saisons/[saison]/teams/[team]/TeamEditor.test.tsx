@@ -64,7 +64,6 @@ const ROW: TeamRow = {
   },
 };
 
-/** The editor of one club in its season, its exit dialog opened from the danger row, whose button carries its verb. */
 async function openExit() {
   renderUnderNext(
     <TeamEditor

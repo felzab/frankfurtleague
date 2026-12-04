@@ -36,9 +36,8 @@ describe("the link box's state where the season takes no registration", () => {
   });
 });
 
-/* A finished season's closure is the lock line's alone, and the season editor's links table states the same link by its
-   own state: a box saying „Abgeschlossen“ there, or the no-window line a running season earns, reads the link another
-   way than the table does. */
+/* A finished season's closure is the lock line's alone, so a box saying „Abgeschlossen“ there, or the no-window line,
+   reads the link another way than the season editor's links table does. */
 describe("the link box's state in a finished season", () => {
   it("is the link's own, as the season editor's table states it", () => {
     const [state] = linkFactsOf({ ...SENT, running: false }, { registrierung_end: null, status: "past" });

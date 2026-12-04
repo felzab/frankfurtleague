@@ -28,7 +28,6 @@ const START = COPY.shared.withObject(COPY.shared.addressChange.change, "enter");
 
 export const metadata = pageMetadata(ROUTES.adminAddressChanges);
 
-/** The running changes, and the address the page is drawn for: one read for the list and the toolbar's act alike. */
 async function readChanges() {
   const [{ changes }, holder] = await Promise.all([getAddressChanges(), getAdminHolder()]);
   return { changes, holder };
@@ -40,20 +39,15 @@ const WAITS_ON_TONE: Readonly<Record<FLAddressChangeWaitsOn, ChipProps["tone"]>>
   waiting_period: "info",
 };
 
-/** What the change waits on, or that the step it waited on lapsed, which the hourly pass ends. */
 const chipOf = ({ expired, waits_on }: FLAddressChangeAdminOpen): ChipProps =>
   expired ? EXPIRED_CHIP : { tone: WAITS_ON_TONE[waits_on], label: WORDS.waitsOn[waits_on] };
 
-/** The moment the row's step ends, where it has one: the wait's, once it runs, else the open link's. */
 function untilOf({ effective_from, valid_until, waits_on }: FLAddressChangeAdminOpen) {
   if (waits_on === "waiting_period" && effective_from !== null) return WORDS.from(effective_from);
   return valid_until === null ? undefined : WORDS.until(valid_until);
 }
 
-/**
- * The ending's facts: a holder's change in its wait has told every holder, who hear of its end; nothing else is mailed,
- * and the question then names no mail, as every question mailing nobody leaves the row out.
- */
+/** Only a holder's change in its wait has told every holder, who hear of its end; no other ending mails anyone. */
 function endFactsOf({ address, email, effective_from, holder, waits_on }: FLAddressChangeAdminOpen): ReadonlyArray<Fact> {
   const toldHolders = holder !== null && waits_on === "waiting_period";
   return [
@@ -65,10 +59,8 @@ function endFactsOf({ address, email, effective_from, holder, waits_on }: FLAddr
 }
 
 /**
- * One running change, which opens no page: its address on file, its state, and whatever its last mail met. When its
- * step ends stands on the row's muted line, as a waiting change's does on Administratoren: a column for it would leave
- * the two addresses too little of the table beside the two chips. A stacked row, which leaves the „Neu“ column
- * out, names the new address on that line before the moment, the address breaking after its „@“ as every one does.
+ * The moment a step ends stands on the row's muted line, since a column for it would leave the two addresses too little
+ * of the table beside the two chips.
  */
 function rowOf(change: FLAddressChangeAdminOpen, holder: string): TableRow {
   const delivery = deliveryChip(change.delivery);
@@ -95,11 +87,8 @@ function rowOf(change: FLAddressChangeAdminOpen, holder: string): TableRow {
 }
 
 /**
- * The table's head. A row carries its ending, and a fresh link before it while the change waits on the new mailbox,
- * each its labelled button in a wide box and an entry of the row's „⋯“ in a narrow one. The new address is a column
- * holding an address, cut at an address's step as every list's is. The muted line under a row's name is the moment its
- * step ends in the table, where it has one, and the new address before it on a stacked row. The rows stack below 62 rem
- * (`wide`), where a row cannot hold both addresses whole, the widest chip and the two buttons on one line.
+ * The rows stack below 62 rem (`wide`), where a row cannot hold both addresses whole, the widest chip and the two buttons
+ * on one line.
  */
 const HEAD: TableHead = {
   nameLabel: COPY.shared.facts.before,
@@ -108,10 +97,7 @@ const HEAD: TableHead = {
   columns: [{ key: "after", label: COPY.shared.facts.after, hideOnPhone: true, onLine: "labelled", width: "line", cut: true }],
 };
 
-/**
- * Adressänderungen: the running changes, a lost-mailbox change started over the list. A holder's change stands here for
- * the owner alone, as the server answers it; an administrator's own never does.
- */
+/** The server answers a holder's change for the owner alone, and an administrator's own change never. */
 export default function AddressChangesPage() {
   const read = readChanges();
   return (

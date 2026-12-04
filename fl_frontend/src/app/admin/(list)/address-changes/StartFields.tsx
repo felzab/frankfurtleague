@@ -8,10 +8,7 @@ import { asSignInIdentifier } from "@/core/emailAddress";
 import { Callout } from "@/kit/Callout";
 import { TextField } from "@/kit/TextField";
 
-/**
- * The start's boxes: the address on file, its warning as soon as the typed address has a change on the list, since the
- * start ends that one; the new address. Each posts under its name.
- */
+/** The address on file warns as soon as it has a change on the list, since the start ends that change. */
 export function StartFields({
   running,
 }: {

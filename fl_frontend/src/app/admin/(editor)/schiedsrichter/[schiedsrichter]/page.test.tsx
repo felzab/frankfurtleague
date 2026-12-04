@@ -11,7 +11,6 @@ import type { SchiedsrichterEditor } from "./SchiedsrichterEditor";
 
 const ID = "64b0000000000000000000a1";
 
-/** The referee the backend serves at the address's id. */
 const state = { read: null as unknown };
 
 /** An entry asked on 1 November and not yet answered, its last confirmation mail sent without trouble. */
@@ -48,14 +47,11 @@ const confirmed = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleRespo
 const sent: FLOutboxStatus = { state: "sent", delivery: null, undeliverable: false };
 const barred: FLOutboxStatus = { state: "barred", delivery: null, undeliverable: true };
 
-// The page's one read, of the referee its address names, through the real guard, query and generated call.
 serveBackend(({ method, path }) => (method === "GET" && path === `/schiedsrichter/${ID}` ? state.read : undefined));
-// An administrator's session, made by passkey, which the read's guard admits.
 signedInRequest();
 
 const { default: SchiedsrichterEditorPage } = await import("./page");
 
-/** The chips the editor sets after the referee's name. */
 async function chipsFor(read: FLSchiedsrichterSingleResponse) {
   state.read = read;
   const editor = (await SchiedsrichterEditorPage({
@@ -66,7 +62,6 @@ async function chipsFor(read: FLSchiedsrichterSingleResponse) {
   return { chip, flag };
 }
 
-/** The danger box's act the editor is handed. */
 async function dangerFor(read: FLSchiedsrichterSingleResponse) {
   state.read = read;
   const editor = (await SchiedsrichterEditorPage({
@@ -76,7 +71,6 @@ async function dangerFor(read: FLSchiedsrichterSingleResponse) {
   return editor.props.danger;
 }
 
-/** The entry retired, its return mailing a fresh link or not, as the backend's read says. */
 const retired = (read: FLSchiedsrichterSingleResponse, mailsLink: boolean): FLSchiedsrichterSingleResponse => ({
   ...read,
   schiedsrichter: { ...read.schiedsrichter, inactive_since: "2026-11-20", reactivation_mails_link: mailsLink },

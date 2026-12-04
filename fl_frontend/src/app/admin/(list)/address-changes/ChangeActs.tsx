@@ -15,15 +15,8 @@ import type { Fact } from "@/kit/Facts";
 import type { SideAct } from "@/kit/SideActs";
 
 /**
- * What a running change's row does, each act behind the passkey touch, the last step of its press: „Link senden“ where
- * the change waits on the new mailbox, the one step a fresh link serves, its answer a toast, the row holding no status
- * line; and its ending, asked once, naming both addresses and whom it mails: „Zurückziehen“ in the wait, as Administratoren
- * says of the same record, and „Verwerfen“ before it, in the danger hue of every destroying act.
- *
- * Both are side acts of the row (`SideActs`), the fresh link first, in the form the list decides: their labelled
- * buttons in a box of 62 rem or more, and the entries of one „⋯“ in a narrower one, where the list's rows stack. The fresh link runs from its entry's own
- * press, which is the press the touch is asked from; the ending's question is held here and opened by its entry or its
- * button, and its own final press asks the touch.
+ * Each act asks the passkey touch from its own final press: the fresh link from its entry's or button's, the ending from
+ * its question's, held here so that the entry and the button open one dialog.
  */
 export function ChangeActs({
   id,

@@ -15,18 +15,14 @@ const OWNER = "owner@example.org";
 const PAST = "2026-01-01T10:00:00Z";
 const FUTURE = "2999-01-01T10:00:00Z";
 
-/** The grants and the running changes the backend serves. */
 const state = { grants: [] as unknown[], changes: [] as unknown[] };
 
-// The page's two reads, through the real guard, queries and generated calls.
 serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === "/grants") return { grants: state.grants };
   if (path === "/address_change") return { changes: state.changes };
   return undefined;
 });
-// The owner's session, made by passkey, which the reads' guard admits and the page reads its reader off; a case reading
-// as another administrator arrives as them.
 const { arriveAs, store } = signedInRequest({ email: OWNER, admin: true });
 
 const { default: AdministratorsPage } = await import("./page");
@@ -54,7 +50,6 @@ type Drawn = {
   };
 };
 
-/** The page as the session signed in gets it, over the grants and the changes the server answers it. */
 async function read(grants: readonly FLGrantRow[], changes: readonly FLAddressChangeAdminOpen[] = []) {
   state.grants = [...grants];
   state.changes = [...changes];

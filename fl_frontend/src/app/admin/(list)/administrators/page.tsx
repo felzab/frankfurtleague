@@ -43,7 +43,6 @@ export const metadata = pageMetadata(ROUTES.adminAdministrators);
 /** A holder's address change in its wait, its date read. */
 type WaitingChange = FLAddressChangeAdminOpen & { effective_from: string };
 
-/** The grants as this reader sees them, and whether the reader holds the owner's grant, whose acts are the owner's alone. */
 type Access = {
   /** The address the page was drawn for, which an act posts with its touch. */
   reader: string;
@@ -56,9 +55,8 @@ type Access = {
 };
 
 /**
- * Who holds access and what waits. A future `effective_from` is an addition no session holds yet; a holder's change is
- * a running change the server marks a holder's with its date set, which it answers to the owner alone, and never the
- * reader's own, which Konto shows.
+ * A future `effective_from` is an addition no session holds yet, and a holder's change is a running change the server
+ * marks a holder's, its date set.
  */
 async function readAccess(): Promise<Access> {
   const [{ grants }, { changes }, reader] = await Promise.all([getGrants(), getAddressChanges(), getAdminHolder()]);
@@ -82,11 +80,6 @@ const dayOf = (moment: string) => ({ record: formatDate(new Date(moment)) });
 
 const instantOf = (moment: string) => ({ record: formatInstantShort(moment) });
 
-/**
- * One grant in effect: its tier's chip, the owner's „Leitung“ setting its row apart from every administrator's
- * „Verwaltung“, and its removal, which the owner alone runs, on an administrator's row alone. The row opens nothing, so
- * on a phone its line says the day the „Seit“ column would.
- */
 function activeRow(grant: FLGrantRow, { reader, readerIsOwner }: Pick<Access, "reader" | "readerIsOwner">): TableRow {
   const isOwner = grant.admin_tier === "owner";
   const locked = !readerIsOwner ? WORDS.ownerOnly : isOwner ? COPY.shared.afterHandover : undefined;
@@ -114,7 +107,6 @@ function activeRow(grant: FLGrantRow, { reader, readerIsOwner }: Pick<Access, "r
   };
 }
 
-/** One waiting row: what waits and from when, and its withdrawal, which the owner alone runs. */
 function waitingRow({
   id,
   address,
@@ -208,7 +200,6 @@ function waitingRows({ reader, readerIsOwner, additions, handover, changes }: Ac
   ];
 }
 
-/** The columns of the list of who holds access: on a phone a row's line stands for the „Seit“ column. */
 const HEAD = {
   state: { label: WORDS.tier },
   columns: [{ key: "since", label: WORDS.since, hideOnPhone: true, onLine: "labelled", width: "date" }],
@@ -216,7 +207,6 @@ const HEAD = {
 
 const EMPTY = { kind: "none", plural: ROUTES.adminAdministrators.title, glyph: "administrators" } as const;
 
-/** A table of the page's cards, its rows named by their address. */
 const tableOf = (label: Copy, head: Pick<TableProps, "columns" | "state" | "empty">, rows: readonly TableRow[]): TableProps => ({
   label,
   nameLabel: ADDRESS,
@@ -224,7 +214,6 @@ const tableOf = (label: Copy, head: Pick<TableProps, "columns" | "state" | "empt
   rows,
 });
 
-/** „Aktiv“ open, and under it „Angekündigt“ folded with its count, which says „Nichts offen.“ while nothing waits. */
 async function foldsOf(access: Promise<Access>) {
   const read = await access;
   const waiting = waitingRows(read);
@@ -254,7 +243,6 @@ async function foldsOf(access: Promise<Access>) {
   );
 }
 
-/** The add dialog, the owner's alone: an administrator's button says so. */
 function addOf({ reader, readerIsOwner }: Access): ListCreate {
   if (!readerIsOwner) return { ...ADD_FACE, children: null, locked: WORDS.ownerOnly };
   return {
@@ -271,10 +259,6 @@ function addOf({ reader, readerIsOwner }: Access): ListCreate {
   };
 }
 
-/**
- * The handover's dialog, the owner's alone and only while an administrator stands to take over, its button saying why
- * where it cannot run, and locked while one waits.
- */
 function handoverOf({ reader, readerIsOwner, active, handover }: Access): ListCreate {
   const [owner, ...administrators] = active;
   // The reader holds the owner's grant in effect, which `active` sets first, so `owner` stands wherever the reader may act.
@@ -301,10 +285,7 @@ function handoverOf({ reader, readerIsOwner, active, handover }: Access): ListCr
   };
 }
 
-/**
- * Who holds access to the administration and what waits, and the owner's acts on either, which an administrator sees
- * locked with their reason, so every reader's page stands in one shape.
- */
+/** An administrator sees the owner's acts locked with their reason, so every reader's page stands in one shape. */
 export default function AdministratorsPage() {
   const access = readAccess();
   return (

@@ -20,10 +20,6 @@ import type { SpielortValues } from "./spielortValues";
 const WORDS = ADMIN_COPY.spielort;
 const RETIRE_CONSEQUENCE = ADMIN_COPY.retireConsequence(WORDS.withArticle, COPY.page.spiele);
 
-/**
- * The venue editor: its name and its price, then its address, saved together from the editor's bar, and the danger
- * box retiring the venue, or bringing a retired one back.
- */
 export function SpielortEditor({
   title,
   record,
@@ -72,7 +68,6 @@ export function SpielortEditor({
         {
           id: "spielort",
           title: COPY.spielplan.fact.spielort,
-          // The price is the venue's own, as its name is, so it stands in the venue's box.
           fields: (
             <>
               <TextField

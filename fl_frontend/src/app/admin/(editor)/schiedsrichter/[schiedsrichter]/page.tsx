@@ -45,8 +45,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * The chips after the name, as a seat's row sets them: the state's, then what the last confirmation mail met where it
- * met trouble (`deliveryChip`), such as a complaint after a confirmed entry's delivery.
+ * The state's chip, then what the last confirmation mail met where it met trouble, such as a complaint after a confirmed
+ * entry's delivery.
  */
 function chipsOf({ schiedsrichter: referee, delivery }: FLSchiedsrichterSingleResponse): { chip: ChipProps; flag?: ChipProps } {
   const mail = deliveryChip(delivery);
@@ -68,7 +68,7 @@ function standingOf({ schiedsrichter: { state, einwilligung, confirmation } }: F
   }
 }
 
-/** A confirmed referee's two answers, the name's in the words of the option chosen, as the pupil's editor shows a pupil's. */
+/** The name's answer stands in the words of the option chosen. */
 function answerFacts({ schiedsrichter: { einwilligung } }: FLSchiedsrichterSingleResponse): Fact[] {
   if (einwilligung === null) return [];
   return [
@@ -77,10 +77,6 @@ function answerFacts({ schiedsrichter: { einwilligung } }: FLSchiedsrichterSingl
   ];
 }
 
-/**
- * The Bestätigung's facts: where it stands, and the day the last link went, a fresh one replacing it, then what a
- * confirmed referee answered; the address and the phone stand in their own fields above, each reached from there.
- */
 function confirmationFacts(read: FLSchiedsrichterSingleResponse): Fact[] {
   return [
     { label: COPY.shared.facts.state, value: standingOf(read) ?? COPY.shared.noValue },

@@ -13,17 +13,14 @@ const GRANT_ID = "64b000000000000000000002";
 const REMOVED_ID = "64b000000000000000000003";
 const REMOVED = "bernd@example.org";
 
-// The removal is answered as the case names; anything else is unanswered and fails the case.
 serveBackend(({ method, path }) => {
   if (method === "DELETE" && path === `/grants/${REMOVED_ID}`) return { address: REMOVED };
   // A row already gone, as `delete_grant` refuses one.
   if (method === "DELETE" && path === `/grants/${GRANT_ID}`) return refusal("document_not_found");
   return undefined;
 });
-// An administrator's session, made by passkey just now, which every act's guard and passkey touch admit.
 const { arriveAs, store } = signedInRequest();
 
-/** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
 const { removeAdministrator } = await import("./grantActs");

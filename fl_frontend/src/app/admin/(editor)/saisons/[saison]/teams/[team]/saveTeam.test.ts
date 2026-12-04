@@ -6,7 +6,6 @@ import { signedInRequest } from "@/test-support/session";
 const TEAM_ID = "64b000000000000000000002";
 const SAISON = "2027";
 
-/** The one address the editor's read and the save's write share. */
 const ENDPOINT = `/teams/${TEAM_ID}/saisons/${SAISON}`;
 
 /** The club read again at a count newer than the editor's: someone saved since. */
@@ -23,23 +22,18 @@ const STORED = {
   membership: { gruppe: "A", trikot_farbe: "rot" },
 };
 
-/** The editor's read, behind the stored club. */
 const EDITOR_VERSION = 8;
 
-// The save reads the club and its row again and writes both at the same address, so the real guard, query, generated
-// call and dispatch all run; anything else is unanswered and fails the case.
 const backend = serveBackend(({ method, path }) => {
   if (path !== ENDPOINT) return undefined;
   if (method === "GET") return STORED;
   if (method === "PATCH") return { version: 11 };
   return undefined;
 });
-// An administrator's session, made by passkey, which the save's guard admits.
 signedInRequest();
 
 const { saveTeam } = await import("./saveTeam");
 
-/** The bodies of every write the save sent. */
 const written = () => backend.sent.filter(({ method }) => method === "PATCH").map(({ body }) => body);
 
 describe("a club's save", () => {
