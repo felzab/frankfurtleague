@@ -489,7 +489,8 @@ export const SERVER_COPY = catalogue({
       effect: "Mit ihr kannst du dich nicht anmelden und bekommst keine E-Mails der Liga.",
       ends: (saison: string) => `Die Sperre endet nach der ${COPY.shared.saisonNameBound(saison)} von selbst.`,
       afterErasure: "Die Sperre bleibt bis zu ihrem Ende, auch wenn wir deine übrigen Daten löschen.",
-      rights: (address: string) => ["Für eine Kopie oder die Löschung deiner Daten schreib uns an ", { address }, "."] as const,
+      rights: (address: string) =>
+        ["Schreib uns an ", { address }, ", wenn du eine Kopie deiner Daten willst oder wir sie löschen sollen."] as const,
     },
 
     /** The notice to every holder and the person named, one body for every reader, by what changed. */
