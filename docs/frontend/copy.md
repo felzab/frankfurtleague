@@ -91,7 +91,7 @@ wraps and takes a second line, which moves what stands below it.
 | Option note             | one phrase                                                      | why a disabled choice cannot be made, only where it says more than the muted entry does                                           |
 | Box description         | 1 sentence or phrase, one visible line at 360 px, 42 characters | says what a Konto box holds, under its title; on „Deine Einträge“ a noun phrase adding to the title, no full stop                 |
 | Tooltip                 | 5 words                                                         | names an icon-only control, or says why a locked act cannot run                                                                   |
-| Section info tip (ⓘ)    | 2 sentences, or a key of short lines; about 200 characters      | one per section, after its title, only where a named question needs it; a key, „Mark: meaning“                                    |
+| Card info tip (ⓘ)       | 2 sentences, or a key of short lines; about 200 characters      | one per card, after its title, only where a named question needs it; a key, „Mark: meaning“                                       |
 | Field error             | one phrase, 80 characters                                       | a fixed pattern                                                                                                                   |
 | Form refusal            | 1 short sentence, the status line's two lines on a phone        | a plain fact about the whole form, or about a field no pattern words, naming that field                                           |
 | Failure line            | 1 short sentence, the status line's two lines on a phone        | what happened, never the repair; an unworded refusal reads `failure.stale`, an outage `failure.unexpected`                        |
@@ -113,7 +113,7 @@ fixture or a goal into a report. A control that only opens, folds out or leads o
 „Mehr“, „Fertig“, „Alle anzeigen“ or „Weitere 50 laden“, takes a plain word and no verb of the
 catalogue's set.
 
-Help text is a field description, a box description, one ⓘ per section or a callout, and text the
+Help text is a field description, a box description, one ⓘ per card or a callout, and text the
 reader needs is never hidden behind an ⓘ. A Konto box is the one section carrying a line under its
 title, since Konto's boxes are one shape whatever each holds. No ⓘ stands on a page title or a side
 panel, and no menu carries a hint.
