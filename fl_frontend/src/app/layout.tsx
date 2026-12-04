@@ -28,9 +28,8 @@ const anton = Anton({
   fallback: ["Anton Fallback"],
 });
 
-// No `weight`, so the whole variable axis loads: pinning one would leave every other weight the
-// tree spells to the browser to fake, with nothing reporting it. No italic either: with font
-// synthesis off in the global styles, an `italic` sets upright.
+// No `weight`, since pinning one leaves every other weight to the browser to fake, and no italic, since with font
+// synthesis off in the global styles an `italic` sets upright.
 const raleway = Raleway({
   subsets: ["latin"],
   display: "optional",
@@ -47,10 +46,8 @@ const inter = Inter({
 });
 
 /**
- * What every page inherits, so nothing here names one page: a description, a canonical or an og:url set
- * here would stand on every page declaring none, a signed-in one or one a mail opens among them. Each page
- * names its own title part, its description and its address through `pageMetadata`; `metadataBase` lets it spell
- * them as a path.
+ * Nothing here names one page, since a description, a canonical or an og:url set here would stand on every page
+ * declaring none, a signed-in one or one a mail opens among them.
  */
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -68,27 +65,22 @@ export const metadata: Metadata = {
 };
 
 /**
- * No page has a boundary above it, so a route's prerendered shell is empty, which the build would otherwise refuse. The
- * root is the highest `instant` config of every route, and the shell's check obeys the highest one, so `false` here
- * lifts it for each route; it is the lowest place that covers them all.
+ * No page has a boundary above it, so a route's prerendered shell is empty, which the build refuses unless the highest
+ * `instant` config of the route, which the root's is for every route, says `false`.
  */
 export const instant = false;
 
 /**
- * The browser's own ground and controls in the visitor's system scheme wherever neither the stylesheet nor the theme
- * script has set them yet, which is only in a bare error document. Once the theme script runs it writes the chosen
- * theme's `color-scheme` on the root, which wins over this. It reaches an error document rendered per request and
- * Next's own not-found document. Next's own error page, which the build prerenders, carries none: it draws its ground in
- * the device's scheme by its own styles, and its words are Next's English.
+ * The system scheme for the browser's own ground and controls in a bare error document, the one place neither the
+ * stylesheet nor the theme script, whose `color-scheme` on the root wins over this, has set them.
  */
 export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
 /**
- * The id of the body's last element, which the browser's first paint of a document waits for: its `expect` link holds
- * rendering until the element is parsed, so every box sized by content later in the document, a table's column by its
- * later rows or the phone bar's tracks by its later links, is laid out whole before anything is painted.
+ * The body's last element, which the `expect` link holds the first paint for, so every box sized by content later in
+ * the document, such as a table's column by its later rows, is laid out whole before anything is painted.
  */
 const DOCUMENT_END = "document-end";
 
@@ -98,9 +90,8 @@ export default function RootLayout({ children, modal }: LayoutProps<"/">) {
     <html
       lang={SITE_LOCALE}
       suppressHydrationWarning
-      // The viewport's scroll container is `<html>`, never `<body>`. Its track always shows: a page that grows
-      // keeps the content's width, and a full-width line meets the track, where a reserved gutter would
-      // stand empty beyond the line on a short page.
+      // The scroll container is `<html>`, never `<body>`, and its track always shows, so a page that grows keeps its
+      // width and a full-width line meets the track, where a reserved gutter would stand empty on a short page.
       className={`${anton.variable} ${raleway.variable} ${inter.variable} overflow-y-scroll`}>
       <head>
         {/* Only a link parsed before the body can block rendering. Chrome and Edge from 124 and Safari from 18.2 honour

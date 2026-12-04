@@ -10,16 +10,14 @@ function firstSegment(row: RouteEntry): string {
 }
 
 export default function robots(): MetadataRoute.Robots {
-  // Turns a crawler back before the fetch; a page's noindex is read only after one. Each segment stands
-  // unslashed, a prefix over the whole segment, so a new page under one takes no rule of its own. The
-  // AI-training opt-out is asked by Cloudflare's managed robots.txt, an edge setting that puts its list
-  // before this file.
   const rows: readonly RouteEntry[] = Object.values(ROUTES);
+  // Each segment stands unslashed, a prefix over the whole segment, so a new page under one takes no rule of its own.
   const disallowed = new Set(rows.filter((row) => row.crawl === "disallow").map(firstSegment));
 
   // `/api/` serves handlers rather than pages, so no row names it.
   return {
     sitemap: `${SITE_URL}/sitemap.xml`,
+    // The AI-training opt-out is Cloudflare's managed robots.txt, an edge setting that puts its list before this file.
     rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", ...disallowed] }],
   };
 }

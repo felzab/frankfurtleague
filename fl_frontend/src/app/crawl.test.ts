@@ -8,9 +8,7 @@ import { doubleNextRequest } from "@/test-support/nextRequest";
 import type { FLSaisonFrameResponse } from "@/core/generated/client/types";
 import type { RouteEntry } from "@/core/routes";
 
-/** The season pages' frame as the sitemap reads it; each case sets the season the site is on. */
 const frame: FLSaisonFrameResponse = { saisons: [], active_saison_id: null };
-// The season pages' frame alone: any other read goes unanswered, which fails the case.
 serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? frame : undefined));
 // The frame is a cached read, which declares its tag and lifetime through `next/cache`, answering only in Next's cache scope.
 doubleNextRequest();

@@ -7,10 +7,8 @@ import { ClassicStatusPage, TO_HOME } from "@/kit/StatusCard";
 import { useReportClientCrash } from "@/shared/hooks/useReportClientCrash";
 
 /**
- * The root boundary, above every layout but the root one: what failed here can be a frame itself, so it draws none,
- * only the status card on the page's ground, retrying in place, with the way to the start page beneath it, since no
- * frame is left to lead anywhere when the retry fails again. On the start page itself the way is left out: Next clears
- * a boundary only when the pathname changes, so a link to the same page would do nothing.
+ * No frame, since what failed can be a frame itself, and no way to the start page on the start page, since Next clears
+ * a boundary only when the pathname changes.
  */
 export default function ErrorBoundary({ error, retry }: { error: unknown; retry: () => void }) {
   useReportClientCrash(error);
