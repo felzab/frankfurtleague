@@ -490,6 +490,7 @@ export interface FLAccountErasureViewResponse {
   schiedsrichter: FLAccountErasureSchiedsrichter[];
   seats: FLAccountErasureSeat[];
   spieler: FLAccountErasureSpieler | null;
+  tells_the_holders: boolean;
 }
 
 export type FLAction = (typeof FLAction)[keyof typeof FLAction];
@@ -2080,6 +2081,7 @@ export interface FLErasureViewResponse {
   spiele: number;
   /** @minimum 0 */
   spieler: number;
+  tells_the_holders: boolean;
 }
 
 export type FLRefusedFieldIn = (typeof FLRefusedFieldIn)[keyof typeof FLRefusedFieldIn];

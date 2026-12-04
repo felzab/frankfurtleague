@@ -657,6 +657,10 @@
                 "type": "null"
               }
             ]
+          },
+          "tells_the_holders": {
+            "title": "Tells The Holders",
+            "type": "boolean"
           }
         },
         "required": [
@@ -666,7 +670,8 @@
           "bewerbungen",
           "registrierungen",
           "address_change",
-          "admin_tier"
+          "admin_tier",
+          "tells_the_holders"
         ],
         "title": "FLAccountErasureViewResponse",
         "type": "object"
@@ -4649,6 +4654,10 @@
             "minimum": 0.0,
             "title": "Spieler",
             "type": "integer"
+          },
+          "tells_the_holders": {
+            "title": "Tells The Holders",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4659,7 +4668,8 @@
           "registrierungen",
           "spiele",
           "address_change",
-          "grants"
+          "grants",
+          "tells_the_holders"
         ],
         "title": "FLErasureViewResponse",
         "type": "object"
