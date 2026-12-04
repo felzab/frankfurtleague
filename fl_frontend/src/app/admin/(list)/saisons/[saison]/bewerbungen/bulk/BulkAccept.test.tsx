@@ -31,7 +31,6 @@ const row = (id: string, name: string, duplicate = false) =>
     expected_kader: 16,
     wunschfarbe: "rot",
     wunschgegner: null,
-    people: 1,
     status: "submitted",
     seats_confirmed: 3,
   }) as FLBewerbungListRow;

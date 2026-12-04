@@ -57,7 +57,6 @@ const NOTHING_MOVED: FLPatchSpielDataResponse = {
   advanced_to: [],
   released_sides: [],
   version: 4,
-  recipients: null,
   voided_ergebnisse: [],
 };
 

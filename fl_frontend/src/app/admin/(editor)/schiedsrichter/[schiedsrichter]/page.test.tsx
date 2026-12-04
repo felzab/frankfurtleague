@@ -24,7 +24,6 @@ const unanswered = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResp
     confirmation: { sent_at: "2026-11-01", deadline: "2026-11-15" },
     einwilligung: null,
     inactive_since: null,
-    reactivation_mails_link: false,
     state: "valid",
     version: 2,
   },
