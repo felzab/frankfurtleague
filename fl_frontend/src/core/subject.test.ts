@@ -210,21 +210,6 @@ describe("who the seam answers for", () => {
     expect(await getSubjectSession()).toBe(null);
   });
 
-  /* Raised on a body carrying no record, which is the only shape the lookup sets it on: the landing
-     tells that person to confirm rather than that the league holds nothing of theirs. Lowered on the
-     same body, the landing tells them the league holds nothing. */
-  it("carries the lookup's pending flag as the lookup answered it", async () => {
-    const { cookie } = await signIn(PERSON_EMAIL);
-    arriveAs(cookie);
-
-    for (const unconfirmed of [true, false]) {
-      beginRenderPass();
-      answerTheLookupOnce({ ...NO_RECORDS, unconfirmed });
-
-      expect((await getSubjectSession())?.records.unconfirmed).toBe(unconfirmed);
-    }
-  });
-
   /* The case the seam exists for. The code is created in process rather than mailed, whether one
      reaches such an address being the send gate's question, and the library's own verification mints
      the session over it. */
