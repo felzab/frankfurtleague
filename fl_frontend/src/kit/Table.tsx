@@ -780,7 +780,6 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
               return (
                 <tr
                   key={row.id}
-                  data-kit-row
                   role="row"
                   className={table({ linked: leadsOn(row), muted: row.muted === true, ...kind }).row()}>
                   <Stretched>

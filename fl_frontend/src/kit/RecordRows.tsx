@@ -129,7 +129,6 @@ function RecordRow<Row extends EditorRow>({
   const control = (cell: RowCell<Row>) => cell.control({ row, name: `${box}.${cell.field}`, label: cell.label, change });
   return (
     <div
-      data-kit-row
       role="group"
       aria-labelledby={labelId}
       className={slots.row()}>

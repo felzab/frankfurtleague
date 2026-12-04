@@ -170,9 +170,7 @@ export function CardActRow({ href, name, chip, line, acts }: CardActRowProps) {
   const s = actRow({ opens: href !== undefined });
   const words = nameWithChips({ card: true });
   return (
-    <div
-      data-kit-row
-      className={href === undefined ? CARD_ROW_CLASSES : `${CARD_ROW_CLASSES} ${cardHover()}`}>
+    <div className={href === undefined ? CARD_ROW_CLASSES : `${CARD_ROW_CLASSES} ${cardHover()}`}>
       <span className={s.frame()}>
         <span className={s.words()}>
           <span className={words.line()}>

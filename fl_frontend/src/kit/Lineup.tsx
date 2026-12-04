@@ -343,7 +343,6 @@ export function Lineup({ players, value, nameless, onChange, startersMax, words,
                   return (
                     <tr
                       key={player.id}
-                      data-kit-row
                       className={lineup({ muted: player.gone !== undefined }).row()}>
                       <NameCell
                         player={player}
@@ -433,7 +432,6 @@ export function Lineup({ players, value, nameless, onChange, startersMax, words,
                 {rest.map((player) => (
                   <tr
                     key={player.id}
-                    data-kit-row
                     className={s.row()}>
                     <NameCell player={player} />
                     <FactCells player={player} />
