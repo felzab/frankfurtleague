@@ -2,7 +2,7 @@
 
 import { COPY } from "@/core/copy/shared";
 import { positionOptions, rolleOptions, stufeOptions } from "@/features/spieler/options";
-import { kaderName } from "@/features/spieler/spielerName";
+import { personName } from "@/features/spieler/spielerName";
 import { Dialog } from "@/kit/Dialog";
 import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
@@ -33,7 +33,7 @@ export function KaderRowDialog({
   rules: BoxRules;
   open: HeldOpen;
 }) {
-  const name = kaderName(row);
+  const name = personName(row);
   const where = { team_id: team, saison_id: saison, spieler_id: row.spieler_id };
 
   return (

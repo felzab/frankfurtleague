@@ -15,10 +15,10 @@ export function orderStufen(allowed: readonly FLSpielerStufe[]): FLSpielerStufe[
 }
 
 /**
- * A pupil as everyone but the public reads them: the surname whole, never the public initial, and the
- * first name alone where the record holds no surname.
+ * A person as everyone but the public reads them, a pupil, a contact or the holder of an account: the surname whole,
+ * never the public initial, and the first name alone where the record holds no surname.
  */
-export function kaderName({ first_name, last_name }: { first_name: string; last_name: string | null }): string {
+export function personName({ first_name, last_name }: { first_name: string; last_name: string | null }): string {
   return last_name === null ? first_name : `${first_name} ${last_name}`;
 }
 
@@ -43,7 +43,7 @@ export function byShirtNumber(one: { nummer: string | null }, other: { nummer: s
  * the public read withholds a name the consent does not publish.
  */
 export function spielerName({ first_name, last_name }: { first_name: string | null; last_name: string | null }): Words {
-  return first_name === null ? COPY.shared.anonymous : { record: kaderName({ first_name, last_name }) };
+  return first_name === null ? COPY.shared.anonymous : { record: personName({ first_name, last_name }) };
 }
 
 /**

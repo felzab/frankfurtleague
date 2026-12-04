@@ -9,7 +9,7 @@ import { ROUTES } from "@/core/routes";
 import { positionOptions, stufeOptions } from "@/features/spieler/options";
 import { getSpielerSaison } from "@/features/spieler/queries";
 import { rowState } from "@/features/spieler/rowChip";
-import { kaderName } from "@/features/spieler/spielerName";
+import { personName } from "@/features/spieler/spielerName";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -38,7 +38,7 @@ async function findSpieler(params: Props["params"]) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findSpieler(params), ({ id, saison, found }) =>
-    pageMetadata(ROUTES.adminSpielerRecord, ROUTES.adminSpielerRecord.path(saison, id), { title: { record: kaderName(found.person) } }),
+    pageMetadata(ROUTES.adminSpielerRecord, ROUTES.adminSpielerRecord.path(saison, id), { title: { record: personName(found.person) } }),
   );
 }
 
@@ -73,7 +73,7 @@ export default async function SpielerEditorPage({ params }: Props) {
 
   return (
     <SpielerEditor
-      title={{ record: kaderName(found.person) }}
+      title={{ record: personName(found.person) }}
       chip={chip}
       record={{ id, version: found.version, values: valuesOf(found) }}
       saison={saison}

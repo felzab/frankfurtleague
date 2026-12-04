@@ -5,7 +5,7 @@ import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getOpenRegistrierungen } from "@/features/registrierungen/queries";
 import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
-import { kaderName } from "@/features/spieler/spielerName";
+import { personName } from "@/features/spieler/spielerName";
 import { ListPage } from "@/kit/ListPage";
 import { CONFIRMED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -35,12 +35,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function admissionOf(row: FLOpenRegistrierung): Admission {
   if (!row.admissible) return { kind: "locked", reason: COPY.shared.afterConfirmation };
   if (row.kader_full) return { kind: "locked", reason: COPY.kader.full };
-  if (row.person?.deviates_from === true) return { kind: "asks", spieler_id: row.person.spieler_id, name: kaderName(row.person) };
+  if (row.person?.deviates_from === true) return { kind: "asks", spieler_id: row.person.spieler_id, name: personName(row.person) };
   return { kind: "once", spieler_id: row.person?.spieler_id ?? null };
 }
 
 function rowOf(row: FLOpenRegistrierung): RegistrierungRow {
-  const name = kaderName(row);
+  const name = personName(row);
   const notes = [...(row.person === null ? [] : [WORDS.returning]), ...(row.nummer_double ? [COPY.kader.nummerDouble] : [])];
   const line = notes.length === 0 ? undefined : COPY.shared.line(notes);
   const received = { record: formatDate(dayOf(row.submitted_at)) };

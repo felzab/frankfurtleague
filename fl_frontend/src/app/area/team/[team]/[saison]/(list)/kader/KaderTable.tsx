@@ -6,7 +6,7 @@ import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { rowState } from "@/features/spieler/rowChip";
-import { byShirtNumber, kaderName, rolleMarkOf } from "@/features/spieler/spielerName";
+import { byShirtNumber, personName, rolleMarkOf } from "@/features/spieler/spielerName";
 import { ListTable } from "@/kit/ListTable";
 
 import { KaderRowDialog } from "./KaderRowDialog";
@@ -22,7 +22,7 @@ function rowsOf(kader: readonly FLKaderRow[], open: (row: FLKaderRow) => void): 
     const mark = rolleMarkOf(row.rolle);
     return {
       id: row.spieler_id,
-      name: { record: kaderName(row) },
+      name: { record: personName(row) },
       // A role an ausgetragen row held is no longer the squad's: the write frees it for another live row.
       ...(isLive && mark !== undefined ? { mark } : {}),
       chip: rowState(row),

@@ -7,7 +7,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { matchName, whenOf } from "@/features/spiele/blocks";
-import { kaderName } from "@/features/spieler/spielerName";
+import { personName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
 import { ListPage } from "@/kit/ListPage";
 import { PressAct } from "@/kit/PressAct";
@@ -132,7 +132,7 @@ function registrierungRow(row: FLTeamPanelRegistrierung): Row {
       : line([row.position === null ? null : { record: row.position }, row.stufe === null ? null : { record: row.stufe }]);
   return {
     id: row.registrierung_id,
-    name: { record: kaderName(row) },
+    name: { record: personName(row) },
     ...(row.admissible ? {} : { chip: UNCONFIRMED_CHIP }),
     ...(plays === null ? {} : { line: plays }),
   };

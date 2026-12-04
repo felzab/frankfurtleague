@@ -6,7 +6,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { getAdminSaisons } from "@/features/saisons/queries";
 import { getSpielerAdmin } from "@/features/spieler/queries";
 import { rowState } from "@/features/spieler/rowChip";
-import { kaderName } from "@/features/spieler/spielerName";
+import { personName } from "@/features/spieler/spielerName";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -37,7 +37,7 @@ const STATE_OPTIONS = (Object.keys(STATES) as State[]).map((id) => ({ id, label:
 function rowOf(saison: string, row: FLSpielerAdminRow): TableRow {
   return {
     id: row.spieler_id,
-    name: { record: kaderName(row) },
+    name: { record: personName(row) },
     href: ROUTES.adminSpielerRecord.path(saison, row.spieler_id),
     chip: rowState(row),
     muted: row.inactive_since !== null,

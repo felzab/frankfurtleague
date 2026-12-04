@@ -15,7 +15,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSubjectSession } from "@/core/subject";
 import { getErasureView } from "@/features/account/queries";
-import { kaderName } from "@/features/spieler/spielerName";
+import { personName } from "@/features/spieler/spielerName";
 import { linkInvalid } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
@@ -89,7 +89,7 @@ function factsOf(email: string, passkeys: number, view: FLAccountErasureViewResp
   const records = new Map<Copy, Words[]>();
   const add = (label: Copy, record: Words) => records.set(label, [...(records.get(label) ?? []), record]);
 
-  if (spieler !== null) add(ENTRIES.spieler, { record: kaderName(spieler) });
+  if (spieler !== null) add(ENTRIES.spieler, { record: personName(spieler) });
   for (const { name } of schiedsrichter) add(ENTRIES.schiedsrichter, { record: name });
   for (const { seat, team_name, saison_id } of seats) {
     add(ENTRIES.seats([seat]), ENTRIES.teamSeason({ record: team_name }, COPY.shared.saisonName(saison_id)));

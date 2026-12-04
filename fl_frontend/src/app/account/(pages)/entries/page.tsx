@@ -6,7 +6,7 @@ import { dayOf, formatDate, formatEuro } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { requireAccountSession } from "@/features/account/account";
 import { getAccountEinwilligungen } from "@/features/account/queries";
-import { kaderName } from "@/features/spieler/spielerName";
+import { personName } from "@/features/spieler/spielerName";
 import { AccountPage } from "@/kit/AccountPage";
 import { EmptyBox } from "@/kit/EmptyState";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -42,7 +42,7 @@ function seatFacts(persons: readonly FLAccountSeatPerson[], season: Fact | null,
   // Two spellings would read as two „Name“ rows nobody can tell apart, so each names the seats storing it.
   const labelOf = (label: Copy, seats: readonly FLKontaktSeat[]) => (spellings.size === 1 ? label : WORDS.seatFact(label, seats));
   return [...spellings.values()].flatMap(({ person, seats }, index) => [
-    fact(labelOf(COPY.shared.name, seats), `${person.first_name} ${person.last_name}`),
+    fact(labelOf(COPY.shared.name, seats), personName(person)),
     birthday(person.birth_date, labelOf(COPY.shared.facts.birthday, seats)),
     ...(index === 0 ? [...(season === null ? [] : [season]), { label: COPY.team.seat, value: COPY.team.seatsHeld(held) }] : []),
     fact(labelOf(COPY.shared.facts.phone, seats), person.phone),
@@ -79,7 +79,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
             // By the person's role, as the referee's box is: „Kader“ would name the whole squad.
             title: COPY.shared.spieler,
             description: WORDS.description.own,
-            facts: [fact(COPY.shared.name, kaderName(spieler)), birthday(spieler.birth_date)],
+            facts: [fact(COPY.shared.name, personName(spieler)), birthday(spieler.birth_date)],
             ...saved({ kind: "spieler" }, spieler.evidence_state, SPIELER_TEXT_VERSIONS),
             scope: spieler.einwilligung.scope,
             media: spieler.einwilligung.media,
@@ -110,7 +110,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     title: COPY.page.registrierung,
     description: WORDS.description.own,
     facts: [
-      fact(COPY.shared.name, kaderName(row)),
+      fact(COPY.shared.name, personName(row)),
       birthday(row.birth_date),
       // The team's season, or the season alone where the team no longer stands.
       fact(
