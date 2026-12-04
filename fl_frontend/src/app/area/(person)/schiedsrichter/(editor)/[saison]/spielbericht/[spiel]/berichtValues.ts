@@ -8,7 +8,6 @@ import type {
   FLSpielberichtSchiedsrichterResponse,
   FLSpielSide,
 } from "@/core/generated/client/types";
-import type { EditorSave } from "@/kit/useEditor";
 
 /**
  * The player list's first entry on a goal and a card, a player nobody can name, which the write takes as a null player;
@@ -74,18 +73,6 @@ export function valuesOf({ bericht, kader, sides_changed: changed, spiel }: Read
     })),
     remarks: bericht.remarks ?? "",
   };
-}
-
-/**
- * What a save sends, the whole form on the report's first save. The editor counts its changes against the values the
- * form opened at, so an event the form opened at from the league's match, saved untouched, would otherwise reach the
- * write as no change, and the write would store the empty report's none in its place.
- */
-export function wholeOnFirstSave(
-  opened: BerichtValues,
-  sent: EditorSave<BerichtValues, number | null>,
-): EditorSave<BerichtValues, number | null> {
-  return sent.version === null ? { ...sent, changes: { ...opened, ...sent.changes } } : sent;
 }
 
 /** Each side's goals as the write counts them from the goals entered: a row whose side is not chosen counts for neither. */
