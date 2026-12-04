@@ -37,7 +37,7 @@ export function buildAddressChangeEmail({ way, holder }: FLAddressChangeLinkData
       subjectLine,
       origin,
       paragraphs: [
-        holder === null ? [WORDS.new.question] : [WORDS.new.question, ACCOUNT_COPY.address.holderWait(HOLDER_WAIT[holder])],
+        holder === null ? [WORDS.new.question] : [WORDS.new.question, SERVER_COPY.mail.addressChange.holderWait(HOLDER_WAIT[holder])],
         LINK_VALID,
       ],
       button,
@@ -61,7 +61,7 @@ export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNo
   // The person's own change asks the address on file first: its link confirms or declines the change.
   if (way === "account") {
     // One wording for the mail's subject and its button, the act the mail asks for.
-    const confirm = COPY.shared.withObject(WORDS.change, "confirm");
+    const confirm = COPY.shared.withObject(COPY.shared.addressChange.change, "confirm");
     return {
       audience: "security",
       subjectLine: confirm,
@@ -69,7 +69,7 @@ export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNo
       paragraphs: [
         [
           WORDS.previous.question,
-          holder === null ? SERVER_COPY.mail.addressChange.previousEffect : ACCOUNT_COPY.address.holderWait(HOLDER_WAIT[holder]),
+          holder === null ? SERVER_COPY.mail.addressChange.previousEffect : SERVER_COPY.mail.addressChange.holderWait(HOLDER_WAIT[holder]),
         ],
         LINK_VALID,
       ],
@@ -77,13 +77,13 @@ export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNo
     };
   }
 
-  const { noticeSubject, noticeLead, noticeWait, noticeStop } = SERVER_COPY.mail.addressChange.administrator;
+  const { noticeSubject, noticeLead, waits, noticeStop } = SERVER_COPY.mail.addressChange.administrator;
   return {
     audience: "security",
     // Telling of the change and asking nothing: a real holder refuses a pretext by the stop alone.
     subjectLine: noticeSubject,
     origin,
-    paragraphs: [[noticeLead, noticeWait(ADDRESS_CHANGE_WAITING_PERIOD), noticeStop]],
+    paragraphs: [[noticeLead, waits(ADDRESS_CHANGE_WAITING_PERIOD), noticeStop]],
     // The stop: no link approves anything.
     button: { label: ACCOUNT_COPY.address.stop, href: mailedLinkTo(origin, ROUTES.addressChangeConfirmation, stopToken) },
   };

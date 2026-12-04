@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
@@ -28,8 +27,6 @@ type Props = PageProps<"/area/team/[team]/[saison]/spiele/[spiel]">;
 
 const address = ({ team, saison, spiel }: { team: string; saison: string; spiel: string }) => ROUTES.teamAufstellung.path(team, saison, spiel);
 
-const read = cache(getAufstellungSelf);
-
 /** The refusal of a line-up's read to a person holding no seat on the club in the fixture's own season. */
 const NO_SEAT_THEN: ReadonlySet<Code> = new Set<Code>(["role_not_held"]);
 
@@ -40,7 +37,7 @@ const NO_SEAT_THEN: ReadonlySet<Code> = new Set<Code>(["role_not_held"]);
 async function lineupAt(params: Props["params"], team: string, saison: string): Promise<FLAufstellungResponse | null> {
   const spiel = await objectIdParamOf(params, "spiel");
   if (spiel === null) return null;
-  const found = await read(spiel, team).catch((error: unknown) => {
+  const found = await getAufstellungSelf(spiel, team).catch((error: unknown) => {
     if (refusedAs(error, NO_SEAT_THEN)) return null;
     throw error;
   });

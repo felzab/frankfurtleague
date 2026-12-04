@@ -280,7 +280,7 @@ export function SaisonEditor({
       // The start fixes the points and the tiebreak; a no-show's goals stay open all season.
       fields: (
         <>
-          <FieldRows label={WORDS.punkte}>
+          <FieldRows label={COPY.shared.punkte}>
             <TextField
               label={WORDS.winPoints}
               name="rules.win_points"
@@ -476,7 +476,7 @@ export function SaisonEditor({
                   facts={[
                     ...drawCounts,
                     {
-                      label: WORDS.drawnOn,
+                      label: COPY.shared.toast.done.create,
                       value: { record: formatDate(facts.spielplan.drawnOn) },
                       figures: true,
                     },
@@ -485,8 +485,9 @@ export function SaisonEditor({
               ),
           },
         ]),
-    // A finished season's swap and replacement are acts it cannot run, and their pickers hold no record, so both boxes go.
-    ...(isClosed
+    // The swap and the replacement run only before the start, which a played match fixes for good, so once one has taken
+    // place, as on a finished season's page, both are acts the season can never run again and both boxes go.
+    ...(isClosed || facts.takenPlace
       ? []
       : [
           {

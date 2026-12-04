@@ -418,11 +418,13 @@ export const SAISONLESS_PAGES = [
  * standard: drawn in place there rather than sent on, so every link to a root is already the page. At a root the frame
  * marks the Übersicht's entry and works in the standard season, whatever season an address named before.
  */
-export const ROLE_ROOTS: Partial<Record<keyof typeof ROUTES, `/${string}`>> = {
+const ROOTS = {
   adminOverview: ROUTES.admin.path(),
   spielerOverview: ROUTES.areaSpieler.path(),
   schiedsrichterOverview: ROUTES.areaSchiedsrichter.path(),
-};
+} as const;
+// Each root named by its Übersicht for a reader that knows the role, and none for any other page's key.
+export const ROLE_ROOTS: typeof ROOTS & Partial<Record<keyof typeof ROUTES, `/${string}`>> = ROOTS;
 
 /** The league's own pages and its legal pages, in the order the classic footer lists them. */
 export const LIGA_PAGES = ["about", "contact", "sponsors"] as const satisfies ReadonlyArray<keyof typeof ROUTES>;

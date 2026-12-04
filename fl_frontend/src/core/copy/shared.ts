@@ -327,6 +327,7 @@ export const COPY = catalogue({
      */
     rolleMark: { kapitaen: "C", co_kapitaen: "Co" } satisfies Record<FLSpielerRolle, string>,
     tore: "Tore",
+    punkte: "Punkte",
     name: "Name",
     firstName: "Vorname",
     lastName: "Nachname",
@@ -511,7 +512,6 @@ export const COPY = catalogue({
     /** The select in the Trainer's box, whose two other entries are `seatName`'s. */
     trainerAlso: {
       label: "Übernimmt zugleich",
-      description: "Eine Person kann 2\u00A0Rollen haben.",
       none: "Kein weiterer Sitz",
     },
   },
@@ -546,10 +546,9 @@ export const COPY = catalogue({
       abgebrochen: "Abgebrochen",
       annulliert: "Annulliert",
       /**
-       * What the event means for the result, under its name in the pop-up's callout, which the name does not
-       * repeat: a match called off or struck out awards nothing, a no-show awards the side that turned up the
-       * forfeit the season's rules set, which the score shows, and an abandoned match owes a result until one is
-       * entered.
+       * What the event means for the result, under its name in the match's callout and in its mail: a match called off
+       * or struck out awards nothing, and an abandoned match owes a result until one is entered. A no-show's award, the
+       * forfeit the season's rules set, is the mail's alone, since the callout stands under the score that shows it.
        */
       consequence: {
         notScored: "Das Spiel wird nicht gewertet.",
@@ -586,7 +585,7 @@ export const COPY = catalogue({
     wins: (team: Words, score: Copy) => `${textOf(team)} gewinnt ${score}`,
     drawn: (score: Copy) => `Unentschieden ${score}`,
     noResult: "Noch kein Ergebnis",
-    preview: (pairing: Copy, when: Copy, result: Copy) => lineOf([pairing, when, result]),
+    preview: (pairing: Copy, when: Copy, result: Copy | null) => lineOf([pairing, when, result]),
 
     answer: "Antwort",
     appointment: "Termin",
@@ -598,6 +597,8 @@ export const COPY = catalogue({
 
   /** A squad row's fields, one word each wherever a person meets them. */
   kader: {
+    /** A squad at its cap: the registration page's end and the lock on „Aufnehmen“. */
+    full: "Der Kader ist voll",
     search: searchLabel(SPIELER),
     nummer: "Nummer",
     position: "Position",
@@ -654,8 +655,6 @@ export const COPY = catalogue({
 
     liga: "Liga",
     legal: "Rechtliches",
-    /** The footer's way to the application's address, which answers whether or not a window is open. */
-    bewerbung: "Bewerbung",
     oberstufenliga: "Die Frankfurter Oberstufenliga",
     supportedBy: "Mit Unterstützung von",
     instagram: "Instagram",

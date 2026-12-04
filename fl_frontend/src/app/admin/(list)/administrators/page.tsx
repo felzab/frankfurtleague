@@ -266,7 +266,6 @@ function addOf({ reader, readerIsOwner }: Access): ListCreate {
         label={ADDRESS}
         name="email"
         kind="email"
-        description={COPY.shared.field.format(COPY.shared.field.exampleAddress)}
       />
     ),
   };

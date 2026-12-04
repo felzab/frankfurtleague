@@ -1,5 +1,6 @@
 import "server-only";
 
+import { COPY } from "@/core/copy/shared";
 import { refusedAs } from "@/core/errors";
 import { registrierungenPostInvitationView } from "@/core/generated/client/sdk";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -39,6 +40,6 @@ export function endOf(view: FLInvitationViewResponse): EndState | null {
       : { tone: "info", title: WORDS.closed, next: TO_HOME };
   }
   if (!view.team_entered) return { tone: "info", title: WORDS.teamNotEntered, next: TO_HOME };
-  if (!view.kader_free) return { tone: "info", title: WORDS.kaderFull, next: TO_HOME };
+  if (!view.kader_free) return { tone: "info", title: COPY.kader.full, next: TO_HOME };
   return null;
 }

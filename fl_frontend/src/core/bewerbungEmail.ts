@@ -1,6 +1,7 @@
 import "server-only";
 
 import { CONFIRMATION_DEADLINE_DAYS } from "./bounds";
+import { ACCOUNT_COPY } from "./copy/account";
 import { COPY } from "./copy/shared";
 import { dayOf, formatDateLong } from "./format";
 import { mailedLinkTo, ROUTES } from "./routes";
@@ -116,9 +117,9 @@ export function buildDeletionNoticeEmail({ saison_id }: FLDeletionNoticeData, { 
   if (saison_id === null) {
     return {
       audience: "notice",
-      subjectLine: SERVER_COPY.accountErasure.done,
+      subjectLine: ACCOUNT_COPY.erasure.done,
       origin,
-      paragraphs: [[SERVER_COPY.mail.deletion.account]],
+      paragraphs: [[ACCOUNT_COPY.erasure.description]],
     };
   }
 

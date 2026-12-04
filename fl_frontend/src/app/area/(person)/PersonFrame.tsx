@@ -1,5 +1,5 @@
 import { COPY } from "@/core/copy/shared";
-import { ROUTES } from "@/core/routes";
+import { ROLE_ROOTS, ROUTES } from "@/core/routes";
 import { readAccount } from "@/features/account/account";
 import { readOwnSaisons } from "@/features/roles/queries";
 import { GuardedRailFrame } from "@/kit/GuardedRailFrame";
@@ -34,12 +34,12 @@ const FRAMES = {
   spieler: {
     groups: [{ entries: [{ id: "overview", label: ROUTES.spielerOverview.title, saison: "spielerOverview", icon: "overview" }] }],
     role: COPY.shared.spieler,
-    saison: { home: "spielerOverview", withoutSaison: ROUTES.areaSpieler.path() },
+    saison: { home: "spielerOverview", withoutSaison: ROLE_ROOTS.spielerOverview },
   },
   schiedsrichter: {
     groups: [{ entries: [{ id: "overview", label: ROUTES.schiedsrichterOverview.title, saison: "schiedsrichterOverview", icon: "overview" }] }],
     role: COPY.shared.schiedsrichter,
-    saison: { home: "schiedsrichterOverview", withoutSaison: ROUTES.areaSchiedsrichter.path() },
+    saison: { home: "schiedsrichterOverview", withoutSaison: ROLE_ROOTS.schiedsrichterOverview },
   },
 } as const satisfies Record<string, Frame>;
 

@@ -1,5 +1,3 @@
-import { cache } from "react";
-
 import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
@@ -28,8 +26,7 @@ const WORDS = AREA_COPY.team.registrierung;
 const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.teamRegistrierungen.path(team, saison);
 
 /** Keyed on the seat's two ids rather than the seat, since `cache` compares its arguments by identity. */
-const registrierungenRead = cache(getOpenRegistrierungen);
-const registrierungenOf = (seat: TeamSeat) => registrierungenRead(seat.team_id, seat.saison_id);
+const registrierungenOf = (seat: TeamSeat) => getOpenRegistrierungen(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(params, address, registrierungenOf, async () => pageMetadata(ROUTES.teamRegistrierungen, address(await params)));
@@ -42,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 function admissionOf(row: FLOpenRegistrierung): Admission {
   if (!row.admissible) return { kind: "locked", reason: COPY.shared.afterConfirmation };
-  if (row.kader_full) return { kind: "locked", reason: WORDS.kaderFull };
+  if (row.kader_full) return { kind: "locked", reason: COPY.kader.full };
   if (row.person?.deviates_from === true) return { kind: "asks", spieler_id: row.person.spieler_id, name: kaderName(row.person) };
   return { kind: "once", spieler_id: row.person?.spieler_id ?? null };
 }

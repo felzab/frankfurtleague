@@ -29,7 +29,7 @@ export const TO_SIGN_IN = { label: COPY.shared.verb.signIn, href: ROUTES.signIn.
  */
 export const END = {
   confirmed: { tone: "success", title: WORDS.confirmed, next: TO_SIGN_IN },
-  objected: { tone: "danger", title: WORDS.objected, next: TO_HOME },
+  objected: { tone: "danger", title: COPY.shared.state.objected, next: TO_HOME },
 } as const satisfies Readonly<Record<string, EndState>>;
 
 /**

@@ -30,10 +30,10 @@ const box = tv({
 
 export type CalloutProps = {
   tone: "info" | "warn" | "danger";
-  /** A short head in the hue, where the sentence needs one. */
+  /** A short head in the hue, where the sentence needs one, or the whole box where the head says all there is. */
   title?: Copy;
   /** A sentence of the catalogue's, or a record's own text, shown as it was stored. */
-  text: Words;
+  text?: Words;
   size?: "small" | "text";
 };
 
@@ -43,7 +43,7 @@ export function Callout({ tone, title, text, size }: CalloutProps) {
   return (
     <div className={root()}>
       {title !== undefined && <p className={heading()}>{title}</p>}
-      <p>{textOf(text)}</p>
+      {text !== undefined && <p>{textOf(text)}</p>}
     </div>
   );
 }

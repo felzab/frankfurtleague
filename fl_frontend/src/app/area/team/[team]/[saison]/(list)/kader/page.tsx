@@ -1,5 +1,3 @@
-import { cache } from "react";
-
 import { boxRulesOf } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
@@ -23,8 +21,7 @@ const WORDS = COPY.kader;
 const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.teamKader.path(team, saison);
 
 /** Keyed on the seat's two ids rather than the seat, since `cache` compares its arguments by identity. */
-const kaderRead = cache(getKader);
-const kaderOf = (seat: TeamSeat) => kaderRead(seat.team_id, seat.saison_id);
+const kaderOf = (seat: TeamSeat) => getKader(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(params, address, kaderOf, async () => pageMetadata(ROUTES.teamKader, address(await params)));

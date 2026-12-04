@@ -51,7 +51,7 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
     facts: [
       { label: COPY.shared.facts.team, value: { record: view.team } },
       { label: COPY.shared.facts.school, value: { record: view.schule } },
-      { label: COPY.shared.saison, value: COPY.shared.saisonName(view.saison_id) },
+      { label: COPY.shared.saison, value: { record: view.saison_id } },
     ],
     sentence: SERVER_COPY.paragraph(WORDS.opening({ record: view.team }, view.saison_id), WORDS.stored),
     more: WORDS.more,

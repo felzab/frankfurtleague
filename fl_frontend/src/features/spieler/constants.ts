@@ -72,14 +72,14 @@ export function publicPupilRow(
 /**
  * The heads of a public pupils' table: the name, then the number and the position, both also on the row's line, which a
  * phone shows in the columns' place, since the row opens nothing. A client module reads this file, so the page hands in
- * the labels from the server's catalogue.
+ * the number's label from the server's catalogue.
  */
-export function publicPupilHead(column: { name: Copy; nummer: Copy; position: Copy }): Pick<TableHead, "nameLabel" | "columns"> {
+export function publicPupilHead(nummer: Copy): Pick<TableHead, "nameLabel" | "columns"> {
   return {
-    nameLabel: column.name,
+    nameLabel: COPY.shared.name,
     columns: [
-      { key: "nummer", label: column.nummer, figures: true, narrow: true, onLine: "labelled", width: "count" },
-      { key: "position", label: column.position, hideOnPhone: true, onLine: "value", width: "word" },
+      { key: "nummer", label: nummer, figures: true, narrow: true, onLine: "labelled", width: "count" },
+      { key: "position", label: COPY.kader.position, hideOnPhone: true, onLine: "value", width: "word" },
     ],
   };
 }

@@ -5,6 +5,7 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { formatInstantShort } from "@/core/format";
 import { ROUTES } from "@/core/routes";
+import { SERVER_COPY } from "@/core/serverCopy";
 import { getAddressChanges } from "@/features/address-change/queries";
 import { deliveryChip } from "@/features/bewerbungen/deliveryState";
 import { ListPage } from "@/kit/ListPage";
@@ -121,7 +122,7 @@ export default function AddressChangesPage() {
         act: { verb: "enter", object: COPY.shared.addressChange.change },
         run: startLostMailboxChange,
         rules: boxRulesOf(startLostMailboxChange),
-        consequence: WORDS.startConsequence(ADDRESS_CHANGE_WAITING_PERIOD),
+        consequence: SERVER_COPY.mail.addressChange.administrator.waits(ADDRESS_CHANGE_WAITING_PERIOD),
         facts: [{ label: ADMIN_COPY.facts.mailTo, value: ADMIN_COPY.mailTo.bothAddresses }],
         touch: { holder },
         children: <StartFields running={changes.map(({ address }) => address)} />,

@@ -50,8 +50,9 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
   a record's is `Words`.
 - **Every date, time, number, amount and score goes through `fl_frontend/src/core/format.ts`, and
   every season's name through `COPY.shared.saisonName`, or `COPY.shared.saisonNameBound` inside a
-  phrase binding a word to it**, and the current time is read through
-  `fl_frontend/src/core/clock.ts :: now` alone. Parsing a given date is not reading the clock.
+  phrase binding a word to it**, save the year under a „Saison“ label, and the current time is read
+  through `fl_frontend/src/core/clock.ts :: now` alone. Parsing a given date is not reading the
+  clock.
 
 ## Every sentence passes the one test
 
@@ -206,11 +207,12 @@ kit places an answer, its module's docstring says.
 `fl_frontend/src/core/format.ts` holds each form beside the function writing it: a date in a list or
 a field message, a date in a sentence or a mail, a time, a moment, a range, a number, an amount and
 a score. A season's name is the catalogue's `COPY.shared.saisonName`, since its id is its year and
-needs no formatting. Inside a phrase binding a word to it, such as „Gültig bis Saison 2027“, it is
-`COPY.shared.saisonNameBound`, whose space is a no-break space, so a line never parts the word from
-its year; a mail's subject, a tab's title and words a person matches as typed keep the plain space.
-A moment in a list's form, „07.11.2026, 18:04“, is one fact the same way: `formatInstantShort` binds
-its date to its time. Two rules no function states:
+needs no formatting. A facts row labelled „Saison“ shows the year alone, „2028“, since its label
+already names the season. Inside a phrase binding a word to it, such as „Gültig bis Saison 2027“, it
+is `COPY.shared.saisonNameBound`, whose space is a no-break space, so a line never parts the word
+from its year; a mail's subject, a tab's title and words a person matches as typed keep the plain
+space. A moment in a list's form, „07.11.2026, 18:04“, is one fact the same way:
+`formatInstantShort` binds its date to its time. Two rules no function states:
 
 - **A dash appears in three places**: a range's, which the locale writes, dropping what both ends
   share; a value not there yet, `noValue`; and between a pairing's two sides where no score stands,

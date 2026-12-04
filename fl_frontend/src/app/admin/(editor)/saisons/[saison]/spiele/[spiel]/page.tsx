@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
@@ -10,7 +9,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
-import { adminSpielChipOf, eventOf, previewOf, quelleWords } from "@/features/spiele/blocks";
+import { adminMatchName, adminSpielChipOf, eventOf, previewOf, quelleWords } from "@/features/spiele/blocks";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { byMinute, creditedSide, isNoShow } from "@/features/spiele/result";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
@@ -64,8 +63,6 @@ const REPORT_HEAD: TableHead = {
   ],
 };
 
-const read = cache(getAdminSpiel);
-
 /**
  * The fixture the address names, as every season page reads its record: `null` for a malformed id, for none by it,
  * and for one of another season.
@@ -73,15 +70,11 @@ const read = cache(getAdminSpiel);
 async function findSpiel(params: Props["params"]): Promise<FLSpieleAdminSingleResponse | null> {
   const spiel = await adminIdParamOf(params, "spiel");
   const { saison } = await params;
-  const view = spiel === null ? null : await read(spiel);
+  const view = spiel === null ? null : await getAdminSpiel(spiel);
   return view === null || view.spiel.saison_id !== saison ? null : view;
 }
 
-/** A match is named by its two teams, as its own page is, and by its number while a side is still open. */
-const nameOf = (spiel: FLSpielJoinedAdmin) =>
-  spiel.team1 === null || spiel.team2 === null
-    ? WORDS.number(spiel.spiel_nr)
-    : ROUTES.adminSpiel.title({ record: spiel.team1.name }, { record: spiel.team2.name });
+const nameOf = (spiel: FLSpielJoinedAdmin) => adminMatchName(spiel, WORDS.number);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findSpiel(params), ({ spiel }) =>
@@ -115,7 +108,7 @@ function berichtRows(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): 
         name: scorerOf(bericht, tor.spieler_id),
         ...(plaque === null ? {} : { plaque: { record: plaque } }),
         cells: {
-          event: tor.eigentor ? words.eigentor : words.tor,
+          event: tor.eigentor ? words.eigentor : COPY.spielplan.goal,
           minute: { record: tor.minute },
           score: COPY.spielplan.score(score, null),
         },

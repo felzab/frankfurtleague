@@ -140,7 +140,6 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
                 answer its lane's rule requires it. */}
             <ComboBox
               label={COPY.shared.facts.school}
-              description={bewerbung.schoolDescription}
               name={switchedOn ? undefined : "team_id"}
               isDisabled={switchedOn}
               options={schools}
@@ -184,7 +183,6 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
           {seat === "trainer" && (
             <Select
               label={team.trainerAlso.label}
-              description={team.trainerAlso.description}
               name="kontakte.trainer_is_also"
               value={trainerAlso}
               onChange={(value) => setTrainerAlso(value ?? "")}

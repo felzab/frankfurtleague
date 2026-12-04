@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
@@ -25,12 +24,9 @@ type Props = PageProps<"/admin/saisons/[saison]/spiele">;
 
 const WORDS = ADMIN_COPY.spiel;
 
-/** The season's fixtures by matchday, `null` for a season the league does not hold. */
-const read = cache(getAdminSpielplan);
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { saison } = await params;
-  return metadataFor(read(saison), () => pageMetadata(ROUTES.adminSpiele, ROUTES.adminSpiele.path(saison)));
+  return metadataFor(getAdminSpielplan(saison), () => pageMetadata(ROUTES.adminSpiele, ROUTES.adminSpiele.path(saison)));
 }
 
 /**
@@ -62,7 +58,7 @@ export default function SpielePage({ params, searchParams }: Props) {
 
 async function readSpieltage(params: Props["params"], searchParams: Props["searchParams"]): Promise<SpieltageContent> {
   const { saison } = await params;
-  const spielplan = await read(saison);
+  const spielplan = await getAdminSpielplan(saison);
   if (spielplan === null) notFound();
   const { spieltage, current_spieltag_id: current } = spielplan;
   const nameOf = spieltagNamer(spieltage);

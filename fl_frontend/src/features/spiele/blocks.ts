@@ -101,6 +101,15 @@ const sideName = (name: string | null): Words => (name === null ? COPY.spielplan
 /** A match by its two sides, as every page about one match is titled, its tab and a row leading to it alike. */
 export const matchName = (team1: string | null, team2: string | null): Copy => COPY.page.spiel(sideName(team1), sideName(team2));
 
+/**
+ * A match as the administration names it: by its two clubs, else by its number while a side is open, in the words the
+ * administration's catalogue hands in, since a module a visitor's page reads may not import it.
+ */
+export const adminMatchName = (
+  { team1, team2, spiel_nr }: Pick<FLSpielJoined, "team1" | "team2" | "spiel_nr">,
+  numbered: (nr: number) => Copy,
+): Copy => (team1 === null || team2 === null ? numbered(spiel_nr) : matchName(team1.name, team2.name));
+
 /** The strip's title of a page about one match, named as `matchName` names it. */
 export const matchTitle = (team1: string | null, team2: string | null): PageTitle => ({
   route: "spiel",
@@ -128,13 +137,14 @@ function resultOf(spiel: Played): Pick<SpielRowProps, "result"> {
 export const whenOf = (spiel: Pick<FLSpielJoined, "date" | "time">): Copy => COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
 
 /**
- * The match editor's Vorschau: the match as it is stored, its pairing, when it is played and its result, else the
- * event that leaves it none, else that none is stored yet. A fact about the record, never its unsaved changes.
+ * The match editor's Vorschau: the match as it is stored, its pairing, when it is played and its result, else that none
+ * is stored yet; an event that leaves it none adds nothing, since the editor's chip names it.
  */
 export function previewOf(spiel: Sides & Played & Pick<FLSpielJoined, "date" | "time" | "sonderereignis">): Copy {
   const { team1, team2 } = sidesOf(spiel);
   const tore = toreOf(spiel);
-  const result = tore === null ? (eventOf(spiel)?.title ?? COPY.spielplan.noResult) : COPY.spielplan.score(tore, spiel.elfmeterschiessen);
+  const result =
+    tore !== null ? COPY.spielplan.score(tore, spiel.elfmeterschiessen) : spiel.sonderereignis === null ? COPY.spielplan.noResult : null;
   return COPY.spielplan.preview(COPY.page.spiel(team1.name, team2.name), whenOf(spiel), result);
 }
 
@@ -304,18 +314,17 @@ function sonderereignisOf(sonderereignis: FLSonderereignis, names: Names): Copy 
 
 /**
  * What befell the match, for the callout under its head: what happened, and under it what that means for the
- * result; `null` where the match is simply played. A no-show's consequence names the side that turned up.
+ * result; `null` where the match is simply played. A no-show says nothing more, its awarded score standing above it.
  */
-export function eventOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">): { title: Copy; text: Copy } | null {
+export function eventOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">): { title: Copy; text?: Copy } | null {
   const sonderereignis = spiel.sonderereignis;
   if (sonderereignis === null) return null;
   const title = sonderereignisOf(sonderereignis, namesOf(spiel));
   const { consequence } = COPY.spielplan.sonderereignis;
   switch (sonderereignis) {
     case "nichtantreten_team1":
-      return { title, text: consequence.nichtantreten(sidesOf(spiel).team2.name) };
     case "nichtantreten_team2":
-      return { title, text: consequence.nichtantreten(sidesOf(spiel).team1.name) };
+      return { title };
     case "abgebrochen":
       return { title, text: spiel.ergebnis === null ? consequence.abgebrochenOpen : consequence.abgebrochenScored };
     case "ausgefallen":

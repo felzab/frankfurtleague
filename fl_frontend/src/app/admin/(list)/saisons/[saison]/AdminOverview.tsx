@@ -8,6 +8,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonOverview } from "@/features/saisons/queries";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
+import { adminMatchName } from "@/features/spiele/blocks";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { KONTAKT_SEATS } from "@/features/teams/constants";
 import { ListPage } from "@/kit/ListPage";
@@ -25,12 +26,6 @@ import type { ReactElement } from "react";
 const WORDS = SERVER_COPY.overview;
 const SPIEL = ADMIN_COPY.spiel;
 
-/** A fixture by its two clubs, as the match editor names it, and by its number while a side is still open. */
-const nameOf = (spiel: FLSpielJoinedAdmin): Copy =>
-  spiel.team1 === null || spiel.team2 === null
-    ? SPIEL.number(spiel.spiel_nr)
-    : ROUTES.adminSpiel.title({ record: spiel.team1.name }, { record: spiel.team2.name });
-
 /** A club of the fixture by its id, `null` where the fixture no longer fields it. */
 function teamOf(spiel: FLSpielJoinedAdmin, teamId: string): Words | null {
   const side = [spiel.team1, spiel.team2].find((team) => team?.team_id === teamId);
@@ -39,7 +34,7 @@ function teamOf(spiel: FLSpielJoinedAdmin, teamId: string): Words | null {
 
 const appointmentOf = (date: string | null, time: string | null) => ({ day: dayOf(date), time: timeOf(time) });
 
-const BOOKED = { spielort: ADMIN_COPY.spielort.object, schiedsrichter: COPY.shared.schiedsrichter } as const;
+const BOOKED = { spielort: COPY.spielplan.fact.spielort, schiedsrichter: COPY.shared.schiedsrichter } as const;
 
 /** A fault of the bracket or of the fixture's bookings, in one line. */
 function faultLine(fault: FLOverviewFault): Copy {
@@ -122,7 +117,7 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
     case "ergebnis_missing":
       return { line: WORDS.missing(COPY.spielplan.ergebnis) };
     case "spielort_missing":
-      return { line: WORDS.missing(ADMIN_COPY.spielort.object) };
+      return { line: WORDS.missing(COPY.spielplan.fact.spielort) };
     case "schiedsrichter_missing":
       return { line: WORDS.missing(COPY.shared.schiedsrichter) };
     case "team_missing":
@@ -145,7 +140,7 @@ function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: stri
     // A fixture stands once on a card.
     id: row.spiel.id,
     href: ROUTES.adminSpiel.path(saison, row.spiel.id),
-    name: nameOf(row.spiel),
+    name: adminMatchName(row.spiel, SPIEL.number),
     ...(chip === undefined ? {} : { chip }),
     line,
     ...(acts === undefined ? {} : { acts }),

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ACCOUNT_COPY } from "./copy/account";
 import { COPY } from "./copy/shared";
 import { mailedLinkTo, ROUTES } from "./routes";
 import { SERVER_COPY } from "./serverCopy";
@@ -19,7 +20,7 @@ export function buildErasureEmail({ origin, token }: { origin: string; token: st
     audience: "security",
     subjectLine: COPY.page.accountErasure,
     origin,
-    paragraphs: [[WORDS.lead], [[{ strong: WORDS.consequence }]], [SERVER_COPY.mail.linkValidFor(ERASURE_LINK_VALID_HOURS)]],
+    paragraphs: [[WORDS.lead], [[{ strong: ACCOUNT_COPY.erasure.description }]], [SERVER_COPY.mail.linkValidFor(ERASURE_LINK_VALID_HOURS)]],
     // From the token alone, never the sign-in library's own `url`, which deletes on a GET.
     button: { label: COPY.page.accountErasure, href: mailedLinkTo(origin, ROUTES.accountErasure, token) },
   };

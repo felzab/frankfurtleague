@@ -72,12 +72,10 @@ export const ADMIN_COPY = catalogue({
   },
 
   spielort: {
-    object: "Spielort",
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
     search: COPY.shared.search(COPY.page.adminSpielorte),
     mietpreis: "Mietpreis",
-    mietpreisExample: "60",
   },
 
   /**
@@ -182,7 +180,6 @@ export const ADMIN_COPY = catalogue({
     dangerBox: (draw: boolean, activation: boolean) =>
       draw && activation ? "Spielplanlöschung und Umstellung" : draw ? "Spielplanlöschung" : "Umstellung",
 
-    punkte: "Punkte",
     winPoints: "Sieg",
     drawPoints: "Unentschieden",
     lossPoints: "Niederlage",
@@ -203,7 +200,6 @@ export const ADMIN_COPY = catalogue({
     /** The application form paused: the window stands, and the form reads closed until the box is cleared. */
     bewerbungPaused: "Bewerbung pausiert",
 
-    drawnOn: "Angelegt",
     deleteConsequence: "Alle Spieltage und Spiele werden gelöscht.",
 
     /** The replacement's two clubs: the one leaving the season, and the one taking over its row. */
@@ -220,7 +216,6 @@ export const ADMIN_COPY = catalogue({
     linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
     noLinkYet: "Noch kein Link",
     noConfirmedAddress: "Keine bestätigte Adresse",
-    addressBarred: "Adresse auf der Sperrliste",
     /** The rows say the rest. */
     sentTo: (count: number) => (count === 1 ? "An 1\u00A0Team gesendet" : `An ${boundBy(formatNumber(count), "Teams")} gesendet`),
     /** Why the send is locked: every team is passed over or already mailed, which its row says. */
@@ -290,7 +285,6 @@ export const ADMIN_COPY = catalogue({
     search: COPY.shared.search(COPY.page.adminBewerbungen),
     incomplete: "Unvollständig",
     complete: "Vollständig",
-    accepted: "Angenommen",
     /** An undecided application's `Dublette`. */
     teamDouble: "Team doppelt",
     /** The origin filter, whose options are the shared `newSchool` and `existingTeam`. */
@@ -429,7 +423,6 @@ export const ADMIN_COPY = catalogue({
     /** A row's muted line, the moment its step ends: while a link is open, and in the wait. */
     until: (moment: string) => `bis ${formatInstantShort(moment)}`,
     from: (moment: string) => `ab ${formatInstantShort(moment)}`,
-    startConsequence: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem sie bestätigt ist.`,
     /** The typed address matching a listed row. */
     replaces: "Eine laufende Änderung wird ersetzt.",
   },

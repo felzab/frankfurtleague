@@ -48,7 +48,7 @@ const COLUMNS: TableStandingProps["columns"] = [
   { key: "unentschieden", label: column.unentschieden, phone: "hidden", width: "count" },
   { key: "niederlagen", label: column.niederlagen, phone: "hidden", width: "count" },
   { key: "record", label: column.record, phone: "only", width: "pair" },
-  { key: "tore", label: column.tore, width: "pair" },
+  { key: "tore", label: COPY.shared.tore, width: "pair" },
   { key: "differenz", label: column.differenz, phone: "hidden" },
   { key: "punkte", label: column.punkte, strong: true },
 ];

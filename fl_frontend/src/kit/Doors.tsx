@@ -11,7 +11,7 @@ import type { Copy } from "@/core/copy";
 import type { Route } from "next";
 import type { ComponentProps, ReactElement } from "react";
 
-type DoorWords = { title: Copy; text: Copy };
+type DoorWords = { title: Copy; text?: Copy };
 
 const doors = tv({
   slots: {

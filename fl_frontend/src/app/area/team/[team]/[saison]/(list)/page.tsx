@@ -1,5 +1,3 @@
-import { cache } from "react";
-
 import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
@@ -50,8 +48,7 @@ const TITLES = {
 const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.teamOverview.path(team, saison);
 
 /** Keyed on the seat's two ids rather than the seat, since `cache` compares its arguments by identity. */
-const overviewRead = cache(getTeamOverview);
-const overviewOf = (seat: TeamSeat) => overviewRead(seat.team_id, seat.saison_id);
+const overviewOf = (seat: TeamSeat) => getTeamOverview(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(params, address, overviewOf, async () => pageMetadata(ROUTES.teamOverview, address(await params)));

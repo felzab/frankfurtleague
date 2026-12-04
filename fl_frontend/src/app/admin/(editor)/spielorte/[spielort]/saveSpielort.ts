@@ -3,7 +3,6 @@
 import { z } from "zod";
 
 import { action, numberBox } from "@/core/action";
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { spielortePatchSpielort } from "@/core/generated/client/sdk";
 import { SpielortePatchSpielortBody, SpielortePatchSpielortParams } from "@/core/generated/zod/inputs";
@@ -45,7 +44,7 @@ export const saveSpielort = action({
   examples: {
     "changes.postcode": COPY.shared.address.postcodeExample,
     "changes.house_number": COPY.shared.address.houseNumberExample,
-    "changes.default_mietpreis": ADMIN_COPY.spielort.mietpreisExample,
+    "changes.default_mietpreis": COPY.shared.field.exampleDigits,
   },
   run: async ({ id, version, changes }): Promise<LaneAnswer<number>> => {
     const stored = await getSpielort(id);

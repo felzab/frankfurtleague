@@ -240,7 +240,6 @@ export function TeamEditor({
                           <Select
                             label={COPY.team.trainerAlso.label}
                             name="trainer_is_also"
-                            description={COPY.team.trainerAlso.description}
                             options={[
                               { id: "", label: COPY.team.trainerAlso.none },
                               { id: "ansprechperson", label: COPY.team.seatName.ansprechperson },

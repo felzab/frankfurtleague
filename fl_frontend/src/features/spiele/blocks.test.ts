@@ -74,16 +74,10 @@ describe("a match as a row", () => {
 
 describe("what befell a match", () => {
   // Read backwards, the pop-up and the match page would publish that the wrong school failed to turn up.
-  it("names the side that did not turn up, and gives the match to the side that did", () => {
+  it("names the side that did not turn up", () => {
     const { sonderereignis } = COPY.spielplan;
-    expect(eventOf(spiel([0, 3], "nichtantreten_team1"))).toStrictEqual({
-      title: sonderereignis.nichtantreten({ record: "Goethe" }),
-      text: sonderereignis.consequence.nichtantreten({ record: "Helmholtz" }),
-    });
-    expect(eventOf(spiel([3, 0], "nichtantreten_team2"))).toStrictEqual({
-      title: sonderereignis.nichtantreten({ record: "Helmholtz" }),
-      text: sonderereignis.consequence.nichtantreten({ record: "Goethe" }),
-    });
+    expect(eventOf(spiel([0, 3], "nichtantreten_team1"))).toStrictEqual({ title: sonderereignis.nichtantreten({ record: "Goethe" }) });
+    expect(eventOf(spiel([3, 0], "nichtantreten_team2"))).toStrictEqual({ title: sonderereignis.nichtantreten({ record: "Helmholtz" }) });
   });
 
   // The strike alone says which school stayed away on every public list: read backwards it names the wrong school

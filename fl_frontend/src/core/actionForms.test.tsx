@@ -390,7 +390,7 @@ describe("each form's posted names meet its lane's keys", () => {
             rows: [{ id: "pk-1", name: "Laptop", dates: ACCOUNT_COPY.passkeys.dates(new Date()), thisDevice: true }],
             lastKept: undefined,
           }}
-          devices={ACCOUNT_COPY.devices.description(1)}
+          devices={1}
           renameRules={{}}
         />,
         COPY.shared.verb.rename,

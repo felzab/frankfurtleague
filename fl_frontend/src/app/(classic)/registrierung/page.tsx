@@ -67,7 +67,7 @@ const readState = cache(async (): Promise<MailedState> => {
     facts: [
       { label: COPY.shared.facts.team, value: { record: view.team } },
       { label: COPY.shared.facts.school, value: { record: view.schule } },
-      { label: COPY.shared.saison, value: COPY.shared.saisonName(view.saison_id) },
+      { label: COPY.shared.saison, value: { record: view.saison_id } },
     ],
     // Said before anything is typed: the season has begun, so the entry stands outside the squad's cap.
     ...(view.nachnominierung ? { sentence: WORDS.nominee } : {}),

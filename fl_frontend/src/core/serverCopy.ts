@@ -2,7 +2,6 @@ import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
 import { boundBy, catalogue, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
-import { ACCOUNT_COPY } from "./copy/account";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
@@ -42,10 +41,8 @@ const DOUBLE_BOOKED = {
   spielort: "Der Spielort ist zu dieser Zeit schon belegt.",
   schiedsrichter: "Die eingeteilte Person pfeift zu dieser Zeit schon.",
 };
-const DISQUALIFIED = {
-  team1: `${team1} ist aus der Saison ausgeschieden.`,
-  team2: `${team2} ist aus der Saison ausgeschieden.`,
-};
+const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`;
+const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
 // An address the administration holds, named by a path rather than typed: an erasure's or an address change's.
 const ADDRESS_OF_ADMINISTRATION = "Diese Adresse gehört zur Verwaltung.";
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
@@ -303,12 +300,6 @@ export const SERVER_COPY = catalogue({
       moved: (spiel: Words) => `${textOf(spiel)} ist verlegt.`,
       /** A new pairing at the slot the fixture keeps, by the new pairing: the change a club or a referee is told of. */
       newPairing: (spiel: Words) => `Am selben Termin spielt jetzt ${textOf(spiel)}.`,
-      /**
-       * The block's rows of a move, beside the slot's own: the moment it left and the one it moved to, in the words
-       * „Übernehmen“'s question names them by.
-       */
-      previous: COPY.shared.facts.before,
-      next: COPY.shared.facts.after,
       /** The moment a move left, where the move also changed the sides: the pairing that slot held, then the moment. */
       previousPairing: (spiel: Words, moment: string) => `${textOf(spiel)}, ${moment}`,
       /** A club taken off a fixture it was asked about, around the moment it was asked about. */
@@ -447,11 +438,12 @@ export const SERVER_COPY = catalogue({
       lead: (moment: string) => ["Am ", { strong: moment }, " wurde in deinem Konto ein Passkey gelöscht."] as const,
     },
 
-    /** The deletion link: the subject and the button are the act's own words, `COPY.page.accountErasure`. */
+    /**
+     * The deletion link: the subject and the button are the act's own words, `COPY.page.accountErasure`, and its
+     * consequence the deletion box's own sentence, `ACCOUNT_COPY.erasure.description`.
+     */
     erasureLink: {
       lead: "Du hast angefordert, dein Konto zu löschen.",
-      /** The deletion box's own sentence, so the box and its mail point alike to where what outlives the deletion is listed. */
-      consequence: ACCOUNT_COPY.erasure.description,
     },
 
     /**
@@ -461,6 +453,8 @@ export const SERVER_COPY = catalogue({
     addressChange: {
       /** The address on file's request opens on the page's question; the subject is its button's act. */
       previousEffect: "Sie gilt, sobald beide Adressen sie bestätigt haben.",
+      /** A holder's own change, which waits whole, in both of its mails. */
+      holderWait: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem beide Adressen sie bestätigt haben.`,
       /** To the replaced address, around the moment, set semibold. */
       effective: {
         subject: "E-Mail-Adresse geändert",
@@ -472,7 +466,8 @@ export const SERVER_COPY = catalogue({
         lead: "Die Verwaltung hat diese E-Mail-Adresse für ein Konto eingetragen.",
         noticeSubject: "Deine E-Mail-Adresse soll sich ändern",
         noticeLead: "Die Verwaltung hat eine neue E-Mail-Adresse für dich eingetragen.",
-        noticeWait: (wait: Wait) => `Sie gilt erst ${waitWords(wait).span}, nachdem sie bestätigt ist.`,
+        /** Its wait, to the address on file and on the administration's question alike, neither of whom confirms. */
+        waits: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem sie die Änderung bestätigt hat.`,
         noticeStop: "Bis dahin kannst du die Änderung stoppen.",
       },
     },
@@ -533,10 +528,11 @@ export const SERVER_COPY = catalogue({
       unnamedNewAddress: "einer nicht genannten Adresse",
     },
 
-    /** The one notice of a deletion: an account's, or an application's that did not come about, to each seat that confirmed. */
+    /**
+     * The one notice of a deletion: an account's, which reads the deletion box's own sentence as its link's mail does,
+     * or an application's that did not come about, to each seat that confirmed.
+     */
     deletion: {
-      /** The deletion box's own sentence, as its link's mail reads it: the subject already says the account is gone. */
-      account: ACCOUNT_COPY.erasure.description,
       bewerbung: {
         // True of a lapse and of an application undecided at its season's end alike.
         lead: (saison: string) => `Die Bewerbung für die ${COPY.shared.saisonNameBound(saison)} kam nicht zustande.`,
@@ -587,10 +583,6 @@ export const SERVER_COPY = catalogue({
    * mails open on these pages' questions.
    */
   addressChange: {
-    /** The noun of the address on file's act, „Änderung bestätigen“: Konto's word for the pending change. */
-    change: COPY.shared.addressChange.change,
-    /** The address on file's question names the address the change goes to under Konto's label for it. */
-    newAddress: COPY.shared.addressChange.new,
     previous: {
       question: "Für dein Konto soll eine neue E-Mail-Adresse gelten.",
       confirmed: "Änderung bestätigt",
@@ -606,10 +598,6 @@ export const SERVER_COPY = catalogue({
   },
   accountErasure: {
     question: "Alles oben wird endgültig gelöscht.",
-    passkeys: COPY.shared.passkeys,
-    addressChanges: COPY.shared.erasureCount.addressChanges,
-    grant: COPY.shared.erasureCount.grant,
-    done: ACCOUNT_COPY.erasure.done,
   },
 
   /**
@@ -687,10 +675,6 @@ export const SERVER_COPY = catalogue({
     figures: {
       eyebrow: "Statistiken",
       title: "Die Liga in Zahlen",
-      saisons: "Saisons",
-      schulen: COPY.shared.schulen,
-      spiele: COPY.page.spiele,
-      tore: COPY.shared.tore,
     },
 
     organisers: {
@@ -716,10 +700,7 @@ export const SERVER_COPY = catalogue({
       eyebrow: "Bei Anliegen",
       title: (withSchool: boolean) => (withSchool ? "Zwei Wege zu uns" : "Wege zu uns"),
       school: { title: "Deine Schule will antreten" },
-      question: {
-        title: "Du hast eine Frage",
-        text: "Zum Spielbetrieb, zu einer Bewerbung oder zur Liga: Schreib uns. Wir melden uns schnellstmöglich.",
-      },
+      question: { title: "Du hast eine Frage" },
       support: "Du willst die Liga unterstützen",
     },
 
@@ -727,7 +708,6 @@ export const SERVER_COPY = catalogue({
 
     saison: {
       opening: (when: Copy) => `Anpfiff ${when}`,
-      spieltag: COPY.shared.spieltag,
       windowUntil: (until: CalendarDay) => `Bewerbungen bis ${formatDate(until)}`,
       last: "Zuletzt",
       next: "Als Nächstes",
@@ -793,12 +773,9 @@ export const SERVER_COPY = catalogue({
       niederlagen: "N",
       /** A phone's one column for the three counts, its figures in green, yellow and red. */
       record: "S-U-N",
-      tore: COPY.shared.tore,
       differenz: DIFFERENZ,
       punkte: "Pkt.",
-      name: COPY.shared.name,
       nummer: "Nr.",
-      position: COPY.kader.position,
     },
 
     /**
@@ -823,9 +800,6 @@ export const SERVER_COPY = catalogue({
 
     team: {
       platz: PLATZ,
-      punkte: "Punkte",
-      spiele: COPY.page.spiele,
-      tore: COPY.shared.tore,
       differenz: (difference: number) => `${DIFFERENZ} ${formatSigned(difference)}`,
     },
 
@@ -838,7 +812,6 @@ export const SERVER_COPY = catalogue({
        * „Noch keine Tore und Karten.“
        */
       officialToreAndCards: "offiziellen Tore und Karten",
-      tor: COPY.spielplan.goal,
       eigentor: "Eigentor",
       card: { gelb: "Gelbe Karte", gelb_rot: "Gelb-Rote Karte", rot: "Rote Karte" } satisfies Record<FLCardColour, string>,
       event: (what: Copy, who: Words) => lineOf([what, textOf(who)]),
@@ -1166,8 +1139,8 @@ export const SERVER_COPY = catalogue({
       closed: "Das Bewerbungsfenster ist gerade geschlossen",
       over: "Die Saison ist vorbei",
       none: "Keine Bewerbung für diese Saison",
-      /** The outcome replacing the form, a replayed press alike, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
-      submitted: "Jede Kontaktperson bestätigt per E-\u2060Mail",
+      /** The outcome replacing the form, a replayed press alike. */
+      submitted: "Bewerbung abgeschickt",
     },
   },
 
@@ -1184,11 +1157,10 @@ export const SERVER_COPY = catalogue({
      */
     objection: (link: TextLink<string>) => objectionRight(link),
     end: {
-      /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole as the application's does. */
+      /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
       /** A paused link, as `bewerbung.end.closed` words a paused window; an ended season reads `bewerbung.end.over`. */
       closed: "Die Registrierung ist gerade geschlossen",
-      kaderFull: "Der Kader ist voll",
       /** A team not in the season, or out of it. */
       teamNotEntered: "Das Team spielt nicht mit",
     },
@@ -1228,7 +1200,7 @@ export const SERVER_COPY = catalogue({
       seasonRow: OBJECTION_DELETES_ENTRY,
     },
     /** Why a closed row's page confirms nothing, a club out of the season; a past season's is `refusalLine.saison_past`. */
-    teamDeparted: (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`,
+    teamDeparted: departed,
     /** The last line, around the privacy notice's title, which the page sets as its link. */
     more,
   },
@@ -1239,7 +1211,6 @@ export const SERVER_COPY = catalogue({
    */
   entryConfirmation: {
     confirmed: "Eintrag bestätigt",
-    objected: COPY.shared.state.objected,
     /**
      * The confirmed end's line where the press met a confirmation already standing: the choices this press carried are
      * dropped, and the person may believe them stored.

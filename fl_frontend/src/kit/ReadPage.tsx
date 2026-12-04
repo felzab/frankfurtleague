@@ -53,7 +53,7 @@ export type ReadRecord = {
    * A match's own head over the groups, the one its pop-up shows: the matchday over the pairing and its
    * score, and what befell the match where something did, which says how it counts.
    */
-  spiel?: { head: SpielHeadProps; sonderereignis: { title: Copy; text: Copy } | null };
+  spiel?: { head: SpielHeadProps; sonderereignis: { title: Copy; text?: Copy } | null };
   /**
    * A club's head over the groups, `TeamProfileHead`, which the club's page places as `folds` holds `ReadFolds`; and, where
    * the club has left the season, its route and day over the reason as it was stored.
