@@ -118,14 +118,3 @@
     }
   }
 }
-
-/* Reduced motion, softened: the policy is "remove movement, keep fades", never
-   "remove motion". Zeroing every duration makes the site motionless rather than
-   calm, and reads as flickering. Deliberately unlayered. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-  }
-}

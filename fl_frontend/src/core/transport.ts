@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BASE_FETCH_PATH, sendToBackend } from "./api";
+import { sendToBackend } from "./api";
 import { DRY_RUN } from "./dryRun";
 
 import type { FetchOptions } from "./api";
@@ -15,8 +15,7 @@ type CallOptions = Omit<FetchOptions, "authType" | "readOnly" | "pass">;
 type Tier = FetchOptions["authType"];
 
 function send<T>(tier: Tier, url: string, options: CallOptions | undefined, readOnly: boolean, pass = false): Promise<T> {
-  // The generated URL spells the document's whole path, and `sendToBackend` prefixes its base path itself.
-  return sendToBackend<T>(url.slice(BASE_FETCH_PATH.length), {
+  return sendToBackend<T>(url, {
     ...options,
     authType: tier,
     ...(readOnly ? { readOnly } : {}),

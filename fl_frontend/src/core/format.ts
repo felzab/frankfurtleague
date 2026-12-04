@@ -85,23 +85,17 @@ export function formatTime(time: TimeOfDay): string {
 
 /**
  * „24. Oktober 2026 um 15:30“: an instant a reader checks against their own day, in a page or a mail, to the
- * minute, since a link open 24 hours lapses mid-day. An unreadable stored instant is printed as it was
- * stored: `Intl`'s `format` throws on it, which would take a whole page or mail with it.
+ * minute, since a link open 24 hours lapses mid-day.
  */
-export function formatInstant(instant: string | Date): string {
-  const date = typeof instant === "string" ? new Date(instant) : instant;
-  return Number.isNaN(date.getTime()) ? String(instant) : INSTANT.format(date);
-}
+export const formatInstant = (instant: string | Date): string => INSTANT.format(new Date(instant));
 
 /**
  * „07.11.2026, 18:04“: an instant in a list's narrow cell, where `formatInstant`'s words would not fit, the date and its
  * time one fact a line never parts: every space the locale writes between them is a no-break space, whichever the
- * runtime's ICU data writes. An unreadable stored instant is printed as stored, as `formatInstant` prints it.
+ * runtime's ICU data writes.
  */
 export function formatInstantShort(instant: string | Date): string {
-  const date = typeof instant === "string" ? new Date(instant) : instant;
-  if (Number.isNaN(date.getTime())) return String(instant);
-  return INSTANT_SHORT.formatToParts(date)
+  return INSTANT_SHORT.formatToParts(new Date(instant))
     .map((part) => (part.type === "literal" ? part.value.replace(/\s/gu, "\u00A0") : part.value))
     .join("");
 }

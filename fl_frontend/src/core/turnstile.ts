@@ -31,9 +31,6 @@ const OURS: ReadonlySet<string> = new Set(["missing-input-secret", "invalid-inpu
 /** Every field but these two is ignored: the widget sets no action, and a site key's hostnames are the dashboard's. */
 const SiteverifyAnswerSchema = z.object({ success: z.boolean(), "error-codes": z.array(z.string()).default([]) });
 
-/** The refusal a check that did not run answers: nothing the visitor does repairs it, so it says no reason. */
-export const CHECK_DISRUPTED = COPY.shared.failure.unexpected;
-
 /**
  * One answer of Cloudflare's: its judgement of the token, or, where it gave none, what the one log line names, with
  * `theirs` where that was Cloudflare's own failure, which its page says to retry.
@@ -91,5 +88,6 @@ export async function turnstileRefusal(token: string | null): Promise<Copy | nul
   if ("passed" in answer) return answer.passed ? null : CONFIRM_HUMAN;
 
   logger.error("turnstile.check_disrupted", undefined, answer.unanswered);
-  return CHECK_DISRUPTED;
+  // Nothing the visitor does repairs a check that did not run, so its refusal says no reason.
+  return COPY.shared.failure.unexpected;
 }
