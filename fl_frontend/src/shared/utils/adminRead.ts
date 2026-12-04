@@ -33,9 +33,8 @@ export async function runAdminRead<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /**
- * An admin page's id segment, judged as the page's read is judged, ahead of the `null` a malformed one answers. That
- * `null` leaves no read to run, so a person with no rights would otherwise meet the area's not-found in the frame
- * rather than the turn-away every well-formed id meets.
+ * Judged ahead of the `null` a malformed id answers, which leaves no read to run, so a person with no rights meets the
+ * turn-away rather than the area's not-found.
  */
 export function adminIdParamOf<TKey extends string>(paramsPromise: Promise<Record<TKey, string>>, key: TKey): Promise<string | null> {
   return runAdminRead(() => objectIdParamOf(paramsPromise, key));
