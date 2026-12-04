@@ -30,7 +30,6 @@ import Menu from "lucide-react/icons/menu";
 import Monitor from "lucide-react/icons/monitor";
 import Moon from "lucide-react/icons/moon";
 import PanelLeft from "lucide-react/icons/panel-left";
-import Pencil from "lucide-react/icons/pencil";
 import Plus from "lucide-react/icons/plus";
 import ScrollText from "lucide-react/icons/scroll-text";
 import Search from "lucide-react/icons/search";
@@ -119,8 +118,6 @@ const GLYPHS = {
   forward: ChevronRight,
   warning: TriangleAlert,
   back: ChevronLeft,
-  // A record renamed in its row, as a passkey is.
-  rename: Pencil,
   // A field its record holds fixed, beside its label (`FieldLabel`); the editor's lock line says why. Konto's
   // „Sicherheit“ too, the sign-in's devices and an administrator's passkeys: the administration's shield names the
   // administrators, whose rail every administrator sees beside Konto's.
