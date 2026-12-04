@@ -53,7 +53,7 @@ type TableColumn = {
    * 42 rem on any screen, whose row keeps its name, its chips after it and at most a narrow column. Every secondary
    * column leaves at that one width, so the room it frees is the name's and its chips' wherever the row stacks. What
    * it holds stands somewhere a phone still reaches: a page or a dialog the row itself opens, or else the row's line
-   * (`onLine`).
+   * (`onLine`), never an act's question, which nobody opens to read a date.
    */
   | { hideOnPhone: true; narrow?: never; onLine?: LineForm }
   /**
