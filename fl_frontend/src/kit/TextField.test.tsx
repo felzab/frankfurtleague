@@ -22,9 +22,8 @@ import { TextField } from "./TextField";
 import type { BoxRules } from "@/core/boxRules";
 import type { ReactElement } from "react";
 
-// The harm: the address the field holds is somebody else's, and no check reads what the browser offers: an erased
-// person's address stays in the administrator's browser, and the person's own, one click away, lands in a seat with
-// nobody seeing.
+// The harm: an erased person's address stays in the administrator's browser, and the person's own, one click away,
+// lands in a seat with nobody seeing.
 describe("an address field's autofill", () => {
   it("asks for none of the person's own addresses or past entries", () => {
     render(
@@ -49,7 +48,7 @@ describe("a locked select", () => {
       />,
     );
     await userEvent.tab();
-    // A read-only field rings only by its frame's `data-focus-visible` (`app/focus.css`).
+    // A read-only field rings only by its frame's `data-focus-visible`.
     expect(screen.getByRole("textbox").closest("[data-kit-focus='field']")?.hasAttribute("data-focus-visible")).toBe(true);
   });
 });
@@ -144,8 +143,7 @@ describe("what the browser takes and the server refuses", () => {
   });
 
   // The write's own patterns, read off the contract as the boxes' rules read them, so a source the kit cannot compile
-  // fails here rather than on the page. HTML compiles a `pattern` attribute under the `v` flag, where the phone's is a
-  // SyntaxError a browser drops in silence, and the name's `\p{L}` needs `u`.
+  // fails here rather than on the page.
   const PHONE = teamsPutKontaktSeatBodyPhoneRegExp.source;
   const NAME = teamsPutKontaktSeatBodyFirstNameRegExp.source;
   const HOUSE_NUMBER = teamsPatchTeamSaisonBodyAddressHouseNumberRegExp.source;

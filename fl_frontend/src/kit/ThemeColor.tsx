@@ -6,16 +6,13 @@ import { useIsSSR } from "react-aria/SSRProvider";
 import { THEME_COLOR } from "@/core/themeColor";
 
 /**
- * The browser bar in the theme the visitor chose: one `<meta name="theme-color">` per system scheme, which
- * React hoists into the head and the root layout, mounted once for the session, keeps. Not the layout's
- * `viewport`: Next remounts the route's head on every client navigation, which would put each scheme's own
- * colour back under a chosen theme. The server cannot read the choice next-themes stores in the browser, so
- * its markup and the render hydrating it give each scheme its own colour, and a chosen theme takes both metas
- * once the page runs: a hoisted `<meta>` hydrating with other content is added beside the server's, which
- * stays first and wins.
+ * The browser bar in the chosen theme, from metas the root layout keeps mounted rather than its `viewport`, since Next
+ * remounts the route's head on every client navigation, which would put each scheme's own colour back.
  */
 export function ThemeColor() {
   const { theme } = useTheme();
+  // The hydrating render gives each scheme its own colour, as the server's markup does, since a hoisted meta that
+  // differs is added beside the server's, which stays first and wins.
   const isSSR = useIsSSR();
   const chosen = !isSSR && (theme === "light" || theme === "dark") ? theme : undefined;
   return (["light", "dark"] as const).map((scheme) => (

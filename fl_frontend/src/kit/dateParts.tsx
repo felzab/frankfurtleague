@@ -5,14 +5,7 @@ import { DateInput, DateSegment } from "react-aria-components/DateField";
 import { useFieldWait } from "./FieldParts";
 import { dateSegment, fieldFrame } from "./fieldStyles";
 
-/**
- * The segments of a date or a time, in German order: „TT.MM.JJJJ“ and „––:––“ empty, „14.03.2027“ and
- * „19:30“ filled. The active segment fills like an active list entry. A time's segments are the field
- * itself and carry its edge, as wide as a time's five figures; a date's sit in a group with the calendar button,
- * which carries it.
- *
- * The segments wait for the page's code (`useFieldWait`) as every field does, since they are what a person types into.
- */
+/** The segments of a date or a time: a time's field itself, and in a date's group beside its calendar button. */
 export function Segments({ isField }: { isField: boolean }) {
   return (
     <DateInput

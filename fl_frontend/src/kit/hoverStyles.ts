@@ -1,26 +1,17 @@
 import { tv } from "./tv";
 
-/**
- * How a control answers the pointer, a press taking the same look, so under a mouse the two are one state and a touch,
- * which never hovers, still answers. `answer` is what changes: `layer` lays the one hover layer (`bg-layer`, 12 % of the
- * control's own words' colour over its fill), which shows on any ground; `full` also takes muted words to their full
- * colour; `words` does that alone, for a control that takes no layer or takes it elsewhere; `line` thickens the
- * underline a link of words carries at rest; `underline` draws the one a link of words lacks at rest, `fullUnderline`
- * taking its muted words to their full colour too, `bandUnderline` its dimmed white on the band to full white and
- * `struckUnderline` drawing it beside the strike struck words keep; the four underline answers serve a plain anchor alone.
- *
- * `host` is what marks the state. React Aria's control marks its own hover, which a touch never sets, and keeps
- * `data-pressed` while the overlay it opened stands, so the control that opened it stays in view; a plain anchor takes
- * the pointer's `:hover`, which Tailwind applies only where the device can hover, and `:active`, which a finger sets
- * too; a drawn box takes the state of the row it stands in (`toggleRow`).
- */
+/** How a control answers the pointer, a press taking the same look, so a touch, which never hovers, still answers. */
 export const hoverLook = tv({
   variants: {
+    // React Aria's control keeps `data-pressed` while the overlay it opened stands; a plain anchor's `:hover` applies
+    // only where the device can hover, and its `:active` a finger sets too.
     host: {
       aria: "",
       link: "",
       toggle: "group-data-hovered/toggle:bg-layer group-data-pressed/toggle:bg-layer",
     },
+    // `layer` lays the one hover layer, 12 % of the control's words' colour, which shows on any ground; the four
+    // underline answers serve a plain anchor alone.
     answer: {
       layer: "",
       full: "",

@@ -17,8 +17,8 @@ vi.mock("next/link");
 type Router = NonNullable<NextContexts["router"]>;
 
 /**
- * The navigations under way, each until its page arrives. React entangles every pending action app-wide, so one left
- * pending would hold every later test's navigation pending with it: each test's are settled after it, however it ends.
+ * The navigations under way, settled after each test, since React entangles every pending action app-wide and one left
+ * pending would hold every later test's navigation pending with it.
  */
 const underWay: Array<() => void> = [];
 
