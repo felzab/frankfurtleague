@@ -18,11 +18,15 @@ import { metadataFor } from "@/shared/utils/notFoundMetadata";
 import { objectIdParamOf } from "@/shared/utils/routeParams";
 
 import type { FLTeamPageResponse } from "@/core/generated/client/types";
+import type { EmptyStateProps } from "@/kit/EmptyState";
 import type { ReadRecord } from "@/kit/ReadPage";
 import type { StatTile } from "@/kit/StatTiles";
 import type { Metadata } from "next";
 
 type Props = PageProps<"/saisons/[saison]/teams/[team]">;
+
+/** What an empty squad says, „Noch kein Kader.“, with the Teams page's mark. */
+const KADER_EMPTY: EmptyStateProps = { kind: "none", plural: COPY.page.teamKader, one: true, glyph: "teams" };
 
 /** The club the address names, or `null` for a malformed id, a season the public may not read, or no such club in it. */
 async function findPage(params: Props["params"]): Promise<FLTeamPageResponse | null> {
@@ -49,7 +53,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * A club's page in one season: its head, with its exit from the season under it where it left, its standing as four
- * tiles, its matches along the dotted line by matchday, and its squad folded behind its card's head.
+ * tiles, its matches along the dotted line by matchday, and its squad folded behind its card's head, or the sentence
+ * saying it has none yet.
  */
 export default function TeamPage({ params }: Props) {
   return (
@@ -137,25 +142,29 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
         empty: { kind: "none", plural: COPY.page.spiele, glyph: "spielplan" },
       },
       {
+        // Unfolded while the squad is empty, under the title its card's head gives it otherwise.
+        ...(kader.length === 0 ? { title: COPY.page.teamKader } : {}),
         kind: "folds",
-        folds: (
-          <ReadFolds
-            cards={[
-              {
-                title: COPY.page.teamKader,
-                count: kader.length,
-                tables: [
-                  {
-                    label: COPY.page.teamKader,
-                    ...publicPupilHead(column),
-                    rows: kader.map((spieler, index) => ({ id: String(index), ...publicPupilRow(spieler) })),
-                    empty: { kind: "none", plural: COPY.page.teamKader, one: true, glyph: "teams" },
-                  },
-                ],
-              },
-            ]}
-          />
-        ),
+        folds:
+          kader.length === 0 ? null : (
+            <ReadFolds
+              cards={[
+                {
+                  title: COPY.page.teamKader,
+                  count: kader.length,
+                  tables: [
+                    {
+                      label: COPY.page.teamKader,
+                      ...publicPupilHead(column),
+                      rows: kader.map((spieler, index) => ({ id: String(index), ...publicPupilRow(spieler) })),
+                      empty: KADER_EMPTY,
+                    },
+                  ],
+                },
+              ]}
+            />
+          ),
+        empty: KADER_EMPTY,
       },
     ],
   };

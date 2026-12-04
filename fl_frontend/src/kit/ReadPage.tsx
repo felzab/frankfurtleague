@@ -33,9 +33,9 @@ type GroupContent =
   | { kind: "seats"; label: Copy; rows: ReadonlyArray<SeatRow> }
   /**
    * Tables each folded behind its card's head, such as a match's line-ups: `ReadFolds` over the cards, which the
-   * page places, so a read page folding nothing ships none of the fold's client code.
+   * page places, so a read page folding nothing ships none of the fold's client code; or, `null`, why there are none yet.
    */
-  | { kind: "folds"; folds: ReactElement };
+  | { kind: "folds"; folds: ReactElement | null; empty: EmptyStateProps };
 
 /**
  * One group of a read page, under its title; a group whose content names itself, its tiles or its folded card's head,
@@ -107,7 +107,7 @@ function GroupBody({ group }: { group: GroupContent }) {
         />
       );
     case "folds":
-      return group.folds;
+      return group.folds ?? <EmptyBox {...group.empty} />;
   }
 }
 

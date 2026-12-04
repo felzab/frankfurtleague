@@ -62,8 +62,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * A match's own page, on a direct load, a reload or „Zum Spiel“: its head, its five facts as tiles, the line-ups
  * folded side by side, and its goals and cards along the dotted line, each of the last two only where the match can
- * have it (`drawn`), the goals and cards also wherever the read serves one. Opened from a match card, the pop-up shows
- * instead.
+ * have it (`drawn`), the goals and cards also wherever the read serves one, and each saying so where it holds none yet.
+ * Opened from a match card, the pop-up shows instead.
  */
 export default function SpielPage({ params }: Props) {
   return (
@@ -94,14 +94,16 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
             {
               title: words.aufstellung,
               kind: "folds" as const,
-              folds: (
+              // Unfolded while neither side holds one: both folds would open on nothing but the sentence.
+              folds: lineupHeld ? (
                 <ReadFolds
                   cards={[
                     { title: team1.name, ...lineupOf(aufstellungen.team1) },
                     { title: team2.name, ...lineupOf(aufstellungen.team2) },
                   ]}
                 />
-              ),
+              ) : null,
+              empty: { kind: "none" as const, plural: words.aufstellung },
             },
           ]
         : []),
