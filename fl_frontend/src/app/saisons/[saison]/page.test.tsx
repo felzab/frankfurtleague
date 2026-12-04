@@ -10,7 +10,6 @@ import type { ListPage } from "@/kit/ListPage";
 import type { SpielList } from "@/kit/SpielRow";
 import type { ComponentProps, ReactElement } from "react";
 
-/** The seasons the public may read: 2027 alone. */
 const FRAME = {
   saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30" }],
   active_saison_id: "2027",
@@ -25,7 +24,6 @@ const team = (id: string, name: string) => ({
 
 const idOf = (nr: number) => String(nr).repeat(24);
 
-/** Match `nr` of the first matchday, kicking off on `date`. */
 const spiel = (nr: number, date: string): FLSpielJoined => ({
   id: idOf(nr),
   saison_id: "2027",
@@ -65,15 +63,12 @@ const SPIELPLAN = {
   ],
 } as FLSpielplanResponse;
 
-// The frame and 2027's Spielplan alone are answered: another season's read is a request nothing answers, which fails
-// the case by itself.
 const backend = serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === "/saisons/frame") return FRAME;
   if (path === "/saisons/2027/spielplan") return SPIELPLAN;
   return undefined;
 });
-// The cached reads declare their tag and lifetime through `next/cache`, which answers only inside Next's cache scope.
 doubleNextRequest();
 
 const { default: SpielplanPage, generateMetadata } = await import("./page");

@@ -5,17 +5,14 @@ import { serveBackend } from "@/test-support/backend";
 
 import type { FLAddressChangeMovesResponse } from "@/core/generated/client/types";
 
-/** The owed carries the backend lists, page after page; a case sets them. */
 let pages: FLAddressChangeMovesResponse["moves"][] = [];
 
-// The backend lists the owed carries a page at a time and takes the report of each page carried; nothing else.
 const backend = serveBackend(({ method, path }) => {
   if (method === "GET" && path === "/address_change/sweep/moves") return { moves: pages.shift() ?? [] } satisfies FLAddressChangeMovesResponse;
   if (method === "POST" && path === "/address_change/sweep/moves/done") return new Response(null, { status: 204 });
   return undefined;
 });
 
-/** Where the sign-in library's in-memory store is held, the accounts the pass carries among it. */
 const STORE = "__flMovesStore";
 registerAuthDoubles({ specifiers: { "@better-auth/mongo-adapter": memoryAdapterDouble(STORE) } });
 const store = memoryStore(STORE);

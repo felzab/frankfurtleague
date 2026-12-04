@@ -35,7 +35,6 @@ export const CLOSED_LINEUP_WORDS: LineupWords = {
   noKader: { ...LINEUP_WORDS.noKader, kind: "unrecorded" },
 };
 
-/** „Nachnominiert“ after the name of a pupil registered after the season began, whom the shortage rule holds. */
 function chipOf({ is_nachnominiert }: Pick<FLAufstellungSpieler, "is_nachnominiert">): ChipProps | undefined {
   return is_nachnominiert ? NOMINEE_CHIP : undefined;
 }
@@ -56,7 +55,6 @@ function playerOf(spieler: FLAufstellungSpieler, gone: boolean): LineupPlayer {
   };
 }
 
-/** The block's players: the club's live squad, and every pupil the stored line-up names outside it. */
 export function playersOf(read: Pick<FLAufstellungResponse, "kader" | "named">): LineupPlayer[] {
   return [...read.kader.map((spieler) => playerOf(spieler, false)), ...read.named.map((spieler) => playerOf(spieler, true))];
 }

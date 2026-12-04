@@ -7,10 +7,7 @@ import type { Sponsor } from "@/kit/TileGrid";
 /** What an organiser does, keyed into the catalogue's roles: a board member's office, else their field. */
 export type OrganiserRole = "vorsitzender" | "vorsitzende" | "schatzmeister" | "stellvertreter" | "website" | "sportliches" | "organisation";
 
-/**
- * The people who run the league, by their first names, in the order the landing and About show them: the board
- * first, as `@/core/brand :: VORSTAND` holds it in full for the Impressum.
- */
+/** By first names alone, the board first, since the Impressum names the board in full from a list of its own. */
 export const ORGANISERS: ReadonlyArray<{ name: string; role: OrganiserRole }> = [
   { name: "David", role: "vorsitzender" },
   { name: "Maria-Lucia", role: "vorsitzende" },
@@ -31,7 +28,6 @@ const SPONSOR_ENTRIES: ReadonlyArray<{ name: string; short?: string; logo: strin
   { name: "Stiftung Polytechnische Gesellschaft", short: "SPTG", logo: "/icons/sponsors/sptg.svg", href: "https://sptg.de" },
 ];
 
-/** Each name marked as the record's own data. */
 export const SPONSORS: readonly Sponsor[] = SPONSOR_ENTRIES.map(({ name, short, ...sponsor }) => ({
   ...sponsor,
   name: { record: name },
@@ -39,7 +35,7 @@ export const SPONSORS: readonly Sponsor[] = SPONSOR_ENTRIES.map(({ name, short, 
 }));
 
 /**
- * The day the privacy notice's words took effect: its „Stand“, and the sitemap's date for it. Hand-set,
- * since a live `new Date()` is a dynamic read, which would take the notice off the static shell.
+ * The day the privacy notice's words took effect, set by hand, since a live `new Date()` is a dynamic read, which would
+ * take the notice off the static shell.
  */
 export const DATENSCHUTZ_AS_OF: CalendarDay = "2026-11-29";

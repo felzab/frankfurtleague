@@ -49,9 +49,8 @@ function dayOfState({ status, kontakte }: FLBewerbung, seat: FLKontaktSeat, entr
 }
 
 /**
- * The application's people, the Trainer first. One person holding two seats (`trainer_is_also`) stands once, on the
- * Trainer's row, as a club's seats do: the seat write and the re-send reach both from either, and one answer covers both.
- * A link never sent is out of play once the season is `past`, as the applications list draws it: nobody can send it.
+ * One person holding two seats stands once, on the Trainer's row, since the seat write and the re-send reach both from
+ * either, and one answer covers both.
  */
 export function seatsOf(bewerbung: FLBewerbung, past: boolean): SeatView[] {
   const { kontakte, confirmations } = bewerbung;
@@ -61,6 +60,7 @@ export function seatsOf(bewerbung: FLBewerbung, past: boolean): SeatView[] {
     // An erasure clears the entry, which is all that parts it from the empty seat a Widerspruch leaves.
     const state = entry?.state ?? "erased";
     const day = entry === null ? null : dayOfState(bewerbung, seat, entry);
+    // Once the season is past, nobody can send a link never sent.
     const unsent = past ? outOfPlayChip(NOT_SENT_CHIP) : NOT_SENT_CHIP;
     const delivery = entry?.sent_at === null ? unsent : deliveryChip(entry?.delivery ?? null);
     return {

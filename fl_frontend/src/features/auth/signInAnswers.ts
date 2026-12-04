@@ -10,11 +10,8 @@ import type { ClientRefusal } from "./passkeyAnswers";
 const { refusal } = PUBLIC_COPY.signIn;
 
 /**
- * The library's refusals of a typed code by their code. Each reaches an address holding an account and one holding
- * none alike, so none of them names which it met; the mint's, met only past a right code, is one code for a barred
- * address and one holding no record. A code never mailed, one already spent, one a newer mail replaced, one expired
- * and one this browser did not ask for are no longer valid alike, and every limit on tries is the one shared line,
- * whatever it counted.
+ * Each refusal reaches an address holding an account and one holding none alike, so none of them names which it met,
+ * and every limit on tries is the one shared line, whatever it counted.
  */
 const CODE_REFUSALS: ReadonlyMap<string, Copy> = new Map([
   ["INVALID_OTP", refusal.codeWrong],
@@ -25,9 +22,8 @@ const CODE_REFUSALS: ReadonlyMap<string, Copy> = new Map([
 ]);
 
 /**
- * What the code check's refusal tells the reader: its code's sentence, else what its status alone can say. A backend
- * that did not answer the mint is an outage, the shared failure line, though it spent the code: retyping it meets the
- * code no longer valid.
+ * A backend that did not answer the mint is an outage, the shared failure line, though it spent the code, so retyping
+ * it meets the code no longer valid.
  */
 export function codeRefusal(refusal: ClientRefusal): Copy {
   const worded = CODE_REFUSALS.get(refusalCode(refusal) ?? "");

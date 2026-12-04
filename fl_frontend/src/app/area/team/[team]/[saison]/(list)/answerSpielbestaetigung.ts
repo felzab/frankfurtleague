@@ -10,11 +10,7 @@ const answer = SpielbestaetigungenPostTeamAnswerBody.shape;
 const vorschlag = answer.vorschlag.options[0].shape;
 const ROW = SpielbestaetigungenPostTeamAnswerParams.shape.spielbestaetigung_id;
 
-/**
- * The team's Zusage to a date the league asked it about, from the Übersicht's row at once. The backend judges the
- * signed-in person's seat on the row's team and the row itself in its transaction, so a row of another team, or one
- * answered, closed or moved since the page was read, is refused there.
- */
+/** The backend judges the person's seat on the row's team, and the row itself, in its transaction. */
 export const agreeSpielbestaetigung = action({
   lane: "person",
   claim: "record",
@@ -26,10 +22,7 @@ export const agreeSpielbestaetigung = action({
   },
 });
 
-/**
- * The team's decline of a date, proposing another day and hour and, where the person gives one, a reason. A proposal
- * the administrator's own save of that date would refuse is refused here in that save's words.
- */
+/** A proposal the administrator's own save of that date would refuse is refused here in that save's words. */
 export const declineSpielbestaetigung = action({
   lane: "person",
   claim: "record",

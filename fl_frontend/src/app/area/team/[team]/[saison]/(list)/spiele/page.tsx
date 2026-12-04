@@ -20,22 +20,15 @@ type Props = PageProps<"/area/team/[team]/[saison]/spiele">;
 
 const address = ({ team, saison }: { team: string; saison: string }) => ROUTES.teamSpiele.path(team, saison);
 
-/** Keyed on the seat's two ids rather than the seat, since `cache` compares its arguments by identity. */
 const spieleOf = (seat: TeamSeat) => getTeamSpiele(seat.team_id, seat.saison_id);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(params, address, spieleOf, async () => pageMetadata(ROUTES.teamSpiele, address(await params)));
 }
 
-/** The states of a date the league asked the club about that still wait on the club's own answer. */
 const UNANSWERED: ReadonlySet<FLTeamPanelSpiel["spielbestaetigung"]> = new Set(["valid", "vorschlag"]);
 
-/**
- * The one thing a match still needs from the club, its row's one chip: an answer to its date first, or that its date
- * lapsed unanswered, which no answer reaches now; then its line-up, missing until the day it is due and overdue from
- * then, in the danger hue; nothing once the line-up is stored or locked, since a match with no chip needs nothing from
- * the club.
- */
+/** A match with no chip needs nothing from the club, so a stored or locked line-up carries none. */
 function openOn({ spielbestaetigung, aufstellung }: FLTeamPanelSpiel): ChipProps | undefined {
   const { missing } = SERVER_COPY.overview;
   if (UNANSWERED.has(spielbestaetigung)) return owedChip(missing(COPY.spielplan.answer));
@@ -46,10 +39,6 @@ function openOn({ spielbestaetigung, aufstellung }: FLTeamPanelSpiel): ChipProps
   return undefined;
 }
 
-/**
- * Each match under its matchday's head, the whole row leading to its line-up's page. What befell a match is its chip,
- * as every list shows it; else what the match still needs from the club.
- */
 async function readSpiele(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { spiele } = await spieleOf(seat);
@@ -80,7 +69,6 @@ async function readSpiele(params: Props["params"]) {
   );
 }
 
-/** A club's matches in one season, each with the one thing it still needs from the club. */
 export default function TeamSpielePage({ params }: Props) {
   return (
     <ListPage

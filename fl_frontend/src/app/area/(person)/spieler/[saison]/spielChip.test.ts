@@ -7,8 +7,6 @@ import { spielChipOf } from "./spielChip";
 
 const CONFIRMED = { sonderereignis: null, starts: null, ansetzung_confirmed: true } as const;
 
-// The owner's rule for a match card's one chip: what befell the match first, else the pupil's place in the line-up,
-// „Vorläufig“ only where neither applies. A wrong chip shows a pupil a state their read does not say.
 describe("the chip on a pupil's match card", () => {
   it("leaves a match something befell to that event's own chip, whatever the line-up says", () => {
     expect(spielChipOf({ ...CONFIRMED, sonderereignis: "ausgefallen", starts: true }, false)).toBe(undefined);

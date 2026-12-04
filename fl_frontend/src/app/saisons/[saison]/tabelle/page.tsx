@@ -26,11 +26,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/**
- * The Tabelle: each group a card, its head naming the group over its standing. On a phone a club is its plaque
- * alone, its won, drawn and lost counts one coloured „S-U-N“ column, and the difference left out where „Tore“
- * shows both counts.
- */
 export default function TabellePage({ params }: Props) {
   return (
     <ListPage
@@ -53,7 +48,6 @@ const COLUMNS: TableStandingProps["columns"] = [
   { key: "punkte", label: column.punkte, strong: true },
 ];
 
-/** Every group's table's head, over each group's rows. */
 const HEAD: TableStandingHead = {
   rankLabel: column.platz,
   nameLabel: column.team,
@@ -61,9 +55,8 @@ const HEAD: TableStandingHead = {
 };
 
 /**
- * One club's row: its place as the backend numbers it, level clubs sharing one and a club that has played no
- * match holding none; the bar while its place qualifies, grey while level clubs share it; muted once it has left
- * the season, with its exit chip; the matches it played carrying the mark of those called off.
+ * A club that has played no match holds no place, and the cell of the matches it played carries the mark of those that
+ * ended without a result.
  */
 function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: readonly FLTabelleRow[]): TableStandingRow {
   const { statistik } = row;
@@ -95,7 +88,6 @@ function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: read
 
 const EMPTY = { kind: "none", plural: COPY.page.tabelle, glyph: "tabelle" } as const;
 
-/** Each group's card, its name and count over its standing, or the empty state while the season holds no group. */
 async function readGroups(params: Props["params"]) {
   const saison = await resolvePublicSaisonParam(params);
   const tabelle = await getTabelle(saison);

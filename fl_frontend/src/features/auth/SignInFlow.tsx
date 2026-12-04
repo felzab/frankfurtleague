@@ -21,10 +21,6 @@ import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy } from "@/core/copy";
 
-/**
- * `next` is the landing every finished sign-in leaves for; `siteKey` the bot check's public key, which the page reads
- * at request time; `rules` what the send's lane asks of the address, read on the server.
- */
 export function SignInFlow({ next, siteKey, rules }: { next: string; siteKey: string; rules: BoxRules }) {
   const [email, setEmail] = useState("");
   // The address a mailed link asked for, carried to the landing only where the allowlist holds it.
@@ -33,9 +29,8 @@ export function SignInFlow({ next, siteKey, rules }: { next: string; siteKey: st
 
   usePreloadedAuthClient();
 
-  // The send answers every address alike, the code on its way or the hour's limit on the address view: the code view
-  // and its sentence are written here from the address the action folded and nothing else it says, so a member's
-  // answer and a stranger's cannot differ.
+  // The code view and its sentence are written from the address the action folded and nothing else it says, so a
+  // member's answer and a stranger's cannot differ.
   const send = useFormAction(
     async (address: string): Promise<ActionAnswer<string>> => {
       const request = await humanCheck.takeToken();

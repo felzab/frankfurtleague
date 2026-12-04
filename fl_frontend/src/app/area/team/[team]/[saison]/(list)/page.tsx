@@ -62,11 +62,7 @@ const opponentOf = ({ ansetzung, side }: FLTeamPanelSpielbestaetigung): Words =>
   record: side === "team1" ? ansetzung.team2_name : ansetzung.team1_name,
 });
 
-/**
- * A date the league asked the team about. Unanswered and still in time, it is answered on its row: the line names the
- * ground, or the other club's proposal in its place, and when the answer is due. Past its deadline the backend takes no
- * answer, and a declined one waits on the league with the team's own proposal: neither carries an act.
- */
+/** Past its deadline the backend takes no answer, and a declined date waits on the league: neither carries an act. */
 function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, saison: string, today: CalendarDay): Row {
   const { ansetzung } = row;
   const when = whenOf(ansetzung);
@@ -86,7 +82,6 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
         line: line([when, proposal ?? venueOf(ansetzung), due]),
         acts: (
           <>
-            {/* At once, as the administration's at-once acts are: „Zugesagt“ as the agreed row leaves the box. */}
             <PressAct
               act={{ verb: "agree" }}
               run={agreeSpielbestaetigung}
@@ -117,10 +112,6 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
   }
 }
 
-/**
- * A coming match the team has entered no line-up for, by the day it is due: until then, and overdue from then, which
- * its chip says as every other open row's does. From the lock on only the league enters it, which its chip says.
- */
 function aufstellungRow(row: FLTeamPanelAufstellung, team: string, saison: string): Row {
   const due = dayIn(new Date(row.marks.due_at));
   const chip = AUFSTELLUNG_CHIP[row.marks.phase];
@@ -133,11 +124,7 @@ function aufstellungRow(row: FLTeamPanelAufstellung, team: string, saison: strin
   };
 }
 
-/**
- * A registration awaiting the team's decision, which the team's list takes, linked once by the card's title: no row
- * opens a page, since a registration has none of its own. „Unbestätigt“ only where the team may not admit the pupil
- * yet, a chip flagging trouble alone, and what they play, a line only where the pupil named a position or a Stufe.
- */
+/** No row opens a page, since a registration has none of its own; the card's title links the team's list. */
 function registrierungRow(row: FLTeamPanelRegistrierung): Row {
   const plays =
     row.position === null && row.stufe === null
@@ -151,10 +138,7 @@ function registrierungRow(row: FLTeamPanelRegistrierung): Row {
   };
 }
 
-/**
- * A person on the seats, read-only: who, which seats they hold, as the league's own team block folds a Trainer's second
- * seat into one row, and whether they confirmed; an empty seat muted. A row's seats are its key, no seat held twice.
- */
+/** A row's seats are its key, since no seat is held twice. */
 function seatRow(seat: FLTeamSeat) {
   const held = COPY.team.seatLine(seat.seats, null, null);
   return seat.name === null
@@ -167,7 +151,6 @@ function seatRow(seat: FLTeamSeat) {
       };
 }
 
-/** The team, its open work and its seats, read once for the seat the person holds at the address. */
 async function readOverview(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { team_id: team, saison_id: saison } = seat;
@@ -194,11 +177,6 @@ async function readOverview(params: Props["params"]) {
   };
 }
 
-/**
- * The team contact's Übersicht of one season: the team's head, then its open work in three boxes, every box drawn
- * every day, the dates answered on their rows, each line-up opening its own page and the registrations their list
- * from the card's title, then its seats, read-only.
- */
 export default function TeamOverviewPage({ params }: Props) {
   return (
     <ListPage

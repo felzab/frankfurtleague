@@ -25,7 +25,6 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/saisons/[saison]/teams/[team]">;
 
-/** What an empty squad says, „Noch kein Kader.“ or once its season is over „Kein Kader eingetragen.“, with the Teams mark. */
 const kaderEmpty = (kind: "none" | "unrecorded"): EmptyStateProps => ({ kind, plural: COPY.page.teamKader, one: true, glyph: "teams" });
 
 /** The club the address names, or `null` for a malformed id, a season the public may not read, or no such club in it. */
@@ -51,11 +50,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/**
- * A club's page in one season: its head, with its exit from the season under it where it left, its standing as four
- * tiles, its matches along the dotted line by matchday, and its squad folded behind its card's head, or the sentence
- * saying it has none yet.
- */
 export default function TeamPage({ params }: Props) {
   return (
     <ReadPage
@@ -65,7 +59,6 @@ export default function TeamPage({ params }: Props) {
   );
 }
 
-/** The club's standing at a glance: its place in its group, its points, its matches played and its goals. */
 function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, StatTile, StatTile, StatTile] {
   const words = SERVER_COPY.season.team;
   const group = SERVER_COPY.season.gruppe(team.gruppe);

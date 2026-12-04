@@ -10,7 +10,6 @@ import { TextField } from "@/kit/TextField";
 import type { FLBewerbungGruppeOffer, FLTrikotFarbe } from "@/core/generated/client/types";
 import type { Option } from "@/kit/OptionList";
 
-/** The groups an acceptance may name, a full one standing closed with its note. */
 function gruppeOptions(gruppen: readonly FLBewerbungGruppeOffer[]): readonly Option[] {
   return gruppen.map(({ gruppe, free }) => {
     const label = COPY.shared.season.gruppe(gruppe);
@@ -18,18 +17,13 @@ function gruppeOptions(gruppen: readonly FLBewerbungGruppeOffer[]): readonly Opt
   });
 }
 
-/** What an acceptance judges and sets, the same in the dialog and on a Sammel-Zusage's card. */
 export type AcceptSubject = {
   wish: FLTrikotFarbe;
   /** The club's code, `null` for a new school, whose code this acceptance sets. */
   shorthand: string | null;
 };
 
-/**
- * The acceptance's boxes, each posting under the name `acceptBewerbung` reads: the group, the colour, a taken one closed,
- * opening on the wish unless another team holds it, and the code, open under „Neue Schule“ for a school the league does
- * not hold, with the word that its address goes public, and closed for a club it does.
- */
+/** Each box posts under the name `acceptBewerbung` reads. */
 export function AcceptFields({
   subject: { wish, shorthand },
   gruppen,
@@ -38,7 +32,6 @@ export function AcceptFields({
 }: {
   subject: AcceptSubject;
   gruppen: readonly FLBewerbungGruppeOffer[];
-  /** The colours another team holds. */
   taken: readonly string[];
   /** What an earlier pass over the card chose, which it opens on. */
   picked?: { gruppe: string; trikot_farbe: string; shorthand: string };

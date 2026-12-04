@@ -13,22 +13,8 @@ import { declineSpielbestaetigung } from "./answerSpielbestaetigung";
 import type { Words } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
 
-/**
- * „Ablehnen“ on a date's row: the dialog asking for the day and hour the team proposes instead and, where it gives
- * one, its reason, named for the fixture under its title. The day's box takes no day before today, which the backend
- * refuses, so a past day is marked under it before anything is sent.
- */
-export function DeclineDialog({
-  id,
-  spiel,
-  today,
-}: {
-  /** The confirmation row the answer names. */
-  id: string;
-  /** The fixture, by its two clubs. */
-  spiel: Words;
-  today: CalendarDay;
-}) {
+/** The day's box takes no day before today, which the backend refuses, so a past day is marked before anything is sent. */
+export function DeclineDialog({ id, spiel, today }: { id: string; spiel: Words; today: CalendarDay }) {
   return (
     <Dialog
       title={COPY.shared.withObject(COPY.spielplan.appointment, "decline")}
@@ -57,7 +43,6 @@ export function DeclineDialog({
       <TextField
         label={COPY.shared.reason}
         name="reason"
-        // A paragraph, at four lines, its line breaks kept, as the administration's reasons are.
         kind="paragraph"
         description={COPY.shared.noNames}
       />

@@ -18,18 +18,12 @@ const GRANTED = ADMIN_EMAIL;
 /** Holding nothing at all, so the gate inside the send is what refuses it. */
 const REJECTED = "fremde@example.org";
 
-/** What the backend holds for an address, answered at each read in that read's shape. */
 const BACKENDS: Readonly<Record<string, LookupFixture>> = {
   [GRANTED]: { ...NO_RECORDS, admin_tier: "administration", granted_since: "2026-01-01T00:00:00Z", account: false },
 };
 
-/** The gate's read and the subject's, by the path each is spelled at below the base path. */
 const LOOKUPS: ReadonlySet<string> = new Set(["/identity/sign_in", "/identity/subject"]);
 
-/**
- * Answers the backend read for the address its body names; an address named nowhere holds nothing. Any other request
- * goes unanswered, which fails the case it was sent in.
- */
 function answerFromTheBackend({ method, path, body }: { method: string; path: string; body: unknown }): unknown {
   if (method !== "POST" || !LOOKUPS.has(path)) return undefined;
   const asked = ((body ?? {}) as { email?: string }).email ?? "";
@@ -123,7 +117,6 @@ async function signInWith(email: string): Promise<Attempt> {
   };
 }
 
-/** The code the last message carried, as the reader copies it off the mail. */
 function theLastCode(): string {
   const message = sent.at(-1);
   assert.ok(message, "no message was sent, so there is no code to type");
@@ -134,7 +127,6 @@ function theLastCode(): string {
   return found[1];
 }
 
-/** Types `code` for `email` into the code step of the browser `attempt` asked from, as the page's client posts it. */
 async function typeTheCode(attempt: Attempt, email: string, code: string): Promise<Response> {
   return handler.POST(
     new Request("http://localhost:3000/api/auth/sign-in/email-otp", {
@@ -145,13 +137,12 @@ async function typeTheCode(attempt: Attempt, email: string, code: string): Promi
   );
 }
 
-/** The address the send answered, which is the one the page types the code for. */
 function sentTo(attempt: Attempt): string {
   assert.ok(attempt.result.ok, "the send was refused, so there is no address to type a code for");
   return attempt.result.value;
 }
 
-/** Each written row's kind, by its identifier: the plugin's code row, or the count `fl_frontend/src/core/auth/signInRows.ts` keeps. */
+/** Each written row's kind, by its identifier: the plugin's code row, or the count of the address's code mails. */
 function kindsOf(identifiers: readonly string[], email: string): string[] {
   return identifiers
     .map((identifier) => {
@@ -237,7 +228,7 @@ describe("what the gate's backend read leaves on the response", () => {
 });
 
 describe("which account two spellings of one address reach", () => {
-  /* The library folds CASE alone, on the row it stores: a spelling only the fold converts would
+  /* The library folds case alone, on the row it stores: a spelling only the fold converts would
      otherwise verify into a second `user` row, which a ban matching the first by equality never ends. */
   it("writes one user row for two spellings the fold reads as one address, through the send and the code alike", async () => {
     // A no-break space the library, which lower-cases alone, would keep; the box strips it and the fold trims it.

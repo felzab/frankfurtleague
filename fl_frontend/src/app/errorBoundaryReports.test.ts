@@ -38,16 +38,14 @@ const boundaryOf = async (file: string): Promise<Boundary> => ((await import(pat
 const sent = serveHost("http://localhost", () => new Response(null, { status: 204 }));
 const { answered } = serveBackend();
 
-/** Every crash report the case's boundary posted, by the path it was posted to and its method. */
 const reportsSent = () => sent.map(({ url, method }) => ({ address: url.pathname, method }));
 
 afterEach(() => {
   cleanup();
 });
 
-/* One block per boundary, so a boundary broken beside another is named in its own right. The failure this case exists
-   for is silent by construction: a boundary reporting nothing leaves no line to miss. Today each boundary reports through
-   `RailError` or by calling the hook beside the classic card, and a new one might do neither. */
+/* One block per boundary, so a broken one is named in its own right, since the failure is silent by construction: a
+   boundary reporting nothing leaves no line to miss. */
 describe.each(BOUNDARIES)("the error boundary $shown", ({ file }) => {
   it("sends its crash report to a route this app serves", async () => {
     const Boundary = await boundaryOf(file);
@@ -68,10 +66,8 @@ describe.each(BOUNDARIES)("the error boundary $shown", ({ file }) => {
   });
 });
 
-/* Next passes a Client Component's throw on as it was thrown, so a boundary reading it as an `Error` raises in place of
-   its panel. A press or the router re-renders the boundary, and a report keyed on an `Error` rebuilt from the value on
-   each render would post the one crash again. Every boundary hands the throw to the hook unread, so the root's holds
-   the keying for all of them. */
+/* Every boundary hands Next's throw, which need be no `Error`, to the hook unread, so the root's case holds for all, and
+   a report keyed on an `Error` rebuilt on each render would post one crash again on a re-render. */
 describe("the root error boundary", () => {
   it("renders a thrown non-Error and reports it once across a re-render", async () => {
     const Boundary = await boundaryOf(path.join(APP_DIR, "error.tsx"));
@@ -84,9 +80,8 @@ describe("the root error boundary", () => {
   });
 });
 
-/* The boundaries drawing the classic status card. `RailError` takes `retry` as a required prop, so the type checker
-   holds the rail boundaries' press; the card's `next` takes a way on as readily as a retry, so a classic boundary
-   handing it a way on compiles. */
+/* Classic boundaries alone, since `RailError` requires `retry`, so the type checker holds the rail boundaries' press,
+   while the classic card's `next` takes a way on as readily as a retry. */
 const CLASSIC = BOUNDARIES.filter(({ file }) => readFileSync(file, "utf8").includes("ClassicStatusPage"));
 
 describe.each(CLASSIC)("the classic error boundary $shown", ({ file, shown }) => {

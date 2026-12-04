@@ -17,10 +17,8 @@ function isSignInLibraryAddress(value: string): boolean {
 }
 
 /**
- * An address box's rule, which `SignInAddressSchema` narrows for an address a person signs in at. It carries no
- * message of its own, so the action builder words every refusal on the box through the German map: a schema's own
- * message is past the map, and answers the unexpected line. The browser's `type=email` takes addresses this refuses, a
- * host with no dot among them, so this answer is the one such an address meets.
+ * No message of its own, since the action builder words every refusal on the box through the German map, and a
+ * schema's own message answers the unexpected line.
  */
 export const SignInPayloadSchema = z.object({
   email: z
@@ -34,9 +32,7 @@ export const SignInPayloadSchema = z.object({
 });
 
 /**
- * An address a person will sign in at, the sign-in's own box among them: the box's rule and the sign-in library's own.
- * The API takes addresses the library refuses, and the library mails such an address no code, so a sign-in there is
- * refused on its box, a grant there would admit nobody and a change onto it would lock its person out. A ban and an
- * erasure name an address that may already stand on file, and keep the box's rule.
+ * The library mails no code to an address it refuses though the API takes it, so a sign-in, a grant or a change onto
+ * such an address is refused here, while a ban and an erasure, naming one that may stand on file, keep the box's rule.
  */
 export const SignInAddressSchema = SignInPayloadSchema.shape.email.refine((email) => isSignInLibraryAddress(asSignInIdentifier(email)));

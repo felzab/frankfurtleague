@@ -15,11 +15,7 @@ import type { BoxRules } from "@/core/boxRules";
 import type { FLKaderResponse, FLKaderRow } from "@/core/generated/client/types";
 import type { TableHead, TableRow } from "@/kit/Table";
 
-/**
- * The squad in shirt-number order, rows wearing none last, each group in the read's own order: a live row opens its
- * dialog, its role's mark after the name, and an ausgetragen one stands muted with its chip and opens nothing, since
- * only the league brings it back.
- */
+/** An ausgetragen row opens nothing, since only the league brings it back. */
 function rowsOf(kader: readonly FLKaderRow[], open: (row: FLKaderRow) => void): TableRow[] {
   return kader.toSorted(byShirtNumber).map((row) => {
     const isLive = row.inactive_since === null;
@@ -41,10 +37,6 @@ function rowsOf(kader: readonly FLKaderRow[], open: (row: FLKaderRow) => void): 
   });
 }
 
-/**
- * The squad with nobody in it yet, saying where its players come from, as the Registrierungen' empty list does: every
- * player enters through the team's registration link, which the league sends.
- */
 const EMPTY = {
   kind: "none",
   plural: COPY.shared.kader,
@@ -55,9 +47,8 @@ const EMPTY = {
 } as const;
 
 /**
- * The team's Kader as the list template's table, searched by the template's field, and the dialog its live rows open.
- * One dialog for every row, mounted closed while the squad holds a live row, so a press opens it by its state as a held
- * dialog asks; it keeps the row last pressed, which it shows while it closes.
+ * One dialog serves every row, mounted closed so that a press opens it by its state, as a held dialog asks, and it
+ * keeps the row last pressed, which it shows while it closes.
  */
 export function KaderTable({
   head,
@@ -70,7 +61,6 @@ export function KaderTable({
   read: FLKaderResponse;
   team: string;
   saison: string;
-  /** What the row's save asks of its boxes, read on the server. */
   rules: BoxRules;
 }) {
   const [chosen, setChosen] = useState<string | null>(null);

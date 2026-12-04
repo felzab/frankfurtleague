@@ -25,7 +25,6 @@ const entry = (overrides: Partial<FLBewerbungConfirmation> = {}): FLBewerbungCon
   ...overrides,
 });
 
-/** An application of three open seats, each case changing the seats it names. */
 function bewerbung(overrides: Partial<Pick<FLBewerbung, "status" | "kontakte" | "confirmations">>): FLBewerbung {
   return {
     status: "submitted",

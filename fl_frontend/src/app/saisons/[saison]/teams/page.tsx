@@ -22,7 +22,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/** The season's clubs by name, and the group filter over them with the address's value. */
 async function readSeason(params: Props["params"], searchParams: Props["searchParams"]) {
   const saison = await resolvePublicSaisonParam(params);
   const read = await getSaisonTeams(saison);
@@ -42,11 +41,6 @@ async function readSeason(params: Props["params"], searchParams: Props["searchPa
   return { saison, teams, filter };
 }
 
-/**
- * Teams: the season's clubs in one alphabetical list of tiles, each naming its group under its name and opening
- * the club's page, narrowed by group, the value in the address, and by the text typed into its search field, which
- * stays on the page.
- */
 export default function TeamsPage({ params, searchParams }: Props) {
   const season = readSeason(params, searchParams);
   return (

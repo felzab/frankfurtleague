@@ -15,12 +15,7 @@ import type { HeldOpen } from "@/kit/useOpenUntilHidden";
 
 const WORDS = COPY.kader;
 
-/**
- * A live squad row's dialog, the record titled by the player's name: its four values one under another, Nummer,
- * Position, Stufe and Rolle, as the administration's player editor holds them, and „Austragen“ in its danger row.
- * A role another live row holds stands in its list locked, as the editor's does; the row's own role stays open, so its
- * holder may give it up. Its choices are the editor's own.
- */
+/** A role another live row holds stands locked, while the row's own stays open so that its holder may give it up. */
 export function KaderRowDialog({
   row,
   team,
@@ -34,9 +29,7 @@ export function KaderRowDialog({
   team: string;
   saison: string;
   allowedStufen: readonly FLSpielerStufe[];
-  /** Each role another live row of the squad holds, the row's own not among them. */
   takenRollen: readonly FLSpielerRolle[];
-  /** What the row's save asks of its boxes, read on the server. */
   rules: BoxRules;
   open: HeldOpen;
 }) {

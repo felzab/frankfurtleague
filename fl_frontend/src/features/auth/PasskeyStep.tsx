@@ -14,7 +14,6 @@ import { clientRefusal, describeCeremonyRefusal, refusalCode, SESSION_NOT_FRESH 
 
 import type { Copy } from "@/core/copy";
 
-/** The landing's `PasskeyStep` verdict, which the page hands over. */
 type Step = "enrol" | "assert";
 
 /** One set of words per step, so a heading and its control cannot drift apart. */
@@ -42,11 +41,6 @@ async function ceremonyHeld(step: Step): Promise<Held | null> {
 
   return { sentence: describeCeremonyRefusal(refusal), stale: false };
 }
-
-// No control here lists or removes a passkey: this page is reached by the mailed code alone, and a
-// session that could remove one would let a stolen mailbox swap the administrator's own out.
-
-// Removal lives behind a fresh sign-in, and the plugin's own three management paths stay refused to the browser.
 
 /** The requirement and the assertion have no way past them: the administration admits no session without the passkey. */
 type Props = { readonly step: Step; readonly address: string; readonly next: string };

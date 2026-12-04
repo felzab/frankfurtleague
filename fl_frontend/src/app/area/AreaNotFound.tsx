@@ -3,7 +3,6 @@ import { StatusPage } from "@/kit/StatusPage";
 
 import { AREA_HOME } from "./areaHome";
 
-/** A record or a season a team's or a person's area does not hold, in the rail frame its layout drew. */
 export function AreaNotFound() {
   return (
     <StatusPage

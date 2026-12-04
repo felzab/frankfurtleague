@@ -32,7 +32,6 @@ beforeEach(() => {
   state.sent = [];
 });
 
-/** The editor at the team's address over a stored line-up naming pupils 1 to 3, the first two starting. */
 function renderEditor() {
   renderUnderNext(
     <TeamAufstellung
