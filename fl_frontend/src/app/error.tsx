@@ -3,8 +3,7 @@
 import { usePathname } from "next/navigation";
 
 import { COPY } from "@/core/copy/shared";
-import { TO_HOME } from "@/kit/mailedLinkState";
-import { ClassicStatusPage } from "@/kit/StatusCard";
+import { ClassicStatusPage, TO_HOME } from "@/kit/StatusCard";
 import { useReportClientCrash } from "@/shared/hooks/useReportClientCrash";
 
 /**

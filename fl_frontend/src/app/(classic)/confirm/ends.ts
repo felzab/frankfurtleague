@@ -7,7 +7,8 @@ import { z } from "zod";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { linkInvalid, TO_HOME } from "@/kit/mailedLinkState";
+import { linkInvalid } from "@/kit/mailedLinkState";
+import { TO_HOME } from "@/kit/StatusCard";
 
 import type { EndState } from "@/kit/MailedPage";
 

@@ -12,16 +12,9 @@ import type { Copy, TextLink } from "@/core/copy";
 import type { ReactNode } from "react";
 import type { Fact } from "./Facts";
 import type { EndState, OneShotActs, OneShotRun } from "./OneShot";
-import type { WayOn } from "./StatusCard";
 
 // The end a mailed page's answer reaches, handed on from the one-shot submit, which no page imports but this template.
 export type { EndState } from "./OneShot";
-
-/**
- * The way on from a mailed page to Konto's Anmeldung, where a change is started again and the deletion asked for:
- * every mailed end leading to Konto takes it.
- */
-export const TO_ACCOUNT = { label: COPY.shared.end.toAccount, href: ROUTES.accountSignIn.path() } as const satisfies WayOn;
 
 /**
  * What a mailed page shows once its link is read, the question or an end:

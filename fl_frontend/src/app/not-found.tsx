@@ -1,6 +1,5 @@
 import { SERVER_COPY } from "@/core/serverCopy";
-import { TO_HOME } from "@/kit/mailedLinkState";
-import { ClassicStatusPage } from "@/kit/StatusCard";
+import { ClassicStatusPage, TO_HOME } from "@/kit/StatusCard";
 import { NOT_FOUND_METADATA } from "@/shared/utils/notFoundMetadata";
 
 import type { Metadata } from "next";

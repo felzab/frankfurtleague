@@ -1,7 +1,6 @@
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { TO_HOME } from "@/kit/mailedLinkState";
-import { ClassicStatusPage } from "@/kit/StatusCard";
+import { ClassicStatusPage, TO_HOME } from "@/kit/StatusCard";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 // Titled by the card it draws, so the tab names the end the page shows rather than the act that led there.

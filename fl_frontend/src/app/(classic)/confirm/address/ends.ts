@@ -8,8 +8,8 @@ import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { linkInvalid, TO_HOME } from "@/kit/mailedLinkState";
-import { TO_ACCOUNT } from "@/kit/MailedPage";
+import { linkInvalid } from "@/kit/mailedLinkState";
+import { TO_ACCOUNT, TO_HOME } from "@/kit/StatusCard";
 
 import { TO_SIGN_IN } from "../ends";
 

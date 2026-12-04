@@ -36,7 +36,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { SignInAddressSchema } from "@/features/auth/schemas";
 import { linkInvalid } from "@/kit/mailedLinkState";
-import { TO_ACCOUNT } from "@/kit/MailedPage";
+import { TO_ACCOUNT } from "@/kit/StatusCard";
 
 import type { LaneAnswer } from "@/core/action";
 import type { FLKontaktKenntnisnahmeScope } from "@/core/generated/client/types";
