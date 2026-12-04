@@ -23,7 +23,7 @@ serveBackend(({ method, path }) => {
 });
 // A referee, signed in by a typed code.
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "5f00000000000000000000ee" }] } });
-const { SchiedsrichterOverview } = await import("../SchiedsrichterOverview");
+const { SchiedsrichterOverview } = await import("./SchiedsrichterOverview");
 
 const side = (name: string, team_id: string) => ({ team_id, name, shorthand: name.slice(0, 3).toUpperCase(), tore: null });
 

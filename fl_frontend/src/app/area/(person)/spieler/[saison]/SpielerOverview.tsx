@@ -9,8 +9,8 @@ import { getSpielerSaisonSelf } from "@/features/spieler/queries";
 import { rowChip } from "@/features/spieler/rowChip";
 import { ReadPage } from "@/kit/ReadPage";
 
-import { isOwnSaison } from "../ownSaison";
-import { spielChipOf } from "./[saison]/spielChip";
+import { isOwnSaison } from "../../ownSaison";
+import { spielChipOf } from "./spielChip";
 
 import type { FLSpielerSelfKaderRow } from "@/core/generated/client/types";
 import type { ReadRecord } from "@/kit/ReadPage";
