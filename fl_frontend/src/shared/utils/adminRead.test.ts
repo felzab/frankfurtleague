@@ -15,19 +15,24 @@ const { arriveAs } = signedInRequest(null);
 
 const ADMIN_DIR = path.join(import.meta.dirname, "../../app/admin");
 
-/** Every admin page naming a record, the season's own segment aside, with its address's params all malformed. */
-const RECORD_PAGES = filesUnder(ADMIN_DIR, (name) => name === "page.tsx", 10).flatMap((file) => {
-  const segments = path.relative(ADMIN_DIR, file).split(path.sep);
-  const names = segments.flatMap((segment) => /^\[(.+)\]$/.exec(segment)?.[1] ?? []);
-  return names.some((name) => name !== "saison") ? [{ file, params: Object.fromEntries(names.map((name) => [name, "nope"])) }] : [];
-});
-
 type Page = { generateMetadata: (props: unknown) => Promise<unknown> };
 
-const metadataOf = async ({ file, params }: (typeof RECORD_PAGES)[number]) => {
-  const { generateMetadata } = (await import(/* @vite-ignore */ file)) as Page;
-  return generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve({}) });
-};
+/**
+ * Every admin page naming a record, the season's own segment aside, with its address's params all malformed: imported
+ * as the file loads, since the pages' cold import is no part of what a case's time bound judges.
+ */
+const RECORD_PAGES = await Promise.all(
+  filesUnder(ADMIN_DIR, (name) => name === "page.tsx", 10)
+    .flatMap((file) => {
+      const segments = path.relative(ADMIN_DIR, file).split(path.sep);
+      const names = segments.flatMap((segment) => /^\[(.+)\]$/.exec(segment)?.[1] ?? []);
+      return names.some((name) => name !== "saison") ? [{ file, params: Object.fromEntries(names.map((name) => [name, "nope"])) }] : [];
+    })
+    .map(async (record) => ({ ...record, page: (await import(/* @vite-ignore */ record.file)) as Page })),
+);
+
+const metadataOf = ({ page, params }: (typeof RECORD_PAGES)[number]) =>
+  page.generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve({}) });
 
 describe("an admin page's malformed record id", () => {
   // No read is left to run on such an id, and the frame draws without waiting for the session: an unjudged page would
