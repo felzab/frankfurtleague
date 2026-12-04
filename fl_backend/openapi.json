@@ -9419,6 +9419,10 @@
             "title": "Name",
             "type": "string"
           },
+          "reactivation_mails_link": {
+            "title": "Reactivation Mails Link",
+            "type": "boolean"
+          },
           "schule": {
             "anyOf": [
               {
@@ -9448,7 +9452,8 @@
           "default_payment",
           "version",
           "confirmation",
-          "einwilligung"
+          "einwilligung",
+          "reactivation_mails_link"
         ],
         "title": "FLSchiedsrichterAdmin",
         "type": "object"

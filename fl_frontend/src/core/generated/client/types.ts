@@ -4051,6 +4051,7 @@ export interface FLSchiedsrichterAdmin {
   kontakt: FLSchiedsrichterKontakt;
   /** @minLength 1 */
   name: string;
+  reactivation_mails_link: boolean;
   schule: string | null;
   state: FLConfirmationState;
   version: number;

@@ -153,6 +153,9 @@ class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
     confirmation: FLConfirmation
     # Null until the referee confirms.
     einwilligung: FLSchiedsrichterAnswer | None
+    # Whether bringing the referee back mails them a fresh link, judged by the rule the press itself judges by, so the
+    # question before the press names the mail it sends; false for a referee who is not retired.
+    reactivation_mails_link: bool
 
 
 class FLSchiedsrichterListResponse(BaseReadModel):
