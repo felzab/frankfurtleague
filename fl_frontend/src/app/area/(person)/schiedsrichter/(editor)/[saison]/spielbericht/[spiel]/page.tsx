@@ -9,7 +9,7 @@ import { dayOf, timeOf } from "@/core/format";
 import { CustomObjectIdStringSchema } from "@/core/objectId";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { readAsRoleHolder, requireRole } from "@/features/roles/resolvers";
+import { requireRole } from "@/features/roles/resolvers";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
 import { eventChipOf, matchName, matchTitle } from "@/features/spiele/blocks";
@@ -42,15 +42,14 @@ const UNBOOKED: ReadonlySet<Code> = new Set<Code>(["bericht_not_officiated"]);
 /**
  * What the address holds for the signed-in referee: the report's read, or `unbooked` for a fixture booked to another
  * referee or one a club's exit took them off, whose read is refused; `null` for a malformed id, a fixture that does not
- * exist and one of another season. A referee whose record went between the frame's check and the read is sent on as
- * every person place sends them.
+ * exist and one of another season.
  */
 const find = cache(async (saison: string, spiel: string): Promise<FLSpielberichtSchiedsrichterResponse | "unbooked" | null> => {
   await requireRole("schiedsrichter", address({ saison, spiel }));
   const id = CustomObjectIdStringSchema.safeParse(spiel);
   if (!id.success) return null;
   try {
-    const read = await readAsRoleHolder("schiedsrichter", () => getOwnSpielbericht(id.data));
+    const read = await getOwnSpielbericht(id.data);
     return read === null || read.spiel.saison_id !== saison ? null : read;
   } catch (error) {
     if (refusedAs(error, UNBOOKED)) return "unbooked";

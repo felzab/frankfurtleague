@@ -27,6 +27,8 @@ const scorer = bericht.shape.scorers.element.shape;
 const card = bericht.shape.cards.element.shape;
 const [namedScorer] = scorer.spieler_id.options;
 const [namedCarded] = card.spieler_id.options;
+/** The Sonderereignis as its box holds it, „Keines“ being the empty entry. */
+const Event = blankIsNull(vorschlag.shape.sonderereignis);
 
 /**
  * A goal's row as the form sends it, each box held to the write's rule. Its player is a choice to make: „Anonym“
@@ -57,7 +59,7 @@ const SaveBericht = z.object({
   version,
   changes: z
     .object({
-      sonderereignis: blankIsNull(vorschlag.shape.sonderereignis),
+      sonderereignis: Event,
       shootOut1: numberBox(z.union([shootOutShape.shape.team1, z.null()])),
       shootOut2: numberBox(z.union([shootOutShape.shape.team2, z.null()])),
       scorers: Goals,
@@ -82,17 +84,18 @@ function storedRows<Row>(schema: z.ZodType<readonly Row[]>, rows: unknown, name:
 }
 
 /**
- * The whole report as the write takes it: every field the form did not change as the report stands, since the write
- * replaces the whole block. A shoot-out stands only where the fixture takes one, a knockout match whose counted goals
- * are level and no no-show decided, and once either of its figures is typed both are required (`requiredOf`); one
- * typed before the goals moved off level is dropped, as the write would refuse it.
+ * The whole report as the write takes it: every field the form did not change as the form opened at it, since the
+ * write replaces the whole block, so a first report keeps the league's event the form opened at. A shoot-out stands
+ * only where the fixture takes one, a knockout match whose counted goals are level and no no-show decided, and once
+ * either of its figures is typed both are required (`requiredOf`); one typed before the goals moved off level is
+ * dropped, as the write would refuse it.
  */
 function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes): FLSpielberichtBerichtPayload | LaneAnswer<never> {
   const stored = read.bericht;
   const shown = valuesOf(read);
   const faults: Fault[] = [];
 
-  const sonderereignis = changes.sonderereignis === undefined ? (stored?.ergebnis_vorschlag.sonderereignis ?? null) : changes.sonderereignis;
+  const sonderereignis = changes.sonderereignis === undefined ? Event.parse(shown.sonderereignis) : changes.sonderereignis;
   const goals = changes.scorers ?? storedRows(Goals, shown.scorers, "scorers", faults);
   const cardRows = changes.cards ?? storedRows(Cards, shown.cards, "cards", faults);
   const storedShootOut = stored?.ergebnis_vorschlag.elfmeterschiessen ?? null;

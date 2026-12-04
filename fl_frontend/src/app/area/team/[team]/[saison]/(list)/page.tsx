@@ -7,7 +7,7 @@ import { dayIn, dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { readAsSeatHolder, requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
 import { matchName, whenOf } from "@/features/spiele/blocks";
 import { kaderName } from "@/features/spieler/constants";
 import { getTeamOverview } from "@/features/teams/queries";
@@ -109,7 +109,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
         ...base,
         chip: EXPIRED_CHIP,
         // A row an exit ended before its deadline lapsed on no day, its deadline never reached.
-        line: line([when, venueOf(ansetzung), row.lapsed_on === null ? null : COPY.shared.expiredOn(dayOf(row.lapsed_on)), TEAM.leagueDecides]),
+        line: line([when, venueOf(ansetzung), row.lapsed_on === null ? null : COPY.shared.onDay(dayOf(row.lapsed_on)), TEAM.leagueDecides]),
       };
     case "declined":
       return {
@@ -138,8 +138,8 @@ function aufstellungRow(row: FLTeamPanelAufstellung, team: string, saison: strin
 
 /**
  * A registration awaiting the team's decision, which the team's list takes, linked once by the card's title: no row
- * opens a page, since a registration has none of its own. Confirmed by the pupil or not, and what they play, a line
- * only where the pupil named a position or a Stufe.
+ * opens a page, since a registration has none of its own. „Unbestätigt“ only where the team may not admit the pupil
+ * yet, a chip flagging trouble alone, and what they play, a line only where the pupil named a position or a Stufe.
  */
 function registrierungRow(row: FLTeamPanelRegistrierung): Row {
   const plays =
@@ -149,7 +149,7 @@ function registrierungRow(row: FLTeamPanelRegistrierung): Row {
   return {
     id: row.registrierung_id,
     name: { record: kaderName(row) },
-    chip: row.admissible ? CONFIRMED_CHIP : UNCONFIRMED_CHIP,
+    ...(row.admissible ? {} : { chip: UNCONFIRMED_CHIP }),
     ...(plays === null ? {} : { line: plays }),
   };
 }
@@ -174,7 +174,7 @@ function seatRow(seat: FLTeamSeat) {
 async function readOverview(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
   const { team_id: team, saison_id: saison } = seat;
-  const read = await readAsSeatHolder(() => overviewOf(seat));
+  const read = await overviewOf(seat);
   // The league's calendar day, which the backend judges a deadline and a proposal's day by.
   const today = dayIn(now());
   return {

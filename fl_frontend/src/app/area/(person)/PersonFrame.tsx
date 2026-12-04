@@ -1,7 +1,7 @@
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { readAccount } from "@/features/account/account";
-import { getOwnSaisons } from "@/features/roles/queries";
+import { readOwnSaisons } from "@/features/roles/queries";
 import { GuardedRailFrame } from "@/kit/GuardedRailFrame";
 
 import type { Copy } from "@/core/copy";
@@ -59,7 +59,7 @@ export function PersonFrame({ place, children }: { place: keyof typeof FRAMES; c
     <GuardedRailFrame
       groups={frame.groups}
       bar={BAR}
-      saison={place === "landing" ? undefined : { saisons: getOwnSaisons(place), ...FRAMES[place].saison }}
+      saison={place === "landing" ? undefined : { saisons: readOwnSaisons(place), ...FRAMES[place].saison }}
       foot={{ kind: "account", account: readAccount(frame.role) }}>
       {children}
     </GuardedRailFrame>

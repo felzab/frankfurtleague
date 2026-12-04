@@ -83,6 +83,17 @@ describe("the report's save", () => {
   });
 });
 
+// The harm: the page shows the league's no-show while the save stores „Keines“, and the match editor then offers that
+// report's 0:0 over the no-show, which nothing on the referee's page showed them.
+describe("a first report opened at the league's no-show", () => {
+  it("sends the no-show with the report, though the referee saved the form untouched", async () => {
+    state.read = { ...READ, spiel: { ...READ.spiel, sonderereignis: "nichtantreten_team2" }, bericht: null, version: null };
+    await saveBericht({ id: SPIEL_ID, version: null, changes: {} });
+
+    expect(sentPayload()?.bericht.ergebnis_vorschlag.sonderereignis).toBe("nichtantreten_team2");
+  });
+});
+
 // The harm: a goal or a card credited to another side or another pupil than its row shows, which the write takes as
 // given and the administrator then adopts.
 describe("each row the save sends", () => {

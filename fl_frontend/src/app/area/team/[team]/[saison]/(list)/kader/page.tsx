@@ -4,7 +4,7 @@ import { boxRulesOf } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { readAsSeatHolder, requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
 import { getKader } from "@/features/spieler/queries";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -47,7 +47,7 @@ const HEAD: TableHead = {
 /** The page's one read, after the seat it is drawn for, handed to its template running. */
 async function read(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
-  const kader = await readAsSeatHolder(() => kaderOf(seat));
+  const kader = await kaderOf(seat);
   return {
     drawn: (
       <KaderTable

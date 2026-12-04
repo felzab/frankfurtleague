@@ -16,7 +16,7 @@ import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
-import { counted, requiredOf, UNKNOWN_PLAYER, wholeOnFirstSave } from "./berichtValues";
+import { counted, requiredOf, UNKNOWN_PLAYER } from "./berichtValues";
 
 import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
@@ -51,9 +51,9 @@ const COLOURS = Object.values(FLCardColour).map((colour) => ({ id: colour, label
 /**
  * The referee's match report: the Ergebnis box, the goals counted from the goals entered and a shoot-out's pair on a
  * level knockout score, with the Sonderereignis under them; the goals, a row each; the cards, a row each, its colour
- * by the kit's card mark; and the remarks. Saved whole from the editor's bar, the first save with every field the form
- * opened at. A no-show takes neither score nor goal, and its Sonderereignis says the result follows from it, as the
- * match editor's result switch does. The report is a proposal: the result stays the administrator's to save.
+ * by the kit's card mark; and the remarks. Saved from the editor's bar. A no-show takes neither score nor goal, and its
+ * Sonderereignis says the result follows from it, as the match editor's result switch does. The report is a proposal:
+ * the result stays the administrator's to save.
  */
 export function BerichtEditor({
   title,
@@ -89,7 +89,7 @@ export function BerichtEditor({
   /** The match's public page, where the public may read its season: the strip's way there. */
   spielPage?: Route;
 }) {
-  const editor = useEditor(record, (sent) => save(wholeOnFirstSave(record.values, sent)));
+  const editor = useEditor(record, save);
   const { draft, set } = editor;
 
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);

@@ -33,11 +33,11 @@ const birthday = (date: string | null, label: Copy = COPY.shared.facts.birthday)
   fact(label, date === null ? null : formatDate(dayOf(date)));
 
 /**
- * A seat entry's facts in the referee box's order: name, birthday, the team where the seat has one, the seats held,
- * telephone. Seats storing the person alike list them once; a second spelling on another seat follows with its own
- * name, birthday and telephone.
+ * A seat entry's facts in the referee box's order: name, birthday, the season where the title leaves it out, the seats
+ * held, telephone. Seats storing the person alike list them once; a second spelling on another seat follows with its
+ * own name, birthday and telephone.
  */
-function seatFacts(persons: readonly FLAccountSeatPerson[], team: Fact | null, held: readonly FLKontaktSeat[]): Fact[] {
+function seatFacts(persons: readonly FLAccountSeatPerson[], season: Fact | null, held: readonly FLKontaktSeat[]): Fact[] {
   const spellings = new Map<string, { person: FLAccountSeatPerson; seats: FLKontaktSeat[] }>();
   for (const person of persons) {
     const key = JSON.stringify([person.first_name, person.last_name, person.birth_date, person.phone]);
@@ -50,7 +50,7 @@ function seatFacts(persons: readonly FLAccountSeatPerson[], team: Fact | null, h
   return [...spellings.values()].flatMap(({ person, seats }, index) => [
     fact(labelOf(COPY.shared.name, seats), `${person.first_name} ${person.last_name}`),
     birthday(person.birth_date, labelOf(COPY.shared.facts.birthday, seats)),
-    ...(index === 0 ? [...(team === null ? [] : [team]), { label: COPY.team.seat, value: COPY.team.seatsHeld(held) }] : []),
+    ...(index === 0 ? [...(season === null ? [] : [season]), { label: COPY.team.seat, value: COPY.team.seatsHeld(held) }] : []),
     fact(labelOf(COPY.shared.facts.phone, seats), person.phone),
   ]);
 }
@@ -59,23 +59,27 @@ function seatFacts(persons: readonly FLAccountSeatPerson[], team: Fact | null, h
 const mediaFrom = (offered: boolean): Copy | null => (offered ? null : COPY.shared.mediaFrom(MEDIA_MIN_AGE));
 
 /**
+ * The kind of record an entry is, which its save names. A pupil's, a registration's and a referee's choose their name's
+ * scope; a seat's and an application's their contact scope.
+ */
+type Kind = "spieler" | "registrierung" | "schiedsrichter" | "seat" | "bewerbung";
+
+/**
  * What an entry's save posts unseen, drawn here rather than by the browser: the record's kind and ids, the evidence it
  * was served, an evidence the record holds none of posting nothing, and the labels of the words its box shows.
  */
 function saved(
-  record: { readonly kind: Entry["kind"] } & Readonly<Record<string, string>>,
+  record: { readonly kind: Kind } & Readonly<Record<string, string>>,
   evidence: FLEinwilligungState,
-  labels: { readonly scope: string; readonly media: string },
-): Pick<Entry, "kind" | "carry"> {
+  labels: Entry["labels"],
+): Pick<Entry, "carry" | "labels"> {
   return {
-    kind: record.kind,
     carry: {
       ...record,
       ...(evidence.scope === null ? {} : { "evidence_state.scope": evidence.scope }),
       ...(evidence.media === null ? {} : { "evidence_state.media": evidence.media }),
-      "text_versions.scope": labels.scope,
-      "text_versions.media": labels.media,
     },
+    labels,
   };
 }
 
@@ -142,11 +146,8 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     id: `seat-${seat.team_id}-${seat.saison_id}`,
     title: { record: seat.team_name },
     description: WORDS.description.seat,
-    facts: seatFacts(
-      seat.persons,
-      fact(COPY.shared.facts.team, WORDS.teamSeason({ record: seat.team_name }, COPY.shared.saisonName(seat.saison_id))),
-      seat.seats,
-    ),
+    // The season alone, the title being the team: one team's seats in two seasons are two boxes told apart by it.
+    facts: seatFacts(seat.persons, fact(COPY.shared.saison, seat.saison_id), seat.seats),
     ...saved({ kind: "seat", team_id: seat.team_id, saison_id: seat.saison_id }, seat.evidence_state, SEAT_TEXT_VERSIONS),
     scope: seat.scope,
     media: seat.media,

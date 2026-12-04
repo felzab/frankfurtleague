@@ -4,7 +4,7 @@ import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { readAsSeatHolder, requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
 import { headedMatchOf } from "@/features/spiele/blocks";
 import { getTeamSpiele } from "@/features/spiele/queries";
 import { EmptyBox } from "@/kit/EmptyState";
@@ -55,7 +55,7 @@ function openOn({ spielbestaetigung, aufstellung }: FLTeamPanelSpiel): ChipProps
  */
 async function readSpiele(params: Props["params"]) {
   const [seat] = await requireTeamSeats(params, address);
-  const { spiele } = await readAsSeatHolder(() => spieleOf(seat));
+  const { spiele } = await spieleOf(seat);
   if (spiele.length === 0) {
     return (
       <EmptyBox
