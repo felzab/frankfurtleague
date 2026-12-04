@@ -20,12 +20,7 @@ import type { ChipProps } from "./Chip";
 import type { EmptyStateProps } from "./EmptyState";
 import type { RolleMarkProps } from "./RolleMark";
 
-/**
- * The block's look, which `Lineup` draws from: two cards, each a table of one row a pupil at every
- * width, its tick and its act in the row, a phone's included, where the kit's `Table` stacks a row's acts under its
- * words. The cards, the hairlines and the tables' heads and cells are the shared recipes' (`tableBase`), so a line-up
- * reads as every other list of the kit. Each table's box is the container its rows read, at a list's width.
- */
+/** One table row a pupil at every width, its tick and act in the row, where the kit's `Table` stacks a phone row's acts. */
 const lineup = tv({
   extend: tableBase,
   slots: {
@@ -34,19 +29,15 @@ const lineup = tv({
     band: card().head({ class: "py-4" }),
     title: card().title(),
     count: card().count(),
-    // `w-full`: the name's column takes the room the others leave; `overflow-x-auto` as every kit table's box.
+    // `w-full` lets the name's column take the room the others leave.
     box: card().body({ class: "@container w-full overflow-x-auto" }),
     row: `relative ${rowHeight({ form: "fixed" })} ${stacked()}`,
-    // A name over its row's line is 36 px, and on a phone, whose line holds a name and „Nachnominiert“ only one over the
-    // other, a name over its chip 42: 4 px of padding keep either inside the row's 52 with a mouse, and 6 a phone's
-    // inside its 56 on a touch screen, so such a row stands as tall as any other.
+    // Keeps a name over its line, 36 px, or over its chip on a phone, 42, inside the row's 52 with a mouse or 56 by touch.
     name: "py-1 pointer-coarse:@max-2xl:py-1.5",
-    // The line's least width is the name's, 5 rem, so the facts beside it narrow the column to no less. No status
-    // column: a row's tick and act stand taller than its name's line, which a row of several lines cannot centre
-    // against them.
+    // The facts beside the name narrow its column to 5 rem and no less; no status column stands, since a row of several
+    // lines cannot centre one against its taller tick and act.
     nameLine: "min-w-20",
-    // The row's own line under its name, inside the row's height while it is one line. It wraps rather than being cut,
-    // since a touch reaches no tooltip, and a word breaks anywhere, so the line never widens the name's column.
+    // Wraps rather than being cut, since a touch reaches no tooltip, and breaks anywhere, so it never widens the column.
     line: "block text-xs wrap-anywhere",
     acts: "flex items-center justify-end",
   },
@@ -57,7 +48,7 @@ const lineup = tv({
       centre: { head: "text-center", cell: "text-center" },
     },
     figures: { true: { cell: "font-numeric" } },
-    // A shirt number's column: two figures and its padding at the least, as `Table`'s `count` width.
+    // A shirt number's column: two figures and its padding at the least.
     count: { true: { head: "min-w-12" } },
     // Left out of a phone's box, whose row is the name, the number and the row's controls.
     desktop: { true: { head: "@max-2xl:hidden", cell: "@max-2xl:hidden" } },
@@ -71,9 +62,8 @@ const lineup = tv({
 });
 
 /**
- * A line-up as an editor's draft holds it, two of `useEditor`'s array values: the pupils it names, and those of them
- * who start. Each is a set, so its ids stand in one order, `lineupValue`'s, whatever order they were named in: the
- * editor compares arrays place by place, and a pupil named and taken out again must leave the draft as it was stored.
+ * Two of `useEditor`'s array values, each a set in one sorted order, since the editor compares arrays place by place and
+ * a pupil named and taken out again must leave the draft as it was stored.
  */
 export type LineupValue = { picked: ReadonlyArray<string>; starters: ReadonlyArray<string> };
 
@@ -92,9 +82,8 @@ export const lineupStarters = (value: LineupValue, nameless: ReadonlyArray<Namel
 const placeOf = (value: LineupValue, id: string) => (!value.picked.includes(id) ? "rest" : value.starters.includes(id) ? "starts" : "bench");
 
 /**
- * How many pupils stand elsewhere in the draft than in the stored line-up, named, starting or neither: what an
- * editor's status line and its way back count as the line-up's changes (`useEditor`'s `countOf`), where the changed
- * fields are two at the most however many pupils moved.
+ * How many pupils stand elsewhere in the draft than in the stored line-up, the changes an editor counts for it, where
+ * its changed fields are two at the most however many pupils moved.
  */
 export function lineupMoves(stored: LineupValue, draft: LineupValue): number {
   return inOrder([...stored.picked, ...draft.picked]).filter((id) => placeOf(stored, id) !== placeOf(draft, id)).length;
@@ -108,7 +97,7 @@ export type LineupPlayer = {
   nummer: number | null;
   /** In a box from 42 rem alone: a phone's row is the name, the number and the row's controls. */
   position?: Words;
-  /** The role the pupil holds in the squad, the boxed letter after the name, which the block draws as `Table` does. */
+  /** The role the pupil holds in the squad, the boxed letter after the name. */
   mark?: RolleMarkProps;
   chip?: ChipProps;
   /**
@@ -116,10 +105,7 @@ export type LineupPlayer = {
    * them than that gap leaves.
    */
   nominee?: boolean;
-  /**
-   * The squad no longer holds the pupil, whom a stored line-up still names: the line saying so under the name. The
-   * row leaves by its cross and comes back nowhere.
-   */
+  /** The line under the name of a pupil the squad no longer holds, whose row leaves by its cross and comes back nowhere. */
   gone?: Copy;
 };
 
@@ -158,9 +144,8 @@ type LineupProps = {
   players: ReadonlyArray<LineupPlayer>;
   value: LineupValue;
   /**
-   * The stored entries naming nobody, in their stored order: the club fielded them, so each stands in the
-   * picked list read-only and counts as a regular pupil named and, where it started, a starter, as the write counts it;
-   * no press reaches one and `value` never holds one, since every save keeps them as stored.
+   * The stored entries naming nobody, which the club fielded: each stands read-only and counts as the write counts it,
+   * and `value` never holds one, since every save keeps them as stored.
    */
   nameless: ReadonlyArray<NamelessEntry>;
   onChange: (value: LineupValue) => void;
@@ -168,15 +153,11 @@ type LineupProps = {
   startersMax: number;
   words: LineupWords;
   /**
-   * How the acts stand while nothing here can change, which the editor's lock line says once: `locked` draws each act
-   * locked with no reason of its own, as a record closed for now; `out` draws none, as a finished record leaves its acts
-   * out. The ticks stand read-only either way, since they still say who started.
+   * `locked` draws each act locked with no reason of its own, which the editor's lock line says once, and `out` draws
+   * none; the ticks stand read-only either way, since they still say who started.
    */
   acts?: "locked" | "out";
-  /**
-   * A named pupil's own box, by which the save refuses that pupil: the refusal stands on the row's line and marks its
-   * tick, which the form's report focuses (`useFieldFaults`).
-   */
+  /** A named pupil's own box, by which the save refuses that pupil on the row's line and its tick. */
   boxOf: (id: string) => string;
 };
 
@@ -254,20 +235,8 @@ function FactHeads({ words }: { words: Pick<LineupWords, "name" | "nummer" | "po
 }
 
 /**
- * A match's line-up as its club names it: everyone named in one list in shirt-number order, a tick alone in the
- * column headed by `words.starts` saying who starts and a cross taking the row out, over the squad's other pupils,
- * each row ending in the word that names its pupil. One row a pupil at every width, the name cut with „…“ and its chip
- * after it, or under it where the line cannot hold both, as a phone's cannot.
- *
- * At most `startersMax` start. Once they do, the open ticks dim and stay pressable: a press changes nothing, and
- * `words.startersFull` stands on that row's own line, inside the row's height, until the next change, as a refused
- * row's message does. A tick is described by its row's line wherever one stands. A nominee's word is locked with
- * `words.nomineeLocked` while the regular pupils named leave no gap. A regular pupil named over that gap takes no
- * nominee out: the nominees then named carry the same words on their rows, and the person chooses whom to take out.
- *
- * The value is the caller's, two of `useEditor`'s array values (`LineupValue`), so the editor's unsaved state, its
- * reset and its save hold a line-up as they hold any field; an entry naming nobody stands outside it, read-only under
- * `words.anonymous`, its tick saying whether it started (`nameless`).
+ * A match's line-up over the squad's other pupils; a regular pupil named past the nominees' gap takes no nominee out,
+ * the named nominees saying so on their rows, so the person chooses whom to take out.
  */
 export function Lineup({ players, value, nameless, onChange, startersMax, words, acts, boxOf }: LineupProps) {
   const id = useId();

@@ -39,10 +39,7 @@ const boxOf = (id: string) => `picked.${id}`;
 
 const nameOf = (nummer: number) => `Spieler ${String(nummer)}`;
 
-/**
- * `count` regular pupils numbered from 1. An id sorts the other way round than its number, so the lists' order is
- * the numbers' and never the ids' or the order of naming.
- */
+/** `count` regular pupils numbered from 1, each id sorting the other way round, so the lists' order is the numbers' alone. */
 const kader = (count: number): LineupPlayer[] =>
   Array.from({ length: count }, (_, index) => ({ id: `p${String(99 - index)}`, name: { record: nameOf(index + 1) }, nummer: index + 1 }));
 
