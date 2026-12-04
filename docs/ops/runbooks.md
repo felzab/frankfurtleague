@@ -124,17 +124,18 @@ That line names the way back: the command that deploys the build pinned before, 
 [When a run fails](#when-a-run-fails) says when to run, or, where nginx refused the configuration,
 did not come up after its restart, or a read of the services, the start's included, finds it or the
 connector failing with the frontend and the backend healthy,
-[Going back by hand](#going-back-by-hand). The connector runs the image the compose file pins, never
-one the tag names, so a deploy of the build before starts the same connector. nginx starts only once
-both are healthy, and the connector only once nginx is, so at the start a failure of either beside
-the frontend or the backend says nothing of the checkout. **A pin that could not be written into
-`.env` after the restart** leaves the new build live and whole, under the configuration nginx has
-just loaded. The run's last line says so and names the run that pins it once the cause is fixed,
-`./scripts/ops/deploy.sh <tag>`, without which a later failing run would name the build before. **A
-refusal is a wrong argument, a machine that is not Linux, Docker or its Compose plugin not
-answering, or the journal's settings differing from [section 7](#7-the-journals-age-limit)'s.** **A
-crash comes before the start**: a `HEAD` git cannot read or a failed pull, the run's last lines
-saying the stack has not changed.
+[Going back by hand](#going-back-by-hand), which a connector failing without nginx names only after
+the token file's row of [`spec.md`](spec.md) §3, since no commit carries that file. The connector
+runs the image the compose file pins, never one the tag names, so a deploy of the build before
+starts the same connector. nginx starts only once both are healthy, and the connector only once
+nginx is, so at the start a failure of either beside the frontend or the backend says nothing of the
+checkout. **A pin that could not be written into `.env` after the restart** leaves the new build
+live and whole, under the configuration nginx has just loaded. The run's last line says so and names
+the run that pins it once the cause is fixed, `./scripts/ops/deploy.sh <tag>`, without which a later
+failing run would name the build before. **A refusal is a wrong argument, a machine that is not
+Linux, Docker or its Compose plugin not answering, or the journal's settings differing from
+[section 7](#7-the-journals-age-limit)'s.** **A crash comes before the start**: a `HEAD` git cannot
+read or a failed pull, the run's last lines saying the stack has not changed.
 
 **Where `nginx -t` refused the configuration**, the checkout still holds the refused files, which
 any later start of nginx, a reboot included, loads and fails on.
