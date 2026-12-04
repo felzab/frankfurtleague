@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useLayoutEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
 import { DialogTrigger } from "react-aria-components/Dialog";
@@ -30,8 +30,13 @@ export function SheetFrame({
   onOpenChange?: (isOpen: boolean) => void;
   children: ReactNode;
 }) {
+  // Each hide of the page mounts the overlay afresh and closed, as React Aria ends a sheet's exit only when the observer the hide
+  // disconnects sees it leave (adobe/react-spectrum#11015, whose fix retires this); a close on a shown page keeps its exit.
+  const [hides, setHides] = useState(0);
+  useLayoutEffect(() => () => setHides((count) => count + 1), []);
   return (
     <SheetOverlay
+      key={hides}
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       className="group/sheet z-50">
