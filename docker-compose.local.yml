@@ -83,7 +83,7 @@ services:
     # The one place the mongo pin is typed, in the release series the managed cluster runs, so nothing
     # passes here on a feature production lacks. Both database test tiers start their server from this
     # line as it stands, one plain `image:` at this indent, and refuse any other shape.
-    image: mongo:8.0.38@sha256:d97fea17ccb8d004cd137be8dab54d70d0df11be69c9f422aefe4484c8414ab7
+    image: mongo:8.0.38@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
     # A single-node replica set rather than a standalone: every transactional endpoint runs
     # `session.with_transaction`, and a standalone answers one with `IllegalOperation`.
     command: --replSet rs0 --bind_ip_all

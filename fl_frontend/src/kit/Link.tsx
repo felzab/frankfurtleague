@@ -180,8 +180,8 @@ export function Link<T extends string>(
     fullPage?: boolean;
     /**
      * Next's own `prefetch`. Unset, the target's shell. `false` for a link of a page of many, which prefetches nothing, in
-     * view or under the pointer, as Next's guide to prefetching says of a large list: with `optimisticRouting` off, each
-     * address in view costs a request of its own. `true` for the one likely next page whose content is cached reads every
+     * view or under the pointer, which Next's guide to linking advises for a large list of links to spare the resources
+     * no click uses. `true` for the one likely next page whose content is cached reads every
      * visitor shares, which then arrives whole, at a server render per link in view.
      */
     prefetch?: boolean;
