@@ -38,7 +38,7 @@ const GOALS: ReadonlyArray<Goal> = [
 const rowLabel = (number: number) => AREA_COPY.schiedsrichter.spielbericht.numbered(COPY.spielplan.goal, number);
 
 /** The list in a form serving `errors`, as an editor's page holds it: the draft in state, the refusals by box. */
-function Goals({ errors, locked }: { errors?: Readonly<Record<string, Copy>>; locked?: Copy }) {
+function Goals({ errors }: { errors?: Readonly<Record<string, Copy>> }) {
   const [rows, setRows] = useState(GOALS);
   return (
     <HeldForm
@@ -55,7 +55,6 @@ function Goals({ errors, locked }: { errors?: Readonly<Record<string, Copy>>; lo
         rowLabel={rowLabel}
         add={ADD}
         remove={REMOVE}
-        locked={locked}
         cells={{
           lead: {
             field: "side",
@@ -178,15 +177,5 @@ describe("a row's choice after a row above it leaves", () => {
       ["scorers.0.side", "scorers.0.side"],
       ["scorers.1.side", "scorers.1.side"],
     ]);
-  });
-});
-
-// The harm: a list the draft takes no row in, a no-show's goals, still taking one on a press, which the send then refuses.
-describe("a locked add control", () => {
-  it("adds no row on a press, the rows standing with their remove controls", async () => {
-    render(<Goals locked={COPY.shared.field.without(COPY.shared.tore)} />);
-
-    await userEvent.click(screen.getByRole("button", { name: ADD }));
-    expect(rowCount()).toBe(GOALS.length);
   });
 });

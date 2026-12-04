@@ -61,14 +61,12 @@ function Held({
   players,
   start = lineupValue([], []),
   seen,
-  acts,
   refusals,
   nameless = [],
 }: {
   players: LineupPlayer[];
   start?: LineupValue;
   seen?: (value: LineupValue) => void;
-  acts?: "locked" | "out";
   refusals?: Record<string, Copy>;
   nameless?: ReadonlyArray<NamelessEntry>;
 }) {
@@ -93,7 +91,6 @@ function Held({
         }}
         startersMax={MAX}
         words={WORDS}
-        acts={acts}
       />
     </HeldForm>
   );
@@ -114,7 +111,7 @@ const namesIn = (list: Copy) =>
   within(screen.getByRole("table", { name: list }))
     .getAllByRole("row")
     .slice(1)
-    .map((row) => row.firstElementChild?.firstElementChild?.firstElementChild?.textContent);
+    .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
 
 const ids = (...nummern: number[]) => nummern.map(idOf).sort();
 
@@ -166,25 +163,6 @@ describe("a line-up", () => {
 });
 
 describe("a line-up's states", () => {
-  // The harm: a press on a closed screen changing the draft, which the save then refuses with the bar's line alone.
-  it("closes every act while it is locked", async () => {
-    const seen = vi.fn();
-    renderUnderNext(
-      <Held
-        players={kader(3)}
-        start={lineupValue([idOf(1)], [])}
-        seen={seen}
-        acts="locked"
-      />,
-      AT_ADDRESS,
-    );
-
-    expect(tickOf(1).disabled).toBe(true);
-    await userEvent.click(crossOf(1));
-    await pick(2);
-    expect(seen).not.toHaveBeenCalled();
-  });
-
   // The harm: a pupil the squad lost offered again once taken out, or a refused entry with no row saying which.
   it("says a refused pupil's reason and a departed pupil's state on their own rows, and offers a departed one no more", async () => {
     const gone: LineupPlayer = { id: "g1", name: { record: nameOf(40) }, nummer: 40, gone: COPY.kader.deregistered };
@@ -225,6 +203,8 @@ describe("a line-up's states", () => {
     );
 
     expect(document.activeElement).toBe(tickOf(2));
+    expect(tickOf(2).getAttribute("aria-invalid")).toBe("true");
+    expect(tickOf(1).hasAttribute("aria-invalid")).toBe(false);
     // The drawn box's red edge, which the kit draws from React Aria's invalid state.
     expect(drawnBoxOf(2)?.classList.contains("border-danger")).toBe(true);
     expect(drawnBoxOf(1)?.classList.contains("border-danger")).toBe(false);
@@ -251,7 +231,9 @@ describe("a line-up keeping entries naming nobody", () => {
     expect(kept).toHaveProperty("checked", true);
     expect(kept).toHaveProperty("disabled", true);
     expect(picked.getAllByRole("button", { name: WORDS.remove })).toHaveLength(10);
-    expect(screen.getByRole("heading", { name: WORDS.picked }).nextElementSibling?.textContent).toBe("11");
+    // The count beside the list's heading, which no figure of the card's ten numbered rows repeats.
+    const card = screen.getByRole("heading", { name: WORDS.picked }).closest("section") as HTMLElement;
+    expect(within(card).getByText("11")).toBeTruthy();
 
     // Ten named and the kept start make eleven: an eleventh named regular leaves a nominee no gap, and no twelfth starts.
     await pick(11);

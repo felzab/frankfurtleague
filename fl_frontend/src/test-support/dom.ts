@@ -55,7 +55,10 @@ if (typeof window !== "undefined") {
   afterEach(async () => {
     // Testing Library unmounts between cases only where `afterEach` is a global, which this config leaves off.
     // Loaded here, so a node-environment file never loads `react-dom/client`.
-    const { cleanup } = await import("@testing-library/react");
+    const [{ act, cleanup, screen }, { COPY }] = await Promise.all([import("@testing-library/react"), import("@/core/copy/shared")]);
+    // The toast queue is the kit's module state, so a toast outlives its case: each is closed while the case's region
+    // stands, which runs after a file's own hooks.
+    for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
     cleanup();
 
     const thrown = thrownInCase ?? [];

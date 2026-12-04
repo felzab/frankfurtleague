@@ -6,11 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
-import { SeatRows } from "./SeatRows";
 import { SideActs } from "./SideActs";
-import { Table } from "./Table";
-
-import type { SideAct } from "./SideActs";
 
 const SEND = COPY.shared.withObject(COPY.shared.link, "send");
 const DISCARD = COPY.shared.verb.discard;
@@ -48,49 +44,21 @@ describe("a row's side acts folded", () => {
   });
 });
 
-/** Each row's side acts, as every page builds its rows. */
-const LISTS = {
-  table: (rows: ReadonlyArray<ReadonlyArray<SideAct>>) => (
-    <Table
-      label={COPY.shared.addressChange.change}
-      nameLabel={COPY.shared.facts.before}
-      columns={[]}
-      rows={rows.map((acts, index) => ({
-        id: String(index),
-        name: { record: `person${String(index)}@example.org` },
-        cells: {},
-        acts: <SideActs acts={acts} />,
-      }))}
-      empty={{ kind: "none", plural: COPY.shared.addressChange.change }}
-    />
-  ),
-  seats: (rows: ReadonlyArray<ReadonlyArray<SideAct>>) => (
-    <SeatRows
-      label={COPY.team.kontakte}
-      rows={rows.map((acts, index) => ({
-        id: String(index),
-        name: { record: `Person ${String(index)}` },
-        chips: [],
-        line: { record: `person${String(index)}@example.org` },
-        acts: <SideActs acts={acts} />,
-      }))}
-    />
-  ),
-};
-
-describe.each(Object.entries(LISTS))("the side acts of a list's rows (%s)", (_, listOf) => {
+describe("a row's side acts", () => {
   // The harm: a row of two acts draws only one of its forms, the labelled buttons a wide box shows or the „⋯“ a narrow
   // one shows; or a button's press runs nothing. Which form each width shows is the browser's to judge.
   it("are labelled buttons and one „⋯“ alike, a button's press running its act", async () => {
     const discard = vi.fn();
     renderUnderNext(
-      listOf([
-        [
-          { label: SEND, onPress: () => undefined },
-          { label: DISCARD, tone: "danger", onPress: discard },
-        ],
-        [{ label: DISCARD, tone: "danger", onPress: () => undefined }],
-      ]),
+      <>
+        <SideActs
+          acts={[
+            { label: SEND, onPress: () => undefined },
+            { label: DISCARD, tone: "danger", onPress: discard },
+          ]}
+        />
+        <SideActs acts={[{ label: DISCARD, tone: "danger", onPress: () => undefined }]} />
+      </>,
     );
 
     const labelled = [...screen.getAllByRole("button", { name: SEND }), ...screen.getAllByRole("button", { name: DISCARD })];
@@ -107,12 +75,12 @@ describe.each(Object.entries(LISTS))("the side acts of a list's rows (%s)", (_, 
     const discard = vi.fn();
     const reason = COPY.shared.failure.stale;
     renderUnderNext(
-      listOf([
-        [
+      <SideActs
+        acts={[
           { label: SEND, onPress: () => undefined },
           { label: DISCARD, tone: "danger", locked: reason, onPress: discard },
-        ],
-      ]),
+        ]}
+      />,
     );
 
     const button = screen.getByRole("button", { name: DISCARD });

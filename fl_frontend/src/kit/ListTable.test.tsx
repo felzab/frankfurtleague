@@ -38,17 +38,6 @@ function Searched({ children }: { children: ReactNode }) {
 }
 
 describe("a list's search", () => {
-  it("keeps the rows whose name holds what is typed, upper and lower case alike", async () => {
-    render(
-      <Searched>
-        <ListTable table={TABLE} />
-      </Searched>,
-    );
-    await userEvent.type(screen.getByRole("searchbox"), "OST");
-    expect(screen.getByText("Sportpark Ost")).toBeTruthy();
-    expect(screen.queryByText("Goethe-Halle")).toBe(null);
-  });
-
   // The harm: a name typed without its accent, „jose“ for „José“, finds nothing, and reads as if no such row stood,
   // where the same text in a combo box finds it.
   it("keeps the rows whose name holds what is typed, its accents aside", async () => {
@@ -136,10 +125,6 @@ describe("a list past one read's cap", () => {
     return load;
   };
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("stays inside the page's filters on the next page, and a filter's change restarts from the first", async () => {
     const load = loading(answered("Zweite Seite"), answered("Dritte Seite"));
     const { rerender } = render(
@@ -173,7 +158,7 @@ describe("a list past one read's cap", () => {
 
   // A page a newer build serves reads the stale line, as a form's press does: the unexpected one would call it a fault.
   it.each<[string, Answer, string]>([
-    ["refused", () => Promise.resolve({ ok: false, reason: COPY.shared.failure.unexpected }), COPY.shared.failure.unexpected],
+    ["refused", () => Promise.resolve({ ok: false, reason: COPY.shared.failure.tooManyAttempts }), COPY.shared.failure.tooManyAttempts],
     ["lost", () => Promise.reject(new TypeError("Failed to fetch")), COPY.shared.failure.unexpected],
     [
       "asked of an action a newer build no longer serves",

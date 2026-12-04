@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
+import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { QuestionForm } from "./QuestionForm";
@@ -27,10 +28,7 @@ const READ: ActionAnswer<AskedInput<Input>> = {
 
 const acts = vi.hoisted(() => ({ read: vi.fn(), run: vi.fn(), touch: vi.fn() }));
 
-vi.mock("@/core/auth/browserClient", () => ({
-  loadAuthClient: async () => ({ signIn: { passkey: acts.touch } }),
-  usePreloadedAuthClient: () => undefined,
-}));
+vi.mock("@/core/auth/browserClient", () => browserClientDouble(acts.touch));
 const box = () => screen.getByRole<HTMLInputElement>("textbox");
 
 const FORM = (
@@ -70,11 +68,6 @@ beforeEach(() => {
   acts.touch.mockReset();
   acts.read.mockResolvedValue(READ);
   acts.touch.mockResolvedValue({ data: { status: true }, error: null });
-});
-
-// The toast queue is the module's own, so a toast outlives its case: each is closed while the case's region stands.
-afterEach(() => {
-  for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
 });
 
 describe("a form asking its question over what the press read", () => {

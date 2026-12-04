@@ -5,7 +5,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
@@ -49,6 +49,8 @@ function drawn(page: ReactElement, before: (root: HTMLElement) => void = () => u
   const container = document.createElement("div");
   container.innerHTML = renderToString(atTheEditor(page));
   document.body.append(container);
+  // Registered as it mounts, so a case that fails still takes its markup out of the next case's document.
+  onTestFinished(() => container.remove());
   before(container);
   return container;
 }
@@ -186,7 +188,6 @@ describe("a field the server draws", () => {
     await hydrated(container, page);
 
     expect(container.querySelector("[inert]")).toBeNull();
-    container.remove();
   });
 });
 
@@ -274,6 +275,38 @@ describe("a faulted box after either pass", () => {
     expect(document.activeElement).toBe(segmentOf(container));
     expect(container.textContent).toContain(FAULT);
     expect(blocked).not.toHaveBeenCalled();
+  });
+
+  // The harm: a second refusal in the same words, the person having pressed again from the button, leaves the focus
+  // there, and a screen reader hears nothing of the box refused.
+  it("takes the focus again on a second answer in the same words", () => {
+    const box = (
+      <TextField
+        label={WORD}
+        name="faulted"
+        kind="text"
+      />
+    );
+    const { rerender } = render(<Faulted box={box} />);
+    const faulted = screen.getByRole("textbox", { name: WORD });
+    expect(document.activeElement).not.toBe(faulted);
+
+    rerender(
+      <Faulted
+        box={box}
+        fieldErrors={{ faulted: FAULT }}
+      />,
+    );
+    expect(document.activeElement).toBe(faulted);
+
+    screen.getByRole("button", { name: COPY.shared.verb.save }).focus();
+    rerender(
+      <Faulted
+        box={box}
+        fieldErrors={{ faulted: FAULT }}
+      />,
+    );
+    expect(document.activeElement).toBe(faulted);
   });
 
   // The harm: a person still typing into a box as the answer lands sees that box judged mid-word, where a typed box is
@@ -464,7 +497,6 @@ describe("a press held across hydration", () => {
     await replayed();
 
     expect(send).toHaveBeenCalledExactlyOnceWith(ADDRESS);
-    container.remove();
   });
 
   // The second would go on the version the first has stored past, and be refused as stale over a save that went through.
@@ -481,7 +513,6 @@ describe("a press held across hydration", () => {
     await replayed();
 
     expect(save).toHaveBeenCalledOnce();
-    container.remove();
   });
 
   // React takes the held press's function at the hydrating commit, so run through it the replay would miss the first send.
@@ -513,7 +544,6 @@ describe("a press held across hydration", () => {
     // `useActionState` runs a second send once the first has answered.
     await act(async () => mailed.resolve({ ok: true, value: undefined }));
     expect(mail).toHaveBeenCalledExactlyOnceWith(ADDRESS);
-    container.remove();
   });
 
   // The browser's own check would refuse the press with no code running, and a control it cannot show refuses in silence.
@@ -558,7 +588,6 @@ describe("a press held across hydration", () => {
     expect(container.textContent).toContain(COPY.shared.field.required);
     expect(refused).toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
-    container.remove();
   });
 
   it("answers a press as a hydrated press does", async () => {
@@ -567,14 +596,12 @@ describe("a press held across hydration", () => {
     const held = drawn(heldPage, press);
     await hydrated(held, heldPage);
     await replayed();
-    held.remove();
 
     const hydratedSave = refusedSave();
     const hydratedPage = <Editor save={hydratedSave} />;
     const live = drawn(hydratedPage);
     await hydrated(live, hydratedPage);
     await act(async () => press(live));
-    live.remove();
 
     expect(heldSave.mock.calls).toStrictEqual(hydratedSave.mock.calls);
     expect(heldSave).toHaveBeenCalledExactlyOnceWith({ id: "ort-1", version: null, changes: {} });

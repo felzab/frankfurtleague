@@ -9,31 +9,10 @@ import { renderUnderNext } from "@/test-support/nextContexts";
 import { NavigationBar, NavigationLink, PageContent, WholePages } from "./WholePage";
 
 import type { NextContexts } from "@/test-support/nextContexts";
-import type NextLink from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 
-/**
- * Next's link as its reference documents `onNavigate`: a same-site press calls it, and its `preventDefault` cancels the
- * link's own navigation, which this double never makes. It records what each link was asked to prefetch, by address.
- */
-const prefetched = vi.hoisted(() => new Map<string, unknown>());
-vi.mock("next/link", async (original) => ({
-  ...(await original<object>()),
-  default: ({ href, prefetch, onNavigate, replace: _replace, scroll: _scroll, children, ...props }: ComponentProps<typeof NextLink>) => {
-    prefetched.set(String(href), prefetch);
-    return (
-      <a
-        {...props}
-        href={String(href)}
-        onClick={(event) => {
-          event.preventDefault();
-          onNavigate?.({ preventDefault: () => undefined });
-        }}>
-        {children}
-      </a>
-    );
-  },
-}));
+// Next's link, whose press calls `onNavigate` and navigates nowhere, and whose anchor says what it was asked to prefetch.
+vi.mock("next/link");
 
 type Router = NonNullable<NextContexts["router"]>;
 
@@ -98,7 +77,6 @@ const bar = () => document.querySelector("[aria-hidden][data-shown]");
 afterEach(async () => {
   vi.useRealTimers();
   await arrive();
-  prefetched.clear();
 });
 
 describe("a navigation under `WholePages`", () => {
@@ -183,8 +161,9 @@ describe("a navigation under `WholePages`", () => {
       </>,
     );
 
-    expect(prefetched.get("/signin?return=%2Farea")).toBe(false);
-    expect(prefetched.get("/signin/passkey")).toBe(false);
-    expect(prefetched.get("/signing-off")).toBe(true);
+    const prefetchOf = (name: string) => screen.getByRole("link", { name }).getAttribute("data-prefetch");
+    expect(prefetchOf("Konto")).toBe("false");
+    expect(prefetchOf("Passkey")).toBe("false");
+    expect(prefetchOf("Elsewhere")).toBe("true");
   });
 });

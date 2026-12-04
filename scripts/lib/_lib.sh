@@ -657,8 +657,6 @@ render_compose_model() {
   local -a files=(-f "$1/docker-compose.yml")
   if [[ "$2" == local || "$2" == e2e ]]; then files+=(-f "$1/docker-compose.local.yml"); fi
   if [[ "$2" == e2e ]]; then files+=(-f "$1/docker-compose.e2e.yml"); fi
-  # Never `--no-env-resolution`: Compose 2.38 ignores it and later releases honour it, so it would
-  # make the rendered environment depend on the release.
   quietly docker compose "${files[@]}" config --format json --output "$1/$2.json" || rc=$?
   case "$rc" in
     0|1) return "$rc" ;;

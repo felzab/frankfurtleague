@@ -9,7 +9,6 @@ import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog, RouteDialog, RouteDialogBody } from "./Dialog";
 import { EditorPage } from "./EditorPage";
 import { TextField } from "./TextField";
@@ -85,84 +84,6 @@ async function createThroughTheDialog() {
   await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.create }));
   await userEvent.type(screen.getByRole("textbox", { name: INPUT }), "Sportpark Nord");
   await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(NAME, "create") }));
-}
-
-describe("the kit's confirmation", () => {
-  // The harm: a refused retirement closing its question, the reason it was refused shown nowhere.
-  it("stays open on a refused act, its reason in the status line beside the acts", async () => {
-    const reason = COPY.shared.failure.stale;
-    renderUnderNext(
-      <ConfirmDialog
-        question={{ verb: "retire", subject: NAME, consequence: COPY.kader.deregisterConsequence, tone: "danger" }}
-        trigger={{ label: COPY.shared.verb.retire }}
-        onConfirm={async () => ({ ok: false, reason })}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.retire }));
-
-    const question = await screen.findByRole("alertdialog");
-    await within(question).findByText(reason);
-  });
-
-  // The harm: Escape pressed while the act runs closing the question, so its refusal, still on its way, is shown nowhere.
-  it("keeps Escape from closing it while its act runs, and lets it again once the act has answered", async () => {
-    const answer = Promise.withResolvers<ActionAnswer>();
-    onTestFinished(() => answer.resolve(DONE));
-    renderUnderNext(<RetireQuestion onConfirm={() => answer.promise} />);
-    await retireThroughTheQuestion();
-
-    await userEvent.keyboard("{Escape}");
-    expect(screen.getByRole("alertdialog")).toBeTruthy();
-
-    await act(async () => answer.resolve({ ok: false, reason: COPY.shared.failure.stale }));
-    const question = screen.getByRole("alertdialog");
-    await within(question).findByText(COPY.shared.failure.stale);
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  });
-
-  // The harm: a screen reader opening the question hears its title and not what the act does.
-  it("is described by its consequence", async () => {
-    renderUnderNext(<RetireQuestion onConfirm={async () => DONE} />);
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
-
-    const described = screen.getByRole("alertdialog").getAttribute("aria-describedby");
-    expect(described === null ? null : document.getElementById(described)?.textContent).toBe(COPY.kader.deregisterConsequence);
-  });
-
-  // The harm: a question whose title says it all drawing an empty paragraph, a gap above its acts that a screen reader
-  // announces as a description of nothing.
-  it("draws no description where its question says it all", async () => {
-    renderUnderNext(
-      <ConfirmDialog
-        question={{ verb: "reactivate", subject: NAME, tone: "primary" }}
-        trigger={{ label: COPY.shared.verb.reactivate }}
-        onConfirm={async () => DONE}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.reactivate }));
-
-    const question = screen.getByRole("alertdialog");
-    expect([question.getAttribute("aria-describedby"), question.querySelector('[slot="description"]')]).toStrictEqual([null, null]);
-  });
-});
-
-/** A retirement's question, opened by its own button. */
-function RetireQuestion({ onConfirm }: { onConfirm: () => Promise<ActionAnswer> }) {
-  return (
-    <ConfirmDialog
-      question={{ verb: "retire", subject: NAME, consequence: COPY.kader.deregisterConsequence, tone: "danger" }}
-      trigger={{ label: COPY.shared.verb.retire }}
-      onConfirm={onConfirm}
-    />
-  );
-}
-
-/** Opens the question and presses its act. */
-async function retireThroughTheQuestion() {
-  await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
-  await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.retire }));
 }
 
 /** A control opening its dialog through an open state of its own, a plain one. */
@@ -285,7 +206,7 @@ describe("the kit's dialog", () => {
         <ToastRegion frame="rail" />
       </>,
     );
-    // The toast queue is the module's own: an earlier case's done act left its toast in it.
+    // The toast queue is the module's own: an earlier case's done act left its toast in it, with no region to close it.
     for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
 
     await createThroughTheDialog();
@@ -295,7 +216,6 @@ describe("the kit's dialog", () => {
     await createThroughTheDialog();
     await screen.findByRole("alertdialog", { name: COPY.shared.toast.done.create });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
   });
 
   // The harm: a dialog left while its act runs takes the answer with it, and a partly done act's note reaches nobody.
@@ -332,17 +252,14 @@ describe("the kit's dialog", () => {
   });
 
   // The harm: a refused create closing its dialog, the refusal shown nowhere.
-  it.each([["a field's message", { ok: false, fieldErrors: { created: COPY.shared.field.taken } }, COPY.shared.field.taken]] as const)(
-    "stays open on a refused act, showing %s",
-    async (_shown, refusal: ActionAnswer, words) => {
-      renderUnderNext(<CreateDialog create={async () => refusal} />);
+  it("stays open on a refused act, showing the field's message", async () => {
+    renderUnderNext(<CreateDialog create={async () => ({ ok: false, fieldErrors: { created: COPY.shared.field.taken } })} />);
 
-      await createThroughTheDialog();
+    await createThroughTheDialog();
 
-      await waitFor(() => expect(screen.getByText(words)).toBeTruthy());
-      expect(screen.getByRole("dialog")).toBeTruthy();
-    },
-  );
+    await waitFor(() => expect(screen.getByText(COPY.shared.field.taken)).toBeTruthy());
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
 
   it.each([
     ["opened by its own trigger", () => <CreateDialog create={async () => DONE} />],

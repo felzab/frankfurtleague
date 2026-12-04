@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
+import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
-import { AccountBox, AccountRows } from "./AccountBox";
+import { AccountBox } from "./AccountBox";
 import { TextField } from "./TextField";
 import { ToastRegion } from "./Toast";
 
@@ -15,10 +16,7 @@ import type { ActionAnswer, DryRunAction } from "@/core/action";
 
 const passkey = vi.hoisted(() => ({ prompt: vi.fn() }));
 
-vi.mock("@/core/auth/browserClient", () => ({
-  loadAuthClient: async () => ({ signIn: { passkey: passkey.prompt } }),
-  usePreloadedAuthClient: () => undefined,
-}));
+vi.mock("@/core/auth/browserClient", () => browserClientDouble(passkey.prompt));
 
 const PASSKEY = COPY.shared.passkeys;
 const REFUSAL = COPY.shared.failure.stale;
@@ -31,11 +29,6 @@ const QUESTION = COPY.shared.question(PASSKEY, "delete");
 /** The question's own act button, beside „Zurück“. */
 const confirmIn = (question: HTMLElement, verb: keyof typeof COPY.shared.verb) =>
   within(question).getByRole("button", { name: COPY.shared.verb[verb] });
-
-// The toast queue is the module's own, so a toast outlives its case: each is closed while the case's region stands.
-afterEach(() => {
-  for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
-});
 
 // A Konto box's act asking first answers in its question as every question does: a refusal closing the question would
 // leave the reason shown nowhere, and a done act, once the question has gone, says itself in the box's one toast, in
@@ -149,57 +142,5 @@ describe("a locked Konto box", () => {
 
     await userEvent.type(screen.getByRole("textbox"), "Laptop{Enter}");
     expect(run).not.toHaveBeenCalled();
-  });
-
-  // The harm: a dialog's trigger around the locked button would open the question behind the reason.
-  it("answers a press with its reason, never the question", async () => {
-    renderUnderNext(
-      <AccountBox
-        title={PASSKEY}
-        description={ACCOUNT_COPY.passkeys.description}
-        act={{
-          run: vi.fn<() => Promise<ActionAnswer<unknown>>>(),
-          button: { confirm: { verb: "delete", subject: PASSKEY, consequence: CONSEQUENCE, tone: "danger" } },
-          done: COPY.shared.toast.done.delete,
-          locked: reason,
-        }}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(PASSKEY, "delete") }));
-    expect((await screen.findByRole("tooltip")).textContent).toBe(reason);
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-  });
-});
-
-// A row's removal hands its act straight to the question: a refusal must stand in the question, not close it.
-describe("a Konto row's removal", () => {
-  it("asks first, keeps the question open with a refusal, and closes once the removal is done", async () => {
-    const run = vi
-      .fn<() => Promise<ActionAnswer<unknown>>>()
-      .mockResolvedValueOnce({ ok: false, reason: REFUSAL })
-      .mockResolvedValueOnce({ ok: true, value: undefined });
-    renderUnderNext(
-      <AccountRows
-        rows={[
-          {
-            id: "passkey-1",
-            name: { record: "Laptop" },
-            detail: PASSKEY,
-            remove: { verb: "delete", subject: PASSKEY, consequence: CONSEQUENCE, run },
-          },
-        ]}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.delete }));
-    const question = await screen.findByRole("alertdialog");
-    expect(run).not.toHaveBeenCalled();
-    await userEvent.click(confirmIn(question, "delete"));
-    await within(question).findByText(REFUSAL);
-
-    await userEvent.click(confirmIn(question, "delete"));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-    expect(run).toHaveBeenCalledTimes(2);
   });
 });

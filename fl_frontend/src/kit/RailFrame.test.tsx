@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { serveHost } from "@/test-support/backend";
@@ -17,8 +17,6 @@ import type { Account } from "./FrameNav";
 
 /** Next's navigation at the Spielorte, a page whose address names no season. */
 const AT_ADDRESS: NextContexts = { pathname: "/admin/spielorte", params: {} };
-
-vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "system", setTheme: () => undefined }) }));
 
 // The document load the sign-out leaves by, which jsdom does not implement.
 const leave = vi.hoisted(() => ({ leaveDocumentFor: vi.fn() }));
@@ -72,11 +70,6 @@ beforeEach(() => {
   // The rail's width, where a menu opens as a popover: jsdom has none of the observers the phone's sheet uses.
   vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
   vi.clearAllMocks();
-});
-
-// The toast queue is the module's own, so a toast outlives its case: each is closed while the frame's region stands.
-afterEach(() => {
-  for (const close of screen.queryAllByRole("button", { name: COPY.shared.close })) act(() => close.click());
 });
 
 describe("the account menu", () => {
