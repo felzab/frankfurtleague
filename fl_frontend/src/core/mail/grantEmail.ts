@@ -36,7 +36,8 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
       return stage === "withdrawn" ? WORDS.lead.withdrawn.handover(object) : WORDS.lead.handover(object);
     case "address":
       if (stage === "completed") return WORDS.lead.completed.address(named, next);
-      return stage === "withdrawn" ? WORDS.lead.withdrawn.address(named, next) : WORDS.lead.address(named, next);
+      if (stage !== "withdrawn") return WORDS.lead.address(named, next);
+      return new_address === null ? WORDS.lead.withdrawn.addressKept(named) : WORDS.lead.withdrawn.address(named, new_address);
   }
 }
 

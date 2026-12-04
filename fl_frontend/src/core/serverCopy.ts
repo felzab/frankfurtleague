@@ -504,6 +504,8 @@ export const SERVER_COPY = catalogue({
           granted: (address: string) => `${address} bekommt keinen Zugang zur Verwaltung.`,
           handover: (address: string) => `Die ${ownerTier} geht nicht an ${address}.`,
           address: (previous: string, next: string) => `${previous} wechselt nicht zu ${next}.`,
+          /** The same, where the new address is erased. */
+          addressKept: (previous: string) => `${previous} bleibt unverändert.`,
         },
         completed: {
           handover: (address: string) => `${address} leitet jetzt die Verwaltung.`,
