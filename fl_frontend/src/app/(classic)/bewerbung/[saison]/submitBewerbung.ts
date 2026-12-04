@@ -15,7 +15,7 @@ import { SUBMITTED } from "./ends";
 import type { Copy } from "@/core/copy";
 import type { FLBewerbungKontaktpersonPayload } from "@/core/generated/client/types";
 
-const { exampleFirstName, exampleLastName, examplePhone } = COPY.shared.field;
+const { exampleFirstName, exampleLastName } = COPY.shared.field;
 const { houseNumberExample, postcodeExample } = COPY.shared.address;
 
 const eachSeat = <Field extends keyof FLBewerbungKontaktpersonPayload>(field: Field) =>
@@ -46,7 +46,6 @@ export const submitBewerbung = action({
   examples: {
     ...exampleOfEachSeat("first_name", exampleFirstName),
     ...exampleOfEachSeat("last_name", exampleLastName),
-    ...exampleOfEachSeat("phone", examplePhone),
     "schule.address.postcode": postcodeExample,
     "schule.address.house_number": houseNumberExample,
   },

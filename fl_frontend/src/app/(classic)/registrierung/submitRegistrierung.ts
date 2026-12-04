@@ -19,7 +19,7 @@ import { endOf, readInvitation } from "./invitation";
 import type { Code } from "@/core/generated/client/types";
 
 const { shape } = RegistrierungenPostRegistrierungBody;
-const { exampleDigits, exampleFirstName, exampleLastName } = COPY.shared.field;
+const { exampleFirstName, exampleLastName } = COPY.shared.field;
 
 const Registrierung = z.object({
   token: shape.token,
@@ -50,7 +50,7 @@ export const submitRegistrierung = action({
   name: "submitRegistrierung",
   input: Registrierung,
   boxes: ["email"],
-  examples: { first_name: exampleFirstName, last_name: exampleLastName, nummer: exampleDigits },
+  examples: { first_name: exampleFirstName, last_name: exampleLastName },
   run: async ({ [IDEMPOTENCY_KEY_FIELD]: key, ...registrierung }) => {
     try {
       await registrierungenPostRegistrierung(registrierung, { headers: { [IDEMPOTENCY_KEY_HEADER]: key } });
