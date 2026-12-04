@@ -597,6 +597,8 @@ export const COPY = catalogue({
 
   /** A squad row's fields, one word each wherever a person meets them. */
   kader: {
+    /** A squad at its cap: the registration page's end and the lock on „Aufnehmen“. */
+    full: "Der Kader ist voll",
     search: searchLabel(SPIELER),
     nummer: "Nummer",
     position: "Position",

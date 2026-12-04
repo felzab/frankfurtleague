@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
 
 import { endOf } from "./invitation";
@@ -39,6 +40,6 @@ describe("which end stands in the form's place", () => {
   });
 
   it("says the squad is full", () => {
-    expect(endOf({ ...OPEN, kader_free: false })?.title).toBe(WORDS.kaderFull);
+    expect(endOf({ ...OPEN, kader_free: false })?.title).toBe(COPY.kader.full);
   });
 });

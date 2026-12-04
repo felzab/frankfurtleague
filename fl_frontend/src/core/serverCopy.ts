@@ -1161,7 +1161,6 @@ export const SERVER_COPY = catalogue({
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
       /** A paused link, as `bewerbung.end.closed` words a paused window; an ended season reads `bewerbung.end.over`. */
       closed: "Die Registrierung ist gerade geschlossen",
-      kaderFull: "Der Kader ist voll",
       /** A team not in the season, or out of it. */
       teamNotEntered: "Das Team spielt nicht mit",
     },

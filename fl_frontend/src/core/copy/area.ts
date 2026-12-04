@@ -33,8 +33,6 @@ export const AREA_COPY = catalogue({
       linkFromLeague: (league: TextLink<Words>) => ["Den Registrierungslink schickt die Liga, erreichbar unter ", league, "."] as const,
       /** The registration's address is a stored person's. */
       returning: "War schon in der Liga",
-      /** Why „Aufnehmen“ is locked: the squad is at its cap, or the pupil's own link is unanswered. */
-      kaderFull: "Kader voll",
       declineConsequence: "Die Person kommt nicht in den Kader.",
       /**
        * The admission of a registration whose address is a stored person's under other details: the line under the

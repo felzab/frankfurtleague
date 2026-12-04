@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 function admissionOf(row: FLOpenRegistrierung): Admission {
   if (!row.admissible) return { kind: "locked", reason: COPY.shared.afterConfirmation };
-  if (row.kader_full) return { kind: "locked", reason: WORDS.kaderFull };
+  if (row.kader_full) return { kind: "locked", reason: COPY.kader.full };
   if (row.person?.deviates_from === true) return { kind: "asks", spieler_id: row.person.spieler_id, name: kaderName(row.person) };
   return { kind: "once", spieler_id: row.person?.spieler_id ?? null };
 }
