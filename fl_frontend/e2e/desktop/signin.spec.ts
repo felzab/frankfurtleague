@@ -1,9 +1,3 @@
-/**
- * E2E · asking for a sign-in code sets the browser the same cookies for a member as for a stranger, and no session, so
- * no cookie tells the two apart. Desktop alone: which cookies the server sets is no engine's, and every phone journey
- * that signs in asks for a code too. The code sign-in itself is walked by every journey that signs in, and the passkey
- * ceremonies run in a journey of their own.
- */
 import { expect } from "@playwright/test";
 
 import { test } from "../support/journey";

@@ -1,8 +1,3 @@
-/**
- * E2E · the administration's editors, where no lower tier sees a club editor's one save reach only one of its two
- * records, or a squad row's save get lost. Desktop alone: a save reaches the server whatever the engine, and the phone's
- * journeys walk a dialog's selects, the text boxes and the save bar these press.
- */
 import { expect } from "@playwright/test";
 
 import { choose, enteredDialog, save, saveBar, typeInto } from "../support/controls";

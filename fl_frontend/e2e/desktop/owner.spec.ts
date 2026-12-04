@@ -1,9 +1,3 @@
-/**
- * E2E · the owner's way on Administratoren: a handover the seed left waiting is stopped, an administrator is added and
- * stopped, and the role is handed over, each act behind the owner's real touch, every wait's person told. The owner
- * holds one grant and one passkey, and a wait's end can only be seeded, so this is one journey: the promotion itself is
- * the scheduler's pass, which a journey cannot time. Desktop alone, since Playwright's WebKit holds no authenticator.
- */
 import { expect } from "@playwright/test";
 
 import { chooseWho } from "../support/actionLog";
@@ -28,10 +22,7 @@ const ADDED = "admin.neu@example.com";
 const waitingRow = (page: Page, kind: string, address: string): Locator =>
   page.getByRole("main").getByRole("row").filter({ hasText: address }).filter({ hasText: kind });
 
-/**
- * „Zurückziehen“ on a waiting row, asked once and then touched. The open question hides the rows, so its close comes
- * first.
- */
+/** „Zurückziehen“ on a waiting row, the question's close awaited first, since the open question hides the rows. */
 async function stop(page: Page, row: Locator): Promise<void> {
   await row.getByRole("button", { name: "Zurückziehen" }).click();
   const question = await enteredQuestion(page, "Änderung zurückziehen?");

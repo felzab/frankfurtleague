@@ -1,8 +1,3 @@
-/**
- * E2E · a banned person: an administrator bans a person, behind the administrator's real touch. The person is told by
- * mail and their session ends. Desktop alone, the administrator holding a passkey, since Playwright's WebKit holds no
- * authenticator.
- */
 import { expect } from "@playwright/test";
 
 import { enteredDialog, enteredQuestion, typeInto } from "../support/controls";

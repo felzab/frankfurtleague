@@ -1,8 +1,3 @@
-/**
- * E2E · a pupil's path, under each project, where no lower tier sees the team's link, the form, the mailed confirmation,
- * the team's admission or the first sign-in break at a join between them. The journey makes its pupil, whom no other
- * journey reads.
- */
 import { expect } from "@playwright/test";
 
 import { box, chip, choose, enteredDialog, typeInto, valueOf } from "./support/controls";
@@ -14,7 +9,7 @@ import { expectLandedAt, signInWithCode } from "./support/signIn";
 /** Where a contact seat holding one team lands: its Übersicht of the season, under the team's id, which the seed mints. */
 const TEAM_OVERVIEW = new RegExp(`^/area/team/[0-9a-f]{24}/${RUNNING}$`);
 
-/** The pupil the journey registers through `team`'s link, and what they answer of the squad's three optional fields. */
+/** The pupil the journey registers through `team`'s link, whom no other journey reads, with the squad's optional fields. */
 function pupilOf(team: string) {
   return {
     firstName: "Nele",

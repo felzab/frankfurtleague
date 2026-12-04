@@ -1,8 +1,3 @@
-/**
- * E2E · the area on a phone: the four lists and the Spielorte list read under the shared administrator's session, an
- * administrator's and no owner's. Reads alone: every act on the four takes the passkey touch, which WebKit cannot answer,
- * so the acts are desktop's. Each reads rows the seed wrote and no journey changes.
- */
 import { expect } from "@playwright/test";
 
 import { chooseWho } from "../support/actionLog";
@@ -12,9 +7,8 @@ import { FINISHED, PEOPLE } from "../support/madeUpLeague";
 
 test.use({ storageState: ADMINISTRATOR_STATE });
 
-// What the page's unit case reads only as the props it hands the kit: the owner's acts, which stand for every
-// administrator locked with their reason so the page has one shape for every reader, as WebKit's page carries the lock
-// to a reader, and a fold opening in WebKit, the one fold this project presses.
+// What the page's unit case reads only as props: the owner's acts locked for an administrator, under the shared
+// session, as WebKit's page carries the lock to a reader, and a fold opening in WebKit.
 test("Administratoren opens what waits, and shows an administrator the owner's acts locked", async ({ page }) => {
   await page.goto("/admin/administrators");
   const main = page.getByRole("main");

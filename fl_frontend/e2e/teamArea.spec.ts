@@ -1,7 +1,3 @@
-/**
- * E2E · a contact's team area, under each project, where no lower tier sees a date's answer, an admission or a line-up
- * lost between the page and the server, or the frame's menu on a phone fail to reach the team's pages.
- */
 import { expect } from "@playwright/test";
 
 import { box, enteredDialog, labelOf, save, saveBar, toast } from "./support/controls";

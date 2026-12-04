@@ -1,7 +1,3 @@
-/**
- * E2E · an administrator's passkey, where no lower tier sees a passkey set up after the mailed code fail to sign in
- * alone. Desktop alone: Playwright's WebKit has no WebAuthn of its own, so a phone ceremony would test its stand-in.
- */
 import { expect } from "@playwright/test";
 
 import { test } from "../support/journey";

@@ -1,8 +1,3 @@
-/**
- * E2E · a club leaving mid-season, where no lower tier sees the opponent still to play it left untold at the write. The
- * scheduler tells the booked referee, in the first pass's journey. Desktop alone: the notice is the server's whatever the
- * engine, and the phone's journeys type into a dialog's text box as this one does.
- */
 import { expect } from "@playwright/test";
 
 import { enteredDialog, typeInto } from "../support/controls";

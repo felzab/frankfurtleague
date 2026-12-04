@@ -1,7 +1,3 @@
-/**
- * E2E · the landing and the season pages, where no lower tier sees the root slot's pop-up open over the landing, or a
- * season page fail to render on the seed's real data, its running season.
- */
 import { expect } from "@playwright/test";
 
 import { enteredDialog } from "../support/controls";

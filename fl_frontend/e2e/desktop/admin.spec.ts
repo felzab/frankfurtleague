@@ -1,8 +1,3 @@
-/**
- * E2E · the administration's venue and match editors, where no lower tier sees a created venue missing from its list, a
- * kick-off's time segments go unsaved, or a long name push the page sideways. Desktop alone: the seeded match and the new
- * venue can each be written once.
- */
 import { expect } from "@playwright/test";
 
 import { enteredDialog, save, saveBar, scrollsSideways, typeInto } from "../support/controls";
@@ -16,13 +11,12 @@ test.use({ storageState: ADMINISTRATOR_STATE });
 /** The seed's longest venue name, which no width of the page may break. */
 const LONG_NAME = PEOPLE.venues.longest;
 
-/** The venue this journey creates; the stack is seeded afresh for every run. */
+/** The venue this journey creates, once per run of the stack, which is seeded afresh for each. */
 const NEW_VENUE = "Sportplatz Ulmenring";
 
 /**
- * The running season's match 6, today at 16:00, the only match today at its venue and with its referee, so a
- * later kick-off meets no clash. It stands on the group stage's second matchday, which the Spiele list is opened on
- * by its address, so the journey edits that match whatever matchday the list would open on by itself.
+ * The running season's match 6, today at 16:00 and today's only one at its venue and with its referee, so a later
+ * kick-off meets no clash; the Spiele list is opened on its matchday by address, whichever it would open on by itself.
  */
 const RESCHEDULED = PEOPLE.matchEditor.rescheduled;
 const MATCHDAY = "gruppenphase-2";

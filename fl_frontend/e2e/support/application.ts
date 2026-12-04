@@ -1,8 +1,3 @@
-/**
- * E2E · an application as its people make it: the public form's five boxes, a seat's confirmation from its mailed link,
- * and an administrator's way to the application's review page. The made-up seed's planned season is the one its window
- * is open for.
- */
 import { expect } from "@playwright/test";
 
 import { box, choose, comboOptions, typeInto } from "./controls";
@@ -10,18 +5,15 @@ import { PLANNED } from "./madeUpLeague";
 
 import type { Locator, Page } from "@playwright/test";
 
-/** Each seat's box on the form, by its title, in the form's order. */
 const SEAT_TITLE = { trainer: "Trainerin oder Trainer", ansprechperson: "Ansprechperson", stellvertretung: "Stellvertretung" };
 
 type Seat = keyof typeof SEAT_TITLE;
 
-/** The three seats of an application, in the form's order. */
 export const SEATS = ["trainer", "ansprechperson", "stellvertretung"] as const satisfies readonly Seat[];
 
-/** One person, as a seat's four boxes take them. */
 type Person = { firstName: string; lastName: string; address: string; phone: string };
 
-/** A mail's subject, by its season. */
+/** A mail's subject, under the planned season, the one whose application window the made-up seed opens. */
 export const SUBJECT = {
   seat: `Eintrag bestätigen: Saison ${PLANNED}`,
   accepted: `Zusage für die Saison ${PLANNED}`,
@@ -49,9 +41,8 @@ async function fillSeat(scope: Locator, person: Person): Promise<void> {
 }
 
 /**
- * The new school's fields, behind the switch a school the list lacks turns on. Pressed on its words, as a person presses it:
- * React Aria clips the switch's own input to nothing, so a pointer aimed at it lands on whatever stands there, and `check`
- * follows the words' label to that input to read it turned on.
+ * The new school's fields, behind a switch pressed on its words: React Aria clips the switch's own input to nothing, so a
+ * pointer aimed at it lands on whatever stands there.
  */
 async function fillNewSchool(page: Page, school: string): Promise<void> {
   const fields = box(page, "Schule");
@@ -71,10 +62,7 @@ async function pickSchool(page: Page, school: string): Promise<void> {
   await (await comboOptions(page, school)).click();
 }
 
-/**
- * Sends the application on the form the browser stands on, as far as the card replacing it. `isListed` picks the school
- * from the form's list, and otherwise the switch reveals a new one's fields.
- */
+/** Sends the application on the form the browser stands on, as far as the card replacing it. */
 export async function apply(page: Page, school: string, { isListed }: { isListed: boolean }): Promise<void> {
   if (isListed) await pickSchool(page, school);
   else await fillNewSchool(page, school);
@@ -97,8 +85,8 @@ export async function confirmSeat(page: Page, link: string): Promise<void> {
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "Eintrag bestätigen" })).toBeVisible();
 
-  // The day, the month and the year in their segments, each moving on by itself once full. React Aria makes a segment a
-  // text box where the browser says it is an iPhone, and a spin button everywhere else (`useDateSegment`).
+  // Each segment moves on by itself once full, and React Aria makes it a text box where the browser says it is an iPhone
+  // and a spin button everywhere else.
   const birthDate = main.getByRole("group", { name: /^Geburtsdatum/ });
   await birthDate.getByRole("spinbutton").or(birthDate.getByRole("textbox")).first().click();
   await page.keyboard.type("01011990");
