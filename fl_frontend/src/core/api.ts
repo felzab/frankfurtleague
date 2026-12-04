@@ -58,9 +58,7 @@ export interface FetchOptions extends RequestInit {
 }
 
 const getFetchHeaders = (type: FetchOptions["authType"]): Record<string, string> => {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
+  const headers: Record<string, string> = {};
 
   switch (type) {
     case "system":
