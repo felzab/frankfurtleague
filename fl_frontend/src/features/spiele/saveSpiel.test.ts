@@ -70,6 +70,8 @@ const VOIDED_NONE = { voided_ergebnis: null, voided_elfmeterschiessen: null, voi
  */
 const state = {
   read: null as unknown,
+  // The later fixtures the dry run names, by id, which the question's rows read.
+  later: {} as Record<string, FLSpielJoinedAdmin>,
   sent: [] as unknown[],
   answer: null as unknown,
   dryRun: null as unknown,
@@ -90,10 +92,14 @@ function patched(dryRun: boolean, body: FLPatchSpielDataPayload) {
   return state.answer;
 }
 
-// The backend answers the read, the dry run and the write, refusing a write that names other results to delete than its
+// The backend answers the reads, the dry run and the write, refusing a write that names other results to delete than its
 // dry run reports, as the backend does.
 serveBackend(({ method, path, search, body }) => {
   if (method === "GET" && path === `/spiele/${SPIEL_ID}`) return { spiel: state.read };
+  if (method === "GET" && path.startsWith("/spiele/")) {
+    const later = state.later[path.slice("/spiele/".length)];
+    return later === undefined ? refusal("document_not_found") : { spiel: later };
+  }
   if (method !== "PATCH" || path !== `/spiele/${SPIEL_ID}`) return undefined;
 
   const endpoint = search.size > 0 ? `${path}?${search.toString()}` : path;
@@ -112,6 +118,7 @@ const DRY_RUN = `/spiele/${SPIEL_ID}?dry_run=true`;
 beforeEach(() => {
   calls.length = 0;
   state.read = STORED;
+  state.later = {};
   state.sent = [];
   state.answer = NOTHING_MOVED;
   state.dryRun = NOTHING_MOVED;
@@ -251,10 +258,39 @@ describe("the match editor's save", () => {
 
 // The harm: a save deleting later matches' stored results unasked, which only its done line names afterwards.
 describe("the match editor's question before it deletes a later result", () => {
-  const VOIDED_33 = { spiel_id: "64b000000000000000000007", spiel_nr: 33, ...VOIDED_NONE, voided_ergebnis: "1:0" };
+  const VOIDED_33 = {
+    spiel_id: "64b000000000000000000007",
+    spiel_nr: 33,
+    ...VOIDED_NONE,
+    voided_ergebnis: "1:1",
+    voided_elfmeterschiessen: { team1: 5, team2: 4 },
+  };
   const VOIDED_31 = { spiel_id: "64b000000000000000000009", spiel_nr: 31, ...VOIDED_NONE, voided_ergebnis: "2:0" };
 
+  /** A later fixture as the admin read serves it, by its two clubs, which the „Spiele“ list names it by. */
+  const laterSpiel = (id: string, spiel_nr: number, team1: string, team2: string): FLSpielJoinedAdmin => ({
+    ...STORED,
+    id,
+    spiel_nr,
+    team1: { team_id: `${id.slice(0, -1)}c`, name: team1, shorthand: "AA", tore: 1 },
+    team2: { team_id: `${id.slice(0, -1)}d`, name: team2, shorthand: "BB", tore: 1 },
+  });
+
+  // Each match the save would delete a result of, by its two clubs, with that result as its row shows it.
+  const ROW_31 = {
+    label: COPY.page.spiel({ record: "Goethe-Gymnasium" }, { record: "Schiller-Schule" }),
+    value: COPY.spielplan.score({ team1: 2, team2: 0 }, null),
+  };
+  const ROW_33 = {
+    label: COPY.page.spiel({ record: "Carl-Schurz-Schule" }, { record: "Bettina-Schule" }),
+    value: COPY.spielplan.score({ team1: 1, team2: 1 }, { team1: 5, team2: 4 }),
+  };
+
   beforeEach(() => {
+    state.later = {
+      [VOIDED_31.spiel_id]: laterSpiel(VOIDED_31.spiel_id, 31, "Goethe-Gymnasium", "Schiller-Schule"),
+      [VOIDED_33.spiel_id]: laterSpiel(VOIDED_33.spiel_id, 33, "Carl-Schurz-Schule", "Bettina-Schule"),
+    };
     state.dryRun = {
       ...NOTHING_MOVED,
       // An occupant moved into match 32, not yet played, deletes nothing there.
@@ -271,10 +307,12 @@ describe("the match editor's question before it deletes a later result", () => {
     return answer.ask;
   };
 
-  it("holds the save back with its question, naming the matches the write's own dry run would delete, and writes nothing", async () => {
+  // Neither the „Spiele“ list nor the match editor shows a match's number, so a question naming numbers alone names no
+  // match the person can find.
+  it("holds the save back with its question, a row for each match the write's own dry run would delete a result of, and writes nothing", async () => {
     const question = await asked({ tore1: "3", tore2: "1" });
 
-    expect(question).toMatchObject({ subject: COPY.spielplan.ergebnis, consequence: ADMIN_COPY.spiel.voids([31, 33]) });
+    expect(question).toMatchObject({ subject: COPY.spielplan.ergebnis, consequence: ADMIN_COPY.spiel.voids(2), facts: [ROW_31, ROW_33] });
     // The write, refused for the results it would delete unasked, and then the dry run that words the question.
     expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN]);
     expect(state.sent).toEqual([]);
@@ -294,23 +332,28 @@ describe("the match editor's question before it deletes a later result", () => {
   it("asks again, from the write's refusal, where the save would now delete other results than those confirmed, or another value of one", async () => {
     const { confirm } = await asked({ tore1: "3", tore2: "1" });
     const VOIDED_35 = { spiel_id: "64b00000000000000000000b", spiel_nr: 35, ...VOIDED_NONE, voided_ergebnis: "0:1" };
+    state.later[VOIDED_35.spiel_id] = laterSpiel(VOIDED_35.spiel_id, 35, "Ziehenschule", "Liebigschule");
+    const ROW_35 = {
+      label: COPY.page.spiel({ record: "Ziehenschule" }, { record: "Liebigschule" }),
+      value: COPY.spielplan.score({ team1: 0, team2: 1 }, null),
+    };
     const since = [
-      [VOIDED_33],
+      { voided: [VOIDED_33], rows: [ROW_33] },
       // Match 31's 2:0 corrected to 3:0 since the question: a confirmation given while 2:0 stood covers no other.
-      [{ ...VOIDED_31, voided_ergebnis: "3:0" }, VOIDED_33],
+      {
+        voided: [{ ...VOIDED_31, voided_ergebnis: "3:0" }, VOIDED_33],
+        rows: [{ ...ROW_31, value: COPY.spielplan.score({ team1: 3, team2: 0 }, null) }, ROW_33],
+      },
       // Match 35's result entered since the question.
-      [VOIDED_31, VOIDED_33, VOIDED_35],
+      { voided: [VOIDED_31, VOIDED_33, VOIDED_35], rows: [ROW_31, ROW_33, ROW_35] },
     ];
 
-    for (const voided_ergebnisse of since) {
+    for (const { voided, rows } of since) {
       calls.length = 0;
-      state.dryRun = { ...(state.dryRun as FLPatchSpielDataResponse), voided_ergebnisse };
+      state.dryRun = { ...(state.dryRun as FLPatchSpielDataResponse), voided_ergebnisse: voided };
       const answer = await saveSpiel({ ...saving({ tore1: "3", tore2: "1" }), confirm });
 
-      expect(answer).toMatchObject({
-        ok: false,
-        ask: { consequence: ADMIN_COPY.spiel.voids(voided_ergebnisse.map(({ spiel_nr }) => spiel_nr)) },
-      });
+      expect(answer).toMatchObject({ ok: false, ask: { consequence: ADMIN_COPY.spiel.voids(rows.length), facts: rows } });
       // The write, refused for the results the token no longer names, and the dry run that words the question again.
       expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN]);
     }
@@ -329,6 +372,16 @@ describe("the match editor's question before it deletes a later result", () => {
 
     expect(answer).toStrictEqual({ ok: false, reason: COPY.shared.failure.stale });
     expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN]);
+    expect(state.sent).toEqual([]);
+  });
+
+  // The harm: a question missing the row of a match whose result its confirmation deletes.
+  it("answers the stale-page line where a match the dry run names is gone before its row is read", async () => {
+    delete state.later[VOIDED_33.spiel_id];
+
+    const answer = await saveSpiel(saving({ tore1: "3", tore2: "1" }));
+
+    expect(answer).toStrictEqual({ ok: false, reason: COPY.shared.failure.stale });
     expect(state.sent).toEqual([]);
   });
 });

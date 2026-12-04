@@ -6,15 +6,24 @@ import { action, blankIsNull, fault, numberBox } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { refusedAs } from "@/core/errors";
+import { ERGEBNIS_SEPARATOR } from "@/core/format";
 import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
 
+import { sidesOf } from "./blocks";
 import { admitsElfmeterschiessen, isNoShow } from "./ergebnis";
 import { getAdminSpiel } from "./queries";
 import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "./spielValues";
 
 import type { LaneAnswer, SaveQuestion } from "@/core/action";
-import type { Code, FLPatchSpielDataPayload, FLPatchSpielDataResponse, FLSpielJoinedAdmin } from "@/core/generated/client/types";
+import type { Copy } from "@/core/copy";
+import type {
+  Code,
+  FLPatchSpielDataPayload,
+  FLPatchSpielDataResponse,
+  FLSpielJoinedAdmin,
+  FLSpielVoidedErgebnis,
+} from "@/core/generated/client/types";
 
 const { shape } = SpielePatchSpielBody;
 const [spielortShape] = shape.spielort.options;
@@ -137,16 +146,36 @@ async function sending(id: string, changes: Changes): Promise<LaneAnswer<never> 
   return read === null ? { ok: false, reason: COPY.shared.failure.stale } : payloadOf(read.spiel, changes);
 }
 
+/** The result a save deletes, as a match's row shows one; a no-show alone, which only a hand edit stores, as a dash. */
+function lostOf({ voided_ergebnis, voided_elfmeterschiessen }: FLSpielVoidedErgebnis): Copy {
+  if (voided_ergebnis === null) return COPY.shared.noValue;
+  // „3:1“, as the backend writes it from each side's goals.
+  const [team1 = 0, team2 = 0] = voided_ergebnis.split(ERGEBNIS_SEPARATOR).map(Number);
+  return COPY.spielplan.score({ team1, team2 }, voided_elfmeterschiessen);
+}
+
 /**
- * The question a save asks before it deletes a later match's result, `null` where it deletes none, its token naming each
- * result's value as shown, so a confirmation covers exactly what it was shown.
+ * The question a save asks before it deletes a later match's result, one row for each such match by its two sides, as
+ * the „Spiele“ list shows it, with the result it loses. Its token names each result's value as shown, so a confirmation
+ * covers exactly what it was shown. `null` where the save deletes none, or where a match it names is gone since.
  */
-function questionOf(report: FLPatchSpielDataResponse): SaveQuestion | null {
+async function questionOf(report: FLPatchSpielDataResponse): Promise<SaveQuestion | null> {
   const voided = report.voided_ergebnisse;
   if (voided.length === 0) return null;
+  const rows = await Promise.all(
+    voided.map(async (result) => {
+      const read = await getAdminSpiel(result.spiel_id);
+      if (read === null) return null;
+      const { team1, team2 } = sidesOf(read.spiel);
+      return { label: COPY.page.spiel(team1.name, team2.name), value: lostOf(result) };
+    }),
+  );
+  const facts = rows.filter((row) => row !== null);
+  if (facts.length < voided.length) return null;
   return {
     subject: COPY.spielplan.ergebnis,
-    consequence: ADMIN_COPY.spiel.voids(numbersOf(voided.map(({ spiel_nr }) => spiel_nr))),
+    consequence: ADMIN_COPY.spiel.voids(voided.length),
+    facts,
     confirm: confirmed.encode(voided),
   };
 }
@@ -167,8 +196,8 @@ const refusedToDelete = (failed: unknown): boolean => refusedAs(failed, VOIDED_S
  * the write's own dry run asked, to word the question. A press confirming a question names to the write the results
  * its token names, and a write refused even so, by a result entered, changed or removed since the question, asks again
  * from one more dry run. So the write is the gate and the dry run only words its question. A dry run the write refuses
- * is that refusal, answered as the write's would be. A refused write whose dry run then finds nothing to delete answers
- * the stale-page line, the result it refused gone since.
+ * is that refusal, answered as the write's would be. A refused write whose dry run then finds nothing to delete, or names
+ * a match the read for the question's rows no longer finds, answers the stale-page line, what it refused gone since.
  */
 export const saveSpiel = action({
   lane: "admin",
@@ -196,8 +225,9 @@ export const saveSpiel = action({
       );
     } catch (failed) {
       if (!refusedToDelete(failed)) throw failed;
-      const question = questionOf(await spielePatchSpiel(id, sent, { dry_run: true }));
-      // The result the write refused to delete gone since, a race between two writes: a second press saves.
+      const question = await questionOf(await spielePatchSpiel(id, sent, { dry_run: true }));
+      // The result the write refused to delete, or a match it names, gone since, a race between two writes: a second
+      // press saves, or asks again.
       return question === null ? { ok: false, reason: COPY.shared.failure.stale } : { ok: false, ask: question };
     }
 

@@ -220,11 +220,8 @@ export const ADMIN_COPY = catalogue({
     notAsked: "Noch nicht angefragt",
     /** An answer's line in a day's place, where an administrator entered it for its party. */
     enteredByLeague: "Von der Verwaltung eingetragen",
-    /** A save voiding later matches' results, which it asks before. */
-    voids: (spiele: readonly number[]) =>
-      spiele.length === 1
-        ? `Das Ergebnis von ${spieleNamed(spiele)} wird gelöscht.`
-        : `Die Ergebnisse von ${spieleNamed(spiele)} werden gelöscht.`,
+    /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
+    voids: (count: number) => (count === 1 ? "Das Ergebnis dieses Spiels wird gelöscht." : "Die Ergebnisse dieser Spiele werden gelöscht."),
   },
 
   bewerbung: {
