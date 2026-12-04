@@ -70,6 +70,14 @@ export default async function SpielerEditorPage({ params }: Props) {
   const { id, saison, found } = located;
   const { kader } = found;
   const chip = rowState(kader);
+  // The return refuses a row whose club a replacement took out of the season, which the read serves as no club's name,
+  // and `kader_rolle_taken` a role another live row holds.
+  const reactivationLock =
+    kader.team_name === null
+      ? ADMIN_COPY.teamNotInSaison
+      : kader.rolle !== null && found.taken_rollen.includes(kader.rolle)
+        ? COPY.shared.field.taken
+        : undefined;
 
   return (
     <SpielerEditor
@@ -88,11 +96,7 @@ export default async function SpielerEditorPage({ params }: Props) {
       danger={
         kader.inactive_since === null
           ? { kind: "deregister" }
-          : {
-              kind: "reactivate",
-              // The return brings the row's role back, which `kader_rolle_taken` refuses while another live row holds it.
-              ...(kader.rolle !== null && found.taken_rollen.includes(kader.rolle) ? { locked: COPY.shared.field.taken } : {}),
-            }
+          : { kind: "reactivate", ...(reactivationLock === undefined ? {} : { locked: reactivationLock }) }
       }
     />
   );

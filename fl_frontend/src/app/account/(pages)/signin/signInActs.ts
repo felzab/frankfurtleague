@@ -6,12 +6,8 @@ import { z } from "zod";
 
 import { action, PAGE_HOLDER } from "@/core/action";
 import { requestAccountDeletion } from "@/core/auth/accounts";
-import { COPY } from "@/core/copy/shared";
 import { accountDeleteAddressChange, accountPostAddressChange } from "@/core/generated/client/sdk";
 import { SignInAddressSchema } from "@/features/auth/schemas";
-
-/** An act that posts no field but its page's holder: the signed-in session names everything it acts on. */
-const HOLDER_ALONE = z.object(PAGE_HOLDER);
 
 /**
  * The touch is the one check guarding it, since the backend judges no fresh sign-in, and the start answers alike
@@ -25,7 +21,6 @@ export const startAddressChange = action({
   name: "startAddressChange",
   input: z.object({ email: SignInAddressSchema, ...PAGE_HOLDER }),
   boxes: ["email"],
-  examples: { email: COPY.shared.field.exampleAddress },
   run: async ({ email }, { dryRun }) => {
     await accountPostAddressChange({ email }, { dry_run: dryRun });
     return { ok: true, value: undefined };
@@ -37,7 +32,7 @@ export const withdrawAddressChange = action({
   lane: "person",
   claim: "account",
   name: "withdrawAddressChange",
-  input: HOLDER_ALONE,
+  input: z.object(PAGE_HOLDER),
   run: async () => {
     await accountDeleteAddressChange();
     return { ok: true, value: undefined };
@@ -52,7 +47,7 @@ export const requestErasure = action({
   lane: "person",
   claim: "account",
   name: "requestErasure",
-  input: HOLDER_ALONE,
+  input: z.object(PAGE_HOLDER),
   run: async () => {
     await requestAccountDeletion(await headers());
     return { ok: true, value: undefined };

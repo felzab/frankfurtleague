@@ -3,7 +3,6 @@
 import { z } from "zod";
 
 import { action, blankIsNull, numberBox } from "@/core/action";
-import { COPY } from "@/core/copy/shared";
 import { spielerDeleteKaderRow, spielerPatchKaderRow } from "@/core/generated/client/sdk";
 import { SpielerDeleteKaderRowParams, SpielerPatchKaderRowBody, SpielerPatchKaderRowParams } from "@/core/generated/zod/inputs";
 
@@ -26,7 +25,6 @@ export const saveKaderRow = action({
     version: numberBox(shape.version),
   }),
   boxes: ["rolle"],
-  examples: { nummer: COPY.shared.field.exampleDigits },
   run: async ({ team_id, saison_id, spieler_id, ...row }) => {
     await spielerPatchKaderRow(team_id, saison_id, spieler_id, row);
     return { ok: true, value: undefined };

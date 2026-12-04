@@ -39,7 +39,6 @@ export const saveSpielort = action({
   examples: {
     "changes.postcode": COPY.shared.address.postcodeExample,
     "changes.house_number": COPY.shared.address.houseNumberExample,
-    "changes.default_mietpreis": COPY.shared.field.exampleDigits,
   },
   run: async ({ id, version, changes }): Promise<LaneAnswer<number>> => {
     const stored = await getSpielort(id);

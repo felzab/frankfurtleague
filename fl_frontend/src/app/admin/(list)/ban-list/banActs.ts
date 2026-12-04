@@ -8,14 +8,14 @@ import { endSessionsOfAddress } from "@/core/auth/accountSessions";
 import { asRefusal } from "@/core/errors";
 import { banListDeleteBanListEntry, banListPostBanListEntry } from "@/core/generated/client/sdk";
 import { BanListDeleteBanListEntryParams, BanListPostBanListEntryBody } from "@/core/generated/zod/inputs";
-import { SignInPayloadSchema } from "@/features/auth/schemas";
+import { AddressSchema } from "@/features/auth/schemas";
 
 /** Judged by the fault's own kind, since a refusal naming several faults carries its first one's code, whichever it is. */
 const refusedAsListed = (failed: unknown): boolean => asRefusal(failed)?.refusedFields.some(({ kind }) => kind === "address_barred") ?? false;
 
-/** The address is held to the sign-in's own rule, since the published one takes an empty box. */
+/** The address is held to the rule every address box shares, since the published one takes an empty box. */
 const BanForm = z.object({
-  email: SignInPayloadSchema.shape.email,
+  email: AddressSchema,
   ban_reason: BanListPostBanListEntryBody.shape.ban_reason,
   ...PAGE_HOLDER,
 });
@@ -34,8 +34,8 @@ export const enterBan = action({
   input: BanForm,
   boxes: ["email", "ban_reason"],
   run: async ({ email, ban_reason }, { dryRun }) => {
-    // Read ahead of the write, so the ban owes its own notice in its own transaction; a store that cannot say throws
-    // here, and nothing is written. The dry run judges no notice, so it asks no store.
+    // Read before the write, so the ban owes its notice in its own transaction and a store that cannot say throws with
+    // nothing written, and skipped on the dry run, which judges no notice.
     const account = !dryRun && (await accountStandsAt(email));
 
     try {

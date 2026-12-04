@@ -29,7 +29,6 @@ export const createSpielort = action({
   examples: {
     postcode: COPY.shared.address.postcodeExample,
     house_number: COPY.shared.address.houseNumberExample,
-    default_mietpreis: COPY.shared.field.exampleDigits,
   },
   run: async ({ default_mietpreis, name, ...address }) => {
     await spielortePostSpielort({ name, default_mietpreis, address });

@@ -100,17 +100,6 @@ export const saveSaison = action({
   lane: "admin",
   name: "saveSaison",
   input: SaveSaison,
-  examples: {
-    "changes.rules.win_points": COPY.shared.field.exampleDigits,
-    "changes.rules.draw_points": COPY.shared.field.exampleDigits,
-    "changes.rules.loss_points": COPY.shared.field.exampleDigits,
-    "changes.rules.number_of_gruppen": COPY.shared.field.exampleDigits,
-    "changes.rules.teams_per_gruppe": COPY.shared.field.exampleDigits,
-    "changes.rules.qualifiers_per_gruppe": COPY.shared.field.exampleDigits,
-    "changes.rules.max_kader_size": COPY.shared.field.exampleDigits,
-    "changes.rules.forfeit_ergebnis.sieger_tore": COPY.shared.field.exampleDigits,
-    "changes.rules.forfeit_ergebnis.verlierer_tore": COPY.shared.field.exampleDigits,
-  },
   run: async ({ id, version, changes }): Promise<LaneAnswer<number>> => {
     // Read for the fields the editor did not change, which the wholesale write sends as stored.
     const read = await getAdminSaison(id);

@@ -4,7 +4,7 @@ import type { FLBewerbungKontaktMinAgeYears, FLSignatoryMinAgeYears } from "@/co
 export const BEWERBUNG_MIN_AGE = 16 satisfies FLBewerbungKontaktMinAgeYears;
 
 /**
- * The floor the Ansprechperson and the Stellvertretung clear. Those two sign what binds the school, which asks
- * contractual capacity rather than the age a person consents for themselves at.
+ * The floor the Ansprechperson and the Stellvertretung clear, who sign what binds the school, which asks contractual
+ * capacity rather than the age a person consents for themselves at.
  */
 export const SIGNATORY_MIN_AGE = 18 satisfies FLSignatoryMinAgeYears;

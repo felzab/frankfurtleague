@@ -12,8 +12,8 @@ import { mailedLinkTo, ROUTES } from "@/core/routes";
 const Key = z.object(TeamsPostInvitationParams.shape);
 
 /**
- * Voids any live link too. The link is spelled here, never in the box, since `frontend_config.AUTH_URL` is server-only
- * and a link built in the browser would carry whichever host the page was opened on.
+ * Voids any live link too, and spells the link here, never in the box, since a link built in the browser would carry
+ * whichever host the page was opened on.
  */
 export const mintInvitation = action({
   lane: "admin",

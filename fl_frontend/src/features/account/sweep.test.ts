@@ -222,10 +222,8 @@ describe("a pass meeting a failure", () => {
     ]);
   });
 
-  /* Every kind of line a pass writes, each failure carrying an address in its error the way a real one does: an
-     account's address is what this pass must never put on a line. The pass owes the deletion notice of each account it
-     deleted, as every deletion of an account does, and nothing else; the Postausgang's drain is the scheduler's, after
-     every job. */
+  /* Every kind of line a pass writes, each failure carrying an address in its error as a real one does, since an
+     account's address is what this pass must never put on a line. */
   it("names no address on any line, and owes no mail but each deleted account's notice", async () => {
     const accounts = [
       ...addresses(identityGetReferencesBodyIdentifiersMax + 1, "batch"),

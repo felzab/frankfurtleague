@@ -12,13 +12,13 @@ import type { NextRequest } from "next/server";
 const BATCH_MAX = 100;
 // Every directive and keyword CSP names is shorter, so a longer one is cut rather than written whole.
 const WORD_MAX = 64;
-// CSP3's `directive-name`, ASCII alone. A name outside it is no browser's, and its characters could take up to six
-// bytes each in a line, so ninety of them would push the closing line past Docker's 16 KiB split.
+// CSP3's `directive-name`, ASCII alone, since a name outside it is no browser's and ninety of them at up to six bytes a
+// character would push the closing line past Docker's 16 KiB split.
 const DIRECTIVE_NAME = /^[A-Za-z0-9-]+$/;
 // What a directive outside that grammar is written as, itself outside it so no browser's directive reads the same.
 const NOT_A_DIRECTIVE = "(malformed)";
-// The distinct violations one post writes a line each: a page raises a few, and a forged batch of a hundred distinct
-// ones would write a hundred lines a post. The rest are one closing line's count and directives.
+// The distinct violations one post writes a line each, since a page raises a few and a forged batch of a hundred would
+// write a hundred lines, the rest going into one closing line's count and directives.
 const LINES_MAX = 10;
 
 // The fields each shape keeps; zod drops every other key, the referrer, the sample and the policy among them.
@@ -62,8 +62,8 @@ function addressOf(sent: string | null | undefined): string | undefined {
   if (sent === null || sent === undefined) return undefined;
   if (!URL.canParse(sent)) return sent.slice(0, WORD_MAX);
   const { protocol, origin } = new URL(sent);
-  // The scheme without its colon, as CSP strips every address that is not http(s) to its scheme. A real origin is
-  // under 300 characters, so a longer one is cut rather than written whole into a line Docker splits past 16 KiB.
+  // The scheme without its colon, as CSP strips a non-http(s) address to it, and an origin cut, since a real one is
+  // under 300 characters and a longer one would push its line past Docker's 16 KiB split.
   return protocol === "http:" || protocol === "https:" ? origin.slice(0, CLIENT_ERROR_MAX.path) : protocol.slice(0, -1).slice(0, WORD_MAX);
 }
 
@@ -111,8 +111,8 @@ function shapeOf(body: unknown): string {
 const NOT_JSON = Symbol("not JSON");
 
 /**
- * Public: the browser posts each violation of the trial policy here, and the edge meters it per network and bounds its
- * body. Every body is answered 204, since any other answer has the browser send the same batch again.
+ * Public, metered per network and bounded in size at the edge, and answering every body 204, since any other answer has
+ * the browser send the same batch again.
  */
 export async function POST(request: NextRequest) {
   // No `sec-fetch-site` check: nobody has seen what each engine sends on a report, so a wrong guess would drop every
@@ -140,8 +140,8 @@ export async function POST(request: NextRequest) {
     logger.info("csp.violation_reported", { trace_id, route, directive, blocked, source, count });
   }
   const left = distinct.slice(LINES_MAX);
-  // The trial judges each directive, so the ones left out are named: one seen only past the tenth line would otherwise
-  // read as never violated. Each is already at most `WORD_MAX` ASCII characters, and a batch leaves at most ninety.
+  // The trial judges each directive, so those left out are named, or one seen only past the tenth line reads as never
+  // violated, and a batch leaves at most ninety of at most `WORD_MAX` ASCII characters.
   const directives = [...new Set(left.map(({ directive }) => directive))];
   const unlisted = left.reduce((sum, { count }) => sum + count, 0);
   if (unlisted > 0) logger.info("csp.violations_unlisted", { trace_id, count: unlisted, directives });

@@ -175,7 +175,6 @@ export const saveSpiel = action({
     "team1.team_id": "changes.team1",
     "team2.team_id": "changes.team2",
   },
-  examples: { "changes.mietpreis": COPY.shared.field.exampleDigits },
   run: async ({ id, version, adoptsBericht, changes, confirm }): Promise<LaneAnswer<number>> => {
     const payload = await sending(id, changes);
     if ("ok" in payload) return payload;

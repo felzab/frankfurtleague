@@ -61,7 +61,7 @@ export function SpielerEditor({
   positions: readonly Option[];
   stufen: readonly Option[];
   takenRollen: readonly FLSpielerRolle[];
-  /** A return that takes back a role given away since is closed, the row keeping that role. */
+  /** A return its write would refuse is closed with the reason, a club out of the season's or a role given away since. */
   danger: { kind: "deregister" } | { kind: "reactivate"; locked?: Copy };
 }) {
   const editor = useEditor(record, (change) => saveSpieler({ ...change, saison }));

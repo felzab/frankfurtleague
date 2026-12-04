@@ -13,15 +13,12 @@ import { SHARE_IMAGE } from "@/shared/utils/shareImage";
 
 import type { Metadata, Viewport } from "next";
 
-// Every face is `optional`: its specification uses a face only where it has loaded for the text's first paint, and
-// never draws text in the face once it has been painted in a stand-in, a redraw that moves the league table's and the
-// search's figures. Headless Chromium breaks the second promise on a slow first visit: it swaps a late face in at the
-// load event, after the first paint, and the page shifts. The `expect` link below holds the first paint until the body
-// is parsed and waits for no font, so a face loaded by then is used and one arriving later still swaps. Anton's
-// stand-in is the global styles' own face, fitted to the capitals Anton sets: the automatic one fits lowercase.
+// Anton's stand-in is the global styles' own face, fitted to Anton's capitals, where the automatic one fits lowercase.
 const anton = Anton({
   weight: "400",
   subsets: ["latin"],
+  // Every face is `optional`, so one that misses the first paint never redraws the table's figures, though headless
+  // Chromium on a slow first visit still swaps a late face in at the load event.
   display: "optional",
   variable: "--font-anton",
   adjustFontFallback: false,
@@ -36,12 +33,11 @@ const raleway = Raleway({
   variable: "--font-raleway",
 });
 
-// Loaded for the numerals: `--font-numeric` resolves here, so the columned readouts keep tabular
-// figures whatever face the headings and the body take.
+// Loaded for `--font-numeric`'s tabular figures in every columned readout, and preloaded like the other two, since the
+// public league table sets its figures in it.
 const inter = Inter({
   subsets: ["latin"],
   display: "optional",
-  // The public league table sets its figures in this face, so it is preloaded like the other two.
   variable: "--font-inter",
 });
 
@@ -94,11 +90,7 @@ export default function RootLayout({ children, modal }: LayoutProps<"/">) {
       // width and a full-width line meets the track, where a reserved gutter would stand empty on a short page.
       className={`${anton.variable} ${raleway.variable} ${inter.variable} overflow-y-scroll`}>
       <head>
-        {/* Only a link parsed before the body can block rendering. Chrome and Edge from 124 and Safari from 18.2 honour
-            the link type; a browser without it, Firefox among them, paints the document as it parses it, which a slow
-            device may do in pieces. Where the element never comes, the end of parsing lifts the block. The block lasts
-            as long as parsing the document takes, so React's own form of it gives up past 512 kB, where holding the
-            paint costs more than a late shift: a page growing towards that size needs the same cap. */}
+        {/* Only a link parsed before the body can block rendering. */}
         <link
           rel="expect"
           href={`#${DOCUMENT_END}`}
@@ -118,8 +110,7 @@ export default function RootLayout({ children, modal }: LayoutProps<"/">) {
             {modal}
           </WholePages>
         </RootProviders>
-        {/* After every page's content, so the first paint holds all of it. Next's scripts follow it and lay out
-            nothing, so they are parsed after that paint. A template draws no box. */}
+        {/* After every page's content, so the first paint holds all of it, and a template, which draws no box. */}
         <template id={DOCUMENT_END} />
       </body>
     </html>

@@ -30,8 +30,8 @@ export type PasskeyRow = {
 };
 
 /**
- * The administrator's passkeys, oldest first, so a row keeps its place when another is added or renamed. Compared with the
- * session's credential on the server, so the credential id the session recorded never reaches the page.
+ * The administrator's passkeys, oldest first so a row keeps its place, matched to the session's credential on the
+ * server so the credential id the session recorded never reaches the page.
  */
 export async function heldPasskeysOf(served: {
   readonly user: { readonly id: string };

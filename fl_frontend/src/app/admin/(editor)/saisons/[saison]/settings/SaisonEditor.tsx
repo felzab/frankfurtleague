@@ -88,8 +88,11 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
           act: { verb: "swap", object: WORDS.gruppen },
           // Locked from the start, which the editor's lock line says; until both clubs are chosen, with the reason.
           locked: begun || (first === null || second === null ? ADMIN_COPY.bothTeamsLocked : undefined),
-          run: async () =>
-            first === null || second === null ? { ok: false } : swapGruppen({ saison_id: saison, team1_id: first, team2_id: second }),
+          // Asked only where the dry run names someone the swap mails, the press then sent again with the question's token.
+          run: async (confirm) =>
+            first === null || second === null
+              ? { ok: false }
+              : swapGruppen({ saison_id: saison, team1_id: first, team2_id: second, ...(confirm === undefined ? {} : { confirm }) }),
         },
       ]}>
       <ComboBox
@@ -140,10 +143,11 @@ function Replacement({
         {
           act: { verb: "replace", object: TEAM },
           locked: begun || (consequence === undefined ? ADMIN_COPY.bothTeamsLocked : undefined),
-          // Asked only once both clubs are chosen, the button locked with its reason until then.
-          confirm: { verb: "replace", subject: TEAM, consequence: consequence ?? COPY.shared.noValue, tone: "primary" },
-          run: async () =>
-            out === null || into === null ? { ok: false } : replaceTeam({ saison_id: saison, team_id: out, incoming_team_id: into }),
+          // Its question is the write's own, naming whom the dry run finds it mailing, the press then sent again with its token.
+          run: async (confirm) =>
+            out === null || into === null
+              ? { ok: false }
+              : replaceTeam({ saison_id: saison, team_id: out, incoming_team_id: into, ...(confirm === undefined ? {} : { confirm }) }),
         },
       ]}>
       <ComboBox

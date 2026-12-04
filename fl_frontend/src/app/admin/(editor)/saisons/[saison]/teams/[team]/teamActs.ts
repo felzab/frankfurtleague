@@ -81,8 +81,6 @@ export const writeSeat = action({
   examples: {
     first_name: COPY.shared.field.exampleFirstName,
     last_name: COPY.shared.field.exampleLastName,
-    email: COPY.shared.field.exampleAddress,
-    phone: COPY.shared.field.examplePhone,
   },
   // The holder is the touch's to judge, and no field of the seat's body.
   run: async ({ team_id, saison_id, seat, holder: _holder, ...person }, { dryRun }) => {

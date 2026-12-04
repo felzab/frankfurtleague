@@ -25,9 +25,8 @@ type Held = { readonly sentence: Copy | null; readonly stale: boolean };
 async function ceremonyHeld(step: Step): Promise<Held | null> {
   const enrolling = step === "enrol";
 
-  // The library's own client both ways: it holds the WebAuthn call beside the two endpoints that
-  // frame it, and a hand-rolled ceremony would own that pairing without owning the endpoints.
-  // `createSession`: setting the passkey up signs in with it, ending the code's session in the same step.
+  // The library's own client both ways, since it pairs the WebAuthn call with the endpoints framing it, and
+  // `createSession` because setting the passkey up signs in with it, ending the code's session in the same step.
   const refusal = await clientRefusal((authClient) =>
     enrolling ? authClient.passkey.addPasskey({ createSession: true }) : authClient.signIn.passkey(),
   );
@@ -67,9 +66,8 @@ export function PasskeyStep({ step, address, next }: Props) {
       return;
     }
 
-    // Never `router.refresh()` beside a soft navigation here: either ceremony replaced the session, so this
-    // page's own guard redirects to the landing while the navigation redirects past it, and the two left the
-    // reader on the landing for good.
+    // Never `router.refresh()` beside a soft navigation, since the ceremony replaced the session, so the page's guard
+    // would redirect to the landing while the navigation redirects past it, leaving the reader there for good.
     leaveDocumentFor(withReturnAddress(next, asked));
   };
 

@@ -49,7 +49,6 @@ export const readWithdrawal = action({
   name: "readWithdrawal",
   input: WithdrawalForm,
   boxes: ["email"],
-  examples: { email: COPY.shared.field.exampleAddress },
   run: async (form) => {
     const choices = Object.values(FLWithdrawalChoice).filter((choice) => form[choice]);
     if (choices.length === 0) return { ok: false, reason: SERVER_COPY.actAnswer.withdrawal.noneChosen };
@@ -68,7 +67,6 @@ export const enterWithdrawal = action({
   name: "enterWithdrawal",
   input: IdentityPostWithdrawalBody,
   boxes: ["email"],
-  examples: { email: COPY.shared.field.exampleAddress },
   run: async (entry) => {
     await identityPostWithdrawal(entry);
     return { ok: true, value: undefined };

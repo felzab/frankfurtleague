@@ -122,6 +122,18 @@ describe("the erasure's question", () => {
     });
   });
 
+  // The harm: every administrator mailed that a holder's address change ended, with nothing in the question saying so.
+  it("names whom the end of a holder's change mails, where the address holds no grant itself", async () => {
+    held.view = { ...NO_RECORDS, address_change: 1, tells_the_holders: true };
+
+    expect(await asked()).toMatchObject({
+      facts: [
+        { label: COPY.shared.erasureCount.addressChanges, value: { record: "1" } },
+        { label: ADMIN_COPY.facts.mailTo, value: ADMIN_COPY.mailTo.holders },
+      ],
+    });
+  });
+
   it("says an address holds nothing only where the league and the sign-in store both do", async () => {
     expect(await asked()).toMatchObject({ consequence: COPY.shared.nothingAtAddress, facts: [] });
   });

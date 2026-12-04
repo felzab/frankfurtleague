@@ -39,8 +39,8 @@ describe("a club's decline proposing another slot", () => {
     });
   });
 
-  // The harm: a day outside the matchday read as a sentence naming neither bound, so the club guesses days. The save's
-  // judge names the fault by the dialog's own box name, `date`, with the bound it holds.
+  // The harm: a day outside the matchday read as a sentence naming neither bound leaves the club guessing days, so the
+  // judge names the fault on the dialog's own `date` box with the bound it holds.
   it("stands a day outside the matchday on the day box with its bound", async () => {
     backend.answerWith(({ method, path }) =>
       method === "POST" && path === `/spielbestaetigungen/${ROW}/answer/team`
