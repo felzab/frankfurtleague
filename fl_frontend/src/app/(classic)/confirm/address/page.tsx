@@ -36,18 +36,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.addressChange;
 
-/** The link's read, `null` for a dead link. A failed read is no state of the link's: it reaches the frame's error boundary. */
-const readChange = cache(async (token: string) =>
-  runWithIncomingTrace(() =>
-    addressChangeGetAddressChangeView({ token }).catch((error: unknown) => {
-      if (!readsAsDeadLink(error)) throw error;
-      return null;
-    }),
-  ),
-);
-
-const accountAtTheNewAddress = cache(async (token: string) => accountAtNewAddress({ token }));
-
 /**
  * `/confirm/address`, both links of an address change on either way, the token saying which: a question, its done state,
  * the link opened again, or the link no longer valid. The person's own change asks the address on file first, then the
@@ -58,16 +46,22 @@ export default function AddressChangeConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
 
-async function readState(): Promise<MailedState> {
+const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
   if (token === null) return LINK_INVALID_PAGE;
 
-  const view = await readChange(token);
+  const view = await runWithIncomingTrace(() =>
+    addressChangeGetAddressChangeView({ token }).catch((error: unknown) => {
+      // A failed read is no state of the link's: it reaches the frame's error boundary.
+      if (!readsAsDeadLink(error)) throw error;
+      return null;
+    }),
+  );
   if (view === null) return LINK_INVALID_PAGE;
 
   if (view.state === "ended") return endedState(view);
   return view.side === "previous" ? previousState(view, token) : newState(view, token);
-}
+});
 
 /** A link opened after its change ended: what its holder did and when, or the link no longer valid for every other end. */
 function endedState(view: FLAddressChangeViewEnded): MailedState {
@@ -112,7 +106,7 @@ async function newState(view: FLAddressChangeViewNew, token: string): Promise<Ma
     return confirmed === null ? LINK_INVALID_PAGE : confirmedAgain(confirmed, view.effective_from, view.way);
   }
   // The backend cannot see the sign-in store, so its view offers the press an account at the new address closes.
-  if (view.state !== "valid" || view.email === null || (await accountAtTheNewAddress(token))) return LINK_INVALID_PAGE;
+  if (view.state !== "valid" || view.email === null || (await accountAtNewAddress({ token }))) return LINK_INVALID_PAGE;
   return question({
     side: "new",
     way: view.way,

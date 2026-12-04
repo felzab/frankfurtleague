@@ -43,9 +43,6 @@ export default function KontaktConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
 
-/** The link's own read; `null` for a token no seat holds or one the backend will not parse, a dead link either way. */
-const readView = cache(async (token: string) => runWithIncomingTrace(() => linkViewOf(bewerbungenGetConfirmationView({ token }))));
-
 /** A view that still names its seat: the question's, and a closed row's objection. */
 type SeatView = FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast;
 
@@ -126,11 +123,11 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
   };
 }
 
-async function readState(): Promise<MailedState> {
+const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
   if (token === null) return LINK_INVALID_PAGE;
 
-  const view = await readView(token);
+  const view = await runWithIncomingTrace(() => linkViewOf(bewerbungenGetConfirmationView({ token })));
   if (view === null) return LINK_INVALID_PAGE;
 
   switch (view.state) {
@@ -145,4 +142,4 @@ async function readState(): Promise<MailedState> {
     case "valid":
       return question(view, token, dayOf(view.deadline));
   }
-}
+});
