@@ -362,20 +362,18 @@ const OVER_HTTP = [
 /** What this application's own code reaches through `auth.api`, and no browser may. */
 const IN_PROCESS_ONLY = [
   "/delete-user",
+  "/delete-user/callback",
   "/email-otp/send-verification-otp",
   "/get-session",
-  "/passkey/delete-passkey",
-  "/passkey/list-user-passkeys",
-  "/revoke-other-sessions",
+  "/passkey/update-passkey",
 ];
 
-/** Every other endpoint the installed library mounts: refused on both arms. */
+/** Every other endpoint the installed library mounts, which no browser may reach and no code of ours calls. */
 const REFUSED = [
   "/account-info",
   "/callback/:id",
   "/change-email",
   "/change-password",
-  "/delete-user/callback",
   "/email-otp/change-email",
   "/email-otp/check-verification-otp",
   "/email-otp/request-email-change",
@@ -389,11 +387,13 @@ const REFUSED = [
   "/list-accounts",
   "/list-sessions",
   "/ok",
-  "/passkey/update-passkey",
+  "/passkey/delete-passkey",
+  "/passkey/list-user-passkeys",
   "/refresh-token",
   "/request-password-reset",
   "/reset-password",
   "/reset-password/:token",
+  "/revoke-other-sessions",
   "/revoke-session",
   "/revoke-sessions",
   "/send-verification-email",
@@ -1232,8 +1232,8 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
     expect(store.passkey.filter(({ userId }) => userId === row.userId).length).toBe(2);
   });
 
-  /* The two arms of the management surface, which the classification above places apart: the browser
-     is answered by the library's switch, and the dialog's action acts through `auth.api`. */
+  /* The two arms part at the library's switch, which answers the browser alone: a path no code of ours
+     calls still acts through `auth.api`. */
   it("refuses the delete path over HTTP while the in-process call removes the row", async () => {
     const { cookie, row } = await signIn(ADMIN_EMAIL);
     steppedUp(row);
