@@ -186,7 +186,7 @@ jobs:
       # by tag and digest, which no Dependabot ecosystem reads, so it moves by hand.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
-          driver-opts: image=moby/buildkit:v0.34.2@sha256:c5f8862f52499773af85bc07695b2379ef08e8002352b0df2c4864c91d78dabe
+          driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
           # The runner is discarded with the job, builder and all, so removing the builder in the
           # post step would buy nothing but the wait for it.
           cleanup: false
@@ -271,7 +271,7 @@ jobs:
       # Chromium, WebKit and every library they load, so no run waits on the runner's apt mirror. Its
       # tag is the lockfile's Playwright, whose browser builds no other release finds, and no
       # Dependabot ecosystem reads this string, so a bump is by hand.
-      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
