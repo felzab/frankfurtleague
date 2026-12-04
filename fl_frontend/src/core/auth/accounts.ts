@@ -12,7 +12,7 @@ import { deleteEndedSessions } from "./accountSessions";
 import { auth, ownErasure } from "./library";
 import { notifyAccountDeleted } from "./mails";
 import { SESSIONS_ENDED_FIELD } from "./sessionStamps";
-import { DELETE_TOKEN_ROW_PREFIX, deleteSignInRowsOf, DUPLICATE_KEY, NO_ROW_LIMIT, RemovalOutsideTransaction } from "./signInRows";
+import { DELETE_TOKEN_ROW_PREFIX, deleteSignInRowsOf, DUPLICATE_KEY, NO_ROW_LIMIT } from "./signInRows";
 
 import type { User } from "better-auth";
 import type { DeletionPress } from "./library";
@@ -139,10 +139,6 @@ export async function deleteAccountFor(identifier: string): Promise<boolean> {
   const { adapter, secret } = await auth.$context;
 
   const deleted = await adapter.transaction(async (held) => {
-    // A store opening no transaction hands the adapter back, and a failure part-way would leave an
-    // account missing its sessions or its passkeys: refused rather than run piecemeal.
-    if (held === adapter) throw new RemovalOutsideTransaction();
-
     const account = await held.findOne<{ id: string }>({ model: "user", where: [{ field: "email", value: folded }] });
     if (account !== null) await held.deleteMany({ model: "session", where: [{ field: "userId", value: account.id }] });
     await deleteSignInRowsOf(held, secret, folded, account?.id ?? null);

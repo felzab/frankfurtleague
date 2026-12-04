@@ -40,10 +40,6 @@ export const DELETE_TOKEN_ROW_PREFIX = "delete-account-";
 // The server's code for an insert a unique index refused; the driver exports no name for it.
 export const DUPLICATE_KEY = 11000;
 
-export class RemovalOutsideTransaction extends Error {
-  override name = "RemovalOutsideTransaction";
-}
-
 /** What the bounds call on the store, narrowed to those calls so the instance's own context, typed by this league's options, fits. */
 type BoundContext = {
   readonly adapter: Pick<DBTransactionAdapter, "count" | "delete">;
