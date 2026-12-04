@@ -91,7 +91,7 @@ describe("the acts behind the passkey touch", () => {
     withoutAFreshTouch();
     const held = structuredClone(store);
 
-    expect(await press()).toStrictEqual({ ok: false, reason: COPY.shared.touchMissing });
+    expect(await press()).toStrictEqual({ ok: false, reason: COPY.shared.failure.unexpected });
 
     await backend.answered();
     // Nothing reached the backend, nothing was owed by mail, and the store holds what it held.

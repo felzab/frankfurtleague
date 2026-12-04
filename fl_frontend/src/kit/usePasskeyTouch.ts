@@ -47,9 +47,10 @@ export function usePasskeyTouch(asked: boolean) {
       const { error } = await authClient.signIn.passkey();
       if (error === null) return null;
       // The act did not run: a closed sheet says nothing, as the sign-in's does, the edge's limit on requests is a limit
-      // on tries, and any other refusal is the sentence the server's half answers an act its passkey did not answer for.
+      // on tries, and any other refusal reads the shared failure line, as the server's half answers an act its passkey
+      // did not answer for.
       if (isClosedCeremony(error)) return CLOSED;
-      return refusedWith(isRateRefusal(error) ? COPY.shared.failure.tooManyAttempts : COPY.shared.touchMissing);
+      return refusedWith(isRateRefusal(error) ? COPY.shared.failure.tooManyAttempts : COPY.shared.failure.unexpected);
     } catch {
       return refusedWith(COPY.shared.failure.unexpected);
     }

@@ -136,7 +136,7 @@ describe("a question behind the passkey touch", () => {
   });
 
   it.each([
-    ["a refused touch", REFUSED, COPY.shared.touchMissing],
+    ["a refused touch", REFUSED, COPY.shared.failure.unexpected],
     ["the edge's limit on the touch", RATE_REFUSED, COPY.shared.failure.tooManyAttempts],
   ])("toasts %s, the act not run, its trigger standing for a new question that asks again", async (_refusal, refused, line) => {
     passkey.prompt.mockResolvedValueOnce(refused).mockResolvedValueOnce(SIGNED_IN);
@@ -232,7 +232,7 @@ describe("a dialog of inputs behind the passkey touch", () => {
 
     const trigger = screen.getByRole("button", { name: VERB });
     await pressIn(await typeIntoTheDialog("Anna"), ENTER);
-    expect(await toasted(COPY.shared.touchMissing)).toBe("refused");
+    expect(await toasted(COPY.shared.failure.unexpected)).toBe("refused");
     // As the question's: the toast stands a render before the trigger leaves busy.
     await waitFor(() => expect(isBusy(trigger)).toBe(false));
     expect([writes(run).length, screen.queryByRole("dialog")]).toStrictEqual([0, null]);

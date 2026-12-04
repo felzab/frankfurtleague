@@ -149,8 +149,9 @@ kit places an answer, its module's docstring says.
 - **Every other refusal takes a `failure` line.** `stale` answers every refusal of the request the
   catalogue does not word, since the page read again shows the record as it stands. `signInExpired`
   answers an ended sign-in, and `tooManyAttempts` every limit on tries, whatever it counts.
-  `unexpected` answers an outage, a fault inside the system, a bot check that did not run, and a
-  request the API does not serve, such as one missing its credential.
+  `unexpected` answers an outage, a fault inside the system, a bot check that did not run, a passkey
+  touch refused or never given, and a request the API does not serve, such as one missing its
+  credential.
 - **An editor's save** shows its note, else `saved`, on its save bar, beside the save button, never
   as a toast.
 - **A toast** answers every other done act: a closed question, a closed dialog with fields, a
