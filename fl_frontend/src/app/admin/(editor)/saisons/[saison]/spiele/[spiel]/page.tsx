@@ -10,7 +10,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
-import { adminSpielChipOf, eventOf, previewOf, quelleWords } from "@/features/spiele/blocks";
+import { adminMatchName, adminSpielChipOf, eventOf, previewOf, quelleWords } from "@/features/spiele/blocks";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { byMinute, creditedSide, isNoShow } from "@/features/spiele/result";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
@@ -77,11 +77,7 @@ async function findSpiel(params: Props["params"]): Promise<FLSpieleAdminSingleRe
   return view === null || view.spiel.saison_id !== saison ? null : view;
 }
 
-/** A match is named by its two teams, as its own page is, and by its number while a side is still open. */
-const nameOf = (spiel: FLSpielJoinedAdmin) =>
-  spiel.team1 === null || spiel.team2 === null
-    ? WORDS.number(spiel.spiel_nr)
-    : ROUTES.adminSpiel.title({ record: spiel.team1.name }, { record: spiel.team2.name });
+const nameOf = (spiel: FLSpielJoinedAdmin) => adminMatchName(spiel, WORDS.number);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(findSpiel(params), ({ spiel }) =>
