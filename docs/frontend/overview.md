@@ -10,17 +10,17 @@ cut across them, each beside the file or the lint that holds it.
 
 ## How it is organised
 
-| Folder                                       | Holds                                                                                                                                                       |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/app/`                                   | The routes: the public pages, `saisons/` for the season pages, `area/`, `admin/` and `account/` for the signed-in areas                                     |
-| `src/kit/`                                   | The design system's components, built on React Aria Components                                                                                              |
-| `src/core/`                                  | What the server process is and what every surface needs: configuration, the API client, auth, mail, logging, the string catalogue and the formatting module |
-| `src/shared/`                                | What a rendered page is built from beside the kit: hooks and utilities                                                                                      |
-| `src/features/<domain>/`                     | One slice per domain: its cached reads, server actions, schemas and the components of its pages                                                             |
-| `src/proxy.ts`                               | The request proxy in front of every signed-in area                                                                                                          |
-| `src/instrumentation.ts`, `src/scheduler.ts` | The server's start: the environment's gate and the background passes                                                                                        |
-| `src/test-support/`                          | What the unit and database tests share and production never imports: doubles, fixtures, the test setup and the sweeps' tree walk                            |
-| `e2e/`                                       | The Playwright journeys: both browser projects' at its top, one project's under `desktop/`, `phone/` or `first-pass/`, and `support/`, what they import     |
+| Folder                                                                     | Holds                                                                                                                                                       |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/`                                                                 | The routes: the public pages, `saisons/` for the season pages, `area/`, `admin/` and `account/` for the signed-in areas                                     |
+| `src/kit/`                                                                 | The design system's components, built on React Aria Components                                                                                              |
+| `src/core/`                                                                | What the server process is and what every surface needs: configuration, the API client, auth, mail, logging, the string catalogue and the formatting module |
+| `src/shared/`                                                              | What a rendered page is built from beside the kit: hooks and utilities                                                                                      |
+| `src/features/<domain>/`                                                   | One slice per domain: its cached reads, server actions, schemas and the components of its pages                                                             |
+| `src/proxy.ts`                                                             | The request proxy in front of every signed-in area                                                                                                          |
+| `src/instrumentation.ts`, `src/instrumentationNode.ts`, `src/scheduler.ts` | The server's start: the environment's gate and the background passes                                                                                        |
+| `src/test-support/`                                                        | What the unit and database tests share and production never imports: doubles, fixtures, the test setup and the sweeps' tree walk                            |
+| `e2e/`                                                                     | The Playwright journeys: both browser projects' at its top, one project's under `desktop/`, `phone/` or `first-pass/`, and `support/`, what they import     |
 
 **Routes are thin**: a page fetches, then hands off. A write with a single page sits beside that
 page's route (`saveSpieler.ts` beside its editor), and one with callers in more than one route
@@ -29,7 +29,8 @@ person read lives in a slice's `queries.ts`. A slice holds only the modules it n
 
 - `queries.ts` for reads;
 - `actions.ts` or an act's own module, such as `features/spiele/saveSpiel.ts`, for its actions;
-- `schemas.ts` for its Zod schemas.
+- `schemas.ts` for its Zod schemas;
+- `sweep.ts` for its hourly pass.
 
 **Imports run one way**, which ESLint holds (`fl_frontend/eslint.config.mjs`): `src/core/` imports
 neither `src/shared/` nor `src/features/`, `src/shared/` not `src/features/`, and `src/kit/` neither
