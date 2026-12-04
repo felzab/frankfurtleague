@@ -325,7 +325,7 @@
   --tracking-caps: 0.04em;
 
   /* The kit's widths, each named for what it holds: a page column's is its content's, the frame's gutter outside it, so
-     one name is one content width in either frame, and a box's is its own, its padding inside it. */
+     one name is one content width in either frame. */
   --container-popover: 20rem; /* the help text behind a card's ⓘ */
   --container-signin: 22rem; /* the sign-in's column */
   --container-question: 25rem; /* a dialog asking one question */

@@ -51,10 +51,7 @@ const spiel = (
   team2_quelle: null,
 });
 
-/**
- * Two group matchdays and the final's, Goethe playing on the first and in the final and Helmholtz on all three, the
- * final's served by fixture number against its kick-offs, its first match undated and its second dated.
- */
+/** The final's matches are served by fixture number, against the order of their kick-offs. */
 const SPIELPLAN = {
   current_spieltag_id: null,
   spieltage: [
