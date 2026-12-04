@@ -13,6 +13,8 @@ export default defineConfig({
     // (https://vitest.dev/config/globalsetup).
     globalSetup: ["src/test-support/testEnvironment.mts"],
     setupFiles: ["src/test-support/setup.ts", "src/test-support/dom.ts"],
+    // Every global a case stubs is restored before the next case runs (https://vitest.dev/config/unstubglobals).
+    unstubGlobals: true,
     // Node by default: most suites test server code. A file rendering into a document opts in with
     // `// @vitest-environment jsdom` (https://vitest.dev/guide/environment).
     environment: "node",

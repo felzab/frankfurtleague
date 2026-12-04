@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 
 import { ReadingPage } from "./Prose";
 
 import type { ProseSection } from "./Prose";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 /** Two headings' words. */
 const words = { a: COPY.template.liga, b: COPY.template.legal };
