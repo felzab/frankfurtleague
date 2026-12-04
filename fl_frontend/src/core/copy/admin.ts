@@ -326,8 +326,6 @@ export const ADMIN_COPY = catalogue({
     consequence: "Die Adresse kann sich nicht mehr anmelden und bekommt danach keine E-Mails.",
     /** „E-Mail an“'s value: the notice goes only where an account stands, which the press reads once the address is typed. */
     mailTo: "Die Adresse, falls sie ein Konto hat",
-    /** Why a ban cannot be entered: its seasons count from the running one. */
-    noSaison: "Erst mit laufender Saison",
     duration: "Dauer",
     until: VALID_UNTIL,
     durationSaisons: (count: number) => (count === 1 ? "1\u00A0Saison" : boundBy(formatNumber(count), "Saisons")),
