@@ -501,7 +501,7 @@ export const SERVER_COPY = catalogue({
         address: "Neue Adresse in der Verwaltung",
         revoked: "Zugang zur Verwaltung beendet",
         withdrawn: "Angekündigte Änderung zurückgezogen",
-        /** An addition holds from its start and a removal names its own, so only these two complete what they announced. */
+        /** No pass completes an addition and a removal names its own, so only these two complete what they announced. */
         completed: {
           handover: `Übergabe der ${ownerTier} gilt jetzt`,
           address: "Neue Adresse in der Verwaltung gilt jetzt",
