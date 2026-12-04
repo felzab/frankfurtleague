@@ -22,10 +22,8 @@ const WORDS = ADMIN_COPY.saison;
 
 export const metadata = pageMetadata(ROUTES.adminSaisons);
 
-/** A count, or the glyph for no value where there is none yet. */
 const countOf = (count: number) => (count === 0 ? COPY.shared.noValue : { record: formatNumber(count) });
 
-/** One season's row: its name with where it stands, its two days, its clubs and its matches, opening its editor. */
 const rowOf = (saison: FLSaisonAdminListed): TableRow => ({
   id: saison.id,
   name: COPY.shared.saisonName(saison.id),
@@ -39,7 +37,6 @@ const rowOf = (saison: FLSaisonAdminListed): TableRow => ({
   },
 });
 
-/** Every season, the newest first, and the next one created in the dialog over the list, a year on from the newest. */
 export default function SaisonsPage() {
   const read = getAdminSaisons();
   return (
@@ -52,8 +49,8 @@ export default function SaisonsPage() {
 }
 
 /**
- * Why the create cannot run now, by the refusal the read serves for it: never a rule of the page's own. A code the
- * table holds no phrase for means a page older than the API, and so does a planning window's, which locks a draw.
+ * Words the refusal the read serves, never a rule of the page's own; a code the table holds no phrase for, or a planning
+ * window's, which locks a draw, means a page older than the API.
  */
 function lockedOf(code: Code): Copy {
   if (!ownKeyOf(WORDS.locks, code)) return WORDS.lockedOtherwise;
@@ -61,10 +58,6 @@ function lockedOf(code: Code): Copy {
   return typeof lock === "function" ? WORDS.lockedOtherwise : lock;
 }
 
-/**
- * The next season's own act, named by the id the backend mints for it, closed while the read says the create would be
- * refused.
- */
 async function readCreate(read: ReturnType<typeof getAdminSaisons>): Promise<ListCreate> {
   const { saisons, next_saison_id, refusals } = await read;
   const name = COPY.shared.saisonName(next_saison_id);
@@ -95,7 +88,6 @@ async function readSaisons(read: ReturnType<typeof getAdminSaisons>) {
   return {
     table: {
       label: ROUTES.adminSaisons.title,
-      // Read newest first, the order `getAdminSaisons` serves.
       rows: saisons.map(rowOf),
       empty: { kind: "none", plural: ROUTES.adminSaisons.title, glyph: "saisons" } as const,
     },

@@ -9,22 +9,19 @@ import type { FLPostBanListEntryPayload, FLRefusedField } from "@/core/generated
 
 const ADDRESS = "max@example.org";
 const BAN = { email: ADDRESS, ban_reason: "Ein Grund", holder: ADMIN_EMAIL };
-/** The shared failure line, „Etwas ist schiefgelaufen“, which every failure after the write shows. */
 const FAILED = { ok: false, reason: COPY.shared.failure.unexpected };
 const MAX_ID = "64c000000000000000000005";
 
 /** The sessions of the banned address's account the store held as the backend took the ban, one entry per ban posted. */
 const atThePost: number[] = [];
 
-// The backend takes the ban and its dry run, and nothing else: any other request fails the case. It reads the store as
-// the write arrives, so a case sees whether the sessions were ended before the write stood.
+// The store is read as the write arrives, so a case sees whether the sessions were ended before the write stood.
 const backend = serveBackend(({ method, path, search }) => {
   if (method !== "POST" || path !== "/ban_list") return undefined;
   if (search.get("dry_run") === "true") return new Response(null, { status: 204 });
   atThePost.push(sessionsOfMax().length);
   return new Response(null, { status: 204 });
 });
-// The administrator, signed in by passkey just now, which the touch a ban sits behind takes.
 const { store } = signedInRequest();
 
 const { auth } = await import("@/core/auth/library");
@@ -32,7 +29,6 @@ const { enterBan } = await import("./banActs");
 
 const sessionsOfMax = () => store.session.filter(({ userId }) => userId === MAX_ID);
 
-/** Max's account in the sign-in store, signed in on `sessions` devices. */
 function maxSignedInOn(sessions: number): void {
   const now = new Date();
   store.user.push({ id: MAX_ID, email: ADDRESS, emailVerified: true, name: "", createdAt: now, updatedAt: now });

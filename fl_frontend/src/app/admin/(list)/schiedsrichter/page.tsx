@@ -19,7 +19,6 @@ const OBJECT = COPY.shared.schiedsrichter;
 
 export const metadata = pageMetadata(ROUTES.adminSchiedsrichter);
 
-/** One referee's row, opening their editor: the name with where the entry stands, „Bestätigt“ once confirmed, the address and the phone. */
 function rowOf(referee: FLSchiedsrichterAdminRow): TableRow {
   return {
     id: referee.id,
@@ -34,10 +33,6 @@ function rowOf(referee: FLSchiedsrichterAdminRow): TableRow {
   };
 }
 
-/**
- * The league's referees: searched on the page, a new one entered, and so asked, in the dialog over the list, behind the
- * passkey touch, since the entry hands the referee's area to the address it stores, as the editor's save does.
- */
 export default function SchiedsrichterPage() {
   return (
     <ListPage

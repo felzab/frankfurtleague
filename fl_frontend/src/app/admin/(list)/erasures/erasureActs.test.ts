@@ -10,7 +10,6 @@ import { captureLog } from "@/test-support/stdoutCapture";
 
 import type { FLErasureViewResponse } from "@/core/generated/client/types";
 
-/** The address the administrator erases. */
 const ERASED = "max@example.org";
 
 const NO_RECORDS: FLErasureViewResponse = {
@@ -27,10 +26,8 @@ const NO_RECORDS: FLErasureViewResponse = {
 /** What the backend holds for the case, and whether the erased address's account stood when the records went. */
 const held = { view: NO_RECORDS, refused: false, accountAtTheErasure: undefined as boolean | undefined };
 
-/** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
-// The question's read and the erasure itself, each answered only for the address the case erases.
 const backend = serveBackend(({ method, path, body }) => {
   if (method !== "POST" || (body as { email?: string }).email !== ERASED) return undefined;
   if (path === "/identity/erasure/view") return held.view;
@@ -38,13 +35,10 @@ const backend = serveBackend(({ method, path, body }) => {
   held.accountAtTheErasure = accounts().includes(ERASED);
   return held.refused ? refusal("own_address") : new Response(null, { status: 204 });
 });
-// The administrator, signed in by passkey just now, which the erasure's touch admits; the erased address's account
-// stands in the same memory store.
 const { arriveAs, store } = signedInRequest();
 
 const { eraseAddress, readErasureCounts } = await import("./erasureActs");
 
-/** Every address the sign-in store holds an account at. */
 const accounts = () => store.user.map(({ email }) => email);
 
 /**
@@ -66,7 +60,6 @@ async function accountAtTheErasedAddress(passkeys = 0): Promise<void> {
   }
 }
 
-// The page's holder is the administrator the page was drawn for, as the touch's act requires.
 const press = () => eraseAddress({ email: ERASED, reason: "Mail vom 3.11.2026", holder: ADMIN_EMAIL });
 
 const asked = async () => {
@@ -76,9 +69,8 @@ const asked = async () => {
 };
 
 /**
- * The sign-in store failing the deletion's commit for the rest of the case, after the deletion's own writes ran, with
- * the driver's message naming the address it refused, as a refused unique key's does: the in-memory store commits a
- * transaction by writing each of its tables back, and the account's table refuses the write.
+ * The in-memory store commits by writing each table back, so the account's table refusing its write fails the
+ * deletion's commit, its message naming the address as a refused unique key's does.
  */
 function failTheCommit(): void {
   const rows = store.user;

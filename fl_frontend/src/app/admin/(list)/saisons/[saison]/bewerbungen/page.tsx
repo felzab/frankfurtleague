@@ -32,7 +32,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(getBewerbungenOfSaison(saison), () => pageMetadata(ROUTES.adminBewerbungen, ROUTES.adminBewerbungen.path(saison)));
 }
 
-/** The table's head: a phone keeps the name and its chip. */
 const HEAD: TableHead = {
   nameLabel: COPY.shared.facts.school,
   state: { label: COPY.shared.facts.state },
@@ -51,16 +50,12 @@ const ORIGIN_OPTIONS = [
   { id: "existing", label: WORDS.existingTeam },
 ] as const;
 
-/**
- * The row's one chip in its standing's place: a seat never mailed first, the application going on its day unless a link
- * is sent, out of play once the season is finished; then an open Dublette.
- */
+/** A seat never mailed comes first, since the application goes on its day unless a link is sent. */
 function chipOf(row: FLBewerbungListRow, past: boolean): ChipProps {
   if (row.unmailed) return past ? outOfPlayChip(NOT_SENT_CHIP) : NOT_SENT_CHIP;
   return standingChipOf(row);
 }
 
-/** One application's row, opening its review page. */
 function rowOf(row: FLBewerbungListRow, saison: string, past: boolean): TableRow {
   return {
     id: row.id,
@@ -75,8 +70,8 @@ function rowOf(row: FLBewerbungListRow, saison: string, past: boolean): TableRow
 }
 
 /**
- * The season's applications, read together, and what the address narrows them to: where an application stands has no
- * field a read could narrow on, and the Sammel-Zusage counts every row served, whatever the filters leave.
+ * Narrowed here rather than by the read, since where an application stands has no field a read could narrow on, and the
+ * Sammel-Zusage counts every row served, whatever the filters leave.
  */
 async function readList(params: Props["params"], searchParams: Props["searchParams"]) {
   const { saison } = await params;
@@ -109,11 +104,6 @@ async function readList(params: Props["params"], searchParams: Props["searchPara
   };
 }
 
-/**
- * The season's applications as a table, a row opening the application's page, which holds its two verbs: on a desk when
- * each came in and how many seats confirmed, on a phone the name and its chip. Searched on the page, narrowed in the
- * address, and the Sammel-Zusage a link beside them while a complete, undecided application stands.
- */
 export default function BewerbungenPage({ params, searchParams }: Props) {
   const list = readList(params, searchParams);
   return (

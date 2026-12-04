@@ -36,7 +36,6 @@ const appointmentOf = (date: string | null, time: string | null) => ({ day: dayO
 
 const BOOKED = { spielort: COPY.spielplan.fact.spielort, schiedsrichter: COPY.shared.schiedsrichter } as const;
 
-/** A fault of the bracket or of the fixture's bookings, in one line. */
 function faultLine(fault: FLOverviewFault): Copy {
   const words = WORDS.fault;
   switch (fault.reason) {
@@ -59,20 +58,13 @@ function faultLine(fault: FLOverviewFault): Copy {
   }
 }
 
-/**
- * A fixture's answers still due, by the party owing first, as the match editor words that party's row: by the day it is
- * due by, a club's deadline and a referee's kick-off day, and a club whose request was never mailed as not asked.
- */
+/** The party owing first, worded as the match editor words its row, so that both pages say the same of one fixture. */
 function dueLine(parties: readonly FLOverviewParty[]): Copy {
   const [owing] = parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by));
   if (owing === undefined) return WORDS.missing(COPY.spielplan.answer);
   return owing.asked_at === null ? SPIEL.notAsked : COPY.shared.answerBy(dayOf(owing.due_by));
 }
 
-/**
- * What is open on a fixture's row, the chip of the trouble it is in where it is in some, and the act done there where
- * the row offers one.
- */
 function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
   const { spiel } = row;
   switch (row.kind) {
@@ -125,7 +117,6 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
   }
 }
 
-/** One row of a card: an application opens its own page, every other row its fixture's editor. */
 function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: string } {
   if (row.kind === "bewerbung") {
     return {
@@ -147,10 +138,7 @@ function rowOf(row: FLOverviewRow, saison: string): CardActRowProps & { id: stri
   };
 }
 
-/**
- * The season's open work, read once: not-found for a season the league does not hold, and the season list, where the
- * first is created, while the league holds none.
- */
+/** With no season held, the season list is where the first one is created. */
 async function readOverview(of: Promise<string | null>) {
   const saison = await of;
   if (saison === null) redirect(ROUTES.adminSaisons.path());
@@ -165,12 +153,6 @@ async function readOverview(of: Promise<string | null>) {
   };
 }
 
-/**
- * The administrator's Übersicht of one season: its open work on four cards in the order of urgency, every card drawn
- * every day, a fixture once on each, for its first open kind. A slot still to set, a club's Zusage heard elsewhere and
- * a club's proposed date are each done on their row; everything else opens the fixture's editor, or the application's
- * page. Drawn for the season the address names, and at `/admin` for the season the administration works in by standard.
- */
 export function AdminOverview({ saison }: { saison: Promise<string | null> }) {
   return (
     <ListPage

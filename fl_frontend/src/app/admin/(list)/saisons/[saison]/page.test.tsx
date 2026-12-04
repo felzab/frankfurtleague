@@ -35,14 +35,11 @@ const SPIEL: FLSpielJoinedAdmin = {
 
 let served: FLSaisonOverviewResponse = { cards: [] };
 
-// The page's one read, of the season's open work, through the real guard, query and generated call.
 serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/2027/overview" ? served : undefined));
-// An administrator's session, made by passkey, which the read's guard admits.
 signedInRequest();
 
 const { AdminOverview } = await import("./AdminOverview");
 
-/** The rows of the due card the page draws over `parties` owing their answers on one fixture. */
 async function dueRowOver(kind: "spielbestaetigung_due" | "spielbestaetigung_overdue", parties: FLOverviewParty[]) {
   served = { cards: [{ card: "due", rows: [{ kind, spiel: SPIEL, parties }] }] };
   const page = AdminOverview({ saison: Promise.resolve("2027") }) as ReactElement<{
@@ -67,8 +64,7 @@ const party = (kind: "team" | "schiedsrichter", lapsed_on: string | null, asked 
 });
 
 // The harm: a referee, who answers until the kick-off, read as due on the clubs' day, a club nobody asked read as owing,
-// or a lapse dated by a deadline that never bound its party, so the league chases the wrong party on the wrong day. The
-// match editor words each party so, and both pages say the same of one row.
+// or a lapse dated by a deadline that never bound its party, so the league chases the wrong party on the wrong day.
 describe("the overview's row of a fixture owing answers", () => {
   it.each([
     {

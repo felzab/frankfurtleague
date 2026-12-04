@@ -12,13 +12,8 @@ import type { ReactNode } from "react";
 
 const OBJECT = COPY.shared.bewerbung;
 
-/** The record a decision writes: which application, on the version the page read. */
 type Decided = { id: string; version: number };
 
-/**
- * „Annehmen“ under the application's facts: the group, the colour and the code, whose fields the page draws, and whom it
- * mails.
- */
 export function AcceptDialog({ id, version, children }: Decided & { children: ReactNode }) {
   return (
     <Dialog
@@ -34,7 +29,7 @@ export function AcceptDialog({ id, version, children }: Decided & { children: Re
   );
 }
 
-/** „Ablehnen“ beside it: the reason, which the mail hands over as typed, and whom it mails. */
+/** The reason is mailed as typed, so it holds no names. */
 export function DeclineDialog({ id, version }: Decided) {
   return (
     <Dialog

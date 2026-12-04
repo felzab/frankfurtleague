@@ -8,14 +8,11 @@ import { signedInRequest } from "@/test-support/session";
 import type { FLBewerbungListRow } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 
-/** The season's applications the backend serves. */
 const state = { read: null as unknown };
 
-// The page's one read, of the season its address names, through the real guard, query and generated call.
 serveBackend(({ method, path, search }) =>
   method === "GET" && path === "/bewerbungen" && search.get("saison_id") === "2028" ? state.read : undefined,
 );
-// An administrator's session, made by passkey, which the read's guard admits.
 signedInRequest();
 
 const { default: BewerbungenPage } = await import("./page");

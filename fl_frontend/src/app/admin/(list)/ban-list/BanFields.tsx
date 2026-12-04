@@ -1,9 +1,7 @@
 import { COPY } from "@/core/copy/shared";
 import { TextField } from "@/kit/TextField";
 
-/**
- * The ban dialog's inputs: the address and the Grund, which a mail hands to the address, so it holds no names.
- */
+/** The Grund is mailed to the address, so it holds no names. */
 export function BanFields() {
   return (
     <>

@@ -9,7 +9,6 @@ import { signedInRequest } from "@/test-support/session";
 
 import type { FLEinwilligungWithdrawalReport } from "@/core/generated/client/types";
 
-/** The address the mail came from. */
 const SENDER = "max@example.org";
 
 const NOTHING: FLEinwilligungWithdrawalReport = {
@@ -20,10 +19,8 @@ const NOTHING: FLEinwilligungWithdrawalReport = {
   registrierungen: [],
 };
 
-/** What the dry run answers for the case. */
 const held: { report: FLEinwilligungWithdrawalReport } = { report: NOTHING };
 
-// The entry's dry run and its write, each answered only for the address the case enters.
 const backend = serveBackend(({ method, path, search, body }) => {
   if (method !== "POST" || path !== "/identity/withdrawal" || (body as { email?: string }).email !== SENDER) return undefined;
   return search.get("dry_run") === "true" ? held.report : NOTHING;
@@ -32,7 +29,6 @@ signedInRequest();
 
 const { enterWithdrawal, readWithdrawal } = await import("./withdrawalActs");
 
-/** The form as the page posts it: the address, and each ticked box under its own name with the value a box posts. */
 function form(...ticked: readonly string[]): FormData {
   return posted({ email: SENDER, ...Object.fromEntries(ticked.map((name) => [name, "on"])) });
 }

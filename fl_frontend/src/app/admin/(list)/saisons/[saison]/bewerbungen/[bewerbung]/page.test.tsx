@@ -16,12 +16,9 @@ import type { SeatRow } from "@/kit/SeatRows";
 
 const ID = "65f0a0a0a0a0a0a0a0a0a0a0";
 
-/** The application the backend serves at the address's id. */
 const state = { read: null as unknown };
 
-// The page's one read, of the application its address names, through the real guard, query and generated call.
 serveBackend(({ method, path }) => (method === "GET" && path === `/bewerbungen/${ID}` ? state.read : undefined));
-// An administrator's session, made by passkey, which the page's guard admits.
 signedInRequest();
 
 const { default: BewerbungPage } = await import("./page");
@@ -86,7 +83,6 @@ async function seatRows(read: unknown = readOf({ duplicate: false })): Promise<r
   return seats.rows;
 }
 
-/** The words of the page's strip, as the server sends it once the record is read. */
 async function stripOf(read: unknown): Promise<string | null | undefined> {
   state.read = read;
   const page = await drawnOnServer(underNext(<BewerbungPage {...PARAMS} />));

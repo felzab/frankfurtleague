@@ -17,11 +17,7 @@ import type { Option } from "@/kit/OptionList";
 
 const WORDS = ADMIN_COPY.team;
 
-/**
- * „Team eintragen“'s inputs: a club the league knows, or, as the select's last entry, a new school, whose own fields
- * open under its name; then what the club takes in this season, its group, a full one closed, and its colour, a taken
- * one closed. Each posts under the name `enterTeam` reads, the new school's only while it stands open.
- */
+/** A new school's own fields open under its name and post only while they stand open. */
 export function TeamEntryFields({
   saison,
   teams,

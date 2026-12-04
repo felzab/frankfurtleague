@@ -17,7 +17,6 @@ const WORDS = ADMIN_COPY.spielort;
 
 export const metadata = pageMetadata(ROUTES.adminSpielorte);
 
-/** One venue's row, opening its editor: its name, „Aktiv“, or „Stillgelegt“ and muted once retired, its street and its price. */
 const rowOf = (spielort: FLSpielort): TableRow => ({
   id: spielort.id,
   name: { record: spielort.name },
@@ -29,7 +28,6 @@ const rowOf = (spielort: FLSpielort): TableRow => ({
   },
 });
 
-/** The league's venues: searched on the page, a new one created in the dialog over the list. */
 export default function SpielortePage() {
   return (
     <ListPage

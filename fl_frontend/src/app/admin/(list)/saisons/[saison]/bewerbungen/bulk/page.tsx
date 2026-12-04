@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(getBewerbungenOfSaison(saison), () => pageMetadata(ROUTES.adminBewerbungenBulk, ROUTES.adminBewerbungenBulk.path(saison)));
 }
 
-/** The season's complete, undecided applications, oldest first, as they came in, with the groups and colours an acceptance may name. */
+/** Oldest first, as the applications came in. */
 async function readRun(params: Props["params"]) {
   const { saison } = await params;
   const read = await getBewerbungenOfSaison(saison);
@@ -36,7 +36,6 @@ async function readRun(params: Props["params"]) {
   );
 }
 
-/** The Sammel-Zusage: every complete, undecided application of the season, taken one card at a time and confirmed once. */
 export default function BulkAcceptPage({ params }: Props) {
   return (
     <StepsPage

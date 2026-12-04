@@ -25,9 +25,8 @@ const posted = (form: FormData, name: string): string | null => {
 };
 
 /**
- * „Termin setzen“ from a fixture's row: its day and its time, which are one value, saved through the match editor's
- * own save at the version the Übersicht read, so a fixture changed since is refused as stale rather than written over,
- * and everything else of it is sent as stored. The venue and its price stay the editor's.
+ * Saves through the match editor's own save at the version the Übersicht read, so a fixture changed since is refused
+ * as stale rather than written over.
  */
 export function AppointmentDialog({
   spiel,

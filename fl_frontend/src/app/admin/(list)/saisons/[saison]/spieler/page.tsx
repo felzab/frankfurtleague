@@ -24,7 +24,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(getSpielerAdmin(saison), () => pageMetadata(ROUTES.adminSpieler, ROUTES.adminSpieler.path(saison)));
 }
 
-/** What the state filter offers, each by whether a row answers it. */
 const STATES = {
   active: { label: COPY.shared.state.active, holds: (row: FLSpielerAdminRow) => row.inactive_since === null },
   nominee: { label: COPY.shared.state.nominee, holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.is_nachnominiert },
@@ -35,7 +34,6 @@ type State = keyof typeof STATES;
 
 const STATE_OPTIONS = (Object.keys(STATES) as State[]).map((id) => ({ id, label: STATES[id].label }));
 
-/** One squad row, opening the player's editor in this season: the name with its chip, the club, the shirt and the Stufe. */
 function rowOf(saison: string, row: FLSpielerAdminRow): TableRow {
   return {
     id: row.spieler_id,
@@ -51,7 +49,6 @@ function rowOf(saison: string, row: FLSpielerAdminRow): TableRow {
   };
 }
 
-/** The clubs the season's rows name, by name, and the filters over them with the address's values. */
 function filtersOf(rows: readonly FLSpielerAdminRow[], team: string | string[] | undefined, state: State | null): readonly [Filter, Filter] {
   const teams = new Map(rows.flatMap((row) => (row.team_name === null ? [] : [[row.team_id, row.team_name] as const])));
   const options = [...teams]
@@ -99,11 +96,7 @@ const HEAD: TableHead = {
   ],
 };
 
-/**
- * The season's squad rows, every team's, live and ausgetragen alike: narrowed by club and state, the values in the
- * address, and by the text typed into the search field. No create: every player enters through their team's
- * registration link.
- */
+/** No create, since every player enters through their team's registration link. */
 export default function SpielerPage({ params, searchParams }: Props) {
   const season = readSeason(params, searchParams);
   return (

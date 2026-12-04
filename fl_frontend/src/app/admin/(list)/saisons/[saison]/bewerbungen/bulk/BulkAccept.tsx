@@ -28,12 +28,10 @@ import type { Draft, Outcome, Run } from "./run";
 
 const WORDS = ADMIN_COPY.bewerbung;
 const TITLE = COPY.page.adminBewerbungenBulk;
-/** The address's name of the card a row or Back returns to. */
 const CARD = "card";
 
 const figure = (label: Fact["label"], value: number): Fact => ({ label, value: { record: formatNumber(value) }, figures: true });
 
-/** The facts a card's group and colour are judged on. */
 const factsOf = (row: FLBewerbungListRow): readonly Fact[] => [
   { label: COPY.shared.facts.received, value: { record: formatDate(dayOf(row.submitted_at)) } },
   figure(COPY.team.stufengroesse, row.stufengroesse),
@@ -54,13 +52,6 @@ function formOf(row: FLBewerbungListRow, draft: Draft): FormData {
   return form;
 }
 
-/**
- * A row of the check page, its state in its „Stand“ column whatever the run did: entered, „Angenommen“; turned away for
- * its Kürzel, that chip; else the application's own chip as the list draws it, with why it was turned away where it was
- * and its way back to its card. An entered row opens nothing, so on a phone every row's line says the colour and the
- * Kürzel its columns would, and the group where the box leaves its column out too, a colour left open left out as the
- * squad's line leaves an empty fact.
- */
 function checkRow(row: FLBewerbungListRow, run: Run, outcome: Outcome | undefined, open: (id: string) => void): TableRow {
   const draft = run.drafts[row.id];
   const colour = draft === undefined || draft.trikot_farbe === "" ? null : trikotFarbeLabel(draft.trikot_farbe as FLTrikotFarbe);
@@ -83,12 +74,8 @@ function checkRow(row: FLBewerbungListRow, run: Run, outcome: Outcome | undefine
 }
 
 /**
- * The Sammel-Zusage: one card per complete, undecided application, each with its group, its colour and a new school's
- * code, or left out of the run; then a table of what the run will write, a row leading back to its card; one confirm;
- * and one write per application, each answering on its own row, what is entered staying entered. Where the run stands
- * moves through the address by the History API, so Back walks the cards without a read, a skipped one included, which
- * „Weiter“ brings back into the run; what a card chose is held here, and the run's applications are the ones it opened
- * on, a write's fresh render changing neither.
+ * Where the run stands moves through the address by the History API, so Back walks the cards without a read; the run
+ * keeps the applications it opened on, which a write's fresh render does not change.
  */
 export function BulkAccept({
   saison,

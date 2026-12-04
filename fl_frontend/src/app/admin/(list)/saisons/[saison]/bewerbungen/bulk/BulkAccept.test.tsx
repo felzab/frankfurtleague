@@ -55,9 +55,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// Every row of a „Stand“ column states a value, and a row the run has not written yet has no outcome to draw it from:
-// nothing but this case reads that cell before the run's one confirm. A Dublette left unmarked there is accepted by the
-// run's own order, where the administrator is to choose between the two.
+// A Dublette left unmarked in the „Stand“ column before the run's one confirm is accepted by the run's own order, where
+// the administrator is to choose between the two.
 describe("the check page's „Stand“ column", () => {
   it("states each application's standing before the run writes it, a Dublette marked as the list marks it", async () => {
     const dublette = () => run([row("a", "Goethe-Gymnasium"), row("b", "Schiller-Schule", true)]);

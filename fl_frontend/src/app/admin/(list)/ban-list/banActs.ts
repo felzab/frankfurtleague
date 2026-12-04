@@ -10,16 +10,10 @@ import { banListDeleteBanListEntry, banListPostBanListEntry } from "@/core/gener
 import { BanListDeleteBanListEntryParams, BanListPostBanListEntryBody } from "@/core/generated/zod/inputs";
 import { SignInPayloadSchema } from "@/features/auth/schemas";
 
-/**
- * Whether the backend refused the ban for the address the list already holds: by the fault's own kind, since a refusal
- * naming several faults carries its first one's code, whichever that is.
- */
+/** Judged by the fault's own kind, since a refusal naming several faults carries its first one's code, whichever it is. */
 const refusedAsListed = (failed: unknown): boolean => asRefusal(failed)?.refusedFields.some(({ kind }) => kind === "address_barred") ?? false;
 
-/**
- * The dialog's boxes, by the names they post under. The address is held to the sign-in's own rule, the published one
- * taking an empty box and the rest being the backend's to refuse.
- */
+/** The address is held to the sign-in's own rule, since the published one takes an empty box. */
 const BanForm = z.object({
   email: SignInPayloadSchema.shape.email,
   ban_reason: BanListPostBanListEntryBody.shape.ban_reason,
@@ -29,15 +23,8 @@ const BanForm = z.object({
 const LiftInput = z.object({ id: BanListDeleteBanListEntryParams.shape.ban_list_entry_id, ...PAGE_HOLDER });
 
 /**
- * Bans an address from the dialog over the list, behind its dry run and the passkey touch: its next sign-in is refused,
- * its live sessions end here, and an address holding an account is owed its notice in the ban's own transaction. The
- * ban is written before any sign-out, so a sign-in completing after the write is refused as its session is made, and
- * every session begun before it is ended by the same press. A store that cannot say whether an account stands fails
- * the press before the write, and a sign-out failing after it shows the shared failure line over a ban that stands: the
- * administrator is not told which step failed, and the sessions run on until a second press, the address typed again,
- * ends them before its refusal. A second ban is refused on the address's box, as every fault of the dialog is. The dry
- * run asks no account and ends no session but those of an address the list already holds, since its refusal is where
- * that second press now stops.
+ * The ban is written before any sign-out, so a sign-in completing after the write is refused as its session is made,
+ * and every session begun before it is ended by the same press.
  */
 export const enterBan = action({
   lane: "admin",
@@ -55,10 +42,7 @@ export const enterBan = action({
       await banListPostBanListEntry({ email, ban_reason, notify: account }, { dry_run: dryRun });
     } catch (failed) {
       // A first press whose answer was lost or whose sign-out failed left the ban standing and its sessions running, and
-      // this press is the only one that can still end them, so it ends them every time before the refusal goes on to
-      // the builder, which words it on its box, on the dry run too, whose refusal comes before any touch. Only a banned
-      // address's sessions end, and a session of an address banned earlier is already gone, so this costs nobody
-      // anything.
+      // only this press, its dry run included, can still end them before the refusal goes on.
       if (refusedAsListed(failed)) await endSessionsOfAddress(email);
       throw failed;
     }
@@ -70,10 +54,7 @@ export const enterBan = action({
   },
 });
 
-/**
- * Lifts a ban from its row, behind the passkey touch. A row another administrator lifted first answers 404, which the
- * builder words as the stale page it is.
- */
+/** A row another administrator lifted first answers 404, which the builder words as a stale page. */
 export const liftBan = action({
   lane: "admin",
   passkey: true,
