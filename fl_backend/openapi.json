@@ -11288,6 +11288,37 @@
         "title": "FLSpielRecipientTeam",
         "type": "object"
       },
+      "FLSpielRecipientsResponse": {
+        "description": "Every party a write's `dry_run` finds it would mail about the fixtures it rewrites, each once and named.",
+        "properties": {
+          "recipients": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "schiedsrichter": "#/components/schemas/FLSpielRecipientSchiedsrichter",
+                  "team": "#/components/schemas/FLSpielRecipientTeam"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/FLSpielRecipientTeam"
+                },
+                {
+                  "$ref": "#/components/schemas/FLSpielRecipientSchiedsrichter"
+                }
+              ]
+            },
+            "title": "Recipients",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recipients"
+        ],
+        "title": "FLSpielRecipientsResponse",
+        "type": "object"
+      },
       "FLSpielReinstatedData": {
         "description": "A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.\n\nIt promises no later mail: whether the slot is asked about again is the mint's to judge.",
         "properties": {
@@ -19163,7 +19194,7 @@
     },
     "/api/saisons/{saison_id}/gruppen/swap": {
       "post": {
-        "description": "Exchange the groups of two clubs entered in this season, as one write.\n\nEvery group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither\n`tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.",
+        "description": "Exchange the groups of two clubs entered in this season, as one write, answering 204.\n\nEvery group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither\n`tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.\nA `dry_run` is refused as the exchange would be, writes nothing, and answers every party the exchange would mail.",
         "operationId": "saisons_swap_gruppen",
         "parameters": [
           {
@@ -19173,6 +19204,18 @@
             "schema": {
               "title": "Saison Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "Report whom this exchange would mail, and write nothing",
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Report whom this exchange would mail, and write nothing",
+              "title": "Dry Run",
+              "type": "boolean"
             }
           }
         ],
@@ -19187,8 +19230,18 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLSpielRecipientsResponse"
+                }
+              }
+            },
             "description": "Successful Response"
+          },
+          "204": {
+            "description": "The two clubs' groups are exchanged"
           },
           "default": {
             "$ref": "#/components/responses/Failure",
@@ -19203,7 +19256,8 @@
         "summary": "Exchange two teams' groups",
         "tags": [
           "saisons"
-        ]
+        ],
+        "x-safe-when": "dry_run"
       }
     },
     "/api/saisons/{saison_id}/invitations/mail": {
@@ -22382,7 +22436,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party\nstill on a fixture that a lifted call-off told it is on is told what the change of club means for it.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule, answering 204.\n\nThe row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party\nstill on a fixture that a lifted call-off told it is on is told what the change of club means for it. A `dry_run`\nis refused as the replacement would be, writes nothing, and answers every party the replacement would mail.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {
@@ -22403,6 +22457,18 @@
               "title": "Saison Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Report whom this replacement would mail, and write nothing",
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Report whom this replacement would mail, and write nothing",
+              "title": "Dry Run",
+              "type": "boolean"
+            }
           }
         ],
         "requestBody": {
@@ -22416,8 +22482,18 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLSpielRecipientsResponse"
+                }
+              }
+            },
             "description": "Successful Response"
+          },
+          "204": {
+            "description": "The row and its fixtures are handed to the incoming club"
           },
           "default": {
             "$ref": "#/components/responses/Failure",
@@ -22432,7 +22508,8 @@
         "summary": "Replace a club in a season, keeping its schedule",
         "tags": [
           "teams"
-        ]
+        ],
+        "x-safe-when": "dry_run"
       }
     },
     "/api/teams/{team_id}/saisons/{saison_id}/spiele": {

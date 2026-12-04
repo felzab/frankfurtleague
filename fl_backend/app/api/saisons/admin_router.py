@@ -1,9 +1,9 @@
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any, Literal, NamedTuple
+from typing import Annotated, Any, Literal, NamedTuple
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, Response, status
 from pymongo import AsyncMongoClient, ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
@@ -75,10 +75,16 @@ from app.api.saisons.services import (
 )
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
 from app.api.spielberichte.crud import count_submitted_berichte
-from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
-from app.api.spielbestaetigungen.services import changes_keyed_by_version
+from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_recipients, pull_told_spiele
+from app.api.spielbestaetigungen.services import changes_keyed_by_version, with_sides_moved
 from app.api.spiele.crud import bracket_faults_of
-from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternalListAdapter, has_taken_place, unplayed_filter
+from app.api.spiele.schemas import (
+    TAKEN_PLACE_FIELDS,
+    FLSpielJoinedInternalListAdapter,
+    FLSpielRecipientsResponse,
+    has_taken_place,
+    unplayed_filter,
+)
 from app.api.spieler.services import CAPPED_KADER_ROW
 from app.core.codes import Code
 from app.core.concurrency import concurrently
@@ -130,6 +136,7 @@ from app.core.exceptions import APIError, DocumentNotFoundError, as_judged_on_st
 from app.core.logging import fl_logger
 from app.core.readonly import ReadCollection
 from app.core.recording import ACT_BY_SYSTEM, record_act
+from app.core.routing import SAFE_WHEN
 from app.core.transactions import transact
 from app.shared.schemas.literals import SIDES
 from app.shared.schemas.responses import FLVersionResponse
@@ -695,8 +702,10 @@ async def activate_saison(
 
 @router.post(
     "/{saison_id}/gruppen/swap",
-    status_code=status.HTTP_204_NO_CONTENT,
     summary="Exchange two teams' groups",
+    response_model=FLSpielRecipientsResponse,
+    openapi_extra=SAFE_WHEN,
+    responses={status.HTTP_204_NO_CONTENT: {"description": "The two clubs' groups are exchanged"}},
 )
 async def swap_gruppen(
     saison_id: str,
@@ -710,15 +719,19 @@ async def swap_gruppen(
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
-) -> None:
-    """Exchange the groups of two clubs entered in this season, as one write.
+    dry_run: Annotated[bool, Query(description="Report whom this exchange would mail, and write nothing")] = False,
+) -> FLSpielRecipientsResponse | Response:
+    """Exchange the groups of two clubs entered in this season, as one write, answering 204.
 
     Every group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither
     `tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.
+    A `dry_run` is refused as the exchange would be, writes nothing, and answers every party the exchange would mail.
     """
 
-    async def exchange_the_two_gruppen(session: AsyncClientSession) -> None:
-        both_ids = [swap_data.team1_id, swap_data.team2_id]
+    both_ids = [swap_data.team1_id, swap_data.team2_id]
+
+    async def judge(session: AsyncClientSession, *, anchored: bool) -> tuple[dict[Any, str], dict[Any, Mapping[str, Any]]]:
+        """The two clubs' groups and the group fixtures fielding either, the exchange refused before either is answered."""
 
         rows = await pull_whole_from_db(
             collection=saison_teams_collection,
@@ -731,10 +744,11 @@ async def swap_gruppen(
         gruppe_of = {row["team_id"]: FLGruppenNamesAdapter.validate_python(row["gruppe"]) for row in rows}
 
         # A season id naming nothing, an id of any other width among them, raises the 404 here, ahead of the refusal about
-        # clubs holding no row in it and of every write. Anchored, so the start and the status this is judged on belong to
-        # its write set: `PATCH /saisons/{saison_id}` moves the one and `activate_saison` the other, each writing this
-        # document, so either landing under the judgement conflicts and the retry judges the season it left.
-        saison_raw = await pull_and_anchor_one_in_db(
+        # clubs holding no row in it and of every write. Anchored by the write, so the start and the status this is judged
+        # on belong to its write set: `PATCH /saisons/{saison_id}` moves the one and `activate_saison` the other, each
+        # writing this document, so either landing under the judgement conflicts and the retry judges the season it left.
+        read_saison = pull_and_anchor_one_in_db if anchored else pull_one_from_db
+        saison_raw = await read_saison(
             collection=saisons_collection, db_filter={"_id": saison_id}, projection={"status": 1, "start_date": 1}, session=session
         )
 
@@ -758,13 +772,35 @@ async def swap_gruppen(
             session=session,
         )
 
+        return gruppe_of, stored
+
+    # Each change below is judged with no exit: no club holds one before the season's start, which a swap runs ahead of.
+    if dry_run:
+        # Opened here rather than as the route's dependency, which every write would open for nothing.
+        async with db.start_session(snapshot=True) as snapshot:
+            _, stored = await judge(snapshot, anchored=False)
+            changed = with_sides_moved(stored, {both_ids[0]: both_ids[1], both_ids[1]: both_ids[0]})
+            recipients = await pull_told_recipients(
+                changes=changes_keyed_by_version(stored=stored, changed=changed, austritte={}),
+                saison_id=saison_id,
+                spielbestaetigungen_collection=spielbestaetigungen_collection,
+                saison_teams_collection=saison_teams_collection,
+                schiedsrichter_collection=schiedsrichter_collection,
+                now=germany_now,
+                session=snapshot,
+            )
+
+        return FLSpielRecipientsResponse(recipients=recipients)
+
+    async def exchange_the_two_gruppen(session: AsyncClientSession) -> None:
+        gruppe_of, stored = await judge(session, anchored=True)
+
         await _rewrite_gruppenphase_sides(
             spiele=list(stored.values()),
             team_ids=both_ids,
             spiele_collection=spiele_collection,
             session=session,
         )
-        # No club holds an exit before the season's start, which a swap runs ahead of.
         changed = await pull_told_spiele(spiele_collection=spiele_collection, db_filter={"_id": {"$in": list(stored)}}, session=session)
         await owe_the_told_notices_in_session(
             changes=changes_keyed_by_version(stored=stored, changed=changed, austritte={}),
@@ -796,6 +832,8 @@ async def swap_gruppen(
     # `transact`, not a bare `start_transaction`: two admins on one season can write-conflict,
     # and a retry judges these rows as the rival left them.
     await transact(db, exchange_the_two_gruppen)
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

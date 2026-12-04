@@ -1,5 +1,5 @@
 from collections import Counter
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -26,9 +26,10 @@ from app.api.spielbestaetigungen.services import (
     compose_answer_update,
     compose_closing_update,
 )
-from app.api.spiele.schemas import FLPatchSpielDataResponse
+from app.api.spiele.schemas import FLPatchSpielDataResponse, FLSpielRecipientsResponse
 from app.api.spiele.services import ANSETZUNG_CONFIRMED, build_spiele_pipeline
-from app.api.teams.admin_router import get_team_saison_admin
+from app.api.teams.admin_router import get_team_saison_admin, replace_saison_team
+from app.api.teams.schemas import FLReplaceSaisonTeamPayload
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -77,6 +78,7 @@ from tests.spielbestaetigung_corpus import (
     the_league,
 )
 from tests.team_writes import record_the_austritt, replace_the_team
+from tests.whole_database import everything_in
 from tests.worker import worker_database
 
 from .address_change_harness import answer as press_the_change_link
@@ -1404,19 +1406,27 @@ class TestAWriteChangingALiftedSpielTellsWhomTheLiftTold:
             # A swap runs only before the season's start, so the season starts between the lift and the fixture.
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": days_after(day=LIFTED_ON, days=1)}})
             told = await lifted(database, client)
-            await swap_gruppen(
-                saison_id=SAISON_ID,
-                swap_data=FLSwapGruppenPayload(team1_id=ALPHA, team2_id=GAMMA),
-                **wired(swap_gruppen, database),
-                db=client,
-                today=LIFTED_ON,
-                germany_now=clock_of(LIFTED_ON),
-            )
+
+            def swap(*, dry_run: bool) -> Awaitable[Any]:
+                return swap_gruppen(
+                    saison_id=SAISON_ID,
+                    swap_data=FLSwapGruppenPayload(team1_id=ALPHA, team2_id=GAMMA),
+                    **wired(swap_gruppen, database),
+                    db=client,
+                    today=LIFTED_ON,
+                    germany_now=clock_of(LIFTED_ON),
+                    dry_run=dry_run,
+                )
+
+            asked, untouched = await written_nothing(database, swap(dry_run=True))
+            await swap(dry_run=False)
 
             swapped = await sweep(database, client, today=LIFTED_ON)
 
         assert told_mailboxes(swapped.new_ansetzungen, swapped.schiedsrichter_new_ansetzungen) == told, "not each told once"
         assert stays_of(swapped) == {**seats_of(ALPHA, False), **seats_of(BETA, True), SCHIEDSRICHTER_EMAIL: True}
+        assert untouched, "the swap's dry run wrote"
+        assert mailboxes_of(named(asked)) == told, "the swap's question names other parties than it mails"
 
     async def test_a_replacement_tells_each_party_still_on_it(self, mongo_replica_set_url: str):
         """The opponent and the referee the lift told would expect the club that left; that club's people left with its row."""
@@ -1424,14 +1434,28 @@ class TestAWriteChangingALiftedSpielTellsWhomTheLiftTold:
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": days_after(day=LIFTED_ON, days=1)}})
             await lifted(database, client)
+            asked, untouched = await written_nothing(
+                database,
+                replace_saison_team(
+                    team_id=ALPHA,
+                    saison_id=SAISON_ID,
+                    replacement_data=FLReplaceSaisonTeamPayload(incoming_team_id=GAMMA),
+                    **wired(replace_saison_team, database),
+                    db=client,
+                    today=LIFTED_ON,
+                    germany_now=clock_of(LIFTED_ON),
+                    dry_run=True,
+                ),
+            )
             await replace_the_team(database, team_id=ALPHA, saison_id=SAISON_ID, incoming_team_id=GAMMA, today=LIFTED_ON)
 
             replaced = await sweep(database, client, today=LIFTED_ON)
 
-        assert told_mailboxes(replaced.new_ansetzungen, replaced.schiedsrichter_new_ansetzungen) == sorted(
-            [*seats_of(BETA, True), SCHIEDSRICHTER_EMAIL]
-        ), "not each told once"
+        told = told_mailboxes(replaced.new_ansetzungen, replaced.schiedsrichter_new_ansetzungen)
+        assert told == sorted([*seats_of(BETA, True), SCHIEDSRICHTER_EMAIL]), "not each told once"
         assert stays_of(replaced) == {**seats_of(BETA, True), SCHIEDSRICHTER_EMAIL: True}
+        assert untouched, "the replacement's dry run wrote"
+        assert mailboxes_of(named(asked)) == told, "the replacement's question names other parties than it mails"
 
 
 def mailed(answer: Pass) -> list[str]:
@@ -1452,6 +1476,20 @@ def mailboxes_of(names: list[str]) -> list[str]:
 
     by_name = {"Alpha": list(seats_of(ALPHA, True)), "Beta": list(seats_of(BETA, True)), "Pfiff": [SCHIEDSRICHTER_EMAIL]}
     return sorted(mailbox for name in names for mailbox in by_name[name])
+
+
+async def written_nothing(database: AsyncDatabase, dry_run: Awaitable[Any]) -> tuple[FLSpielRecipientsResponse, bool]:
+    """A write's dry run, and whether every collection stands after it as it stood before."""
+
+    before = await everything_in(database)
+    asked = await dry_run
+    assert isinstance(asked, FLSpielRecipientsResponse), asked
+
+    return asked, await everything_in(database) == before
+
+
+def named(asked: FLSpielRecipientsResponse) -> list[str]:
+    return [recipient.name for recipient in asked.recipients]
 
 
 class TestASaveNamesThePartiesThePassMailsAboutAnotherSpielItWrites:

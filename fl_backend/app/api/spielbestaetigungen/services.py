@@ -1044,6 +1044,18 @@ def changes_keyed_by_version(
     ]
 
 
+def with_sides_moved(spiele: Mapping[Any, Mapping[str, Any]], moves: Mapping[Any, Any]) -> dict[Any, dict[str, Any]]:
+    """Each fixture as a write handing every side fielding a club of `moves` to the club it maps to leaves it, for a dry run."""
+
+    return {
+        spiel_id: {
+            **spiel,
+            **{side: {**spiel[side], "team_id": moves[team_id]} for side in SIDES if (team_id := team_id_of(spiel, side)) in moves},
+        }
+        for spiel_id, spiel in spiele.items()
+    }
+
+
 def told_of_the_change(*, rows: Iterable[Mapping[str, Any]], change: SpielChange, now: datetime) -> list[Told]:
     """Each party a write making `change` tells, of the fixture's `rows`, as the row it tells about and why."""
 

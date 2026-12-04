@@ -261,11 +261,13 @@ class TestTheRefusalsReadTheRealDocuments:
         assert code == Code.SAISON_PAST
         assert sides == {1: (ALPHA, ALPHA_RIVAL), 2: (BETA_RIVAL, BETA)}, "a refused swap rewrote a fixture"
 
-    async def test_a_saison_starting_today_closes_the_window(self, mongo_replica_set_url: str):
+    # Its dry run too, which the question asks first: one judging less would ask about a swap the press then refuses.
+    @pytest.mark.parametrize("dry_run", [False, True], ids=["the swap", "its dry run"])
+    async def test_a_saison_starting_today_closes_the_window(self, mongo_replica_set_url: str, dry_run: bool):
         """The start lock, the swap's one: a swap on the season's first day would hand a club's fixtures to another as they are played."""
 
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN), start_date=TODAY) as (database, client):
-            code = await refused_code(call_swap(database, client, ALPHA, BETA))
+            code = await refused_code(call_swap(database, client, ALPHA, BETA, dry_run=dry_run))
             stored = await gruppen_now(database)
             sides = await sides_now(database)
 
