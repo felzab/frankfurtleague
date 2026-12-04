@@ -1,10 +1,13 @@
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
+import { ADMIN_COPY } from "@/core/copy/admin";
+import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { acceptBewerbung } from "@/features/bewerbungen/acceptBewerbung";
 import { getBewerbungenOfSaison } from "@/features/bewerbungen/queries";
 import { standingOf } from "@/features/bewerbungen/standing";
+import { RailCardBody } from "@/kit/StatusCard";
 import { StepsPage } from "@/kit/StepsPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -25,6 +28,15 @@ async function readRun(params: Props["params"]) {
   const { saison } = await params;
   const read = await getBewerbungenOfSaison(saison);
   if (read === null) notFound();
+  // An acceptance enters its club, which the write does in a planned season alone, so no card of another is offered.
+  if (read.saison.status !== "future") {
+    return (
+      <RailCardBody
+        card={{ tone: "info", title: ADMIN_COPY.onlyPlanned, next: { label: COPY.shared.end.toTeams, href: ROUTES.adminTeams.path(saison) } }}
+        scope="area"
+      />
+    );
+  }
   return (
     <BulkAccept
       saison={saison}

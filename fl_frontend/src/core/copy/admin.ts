@@ -116,6 +116,8 @@ export const ADMIN_COPY = catalogue({
   sentTo: (address: string) => `An ${address} gesendet`,
   onlyPlanned: "Nur in einer geplanten Saison",
   departed: "Aus der Saison ausgeschieden",
+  /** Why a squad row cannot return: a replacement took its club out of the season. */
+  teamNotInSaison: "Team nicht mehr in der Saison",
   /** A school the league holds no club of. */
   newSchool: "Neue Schule",
 
@@ -324,6 +326,8 @@ export const ADMIN_COPY = catalogue({
     consequence: "Die Adresse kann sich nicht mehr anmelden und bekommt danach keine E-Mails.",
     /** „E-Mail an“'s value: the notice goes only where an account stands, which the press reads once the address is typed. */
     mailTo: "Die Adresse, falls sie ein Konto hat",
+    /** Why a ban cannot be entered: its seasons count from the running one. */
+    noSaison: "Erst mit laufender Saison",
     duration: "Dauer",
     until: VALID_UNTIL,
     durationSaisons: (count: number) => (count === 1 ? "1\u00A0Saison" : boundBy(formatNumber(count), "Saisons")),

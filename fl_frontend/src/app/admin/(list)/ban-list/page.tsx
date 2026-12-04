@@ -6,6 +6,7 @@ import { COPY } from "@/core/copy/shared";
 import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getBanList } from "@/features/ban-list/queries";
+import { getAdminSaisons } from "@/features/saisons/queries";
 import { ListPage } from "@/kit/ListPage";
 import { RowAct } from "@/kit/RowAct";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -75,7 +76,9 @@ export default function BanListPage() {
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminBanList" } }}
-      create={holder.then((address) => ({
+      create={Promise.all([holder, getAdminSaisons()]).then(([address, { saisons }]) => ({
+        // A ban counts its seasons from the running one, so the write refuses it while none runs.
+        ...(saisons.some(({ status }) => status === "active") ? {} : { locked: WORDS.noSaison }),
         title: ENTER,
         act: { verb: "enter", object: COPY.shared.ban },
         run: enterBan,
