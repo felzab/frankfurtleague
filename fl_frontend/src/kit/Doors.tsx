@@ -27,11 +27,7 @@ const doors = tv({
   },
 });
 
-/**
- * One way in: its title, its paragraph where it has one, and its act. Inside the doors' section its title is
- * that section's third heading step; standing alone under a page's title, as the sponsors page's door, its
- * second.
- */
+/** One way in, its title the section's third heading step, or the second where it stands alone under a page's title. */
 export function Door({ title, text, level = 3, act }: { title: Copy; text?: Copy; level?: 2 | 3; act: ReactElement }) {
   const slots = doors();
   const Title = level === 2 ? "h2" : "h3";
@@ -44,12 +40,7 @@ export function Door({ title, text, level = 3, act }: { title: Copy; text?: Copy
   );
 }
 
-/**
- * The ways in, as their own section: the school's door while an application window is open, with the way to
- * apply, and the question's door, with the league's address and its two networks. The heading counts the
- * doors, so it loses the count when the school's door goes. Its link on leads to the page that tells more, Kontakt,
- * as every landing section's does.
- */
+/** The ways in as their own section, the school's door standing only while an application window is open. */
 export function Doors({
   eyebrow,
   more,

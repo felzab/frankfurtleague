@@ -24,17 +24,14 @@ const pageLine = tv({
     // One line and no more: a part that does not fit beside the one before it wraps under it, out of the line's sight.
     line: statusLine({ placement: "row", tone: "changes", class: "flex h-5 flex-wrap content-start overflow-hidden whitespace-nowrap" }),
     text: "max-w-full min-w-0 truncate",
-    // Its separator goes with it. Kept whole, since a flex item drops the space it opens with.
+    // Its separator goes with it, kept whole, since a flex item drops the space it opens with.
     count: "whitespace-pre",
   },
 });
 
 /**
- * The bar's line on a page that states something of its own there, such as how many a line-up names and how many
- * start: the page's text, then the count of unsaved changes after a dot, on one line. The text keeps its place: where
- * both do not fit, as on a phone, the count gives way whole, and a text wider than the line alone is cut with „…“. A
- * save with something to say, a refusal or „Gespeichert“, takes the whole line in the status line's region, wrapping
- * as every status line does, and the page's text returns with the next edit.
+ * The bar's line on a page stating something of its own there, the count of unsaved changes giving way whole where
+ * both do not fit, and a save's outcome taking the whole line.
  */
 function PageLine({ text, status }: { text: Copy; status: FormStatus }) {
   const look = pageLine();
@@ -61,10 +58,8 @@ function PageLine({ text, status }: { text: Copy; status: FormStatus }) {
 }
 
 /**
- * The editor's one save: a bar at the bottom of the viewport holding the status line once it has something to say and
- * „Speichern“, never disabled. A done save stays on its line rather than in a toast, since the bar is a fixed row that
- * moves nothing as it speaks. A save whose change reaches beyond the record, such as later results a match's new score
- * deletes, is held back by the server with its question, which the bar asks; confirmed, the save goes again.
+ * The editor's one save, a done save staying on its line rather than in a toast, since the bar is a fixed row that
+ * moves nothing as it speaks.
  */
 export function EditorBar({
   status,
@@ -80,8 +75,7 @@ export function EditorBar({
   question: BarQuestion;
   onSave: () => void;
 }) {
-  // The words of the last question asked, which the dialog keeps while it fades out. It stays mounted from the
-  // first render, closed, as a held dialog must: one mounted open is closed again by its own cleanup.
+  // The words of the last question asked, which the dialog keeps while it fades out.
   const [shown, setShown] = useState(question.asked);
   if (question.asked !== null && question.asked !== shown) setShown(question.asked);
   const held = {
@@ -117,8 +111,7 @@ export function EditorBar({
           onPress={onSave}
         />
       </div>
-      {/* Mounted from the first render, so it keeps its state: before the first question it stands closed with nothing
-          to say. */}
+      {/* Mounted closed from the first render, since a held dialog mounted open is closed again by its own cleanup. */}
       <ConfirmDialog
         question={
           shown === null
