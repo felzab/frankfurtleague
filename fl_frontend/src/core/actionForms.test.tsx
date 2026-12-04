@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
-import { render } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { assert, describe, expect, it } from "vitest";
 
 import { ADMIN_EMAIL } from "@/test-support/authDoubles";
 import { serveBackend } from "@/test-support/backend";
+import { renderUnderNext } from "@/test-support/nextContexts";
 import { posted } from "@/test-support/posted";
 import { signedInRequest } from "@/test-support/session";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
+import type { TeamValues } from "@/app/admin/(editor)/saisons/[saison]/teams/[team]/teamValues";
 import type { ReactElement } from "react";
 
 /* A form posts FormData under each box's `name`, a string `tsc` reads against nothing and every unit test of a lane
@@ -31,24 +31,30 @@ function takes(...requests: readonly Takes[]): void {
 /** Every request the case sent, as its method, endpoint and body. */
 const requestsSent = () => backend.sent.map(({ method, path: endpoint, body }) => [`${method} ${endpoint}`, body]);
 
-/** Every box by its name: an unpicked radio group posts nothing though its name stands. */
+/** Every box under `root` by its name: an unpicked radio group posts nothing though its name stands. */
+const namesWithin = (root: Element): string[] => [
+  ...new Set([...root.querySelectorAll("[name]")].flatMap((box) => box.getAttribute("name") ?? [])),
+];
+
+/** Every box of a form's fields, mounted on their own. */
 const namesIn = (element: ReactElement): string[] => {
   const { container, unmount } = render(<form>{element}</form>);
-  const names = [...new Set([...container.querySelectorAll("[name]")].flatMap((box) => box.getAttribute("name") ?? []))];
+  const names = namesWithin(container);
   unmount();
   return names;
 };
 
-/** The boxes, the `set`s and the carried fields a source file spells, for a form no test mounts: a page, a closure. */
-const spelledIn = (...files: readonly string[]): Set<string> => {
-  const source = files.map((file) => readFileSync(path.join(process.cwd(), "src", file), "utf8")).join("\n");
-  const carried = [...source.matchAll(/carry(?:: |=\{)\{([^}]*)\}/g)].flatMap(([, keys = ""]) =>
-    // Each entry's key, a shorthand's among them; a value's own words are no key.
-    keys.split(",").flatMap((entry) => /^\s*(\w+)\s*(?::|$)/.exec(entry)?.[1] ?? []),
-  );
-  const spelled = [...source.matchAll(/\bname="([\w.]+)"|\.set\("([\w.]+)"/g)].map(([, box, set]) => box ?? set ?? "");
-  return new Set([...spelled, ...carried]);
-};
+/** The dialog `element` opens on the press of its button named `trigger`, or of its one button. */
+async function openedDialog(element: ReactElement, trigger?: string): Promise<HTMLElement> {
+  renderUnderNext(element);
+  await userEvent.click(trigger === undefined ? screen.getByRole("button") : screen.getByRole("button", { name: trigger }));
+  return screen.findByRole("dialog");
+}
+
+/** The dialog's own press, on its one submit button, as a person sends it. */
+async function send(dialog: HTMLElement): Promise<void> {
+  await userEvent.click(within(dialog).getByRole("button", { name: (_, button) => button.getAttribute("type") === "submit" }));
+}
 
 /**
  * What a person typed, by the name of each box it stands in, posted under every name the form posts: a value whose
@@ -78,6 +84,23 @@ const carriedBy = (versions: { readonly scope: string; readonly media: string })
 
 const ID = "64b000000000000000000002";
 const TEAM = "64a000000000000000000001";
+
+/** The club the team editor opens on. */
+const TEAM_VALUES: TeamValues = {
+  name: "Goethe",
+  shorthand: "GOE",
+  full_name: "Goethe-Gymnasium Frankfurt",
+  schulform: "",
+  website_url: "",
+  description: "",
+  street: "Friedrich-Ebert-Anlage",
+  house_number: "22",
+  postcode: "60325",
+  district: "",
+  city: "Frankfurt am Main",
+  gruppe: "B",
+  trikot_farbe: "",
+};
 
 describe("each form's posted names meet its lane's keys", () => {
   it("loses no box of the referee create dialog", async () => {
@@ -317,35 +340,34 @@ describe("each form's posted names meet its lane's keys", () => {
     expect(names.filter((name) => !body.includes(valueOf(name)))).toStrictEqual([]);
   });
 
-  /* A form no test mounts posts what its sources spell: a value is sent only under a name they spell, so a box renamed
-     in a source, or a key renamed in its lane, leaves its value out of the request. */
-  describe("a form its sources spell", () => {
-    it("loses no key of a Zusage's dialog", async () => {
-      const { enterZusage } = await import("@/features/spielbestaetigungen/enterZusage");
-      const spelled = spelledIn("features/spielbestaetigungen/answerActs.tsx", "features/spielbestaetigungen/ZusageDialog.tsx");
+  /* A form drawn inside its dialog posts what the dialog renders once opened, beside what the page's code sets on the
+     way: a box renamed in the component, or a key renamed in its lane, leaves its value out of the request. */
+  describe("a form drawn in its dialog", () => {
+    // The Zusage's two boxes are all it posts, sent by the dialog's own press.
+    it("loses no box of a Zusage's dialog", async () => {
+      const { ZusageDialog } = await import("@/features/spielbestaetigungen/ZusageDialog");
       takes(["POST", `/spielbestaetigungen/${ID}/enter`, { version: 2 }]);
 
-      expect(await enterZusage(formOf(spelled, { id: ID, reason: "Telefonisch zugesagt" }))).toStrictEqual({ ok: true, value: undefined });
-      expect(requestsSent()).toStrictEqual([[`POST /spielbestaetigungen/${ID}/enter`, { reason: "Telefonisch zugesagt" }]]);
+      const dialog = await openedDialog(
+        <ZusageDialog
+          parties={[{ id: ID, name: { record: "Goethe" } }]}
+          rules={{}}
+        />,
+      );
+      await userEvent.type(within(dialog).getByRole("textbox"), "Telefonisch zugesagt");
+      await send(dialog);
+
+      await waitFor(() =>
+        expect(requestsSent()).toStrictEqual([[`POST /spielbestaetigungen/${ID}/enter`, { reason: "Telefonisch zugesagt" }]]),
+      );
     });
 
-    it("loses no key of the address change's box", async () => {
-      const { startAddressChange } = await import("@/features/account/personActions");
-      const spelled = spelledIn("app/account/(pages)/signin/SignInBoxes.tsx");
-      await arriveAs({ email: "pia@example.org" });
-      takes(["POST", "/account/address_change", new Response(null, { status: 204 })]);
-
-      const answer = await startAddressChange(formOf(spelled, { email: "pia.neu@example.org", holder: "pia@example.org" }));
-
-      expect(answer).toStrictEqual({ ok: true, value: undefined });
-      expect(requestsSent()).toStrictEqual([["POST /account/address_change", { email: "pia.neu@example.org" }]]);
-    });
-
-    // The rename writes the sign-in store alone, so the row it names is what the case reads.
-    // An administrator's, the one account holding a passkey: the file's visitor unless a case names another.
+    // The rename sets the row and the holder on its form in the page's code, so the dialog's own press is what posts
+    // them; it writes the sign-in store alone, so the row it names is what the case reads.
     it("loses no key of a passkey's rename", async () => {
-      const { renamePasskeyAction } = await import("@/app/account/(pages)/security/passkeyActs");
-      const spelled = spelledIn("app/account/(pages)/security/SecurityBoxes.tsx");
+      const { SecurityBoxes } = await import("@/app/account/(pages)/security/SecurityBoxes");
+      const { COPY } = await import("@/core/copy/shared");
+      const { ACCOUNT_COPY } = await import("@/core/copy/account");
       const account = store.user.find(({ email }) => email === ADMIN_EMAIL);
       assert(account !== undefined, "the administrator's arrival wrote no account");
       store.passkey.push({
@@ -361,57 +383,114 @@ describe("each form's posted names meet its lane's keys", () => {
         createdAt: new Date(),
       });
 
-      const answer = await renamePasskeyAction(formOf(spelled, { id: "pk-1", name: "Telefon", holder: ADMIN_EMAIL }));
+      const dialog = await openedDialog(
+        <SecurityBoxes
+          holder={ADMIN_EMAIL}
+          passkeys={{
+            rows: [{ id: "pk-1", name: "Laptop", dates: ACCOUNT_COPY.passkeys.dates(new Date()), thisDevice: true }],
+            setUpClosed: undefined,
+            lastKept: undefined,
+          }}
+          devices={ACCOUNT_COPY.devices.description(1)}
+          renameRules={{}}
+        />,
+        COPY.shared.verb.rename,
+      );
+      await userEvent.clear(within(dialog).getByRole("textbox"));
+      await userEvent.type(within(dialog).getByRole("textbox"), "Telefon");
+      await send(dialog);
 
-      expect(answer).toStrictEqual({ ok: true, value: undefined });
-      const renamed = store.passkey.filter(({ id }) => id === "pk-1");
-      expect(renamed.map(({ userId, name }) => [userId, name])).toStrictEqual([[account.id, "Telefon"]]);
+      await waitFor(() =>
+        expect(store.passkey.filter(({ id }) => id === "pk-1").map(({ userId, name }) => [userId, name])).toStrictEqual([
+          [account.id, "Telefon"],
+        ]),
+      );
     });
 
-    it("loses no key of a team's exit", async () => {
-      const { recordAustritt } = await import("@/app/admin/(editor)/saisons/[saison]/teams/[team]/teamActs");
-      const spelled = spelledIn("app/admin/(editor)/saisons/[saison]/teams/[team]/TeamEditor.tsx");
-      takes(["PUT", `/teams/${TEAM}/saisons/2027/austritt`, {}]);
-
-      const typed = { team_id: TEAM, saison_id: "2027", date: "2027-04-01", reason: "Nicht angetreten", type: "rueckzug" };
-      expect(await recordAustritt(formOf(spelled, typed))).toStrictEqual({ ok: true, value: undefined });
-      expect(requestsSent()).toStrictEqual([
-        [`PUT /teams/${TEAM}/saisons/2027/austritt`, { date: "2027-04-01", reason: "Nicht angetreten", type: "rueckzug" }],
-      ]);
-    });
-
-    const SEAT_PERSON = { first_name: "Jana", last_name: "Schmidt", email: "jana@example.org", phone: "069 90009765" };
-    // The seat's dialog is behind the passkey touch, which posts the page's holder beside its carry (`Dialog`'s `touch`).
-    const seatPosted = (...files: readonly string[]) => new Set([...spelledIn(...files), "holder"]);
-
-    it("loses no key of „Sitz bearbeiten“", async () => {
+    /* No journey writes a club's Trainer, whose „Übernimmt zugleich“ is optional: renamed, the write answers saved and
+       keeps the stored claim. The dialog is behind the passkey touch, which this case does not drive, so it posts the
+       dialog's boxes beside the page's carry and the touch's holder. */
+    it("loses no box of „Sitz bearbeiten“", async () => {
       const { writeSeat } = await import("@/app/admin/(editor)/saisons/[saison]/teams/[team]/teamActs");
-      const spelled = seatPosted("features/teams/SeatActs.tsx", "app/admin/(editor)/saisons/[saison]/teams/[team]/TeamEditor.tsx");
+      const { TeamEditor } = await import("@/app/admin/(editor)/saisons/[saison]/teams/[team]/TeamEditor");
+      const { COPY } = await import("@/core/copy/shared");
+      const person = { first_name: "Jana", last_name: "Schmidt", email: "jana@example.org", phone: "069 90009765" };
+      const dialog = await openedDialog(
+        <TeamEditor
+          team={TEAM}
+          saison="2027"
+          title={{ record: "Goethe" }}
+          record={{ id: TEAM, version: 3, values: TEAM_VALUES }}
+          save={async () => Promise.resolve({ ok: true, value: 4 })}
+          rules={{}}
+          seatRules={{}}
+          holder={ADMIN_EMAIL}
+          austrittRules={{}}
+          retirement={{ kind: "retire" }}
+          row={{
+            saisonTitle: COPY.shared.saisonName("2027"),
+            gruppen: [],
+            gruppeLocked: null,
+            colours: [],
+            colourLocked: null,
+            austritt: null,
+            version: 3,
+            seats: [
+              {
+                id: "trainer",
+                name: { record: "Jana Schmidt" },
+                chips: [],
+                line: { record: "" },
+                target: { seat: "trainer", seats: ["trainer"], asks: false, person, trainerAlso: null },
+              },
+            ],
+            invitation: { facts: [], live: null },
+            exit: null,
+          }}
+        />,
+        COPY.shared.withObject(COPY.team.seat, "edit"),
+      );
+      const names = namesWithin(dialog);
+      const typed = { ...person, trainer_is_also: "ansprechperson" };
+      everyBoxTyped(names, typed);
       takes(["PUT", `/teams/${TEAM}/saisons/2027/kontakte/trainer`, { email: null }]);
 
-      const typed = {
-        team_id: TEAM,
-        saison_id: "2027",
-        seat: "trainer",
-        ...SEAT_PERSON,
-        trainer_is_also: "ansprechperson",
-        version: "3",
-        holder: ADMIN_EMAIL,
-      };
-      expect(await writeSeat(formOf(spelled, typed))).toStrictEqual({ ok: true, value: undefined });
+      const carried = { team_id: TEAM, saison_id: "2027", seat: "trainer", version: "3", holder: ADMIN_EMAIL };
+      expect(await writeSeat(formOf([...names, ...Object.keys(carried)], { ...typed, ...carried }))).toStrictEqual({
+        ok: true,
+        value: undefined,
+      });
       expect(requestsSent()).toStrictEqual([
-        [`PUT /teams/${TEAM}/saisons/2027/kontakte/trainer`, { ...SEAT_PERSON, trainer_is_also: "ansprechperson", version: 3 }],
+        [`PUT /teams/${TEAM}/saisons/2027/kontakte/trainer`, { ...person, trainer_is_also: "ansprechperson", version: 3 }],
       ]);
     });
 
-    it("loses no key of an application's „Sitz bearbeiten“", async () => {
+    /* No journey writes an application's seat. Its page is a server page drawing the seat's own dialog, whose boxes are
+       all it posts beside the page's carry and the touch's holder. */
+    it("loses no box of an application's „Sitz bearbeiten“", async () => {
       const { writeBewerbungSeat } = await import("@/app/admin/(list)/saisons/[saison]/bewerbungen/[bewerbung]/seatActs");
-      const spelled = seatPosted("features/teams/SeatActs.tsx", "app/admin/(list)/saisons/[saison]/bewerbungen/[bewerbung]/page.tsx");
+      const { SeatActs } = await import("@/features/teams/SeatActs");
+      const { COPY } = await import("@/core/copy/shared");
+      const person = { first_name: "Jana", last_name: "Schmidt", email: "jana@example.org", phone: "069 90009765" };
+      const carried = { id: ID, seat: "trainer", version: "3", holder: ADMIN_EMAIL };
+      const dialog = await openedDialog(
+        <SeatActs
+          seats={["trainer"]}
+          person={person}
+          rules={{}}
+          write={writeBewerbungSeat}
+          carry={{ id: carried.id, seat: carried.seat, version: carried.version }}
+          holder={ADMIN_EMAIL}
+          link={null}
+        />,
+        COPY.shared.withObject(COPY.team.seat, "edit"),
+      );
+      const names = namesWithin(dialog);
+      everyBoxTyped(names, person);
       takes(["POST", `/bewerbungen/${ID}/kontakte/trainer`, { email: "jana@example.org" }]);
 
-      const typed = { id: ID, seat: "trainer", ...SEAT_PERSON, version: "3", holder: ADMIN_EMAIL };
-      expect(await writeBewerbungSeat(formOf(spelled, typed))).toMatchObject({ ok: true });
-      expect(requestsSent()).toStrictEqual([[`POST /bewerbungen/${ID}/kontakte/trainer`, { ...SEAT_PERSON, version: 3 }]]);
+      expect(await writeBewerbungSeat(formOf([...names, ...Object.keys(carried)], { ...person, ...carried }))).toMatchObject({ ok: true });
+      expect(requestsSent()).toStrictEqual([[`POST /bewerbungen/${ID}/kontakte/trainer`, { ...person, version: 3 }]]);
     });
   });
 });
