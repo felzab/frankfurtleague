@@ -21,11 +21,14 @@ Each fails silently. The ratified decisions for this surface are in `docs/decisi
   `fl_frontend/src/kit/usePasskeyTouch.ts`. A new act behind the touch takes a row of
   `fl_frontend/src/core/touchedActs.test.ts :: TOUCHED`, whose docstring says why. Where the server
   judges its typed input, its lane declares `dryRun: true` over a backend `DryRun`
-  (`fl_backend/app/core/routing.py`), a press wrapped in the hook passes `{ dryRunFirst: true }`,
-  where the kit's dialog sends the dry run itself before it closes, and its body hands `dryRun` to
-  the backend call and skips its own effects; `tsc` passes either way. The docstrings of the hook
-  and of `fl_frontend/src/core/action.ts :: Touched` say why, and the hook's names the browsers the
-  owner supports.
+  (`fl_backend/app/core/routing.py`), and its body hands `dryRun` to the backend call and skips its
+  own effects. The hook sends that dry run before it asks the passkey: the kit's dialog,
+  `ConfirmDialog` or `dialogAct`, has it do so with the dialog standing, closing only once it
+  passes, and `tsc` refuses a touched dialog act that is not a dry-run action; a press wrapped in
+  the hook passes `{ dryRunFirst: true }` and a Konto box's act `dryRun: true`, and `tsc` passes
+  either one left out, as it passes a body that ignores `dryRun`. The docstrings of the hook and of
+  `fl_frontend/src/core/action.ts :: Touched` say why, and the hook's names the browsers the owner
+  supports.
 - A journey presses a control inside an overlay through the overlay a helper of
   `fl_frontend/e2e/support/controls.ts` answered, never by its role off the page; found that way the
   press fails now and then in CI alone (`settled` there says why).
