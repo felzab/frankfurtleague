@@ -117,8 +117,10 @@ are linked from [section 11](#11-open-and-owed-a-decision). Other documents link
     `fl_frontend/src/kit/TextField.tsx :: judgeOf` and the sign-in form's schema);
   - the code sign-in's limits (`fl_frontend/src/core/signInGate.ts :: mayReceiveSignIn`, the
     per-address count of mails asked under
-    `fl_frontend/src/core/auth/signInRows.ts :: boundIdentifier`), and a right code typed in a
-    browser that did not ask for it, refused as `CODE_NOT_ASKED_HERE`
+    `fl_frontend/src/core/auth/signInRows.ts :: boundIdentifier`), which an account's deletion link
+    shares: past it the link is neither minted nor mailed and the answer reads as sent
+    (`fl_frontend/src/core/auth/library.ts`, `auth.deletion_link_capped`), and a right code typed in
+    a browser that did not ask for it, refused as `CODE_NOT_ASKED_HERE`
     (`fl_frontend/src/core/auth/library.ts :: askedHere`).
 - **A mailbox past the forms' bound is mailed nothing, and nobody is refused.** Once a mailbox holds
   three unanswered links of the season
@@ -356,7 +358,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     (`fl_backend/app/api/identity/crud.py :: erase_the_mails_in_session`);
   - a pending address change of theirs, and another address's change naming theirs as its new one;
     the holders are told of such a change where the new mailbox had confirmed it and the other
-    address holds a grant
+    address holds a grant, in a mail naming the other address alone
     (`fl_backend/app/api/address_change/crud.py :: end_the_address_changes_in_session`,
     `:: its_end_tells_the_holders`);
   - every grant the address holds, every holder who remains told that a grant ended in a mail naming
