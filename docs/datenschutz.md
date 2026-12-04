@@ -197,7 +197,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
       is, the transports the device reports, when each was set up and any name the holder gives one,
       never a private key (`fl_frontend/src/core/auth/library.ts` configures the store); they go
       with the grant, and within the hour of the address holding none;
-    - the per-address code counts, under a keyed hash;
+    - the per-address mail count, under a keyed hash;
     - an address change's two addresses, until it ends and its sign-in account has moved.
   - Recipients: the person; administrators, of a non-holder's running change, both addresses; the
     owner alone, of a holder's; every holder by mail, its old address and its new one masked.
@@ -494,8 +494,8 @@ bound's conditions follow the table.
   until 1 hour unused, 24 at most, each judged on every read
   (`fl_frontend/src/core/sessionLifetimes.ts :: PERSON_LIFETIME`, `:: ADMIN_LIFETIME`). Its row goes
   later, by the TTL index on `expiresAt`.
-- **A sign-in code**'s row holds the address it was asked for in plain, and the code counts are kept
-  under a keyed hash.
+- **A sign-in code**'s row holds the address it was asked for in plain, and its address's mail count
+  is kept under a keyed hash.
 - **A Postausgang row** holds no facts once sent or given up. A row carrying a secret goes when the
   secret lapses.
 - **Mail to the league** stays restorable for Google's own period after the deletion (section 7).

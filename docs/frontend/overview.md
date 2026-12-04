@@ -10,17 +10,17 @@ cut across them, each beside the file or the lint that holds it.
 
 ## How it is organised
 
-| Folder                                       | Holds                                                                                                                                                       |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/app/`                                   | The routes: the public pages, `saisons/` for the season pages, `area/`, `admin/` and `account/` for the signed-in areas                                     |
-| `src/kit/`                                   | The design system's components, built on React Aria Components                                                                                              |
-| `src/core/`                                  | What the server process is and what every surface needs: configuration, the API client, auth, mail, logging, the string catalogue and the formatting module |
-| `src/shared/`                                | What a rendered page is built from beside the kit: hooks and utilities                                                                                      |
-| `src/features/<domain>/`                     | One slice per domain: its cached reads, server actions, schemas and the components of its pages                                                             |
-| `src/proxy.ts`                               | The request proxy in front of every signed-in area                                                                                                          |
-| `src/instrumentation.ts`, `src/scheduler.ts` | The server's start: the environment's gate and the background passes                                                                                        |
-| `src/test-support/`                          | What the unit and database tests share and production never imports: doubles, fixtures, the test setup and the sweeps' tree walk                            |
-| `e2e/`                                       | The Playwright journeys: both browser projects' at its top, one project's under `desktop/`, `phone/` or `first-pass/`, and `support/`, what they import     |
+| Folder                                                                     | Holds                                                                                                                                                       |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/`                                                                 | The routes: the public pages, `saisons/` for the season pages, `area/`, `admin/` and `account/` for the signed-in areas                                     |
+| `src/kit/`                                                                 | The design system's components, built on React Aria Components                                                                                              |
+| `src/core/`                                                                | What the server process is and what every surface needs: configuration, the API client, auth, mail, logging, the string catalogue and the formatting module |
+| `src/shared/`                                                              | What a rendered page is built from beside the kit: hooks and utilities                                                                                      |
+| `src/features/<domain>/`                                                   | One slice per domain: its cached reads, server actions, schemas and the components of its pages                                                             |
+| `src/proxy.ts`                                                             | The request proxy in front of every signed-in area                                                                                                          |
+| `src/instrumentation.ts`, `src/instrumentationNode.ts`, `src/scheduler.ts` | The server's start: the environment's gate and the background passes                                                                                        |
+| `src/test-support/`                                                        | What the unit and database tests share and production never imports: doubles, fixtures, the test setup and the sweeps' tree walk                            |
+| `e2e/`                                                                     | The Playwright journeys: both browser projects' at its top, one project's under `desktop/`, `phone/` or `first-pass/`, and `support/`, what they import     |
 
 **Routes are thin**: a page fetches, then hands off. A write with a single page sits beside that
 page's route (`saveSpieler.ts` beside its editor), and one with callers in more than one route
@@ -29,7 +29,8 @@ person read lives in a slice's `queries.ts`. A slice holds only the modules it n
 
 - `queries.ts` for reads;
 - `actions.ts` or an act's own module, such as `features/spiele/saveSpiel.ts`, for its actions;
-- `schemas.ts` for its Zod schemas.
+- `schemas.ts` for its Zod schemas;
+- `sweep.ts` for its hourly pass.
 
 **Imports run one way**, which ESLint holds (`fl_frontend/eslint.config.mjs`): `src/core/` imports
 neither `src/shared/` nor `src/features/`, `src/shared/` not `src/features/`, and `src/kit/` neither
@@ -58,6 +59,27 @@ tree where it is stale. A value list is the generated value, never a copy.
 ESLint holds. Each box's rule is read off the input its action's lane declares and handed to the
 form as plain data (`fl_frontend/src/core/boxRules.ts`), so no schema reaches a client bundle.
 
+**A page a mail opens answers a refusal naming an end with one of its end states, never
+`failure.stale`** (`fl_frontend/src/kit/MailedPage.tsx :: MailedState`). Where an answer stands, the
+first press forgot the link in that browser, so the page read again would show the link no longer
+valid rather than the end. Its action catches each such code, and what the code says decides the
+end:
+
+- the link spent or lapsed: the link no longer valid, whatever stands behind it, since the code is
+  about the link;
+- the end the press asked already holds: that end's done page, a confirmation's adding that the
+  earlier choices stand, since the record keeps the first press's choices;
+- another end stands: the link opened again, naming that end;
+- some end stands, without naming which: the link's view, read after the refusal, decides, as the
+  end asked where it shows that end, as another end where it shows another, and as the link no
+  longer valid where it shows none.
+
+The address change's answer reaches the link no longer valid on every refusal, so its link tells its
+holder nothing of who holds an address. A press reaching its own act's end, or the link opened
+again, forgets the link in that browser, as the privacy notice says of a link once used; one
+reaching any other end leaves the link's cookie to lapse within its hour, since that press used
+nothing the link holds.
+
 ## Rendering
 
 **Every read waits for a real request with `await connection()` in the few functions the reads
@@ -73,8 +95,12 @@ the wait decides. A `"use cache"` body may not call it, so the wait stands at it
 `next/dynamic` and a route's `loading.tsx` (`fl_frontend/eslint.config.mjs`). A placeholder costs
 more than the read it stands for, since React holds a boundary's reveal for 300 ms after the last
 one. A browser honouring the root layout's `expect` link, Chrome and Edge from 124 and Safari from
-18.2, paints a page opened by address once its body is parsed; Firefox paints it as it parses it
-(`fl_frontend/src/app/layout.tsx`).
+18.2, paints a page opened by address once its body is parsed (`fl_frontend/src/app/layout.tsx`);
+Firefox paints it as it parses it, so a list's columns that take their width from their rows
+(`fl_frontend/src/kit/Table.tsx`) settle as the rows arrive. Where the element the link expects
+never comes, the end of parsing lifts the block. React gives up its own form of the block past 512
+kB, where holding the paint costs more than a late shift, so a page growing towards that size needs
+the same cap.
 
 **A client navigation keeps the page it leaves until the next one is complete**
 (`fl_frontend/src/kit/WholePage.tsx :: WholePages`). Every navigating control goes through
@@ -94,8 +120,7 @@ to its list.
 ## Styling and copy
 
 Tailwind v4, configured in CSS (`src/app/globals.css`). `browserslist` in `fl_frontend/package.json`
-is Tailwind's own support matrix and does not govern Next's polyfills; the passkey touch's floor is
-in `fl_frontend/src/kit/usePasskeyTouch.ts`.
+is Tailwind's own support matrix and does not govern Next's polyfills.
 
 **Consistency breaks a tie between two designs**: one value, declared once as a token in
 `src/app/tokens.css`, wins over a value that looks better in one place alone, which reads as drift.
