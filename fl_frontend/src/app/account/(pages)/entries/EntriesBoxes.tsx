@@ -21,32 +21,21 @@ import type {
 } from "@/core/generated/client/types";
 import type { Fact } from "@/kit/Facts";
 
-/** One record of the person's, as its box shows it: what it is, a team's seats titled by the team's own name, what the league stores, and its two choices. */
 export type Entry = {
   readonly id: string;
   readonly title: Words;
   readonly description: Copy;
   readonly facts: readonly Fact[];
-  /**
-   * What its save posts beside the two controls and the labels, unseen, by the names the save reads: the kind, the
-   * record's ids and the evidence it was served.
-   */
   readonly carry: Readonly<Record<string, string>>;
-  /** The labels its two choices' words are drawn under, which the box shows the words of and its save posts. */
   readonly labels: FLSpielerTextVersions | FLSchiedsrichterTextVersions | FLSeatTextVersions;
-  /** The scope the record holds: a name's for a person's own record, a contact's for a seat. */
   readonly scope: FLEinwilligungScope | FLKontaktKenntnisnahmeScope;
   readonly media: boolean;
   /** A grant may be given here; where not, the box takes withdrawals alone. */
   readonly givable: boolean;
-  /** Why the media choice may not be given, its record short of the floor; `null` where it may. */
+  /** Why the media choice may not be given, its record short of the floor. */
   readonly mediaFrom: Copy | null;
 };
 
-/**
- * The scope's control under its wording, described by the line under it: a name's two options, the wider closed where
- * no grant may be given, or WhatsApp's box.
- */
 function ScopeChoice({ entry }: { entry: Entry }) {
   const lineId = useId();
   const wording = CONSENT_WORDINGS[entry.labels.scope];
@@ -89,7 +78,6 @@ function ScopeChoice({ entry }: { entry: Entry }) {
   );
 }
 
-/** The media choice under its wording, described by the line under it. */
 function MediaChoice({ entry }: { entry: Entry }) {
   const lineId = useId();
   const media = CONSENT_WORDINGS[entry.labels.media];
@@ -111,10 +99,6 @@ function MediaChoice({ entry }: { entry: Entry }) {
   );
 }
 
-/**
- * Deine Einträge: every record of the person's own, one box each, with what the league stores of it and its two
- * choices under their wordings, saved together by the footer's „Speichern“ and by nothing else.
- */
 export function EntriesBoxes({
   entries,
   holder,

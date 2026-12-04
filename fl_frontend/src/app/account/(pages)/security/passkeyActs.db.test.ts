@@ -17,18 +17,15 @@ const { mongod, closing } = await startReplicaSet();
 // The set advertises its container-internal address, which topology discovery would follow and find nothing.
 const MONGO_URL = replicaSetUrl(mongod);
 
-// The real `fl_frontend/src/core/db.ts`, which the auth doubles replace by default: the client
-// under test is the one it builds.
+// The auth doubles replace this module by default, and the client under test is the one it builds.
 const PRODUCTION_DB = "@/core/db";
 
 type Method = (...args: unknown[]) => unknown;
 
 const bound = (target: object, value: unknown): unknown => (typeof value === "function" ? (value as Method).bind(target) : value);
 
-/** The client `fl_frontend/src/core/db.ts` built, which the double below stands over. */
 let productionClient: unknown;
 
-/** What the request a case arrives as carries. */
 let requestHeaders: Headers | undefined;
 
 const wrapCollection = (name: string, collection: object): object =>
@@ -80,13 +77,10 @@ registerAuthDoubles({
   },
 });
 
-/** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
-/** The events of the lines written at warning level since the case began. */
 const warnings = (): string[] => log.lines().flatMap((line) => (line.level === "WARNING" ? [line.message] : []));
 
-/** What runs as a removal reaches its sign-out: inside its transaction, after its delete. */
 let signingOut: () => Promise<unknown> = async () => undefined;
 
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
@@ -106,13 +100,9 @@ beforeEach(async () => {
   await emptyStore(authDb());
 });
 
-/** The passkey the acting device signed in with, which `seedPasskeys` writes last unless a case names it. */
 const OWN_CREDENTIAL = "fl-passkey-db-own";
 
-/**
- * The administrator the account page acts as, signed in just now by the passkey `credentialID` names:
- * the stamp its assertion writes, set on the session this call minted and on no earlier one.
- */
+/** The stamp a passkey assertion writes, set on the session this call minted and on no earlier one. */
 async function steppedUpAdmin(credentialID = OWN_CREDENTIAL): Promise<{ cookie: string; userId: string }> {
   const cookie = cookieHeader(await signInByCode(auth, ADMIN_EMAIL));
 
@@ -128,10 +118,7 @@ async function steppedUpAdmin(credentialID = OWN_CREDENTIAL): Promise<{ cookie: 
   return { cookie, userId: String(user._id) };
 }
 
-/**
- * Rows in the shape the plugin's own writes give them; `credentialIDs` names the first ones. The last
- * is the acting device's own passkey, which every guard asks for.
- */
+/** Rows in the plugin's own shape, the last being the acting device's passkey, which every guard asks for. */
 async function seedPasskeys(userId: string, count: number, credentialIDs: readonly string[] = []): Promise<string[]> {
   const { adapter } = await auth.$context;
   const ids: string[] = [];
@@ -160,7 +147,6 @@ async function passkeyRows(): Promise<Record<string, unknown>[]> {
 
 const { COPY } = await import("@/core/copy/shared");
 
-/** A removal the store failed under, whatever became of it. */
 const UNEXPECTED = { ok: false, reason: COPY.shared.failure.unexpected };
 
 describe("two removals by one administrator in turn, against a real database", () => {
@@ -187,10 +173,8 @@ describe("two removals by one administrator in turn, against a real database", (
   });
 });
 
-/** The passkey a removal below takes away, and the device it signed in; the acting device signed in with another. */
 const REMOVED = "fl-passkey-db-removed";
 
-/** A third passkey, which signed in a device of its own and stays. */
 const KEPT = "fl-passkey-db-kept";
 
 describe("the sessions a removal ends, against a real database", () => {

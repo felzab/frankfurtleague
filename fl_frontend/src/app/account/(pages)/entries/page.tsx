@@ -22,21 +22,15 @@ export const metadata = pageMetadata(ROUTES.accountEntries);
 
 const { entries: WORDS } = ACCOUNT_COPY;
 
-/** A fact of the record, a dash where it holds none. */
 const fact = (label: Copy, value: string | null): Fact => ({
   label,
   value: value === null || value === "" ? COPY.shared.noValue : { record: value },
 });
 
-/** A birthdate as a list writes a day. */
 const birthday = (date: string | null, label: Copy = COPY.shared.facts.birthday): Fact =>
   fact(label, date === null ? null : formatDate(dayOf(date)));
 
-/**
- * A seat entry's facts in the referee box's order: name, birthday, the season where the title leaves it out, the seats
- * held, telephone. Seats storing the person alike list them once; a second spelling on another seat follows with its
- * own name, birthday and telephone.
- */
+/** Seats storing the person alike list them once, and a second spelling follows with its own name, birthday and telephone. */
 function seatFacts(persons: readonly FLAccountSeatPerson[], season: Fact | null, held: readonly FLKontaktSeat[]): Fact[] {
   const spellings = new Map<string, { person: FLAccountSeatPerson; seats: FLKontaktSeat[] }>();
   for (const person of persons) {
@@ -55,19 +49,10 @@ function seatFacts(persons: readonly FLAccountSeatPerson[], season: Fact | null,
   ]);
 }
 
-/** Why the media choice may not be given, where the record is short of its floor and the choice is not held. */
 const mediaFrom = (offered: boolean): Copy | null => (offered ? null : COPY.shared.mediaFrom(MEDIA_MIN_AGE));
 
-/**
- * The kind of record an entry is, which its save names. A pupil's, a registration's and a referee's choose their name's
- * scope; a seat's and an application's their contact scope.
- */
 type Kind = "spieler" | "registrierung" | "schiedsrichter" | "seat" | "bewerbung";
 
-/**
- * What an entry's save posts unseen, drawn here rather than by the browser: the record's kind and ids, the evidence it
- * was served, an evidence the record holds none of posting nothing, and the labels of the words its box shows.
- */
 function saved(
   record: { readonly kind: Kind } & Readonly<Record<string, string>>,
   evidence: FLEinwilligungState,
@@ -83,7 +68,7 @@ function saved(
   };
 }
 
-/** Every record the person holds, one box each, in the order a person reads their own: themselves, then their seats. */
+/** In the order a person reads their own records: themselves, then their seats. */
 function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbungen }: FLAccountEinwilligungenResponse): Entry[] {
   const pupil: Entry[] =
     spieler === null
@@ -159,8 +144,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     // An application stands for no team yet: titled as its page is, by the season it applies for.
     title: COPY.page.bewerbung(bewerbung.saison_id),
     description: WORDS.description.bewerbung,
-    // No school: the read serves none, as a new school's name would be the form's sender's text. The title names the
-    // season.
+    // No school: the read serves none, as a new school's name would be the form's sender's text.
     facts: seatFacts(bewerbung.persons, null, bewerbung.seats),
     ...saved({ kind: "bewerbung", bewerbung_id: bewerbung.bewerbung_id }, bewerbung.evidence_state, SEAT_TEXT_VERSIONS),
     scope: bewerbung.scope,
@@ -189,7 +173,6 @@ async function EntriesContent() {
   );
 }
 
-/** Deine Einträge: each record of the person's own, with its consents. */
 export default function AccountEntriesPage() {
   return (
     <AccountPage route="accountEntries">

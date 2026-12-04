@@ -21,31 +21,24 @@ import type { AccountRow } from "@/kit/AccountBox";
 
 const PASSKEY = COPY.shared.passkey;
 
-/** An administrator's passkey box, as the page reads it. */
 export type Passkeys = {
   readonly rows: readonly PasskeyRow[];
-  /** Why the one passkey may not be removed, or `undefined` where every row's removal is open. */
+  /** Why the one passkey may not be removed. */
   readonly lastKept: Copy | undefined;
 };
 
-/**
- * Sicherheit's boxes: an administrator's passkeys, each a row with its rename and its removal, the set-up in the
- * footer, each asking the passkey touch from its final press; and the devices, with „Alle anderen abmelden“ once a
- * second one is signed in, which are all a person's page draws.
- */
 export function SecurityBoxes({
   holder,
   passkeys,
   devices,
   renameRules,
 }: {
-  /** The address the page is drawn for, which every act of the account posts and every touch answers for. */
+  /** The address the page is drawn for, which every act posts and every touch answers for. */
   holder: string;
-  /** The passkey box, `undefined` for a person, who holds none. */
+  /** `undefined` for a person, who holds no passkey. */
   passkeys: Passkeys | undefined;
-  /** How many devices the person is signed in on, which Geräte's sentence names. */
   devices: number;
-  /** What the rename's lane asks of its box, read on the server. */
+  /** Read on the server, where the rename's lane is. */
   renameRules: BoxRules;
 }) {
   const router = useRouter();
