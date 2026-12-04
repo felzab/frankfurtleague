@@ -3,7 +3,7 @@ import { dayOf, formatDateWithWeekdayAndYear, formatTime, timeOf } from "@/core/
 import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { spieltagLabel } from "@/features/spieltage/utils";
+import { spieltagLabel } from "@/features/spieltage/spieltagLabel";
 
 import { isNoShow } from "./result";
 

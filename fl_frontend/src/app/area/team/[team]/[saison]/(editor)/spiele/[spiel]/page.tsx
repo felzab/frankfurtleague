@@ -9,7 +9,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { LINEUP_WORDS, playersOf } from "@/features/aufstellungen/players";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
-import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { eventChipOf, matchdayOf, matchName } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";

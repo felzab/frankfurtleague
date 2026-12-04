@@ -6,7 +6,7 @@ import { dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { adminSpielChipOf, matchRowOf } from "@/features/spiele/blocks";
 import { getAdminSpielplan } from "@/features/spiele/queries";
-import { spieltagNamer } from "@/features/spieltage/utils";
+import { spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { chosenTab } from "@/kit/filterValue";
 import { Link } from "@/kit/Link";
 import { ListPage } from "@/kit/ListPage";

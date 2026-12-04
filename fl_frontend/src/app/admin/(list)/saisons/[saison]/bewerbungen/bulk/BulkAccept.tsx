@@ -10,7 +10,7 @@ import { ROUTES } from "@/core/routes";
 import { acceptBewerbung } from "@/features/bewerbungen/acceptBewerbung";
 import { AcceptFields } from "@/features/bewerbungen/AcceptFields";
 import { STANDING_CHIP, standingChipOf } from "@/features/bewerbungen/standing";
-import { trikotFarbeLabel } from "@/features/teams/constants";
+import { trikotFarbeLabel } from "@/features/teams/team";
 import { ConfirmDialog } from "@/kit/ConfirmDialog";
 import { EmptyBox } from "@/kit/EmptyState";
 import { FocusOnArrival } from "@/kit/FocusOnArrival";

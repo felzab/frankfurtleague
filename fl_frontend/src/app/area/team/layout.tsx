@@ -3,10 +3,10 @@ import { rolesOf } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { getSubjectSession } from "@/core/subject";
 import { readAccount } from "@/features/account/account";
-import { standardSaisonOf } from "@/features/roles/utils";
+import { standardSaisonOf } from "@/features/roles/places";
 import { GuardedRailFrame } from "@/kit/GuardedRailFrame";
 
-import type { TeamSeat } from "@/features/roles/resolvers";
+import type { TeamSeat } from "@/features/roles/personGuards";
 import type { FrameSaisons, RailGroup } from "@/kit/FrameNav";
 import type { ReactNode } from "react";
 

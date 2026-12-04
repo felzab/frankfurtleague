@@ -2,8 +2,8 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
 import { deliveryChip } from "@/features/bewerbungen/deliveryState";
-import { KONTAKT_SEATS, seatBesideTrainer } from "@/features/teams/constants";
 import { seatRow } from "@/features/teams/seatRow";
+import { KONTAKT_SEATS, seatBesideTrainer } from "@/features/teams/team";
 import { CONFIRMED_CHIP, ERASED_CHIP, EXPIRED_CHIP, OBJECTED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
 
 import type { Copy } from "@/core/copy";

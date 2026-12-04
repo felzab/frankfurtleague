@@ -1,8 +1,8 @@
 import "server-only";
 
 import { ROLE_ROOTS, ROUTES } from "@/core/routes";
+import { requireRole } from "@/features/roles/personGuards";
 import { readOwnSaisons } from "@/features/roles/queries";
-import { requireRole } from "@/features/roles/resolvers";
 
 import type { PersonKind } from "@/features/roles/queries";
 

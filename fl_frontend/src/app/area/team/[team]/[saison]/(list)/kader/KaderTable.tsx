@@ -5,8 +5,8 @@ import { useState } from "react";
 import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
-import { byShirtNumber, kaderName, rolleMarkOf } from "@/features/spieler/constants";
 import { rowState } from "@/features/spieler/rowChip";
+import { byShirtNumber, kaderName, rolleMarkOf } from "@/features/spieler/spielerName";
 import { ListTable } from "@/kit/ListTable";
 
 import { KaderRowDialog } from "./KaderRowDialog";

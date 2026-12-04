@@ -7,7 +7,7 @@ import { COPY } from "@/core/copy/shared";
 import { bewerbungenPostBewerbung } from "@/core/generated/client/sdk";
 import { BewerbungenPostBewerbungBody } from "@/core/generated/zod/inputs";
 import { IDEMPOTENCY_KEY_FIELD, IDEMPOTENCY_KEY_HEADER } from "@/core/idempotencyKey";
-import { KONTAKT_SEATS } from "@/features/teams/constants";
+import { KONTAKT_SEATS } from "@/features/teams/team";
 
 import { applicationOf } from "./application";
 import { SUBMITTED } from "./ends";

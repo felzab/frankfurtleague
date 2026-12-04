@@ -14,7 +14,7 @@ import { getAdminSpiel } from "@/features/spiele/queries";
 import { byMinute, creditedSide, isNoShow } from "@/features/spiele/result";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { NOBODY, takesNoResult, valuesOf } from "@/features/spiele/spielValues";
-import { spielerName } from "@/features/spieler/constants";
+import { spielerName } from "@/features/spieler/spielerName";
 import { createSpielort } from "@/features/spielorte/createSpielort";
 import { AGREED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, owedChip } from "@/kit/stateChips";
 import { adminIdParamOf } from "@/shared/utils/adminRead";

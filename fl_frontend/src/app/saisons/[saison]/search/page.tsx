@@ -7,7 +7,7 @@ import { ROUTES } from "@/core/routes";
 import { getSpielplan } from "@/features/saisons/queries";
 import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
 import { flatMatchRowOf, sidesOf, whenOf } from "@/features/spiele/blocks";
-import { byKickOff, spieltagNamer } from "@/features/spieltage/utils";
+import { byKickOff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";

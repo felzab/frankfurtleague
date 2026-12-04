@@ -1,8 +1,8 @@
 "use client";
 
 import { COPY } from "@/core/copy/shared";
-import { kaderName } from "@/features/spieler/constants";
 import { positionOptions, rolleOptions, stufeOptions } from "@/features/spieler/options";
+import { kaderName } from "@/features/spieler/spielerName";
 import { Dialog } from "@/kit/Dialog";
 import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";

@@ -1,5 +1,5 @@
 import { asRefusal } from "@/core/errors";
-import { byShirtNumber } from "@/features/spieler/constants";
+import { byShirtNumber } from "@/features/spieler/spielerName";
 
 // Types alone: the editor's client module reads this module's row key, and the builder is the server's.
 import type { Fault, Faulted } from "@/core/action";

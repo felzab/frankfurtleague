@@ -9,7 +9,7 @@ import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
-import { orderStufen } from "@/features/spieler/constants";
+import { orderStufen } from "@/features/spieler/spielerName";
 import { ConsentLine } from "@/kit/ConsentLine";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";

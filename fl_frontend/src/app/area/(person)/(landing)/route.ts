@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { withReturnAddress } from "@/core/auth/returnAddress";
 import { ROUTES } from "@/core/routes";
 import { getSubjectSession } from "@/core/subject";
-import { landingTargetOf, owesSignInStep, placesOf } from "@/features/roles/utils";
+import { landingTargetOf, owesSignInStep, placesOf } from "@/features/roles/places";
 
 import type { Route } from "next";
 

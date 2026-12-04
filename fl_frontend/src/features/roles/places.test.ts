@@ -5,7 +5,7 @@ import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { person, seat } from "@/test-support/subjectFixtures";
 
-import { landingTargetOf, owesSignInStep, placeOf, placesOf } from "./utils";
+import { landingTargetOf, owesSignInStep, placeOf, placesOf } from "./places";
 
 import type { SubjectSession } from "@/core/subject";
 

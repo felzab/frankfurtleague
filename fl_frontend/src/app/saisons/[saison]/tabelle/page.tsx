@@ -6,7 +6,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getTabelle } from "@/features/saisons/queries";
 import { publicSaisonOf, resolvePublicSaisonParam } from "@/features/saisons/resolvers";
-import { austrittChip } from "@/features/teams/constants";
+import { austrittChip } from "@/features/teams/team";
 import { Card } from "@/kit/Card";
 import { EmptyBox } from "@/kit/EmptyState";
 import { ListPage } from "@/kit/ListPage";

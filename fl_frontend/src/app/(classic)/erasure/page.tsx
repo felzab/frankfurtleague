@@ -15,7 +15,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSubjectSession } from "@/core/subject";
 import { getErasureView } from "@/features/account/queries";
-import { kaderName } from "@/features/spieler/constants";
+import { kaderName } from "@/features/spieler/spielerName";
 import { linkInvalid } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";

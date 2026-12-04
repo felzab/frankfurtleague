@@ -1,6 +1,6 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { KONTAKT_SEATS } from "@/features/teams/constants";
+import { KONTAKT_SEATS } from "@/features/teams/team";
 import { DECLINED_CHIP } from "@/kit/stateChips";
 
 import type { FLBewerbungStatus } from "@/core/generated/client/types";

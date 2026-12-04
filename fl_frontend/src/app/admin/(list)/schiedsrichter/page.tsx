@@ -3,8 +3,8 @@ import { getAdminHolder } from "@/core/auth/guards";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
-import { refereeChip } from "@/features/schiedsrichter/confirmationState";
 import { getSchiedsrichter } from "@/features/schiedsrichter/queries";
+import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
@@ -24,7 +24,7 @@ function rowOf(referee: FLSchiedsrichterAdminRow): TableRow {
     id: referee.id,
     name: { record: referee.name },
     href: ROUTES.adminSchiedsrichterRecord.path(referee.id),
-    chip: refereeChip(referee),
+    chip: schiedsrichterChip(referee),
     muted: referee.inactive_since !== null,
     cells: {
       email: { record: referee.kontakt.email },

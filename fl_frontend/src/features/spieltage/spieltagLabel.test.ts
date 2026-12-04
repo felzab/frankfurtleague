@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { byKickOff } from "./utils";
+import { byKickOff } from "./spieltagLabel";
 
 describe("byKickOff", () => {
   // The made-up league dates every match, so a missing day or time sorting first would pass every look.

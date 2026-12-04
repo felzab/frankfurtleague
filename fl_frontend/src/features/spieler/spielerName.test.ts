@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 
-import { byShirtNumber, publicPupilRow } from "./constants";
+import { byShirtNumber, publicPupilRow } from "./spielerName";
 
 import type { FLSpielerPublic } from "@/core/generated/client/types";
 

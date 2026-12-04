@@ -2,7 +2,7 @@ import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { headedMatchOf } from "@/features/spiele/blocks";
 import { getTeamSpiele } from "@/features/spiele/queries";
 import { EmptyBox } from "@/kit/EmptyState";
@@ -12,7 +12,7 @@ import { EXPIRED_CHIP, owedChip } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import type { FLTeamPanelSpiel } from "@/core/generated/client/types";
-import type { TeamSeat } from "@/features/roles/resolvers";
+import type { TeamSeat } from "@/features/roles/personGuards";
 import type { ChipProps } from "@/kit/Chip";
 import type { Metadata } from "next";
 

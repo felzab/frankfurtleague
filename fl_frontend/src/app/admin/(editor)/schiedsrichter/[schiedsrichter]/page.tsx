@@ -9,8 +9,8 @@ import { dayOf, formatDate } from "@/core/format";
 import { mailToFacts } from "@/core/mailToFacts";
 import { ROUTES } from "@/core/routes";
 import { deliveryChip } from "@/features/bewerbungen/deliveryState";
-import { refereeChip } from "@/features/schiedsrichter/confirmationState";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
+import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 function chipsOf({ schiedsrichter: referee, delivery }: FLSchiedsrichterSingleResponse): { chip: ChipProps; flag?: ChipProps } {
   const mail = deliveryChip(delivery);
-  return { chip: refereeChip(referee), ...(mail === null ? {} : { flag: mail }) };
+  return { chip: schiedsrichterChip(referee), ...(mail === null ? {} : { flag: mail }) };
 }
 
 /**

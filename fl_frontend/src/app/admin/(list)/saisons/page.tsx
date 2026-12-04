@@ -6,7 +6,7 @@ import { ownKeyOf } from "@/core/ownKeyOf";
 import { ROUTES } from "@/core/routes";
 import { nextSaisonOf } from "@/features/saisons/nextSaison";
 import { getAdminSaisons } from "@/features/saisons/queries";
-import { saisonChipOf } from "@/features/saisons/saisonState";
+import { saisonChipOf } from "@/features/saisons/saisonChipOf";
 import { ListPage } from "@/kit/ListPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 

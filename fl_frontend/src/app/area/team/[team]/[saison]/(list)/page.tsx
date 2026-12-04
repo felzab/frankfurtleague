@@ -5,9 +5,9 @@ import { dayIn, dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
-import { requireTeamSeats, teamMetadata } from "@/features/roles/resolvers";
+import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { matchName, whenOf } from "@/features/spiele/blocks";
-import { kaderName } from "@/features/spieler/constants";
+import { kaderName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
 import { ListPage } from "@/kit/ListPage";
 import { PressAct } from "@/kit/PressAct";
@@ -26,7 +26,7 @@ import type {
   FLTeamPanelSpielbestaetigung,
   FLTeamSeat,
 } from "@/core/generated/client/types";
-import type { TeamSeat } from "@/features/roles/resolvers";
+import type { TeamSeat } from "@/features/roles/personGuards";
 import type { CardActRowProps } from "@/kit/Card";
 import type { Metadata } from "next";
 

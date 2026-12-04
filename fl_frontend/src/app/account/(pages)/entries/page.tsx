@@ -6,7 +6,7 @@ import { dayOf, formatDate, formatEuro } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { requireAccountSession } from "@/features/account/account";
 import { getAccountEinwilligungen } from "@/features/account/queries";
-import { kaderName } from "@/features/spieler/constants";
+import { kaderName } from "@/features/spieler/spielerName";
 import { AccountPage } from "@/kit/AccountPage";
 import { EmptyBox } from "@/kit/EmptyState";
 import { pageMetadata } from "@/shared/utils/metadata";

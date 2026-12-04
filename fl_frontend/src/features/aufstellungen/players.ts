@@ -1,6 +1,6 @@
 import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { rolleMarkOf, shirtNumber, spielerName } from "@/features/spieler/constants";
+import { rolleMarkOf, shirtNumber, spielerName } from "@/features/spieler/spielerName";
 import { NOMINEE_CHIP } from "@/kit/stateChips";
 
 import { STARTERS_MAX } from "./constants";

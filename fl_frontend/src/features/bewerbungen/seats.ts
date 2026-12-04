@@ -1,6 +1,6 @@
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
-import { KONTAKT_SEATS, seatBesideTrainer } from "@/features/teams/constants";
+import { KONTAKT_SEATS, seatBesideTrainer } from "@/features/teams/team";
 import { CONFIRMED_CHIP, ERASED_CHIP, EXPIRED_CHIP, NOT_SENT_CHIP, OBJECTED_CHIP, outOfPlayChip, UNCONFIRMED_CHIP } from "@/kit/stateChips";
 
 import { deliveryChip } from "./deliveryState";
