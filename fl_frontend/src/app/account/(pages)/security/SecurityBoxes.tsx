@@ -7,6 +7,7 @@ import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { clientRefusal, describeSetUpRefusal } from "@/features/auth/passkeyAnswers";
 import { AccountBox, AccountRows } from "@/kit/AccountBox";
+import { ActScope } from "@/kit/DialogOverlay";
 import { TextField } from "@/kit/TextField";
 import { leaveDocumentFor } from "@/shared/utils/documentNavigation";
 
@@ -95,7 +96,8 @@ export function SecurityBoxes({
   }));
 
   return (
-    <>
+    // The last other device signed out leaves the focus on the boxes' first control, since its own box then holds none.
+    <ActScope>
       {passkeys !== undefined && (
         <AccountBox
           title={COPY.shared.passkeys}
@@ -130,6 +132,6 @@ export function SecurityBoxes({
             : undefined
         }
       />
-    </>
+    </ActScope>
   );
 }

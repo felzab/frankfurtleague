@@ -7,6 +7,7 @@ import { COPY } from "@/core/copy/shared";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { actLabel } from "./dialogAct";
+import { ActScope } from "./DialogOverlay";
 import { DraftUnsaved, useLocked } from "./draftUnsaved";
 import { EditorBar } from "./EditorBar";
 import { dangerConsequence } from "./fieldStyles";
@@ -198,27 +199,28 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
         </div>
         <FormClosed value={closed !== undefined}>
           <DraftUnsaved value={editor.count > 0 ? COPY.template.draftUnsaved : undefined}>
+            {/* An act that removes or swaps its own button leaves the focus on its section's first control. */}
             {sections.map((section) =>
               "block" in section ? (
                 <Fragment key={section.id}>{section.block}</Fragment>
               ) : (
-                <Section
-                  key={section.id}
-                  title={section.title}>
-                  {section.fields}
-                </Section>
+                <ActScope key={section.id}>
+                  <Section title={section.title}>{section.fields}</Section>
+                </ActScope>
               ),
             )}
             {(closed === undefined || danger?.outlivesClosed === true) && danger !== undefined && danger.acts.length > 0 && (
-              <Section
-                title={danger.title}
-                danger={danger.acts.map((act) => (
-                  <DangerRow
-                    key={act.name}
-                    act={act}
-                  />
-                ))}
-              />
+              <ActScope>
+                <Section
+                  title={danger.title}
+                  danger={danger.acts.map((act) => (
+                    <DangerRow
+                      key={act.name}
+                      act={act}
+                    />
+                  ))}
+                />
+              </ActScope>
             )}
           </DraftUnsaved>
         </FormClosed>

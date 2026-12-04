@@ -11,6 +11,7 @@ import { COPY } from "@/core/copy/shared";
 import { Button } from "./Button";
 import { CappedRows } from "./CappedRows";
 import { Card, CardActRow } from "./Card";
+import { ActScope } from "./DialogOverlay";
 import { isEdgeRefusal } from "./edgeRefusal";
 import { EmptyBox, EmptyState, sentenceOf } from "./EmptyState";
 import { StatusLine } from "./FieldParts";
@@ -203,23 +204,26 @@ export function ListCard({
   rows: ReadonlyArray<CardActRowProps & { id: string }>;
 }) {
   return (
-    <Card
-      title={title}
-      {...(href === undefined ? {} : { href })}
-      count={rows.length}>
-      {rows.length === 0 ? (
-        <EmptyState kind="clear" />
-      ) : (
-        <CappedRows
-          rows={rows.map(({ id, ...row }) => (
-            <CardActRow
-              key={id}
-              {...row}
-            />
-          ))}
-        />
-      )}
-    </Card>
+    // A row's act that resolves its row leaves the focus on the card's first control.
+    <ActScope>
+      <Card
+        title={title}
+        {...(href === undefined ? {} : { href })}
+        count={rows.length}>
+        {rows.length === 0 ? (
+          <EmptyState kind="clear" />
+        ) : (
+          <CappedRows
+            rows={rows.map(({ id, ...row }) => (
+              <CardActRow
+                key={id}
+                {...row}
+              />
+            ))}
+          />
+        )}
+      </Card>
+    </ActScope>
   );
 }
 
