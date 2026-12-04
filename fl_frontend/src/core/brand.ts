@@ -20,10 +20,10 @@ export const VEREIN_ADDRESS = "Windmühlstraße 5, 60329 Frankfurt am Main";
 
 /** All four, the two chairs first, since any `VORSTAND_JOINTLY` of them bind the association and one name would misstate it. */
 export const VORSTAND = [
-  { name: "David Daniel Wilbers", firstName: "David", amt: "Vorsitzender", vorsitz: true },
-  { name: "Maria-Lucia Uribe Pacheco", firstName: "Maria-Lucia", amt: "Vorsitzende", vorsitz: true },
-  { name: "Janosch Weiß", firstName: "Janosch", amt: "Schatzmeister", vorsitz: false },
-  { name: "Matteo Müller", firstName: "Matteo", amt: "Stellvertretender Vorsitzender", vorsitz: false },
+  { name: "David Daniel Wilbers", firstName: "David", amt: "Vorsitzender" },
+  { name: "Maria-Lucia Uribe Pacheco", firstName: "Maria-Lucia", amt: "Vorsitzende" },
+  { name: "Janosch Weiß", firstName: "Janosch", amt: "Schatzmeister" },
+  { name: "Matteo Müller", firstName: "Matteo", amt: "Stellvertretender Vorsitzender" },
 ] as const;
 
 /** How many members of `VORSTAND` act together to bind the association, as its register entry states. */

@@ -484,12 +484,12 @@ drawn by `fl_frontend/src/kit/TabelleTable.tsx :: TabelleTable`.
 **In code:** `fl_frontend/src/app/(classic)/contact/page.tsx`;
 `fl_frontend/src/core/routes.ts :: ROUTES.contact` gives its address.
 
-### `Vorstand` · `vorsitz` · `amt`
+### `Vorstand` · `amt`
 
-**Is:** the four members of the Frankfurt League e. V.'s board, the two chairs (`vorsitz`) first,
-each with their office (`amt`) as the Impressum renders it, any two representing the association
-jointly; content in code, never stored. The landing lists the members first among the organisers, by
-first name and under their office.\
+**Is:** the four members of the Frankfurt League e. V.'s board, the two chairs first by the list's
+order, each with their office (`amt`) as the Impressum renders it, any two representing the
+association jointly; content in code, never stored. The landing lists the members first among the
+organisers, by first name and under their office.\
 **In code:** `fl_frontend/src/core/brand.ts :: VORSTAND` and `:: VORSTAND_JOINTLY`; the landing's
 `fl_frontend/src/core/league.ts :: ORGANISERS`.
 
