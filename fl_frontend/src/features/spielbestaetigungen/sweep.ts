@@ -7,7 +7,5 @@ import { spielbestaetigungenSweepSpielbestaetigungen } from "@/core/generated/cl
  * deletion.
  */
 export async function runSpielSweep() {
-  const { closed, asked, reminded, mails, failed } = await spielbestaetigungenSweepSpielbestaetigungen();
-
-  return { count: { closed, asked, reminded, mails, failed }, open: 0 };
+  return { count: await spielbestaetigungenSweepSpielbestaetigungen(), open: 0 };
 }

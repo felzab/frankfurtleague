@@ -25,18 +25,15 @@ export async function registerOnNode() {
   // The one line per start that says which build runs: the log driver records no image version of its own.
   logger.info("system.started", { version: frontend_config.APP_VERSION ?? null });
 
-  // A production build alone arms the passes: a test run boots under `test`, and a pass armed there would send its
-  // requests into cases that name none. The hold arms nothing, and says so: the heartbeat then misses its pings.
-  if (process.env.NODE_ENV === "production" && frontend_config.RESTORE_HOLD === "on") logger.warn("scheduler.held");
-  else if (process.env.NODE_ENV === "production") armScheduler(await loadJobs(), heartbeatUrl());
+  // The hold arms nothing, and says so: the heartbeat then misses its pings.
+  if (frontend_config.RESTORE_HOLD === "on") logger.warn("scheduler.held");
+  else armScheduler(await loadJobs(), heartbeatUrl());
 
   // Unawaited, both: Next serves nothing until this hook returns, and the public pages serve without the sign-in
   // store and its indexes, where an outage of the store would otherwise hold every page.
-  if (process.env.NODE_ENV === "production") {
-    const [{ connectSignInStore }, { buildAuthIndexes }] = await Promise.all([import("./core/db"), import("./core/authIndexes")]);
-    void connectSignInStore();
-    void buildAuthIndexes();
-  }
+  const [{ connectSignInStore }, { buildAuthIndexes }] = await Promise.all([import("./core/db"), import("./core/authIndexes")]);
+  void connectSignInStore();
+  void buildAuthIndexes();
 }
 
 /** An error and the fields this line reads where it carries them: a call error's trace and status, Next's digest. */

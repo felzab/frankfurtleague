@@ -8,13 +8,13 @@ import { mintTraceId } from "./core/trace";
  * What one job did in a pass, by count and never by person: `open` the owed deletions or erasures it left, and
  * `error` what ended a job part-way, after the work its counts record.
  */
-type JobRun = { readonly count: Readonly<Record<string, number | string | null>>; readonly open: number; readonly error?: unknown };
+type JobRun = { readonly count: object; readonly open: number; readonly error?: unknown };
 
 /**
  * One background job. It rejects, or resolves with an `error`, where it could not finish what it owes; each job is
- * idempotent, so a pass after a failed one repeats nothing that went. A job that counts nothing resolves to nothing.
+ * idempotent, so a pass after a failed one repeats nothing that went.
  */
-type Job = { readonly name: string; readonly run: () => Promise<JobRun | void> };
+type Job = { readonly name: string; readonly run: () => Promise<JobRun> };
 
 /**
  * Every job, run in this order each pass and then the Postausgang's drain, which sends what they owed. Imported here,
@@ -69,22 +69,8 @@ const FIRST_PASS_DELAY_MS = MINUTE_MS;
  * nothing until `register` returns.
  */
 export function armScheduler(passes: Awaited<ReturnType<typeof loadJobs>>, heartbeat: string | undefined): void {
-  let running = false;
-  const tick = async () => {
-    // A pass slower than the hour would otherwise run beside itself over the same rows.
-    if (running) {
-      logger.warn("scheduler.pass_skipped");
-      return;
-    }
-
-    running = true;
-    try {
-      // A background pass under a trace of its own: its writes drain nothing behind a response, the pass draining last.
-      await ping(heartbeat, await runInBackground(mintTraceId(), () => runPass(passes)));
-    } finally {
-      running = false;
-    }
-  };
+  // A background pass under a trace of its own: its writes drain nothing behind a response, the pass draining last.
+  const tick = async () => ping(heartbeat, await runInBackground(mintTraceId(), () => runPass(passes)));
 
   const first = setTimeout(() => void tick(), FIRST_PASS_DELAY_MS);
   const handle = setInterval(() => void tick(), PASS_INTERVAL_MS);
@@ -119,8 +105,6 @@ async function runPass({ jobs, drain, takeDrainCounts }: Awaited<ReturnType<type
   for (const { name, run } of jobs) {
     try {
       const jobRun = await run();
-      if (jobRun === undefined) continue;
-
       counts[name] = jobRun.count;
       if (jobRun.error !== undefined) failed(name, jobRun.error);
       else if (jobRun.open > 0) failures.push(`${name} left ${String(jobRun.open)}`);

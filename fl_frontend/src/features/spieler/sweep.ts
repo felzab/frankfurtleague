@@ -13,6 +13,5 @@ import { identitySweepErasure } from "@/core/generated/client/sdk";
 export async function runErasureSweep() {
   const counts = await identitySweepErasure();
 
-  // Spread into a plain object: the generated interface declares no index signature, which the scheduler's count reads.
-  return { count: { ...counts }, open: counts.failed };
+  return { count: counts, open: counts.failed };
 }

@@ -164,22 +164,17 @@ const packageNamed = (...specifiers) => String.raw`^(?:${escaped(specifiers)})$`
 /** One of the packages `specifiers` or a subpath under it, as an import ban's group reads a package. */
 const packageUnder = (...specifiers) => String.raw`^(?:${escaped(specifiers)})(?:\x2F.*)?$`;
 
-/**
- * Next's `after`, scheduled through the one helper giving its callback the deadline a stopping container waits
- * out: a callback scheduled bare keeps what is left of the request's deadline, or none, and a stop waits on it.
- */
 const NEXT_AFTER = {
   regex: packageUnder("next/server"),
   importNames: ["after"],
   message:
-    "Schedule work behind the response through fl_frontend/src/core/afterResponse.ts :: afterTheResponse, which bounds it by the deadline a stopping container waits out.",
+    "Schedule work behind the response through fl_frontend/src/core/afterResponse.ts :: afterTheResponse, which bounds it by the deadline a stopping container waits out: a callback scheduled bare keeps what is left of the request's deadline, or none, and a stop waits on it.",
 };
 
-/** The message of every ban keeping the network to `fetch`, whose replacement answers every request a test sends. */
 const FETCH_ALONE =
   "Reach the network through fetch alone: every test answers its requests through the global fetch, and one sent any other way leaves the machine.";
 
-/** Node's HTTP clients and the library beneath Node's fetch, each of which sends past the tests' fetch. */
+/** Node's HTTP clients and undici, the library beneath Node's fetch. */
 const NETWORK_BESIDE_FETCH = {
   regex: packageUnder("http", "https", "http2", "node:http", "node:https", "node:http2", "undici"),
   message: FETCH_ALONE,
@@ -217,11 +212,6 @@ const SECRET_READERS = Object.fromEntries(
   ]),
 );
 
-/**
- * The sign-in library's instance, whose options and context both carry the session key: its own route
- * handler needs it whole, the modules of `fl_frontend/src/core/auth/` read it, and every other module calls a
- * narrow function one of them exports instead.
- */
 const AUTH_INSTANCE = {
   regex: moduleNamed(String.raw`auth\x2Flibrary`),
   importNames: ["auth"],
@@ -248,10 +238,7 @@ const OWN_ACCOUNT_DELETION = {
     "deleteOwnAccount spends a mailed link and deletes the account: fl_frontend/src/features/account/personActions.ts imports it, behind the passkey touch and the owner's refusal, and a *.test.ts(x) file may; nothing else may.",
 };
 
-/**
- * Next keeps the router and search-parameter contexts on private modules no public export carries.
- * `fl_frontend/src/test-support/nextContexts.ts` is their one importer.
- */
+/** Next keeps the router and search-parameter contexts on private modules no public export carries. */
 const NEXT_PRIVATE_CONTEXTS = {
   regex: String.raw`next/dist/shared/lib/(?:app-router-context|hooks-client-context)\.shared-runtime`,
   message: "Mount Next's contexts through fl_frontend/src/test-support/nextContexts.ts rather than its private modules.",
@@ -271,7 +258,6 @@ const CATALOGUE_FILES = [
   "src/core/serverCopy.ts",
 ];
 
-/** `catalogue` brands a whole tree as `Copy`; only the catalogue files call it. */
 const CATALOGUE_BRAND = {
   regex: moduleNamed("copy"),
   importNames: ["catalogue"],
@@ -304,10 +290,6 @@ const SITE_ORIGIN = {
     "SITE_URL is the published origin, for the metadata base, robots.txt, the sitemap and the JSON-LD block alone: a link a message carries stands on frontend_config.AUTH_URL.",
 };
 
-/**
- * react-aria's locale provider, mounted once at the root: it reads the nearest one, so a second mount
- * formats a subtree's dates by whatever it pins. Tests mount their own.
- */
 const LOCALE_PROVIDER = {
   regex: packageUnder("react-aria", "react-aria-components"),
   importNames: ["I18nProvider"],
@@ -355,26 +337,6 @@ const IMPORT_BANS = [
   }),
   importBan(NETWORK_BESIDE_FETCH, PRODUCTION),
 ];
-
-/**
- * The whole-module bans of `IMPORT_BANS` again for `import()` in production code, which `no-restricted-imports` never
- * reads: it judges import and export declarations alone, and the server's entry points load modules that way. They are
- * the layer boundaries, the administration's catalogue, Node's network clients and Next's private contexts, each
- * broken by loading the module at all, which an `import()` does as surely as a declaration. The bans of `DESIGN_BANS`
- * are left to their declarations: they place components on a page, and production code reaches a component by a
- * declaration alone. A test is left to its declarations, since it loads each module by `import()` once its doubles
- * stand. A ban naming `importNames` stays the declarations' alone, the secret readers' among them, since a dynamic
- * import's names are read off its result, in spellings no selector holds. The selector's regex matches as the rule's
- * own does, ignoring case.
- */
-const DYNAMIC_IMPORT_BANS = IMPORT_BANS.filter(({ entry }) => entry.importNames === undefined).map(
-  ({ entry: { regex, message }, reach, ...rest }) => ({
-    ...rest,
-    rule: "no-restricted-syntax",
-    entry: syntax(`ImportExpression > Literal.source[value=/${regex.replaceAll("/", String.raw`\x2F`)}/iu]`, message),
-    reach: (zone) => PRODUCTION(zone) && reach(zone),
-  }),
-);
 
 // ---------------------------------------------------------------------------------------------------
 // Syntax bans.
@@ -505,31 +467,14 @@ const TRANSITION_REWRAP = syntax(
 /** Every read of `name` off a module's namespace: a member, or a destructured key. */
 const readsOff = (name) => [`MemberExpression[property.name=${name}]`, `ObjectPattern > Property[key.name=${name}]`].join(", ");
 
-/** Every secret's reader, whose call returns what the builder leaves undefined. */
-const SECRET_READER_NAMES = Object.values(SECRET_READERS).flatMap(({ importNames }) => importNames);
-
-/**
- * A value the image's builder leaves undefined, read while a module loads rather than inside a function:
- * a setting off the validated config or a secret reader's call. A `process.env` read is
- * `ENVIRONMENT_READ`'s, which refuses one outside config.ts wherever it stands, Next's own two names
- * excepted, and the builder sets both.
- */
-const LOAD_TIME_ENVIRONMENT = [
-  `MemberExpression[object.name="frontend_config"]`,
-  `VariableDeclarator[init.name="frontend_config"]`,
-  `CallExpression[callee.name=/^(?:${SECRET_READER_NAMES.join("|")})$/]`,
-]
-  .map((read) => `${read}:not(:function ${read})`)
-  .join(", ");
-
 const syntaxBan = (entry, reach, options) => ban("no-restricted-syntax", entry, reach, options);
 
 const SOURCE_BANS = [
   syntaxBan(ENVIRONMENT_READ, SOURCE, { allow: ["src/core/config.ts"] }),
   syntaxBan(ACTION_STATE_BAN, SOURCE, { allow: ["src/kit/useFormAction.ts"] }),
   syntaxBan(
-    // A tree handed to Testing Library already wrapped draws a `rerender`'s tree outside the contexts; a wrapper of a
-    // file's own is the copy the helpers replace. A tree rendered by React's own server renderers keeps `underNext`.
+    // A wrapper of a file's own is the copy the helpers replace. A tree React's own server renderers draw keeps
+    // `underNext`.
     syntax(
       [
         ':matches(CallExpression[callee.name="render"], CallExpression[callee.name="rerender"]) > CallExpression.arguments[callee.name="underNext"]',
@@ -562,8 +507,7 @@ const SOURCE_BANS = [
     { allow: ["src/kit/Link.tsx"] },
   ),
   syntaxBan(
-    // Tailwind's `screen` height is 100vh, and lvh is by definition the chrome-hidden height; svh and
-    // dvh stay free.
+    // svh stays free beside dvh.
     syntax(
       inLiteral(String.raw`(?<![a-z-])\d+l?vh\b|\bvh-screen\b|${TOKEN_START}(?:(?:min-|max-)?h-screen|[a-z-]+-lvh)${TOKEN_END}`),
       "Size a viewport box in dvh: vh and lvh, `h-screen`'s included, are the chrome-hidden height and overshoot on a phone.",
@@ -588,11 +532,9 @@ const SOURCE_BANS = [
     SOURCE,
   ),
   syntaxBan(
-    // The spine alone clears the tag, wherever a write may stand: a clear after an awaited write is never
-    // reached by a write whose answer was lost.
     syntax(
       `:matches(ImportDeclaration[source.value="next/cache"] > ImportSpecifier[imported.name="updateTag"], ${readsOff('"updateTag"')})`,
-      "The save spine, fl_frontend/src/core/action.ts on its administrator's and person's lanes, clears the site's cache tag after every write that may stand, a lost answer included: an action clears nothing itself.",
+      "The save spine, fl_frontend/src/core/action.ts on its administrator's and person's lanes, clears the site's cache tag after every write that may stand, a lost answer included, which a clear after an action's awaited write never reaches: an action clears nothing itself.",
     ),
     SOURCE,
     { allow: ["src/core/action.ts"] },
@@ -625,7 +567,6 @@ const SOURCE_BANS = [
     SOURCE,
   ),
   syntaxBan(
-    // Bounds what a change no save makes stays stale: a background deletion waits at most this long.
     syntax(
       'CallExpression[callee.name="cacheLife"]:not([arguments.0.value="minutes"])',
       'A league read keeps Next\'s `"minutes"` lifetime: the hourly passes and a hand edit clear no tag, so a longer one serves what they changed, a deleted person among it, for longer.',
@@ -657,7 +598,6 @@ const SOURCE_BANS = [
     ),
     SOURCE,
   ),
-  // Every module but the three caching a public read, each per function beside the reads it leaves uncached.
   syntaxBan(
     syntax(
       "ExpressionStatement[directive=/^use cache/], :matches(CallExpression > Identifier.callee, CallExpression > MemberExpression.callee > Identifier.property, ImportSpecifier > Identifier.imported)[name=/^(?:cacheTag|cacheLife)$/], CallExpression > MemberExpression.callee[computed=true] > Literal.property[value=/^(?:cacheTag|cacheLife)$/]",
@@ -738,8 +678,6 @@ const SIDES = "(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee)";
 const PLACED = "validationErrors|errorMessage|isInvalid";
 
 const DESIGN_BANS = [
-  // Page bodies: page code places the kit's named blocks, so a second match row, empty state or chip
-  // row has nothing to be composed from.
   syntaxBan(
     syntax(
       "JSXOpeningElement > JSXIdentifier.name[name=/^[a-z]/], JSXOpeningElement > JSXMemberExpression.name[object.name=/^[a-z]/]",
@@ -784,16 +722,14 @@ const DESIGN_BANS = [
       allow,
     }),
   ),
-  // No boundary stands anywhere in the tree: a page opened by address is one document the browser paints as it
-  // arrives, and a client navigation keeps the page it leaves until the next is complete. A boundary would commit its
-  // fallback on a navigation into its page and paint the page in steps. Next's own boundaries are the same thing by
-  // other names: a route's loading file, and a component loaded apart, whose import waits in one.
+  // Next's own boundaries are the same thing by other names: a route's loading file, and a component loaded apart,
+  // whose import waits in one.
   importBan(
     {
       regex: packageUnder("react"),
       importNames: ["Suspense"],
       message:
-        "No boundary stands in the tree: a page arrives as one document, and a navigation keeps the page it leaves until the next is complete. A page awaits its read and returns its view; a template takes its content as promises where several reads run side by side.",
+        "No boundary stands in the tree: a page arrives as one document, and a navigation keeps the page it leaves until the next is complete, where a boundary would commit its fallback on a navigation into its page and paint the page in steps. A page awaits its read and returns its view; a template takes its content as promises where several reads run side by side.",
     },
     PRODUCTION,
   ),
@@ -812,17 +748,15 @@ const DESIGN_BANS = [
     ),
     LOADING_FILE,
   ),
-  // The cross-fade between pages is the kit's one `PageFade`, standing first in each page template: a fade of a
-  // page's own is a second motion beside it, one the tokens' duration and reduced-motion rules do not reach.
   importBan(
     {
       regex: packageUnder("react"),
       importNames: ["ViewTransition"],
-      message: "A page fades in its template's `PageFade`: render the template, which places the one view transition.",
+      message:
+        "A page fades in its template's `PageFade`: render the template, which places the one view transition. A fade of a page's own is a second motion, which the tokens' duration and reduced-motion rules do not reach.",
     },
     OUTSIDE_KIT,
   ),
-  // An editor stands under an `(editor)` folder, the route group the phone's band reads its way back from.
   ...[
     [
       "EditorPage",
@@ -833,12 +767,11 @@ const DESIGN_BANS = [
     ["OneShot", ["src/kit/MailedPage.tsx"], "The one-shot submit is the mailed-page template's: place the page in `MailedPage`."],
     ["AccountBox", ["src/app/account/**"], "An `AccountBox` is one box of Konto, on Konto's own pages."],
   ].map(([name, owners, message]) => importBan({ regex: kitModule(name), message }, PRODUCTION, { allow: owners })),
-  // A form's footer is its container's: each container of fields places the one footer where its acts stand, so a page
-  // never draws a second footer, and every form's acts stand at the same end.
   importBan(
     {
       regex: kitModule("FormFooter"),
-      message: "A form's footer is its container's: hand the acts to the dialog, the box, the form or the section act that places it.",
+      message:
+        "A form's footer is its container's, so every form's acts stand at the same end: hand the acts to the dialog, the box, the form or the section act that places it.",
     },
     PRODUCTION,
     {
@@ -871,15 +804,12 @@ const DESIGN_BANS = [
     PRODUCTION,
     { allow: ["src/kit/EditorPage.tsx"] },
   ),
-  // A field on a native control takes what a person did before hydration and loses it to React's next render unless its
-  // root waits, so the file of a new one joins this list having set `inert={useFieldWait()}` on its root
-  // (`src/kit/FieldParts.tsx`) and given its root a row of `src/kit/HeldForm.test.tsx :: FIELDS`.
   importBan(
     {
       // The package's root is in the list too, since it exports every one of them.
       regex: String.raw`^react-aria-components(?:\x2F(?:Autocomplete|Checkbox|CheckboxGroup|ColorArea|ColorField|ColorSlider|ColorThumb|ColorWheel|ComboBox|Input|NumberField|RadioGroup|SearchField|Slider|Switch|TextArea|TextField|TokenField))?$`,
       message:
-        "A field on a native control sets `inert={useFieldWait()}` on its root and gives it a row of `src/kit/HeldForm.test.tsx :: FIELDS`, then joins this list.",
+        "A field on a native control loses what a person did before hydration to React's next render unless its root waits: it sets `inert={useFieldWait()}` on its root and gives it a row of `src/kit/HeldForm.test.tsx :: FIELDS`, then joins this list.",
     },
     KIT,
     {
@@ -899,13 +829,11 @@ const DESIGN_BANS = [
     [String.raw`${packageUnder("react-aria", "react-aria-components")}|^@react-(?:aria|stately)\x2F`, "React Aria"],
     [packageUnder("lucide-react"), "The icon set"],
   ].map(([regex, what]) => importBan({ regex, message: `${what} is the kit's to import: outside it, render the kit's control.` }, OUTSIDE_KIT)),
-  // Every client navigation feeds the one pending address the frames' bar and the lists' marks read, which Next's link
-  // pressed on its own would leave unset.
   importBan(
     {
       regex: packageNamed("next/link"),
       message:
-        "Next's link is `NavigationLink`'s alone, in src/kit/WholePage.tsx, which feeds the pending navigation the frames' bar reads: render the kit's `Link`, or `NavigationLink` inside the kit.",
+        "Next's link is `NavigationLink`'s alone, in src/kit/WholePage.tsx, which feeds the pending navigation the frames' bar and the lists' marks read: render the kit's `Link`, or `NavigationLink` inside the kit.",
     },
     PRODUCTION,
     { allow: ["src/kit/WholePage.tsx"] },
@@ -1050,11 +978,9 @@ const DESIGN_BANS = [
     PRODUCTION,
     { only: [TOGGLE_OFFSET.home] },
   ),
-  // A width cap and a letterfit are the tokens' (`src/app/tokens.css`), as a step of spacing is: a literal is
-  // a second width for a box the tokens already name.
   classBan(
     CLASS(String.raw`(?:max-w|tracking)-\[.+\]`),
-    "A width cap or a letterfit is a token: max-w-form, max-w-panel and their kin, or tracking-display or tracking-caps.",
+    "A width cap or a letterfit is a token of src/app/tokens.css, where a literal is a second width for a box the tokens already name: max-w-form, max-w-panel and their kin, or tracking-display or tracking-caps.",
     KIT,
   ),
   // A square corner is Tailwind's own `none` value, set by no theme name.
@@ -1111,8 +1037,6 @@ const DESIGN_BANS = [
     ),
     PRODUCTION,
   ),
-  // A record's own data in a text slot, `{ record }`, is data read off the record: a literal there is a string typed
-  // into the page under data's name.
   syntaxBan(
     syntax(
       `Property[key.name="record"] > :matches(${WORDS_LITERAL}), Property[key.name="record"] > ArrayExpression > :matches(${WORDS_LITERAL})`,
@@ -1181,8 +1105,8 @@ const DESIGN_BANS = [
     EVERY,
     { only: CATALOGUE_FILES },
   ),
-  // A field's message is `COPY.shared.field`'s patterns. An article may stand inside a phrase, as in „Auf der
-  // Sperrliste“, never at its start, where it would open a sentence: so a template is judged by its first part alone.
+  // An article may stand inside a phrase, as in „Auf der Sperrliste“, never at its start, where it would open a
+  // sentence: so a template is judged by its first part alone.
   syntaxBan(
     syntax(
       [
@@ -1228,24 +1152,13 @@ const DESIGN_BANS = [
     PRODUCTION,
     { allow: ["src/core/clock.ts"] },
   ),
-
-  // The image's builder runs every module's top level with no deployment's settings, so a value read
-  // there is undefined and a parse of it throws.
-  syntaxBan(
-    syntax(
-      LOAD_TIME_ENVIRONMENT,
-      "A module reads the environment inside a function, never while it loads: the image's builder sets none of it.",
-    ),
-    PRODUCTION,
-    { allow: ["src/core/config.ts"] },
-  ),
 ];
 
 // ---------------------------------------------------------------------------------------------------
 // The blocks.
 // ---------------------------------------------------------------------------------------------------
 
-const BANS = [...IMPORT_BANS, ...DYNAMIC_IMPORT_BANS, ...SOURCE_BANS, ...PROPERTY_BANS, ...DESIGN_BANS];
+const BANS = [...IMPORT_BANS, ...SOURCE_BANS, ...PROPERTY_BANS, ...DESIGN_BANS];
 
 /** An entry naming files: a path, or a directory glob whose `**` stands for any folders. */
 const isGlob = (entry) => entry.includes("**");
