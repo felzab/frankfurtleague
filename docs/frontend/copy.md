@@ -34,7 +34,8 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
   `spielplan`, a squad row's in `kader` and a line-up's in `aufstellung`. Each other audience's
   constant holds only what that audience alone reads. A module imports `COPY` and the constants of
   the audiences whose pages it serves.
-- **`ADMIN_COPY` is imported only by the administration**, as lint holds.
+- **`ADMIN_COPY` is imported only by the administration**, as lint holds outside the modules its ban
+  allows; `fl_frontend/eslint.config.mjs :: ADMIN_CATALOGUE` says what keeps each of those.
 - **A text is typed once.** A key needing words another key holds reads that key's constant, so one
   text may stand under a key for each place that looks it up, as „Gespeichert“ does.
 - **A string only the server reads stands in the server's own object**,
@@ -122,7 +123,9 @@ panel, and no menu carries a hint.
 ## A recurring job takes its fixed pattern
 
 Each pattern is an entry of `COPY.shared`; what the entry cannot say is when it applies. Where the
-kit places an answer, its module's docstring says.
+kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.tsx`,
+`fl_frontend/src/kit/PressAct.tsx`, `fl_frontend/src/kit/useFormAction.ts`,
+`fl_frontend/src/kit/EditorBar.tsx`, `fl_frontend/src/kit/StatusCard.tsx`).
 
 - **A field message** is one of `field`'s patterns, whether the form's own check or the backend's
   rule refused the value, filled with the bounds the rule names („Höchstens 11“ under the Startelf's
@@ -181,7 +184,8 @@ kit places an answer, its module's docstring says.
   are, beside „Verwerfen“, so a question's way back is one word on every screen. What the act rests
   on stands under the sentence, or under the question where it has none, as facts rows, never inside
   it: a move's old and new slot, the season a switch leaves and takes, the counts an act removes,
-  and whom the act mails. A danger row's line under its name follows the same rule.
+  and whom the act mails. An editor's or a dialog's danger row carries the same sentence under its
+  name, and none where the question already says it.
 - **A status card** is a mark, a title and its way on, with no sentence save the one the next bullet
   names: a not-found, an error, a state with nothing to show yet, and every end of a page a mail
   opens. An error card's way on is `verb.retry`; where no frame stands around the card, `end.toHome`
