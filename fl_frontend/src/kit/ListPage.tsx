@@ -2,6 +2,7 @@ import { Card } from "./Card";
 import { CardGrid } from "./CardGrid";
 import { Dialog } from "./Dialog";
 import { actLabel } from "./dialogAct";
+import { ActScope } from "./DialogOverlay";
 import { EmptyBox } from "./EmptyState";
 import { Filters } from "./Filters";
 import { Link } from "./Link";
@@ -289,31 +290,34 @@ export function ListPage({
     <RailPage {...head}>
       {/* A list searched on the server opens on the search its address holds. */}
       <ListQueryScope initial={search?.address?.value}>
-        {/* One toolbar row: the search at a reading width, the filters beside it, the create act at the row's
+        {/* A row's act that removes its row leaves the focus on the list's first control, the toolbar's where it has one. */}
+        <ActScope>
+          {/* One toolbar row: the search at a reading width, the filters beside it, the create act at the row's
             end; on a phone the search keeps the width and the buttons share the next line. */}
-        {hasToolbar && (
-          <div className={toolbarRow()}>
-            {search !== undefined && <ListSearchField {...search} />}
-            {filters !== undefined && <FiltersOnceRead filters={filters} />}
-            {(side !== undefined || create !== undefined) && (
-              <ToolbarActs>
-                {side !== undefined && (
-                  <ToolbarActOnceRead
-                    act={side}
-                    side
-                  />
-                )}
-                {create !== undefined && <ToolbarActOnceRead act={create} />}
-              </ToolbarActs>
-            )}
-            {link !== undefined && (
-              <div className="ms-auto">
-                <LinkOnceRead link={link} />
-              </div>
-            )}
-          </div>
-        )}
-        <ListBody list={list} />
+          {hasToolbar && (
+            <div className={toolbarRow()}>
+              {search !== undefined && <ListSearchField {...search} />}
+              {filters !== undefined && <FiltersOnceRead filters={filters} />}
+              {(side !== undefined || create !== undefined) && (
+                <ToolbarActs>
+                  {side !== undefined && (
+                    <ToolbarActOnceRead
+                      act={side}
+                      side
+                    />
+                  )}
+                  {create !== undefined && <ToolbarActOnceRead act={create} />}
+                </ToolbarActs>
+              )}
+              {link !== undefined && (
+                <div className="ms-auto">
+                  <LinkOnceRead link={link} />
+                </div>
+              )}
+            </div>
+          )}
+          <ListBody list={list} />
+        </ActScope>
       </ListQueryScope>
     </RailPage>
   );

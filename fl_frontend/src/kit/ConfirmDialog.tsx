@@ -10,7 +10,7 @@ import { COPY } from "@/core/copy/shared";
 
 import { Button } from "./Button";
 import { askingLook } from "./buttonStyles";
-import { DialogOverlay } from "./DialogOverlay";
+import { DialogOverlay, useFocusAfterTouch } from "./DialogOverlay";
 import { Facts } from "./Facts";
 import { FormFooter } from "./FormFooter";
 import { toastAnswer } from "./Toast";
@@ -149,6 +149,7 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
     setRefusal(null);
   }
   const touched = usePasskeyTouch(touch !== undefined);
+  const touchSent = useFocusAfterTouch();
   const act = answering(
     touched(async () => (await onConfirm()) ?? HANDED),
     router.refresh,
@@ -164,6 +165,7 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
       // Closed in the press, outside the transition whose updates wait for the whole act, so that React lifts the
       // modal's `inert` before the touch's first `await` resumes and the browser asks.
       setOpen(false);
+      touchSent();
       startAct(async () => toast(await act(undefined)));
       return;
     }
@@ -173,8 +175,7 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
       // An update after the `await` commits outside the transition unless it opens one of its own.
       startAct(() => {
         if (answer.ok) setOpen(false);
-        // A passkey sheet the person closed leaves the question standing with no line: the act never ran.
-        else if (answer.closed !== true) setRefusal(answerLine(answer));
+        else setRefusal(answerLine(answer));
       });
       // A refusal stands in the question's own line.
       if (answer.ok) toast(answer);
@@ -225,18 +226,14 @@ export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
     </DialogOverlay>
   );
   if (trigger === undefined) return overlay;
-  // A locked act's button stands alone: inside the trigger, its press would open the question behind the reason.
-  if (trigger.locked !== undefined && words !== null)
-    return (
-      <TriggerButton
-        trigger={trigger}
-        tone={words.tone}
-      />
-    );
   return (
     <DialogTrigger
       isOpen={isOpen}
-      onOpenChange={setOpen}>
+      // A locked act's press answers with its reason alone, its button kept one element as the lock comes and goes, so
+      // the focus it holds stays on it.
+      onOpenChange={(next) => {
+        if (trigger.locked === undefined) setOpen(next);
+      }}>
       {words !== null && (
         <TriggerButton
           // A touched act runs after its question closed, so its trigger is where it shows busy.

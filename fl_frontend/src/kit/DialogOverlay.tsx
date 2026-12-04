@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 import { Modal, ModalOverlay } from "react-aria-components/Modal";
+import { FocusScope, useFocusManager } from "react-aria/FocusScope";
 
 import { tv } from "./tv";
 
@@ -25,6 +28,33 @@ const dialogBox = tv({
     },
   },
 });
+
+/**
+ * A part of a page whose first control takes the focus once a dialog's act inside it has removed the control that
+ * opened the dialog, which React Aria's restore falls back to rather than the page's top.
+ */
+export function ActScope({ children }: { children: ReactNode }) {
+  return <FocusScope>{children}</FocusScope>;
+}
+
+/**
+ * Marks a touched act sent, so that a dialog its act removes with the opener hands the focus to its `ActScope` as it
+ * goes, since it closed before the touch and React Aria gave the focus back to the opener while it still stood.
+ */
+export function useFocusAfterTouch() {
+  const scope = useFocusManager();
+  const done = useRef(false);
+  useEffect(
+    () => () => {
+      const focused = document.activeElement;
+      if (done.current && (focused === null || focused === document.body)) scope?.focusFirst({ tabbable: true });
+    },
+    [scope],
+  );
+  return () => {
+    done.current = true;
+  };
+}
 
 /**
  * The overlay every dialog stands in, its wrapper as tall as the visible window, so that the box stays centred and
