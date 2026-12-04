@@ -18,10 +18,7 @@ import type { Metadata } from "next";
 
 const WORDS = SERVER_COPY.bewerbung.end;
 
-/**
- * The landing's read, on a request, which names the season whose window runs today and the day the next one opens: the
- * build reaches no backend.
- */
+/** The landing's read, on a request, so the build reaches no backend. */
 async function readOnRequest(): Promise<FLLandingResponse> {
   await connection();
   return readLanding();
@@ -29,7 +26,6 @@ async function readOnRequest(): Promise<FLLandingResponse> {
 
 export async function generateMetadata(): Promise<Metadata> {
   const row = ROUTES.bewerbungRoot;
-  // The seasoned address's title while a season's form stands here, the footer's word while none does.
   return metadataFor(readOnRequest(), ({ bewerbung_window: window }) =>
     pageMetadata(row, { title: window === null ? COPY.shared.bewerbung : row.title(window.saison_id) }),
   );
@@ -43,10 +39,6 @@ async function readState(): Promise<MailedState> {
   return { state: "end", tone: "info", title: opensOn === null ? WORDS.closed : WORDS.opensOn(dayOf(opensOn)), next: TO_HOME };
 }
 
-/**
- * `/bewerbung`, the application's address naming no season, which the footer links to: the form of the season whose
- * window runs today, drawn in place as `/bewerbung/<saison>` draws it, and the closed card while none runs.
- */
 export default function BewerbungRootPage() {
   return <MailedPage page={readState()} />;
 }

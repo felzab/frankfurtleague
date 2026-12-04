@@ -9,23 +9,17 @@ import { posted } from "@/test-support/posted";
 
 import { SUBMITTED } from "./ends";
 
-/** The token the form posts, which Cloudflare judges. */
 const TOKEN = "token";
 
-/**
- * Cloudflare's check, asked over the network by the real `core/turnstile.ts`: it passes the form's own token on its own
- * address and answers nothing else, which fails the case.
- */
 const siteverify = serveHost("https://challenges.cloudflare.com", ({ method, url, body }) =>
   method === "POST" && url.pathname === "/turnstile/v0/siteverify" && (body as { response?: string } | undefined)?.response === TOKEN
     ? { success: true, "error-codes": [] }
     : undefined,
 );
-// The application's one write; anything else is unanswered and fails the case.
 const backend = serveBackend(({ method, path }) =>
   method === "POST" && path === "/bewerbungen" ? new Response(null, { status: 204 }) : undefined,
 );
-// A visitor with no session: the public lane reads no sign-in, only the request.
+// The public lane reads no sign-in, but it reads the request.
 doubleNextRequest();
 
 const { submitBewerbung } = await import("./submitBewerbung");
@@ -41,7 +35,6 @@ const seat = (name: string, first: string, phone: string) => ({
   [`kontakte.${name}.phone`]: phone,
 });
 
-/** The form as the browser posts a picked club's application, each box under its name. */
 const BOXES: Readonly<Record<string, string>> = {
   act: "primary",
   saison_id: "2027",
@@ -49,7 +42,6 @@ const BOXES: Readonly<Record<string, string>> = {
   [TURNSTILE_FIELD]: TOKEN,
   team_id: TEAM,
   stufengroesse: "90",
-  // „Kein weiterer Sitz“, the select's empty entry.
   "kontakte.trainer_is_also": "",
   ...seat("trainer", "Tina", "069 90009010"),
   ...seat("ansprechperson", "Anna", "069 90009020"),
@@ -73,7 +65,6 @@ const NEW_SCHOOL: Readonly<Record<string, string>> = {
   "schule.address.district": "Westend",
 };
 
-/** What the one write carried, as the backend read it. */
 const body = () => backend.sent[0]?.body as Record<string, Record<string, unknown>>;
 
 describe("the application a press sends", () => {
@@ -95,8 +86,8 @@ describe("the application a press sends", () => {
     expect(body()["schule"]).toMatchObject({ team_name: "Goethe", website_url: null });
   });
 
-  // The harm: a press whose answer was lost, sent again under another key, is a second application and three more mails.
-  // The body's own fields are the generated payload's, which tsc holds.
+  // The harm: a press whose answer was lost, sent again under another key, is a second application and three more mails;
+  // tsc holds the body's own fields to the generated payload.
   it("sends the form's replay key", async () => {
     expect(await submitBewerbung(posted(BOXES))).toStrictEqual({ ok: true, value: SUBMITTED });
 
