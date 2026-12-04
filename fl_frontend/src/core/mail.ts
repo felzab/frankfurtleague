@@ -211,11 +211,15 @@ async function drain(): Promise<void> {
     if (lease === null) return;
 
     for (const mail of mails) {
-      const report = { lease, ...(await sendHandedOut(mail)) };
+      const { status, ...attempt } = await sendHandedOut(mail);
+      const report = { lease, ...attempt };
       // The provider's name for a refusal is its own token, kept only where the endpoint takes it: the outcome stands
       // without one.
-      const { outcome } = await outboxPostResult(OutboxPostResultBody.safeParse(report).data ?? { ...report, delivery_reason: null });
+      const body = OutboxPostResultBody.safeParse(report).data ?? { ...report, delivery_reason: null };
+      const { outcome } = await outboxPostResult(body);
       state.sinceLastPass[outcome] += 1;
+      // The one record of a send given up that outlives its row, which a sign-in code's lapse deletes: never the address.
+      if (outcome === "abandoned") logger.warn("outbox.given_up", { kind: mail.data.kind, status, delivery_reason: body.delivery_reason });
     }
   }
 }
@@ -225,7 +229,7 @@ async function drain(): Promise<void> {
  * repeat of this send, and a later hand-out mints a fresh link under a key of its own
  * (https://resend.com/docs/dashboard/emails/idempotency-keys). Where this deployment holds mail, it is filed instead.
  */
-async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResultPayload, "lease">> {
+async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResultPayload, "lease"> & { status?: number }> {
   // The provider is handed the row's address byte for byte, and the ban was judged at the hand-out on that spelling:
   // a name or any other spelling around a mailbox, which the provider would still reach the mailbox inside, is given
   // up rather than sent.
@@ -269,11 +273,12 @@ async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResult
     await deliver(outbound, apiKey, traceId);
     return { id: mail.id, result: "sent", delivery_reason: null };
   } catch (error) {
-    // The row is the send's one record: the provider's own name for a refusal goes onto it, and no line.
+    // The provider's own name for a refusal goes onto the row, and its status beside it onto a give-up's line.
     return {
       id: mail.id,
       result: resultOf(error),
       delivery_reason: error instanceof MailSendError ? (error.providerErrorName ?? null) : null,
+      ...(error instanceof MailSendError ? { status: error.statusCode } : {}),
     };
   }
 }

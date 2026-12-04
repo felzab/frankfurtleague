@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { configDouble } from "@/test-support/authDoubles";
 import { networkFailure, refusal, serveBackend, serveHost } from "@/test-support/backend";
+import { captureLog } from "@/test-support/stdoutCapture";
 import { TEST_SECRETS } from "@/test-support/testEnvironment.mts";
 
 import type { FLOutboxHandout, FLOutboxResultPayload, FLOutboxResultResponse } from "./generated/client/types";
@@ -46,6 +47,8 @@ serveHost("https://api.resend.com", ({ method, url, headers, body }) => {
 
 // Varied per case: whether this deployment holds the provider's key, under the production deployment that mails.
 vi.doMock("@/core/config", () => configDouble({ APP_ENV: "production", AUTH_URL: "https://league.invalid" }, { authResendKey: () => apiKey }));
+
+const log = captureLog();
 
 const { drainOutbox, takeDrainCounts } = await import("./mail");
 
@@ -158,9 +161,25 @@ describe("one drain of the Postausgang", () => {
     expect(sends().map(({ body }) => body["to"])).toStrictEqual([handed(2).to]);
   });
 
+  /* A sign-in code's row goes with the code ten minutes after it was asked, so a refusal somebody reports the next day is
+     found on this line alone; a line naming the address would put it in the log. */
+  it("writes one line for a send given up, by its kind, its status and the provider's name, and none for a sent one", async () => {
+    claims = [{ mails: [handed(1), handed(2)], abandoned: 0 }];
+    let sent = 0;
+    provider = () => (++sent === 1 ? Response.json({ name: "validation_error" }, { status: 422 }) : { id: "re-2" });
+
+    await drainOutbox();
+
+    const givenUp = log.lines().filter(({ message }) => message === "outbox.given_up");
+    expect(givenUp.map(({ level, fields }) => [level, fields])).toStrictEqual([
+      ["WARNING", { kind: "ban", status: 422, delivery_reason: "validation_error" }],
+    ]);
+    expect(givenUp.some(({ raw }) => raw.includes(handed(1).to))).toBe(false);
+  });
+
   /* Read the wrong way round, the league's daily quota would give up every mail queued behind it, and a refusal no
-     send can repair would be retried until its deadline. The provider's name for a refusal is the row's one record of
-     why, no line beside it; a name the endpoint would refuse is dropped rather than failing the report. */
+     send can repair would be retried until its deadline. The provider's name for a refusal goes onto the row; a name
+     the endpoint would refuse is dropped rather than failing the report. */
   it.each([
     ["the daily quota", "retry", () => Response.json({ name: "daily_quota_exceeded" }, { status: 429 }), "daily_quota_exceeded"],
     ["an outage", "retry", () => new Response(null, { status: 503 }), null],
