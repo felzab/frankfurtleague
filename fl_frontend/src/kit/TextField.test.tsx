@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Form } from "react-aria-components/Form";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
+import { boxesOf, rulesOf } from "@/core/boxRules";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import {
   teamsPatchTeamSaisonBodyAddressHouseNumberRegExp,
   teamsPatchTeamSaisonBodyShorthandRegExp,
+  TeamsPutKontaktSeatBody,
   teamsPutKontaktSeatBodyFirstNameRegExp,
   teamsPutKontaktSeatBodyPhoneRegExp,
 } from "@/core/generated/zod/inputs";
@@ -158,7 +160,8 @@ describe("what the browser takes and the server refuses", () => {
         name="phone"
         kind="tel"
       />,
-      { phone: { patterns: [PHONE] } },
+      // As the server reads the write's own schema, whose shape names the telephone example.
+      rulesOf(boxesOf(TeamsPutKontaktSeatBody.pick({ phone: true }))),
       "069 9000x",
       COPY.shared.field.examplePhone,
     ],
@@ -235,24 +238,19 @@ describe("what the browser takes and the server refuses", () => {
 
 describe("a digits field", () => {
   it("takes digits alone, a letter reading „Format: 123“ at the send", async () => {
-    render(
-      <Form onSubmit={(event) => event.preventDefault()}>
-        <TextField
-          label={COPY.shared.startelf}
-          name="postcode"
-          kind="digits"
-          holds={5}
-        />
-        <Button
-          variant="primary"
-          type="submit"
-          label={COPY.shared.verb.save}
-        />
-      </Form>,
+    const sent = await pressing(
+      <TextField
+        label={COPY.shared.startelf}
+        name="nummer"
+        kind="digits"
+        holds={5}
+      />,
+      "6a",
+      // As the server reads a figure's schema, whose shape names the digits example.
+      rulesOf(boxesOf(z.object({ nummer: z.int().min(0) }))),
     );
-    await userEvent.type(screen.getByRole("textbox"), "6a");
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
     expect(screen.getByText(COPY.shared.field.format(COPY.shared.field.exampleDigits))).toBeTruthy();
+    expect(sent).not.toHaveBeenCalled();
   });
 });
 

@@ -36,9 +36,12 @@ export const handleSignIn = action({
     const asked = await codeAskedCookie(email);
     (await cookies()).set(asked.name, asked.value, asked.options);
 
-    // Counted before the gate, so a member and a stranger spend one hour alike, and a capped press schedules no send,
-    // since the plugin writes a new code before its callback and would void the one already mailed.
-    if (await codeMailCapped(email)) return { ok: false, reason: COPY.shared.failure.tooManyAttempts };
+    // Counted before the gate, so a member and a stranger spend one hour alike, and left uncaught, so a store that
+    // cannot count answers the shared failure line rather than a code reading as mailed.
+    const capped = await codeMailCapped(email);
+    // A capped press schedules no send, since the plugin writes a new code before its callback and would void the one
+    // already mailed.
+    if (capped) return { ok: false, reason: COPY.shared.failure.tooManyAttempts };
 
     // The rest of the call, behind the response: the code write, the gate and the send all sit in the
     // branch-dependent half, so no branch does any of it before the caller is answered.

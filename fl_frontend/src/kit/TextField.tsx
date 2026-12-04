@@ -92,14 +92,6 @@ const KINDS = {
   url: { type: "url", inputMode: undefined, autoComplete: "off" },
 } as const;
 
-/** The example a malformed value is shown, by kind, where its lane names none, as a name's or a minute's lane does. */
-const EXAMPLE: Partial<Record<TextFieldProps["kind"], Copy>> = {
-  email: COPY.shared.field.exampleAddress,
-  digits: COPY.shared.field.exampleDigits,
-  tel: COPY.shared.field.examplePhone,
-  url: COPY.shared.field.exampleUrl,
-};
-
 /** A digits field's own: digits alone, so anything else reads „Format: …“ at the send rather than reaching the server. */
 const DIGITS = /^[0-9]*$/u;
 
@@ -115,7 +107,7 @@ function boundsLine({ min, max }: BoxRule): Copy | undefined {
  * phrase the server's refusal puts on the box.
  */
 function judgeOf(kind: TextFieldProps["kind"], isRequired: boolean, rule: BoxRule) {
-  const example = rule.example ?? EXAMPLE[kind];
+  const { example } = rule;
   // Not the `pattern` attribute, which HTML compiles under `v`, where the contract's phone pattern is a SyntaxError a
   // browser drops in silence, and anchors whole, where JSON Schema matches anywhere; the name's `\p{L}` needs `u`.
   const patterns = example === undefined ? [] : (rule.patterns ?? []).map((source) => new RegExp(source, "u"));
@@ -151,8 +143,8 @@ export function TextField(props: TextFieldProps) {
   const constraints: Constraints = {
     maxLength,
     minLength,
-    // The two kinds whose `type` the browser judges itself; a pattern words its own message.
-    example: kind === "url" || kind === "email" ? EXAMPLE[kind] : undefined,
+    // The two kinds whose `type` the browser judges itself, a judgement no lane's rule states; a pattern words its own.
+    example: kind === "url" ? COPY.shared.field.exampleUrl : kind === "email" ? COPY.shared.field.exampleAddress : undefined,
   };
   const frame = fieldFrame({ width, holds: props.holds, inset: "full", figures: kind === "digits" || kind === "minute" });
   const field =

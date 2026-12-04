@@ -44,10 +44,7 @@ export function fieldMessage(issue: z.core.$ZodRawIssue, examples: Examples = {}
     }
   }
 
-  // A value of the wrong shape is shown the shape: the field's own example, or the address example for an address.
+  // A value of the wrong shape is shown the shape its box's example names.
   const example = examples[(issue.path ?? []).map(String).join(".")];
-  if (example !== undefined) return field.format(example);
-  if (issue.code === "invalid_format" && issue.format === "email") return field.format(field.exampleAddress);
-
-  return failure.unexpected;
+  return example === undefined ? failure.unexpected : field.format(example);
 }

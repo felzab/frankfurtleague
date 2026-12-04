@@ -249,6 +249,7 @@ export const COPY = catalogue({
       toAccount: "Zum Konto",
       toOverview: "Zur Übersicht",
       toTeams: "Zu den Teams",
+      toBewerbungen: "Zu den Bewerbungen",
     },
 
     toSpiel: "Zum Spiel",
@@ -311,7 +312,10 @@ export const COPY = catalogue({
       before: "Bisher",
       after: AFTER,
       effectiveFrom: EFFECTIVE_FROM,
+      mailTo: "E-Mail an",
     },
+    /** Every holder of a grant, as the recipients of a mail. */
+    holders: "Alle Administratoren",
     teamPair: { team1: "Team 1", team2: "Team 2" } satisfies Record<FLSpielSide, string>,
     bewerbung: "Bewerbung",
     ban: "Sperre",

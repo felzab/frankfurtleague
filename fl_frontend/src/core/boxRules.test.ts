@@ -28,7 +28,9 @@ describe("a box's rule read off its lane's input", () => {
   });
 
   it("holds the figure's bounds, an exclusive one moved a step inward", () => {
-    expect(rulesFor(z.object({ fee: z.int().gt(0).max(500) }))).toStrictEqual({ fee: { required: true, min: 1, max: 500 } });
+    expect(rulesFor(z.object({ fee: z.int().gt(0).max(500) }))).toStrictEqual({
+      fee: { required: true, min: 1, max: 500, example: COPY.shared.field.exampleDigits },
+    });
   });
 
   it("names the example its lane declares, each row of a list by `*`", () => {

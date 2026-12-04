@@ -40,11 +40,12 @@
   outline-offset: 0;
 }
 
-/* A field rings while its text holds the focus, save a read-only one and a focus on its button, which React Aria hands
-   back as a pop-up closes, and every other control under the keys alone, as WCAG 2.4.7 asks. */
+/* A field rings while its text holds the focus, and every other control under the keys alone, as WCAG 2.4.7 asks. */
+/* Not while the field's button holds the focus, which React Aria hands back to it as a pop-up closes. */
 [data-kit-focus="field"]:is(:focus, :focus-within, [data-focused]):not(button, :has(button:focus)):not([data-readonly], [data-readonly] *),
 [data-open] > [data-kit-focus="field"],
 [data-kit-focus="field"][data-focus-visible],
+/* By `:focus-visible` too, since React Aria marks neither a `next/link` anchor nor a native `summary`. */
 :is([data-kit-focus="ring"], [data-kit-focus="inset"], [data-kit-focus="text"]):is(
   [data-focus-visible],
   a:focus-visible,

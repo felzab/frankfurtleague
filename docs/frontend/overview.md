@@ -94,13 +94,14 @@ the wait decides. A `"use cache"` body may not call it, so the wait stands at it
 **Every page arrives whole**: no boundary stands in the tree, and lint refuses `Suspense`,
 `next/dynamic` and a route's `loading.tsx` (`fl_frontend/eslint.config.mjs`). A placeholder costs
 more than the read it stands for, since React holds a boundary's reveal for 300 ms after the last
-one. A browser honouring the root layout's `expect` link, Chrome and Edge from 124 and Safari from
-18.2, paints a page opened by address once its body is parsed (`fl_frontend/src/app/layout.tsx`);
-Firefox paints it as it parses it, so a list's columns that take their width from their rows
+one (`FALLBACK_THROTTLE_MS` in `react-reconciler`'s work loop). A browser honouring the root
+layout's `expect` link paints a page opened by address once its body is parsed
+(`fl_frontend/src/app/layout.tsx`). By
+[MDN's compatibility data](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel#expect),
+those are Chrome and Edge from 124, Safari from 18.2 and Firefox from 162. An older browser paints
+the page as it parses it, so a list's columns that take their width from their rows
 (`fl_frontend/src/kit/Table.tsx`) settle as the rows arrive. Where the element the link expects
-never comes, the end of parsing lifts the block. React gives up its own form of the block past 512
-kB, where holding the paint costs more than a late shift, so a page growing towards that size needs
-the same cap.
+never comes, the end of parsing lifts the block.
 
 **A client navigation keeps the page it leaves until the next one is complete**
 (`fl_frontend/src/kit/WholePage.tsx :: WholePages`). Every navigating control goes through

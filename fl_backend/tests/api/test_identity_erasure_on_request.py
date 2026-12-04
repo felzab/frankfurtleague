@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager
+from datetime import UTC
 from typing import Any, cast
 
 import pytest
@@ -261,6 +262,19 @@ class TestAGrantHoldersPendingChange:
         assert (by_operator.status_code, by_operator.json()["error_code"], untouched) == (403, Code.FOREIGN_ADDRESS_CHANGE, True)
         assert owners_status == 204
         assert ended is not None and ended["ended"]["kind"] == "discarded"
+
+    async def test_the_counts_leave_out_the_administrators_own_change_the_erasure_refuses(self, mongo_replica_set_url: str):
+        """Counted, the question would name the holders as mailed and then the press would be refused over that change."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            # The administrator's own address moving to the one erased, confirmed by the new mailbox, which tells the holders.
+            change = address_change_document(address=OPERATOR, email=IDENTIFIER, token_hash="their-own-new-address", day="2126-03-29")
+            await database[Collection.ADDRESS_CHANGES].insert_one({**change, "confirmed_at": NOW.astimezone(UTC)})
+            views = [(await posted(mongo_replica_set_url, VIEW_PATH, view_of(), by=by)).json() for by in (OPERATOR, OWNER)]
+            erasure = await posted(mongo_replica_set_url, PATH, erasure_of())
+
+        assert (erasure.status_code, erasure.json()["error_code"]) == (403, Code.FOREIGN_ADDRESS_CHANGE)
+        assert [(view["address_change"], view["tells_the_holders"]) for view in views] == [(2, False), (3, True)]
 
 
 @pytest.mark.db
