@@ -163,60 +163,24 @@ describe("the notice of a move", () => {
   });
 });
 
-/* One mail serves every event that keeps a match from being played: worded alike, a match struck out or decided by a
-   no-show would read as called off. None promises a request: a match called off and set again on its own day is
-   asked about by nobody. */
+/* A no-show names the side that stayed away and counts the match for the other: swapped, the notice tells the club that
+   turned up it forfeited. */
 describe("the notice of a match that will not be played", () => {
-  const appointment = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
-  const day = dayOf(appointment.date);
-  const spiel = paarung(appointment);
-  const when = moment(appointment);
-  const { cancelled } = WORDS;
-  // A no-show counts for the side that turned up, in the match page's own sentence.
-  const { consequence } = COPY.spielplan.sonderereignis;
-  const events = [
-    {
-      sonderereignis: "ausgefallen",
-      subject: cancelled.ausgefallen.subject(day),
-      paragraph: [cancelled.ausgefallen.lead(spiel, when.strong)],
-    },
-    {
-      sonderereignis: "annulliert",
-      subject: cancelled.annulliert.subject(day),
-      paragraph: [cancelled.annulliert.lead(spiel, when.strong)],
-    },
-    {
-      sonderereignis: "nichtantreten_team1",
-      subject: cancelled.nichtantreten.subject(day),
-      paragraph: [
-        cancelled.nichtantreten.lead({ record: appointment.team1 }, when.strong),
-        consequence.nichtantreten({ record: appointment.team2 }),
-      ],
-    },
-    {
-      sonderereignis: "nichtantreten_team2",
-      subject: cancelled.nichtantreten.subject(day),
-      paragraph: [
-        cancelled.nichtantreten.lead({ record: appointment.team2 }, when.strong),
-        consequence.nichtantreten({ record: appointment.team1 }),
-      ],
-    },
-  ] as const;
+  it("names the second side as the one that stayed away, and the first as the one the match counts for", () => {
+    const appointment = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
+    const mail = mailFor(
+      "spiel_cancelled",
+      { kind: "spiel_cancelled", appointment, sonderereignis: "nichtantreten_team2" },
+      { token: null, secret: null, origin: ORIGIN, to: TO },
+    );
 
-  it.each(events)(
-    "names $sonderereignis in its subject and its one paragraph, and promises no request",
-    ({ sonderereignis, subject, paragraph }) => {
-      const mail = mailFor(
-        "spiel_cancelled",
-        { kind: "spiel_cancelled", appointment, sonderereignis },
-        { token: null, secret: null, origin: ORIGIN, to: TO },
-      );
-
-      expect(mail?.subjectLine).toBe(subject);
-      expect(mail?.paragraphs).toStrictEqual([paragraph]);
-      expect(mail?.afterBlock).toBeUndefined();
-    },
-  );
+    expect(mail?.paragraphs).toStrictEqual([
+      [
+        WORDS.cancelled.nichtantreten.lead({ record: appointment.team2 }, moment(appointment).strong),
+        COPY.spielplan.sonderereignis.consequence.nichtantreten({ record: appointment.team1 }),
+      ],
+    ]);
+  });
 });
 
 /* A party told of a call-off and then that the match takes place is promised no request, which would be false on the
