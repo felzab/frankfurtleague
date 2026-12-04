@@ -50,7 +50,8 @@ export function Segmented<Id extends string>({
     // A radio group, since React Aria's toggle buttons pass their props through `filterDOMProps`, which drops
     // `aria-required` and `aria-invalid`.
     <RadioGroup
-      // React Aria's group keeps the name of its first render, so a row's group whose place moves is drawn anew.
+      // React Aria's group keeps the name of its first render, so a row's group whose place moves is drawn anew, which
+      // drops its shown browser-check mark and may show again a served fault already cleared.
       key={name}
       inert={useFieldWait()}
       className={fieldRoot()}
