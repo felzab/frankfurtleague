@@ -875,7 +875,7 @@ const DESIGN_BANS = [
     [
       ["DateInput", "DateSegment"],
       "(?:DateField|DatePicker|DateRangePicker|TimeField)",
-      ["src/kit/dateParts.tsx"],
+      ["src/kit/Segments.tsx"],
       "A date's segments are `Segments`' alone, which stand `inert` until the page's code runs: a digit typed sooner fails hydration.",
     ],
   ].map(([names, subpath, homes, message]) =>

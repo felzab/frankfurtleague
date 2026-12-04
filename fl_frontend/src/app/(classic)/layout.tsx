@@ -1,4 +1,4 @@
-import { Classic } from "./frame";
+import { Classic } from "./Classic";
 
 import type { ReactNode } from "react";
 
