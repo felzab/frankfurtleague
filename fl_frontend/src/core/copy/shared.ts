@@ -66,7 +66,9 @@ const SENT = "Gesendet";
 const DECLINED = "Abgelehnt";
 const DEREGISTERED = "Ausgetragen";
 const AGREED = "Zugesagt";
+const EXPIRED = "Abgelaufen";
 const FILTER = "Filter";
+const onDay = (day: CalendarDay) => `am ${formatDate(day)}`;
 
 /**
  * The words every audience reads: the kit's, the shared section's, the route titles' and the records' noun sections. It
@@ -152,7 +154,7 @@ export const COPY = catalogue({
       unconfirmed: "Unbestätigt",
       objected: "Widersprochen",
       erased: DELETED,
-      expired: "Abgelaufen",
+      expired: EXPIRED,
       agreed: AGREED,
       /** A club's decline and a referee's alike; a match called off reads as its event, „Ausgefallen“. */
       declined: DECLINED,
@@ -160,10 +162,10 @@ export const COPY = catalogue({
       linkSent: SENT,
       linkNotSent: "Nicht gesendet",
     },
-    expiredOn: (day: CalendarDay) => `Abgelaufen am ${formatDate(day)}`,
+    expiredOn: (day: CalendarDay) => `${EXPIRED} ${onDay(day)}`,
     answerBy: (day: CalendarDay) => `Antwort bis ${formatDate(day)}`,
     /** The day a state took effect, beside the chip naming the state: „am 09.11.2026“. */
-    onDay: (day: CalendarDay) => `am ${formatDate(day)}`,
+    onDay,
     afterConfirmation: "Erst nach Bestätigung",
     afterHandover: `Erst nach Übergabe der ${OWNER_TIER}`,
     reason: "Grund",
