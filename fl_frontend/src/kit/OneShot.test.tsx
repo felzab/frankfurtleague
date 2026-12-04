@@ -173,5 +173,7 @@ describe("a one-shot form's end", () => {
 
     const title = await screen.findByRole("heading", { name: end.title });
     expect(document.activeElement).toBe(title);
+    // Out of the tab order, and under the kit's focus look rather than the browser's own ring.
+    expect([title.tabIndex, title.getAttribute("data-kit-focus")]).toStrictEqual([-1, ""]);
   });
 });

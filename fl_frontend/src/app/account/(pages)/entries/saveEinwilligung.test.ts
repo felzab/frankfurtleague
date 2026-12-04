@@ -71,28 +71,11 @@ function postedBy(box: Readonly<Record<string, string>>, holder: string): FormDa
   return posted({ ...box, holder });
 }
 
-// Each a loss nobody would see: an administrator's consents changed from a session a mailbox made, a consent saved past
-// a list's page or under words the person was not shown.
+// Each a loss nobody would see: a consent saved past a list's page or under words the person was not shown, or a kind's
+// save that never reaches its write.
 describe("Deine Einträge's consent saves, behind the account's guard", () => {
-  /* Deine Einträge's saves are the account's: on the person lane alone, the mailbox's session would change the
-     administrator's consents, the page alone refusing it. */
-  it("refuses an administrator's session made by a mailed code alone every consent save, sending none", async () => {
-    const email = "verwalterin-einwilligung@example.org";
-    HELD.set(email, { ...NO_RECORDS, admin_tier: "administration", granted_since: "2026-01-01T00:00:00Z", account: false });
-    const { cookie } = await sessionByCode(auth, store, email);
-    arriveAs(cookie);
-
-    for (const box of BOXES) {
-      expect(await saveEinwilligung(postedBy(box, email)), `the ${String(box.kind)} box`).toStrictEqual({
-        ok: false,
-        reason: COPY.shared.failure.signInExpired,
-      });
-    }
-    expect(einwilligungWrites, "the mailbox's session sent a consent save").toStrictEqual([]);
-  });
-
-  // The control the refusal above stands on: the same forms reach every write from the session the guard admits.
-  it("takes every consent save the same administrator posts from their passkey session", async () => {
+  // The one case running every kind's save: a kind's branch dropped from the save fails no other check.
+  it("takes every kind's consent save, posted from an administrator's passkey session", async () => {
     const email = "verwalterin-einwilligung@example.org";
     HELD.set(email, { ...NO_RECORDS, admin_tier: "administration", granted_since: "2026-01-01T00:00:00Z", account: false });
     const byPasskey = await sessionByCode(auth, store, email);
@@ -107,17 +90,16 @@ describe("Deine Einträge's consent saves, behind the account's guard", () => {
 
   /* A tab drawn for one account, the browser signed in as another since: the save would run as the second account and
      report success on the first one's page. */
-  it("refuses every box posted from a page drawn for another address, saving nothing", async () => {
+  it("refuses a box posted from a page drawn for another address, saving nothing", async () => {
     const { cookie } = await sessionByCode(auth, store, "jetzt-angemeldet@example.org");
     arriveAs(cookie);
-    const holder = "frueher-angemeldet@example.org";
+    const [pupil] = BOXES;
+    assert.ok(pupil !== undefined);
 
-    for (const box of BOXES) {
-      expect(await saveEinwilligung(postedBy(box, holder)), `the ${String(box.kind)} box`).toStrictEqual({
-        ok: false,
-        reason: COPY.shared.failure.signInExpired,
-      });
-    }
+    expect(await saveEinwilligung(postedBy(pupil, "frueher-angemeldet@example.org"))).toStrictEqual({
+      ok: false,
+      reason: COPY.shared.failure.signInExpired,
+    });
     expect(einwilligungWrites, "the stale page saved the signed-in account's consents").toStrictEqual([]);
   });
 

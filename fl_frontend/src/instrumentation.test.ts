@@ -28,7 +28,7 @@ const NOTHING_HANDED_OUT = { lease: null, mails: [], abandoned: 0 };
 /** One owed mail as the backend hands it out, which the drain sends. */
 const OWED_MAIL: FLOutboxHandout = {
   id: "6890a1b2c3d4e5f607510001",
-  to: "person@schule.de",
+  to: "person@schule.example.org",
   data: { kind: "deletion_notice", saison_id: null },
   secret: null,
   token: null,
@@ -185,7 +185,7 @@ beforeEach(async () => {
   const { adapter } = await auth.$context;
   await adapter.create({
     model: "user",
-    data: { email: "konto@schule.de", emailVerified: true, name: "", createdAt: new Date(), updatedAt: new Date() },
+    data: { email: "konto@schule.example.org", emailVerified: true, name: "", createdAt: new Date(), updatedAt: new Date() },
   });
   vi.useFakeTimers({ toFake: ["setInterval", "setTimeout"] });
 });
