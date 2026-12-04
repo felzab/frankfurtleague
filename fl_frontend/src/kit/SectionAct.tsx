@@ -12,7 +12,7 @@ import { FormFooter } from "./FormFooter";
 import { toastAnswer } from "./Toast";
 import { statusOf, useFormAction } from "./useFormAction";
 
-import type { ActionAnswer } from "@/core/action";
+import type { ActionAnswer, SaveQuestion } from "@/core/action";
 import type { Copy } from "@/core/copy";
 import type { ReactNode } from "react";
 import type { ConfirmWords } from "./ConfirmDialog";
@@ -24,7 +24,11 @@ type Sending = {
   act: ActWords<DoneVerb>;
   /** The done act's toast where its verb's done word does not say it, such as „Link gesendet“ for a link sent. */
   done?: Copy;
-  run: () => Promise<ActionAnswer>;
+  /**
+   * The write, which may answer `ask` where its own dry run owes a question, such as whom it mails: once the person
+   * confirms it, the press is sent again with the question's `confirm`.
+   */
+  run: (confirm?: string) => Promise<ActionAnswer>;
   label?: never;
   press?: never;
   /** The question it asks before it runs; its button then carries the question's verb and tone. */
@@ -51,8 +55,11 @@ const NO_INPUTS: ReadonlyArray<unknown> = [];
 const sameInputs = (now: ReadonlyArray<unknown>, then: ReadonlyArray<unknown>) =>
   now.length === then.length && now.every((value, index) => Object.is(value, then[index]));
 
-/** What a press hands the one form action: the pressed act's `run`, and the word its toast says once done. */
-type Press = { run: () => Promise<ActionAnswer>; done: Copy };
+/**
+ * What a press hands the one form action: the pressed act's `run`, its verb, the word its toast says once done, and
+ * the token of the question confirmed, on the press sent again.
+ */
+type Press = { run: (confirm?: string) => Promise<ActionAnswer>; verb: DoneVerb; done: Copy; confirm?: string };
 
 /** One act's button, behind its question where it asks one; its own component, since its lock is read by a hook. */
 function ActButton({ item, isBusy, onPress }: { item: SectionActItem; isBusy: boolean; onPress: () => void }) {
@@ -112,16 +119,23 @@ export function SectionAct({
   // One answer for every plain act, cleared as Next hides the page; a question's act runs inside its question, which
   // shows its refusal and says its done act in a toast, so its press only clears the line of the act before.
   const { answer, submit, reset, isPending } = useFormAction(
-    async ({ run, done }: Press) => {
-      const answered = await run();
+    async ({ run, done, confirm }: Press) => {
+      const answered = await run(confirm);
       if (answered.ok) toastAnswer(answered, done);
       return answered;
     },
     { resetOnLeave: true },
   );
   // The inputs of the last press, whose refusal the line shows only while they still hold, and the act pressed.
-  const [pressed, setPressed] = useState({ on: inputs, at: 0 });
-  const status = sameInputs(inputs, pressed.on) ? statusOf(answer, false, isPending) : null;
+  const [pressed, setPressed] = useState<{ on: ReadonlyArray<unknown>; at: number; press?: Press }>({ on: inputs, at: 0 });
+  const isCurrent = sameInputs(inputs, pressed.on);
+  const status = isCurrent ? statusOf(answer, false, isPending) : null;
+  // A press held back for its question until the person answers it, one declined asked again only by a new press.
+  const [declined, setDeclined] = useState<typeof answer>(null);
+  const asked = answer !== null && !answer.ok && answer !== declined && isCurrent ? (answer.ask ?? null) : null;
+  // The last question's words, kept while the dialog fades out.
+  const [shown, setShown] = useState<{ question: SaveQuestion; verb: DoneVerb } | null>(null);
+  if (asked !== null && pressed.press !== undefined && asked !== shown?.question) setShown({ question: asked, verb: pressed.press.verb });
 
   return (
     <>
@@ -135,15 +149,40 @@ export function SectionAct({
             item={item}
             isBusy={isPending && pressed.at === at}
             onPress={() => {
-              setPressed({ on: inputs, at });
               // An act at once never calls this: its button runs it alone.
               if (item.run === undefined) return;
-              if (item.confirm === undefined) submit({ run: item.run, done: item.done ?? COPY.shared.toast.done[item.act.verb] });
+              const press = { run: item.run, verb: item.act.verb, done: item.done ?? COPY.shared.toast.done[item.act.verb] };
+              setPressed({ on: inputs, at, press });
+              if (item.confirm === undefined) submit(press);
               else reset();
             }}
           />
         ))}
       </FormFooter>
+      {/* Mounted closed from the first render, since a held dialog mounted open is closed again by its own cleanup. */}
+      <ConfirmDialog
+        question={
+          shown === null
+            ? null
+            : {
+                verb: shown.verb,
+                subject: shown.question.subject,
+                consequence: shown.question.consequence,
+                facts: shown.question.facts,
+                tone: "primary",
+              }
+        }
+        open={{
+          isOpen: asked !== null,
+          onOpenChange: (isOpen) => {
+            if (!isOpen) setDeclined(answer);
+          },
+        }}
+        // Sent through the section's own action, which shows its refusal on the section's line and toasts it done.
+        onConfirm={() => {
+          if (asked !== null && pressed.press !== undefined) submit({ ...pressed.press, confirm: asked.confirm });
+        }}
+      />
     </>
   );
 }
