@@ -111,8 +111,7 @@ function factsOf(email: string, passkeys: number, view: FLAccountErasureViewResp
     })),
     ...count(COPY.shared.erasureCount.addressChanges, address_change),
     ...(admin_tier === null ? [] : [{ label: COPY.shared.erasureCount.grant, value: COPY.shared.administration }]),
-    // An erased grant is told to every administrator who remains, and so is the end of a holder's change its new mailbox
-    // confirmed.
+    // An ended grant is told to every administrator who remains, and so is a change of a holder's address this ends.
     ...(admin_tier === null && !tells_the_holders ? [] : [{ label: COPY.shared.facts.mailTo, value: COPY.shared.holders }]),
   ];
 }
