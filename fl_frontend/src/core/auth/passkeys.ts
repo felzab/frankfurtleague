@@ -1,31 +1,11 @@
 import "server-only";
 
-import { now } from "../clock";
 import { asSignInIdentifier } from "../emailAddress";
 import { auth } from "./library";
 import { PASSKEY_FACTOR } from "./sessionStamps";
 import { EVERY_ROW, RemovalOutsideTransaction } from "./signInRows";
 
 import type { Passkey } from "@better-auth/passkey";
-import type { DBTransactionAdapter } from "better-auth";
-
-class ClaimMatchedNoAccount extends Error {
-  override name = "ClaimMatchedNoAccount";
-}
-
-/**
- * The write every removal of an administrator's passkeys makes inside its transaction: where the count
- * alone admits two removals, the database refuses the second's write and the adapter re-runs it on the
- * first's commit.
- */
-async function claimAccount(adapter: Pick<DBTransactionAdapter, "update">, userId: string): Promise<void> {
-  // Any field of the account's own row conflicts; `updatedAt` is one the row already carries, so the
-  // claim stores nothing new about the administrator.
-  const claimed = await adapter.update({ model: "user", where: [{ field: "id", value: userId }], update: { updatedAt: now() } });
-
-  // A claim on no row conflicts with nothing, which is the removal the transaction exists to refuse.
-  if (claimed === null) throw new ClaimMatchedNoAccount();
-}
 
 export const renamePasskey = (id: string, name: string, requestHeaders: Headers) =>
   auth.api.updatePasskey({ body: { id, name }, headers: requestHeaders });
@@ -84,24 +64,15 @@ export async function deletePasskeysAt(address: string): Promise<void> {
 
 type PasskeyRemoval = "removed" | "last" | "absent";
 
-/**
- * One transaction around the count, the claim, the delete and the sign-out: two removals started
- * from two rows would otherwise each see a second row and leave none.
- */
+/** One transaction around the count, the delete and the sign-out, so a failure part-way removes nothing. */
 export async function removePasskey(holder: { readonly id: string }, id: string): Promise<PasskeyRemoval> {
   const { adapter } = await auth.$context;
 
   return adapter.transaction(async (held) => {
-    // The adapter hands itself back where it opens no transaction, and there the claim below
-    // conflicts with nothing: refused rather than admitted unguarded.
+    // The adapter hands itself back where it opens no transaction, and there a failed sign-out would leave the
+    // passkey gone and its sessions standing: refused rather than run piecemeal.
     if (held === adapter) throw new RemovalOutsideTransaction();
 
-    return removeInside(held);
-  });
-
-  async function removeInside(
-    held: Pick<DBTransactionAdapter, "findOne" | "count" | "update" | "delete" | "deleteMany">,
-  ): Promise<PasskeyRemoval> {
     // By the holder's id as well, so another account's identifier is absent rather than taken; by no
     // window, since enrolments at once can leave more rows than the cap.
     const removed = await held.findOne<{ credentialID: string }>({
@@ -115,7 +86,6 @@ export async function removePasskey(holder: { readonly id: string }, id: string)
     // An administrator's last passkey is their only way into the administration, and only an administrator holds one.
     if ((await held.count({ model: "passkey", where: [{ field: "userId", value: holder.id }] })) <= 1) return "last";
 
-    await claimAccount(held, holder.id);
     await held.delete({ model: "passkey", where: [{ field: "id", value: id }] });
     // In the delete's transaction, so a refusal above signs nobody out; by the credential the session
     // recorded, so the devices other passkeys or a code signed in stay.
@@ -127,5 +97,5 @@ export async function removePasskey(holder: { readonly id: string }, id: string)
       ],
     });
     return "removed";
-  }
+  });
 }

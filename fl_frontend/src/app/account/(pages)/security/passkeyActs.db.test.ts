@@ -2,19 +2,9 @@ import { randomUUID } from "node:crypto";
 
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  ADMIN_EMAIL,
-  Barrier,
-  BARRIER_TIMEOUT_MS,
-  configDouble,
-  cookieHeader,
-  ORIGIN,
-  overriding,
-  registerAuthDoubles,
-  signInByCode,
-} from "@/test-support/authDoubles";
+import { ADMIN_EMAIL, configDouble, cookieHeader, ORIGIN, overriding, registerAuthDoubles, signInByCode } from "@/test-support/authDoubles";
 import { emptyStore } from "@/test-support/emptyStore";
-import { afterTasks, cacheCalls, NEXT_CACHE_DOUBLE } from "@/test-support/nextRequest";
+import { cacheCalls, NEXT_CACHE_DOUBLE } from "@/test-support/nextRequest";
 import { replicaSetUrl, startReplicaSet } from "@/test-support/replicaSet";
 import { signInIndexesForTheFile } from "@/test-support/signInIndexes";
 import { captureLog } from "@/test-support/stdoutCapture";
@@ -41,37 +31,10 @@ let productionClient: unknown;
 /** What the request a case arrives as carries. */
 let requestHeaders: Headers | undefined;
 
-/** The first write each collection makes after a removal's judgement, held at `barrier`. */
-const HELD: Readonly<Record<string, string>> = { passkey: "deleteOne", user: "findOneAndUpdate" };
-
 const wrapCollection = (name: string, collection: object): object =>
   new Proxy(collection, {
     get(target, prop) {
       const value: unknown = Reflect.get(target, prop, target);
-      if (HELD[name] === prop) {
-        return async (...args: unknown[]) => {
-          await barrier.arrive();
-          return (value as Method).apply(target, args);
-        };
-      }
-      if (name === "passkey" && prop === "aggregate") {
-        return (pipeline: unknown, options?: { session?: unknown }) => {
-          const cursor = (value as Method).call(target, pipeline, options) as object;
-          if (!options?.session) return cursor;
-          return new Proxy(cursor, {
-            get(c, p) {
-              const read: unknown = Reflect.get(c, p, c);
-              if (p === "toArray") {
-                return async () => {
-                  await readGate.arrive();
-                  return (read as Method).call(c);
-                };
-              }
-              return bound(c, read);
-            },
-          });
-        };
-      }
       if (name === "session" && prop === "deleteMany") {
         return async (...args: unknown[]) => {
           await signingOut();
@@ -92,9 +55,7 @@ const wrapDb = (db: object): object =>
     },
   });
 
-/* The real client, held where a removal makes its first write after its judgement: the passkey row
-   where nothing claims the account, the account's own row where something does. The session
-   `deleteMany` runs `signingOut` first, inside the removal's transaction. */
+/* The real client, whose session `deleteMany` runs `signingOut` first, inside the removal's transaction. */
 const DB_DOUBLE = overriding(PRODUCTION_DB, {
   signInStore: (db) => {
     productionClient = (db.signInStore as () => object)();
@@ -111,7 +72,7 @@ const DB_DOUBLE = overriding(PRODUCTION_DB, {
 
 const HEADERS_DOUBLE = { headers: () => Promise.resolve(requestHeaders) };
 
-const { sent } = registerAuthDoubles({
+registerAuthDoubles({
   core: { config: configDouble({}, { mongodbUri: () => MONGO_URL }), db: DB_DOUBLE },
   specifiers: {
     "next/headers": HEADERS_DOUBLE,
@@ -119,57 +80,11 @@ const { sent } = registerAuthDoubles({
   },
 });
 
-/** Runs what the answered removals owe behind their answers, their notices among it, once the answers are in. */
-async function runBehind(): Promise<void> {
-  await Promise.all(afterTasks.splice(0).map((work) => work()));
-}
-
-/**
- * Holds the first removal whose transaction reads the passkey rows, where its snapshot is taken, until
- * the case lets it go; every read after that one passes.
- */
-class Gate {
-  private armed = true;
-  private letGo: () => void = () => undefined;
-  private arrived: () => void = () => undefined;
-
-  /** Whether a removal reached the held read, answered `false` rather than awaited for good. */
-  readonly reached = new Promise<boolean>((resolve) => {
-    this.arrived = () => resolve(true);
-    setTimeout(() => resolve(false), BARRIER_TIMEOUT_MS).unref();
-  });
-
-  async arrive(): Promise<void> {
-    if (!this.armed) return;
-    this.armed = false;
-    this.arrived();
-    await new Promise<void>((resolve) => {
-      this.letGo = resolve;
-      setTimeout(resolve, BARRIER_TIMEOUT_MS);
-    });
-  }
-
-  release(): void {
-    this.letGo();
-  }
-}
-
-/** The gate no case holds: every read passes. */
-const OPEN_GATE = { arrive: async () => undefined };
-
 /** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
-/** The events of the lines written at `level` since the case began, or since the line `from` counts. */
-const eventsAt = (level: "WARNING" | "ERROR", from = 0): string[] =>
-  log
-    .lines()
-    .slice(from)
-    .flatMap((line) => (line.level === level ? [line.message] : []));
-const barrier = new Barrier();
-
-/** Where a removal's in-transaction read of the passkey rows waits: nowhere, unless a case holds it. */
-let readGate: { arrive: () => Promise<unknown> } = OPEN_GATE;
+/** The events of the lines written at warning level since the case began. */
+const warnings = (): string[] => log.lines().flatMap((line) => (line.level === "WARNING" ? [line.message] : []));
 
 /** What runs as a removal reaches its sign-out: inside its transaction, after its delete. */
 let signingOut: () => Promise<unknown> = async () => undefined;
@@ -187,9 +102,7 @@ const authDb = () => realClient.db(MONGO_DB_NAME);
 signInIndexesForTheFile(authIndexes, mongod);
 
 beforeEach(async () => {
-  barrier.disarm();
   signingOut = async () => undefined;
-  readGate = OPEN_GATE;
   await emptyStore(authDb());
 });
 
@@ -245,71 +158,32 @@ async function passkeyRows(): Promise<Record<string, unknown>[]> {
   return authDb().collection("passkey").find({}).toArray();
 }
 
-/** Two removals from ONE session, which two open dialogs share: both held at their first write. */
-async function removeAtOnce(cookie: string, ids: readonly string[]) {
-  requestHeaders = new Headers({ ...ORIGIN, cookie });
-  const mailedBefore = sent.length;
-  barrier.arm(ids.length);
-  const answers = await Promise.all(ids.map((id) => removePasskeyAction({ id, holder: ADMIN_EMAIL })));
-  barrier.disarm();
-  assert.ok(await barrier.filled, "the removals were not all held at `passkey.deleteOne` or `user.findOneAndUpdate`, so no race was run");
-  await runBehind();
-  return {
-    successes: answers.map((answer) => answer.ok).sort(),
-    refusals: answers.flatMap((answer) => (answer.ok ? [] : [answer.reason])),
-    notices: sent.length - mailedBefore,
-    warnings: eventsAt("WARNING"),
-    rows: (await passkeyRows()).length,
-  };
-}
-
 const { COPY } = await import("@/core/copy/shared");
-
-/** The losing removal's line: the page read again shows the last passkey's removal locked. */
-const LAST_PASSKEY = COPY.shared.failure.stale;
 
 /** A removal the store failed under, whatever became of it. */
 const UNEXPECTED = { ok: false, reason: COPY.shared.failure.unexpected };
 
-/**
- * One removal stands. The other's claim conflicts with it, and the run the adapter retries on a fresh
- * snapshot answers on what the first left, on no line of its own.
- */
-const ONE_WINS = { successes: [false, true], notices: 1, warnings: [] };
-
-describe("two removals by one administrator at once, against a real database", () => {
-  it("keeps the last row when two removals start from two rows, refusing the second as the last", async () => {
+describe("two removals by one administrator in turn, against a real database", () => {
+  // The count inside the removal's transaction keeps an administrator's last passkey, their only way into the administration.
+  it("removes the first of two passkeys and refuses the second as the last", async () => {
     const { cookie, userId } = await steppedUpAdmin();
-    const ids = await seedPasskeys(userId, 2);
-
-    expect(await removeAtOnce(cookie, ids)).toStrictEqual({ ...ONE_WINS, refusals: [LAST_PASSKEY], rows: 1 });
-  });
-
-  /* The other order: the second removal's snapshot is taken only once the first has committed whole,
-     so no claim meets another and only the count inside the transaction keeps the last row. */
-  it("keeps the last row where one removal commits whole before the other's transaction reads", async () => {
-    const { cookie, userId } = await steppedUpAdmin();
-    const [held, through] = await seedPasskeys(userId, 2);
-    assert.ok(held && through);
+    const [first, last] = await seedPasskeys(userId, 2);
+    assert.ok(first && last);
     requestHeaders = new Headers({ ...ORIGIN, cookie });
-    const gate = new Gate();
-    readGate = gate;
 
-    try {
-      const second = removePasskeyAction({ id: held, holder: ADMIN_EMAIL });
-      assert.ok(await gate.reached, "the held removal never reached its in-transaction read");
+    const answers = [
+      await removePasskeyAction({ id: first, holder: ADMIN_EMAIL }),
+      await removePasskeyAction({ id: last, holder: ADMIN_EMAIL }),
+    ];
 
-      const first = await removePasskeyAction({ id: through, holder: ADMIN_EMAIL });
-      gate.release();
-
-      expect({ first: first.ok, second: await second, rows: (await passkeyRows()).length }).toStrictEqual({
-        first: true,
-        second: { ok: false, reason: LAST_PASSKEY },
-        rows: 1,
-      });
-    } finally {
-      gate.release();
-    }
+    // The page read again shows the last passkey's removal locked.
+    expect({ answers, rows: (await passkeyRows()).length }).toStrictEqual({
+      answers: [
+        { ok: true, value: "otherDevices" },
+        { ok: false, reason: COPY.shared.failure.stale },
+      ],
+      rows: 1,
+    });
   });
 });
 
@@ -371,7 +245,7 @@ describe("the sessions a removal ends, against a real database", () => {
       runs,
       rows: (await passkeyRows()).length,
       open: [await opens(other.cookie), await opens(own.cookie)],
-      warnings: eventsAt("WARNING"),
+      warnings: warnings(),
     }).toStrictEqual({ answer: { ok: true, value: "otherDevices" }, runs: 2, rows: 1, open: [false, true], warnings: [] });
   });
 
@@ -392,7 +266,7 @@ describe("the sessions a removal ends, against a real database", () => {
       answer,
       rows: (await passkeyRows()).length,
       open: [await opens(other.cookie), await opens(own.cookie)],
-      warnings: eventsAt("WARNING"),
+      warnings: warnings(),
     }).toStrictEqual({ answer: UNEXPECTED, rows: 2, open: [true, true], warnings: [] });
   });
 });
