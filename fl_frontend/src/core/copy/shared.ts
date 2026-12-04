@@ -587,7 +587,7 @@ export const COPY = catalogue({
     wins: (team: Words, score: Copy) => `${textOf(team)} gewinnt ${score}`,
     drawn: (score: Copy) => `Unentschieden ${score}`,
     noResult: "Noch kein Ergebnis",
-    preview: (pairing: Copy, when: Copy, result: Copy) => lineOf([pairing, when, result]),
+    preview: (pairing: Copy, when: Copy, result: Copy | null) => lineOf([pairing, when, result]),
 
     answer: "Antwort",
     appointment: "Termin",

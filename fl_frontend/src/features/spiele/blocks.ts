@@ -128,13 +128,14 @@ function resultOf(spiel: Played): Pick<SpielRowProps, "result"> {
 export const whenOf = (spiel: Pick<FLSpielJoined, "date" | "time">): Copy => COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
 
 /**
- * The match editor's Vorschau: the match as it is stored, its pairing, when it is played and its result, else the
- * event that leaves it none, else that none is stored yet. A fact about the record, never its unsaved changes.
+ * The match editor's Vorschau: the match as it is stored, its pairing, when it is played and its result, else that none
+ * is stored yet; an event that leaves it none adds nothing, since the editor's chip names it.
  */
 export function previewOf(spiel: Sides & Played & Pick<FLSpielJoined, "date" | "time" | "sonderereignis">): Copy {
   const { team1, team2 } = sidesOf(spiel);
   const tore = toreOf(spiel);
-  const result = tore === null ? (eventOf(spiel)?.title ?? COPY.spielplan.noResult) : COPY.spielplan.score(tore, spiel.elfmeterschiessen);
+  const result =
+    tore !== null ? COPY.spielplan.score(tore, spiel.elfmeterschiessen) : spiel.sonderereignis === null ? COPY.spielplan.noResult : null;
   return COPY.spielplan.preview(COPY.page.spiel(team1.name, team2.name), whenOf(spiel), result);
 }
 
