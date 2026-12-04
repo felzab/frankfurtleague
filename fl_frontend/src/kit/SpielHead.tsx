@@ -27,10 +27,8 @@ import type { StatusCardProps, WayOn } from "./StatusCard";
 type SpielHeadSide = SpielSide & {
   href?: Route;
   /**
-   * Its words, such as „3. Platz · Gruppe A“ or a knockout round's name, and its target, a fragment such as
-   * `…/tabelle#<anchor>`. Next's link navigates on the client and scrolls the place into view, and the block
-   * holding it, `Table` or `BracketTree`, marks it through `TargetMark`, since a client navigation never sets
-   * the browser's `:target`.
+   * Its words, such as „3. Platz · Gruppe A“ or a knockout round's name, and its target, a fragment the block holding the
+   * place marks itself, since a client navigation never sets the browser's `:target`.
    */
   standing?: { text: Copy; href: Route };
 };
