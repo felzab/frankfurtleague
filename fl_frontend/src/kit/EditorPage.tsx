@@ -47,7 +47,7 @@ export type EditorPart = EditorSection | EditorBlock;
  */
 export type DangerAct = {
   name: Copy;
-  /** One line under the name: what the act does, where the name does not already say it. */
+  /** Under the name, the sentence of consequence its question carries, none where the question already says it. */
   consequence?: Copy;
   /** Why the act cannot run on the record as it stands, which the page read, the button saying why. */
   locked?: Copy;
