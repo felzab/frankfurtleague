@@ -18,7 +18,7 @@ const MAIL: Mail = {
   audience: "notice",
   subjectLine: naming("Ahorn"),
   origin: ORIGIN,
-  paragraphs: [[SERVER_COPY.mail.bewerbung.confirmOrOppose]],
+  paragraphs: [[SERVER_COPY.entryConfirmation.confirmOrOppose]],
 };
 
 describe("renderMail", () => {
@@ -50,7 +50,7 @@ describe("renderMail", () => {
   // „Hallo,“ runs on into the first paragraph, which begins small (Duden, D 132), while the same sentence opens a page
   // capitalised; a paragraph opening on a club's name keeps it.
   it("begins the paragraph under the greeting small in both versions, unless it opens on a noun", () => {
-    const opening = SERVER_COPY.mail.bewerbung.confirmOrOppose;
+    const opening = SERVER_COPY.entryConfirmation.confirmOrOppose;
     const small = `${opening.charAt(0).toLowerCase()}${opening.slice(1)}`;
     const { html, text } = renderMail(MAIL);
     const named = renderMail({ ...MAIL, paragraphs: [[naming("Ahorn")]], opensOnNoun: true });

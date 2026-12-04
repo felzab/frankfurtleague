@@ -8,10 +8,6 @@ import type { DBTransactionAdapter } from "better-auth";
 import type { SignInRecords } from "../signInGate";
 import type { SessionStamps } from "./sessionStamps";
 
-// A ceiling nothing else supplies: one session that passed the assertion can enrol without limit. Five, because an
-// administrator carries several devices, and a second passkey enrolled in advance keeps recovery off the Atlas console.
-export const PASSKEY_LIMIT = 5;
-
 /**
  * A barred address enrols nothing, whatever it holds: its session is one a ban's ending missed or a
  * mint raced, and a passkey would outlive both.
@@ -73,5 +69,4 @@ export async function refuseEnrolment(
   // An administrator's first passkey is added on a fresh sign-in by either factor, their mailed code among them; every
   // later one by the passkey touch alone, or a stolen mailbox would put its own authenticator beside the holder's.
   if (held > 0 && !isPasskeyTouch(caller, touchAt)) throw APIError.fromStatus("NOT_FOUND");
-  if (held >= PASSKEY_LIMIT) throw APIError.fromStatus("NOT_FOUND");
 }

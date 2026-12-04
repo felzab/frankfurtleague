@@ -10,6 +10,7 @@ import type { FLSchiedsrichterConfirmationData } from "./generated/client/types"
 import type { MailLink } from "./mailKinds";
 
 const PAGE = SERVER_COPY.schiedsrichterConfirmation;
+const ENTRY = SERVER_COPY.entryConfirmation;
 
 /**
  * What one referee is asked to confirm, from the facts the Postausgang row holds and the link its hand-out minted: the
@@ -25,7 +26,7 @@ export function buildSchiedsrichterConfirmationEmail({ deadline }: FLSchiedsrich
     origin,
     // Both answers named before the press, in the sentence a contact seat's mail asks them in; then the page's
     // deadline, its day semibold.
-    paragraphs: [[PAGE.opening, SERVER_COPY.mail.bewerbung.confirmOrOppose], [PAGE.deadline(formatDateLong(dayOf(deadline)))]],
+    paragraphs: [[PAGE.opening, ENTRY.confirmOrOppose], [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))]],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.schiedsrichterConfirmation, token) },
   };
 }

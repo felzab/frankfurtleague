@@ -381,8 +381,7 @@ export const SERVER_COPY = catalogue({
      * the form types. A lead sets the name it holds semibold.
      */
     bewerbung: {
-      confirmOrOppose: "Bestätige deinen Eintrag oder widersprich ihm.",
-      /** Around its day, as `schiedsrichterConfirmation.deadline`. */
+      /** Around its day, as `entryConfirmation.mailDeadline`. */
       deadline: (day: string) => applicationDeadline(day),
       registeredAs: "Eingetragen als",
       status: "Stand der Bewerbung",
@@ -402,9 +401,6 @@ export const SERVER_COPY = catalogue({
         /** The first sentence, the preview, opening on the club's name; the welcome stands apart from it. */
         lead: (team: string, saison: string) => [{ strong: team }, ` spielt in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
         welcome: "Herzlich willkommen.",
-        fixed: "Gruppe und Trikotfarbe stehen fest.",
-        /** No later mail names a colour set after the Zusage, so none is promised. */
-        fixedNoColour: "Die Gruppe steht fest.",
         signIn: "Melde dich mit dieser Adresse an, dort findest du dein Team.",
       },
       absage: {
@@ -414,11 +410,9 @@ export const SERVER_COPY = catalogue({
         decision: "In dieser Saison können wir das Team nicht aufnehmen.",
         /** After `decision`: the decline stands as the application's deletion notice, so no second mail follows. */
         deletion: (days: number) => `Die Bewerbung löschen wir in ${boundBy(formatNumber(days), "Tagen")}.`,
-        title: "Die Absage",
       },
       erasure: {
         subject: (saison: string) => `Bewerbung für die ${COPY.shared.saisonName(saison)} gelöscht`,
-        again: "Solange das Bewerbungsfenster offen ist, kann sich deine Schule neu bewerben.",
       },
       objection: {
         subject: (saison: string) => `Widerspruch zum Eintrag: ${COPY.shared.saisonName(saison)}`,
@@ -428,7 +422,6 @@ export const SERVER_COPY = catalogue({
         replace: "Soll eine andere Person übernehmen, antworte auf diese E-Mail.",
         /** Around the last day it stands, the deletion coming once that day has passed. */
         until: (day: string) => ["Sonst löschen wir die Bewerbung nach dem ", { strong: day }, "."] as const,
-        from: "Widerspruch von",
       },
     },
 
@@ -454,7 +447,6 @@ export const SERVER_COPY = catalogue({
     passkeyRemoved: {
       subject: "Passkey gelöscht",
       lead: (moment: string) => ["Am ", { strong: moment }, " wurde in deinem Konto ein Passkey gelöscht."] as const,
-      devices: "Geräte, die damit angemeldet waren, sind abgemeldet.",
     },
 
     /** The deletion link: the subject and the button are the act's own words, `COPY.page.accountErasure`. */
@@ -488,25 +480,17 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * A ban's notice, the one record this reader ever gets, whose sign-in the ban ends: Art. 13 asks its basis and
-     * rights here, and the shell's objection closes it.
+     * A ban's notice, the one record its reader ever gets: Art. 14 asks the rights here, the transparency guidelines
+     * what would surprise the reader, and the shell's objection closes it.
      */
     ban: {
       subject: "Deine E-Mail-Adresse ist gesperrt",
       lead: "Die Verwaltung hat deine E-Mail-Adresse gesperrt.",
       effect: "Mit ihr kannst du dich nicht anmelden und bekommst keine E-Mails der Liga.",
       ends: (saison: string) => `Die Sperre endet nach der ${COPY.shared.saisonNameBound(saison)} von selbst.`,
-      stored: "In der Sperrliste stehen deine Adresse, der Grund und das Datum.",
-      account:
-        "Dein Konto bleibt, solange unter dieser Adresse ein Eintrag bei uns besteht. Die Sperre bleibt auch nach einer Löschung bis zu ihrem Ende.",
-      basis:
-        "Wir speichern das auf Grundlage unseres berechtigten Interesses, den Spielbetrieb vor Störungen zu schützen (Art.\u00A06 Abs.\u00A01 lit.\u00A0f DSGVO).",
+      afterErasure: "Die Sperre bleibt bis zu ihrem Ende, auch wenn wir deine übrigen Daten löschen.",
       rights: (address: string) =>
-        [
-          "Für eine Kopie deiner Daten, ihre Löschung, den Widerruf einer Einwilligung oder Fragen zur Sperre schreib uns an ",
-          { address },
-          ".",
-        ] as const,
+        ["Schreib uns an ", { address }, ", wenn du eine Kopie deiner Daten willst oder wir sie löschen sollen."] as const,
     },
 
     /** The notice to every holder and the person named, one body for every reader, by what changed. */
@@ -517,7 +501,7 @@ export const SERVER_COPY = catalogue({
         address: "Neue Adresse in der Verwaltung",
         revoked: "Zugang zur Verwaltung beendet",
         withdrawn: "Angekündigte Änderung zurückgezogen",
-        /** An addition holds from its start and a removal names its own, so only these two complete what they announced. */
+        /** No pass completes an addition and a removal names its own, so only these two complete what they announced. */
         completed: {
           handover: `Übergabe der ${ownerTier} gilt jetzt`,
           address: "Neue Adresse in der Verwaltung gilt jetzt",
@@ -582,7 +566,6 @@ export const SERVER_COPY = catalogue({
     registrierung: {
       confirmation: {
         subject: (team: string) => `Registrierung bestätigen: ${team}`,
-        admission: "Erst wenn du bestätigt hast, kann dein Team dich aufnehmen.",
         /** The page's deadline, around its day. */
         deadline: (day: string) => registrationDeadline(day),
       },
@@ -1290,6 +1273,10 @@ export const SERVER_COPY = catalogue({
     choicesKept: "Deine Auswahl von vorher gilt. Ändern kannst du sie im Konto.",
     /** The deadline of an entry that goes alone, a seat on a team's season and a referee's, the page's last paragraph. */
     deadline: (until: CalendarDay) => runsText(entryDeadline(formatDateLong(until))),
+    /** The same in the entry's link mail, around its day, which the mail sets semibold. */
+    mailDeadline: (day: string) => entryDeadline(day),
+    /** Both answers named before the press, in every link mail of an entry, a seat in an application's among them. */
+    confirmOrOppose: "Bestätige deinen Eintrag oder widersprich ihm.",
   },
 
   /**
@@ -1301,8 +1288,6 @@ export const SERVER_COPY = catalogue({
   schiedsrichterConfirmation: {
     opening: REFEREE_OPENING,
     stored: REFEREE_STORED,
-    /** The deadline around its day: the mail sets the day semibold, the page writes it in the sentence's weight. */
-    deadline: (day: string) => entryDeadline(day),
     /** What an objection does, the objection's question's sentence: it erases the entry at once, as a seat's empties the seat. */
     objectionEffect: OBJECTION_DELETES_ENTRY,
     /** The last words of the page's first paragraph, around the privacy notice's title, which the page sets as its link. */

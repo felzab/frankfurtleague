@@ -238,16 +238,11 @@ const { toNextJsHandler } = await import("better-auth/next-js");
 const { runWithEndpointContext } = (await import(
   pathToFileURL(createRequire(import.meta.resolve("better-auth")).resolve("@better-auth/core/context")).href
 )) as { runWithEndpointContext: <T>(context: object, run: () => Promise<T>) => Promise<T> };
-// The process-wide logger the Mongo adapter writes through, from that same copy.
-const { logger: processLogger } = (await import(
-  pathToFileURL(createRequire(import.meta.resolve("better-auth")).resolve("@better-auth/core/env")).href
-)) as { logger: { error: (message: string, ...args: unknown[]) => void } };
 const { auth, codeAskedCookie, codeMailCapped } = await import("./auth/library");
 const { deleteAccountFor, deleteOwnAccount, listAccounts, requestAccountDeletion } = await import("./auth/accounts");
 const { endSessionsOfAddress } = await import("./auth/accountSessions");
 const { getAccountSession, getAdminSession, isAdminSession, judgeAdminRequest, passesPasskeyTouch } = await import("./auth/guards");
 const { getPasskeyStep, getSignInLanding } = await import("./auth/landing");
-const { PASSKEY_LIMIT } = await import("./auth/enrolment");
 const { readServedSession } = await import("./auth/session");
 const { getSubjectSession } = await import("./subject");
 const { proxy } = await import("../proxy");
@@ -293,9 +288,9 @@ function codeRowOf(email: string): MemoryStore["verification"][number] | undefin
   return store.verification.findLast((row) => row.identifier === `sign-in-otp-${email}`);
 }
 
-/** The rows counting failed codes, every address's. */
-function failureRows(): MemoryStore["verification"] {
-  return store.verification.filter((row) => row.identifier.startsWith("sign-in-attempt-"));
+/** The rows counting code mails, every address's. */
+function mailRows(): MemoryStore["verification"] {
+  return store.verification.filter((row) => row.identifier.startsWith("sign-in-mail-"));
 }
 
 /** A code of the right shape that is not `otp`. */
@@ -491,7 +486,7 @@ describe("what the mounted HTTP surface answers", () => {
 
   /* The library answers its code sign-in with the session's token, the cookie's own value, and writes a name or an
      image it is handed onto a first sign-in's account: the page's client sends neither, so a request that does is
-     refused before the code is counted or spent. */
+     refused before the code is spent. */
   it("signs a code in over HTTP answering no token, and refuses a body naming more than the address and the code", async () => {
     await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
     const otp = lastMailedCode(sent, ADMIN_EMAIL);
@@ -502,7 +497,6 @@ describe("what the mounted HTTP surface answers", () => {
     const named = await overHttp("/sign-in/email-otp", { method: "POST", cookie, body: { email: ADMIN_EMAIL, otp, name: "Jemand" } });
     expect(named.status).toBe(400);
     expect(store.session.length, "the refused body minted a session on its way out").toBe(sessions);
-    expect(failureRows(), "the refused body was counted as a guess").toStrictEqual([]);
 
     const verified = await overHttp("/sign-in/email-otp", { method: "POST", cookie, body: { email: ADMIN_EMAIL, otp } });
     expect(await verified.json()).toStrictEqual({ status: true });
@@ -1039,7 +1033,7 @@ describe("which relying party and which origin a ceremony is judged against", ()
 describe("what the library's own log stream reaches this application as", () => {
   /* The default logger prints the rejected value itself and passes whole error objects, which the
      logging rules keep off the stream. */
-  it("carries an event of its own and never the message, which ends in the rejected value", async () => {
+  it("carries one event of its own and never the message, which ends in the rejected value", async () => {
     const { cookie } = await sessionByCode(auth, store, ADMIN_EMAIL);
     log.clear();
 
@@ -1055,7 +1049,7 @@ describe("what the library's own log stream reaches this application as", () => 
     assert.ok(lines.length > 0, "the library wrote nothing, so this case proves nothing");
 
     for (const { level, message, fields, error, raw } of lines) {
-      expect([level, message]).toStrictEqual(["ERROR", "auth.origin_refused"]);
+      expect([level, message]).toStrictEqual(["ERROR", "auth.library_failed"]);
       expect(error, "the library's message or error reached the line as its error").toBe(undefined);
       // Exactly these: the library hands its logger the rejected value among the arguments, and a
       // key added beside them is how one reaches the stream under a name nobody reads for it.
@@ -1064,25 +1058,8 @@ describe("what the library's own log stream reaches this application as", () => 
     }
   });
 
-  /* The adapter's line for an abort that failed after a failed commit, written through the process-wide logger, which
-     hands it to this instance's inside an endpoint: the one sign that the store holds the transaction open, its
-     collections locked until the transaction's lifetime runs out. */
-  it("names an abort the adapter left open after a failed commit", async () => {
-    const context = await auth.$context;
-    log.clear();
-
-    await runWithEndpointContext({ path: "/sign-in/email-otp", body: {}, context }, async () => {
-      processLogger.error("Failed to abort a MongoDB transaction whose commit did not complete", new Error("connection reset"));
-    });
-
-    expect(log.lines().map(({ level, message, fields }) => [level, message, fields.name])).toStrictEqual([
-      ["ERROR", "auth.transaction_left_open", "Error"],
-    ]);
-  });
-
-  /* Anything the map does not recognise, an upgrade's reworded message included, takes the last
-     entry rather than putting whatever the library now says on the stream. */
-  it("falls back to one event for a message it does not recognise, carrying the error's name", async () => {
+  /* The arm where the library hands its logger an error object, which carries its own message and stack. */
+  it("writes an internal failure as the same event, carrying the error's name alone", async () => {
     const { cookie, row } = await sessionByCode(auth, store, ADMIN_EMAIL);
     // A stored passkey whose key the verifier cannot read, which is an internal failure rather than
     // a refusal: the library hands its logger the error object itself.
@@ -1206,17 +1183,6 @@ describe("which sessions may enrol a passkey, and how many rows they may leave",
     } finally {
       BACKENDS.delete(PERSON_EMAIL);
     }
-  });
-
-  /* Driven at `HEAD` of the design: one stepped-up session wrote twenty-one rows with nothing
-     refusing, so a planted authenticator would sit unnoticed among the administrator's own. */
-  it("refuses the enrolment that would take an administrator past the cap", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    steppedUp(row);
-    for (let index = 0; index < PASSKEY_LIMIT; index += 1) store.passkey.push({ ...aPasskeyFor(row.userId), id: `a-passkey-${String(index)}` });
-
-    expect((await overHttp("/passkey/generate-register-options", { cookie })).status).toBe(404);
-    expect(store.passkey.length).toBe(PASSKEY_LIMIT);
   });
 
   /* The harm: refusing every further passkey leaves an administrator unable to replace a lost one while holding
@@ -1868,23 +1834,9 @@ describe("what a typed code is answered, with an account and without", () => {
     expect(member.answer.code).toBe("TOO_MANY_ATTEMPTS");
     expect(stranger).toStrictEqual(member);
   });
-
-  it("answers an address tried too often alike", async () => {
-    await sendBoth();
-    for (const email of [ADMIN_EMAIL, STRANGER_EMAIL]) {
-      const wrong = await wrongCodeFor(email);
-      for (let attempt = 0; attempt < 10; attempt += 1) await answerOf(email, wrong);
-    }
-
-    const member = await guessed(ADMIN_EMAIL, "000000");
-    const stranger = await guessed(STRANGER_EMAIL, "000000");
-
-    expect(member.answer.code).toBe("ADDRESS_ATTEMPTS_EXHAUSTED");
-    expect(stranger).toStrictEqual(member);
-  });
 });
 
-describe("the failures one address may spend, across every code it is sent", () => {
+describe("the browser a code is checked in", () => {
   /** A code for the member, freshly mailed. */
   async function mailedCode(): Promise<string> {
     await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
@@ -1893,43 +1845,15 @@ describe("the failures one address may spend, across every code it is sent", () 
     return otp;
   }
 
-  /* The plugin bounds each CODE at three tries and starts every new one at zero, so a guesser asking
-     for a new code after each third miss meets no bound of the plugin's at all. */
-  it("counts every failure against the address, so a new code does not reset the bound", async () => {
-    // Two codes spent whole, four failures each: the fourth entry ends the exhausted code.
-    for (let code = 0; code < 2; code += 1) {
-      const wrong = wrongFor(await mailedCode());
-      for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt += 1) expect((await answerOf(ADMIN_EMAIL, wrong)).code).toBe("INVALID_OTP");
-      expect((await answerOf(ADMIN_EMAIL, wrong)).code).toBe("TOO_MANY_ATTEMPTS");
-    }
-
-    // A third, fresh code: two misses on it make ten, and its own right entry is then the eleventh.
-    const otp = await mailedCode();
-    for (let attempt = 0; attempt < 2; attempt += 1) expect((await answerOf(ADMIN_EMAIL, wrongFor(otp))).code).toBe("INVALID_OTP");
-    expect(failureRows().length).toBe(10);
-
-    expect((await answerOf(ADMIN_EMAIL, otp)).code, "a new code reset the address's failures").toBe("ADDRESS_ATTEMPTS_EXHAUSTED");
-  });
-
-  it("refuses the eleventh failure's successor whatever code it carries, the right one included", async () => {
-    const otp = await mailedCode();
-    const wrong = wrongFor(otp);
-    for (let attempt = 0; attempt < 10; attempt += 1) await answerOf(ADMIN_EMAIL, wrong);
-    const sessions = store.session.length;
-
-    expect((await answerOf(ADMIN_EMAIL, otp)).code).toBe("ADDRESS_ATTEMPTS_EXHAUSTED");
-    expect(store.session.length, "the right code signed in past the bound").toBe(sessions);
-  });
-
-  /* The day's ten are the address's, so a try from a browser that never asked for its code would let anyone who knows
-     the address lock its person out: refused before it is counted, a right code included. */
-  it("refuses a right code from a browser that did not ask for it, counting nothing and minting nothing", async () => {
+  /* A try from a browser that never asked for the code would let anyone who knows the address guess at its person's
+     codes with no ask of their own, which mails nobody and spends no hour: refused before the plugin reads the code, a
+     right one included. */
+  it("refuses a right code from a browser that did not ask for it, minting nothing", async () => {
     const otp = await mailedCode();
     const sessions = store.session.length;
 
     const refused = await answerOf(ADMIN_EMAIL, otp, null);
     expect(refused.code).toBe("CODE_NOT_ASKED_HERE");
-    expect(failureRows(), "the refused try was counted against the address").toStrictEqual([]);
     expect(store.session.length, "the refused try minted a session").toBe(sessions);
 
     expect((await answerOf(ADMIN_EMAIL, otp)).status, "the code was not the right one, so the refusal proves nothing").toBe(200);
@@ -1941,7 +1865,6 @@ describe("the failures one address may spend, across every code it is sent", () 
     const refused = await answerOf(ADMIN_EMAIL, otp, await askedFor(PERSON_EMAIL));
 
     expect(refused.code).toBe("CODE_NOT_ASKED_HERE");
-    expect(failureRows()).toStrictEqual([]);
   });
 
   /* A cookie's value copied out of the browser outlives the cookie, so the token's own expiry is what makes each
@@ -1954,21 +1877,19 @@ describe("the failures one address may spend, across every code it is sent", () 
     onTestFinished(() => void vi.useRealTimers());
 
     expect((await answerOf(ADMIN_EMAIL, otp, cookie)).code).toBe("CODE_NOT_ASKED_HERE");
-    expect(failureRows()).toStrictEqual([]);
-  });
-
-  it("keeps the address out of the rows that count it", async () => {
-    const otp = await mailedCode();
-    await answerOf(ADMIN_EMAIL, wrongFor(otp));
-
-    expect(failureRows().length).toBe(1);
-    for (const row of failureRows()) {
-      assert.ok(!JSON.stringify(row).includes(ADMIN_EMAIL.split("@")[0] ?? ADMIN_EMAIL), "the address is readable in a failure row");
-    }
   });
 });
 
 describe("the code mails one address may be sent in an hour", () => {
+  it("keeps the address out of the rows that count it", async () => {
+    await codeMailCapped(ADMIN_EMAIL);
+
+    expect(mailRows().length).toBe(1);
+    for (const row of mailRows()) {
+      assert.ok(!JSON.stringify(row).includes(ADMIN_EMAIL.split("@")[0] ?? ADMIN_EMAIL), "the address is readable in a mail's count");
+    }
+  });
+
   it("caps the sixth ask of the hour, for that address alone", async () => {
     log.clear();
     const capped = [];
@@ -2082,8 +2003,8 @@ describe("which addresses the send gate mails", () => {
     expect(linesNamed("auth.sign_in_gate_failed")).toStrictEqual([{ fields: { name: "APINetworkError" }, error: undefined }]);
   });
 
-  /* Asked directly, as a sender other than the plugin's callback asks it: that sender words the
-     reason, so each is answered as itself, and a failed read as a verdict rather than a throw. */
+  /* Asked directly, as a sender other than the plugin's callback asks it: a failed read is answered as a verdict of
+     its own rather than a throw. */
   const VERDICTS: readonly (readonly [string, string, Backend | undefined, string])[] = [
     ["an address holding a grant", ADMIN_EMAIL, A_GRANT, "admitted"],
     [
@@ -2093,18 +2014,17 @@ describe("which addresses the send gate mails", () => {
       "admitted",
     ],
     // The ban ahead of the grant: the order a gate judging the grant first would answer otherwise.
-    ["a barred address holding a grant", BARRED_EMAIL, { ...A_GRANT, barred: true }, "barred"],
+    ["a barred address holding a grant", BARRED_EMAIL, { ...A_GRANT, barred: true }, "refused"],
     ["an administrator's address, the read throwing", ADMIN_EMAIL, "throws", "failed"],
     ["an address holding a live seat", SEATED_EMAIL, { ...NOTHING_HELD, seats: [A_SEAT], account: true }, "admitted"],
     ["an address whose records all await confirmation", UNCONFIRMED_EMAIL, { ...NOTHING_HELD, unconfirmed: true }, "admitted"],
-    ["a barred address holding a live seat", BARRED_EMAIL, { ...NOTHING_HELD, seats: [A_SEAT], account: true, barred: true }, "barred"],
-    // The two a gate judging the records before the ban would answer otherwise.
-    ["a barred address holding nothing", BARRED_EMAIL, { ...NOTHING_HELD, barred: true }, "barred"],
-    ["a barred address whose records all await confirmation", BARRED_EMAIL, { ...NOTHING_HELD, unconfirmed: true, barred: true }, "barred"],
-    ["an address holding nothing", PERSON_EMAIL, undefined, "holds-nothing"],
+    ["a barred address holding a live seat", BARRED_EMAIL, { ...NOTHING_HELD, seats: [A_SEAT], account: true, barred: true }, "refused"],
+    // The one a gate judging the records before the ban would answer otherwise.
+    ["a barred address whose records all await confirmation", BARRED_EMAIL, { ...NOTHING_HELD, unconfirmed: true, barred: true }, "refused"],
+    ["an address holding nothing", PERSON_EMAIL, undefined, "refused"],
     ["an address whose only record no list names", ACCOUNT_ONLY_EMAIL, ONLY_AN_ACCOUNT, "admitted"],
     // The ban ahead of the account: a gate judging `account` first would admit it.
-    ["a barred address whose only record no list names", BARRED_EMAIL, { ...ONLY_AN_ACCOUNT, barred: true }, "barred"],
+    ["a barred address whose only record no list names", BARRED_EMAIL, { ...ONLY_AN_ACCOUNT, barred: true }, "refused"],
     ["an address whose read throws", PERSON_EMAIL, "throws", "failed"],
     ["an address the backend refuses as a payload", PERSON_EMAIL, "refuses", "failed"],
   ];
@@ -2360,7 +2280,7 @@ function mailedToken(email: string): string {
 
 /**
  * Everything the store holds of one person signed in by code, their pending rows among them: a session, a live
- * code, a failed guess's count, three mails' counts and two deletion tokens, the second outstanding.
+ * code, three mails' counts and two deletion tokens, the second outstanding.
  */
 async function seedAccount(email: string): Promise<{ cookie: string; userId: string; pending: string[]; token: string }> {
   const { cookie, row } = await signIn(email);
@@ -2371,7 +2291,6 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
     // Counted, then sent, as the sign-in action asks for a code.
     expect(await codeMailCapped(email)).toBe(false);
     await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: new Headers(ORIGIN) });
-    expect((await answerOf(email, await wrongCodeFor(email))).code).toBe("INVALID_OTP");
   } finally {
     BACKENDS.delete(email);
   }
@@ -2381,7 +2300,7 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   await requestAccountDeletion(headers);
 
   const pending = store.verification.filter((held) => !before.has(held.id)).map((held) => held.identifier);
-  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(7);
+  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(6);
 
   return { cookie, userId: row.userId, pending, token };
 }

@@ -29,7 +29,6 @@ export function buildRegistrierungConfirmationEmail(
     origin,
     paragraphs: [
       [SERVER_COPY.registrierungConfirmation.opening({ record: team }, saisonId)],
-      [WORDS.confirmation.admission],
       [WORDS.confirmation.deadline(formatDateLong(dayOf(deadline)))],
     ],
     button: { label: COPY.page.registrierungConfirmation, href: mailedLinkTo(origin, ROUTES.registrierungConfirmation, token) },
@@ -46,8 +45,8 @@ const DECLINE_NEXT_STEPS: Readonly<Record<NonNullable<FLRegistrierungAbsageData[
 };
 
 /**
- * The one note after a team declines a registration. It carries no confirmation link, only the league's landing: the
- * decision is the team's and stands.
+ * The one note after a team declines a registration, with no button: the decision is the team's and stands, and no page
+ * holds anything about it.
  *
  * **It names no other person**: the reason it states is the stored choice, so whoever holds the
  * mailbox learns that an address is taken and never by whom.
@@ -62,7 +61,5 @@ export function buildRegistrierungAbsageEmail({ team, saison_id: saisonId, reaso
       DECLINE_NEXT_STEPS[reason ?? "none"],
       [WORDS.absage.deletion(CONFIRMATION_DEADLINE_DAYS)],
     ],
-    // The league's landing: no record is left to press on.
-    button: { label: COPY.shared.end.toHome, href: origin },
   };
 }

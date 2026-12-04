@@ -22,7 +22,7 @@ import { ContractBreakError } from "./errors";
 import { buildGrantEmail } from "./grantEmail";
 import { buildInvitationEmail } from "./invitationEmail";
 import { buildKontaktConfirmationEmail } from "./kontaktEmail";
-import { buildPasskeyAddedEmail, buildPasskeyErasedEmail } from "./passkeyEmail";
+import { buildPasskeyEmail } from "./passkeyEmail";
 import { buildRegistrierungAbsageEmail, buildRegistrierungConfirmationEmail } from "./registrierungEmail";
 import { buildSchiedsrichterConfirmationEmail } from "./schiedsrichterEmail";
 import {
@@ -98,8 +98,8 @@ function minted({ token, origin }: Handout): MailLink {
  */
 const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   sign_in_code: (_data, { secret, origin }) => buildCodeEmail(secretOf(secret), origin),
-  passkey_added: ({ instant }, { origin }) => buildPasskeyAddedEmail({ instant: new Date(instant), origin }),
-  passkey_erased: ({ instant }, { origin }) => buildPasskeyErasedEmail({ instant: new Date(instant), origin }),
+  passkey_added: buildPasskeyEmail,
+  passkey_erased: buildPasskeyEmail,
   account_erasure: (_data, { secret, origin }) => buildErasureEmail({ origin, token: secretOf(secret) }),
   schiedsrichter_confirmation: (data, handout) => buildSchiedsrichterConfirmationEmail(data, minted(handout)),
   spiel_request: buildSpielRequestEmail,
@@ -139,11 +139,10 @@ function secretOf(secret: string | null): string {
 }
 
 /**
- * The mail one hand-out owes, or `undefined` where its kind has no builder: the generated client parses no answer, so a
- * backend deployed ahead of this build can hand out a kind this map does not hold. Indexed by the kind itself, so the
- * builder found takes exactly that kind's facts (TypeScript's correlated-union pattern, microsoft/TypeScript#47109).
+ * The mail one hand-out owes, indexed by the kind itself, so the builder found takes exactly that kind's facts
+ * (TypeScript's correlated-union pattern, microsoft/TypeScript#47109).
  */
-export function mailFor<A extends OutboxKind>(kind: A, data: DataPerKind[A], handout: Handout): Mail | undefined {
+export function mailFor<A extends OutboxKind>(kind: A, data: DataPerKind[A], handout: Handout): Mail {
   // The origin normalised once, here, so every builder spells its links on the normalised value.
-  return Object.hasOwn(MAIL_KINDS, kind) ? MAIL_KINDS[kind](data, { ...handout, origin: mailOrigin(handout.origin) }) : undefined;
+  return MAIL_KINDS[kind](data, { ...handout, origin: mailOrigin(handout.origin) });
 }

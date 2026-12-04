@@ -159,7 +159,6 @@ function doubleOutbox(): {
     ]);
     const secret = payload.secret === null ? null : await symmetricDecrypt({ key: authSecret(), data: payload.secret });
     const message = mailFor(payload.data.kind, payload.data, { token: null, secret, origin: frontend_config.AUTH_URL, to: payload.to });
-    assert(message !== undefined, `no builder renders the sign-in kind ${payload.data.kind}`);
     const mail = { to: payload.to, ...renderMail(message) };
 
     // A backend that never answered the enqueue, as the client meets one: the request fails on the network.
@@ -212,7 +211,7 @@ export function registerAuthDoubles({ core = {}, specifiers = {} }: AuthDoubles 
 }
 
 /** How long a held write or read waits for the requests racing it. */
-export const BARRIER_TIMEOUT_MS = 5000;
+const BARRIER_TIMEOUT_MS = 5000;
 
 /** Holds the first `expected` writes until all have arrived; every write after them passes. */
 export class Barrier {

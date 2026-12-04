@@ -7,7 +7,7 @@ import { MongoServerError } from "mongodb";
 
 import { now } from "../clock";
 import { asSignInIdentifier } from "../emailAddress";
-import { asRefusal, RolledBackError } from "../errors";
+import { asRefusal } from "../errors";
 import { deleteEndedSessions } from "./accountSessions";
 import { auth, ownErasure } from "./library";
 import { notifyAccountDeleted } from "./mails";
@@ -142,42 +142,23 @@ export async function deleteOwnAccount(token: string, requestHeaders: Headers): 
  * the league holds nothing of the address, erased or unreferenced.
  */
 export async function deleteAccountFor(identifier: string): Promise<boolean> {
-  // Set once the callback has returned: a throw after it came from the commit, whose outcome may be unknown. Typed
-  // `boolean`, since TypeScript's narrowing does not follow the callback's writes.
-  let committing = false as boolean;
-  let deleted: boolean;
+  const folded = asSignInIdentifier(identifier);
+  const { adapter, secret } = await auth.$context;
 
-  try {
-    // Inside the `try`: a failure reading the store's context comes before any write, and its caller tells a
-    // deletion that never ran apart from a commit that may have landed only by the error this throws.
-    const folded = asSignInIdentifier(identifier);
-    const { adapter, secret } = await auth.$context;
+  const deleted = await adapter.transaction(async (held) => {
+    // A store opening no transaction hands the adapter back, and a failure part-way would leave an
+    // account missing its sessions or its passkeys: refused rather than run piecemeal.
+    if (held === adapter) throw new RemovalOutsideTransaction();
 
-    deleted = await adapter.transaction(async (held) => {
-      // Cleared on every run: the adapter runs this again after a transient
-      // commit failure, and a throw from that run rolled back like the first run's would.
-      committing = false;
+    const account = await held.findOne<{ id: string }>({ model: "user", where: [{ field: "email", value: folded }] });
+    if (account !== null) await held.deleteMany({ model: "session", where: [{ field: "userId", value: account.id }] });
+    await deleteSignInRowsOf(held, secret, folded, account?.id ?? null);
+    if (account !== null) await held.delete({ model: "user", where: [{ field: "id", value: account.id }] });
 
-      // A store opening no transaction hands the adapter back, and a failure part-way would leave an
-      // account missing its sessions or its passkeys: refused rather than run piecemeal.
-      if (held === adapter) throw new RemovalOutsideTransaction();
+    return account !== null;
+  });
 
-      const account = await held.findOne<{ id: string }>({ model: "user", where: [{ field: "email", value: folded }] });
-      if (account !== null) {
-        await held.deleteMany({ model: "session", where: [{ field: "userId", value: account.id }] });
-        await held.deleteMany({ model: "account", where: [{ field: "userId", value: account.id }] });
-      }
-      await deleteSignInRowsOf(held, secret, folded, account?.id ?? null);
-      if (account !== null) await held.delete({ model: "user", where: [{ field: "id", value: account.id }] });
-
-      committing = true;
-      return account !== null;
-    });
-  } catch (failed) {
-    throw committing ? failed : new RolledBackError(failed);
-  }
-
-  if (deleted) await notifyAccountDeleted(asSignInIdentifier(identifier));
+  if (deleted) await notifyAccountDeleted(folded);
   return deleted;
 }
 

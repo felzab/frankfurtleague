@@ -1,4 +1,4 @@
-import { ADDRESS_ATTEMPTS_EXHAUSTED, CODE_NOT_ASKED_HERE, isRateRefusal, SIGN_IN_REFUSED } from "@/core/auth/refusalCodes";
+import { CODE_NOT_ASKED_HERE, isRateRefusal, SIGN_IN_REFUSED } from "@/core/auth/refusalCodes";
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 
@@ -21,7 +21,6 @@ const CODE_REFUSALS: ReadonlyMap<string, Copy> = new Map([
   ["OTP_EXPIRED", refusal.codeWrong],
   [CODE_NOT_ASKED_HERE, refusal.codeWrong],
   ["TOO_MANY_ATTEMPTS", COPY.shared.failure.tooManyAttempts],
-  [ADDRESS_ATTEMPTS_EXHAUSTED, COPY.shared.failure.tooManyAttempts],
   [SIGN_IN_REFUSED, refusal.noRecord],
 ]);
 

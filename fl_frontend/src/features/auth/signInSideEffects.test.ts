@@ -151,7 +151,7 @@ function sentTo(attempt: Attempt): string {
   return attempt.result.value;
 }
 
-/** Each written row's kind, by its identifier: the plugin's code row, or one of the two counts `fl_frontend/src/core/auth/signInRows.ts` keeps. */
+/** Each written row's kind, by its identifier: the plugin's code row, or the count `fl_frontend/src/core/auth/signInRows.ts` keeps. */
 function kindsOf(identifiers: readonly string[], email: string): string[] {
   return identifiers
     .map((identifier) => {

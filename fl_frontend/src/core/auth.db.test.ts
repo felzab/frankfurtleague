@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { MongoServerError, ObjectId } from "mongodb";
+import { ObjectId } from "mongodb";
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -8,7 +8,6 @@ import {
   Barrier,
   configDouble,
   cookieHeader,
-  lastMailedCode,
   ORIGIN,
   overriding,
   registerAuthDoubles,
@@ -56,27 +55,6 @@ const wrapCollection = (name: string, collection: object): object =>
           return (value as Method).apply(target, args);
         };
       }
-      // A bound's count, which the Mongo adapter runs as an aggregate ending in `$count`: held so a
-      // burst of requests all reach it before any reads it.
-      if (name === "verification" && prop === "aggregate") {
-        return (...args: unknown[]) => {
-          // A cursor, returned at once: the wait belongs to its `toArray`, where the count is read.
-          const cursor = (value as Method).apply(target, args) as { toArray: () => Promise<unknown> };
-          if (!JSON.stringify(args[0] ?? []).includes('"$count"')) return cursor;
-          return {
-            toArray: async () => {
-              await counting.arrive();
-              return cursor.toArray();
-            },
-          };
-        };
-      }
-      if (name === "account" && prop === "deleteMany") {
-        return async (...args: unknown[]) => {
-          await deletingAccounts();
-          return (value as Method).apply(target, args);
-        };
-      }
       if (name === "user" && (prop === "deleteOne" || prop === "deleteMany")) {
         return async (...args: unknown[]) => {
           await deletingUser();
@@ -97,8 +75,7 @@ const wrapDb = (db: object): object =>
     },
   });
 
-/* The real client, held where a request makes its first write after its judgement: the passkey row. Each
-   transaction's commit asks `atCommit` first. */
+/* The real client, held where a request makes its first write after its judgement: the passkey row. */
 const DB_DOUBLE = overriding(PRODUCTION_DB, {
   signInStore: (db) => {
     productionClient = (db.signInStore as () => object)();
@@ -106,31 +83,12 @@ const DB_DOUBLE = overriding(PRODUCTION_DB, {
       get(target, prop) {
         const value: unknown = Reflect.get(target, prop, target);
         if (prop === "db") return (name: string, options?: unknown) => wrapDb((value as Method).call(target, name, options) as object);
-        if (prop === "startSession") {
-          return (...args: unknown[]) => {
-            const session = (value as Method).apply(target, args) as HeldSession;
-            const commit = session.commitTransaction.bind(session);
-            session.commitTransaction = async () => {
-              await atCommit(session);
-              return commit();
-            };
-            return session;
-          };
-        }
         return bound(target, value);
       },
     });
     return () => wrapped;
   },
 });
-
-type HeldSession = { commitTransaction: () => Promise<unknown>; abortTransaction: () => Promise<unknown> };
-
-/** What runs as a transaction's commit is asked for, before it is sent. */
-let atCommit: (session: HeldSession) => Promise<unknown> = async () => undefined;
-
-/** What runs as an account's sign-in rows are deleted inside a deletion's transaction. */
-let deletingAccounts: () => Promise<unknown> = async () => undefined;
 
 /** What runs as a user row is deleted, by the library or by a deletion's transaction. */
 let deletingUser: () => Promise<unknown> = async () => undefined;
@@ -188,9 +146,6 @@ const eventsAt = (level: "WARNING" | "ERROR", from = 0): string[] =>
     .flatMap((line) => (line.level === level ? [line.message] : []));
 const barrier = new Barrier();
 
-/** Where each bound's count waits, for a case that arms it. */
-const counting = new Barrier();
-
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
 const { toNextJsHandler } = await import("better-auth/next-js");
 const { auth, codeMailCapped } = await import("./auth/library");
@@ -209,9 +164,6 @@ signInIndexesForTheFile(authIndexes, mongod);
 beforeEach(async () => {
   gateAnswer = { seats: [], barred: false, account: false };
   barrier.disarm();
-  counting.disarm();
-  atCommit = async () => undefined;
-  deletingAccounts = async () => undefined;
   deletingUser = async () => undefined;
   await emptyStore(authDb());
 });
@@ -532,37 +484,6 @@ describe("the account sweep's passkey step, against a real database", () => {
   });
 });
 
-describe("an address's failures, against a real database", () => {
-  async function failureRows(): Promise<Record<string, unknown>[]> {
-    return authDb()
-      .collection("verification")
-      .find({ identifier: { $regex: "^sign-in-attempt-" } })
-      .toArray();
-  }
-
-  /* Each attempt's row goes in before it counts; held at the count until the whole burst has arrived,
-     every count sees every row, the worst interleaving a real store can give. */
-  it("lets no burst of concurrent wrong codes past the bound", async () => {
-    const otp = await auth.api.createVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" } });
-    const wrong = otp === "000000" ? "111111" : "000000";
-
-    counting.arm(15);
-    const answers = await Promise.all(
-      Array.from({ length: 15 }, () =>
-        auth.api.signInEmailOTP({ body: { email: ADMIN_EMAIL, otp: wrong }, headers: new Headers(ORIGIN) }).then(
-          () => "signed in",
-          (error: { body?: { code?: unknown } }) => error.body?.code,
-        ),
-      ),
-    );
-    assert.ok(await counting.filled, "the burst never met at the count, so it ran no race");
-
-    const reached = answers.filter((answer) => answer !== "ADDRESS_ATTEMPTS_EXHAUSTED").length;
-    assert.ok(reached <= 10, `${String(reached)} of 15 concurrent attempts reached the code`);
-    assert.ok((await failureRows()).length <= 10);
-  });
-});
-
 /* The typed code's own path through the mint: its creation hook stamps the factor and asks the gate,
    and the rotation ends the session the browser held. */
 describe("a code sign-in through the mint, against a real database", () => {
@@ -599,19 +520,6 @@ describe("a code sign-in through the mint, against a real database", () => {
       "the earlier replacement outlived the later one, held by no cookie",
     ).toStrictEqual({ rows: 1, open: [false, true] });
   });
-
-  // An expiry stored as anything but a date is never deleted by its index, and nothing reports it.
-  it("stores every expiry the library writes as a date", async () => {
-    await signInByCode(auth, ADMIN_EMAIL);
-    // A code mailed and never typed, and the send's own counts, stay behind in `verification`.
-    await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
-
-    for (const collection of ["session", "verification"] as const) {
-      const rows = authDb().collection(collection);
-      assert.ok((await rows.countDocuments()) > 0, `nothing was written to ${collection}, so nothing is compared`);
-      expect(await rows.countDocuments({ expiresAt: { $not: { $type: "date" } } }), `${collection} holds an expiry no index deletes`).toBe(0);
-    }
-  });
 });
 
 /* The slide's write is the Mongo adapter's update by token, which the memory store's plain objects
@@ -644,9 +552,8 @@ describe("a session only read, against a real database", () => {
 });
 
 /**
- * One signed-in address with every row the store keeps of it: a session, a live code, a failed guess, three mails'
- * counts, a deletion token, and a passkey, which only an administrator's account holds and every deletion of an
- * account takes with it.
+ * One signed-in address with every row the store keeps of it: a session, a live code, three mails' counts, a deletion
+ * token, and a passkey, which only an administrator's account holds and every deletion of an account takes with it.
  */
 async function seedAccount(email: string): Promise<{ cookie: string; userId: string; pending: string[]; token: string }> {
   gateAnswer = { seats: [SEAT], barred: false, account: true };
@@ -655,13 +562,9 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   const userId = String(account[0]?._id ?? assert.fail("the sign-in wrote no account"));
   const before = new Set((await authDb().collection("verification").find({}).toArray()).map((row) => String(row._id)));
 
-  const headers = new Headers(ORIGIN);
   // Counted, then sent, as the sign-in action asks for a code.
   expect(await codeMailCapped(email)).toBe(false);
-  await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers });
-  const otp = lastMailedCode(sent, email);
-  assert.ok(otp !== null, "the send mailed no code");
-  await expect(auth.api.signInEmailOTP({ body: { email, otp: otp === "000000" ? "111111" : "000000" }, headers })).rejects.toThrow();
+  await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: new Headers(ORIGIN) });
   const { adapter } = await auth.$context;
   await adapter.create({
     model: "passkey",
@@ -684,7 +587,7 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   const pending = (await authDb().collection("verification").find({}).toArray())
     .filter((row) => !before.has(String(row._id)))
     .map((row) => String(row.identifier));
-  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(7);
+  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(6);
 
   return { cookie, userId, pending, token: found[1] };
 }
@@ -716,7 +619,7 @@ describe("an account deleted, against a real database", () => {
 
     expect([answer, erasuresAsked - erasuresBefore]).toStrictEqual(["deleted", 1]);
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
-    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 7 });
+    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
   });
 
   /* Both deletion paths find an account by its user row, so the helper goes first: a failure at that row
@@ -747,38 +650,17 @@ describe("an account deleted, against a real database", () => {
     expect(await deleteAccountFor("Konto-Weg-DB@Example.org")).toBe(true);
 
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
-    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 7 });
+    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
   });
 
-  /* The first run's commit fails transiently and writes nothing, so the adapter runs the deletion again; that
-     run fails before its commit, and the caller is told of the rollback it is rather than an unknown outcome. */
-  it("answers a rollback where the run retried after a transient commit failure fails, and deletes nothing", async () => {
-    const { RolledBackError } = await import("./errors");
-    const person = await seedAccount("konto-zweiter-lauf-db@example.org");
-    let commits = 0;
-    atCommit = async (session) => {
-      commits += 1;
-      if (commits > 1) return;
-      // The server's answer to a commit whose transaction it already dropped, as across a failover.
-      // Built rather than raised by the server: the test container refuses `configureFailPoint`.
-      await session.abortTransaction();
-      throw new MongoServerError({
-        message: "planted: the transaction was gone at its commit",
-        code: 251,
-        codeName: "NoSuchTransaction",
-        errorLabels: ["TransientTransactionError"],
-      });
-    };
-    let runs = 0;
-    deletingAccounts = async () => {
-      runs += 1;
-      if (runs > 1) throw new Error("planted: the retried run fails");
-    };
+  /* The user row goes last, after the sessions, the passkeys and the pending rows: a failure there must take
+     every earlier delete back with it, or the account stands without its sessions or its passkeys. */
+  it("keeps every row of an address where the erasure's delete of the user row fails", async () => {
+    const person = await seedAccount("halb-geloescht-db@example.org");
+    deletingUser = () => Promise.reject(new Error("planted: the user row's delete fails"));
 
-    const answer = await deleteAccountFor("konto-zweiter-lauf-db@example.org").catch((failed: unknown) => failed);
+    await expect(deleteAccountFor("halb-geloescht-db@example.org")).rejects.toThrow("planted: the user row's delete fails");
 
-    expect(runs, "the adapter ran the deletion once, so no retry followed a commit").toBe(2);
-    assert.ok(answer instanceof RolledBackError, `the caller was told ${String(answer)} rather than of a rollback`);
-    expect(await heldOf(person)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 7 });
+    expect(await heldOf(person)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
   });
 });
