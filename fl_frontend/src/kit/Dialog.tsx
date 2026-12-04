@@ -13,7 +13,7 @@ import { COPY } from "@/core/copy/shared";
 import { Button } from "./Button";
 import { ConfirmDialog, TriggerButton } from "./ConfirmDialog";
 import { actLabel } from "./dialogAct";
-import { DialogOverlay } from "./DialogOverlay";
+import { DialogOverlay, useFocusAfterTouch } from "./DialogOverlay";
 import { Facts } from "./Facts";
 import { FieldStack } from "./FieldStack";
 import { dangerConsequence } from "./fieldStyles";
@@ -317,6 +317,7 @@ export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening
   const ownRun = useTransition();
   const [isRunning, startRun] = transition ?? ownRun;
   const touched = usePasskeyTouch(touch !== undefined);
+  const touchSent = useFocusAfterTouch();
   const done = COPY.shared.toast.done[act.verb];
   // The touch's slot takes its act's dry run alone, so every touched dialog judges its input first, with the dialog
   // standing.
@@ -328,6 +329,7 @@ export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening
       : (formData: FormData) => {
           // Closed at once, past the dry run's `await`, so React Aria lifts the modal's `inert` before the browser asks.
           flushSync(() => setOpen(false));
+          touchSent();
           startRun(async () => toastAnswer(await sent(formData), done));
         };
   const label = actLabel(act);
@@ -352,18 +354,14 @@ export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening
     />
   );
   if (trigger === undefined) return overlay;
-  // A locked act's button stands alone: inside the trigger, its press would open the dialog behind the reason.
-  if (trigger.locked !== undefined)
-    return (
-      <TriggerButton
-        trigger={trigger}
-        tone={form.tone ?? "primary"}
-      />
-    );
   return (
     <DialogTrigger
       isOpen={isOpen}
-      onOpenChange={setOpen}>
+      // A locked act's press answers with its reason alone, its button kept one element as the lock comes and goes, so
+      // the focus it holds stays on it.
+      onOpenChange={(next) => {
+        if (trigger.locked === undefined) setOpen(next);
+      }}>
       <TriggerButton
         // A touched act runs after its dialog closed, so its trigger is where it shows busy.
         trigger={isRunning ? { ...trigger, isBusy: true } : trigger}

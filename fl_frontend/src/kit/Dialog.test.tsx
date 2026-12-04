@@ -6,19 +6,25 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
+import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { Button } from "./Button";
 import { Dialog, RouteDialog, RouteDialogBody } from "./Dialog";
+import { ActScope } from "./DialogOverlay";
 import { EditorPage } from "./EditorPage";
 import { TextField } from "./TextField";
 import { ToastRegion } from "./Toast";
 import { useEditor } from "./useEditor";
 
-import type { ActionAnswer } from "@/core/action";
+import type { ActionAnswer, DryRunAction } from "@/core/action";
 import type { Copy } from "@/core/copy";
 import type { ReactElement } from "react";
 import type { EditorSave } from "./useEditor";
+
+const passkey = vi.hoisted(() => ({ prompt: vi.fn() }));
+
+vi.mock("@/core/auth/browserClient", () => browserClientDouble(passkey.prompt));
 
 type Spielort = { name: string };
 
@@ -389,3 +395,80 @@ describe("a route's dialog", () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 });
+
+// The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
+describe("the focus once a dialog's act is done", () => {
+  it("goes to the first control of the part around it where the act removed the dialog's button", async () => {
+    renderUnderNext(<LeavingDialog />);
+    await createThroughTheDialog();
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: STAYS })));
+  });
+
+  it("goes there too where a touched act removed the button after its dialog closed", async () => {
+    const touch = Promise.withResolvers<{ data: null; error: null }>();
+    onTestFinished(() => touch.resolve({ data: null, error: null }));
+    passkey.prompt.mockImplementationOnce(() => touch.promise);
+    renderUnderNext(<LeavingDialog touch />);
+    await createThroughTheDialog();
+    // The dialog closed once its dry run passed, so React Aria gave the focus back to the button, which still stands.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.create })));
+
+    await act(async () => touch.resolve({ data: null, error: null }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: STAYS })));
+  });
+
+  it("stays on the dialog's button as its act locks it", async () => {
+    const { rerender } = renderUnderNext(<LeavingDialog />);
+    const button = screen.getByRole("button", { name: COPY.shared.verb.create });
+    act(() => button.focus());
+
+    rerender(<LeavingDialog locked />);
+    expect(document.activeElement).toBe(button);
+  });
+});
+
+/** The control beside the dialog's button, which its act leaves standing. */
+const STAYS = COPY.shared.verb.retire;
+
+/** A creation's dialog in a part holding one more control, the act taking the dialog's button away. */
+function LeavingDialog({ touch = false, locked = false }: { touch?: boolean; locked?: boolean }) {
+  const [shown, setShown] = useState(true);
+  const run = async (_formData: FormData, dryRun?: boolean): Promise<ActionAnswer> => {
+    if (dryRun !== true) setShown(false);
+    return DONE;
+  };
+  const trigger = { label: COPY.shared.verb.create, ...(locked ? { locked: true as const } : {}) };
+  const form = { rules: {}, title: NAME, act: { verb: "create", object: NAME } as const, trigger };
+  const field = (
+    <TextField
+      label={INPUT}
+      name="created"
+      kind="text"
+    />
+  );
+  return (
+    <ActScope>
+      <Button
+        variant="secondary"
+        label={STAYS}
+      />
+      {shown &&
+        (touch ? (
+          <Dialog
+            {...form}
+            // The mark is the type's alone, which only the action builder gives a server action.
+            run={run as DryRunAction<FormData>}
+            touch={{ holder: "anna@example.com" }}>
+            {field}
+          </Dialog>
+        ) : (
+          <Dialog
+            {...form}
+            run={run}>
+            {field}
+          </Dialog>
+        ))}
+    </ActScope>
+  );
+}
