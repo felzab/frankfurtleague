@@ -111,8 +111,8 @@ function shapeOf(body: unknown): string {
 const NOT_JSON = Symbol("not JSON");
 
 /**
- * Public, metered per network and bounded in size at the edge, and answering every body 204, since any other answer has
- * the browser send the same batch again.
+ * Logs the policy violations a browser reports and answers every body 204, since any other answer has the browser send
+ * the same batch again.
  */
 export async function POST(request: NextRequest) {
   // No `sec-fetch-site` check: nobody has seen what each engine sends on a report, so a wrong guess would drop every

@@ -61,7 +61,7 @@ export function SpielerEditor({
   positions: readonly Option[];
   stufen: readonly Option[];
   takenRollen: readonly FLSpielerRolle[];
-  /** A return its write would refuse is closed with the reason, a club out of the season's or a role given away since. */
+  /** A return its write would refuse is locked with the reason, such as a club gone from the season or a role taken since. */
   danger: { kind: "deregister" } | { kind: "reactivate"; locked?: Copy };
 }) {
   const editor = useEditor(record, (change) => saveSpieler({ ...change, saison }));

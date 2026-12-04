@@ -84,6 +84,8 @@
     --rail-band: 3.5rem;
     --rail-bar: 3.5rem;
     --rail-strip: 3rem;
+    /* The rail foot's top edge, its two paddings and the account row, which an editor's bar matches so the two top
+       hairlines draw one line. */
     --rail-foot: calc(1px + 0.5rem + 0.75rem + 3rem);
     --rail-width: 16rem;
     --rail-width-collapsed: 4.5rem;

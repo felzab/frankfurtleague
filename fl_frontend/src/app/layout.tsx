@@ -110,7 +110,7 @@ export default function RootLayout({ children, modal }: LayoutProps<"/">) {
             {modal}
           </WholePages>
         </RootProviders>
-        {/* After every page's content, so the first paint holds all of it, and a template, which draws no box. */}
+        {/* It stands last so the first paint holds every page's content, and is a template so it draws no box. */}
         <template id={DOCUMENT_END} />
       </body>
     </html>
