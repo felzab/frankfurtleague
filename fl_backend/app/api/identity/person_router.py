@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.address_change.crud import an_erasure_tells_the_holders, known_to_the_new_mailbox, others_naming
+from app.api.address_change.crud import known_to_the_new_mailbox, others_naming
 from app.api.grants.crud import read_grants
 from app.api.identity.crud import erase_everything, resolve_subject
 from app.api.identity.lookup import ErasureHandles, SubjectLookup
@@ -115,11 +115,4 @@ async def get_account_erasure_view(
     # `uniq_grant_address` holds one grant per address, which the subject's selection matches by equality.
     own = next(iter(subject.grants), None)
 
-    # Judged on the rows the erasure is handed rather than the ones the preview counts, as the erasure's own mail is.
-    tells_the_holders = await an_erasure_tells_the_holders(
-        subject.address_change, identifier, grants_collection=grants_collection, session=session
-    )
-
-    return FLAccountErasureViewResponse(
-        **view.model_dump(), admin_tier=None if own is None else own["admin_tier"], tells_the_holders=tells_the_holders
-    )
+    return FLAccountErasureViewResponse(**view.model_dump(), admin_tier=None if own is None else own["admin_tier"])

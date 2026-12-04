@@ -218,8 +218,7 @@ class TestTheCounts:
 
             status, taken = erasure.status_code, what_the_erasure_took(before, await everything_in(database))
 
-        # Whether the erasure mails the administrators is no count of what it takes.
-        counts = {kind: count for kind, count in view.json().items() if kind != "tells_the_holders"}
+        counts = view.json()
 
         assert view.status_code == 200, counts
         assert (untouched, status) == (True, 204)
@@ -268,7 +267,7 @@ class TestAGrantHoldersPendingChange:
         """The tool answers `own_address` first for this change, which the erasure's refusal does not, so the two could part."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            # The administrator's own address moving to the one erased, confirmed by the new mailbox, which tells the holders.
+            # The administrator's own address moving to the one erased, confirmed by the new mailbox.
             change = address_change_document(address=OPERATOR, email=IDENTIFIER, token_hash="their-own-new-address", day="2126-03-29")
             await database[Collection.ADDRESS_CHANGES].insert_one({**change, "confirmed_at": NOW.astimezone(UTC)})
             by_operator, by_owner = [await posted(mongo_replica_set_url, VIEW_PATH, view_of(), by=by) for by in (OPERATOR, OWNER)]
@@ -277,7 +276,7 @@ class TestAGrantHoldersPendingChange:
         assert [(response.status_code, response.json()["error_code"]) for response in (by_operator, erasure)] == [
             (403, Code.FOREIGN_ADDRESS_CHANGE)
         ] * 2
-        assert (by_owner.status_code, by_owner.json()["address_change"], by_owner.json()["tells_the_holders"]) == (200, 3, True)
+        assert (by_owner.status_code, by_owner.json()["address_change"]) == (200, 3)
 
 
 @pytest.mark.db

@@ -759,18 +759,6 @@ def others_naming(rows: Sequence[Mapping[str, Any]], identifier: str) -> list[Ma
     return [row for row in rows if row.get("address") != identifier]
 
 
-async def an_erasure_tells_the_holders(
-    rows: Sequence[Mapping[str, Any]], identifier: str, *, grants_collection: ReadCollection, session: AsyncClientSession | None
-) -> bool:
-    """Whether erasing this address tells the holders of a change it ends, `rows` the changes `end_the_address_changes_in_session` is handed."""
-
-    for row in others_naming(rows, identifier):
-        if await its_end_tells_the_holders(row, grants_collection=grants_collection, session=session):
-            return True
-
-    return False
-
-
 def known_to_the_new_mailbox(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     """The ones whose link was owed the new mailbox: one still awaiting the address on file has none."""
 

@@ -37,12 +37,9 @@ from app.api.saisons.services import find_saison_past_refusal, has_started
 from app.api.spielbestaetigungen.crud import (
     owe_the_austritt_notices_in_session,
     owe_the_told_notices_in_session,
-    pull_austritt_recipients,
-    pull_told_recipients,
     pull_told_spiele,
 )
-from app.api.spielbestaetigungen.services import changes_keyed_by_version, with_sides_moved
-from app.api.spiele.schemas import FLSpielRecipientsResponse
+from app.api.spielbestaetigungen.services import changes_keyed_by_version
 from app.api.teams.crud import (
     enter_a_team,
     find_taken_name_refusal,
@@ -52,7 +49,7 @@ from app.api.teams.crud import (
     refuse_a_gruppe_move,
     write_the_team,
 )
-from app.api.teams.panel import FLAustrittRecipients, FLTeamSaisonAdminResponse
+from app.api.teams.panel import FLTeamSaisonAdminResponse
 from app.api.teams.schemas import (
     FLAustrittPayload,
     FLKontaktMint,
@@ -127,7 +124,6 @@ from app.core.dependencies import (
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
     SchiedsrichterCollection,
-    SchiedsrichterReadCollection,
     SnapshotSession,
     SpielbestaetigungenReadCollection,
     SpieleCollection,
@@ -308,11 +304,7 @@ async def get_team_saison_admin(
     spiele_collection: SpieleReadCollection,
     invitations_collection: InvitationsReadCollection,
     outbox_collection: OutboxReadCollection,
-    spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
-    schiedsrichter_collection: SchiedsrichterReadCollection,
-    session: SnapshotSession,
     today: GermanDay,
-    germany_now: GermanyNow,
 ) -> FLTeamSaisonAdminResponse:
     """What the team editor shows in one read: the club, its row of the season, and what each act of the page would meet.
 
@@ -337,8 +329,7 @@ async def get_team_saison_admin(
         pull_whole_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id},
-            # The seats, exits and names too, which judge and name whom an exit would mail.
-            projection=["team_id", "gruppe", "trikot_farbe", "name", "kontakte", "austritt"],
+            projection=["team_id", "gruppe", "trikot_farbe"],
         ),
         pull_whole_from_db(collection=saisons_collection, db_filter={"_id": {"$in": held_saison_ids}}, projection=["status"]),
         spiele_collection.find_one(build_team_spiele_filter(saison_id=saison_id, team_id=team_id), {"_id": 1}),
@@ -360,23 +351,6 @@ async def get_team_saison_admin(
             ).skipped,
         )
 
-    austritt_recipients = (
-        []
-        if row_raw is None or row_raw.get("austritt") is not None
-        else await pull_austritt_recipients(
-            spiele_collection=spiele_collection,
-            saison_teams_collection=saison_teams_collection,
-            spielbestaetigungen_collection=spielbestaetigungen_collection,
-            schiedsrichter_collection=schiedsrichter_collection,
-            saison_id=saison_id,
-            team_id=team_id,
-            start_date=str(saison_raw["start_date"]),
-            junctions={row["team_id"]: row for row in junctions},
-            now=germany_now,
-            session=session,
-        )
-    )
-
     return FLTeamSaisonAdminResponse(
         version=composite_version(team_raw, *([] if row_raw is None else [row_raw])),
         team=FLTeamRecord.model_validate(team_raw),
@@ -393,7 +367,6 @@ async def get_team_saison_admin(
         taken_trikot_farben=assigned_trikot_farben(stored=[row.get("trikot_farbe") for row in junctions if row["team_id"] != team_id]),
         retire_blocked_by=saison_blocking_retirement(held_saisons),
         link=link,
-        austritt_recipients=[FLAustrittRecipients(date=day, recipients=recipients) for day, recipients in austritt_recipients],
     )
 
 
@@ -765,10 +738,8 @@ async def put_kontakt_seat(
 
 @router.post(
     f"{by_id('team_id')}/saisons/{{saison_id}}/replace",
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Replace a club in a season, keeping its schedule",
-    response_model=FLSpielRecipientsResponse,
-    openapi_extra=SAFE_WHEN,
-    responses={status.HTTP_204_NO_CONTENT: {"description": "The row and its fixtures are handed to the incoming club"}},
 )
 async def replace_saison_team(
     team_id: CustomObjectId,
@@ -786,13 +757,11 @@ async def replace_saison_team(
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
-    dry_run: Annotated[bool, Query(description="Report whom this replacement would mail, and write nothing")] = False,
-) -> FLSpielRecipientsResponse | Response:
-    """Hand this season's row, and every fixture on it, to another club, keeping the schedule, answering 204.
+) -> None:
+    """Hand this season's row, and every fixture on it, to another club, keeping the schedule.
 
     The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
-    still on a fixture that a lifted call-off told it is on is told what the change of club means for it. A `dry_run`
-    is refused as the replacement would be, writes nothing, and answers every party the replacement would mail.
+    still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
     """
 
     # Before any read: this one is refused whatever the season holds.
@@ -802,9 +771,7 @@ async def replace_saison_team(
     # junction row nobody expected to find in it.
     await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
 
-    async def judge(session: AsyncClientSession, *, anchored: bool) -> tuple[Mapping[str, Any], dict[Any, Mapping[str, Any]]]:
-        """The incoming club and every fixture on the row, the replacement refused before either is answered."""
-
+    async def hand_the_row_over(session: AsyncClientSession) -> None:
         # For the 404. The outgoing club's own document is never read: nothing below needs it.
         await pull_one_from_db(
             collection=saison_teams_collection,
@@ -813,19 +780,16 @@ async def replace_saison_team(
             session=session,
         )
 
-        # Anchored by the write, so the start and the status this is judged on belong to its write set:
-        # `PATCH /saisons/{saison_id}` moves the one and `activate_saison` the other, each writing this document, so either
-        # landing under the judgement conflicts and the retry judges the season it left.
-        read_saison = pull_and_anchor_one_in_db if anchored else pull_one_from_db
-        saison_raw = await read_saison(
+        # Anchored, so the start and the status this is judged on belong to its write set: `PATCH /saisons/{saison_id}`
+        # moves the one and `activate_saison` the other, each writing this document, so either landing under the
+        # judgement conflicts and the retry judges the season it left.
+        saison_raw = await pull_and_anchor_one_in_db(
             collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date"], session=session
         )
 
         # The one read of the incoming club: an id naming nothing 404s here, and the row's name and
         # shorthand are reseeded from it.
-        incoming_raw = await pull_a_team_to_enter(
-            teams_collection=teams_collection, team_id=replacement_data.incoming_team_id, session=session, anchored=anchored
-        )
+        incoming_raw = await pull_a_team_to_enter(teams_collection=teams_collection, team_id=replacement_data.incoming_team_id, session=session)
 
         incoming_rows = await pull_whole_from_db(
             collection=saison_teams_collection,
@@ -861,30 +825,6 @@ async def replace_saison_team(
             db_filter={"saison_id": saison_id, "$or": [{"team1.team_id": team_id}, {"team2.team_id": team_id}]},
             session=session,
         )
-
-        return incoming_raw, stored
-
-    if dry_run:
-        # Opened here rather than as the route's dependency, which every write would open for nothing.
-        async with db.start_session(snapshot=True) as snapshot:
-            _, stored = await judge(snapshot, anchored=False)
-            changed = with_sides_moved(stored, {team_id: replacement_data.incoming_team_id})
-            recipients = await pull_told_recipients(
-                changes=changes_keyed_by_version(stored=stored, changed=changed, austritte={}),
-                saison_id=saison_id,
-                spielbestaetigungen_collection=spielbestaetigungen_collection,
-                saison_teams_collection=saison_teams_collection,
-                schiedsrichter_collection=schiedsrichter_collection,
-                now=germany_now,
-                session=snapshot,
-                # The handover clears the row's seats and gives it the incoming club, so the outgoing one is mailed nothing.
-                seatless=[team_id],
-            )
-
-        return FLSpielRecipientsResponse(recipients=recipients)
-
-    async def hand_the_row_over(session: AsyncClientSession) -> None:
-        incoming_raw, stored = await judge(session, anchored=True)
 
         # The row's identity, reseeded as at entry: every fixture of the season reads its side's name from
         # here. No `tore`: a replacement runs only before the season's start, when the save refuses a
@@ -946,8 +886,6 @@ async def replace_saison_team(
     # One transaction over every write: a row handed over while its fixtures are not leaves the
     # season fielding a club that holds no place in it.
     await transact(db, hand_the_row_over)
-
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

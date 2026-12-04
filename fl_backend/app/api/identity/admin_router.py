@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import AddressRecords, preview_withdrawal_at_address, withdraw_at_address
-from app.api.address_change.crud import an_erasure_tells_the_holders, others_naming
+from app.api.address_change.crud import others_naming
 from app.api.grants.crud import read_grants
 from app.api.grants.guard import ADMIN_TIER
 from app.api.identity.crud import erase_everything, resolve_subject
@@ -104,9 +104,6 @@ async def get_erasure_view(
         grant_rows=subject.grants,
         # Partitioned as the erasure partitions them, so the count is the bookings it takes off.
         spiele=sum(not is_played(date=spiel.get("date"), time=spiel.get("time"), now=germany_now) for spiel in booked),
-        tells_the_holders=await an_erasure_tells_the_holders(
-            subject.address_change, identifier, grants_collection=grants_collection, session=session
-        ),
     )
 
 

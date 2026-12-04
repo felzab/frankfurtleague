@@ -259,11 +259,11 @@ async def kader_now(database: AsyncDatabase) -> dict[int, dict[str, Any]]:
     return {int(row["nummer"]): row for row in rows}
 
 
-async def _refused(database: AsyncDatabase, incoming: ObjectId = INCOMING, **replaced: Any) -> Any:
+async def _refused(database: AsyncDatabase, incoming: ObjectId = INCOMING) -> Any:
     """The code, plus the two surfaces a refusal has to have left alone."""
 
     return (
-        await refused_code(call_replace(database, incoming_team_id=incoming, **replaced)),
+        await refused_code(call_replace(database, incoming_team_id=incoming)),
         await row_of(database, WITHDRAWN),
         await spiele_now(database),
     )
@@ -381,15 +381,13 @@ class TestAnAbortTakesTheRetirementBack:
 
 
 class TestAStartedSaisonIsNotReplaced:
-    # Its dry run too, which the question asks first: one judging less would ask about a replacement the press then refuses.
-    @pytest.mark.parametrize("dry_run", [False, True], ids=["the replacement", "its dry run"])
-    async def test_a_saison_starting_on_the_replacement_day_refuses_it(self, mongo_replica_set_url: str, dry_run: bool):
+    async def test_a_saison_starting_on_the_replacement_day_refuses_it(self, mongo_replica_set_url: str):
         """From the season's `start_date` a club leaves by its Austritt and is not replaced, with the whole write rolled back."""
 
         async with on_a_seeded_saison(
             mongo_replica_set_url, spiele=[gruppen_spiel(1, WITHDRAWN, RIVAL), gruppen_spiel(2, RIVAL, WITHDRAWN)], start_date=REPLACED_ON
         ) as database:
-            code, row, spiele = await _refused(database, dry_run=dry_run)
+            code, row, spiele = await _refused(database)
 
         assert code == Code.REPLACE_SAISON_STARTED
         assert row is not None, "the junction row was handed over anyway"

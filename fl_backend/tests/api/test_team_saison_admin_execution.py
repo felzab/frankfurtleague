@@ -8,7 +8,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.teams.admin_router import delete_team, get_team_saison_admin, get_teams_admin
 from app.api.teams.schemas import FLTeamListState, FLTeamsAdminFilterParams
-from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
@@ -20,9 +19,7 @@ from tests.documents import (
     rules_document,
     saison_document,
     saison_team_document,
-    schiedsrichter_document,
     spiel_document,
-    spielbestaetigung_document,
     team_document,
 )
 from tests.handles import wired
@@ -108,17 +105,7 @@ async def save(database: AsyncDatabase, **changes: Any) -> Any:
 
 
 async def editor(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Any:
-    """The read as its route runs it, in one snapshot session."""
-
-    async with database.client.start_session(snapshot=True) as session:
-        return await get_team_saison_admin(
-            team_id=team_id,
-            saison_id=SAISON_ID,
-            **wired(get_team_saison_admin, database),
-            session=session,
-            today=TODAY,
-            germany_now=clock.german_instant(TODAY, "12:00:00"),
-        )
+    return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)
 
 
 async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = None, gruppe: str | None = None) -> Any:
@@ -412,56 +399,3 @@ class TestTheEditorRead:
 
         assert set(kontakte["trainer"]) == {"first_name", "last_name", "email", "phone", "einwilligung"}
         assert kontakte["trainer"]["einwilligung"] == {"scope": "kontakt_data", "confirmed_at": "2026-04-01", "media": False}
-
-
-SCHIEDSRICHTER = ObjectId("6890a1b2c3d4e5f6072800c1")
-
-
-def against(spiel_nr: int, opponent: ObjectId, date: str) -> dict[str, Any]:
-    """A fixture of Adler's, `SCHIEDSRICHTER` booked onto it."""
-
-    sides = [{"team_id": ADLER, "tore": None}, {"team_id": opponent, "tore": None}]
-    team1, team2 = sides if spiel_nr % 2 else sides[::-1]
-
-    return spiel_document(
-        spiel_id=ObjectId(f"6890a1b2c3d4e5f6072800d{spiel_nr}"),
-        saison_id=SAISON_ID,
-        spiel_nr=spiel_nr,
-        spieltag_id=SPIELTAG_OID,
-        team1=team1,
-        team2=team2,
-        date=date,
-        time="18:00:00",
-        schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20},
-    )
-
-
-AGAINST_BIEBER = against(1, BIEBER, "2026-04-20")
-AGAINST_EULE = against(2, EULE, "2026-04-27")
-
-
-async def seat_bieber_and_ask_the_schiedsrichter(database: AsyncDatabase) -> None:
-    """Bieber's seat confirmed, Eule's not; the referee asked about the first fixture and booked unasked onto the second."""
-
-    seated = kontakte_document(trainer=kontaktperson_document("Theo", confirmed_at="2026-04-01"))
-    await database[Collection.SAISON_TEAMS].update_one({"team_id": BIEBER}, {"$set": {"kontakte": seated}})
-    await database[Collection.SCHIEDSRICHTER].insert_one(
-        schiedsrichter_document(SCHIEDSRICHTER, email="otto@example.com", name="Otto Gruber", default_payment=20, einwilligung=None)
-    )
-    await database[Collection.SPIELBESTAETIGUNGEN].insert_one(
-        spielbestaetigung_document(AGAINST_BIEBER, party={"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER}, asked_at="2026-04-10")
-    )
-
-
-class TestTheAustrittDialogsRecipients:
-    async def test_the_read_names_whom_an_austritt_would_mail_by_the_day_it_reaches_them_from(self, mongo_replica_set_url: str):
-        """Named by fixed words, the dialog would promise mails to an opponent no seat reaches and a referee never asked."""
-
-        async with on_a_league(mongo_replica_set_url, saison_status="active", spiele=[AGAINST_BIEBER, AGAINST_EULE]) as database:
-            await seat_bieber_and_ask_the_schiedsrichter(database)
-
-            served = (await editor(database)).austritt_recipients
-
-        assert [(entry.date, sorted(recipient.name for recipient in entry.recipients)) for entry in served] == [
-            ("2026-04-20", ["Bieber", "Otto Gruber"])
-        ]

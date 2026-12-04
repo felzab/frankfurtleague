@@ -640,33 +640,11 @@ class FLSpielbestaetigungPartySchiedsrichter(BaseModel):
 FLSpielbestaetigungParty = Annotated[FLSpielbestaetigungPartyTeam | FLSpielbestaetigungPartySchiedsrichter, Field(discriminator="kind")]
 
 
-# A party an act mails, named where it is read off its own record, so a page names a club swapped off the fixture or a
-# retired referee taken off it and drops none.
-class FLSpielRecipientTeam(FLSpielbestaetigungPartyTeam):
-    name: CustomNonEmptyString
-
-
-class FLSpielRecipientSchiedsrichter(FLSpielbestaetigungPartySchiedsrichter):
-    name: CustomNonEmptyString
-
-
-FLSpielRecipient = Annotated[FLSpielRecipientTeam | FLSpielRecipientSchiedsrichter, Field(discriminator="kind")]
-
-FLSpielRecipientListAdapter: TypeAdapter[list[FLSpielRecipient]] = TypeAdapter(list[FLSpielRecipient])
-
-
-class FLSpielRecipientsResponse(BaseReadModel):
-    """Every party a write's `dry_run` finds it would mail about the fixtures it rewrites, each once and named."""
-
-    recipients: list[FLSpielRecipient]
-
-
 class FLPatchSpielDataResponse(BaseReadModel):
     """The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.
 
     `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
-    this Spieltag; `voided_ergebnisse` is the set a save names back to delete those results, and `recipients`, on a
-    `dry_run` alone, every party the change would mail.
+    this Spieltag; `voided_ergebnisse` is the set a save names back to delete those results.
     """
 
     advanced_to: list[CustomSpielNr]
@@ -674,6 +652,3 @@ class FLPatchSpielDataResponse(BaseReadModel):
     # Every later result among those fixtures the save deletes, each once, in their numbers' order.
     voided_ergebnisse: list[FLSpielVoidedErgebnis]
     version: int
-    # Each party the pass mails about a fixture the save writes once saved so and would not as it stands, and each party a
-    # lift told whom the save itself tells of such a fixture; null on a save.
-    recipients: list[FLSpielRecipient] | None

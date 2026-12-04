@@ -15,7 +15,6 @@ from app.api.spielbestaetigungen.schemas import (
 )
 from app.api.spielbestaetigungen.services import (
     AnsetzungState,
-    austritt_recipients_of,
     austritte_of,
     compose_ansetzung,
     due_by_of,
@@ -478,57 +477,3 @@ def test_a_move_off_its_ground_tells_the_parties_of_no_ground():
     notice = moved_notice_of(appointment=appointment, moved_to=spiel_mail_ansetzung_from_spiel(spiel(spielort=None)), stays=True)
 
     assert notice.moved_to is not None and notice.moved_to.spielort is None
-
-
-# Read ahead of `a_spiel`'s day, so an exit then reaches it.
-AUSTRITT_READ = datetime(2026, 4, 20, 12, tzinfo=clock.GERMANY)
-CONFIRMED_SEAT = {"trainer": {"email": "theo@example.com", "einwilligung": {"confirmed_at": "2026-03-01"}}}
-
-
-def a_spiel(**fields: Any) -> dict[str, Any]:
-    """The departed club `TEAM1` against `TEAM2`, booked to `SCHIEDSRICHTER`, still to come at `AUSTRITT_READ`, as stored."""
-
-    return {
-        "_id": ObjectId(),
-        "date": "2026-05-02",
-        "time": "10:00:00",
-        "team1": {"team_id": TEAM1, "tore": None},
-        "team2": {"team_id": TEAM2, "tore": None},
-        "spielort": {"spielort_id": SPIELORT},
-        "schiedsrichter": {"schiedsrichter_id": SCHIEDSRICHTER},
-        "ergebnis": None,
-        "sonderereignis": None,
-        **fields,
-    }
-
-
-@pytest.mark.parametrize(
-    ("spiel", "kontakte", "asked_at", "named"),
-    [
-        pytest.param(a_spiel(), CONFIRMED_SEAT, "2026-04-10", ["team", "schiedsrichter"], id="a seated opponent and an asked referee"),
-        pytest.param(a_spiel(), {}, "2026-04-10", ["schiedsrichter"], id="an opponent no confirmed seat reaches"),
-        pytest.param(a_spiel(), CONFIRMED_SEAT, None, ["team"], id="a referee booked and never asked"),
-        pytest.param(a_spiel(ergebnis="1:0"), CONFIRMED_SEAT, "2026-04-10", [], id="a fixture decided"),
-        # One act tells both alike, about a slot still to come: a match kicked off unrecorded is told to nobody.
-        pytest.param(a_spiel(date="2026-04-18"), CONFIRMED_SEAT, "2026-04-10", [], id="a fixture kicked off, its result not yet in"),
-    ],
-)
-def test_an_austritt_names_whom_its_write_and_the_pass_mail(spiel: dict[str, Any], kontakte: Any, asked_at: str | None, named: list[str]):
-    """Named by fixed words, the exit's question promised a mail to a club no seat reaches and a referee nobody asked."""
-
-    junctions = {
-        TEAM1: {"team_id": TEAM1, "name": "Adler", "kontakte": CONFIRMED_SEAT, "austritt": None},
-        TEAM2: {"team_id": TEAM2, "name": "Biber", "kontakte": kontakte, "austritt": None},
-    }
-    schiedsrichter_row = {
-        "saison_id": "2026",
-        "spiel_id": spiel["_id"],
-        "party": {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER},
-        "ansetzung": compose_ansetzung(spiel),
-        "asked_at": asked_at,
-        "closed": None,
-    }
-
-    reached = austritt_recipients_of(team_id=TEAM1, spiele=[spiel], junctions=junctions, rows=[schiedsrichter_row], now=AUSTRITT_READ)
-
-    assert [(day, party["kind"]) for day, party in reached] == [(spiel["date"], kind) for kind in named]

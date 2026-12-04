@@ -14,14 +14,9 @@ from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal, has_started
 from app.api.spielberichte.crud import stamp_the_adoption
 from app.api.spielberichte.services import sides_of
-from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_party_names, pull_told_notices, pull_told_spiele
+from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
 from app.api.spielbestaetigungen.services import (
-    CLOSE_FIELDS,
-    build_held_filter,
     changes_keyed_by_version,
-    parties_mailed,
-    parties_told_of_the_change,
-    party_key,
 )
 from app.api.spiele.schemas import (
     SPIEL_PATCH_WRITTEN_FIELDS,
@@ -70,7 +65,6 @@ from app.api.spiele.services import (
     find_voided_ergebnisse_refusal,
     find_wiring_refusal,
     judge_spieltag_occupancy,
-    recipients_named,
     reopens,
     resolve_bracket,
     slots_booked_against,
@@ -389,8 +383,6 @@ def schiedsrichter_booked_again[Rewrite: (SlotAdvancement, SpieltagRelease)](
 class BracketPreview(NamedTuple):
     advanced_to: list[FLSpielVoidedErgebnis]
     released_sides: list[FLSpielVoidedErgebnis]
-    # Each fixture the save would write, its own included, as it would hold it once the releases and the resolution ran.
-    rewritten: dict[CustomObjectId, FLSpiel]
 
 
 async def preview_bracket_after_patch(
@@ -420,19 +412,9 @@ async def preview_bracket_after_patch(
     # the rail would then invite an edit that 409s on the button beside it.
     refuse(find_advancement_occupancy_refusal(would_hold, resolution.advancements))
 
-    by_id = {spiel.id: spiel for spiel in would_hold}
-    rewritten = {
-        **substituted,
-        **{
-            advancement.spiel_id: apply_advancement_to_spiel(by_id[advancement.spiel_id], advancement)
-            for advancement in resolution.advancements
-        },
-    }
-
     return BracketPreview(
         advanced_to=[report_rewrite(advancement) for advancement in resolution.advancements],
         released_sides=[report_rewrite(release) for release in releases],
-        rewritten=rewritten,
     )
 
 
@@ -498,20 +480,6 @@ async def advance_bracket_winners(
         )
 
     return [report_rewrite(advancement) for advancement in resolution.advancements], booked_again
-
-
-def apply_advancement_to_spiel(spiel: FLSpiel, advancement: SlotAdvancement) -> FLSpiel:
-    """One fixture re-fielded as the resolution leaves it, the preview's model of `advance_bracket_winners`' `$set`."""
-
-    return spiel.model_copy(
-        update={
-            "team1": advancement.team1,
-            "team2": advancement.team2,
-            "ergebnis": None,
-            "elfmeterschiessen": None,
-            **({"sonderereignis": None} if advancement.voided_sonderereignis is not None else {}),
-        }
-    )
 
 
 def report_rewrite(rewrite: SlotAdvancement | SpieltagRelease) -> FLSpielVoidedErgebnis:
@@ -610,7 +578,7 @@ class SpielSaveCollections:
     schiedsrichter_collection: SchiedsrichterCollection
     spielberichte_collection: SpielberichteCollection
     aufstellungen_collection: AufstellungenCollection
-    # Read for whom the save and its dry run mail, and written with the notices the save owes the parties a lift told.
+    # Read for whom the save mails, and written with the notices the save owes the parties a lift told.
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection
     outbox_collection: OutboxCollection
 
@@ -742,10 +710,10 @@ async def preview_spiel_save(
     payload: FLPatchSpielDataPayload,
     collections: SpielSaveCollections,
     now: datetime,
-    # A snapshot, never a transaction, so a referee erased under it is either named or reached by no row.
+    # A snapshot, never a transaction: a preview that took a write lock would be paying for a question.
     session: AsyncClientSession,
 ) -> FLPatchSpielDataResponse:
-    """What this payload would move, destroy and mail, judged against the season as it stands, written nowhere."""
+    """What this payload would move and destroy, judged against the season as it stands, written nowhere."""
 
     judged = await _judge_spiel_save(spiel_id=spiel_id, payload=payload, collections=collections, now=now, session=session)
     bracket = await preview_bracket_after_patch(
@@ -756,70 +724,12 @@ async def preview_spiel_save(
         patched=judged.patched,
         releases=judged.releases,
     )
-    # Each fixture as the save read it and as the save would leave it, the releases and the resolution run.
-    by_id = {spiel.id: spiel for spiel in judged.saison}
-    stored_spiele = {each: by_id[each].model_dump(context={"keep_oid": True}) for each in bracket.rewritten}
-    changed_spiele = {each: spiel.model_dump(context={"keep_oid": True}) for each, spiel in bracket.rewritten.items()}
-    # The rows of each such fixture holding their party's question, whole: a row cut from the read is a mail the question
-    # would not name, the pass closing a released or re-fielded fixture's rows as it closes the saved one's.
-    held: dict[CustomObjectId, list[Mapping[str, Any]]] = {}
-    for row in await pull_whole_from_db(
-        collection=collections.spielbestaetigungen_collection,
-        db_filter=build_held_filter(saison_id=judged.saison_id, spiel_ids=list(bracket.rewritten)),
-        projection=CLOSE_FIELDS,
-        session=session,
-    ):
-        held.setdefault(row["spiel_id"], []).append(row)
-    austritte = departures_of(judged.membership)
-    told = [
-        party
-        for each in bracket.rewritten
-        for party in parties_told_of_the_change(
-            rows=held.get(each, []),
-            stored=stored_spiele[each],
-            changed=changed_spiele[each],
-            stored_austritte=austritte,
-            changed_austritte=austritte,
-            now=now,
-        )
-    ]
-    # The told clubs' seats in the same snapshot, which the pass mails through: a club holding no confirmed seat is told nothing.
-    told_teams = [party["team_id"] for party in told if party["kind"] == "team"]
-    seats = (
-        await pull_whole_from_db(
-            collection=collections.saison_teams_collection,
-            db_filter={"saison_id": judged.saison_id, "team_id": {"$in": told_teams}},
-            projection=["team_id", "kontakte"],
-            session=session,
-        )
-        if told_teams
-        else []
-    )
-    told = parties_mailed(told, kontakte={row["team_id"]: row.get("kontakte") for row in seats})
-    # And those the save's own notices tell of each fixture it would write, read as the save reads them, each party once.
-    notices = await pull_told_notices(
-        changes=changes_keyed_by_version(stored=stored_spiele, changed=changed_spiele, austritte=austritte),
-        saison_id=judged.saison_id,
-        spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
-        saison_teams_collection=collections.saison_teams_collection,
-        schiedsrichter_collection=collections.schiedsrichter_collection,
-        now=now,
-        session=session,
-    )
-    told = list({party_key(party): party for party in [*told, *(notice.party for notice in notices)]}.values())
-    names = await pull_party_names(
-        parties=told,
-        team_names={team_id: member.name for team_id, member in judged.membership.items()},
-        schiedsrichter_collection=collections.schiedsrichter_collection,
-        session=session,
-    )
 
     return FLPatchSpielDataResponse(
         advanced_to=[advancement.spiel_nr for advancement in bracket.advanced_to],
         released_sides=[release.spiel_nr for release in bracket.released_sides],
         voided_ergebnisse=voided_ergebnisse_of([*bracket.advanced_to, *bracket.released_sides]),
         version=judged.patched.version,
-        recipients=recipients_named(told, names=names),
     )
 
 
@@ -865,7 +775,7 @@ async def _save_moving_nothing(
         if not stamped:
             raise APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE)
 
-    return FLPatchSpielDataResponse(advanced_to=[], released_sides=[], voided_ergebnisse=[], version=stored.version, recipients=None)
+    return FLPatchSpielDataResponse(advanced_to=[], released_sides=[], voided_ergebnisse=[], version=stored.version)
 
 
 async def _bracket_moves(judged: _JudgedSave, *, collections: SpielSaveCollections, session: AsyncClientSession) -> bool:
@@ -1020,5 +930,4 @@ async def save_spiel_in_session(
         released_sides=[release.spiel_nr for release in released_sides],
         voided_ergebnisse=voided_ergebnisse,
         version=saved[VERSION_FIELD],
-        recipients=None,
     )

@@ -121,25 +121,11 @@ ROWS = [
     ),
     # The booked referee owing an answer past the deadline too: the fixture's one row names both parties.
     documents.spielbestaetigung_document(SPIELE[OVERDUE], party=SCHIEDSRICHTER_PARTY, deadline="2026-03-14", asked_at="2026-03-10"),
-    # The proposal's other club, asked and agreed, and its referee, never asked: an adoption has the pass tell the
-    # first of the move and not the second.
-    team_row(
-        SPIELE[PROPOSED],
-        HOME,
-        deadline="2026-03-20",
-        asked_at="2026-03-12",
-        answer={"kind": "agreed", "at": "2026-03-13", "by": {"kind": "kontakt", "seat": "trainer"}, "vorschlag": None, "reason": None},
-    ),
-    documents.spielbestaetigung_document(SPIELE[PROPOSED], party=SCHIEDSRICHTER_PARTY, deadline="2026-03-20", asked_at=None),
     # The referee alone still to answer, past the clubs' deadline: a referee answers until the kick-off, so nothing lapsed.
     documents.spielbestaetigung_document(SPIELE[SCHIEDSRICHTER_OWED], party=SCHIEDSRICHTER_PARTY, deadline="2026-03-12", asked_at="2026-03-05"),
     # Due the day it was asked, as a row minted inside the notice period is.
     team_row(SPIELE[DUE_ASKED], HOME, deadline=TODAY, asked_at=TODAY),
 ]
-
-
-# The away club alone holds a confirmed seat, so it alone of the two clubs is mailed: the home club holds none.
-SEATS = {AWAY: documents.kontakte_document(trainer=documents.kontaktperson_document("Greta", confirmed_at="2026-03-01"))}
 
 
 def bewerbung(bewerbung_id: ObjectId, status: str, submitted_at: str, **fields: Any) -> dict[str, Any]:
@@ -172,7 +158,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         )
         await database[Collection.SAISON_TEAMS].insert_many(
             [
-                documents.saison_team_document(SAISON, team_id, name, name[:3].upper(), kontakte=SEATS.get(team_id))
+                documents.saison_team_document(SAISON, team_id, name, name[:3].upper())
                 for team_id, name in ((HOME, "Lessing"), (AWAY, "Goethe"), (PICKED, "Schiller"))
             ]
         )
@@ -241,7 +227,7 @@ class TestEachKindLandsOnItsCard:
         }
 
     async def test_each_row_carries_what_its_act_writes(self, seeded_url: str):
-        """A referee left off the owed parties cannot be entered from the page, and a recipient it guesses names a wrong mail."""
+        """A referee left off the owed parties cannot be entered from the page."""
 
         rows = {
             (row["kind"], row["spiel"]["spiel_nr"] if "spiel" in row else row["name"]): row
@@ -257,15 +243,10 @@ class TestEachKindLandsOnItsCard:
             str(AWAY),
             {"date": "2026-03-27", "time": "16:00:00"},
         )
-        away, home, schiedsrichter = (
-            {"kind": "team", "team_id": str(AWAY)},
+        home, schiedsrichter = (
             {"kind": "team", "team_id": str(HOME)},
             {"kind": "schiedsrichter", "schiedsrichter_id": str(SCHIEDSRICHTER)},
         )
-        # Each recipient by the name its season row holds, so the questions name a party no fixture shows; the home club,
-        # holding no confirmed seat, is mailed nothing, so no question names it.
-        assert proposed["adoption_recipients"] == [{**away, "name": "Goethe"}]
-        assert proposed["discard_recipients"] == [{**away, "name": "Goethe"}]
         assert sorted(overdue["parties"], key=str) == sorted(
             [
                 {

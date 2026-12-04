@@ -155,13 +155,6 @@ def compose_admin(schiedsrichter_raw: Mapping[str, Any], *, today: str) -> dict[
     return {**schiedsrichter_raw, "state": state}
 
 
-def compose_admin_editor(schiedsrichter_raw: Mapping[str, Any], *, today: str) -> dict[str, Any]:
-    """A referee as their editor reads them: `compose_admin`'s row, and whether bringing them back mails them a link."""
-
-    # The press's own judgement, never a copy of its terms, so the question and the act cannot disagree.
-    return {**compose_admin(schiedsrichter_raw, today=today), "reactivation_mails_link": owes_reactivation_mint(stored=schiedsrichter_raw)}
-
-
 def confirmation_view(
     *, einwilligung: Any, confirmation: Mapping[str, Any], today: str
 ) -> FLSchiedsrichterConfirmationViewValid | FLSchiedsrichterConfirmationViewConfirmed | FLConfirmationViewExpired:

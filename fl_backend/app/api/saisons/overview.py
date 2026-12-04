@@ -15,11 +15,9 @@ from app.api.spielberichte.services import FLSpielberichtOpenState, bericht_stat
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment
 from app.api.spielbestaetigungen.services import (
     CLOSE_FIELDS,
-    build_holding_filter,
     build_triage_rows_filter,
     due_by_of,
     lapsed_on,
-    party_key,
     reason_to_close,
 )
 from app.api.spiele.schemas import (
@@ -36,9 +34,8 @@ from app.api.spiele.schemas import (
     FLSpielbestaetigungParty,
     FLSpielJoinedAdmin,
     FLSpielJoinedInternal,
-    FLSpielRecipient,
 )
-from app.api.spiele.services import build_spiele_pipeline, vorschlag_recipients
+from app.api.spiele.services import build_spiele_pipeline
 from app.core import clock
 from app.core.collections import Collection
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
@@ -81,8 +78,6 @@ CARDS: Final[tuple[FLOverviewCardName, ...]] = get_args(FLOverviewCardName.__val
 # What the season's one document carries beside its own `rules`, each the `as` of one `$lookup`.
 SPIELE_AS: Final = "spiele"
 QUEUE_ROWS_AS: Final = "queue_rows"
-HELD_ROWS_AS: Final = "held_rows"
-JUNCTIONS_AS: Final = "junctions"
 SPIELBERICHTE_AS: Final = "spielberichte"
 BEWERBUNGEN_AS: Final = "bewerbungen"
 PICKED_TEAM_AS: Final = "picked_team"
@@ -127,19 +122,13 @@ class FLOverviewSpielbestaetigungRow(BaseModel):
 
 
 class FLOverviewVorschlagRow(BaseModel):
-    """A club's decline proposing another date and hour, neither adopted nor discarded; its row is the one both acts write.
-
-    `adoption_recipients` are the parties an adoption mails and `discard_recipients` the club a discard mails, each by the
-    name its own record holds.
-    """
+    """A club's decline proposing another date and hour, neither adopted nor discarded; its row is the one both acts write."""
 
     kind: Literal["vorschlag_open"]
     spiel: FLSpielJoinedAdmin
     spielbestaetigung_id: CustomObjectId
     team_id: CustomObjectId
     vorschlag: FLSpielbestaetigungAppointment
-    adoption_recipients: list[FLSpielRecipient]
-    discard_recipients: list[FLSpielRecipient]
 
 
 class FLOverviewSpielberichtRow(BaseModel):
@@ -302,32 +291,10 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
                     # An inclusion of what the close's judgement and the cards read, so nothing else a row stores reaches
                     # this handler.
                     {"$project": dict.fromkeys([*CLOSE_FIELDS, ROW_ANSWER, "deadline"], 1)},
-                    # Each party by its own record's name, as the acts' recipients below are named.
+                    # Each party by its own record's name.
                     *build_party_name_stages(saison_id=saison_id),
                 ],
                 "as": QUEUE_ROWS_AS,
-            }
-        },
-        # Every row holding its party's question, as the pass's close reads it: whom an adoption has the pass tell.
-        {
-            "$lookup": {
-                "from": Collection.SPIELBESTAETIGUNGEN,
-                "pipeline": [
-                    {"$match": {"saison_id": saison_id, **build_holding_filter()}},
-                    {"$project": dict.fromkeys(CLOSE_FIELDS, 1)},
-                    # Each party by its own record's name, which both acts' recipients are named by: a standing proposal
-                    # is unclosed, so its club is among these too.
-                    *build_party_name_stages(saison_id=saison_id),
-                ],
-                "as": HELD_ROWS_AS,
-            }
-        },
-        # Every club's seats, which decide whether an act's mail reaches it, judged below as the pass judges them.
-        {
-            "$lookup": {
-                "from": Collection.SAISON_TEAMS,
-                "pipeline": [{"$match": {"saison_id": saison_id}}, {"$project": {"_id": 0, "team_id": 1, "kontakte": 1}}],
-                "as": JUNCTIONS_AS,
             }
         },
         {"$lookup": {"from": Collection.SPIELBERICHTE, "pipeline": build_state_pipeline(saison_id=saison_id), "as": SPIELBERICHTE_AS}},
@@ -423,12 +390,6 @@ def overview_of(
     for spiel in spiele:
         rows.extend(FLOverviewSpielRow(kind=kind, spiel=spiel) for kind in _gaps(spiel, today=today))
 
-    held: dict[Any, list[Mapping[str, Any]]] = {}
-    for row in read[HELD_ROWS_AS]:
-        held.setdefault(row["spiel_id"], []).append(row)
-    names = {party_key(row[ROW_PARTY]): row.get(PARTY_NAME_FIELD) for row in read[HELD_ROWS_AS]}
-    kontakte = {row["team_id"]: row.get("kontakte") for row in read[JUNCTIONS_AS]}
-
     parties: dict[Any, list[FLOverviewParty]] = {}
     for row in read[QUEUE_ROWS_AS]:
         spiel_raw = spiele_raw.get(row["spiel_id"])
@@ -439,26 +400,13 @@ def overview_of(
         answer = row[ROW_ANSWER]
         # The queue's filter takes an answered row only for its standing proposal; an unanswered one is overdue or due today.
         if answer is not None:
-            vorschlag = FLSpielbestaetigungAppointment.model_validate(answer["vorschlag"])
-            adoption, discard = vorschlag_recipients(
-                party=row[ROW_PARTY],
-                vorschlag=vorschlag,
-                held=held.get(spiel.id, []),
-                spiel=spiel_raw,
-                austritte=austritte,
-                kontakte=kontakte,
-                names=names,
-                now=now,
-            )
             rows.append(
                 FLOverviewVorschlagRow(
                     kind="vorschlag_open",
                     spiel=spiel,
                     spielbestaetigung_id=row["_id"],
                     team_id=row[ROW_PARTY]["team_id"],
-                    vorschlag=vorschlag,
-                    adoption_recipients=adoption,
-                    discard_recipients=discard,
+                    vorschlag=FLSpielbestaetigungAppointment.model_validate(answer["vorschlag"]),
                 )
             )
             continue

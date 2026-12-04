@@ -139,8 +139,7 @@ async def patch_spiel(
     afresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them
     what the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off
     again, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same
-    report, with every party the change would mail about any fixture it writes, at the save or at the next pass, and
-    the later results it would delete, which the save's `voided_ergebnisse` must name back.
+    report, with the later results it would delete, which the save's `voided_ergebnisse` must name back.
     """
 
     if dry_run:
