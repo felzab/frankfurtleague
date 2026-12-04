@@ -99,8 +99,7 @@ to its list.
 ## Styling and copy
 
 Tailwind v4, configured in CSS (`src/app/globals.css`). `browserslist` in `fl_frontend/package.json`
-is Tailwind's own support matrix and does not govern Next's polyfills; the passkey touch's floor is
-in `fl_frontend/src/kit/usePasskeyTouch.ts`.
+is Tailwind's own support matrix and does not govern Next's polyfills.
 
 **Consistency breaks a tie between two designs**: one value, declared once as a token in
 `src/app/tokens.css`, wins over a value that looks better in one place alone, which reads as drift.
