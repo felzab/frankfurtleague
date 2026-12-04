@@ -16,7 +16,6 @@ const clientEvents = new EventEmitter();
 
 const builds: Build[] = [];
 
-/** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
 /** Each error line written, by its event and fields. */
@@ -127,9 +126,8 @@ describe("the sign-in store's index build", () => {
     }
   });
 
-  /* A store that did not answer fails its heartbeats until it is back; one that timed out answers its next, the driver
-     marking no server unknown for a timeout after the handshake. Either way a restart is what the build waited for
-     otherwise. */
+  /* A store that did not answer fails its heartbeats until it is back, and one that timed out answers its next, so either
+     way the build would otherwise wait for a restart. */
   it.for([
     ["did not answer", UNANSWERED],
     ["timed out", TIMED_OUT],

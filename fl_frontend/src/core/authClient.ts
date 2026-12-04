@@ -3,18 +3,16 @@ import { createAuthClient } from "better-auth/client";
 import { emailOTPClient } from "better-auth/client/plugins";
 
 /**
- * The browser's half of the sign-in: the passkey ceremonies, which are `navigator.credentials` calls no server
- * can make, and the typed code's check. No `baseURL`: the client resolves the serving origin's own `/api/auth`,
- * and a build-time value would ship one deployment's origin to another's browser.
+ * The browser's half of the sign-in, the passkey ceremonies and the typed code's check, with no `baseURL`, since a
+ * build-time value would ship one deployment's origin to another's browser.
  */
 const client = createAuthClient({ plugins: [passkeyClient(), emailOTPClient()] });
 
 type Client = typeof client;
 
 /**
- * A ceremony whose answer's body is typed `unknown`: the server replaces the body of every answer that signs in, so
- * the session and user the plugins type are never there, and a body is read through a parser of the league's own
- * answer.
+ * A ceremony whose answer's body is typed `unknown`, since the server replaces the body of every answer that signs in
+ * with the league's own, so the session and user the plugins type are never there.
  */
 type Rewritten<Ceremony> = Ceremony extends (...args: infer Args) => Promise<infer Answer>
   ? (...args: Args) => Promise<{ [Key in keyof Answer]: Key extends "data" ? unknown : Answer[Key] }>
