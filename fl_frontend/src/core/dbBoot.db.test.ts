@@ -15,8 +15,7 @@ const relay = new StoreRelay(mongod);
 closing(() => relay.close());
 const RELAYED_URL = `mongodb://127.0.0.1:${await relay.listen()}/?directConnection=true`;
 
-// The real `fl_frontend/src/core/db.ts`, which the auth doubles replace by default: the client
-// under test is the one it builds.
+// The real store module, which the auth doubles replace by default: the client under test is the one it builds.
 const PRODUCTION_DB = "@/core/db";
 
 registerAuthDoubles({
@@ -37,8 +36,8 @@ closing(() => client.close());
 // What a timer firing late on a loaded machine adds to the bound.
 const LATENESS_MS = 2000;
 
-// The most a visitor waits on one stage, which `fl_frontend/src/core/db.ts` gives every stage alike. Never
-// read off the client: a removed option reads as the driver's 30 s or as none, and so would the bound.
+// The most a visitor waits on one stage, which the store module gives every stage alike, never read off the client,
+// where a removed option reads as the driver's 30 s or as none, and so would the bound.
 const STAGE_BOUND = 3000;
 
 /** What `run` settled with, its failure included, or the case fails at its bound rather than waiting on. */
