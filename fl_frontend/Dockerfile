@@ -3,7 +3,7 @@
 
 # The tag names the Node `devEngines` pins in package.json, and Dependabot moves it together with
 # the digest.
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS base
+FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS base
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -13,7 +13,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 FROM base AS toolchain
 # The release package.json's `packageManager` names: the offline install below fails under any
 # other, being unable to download the one it names.
-ARG PNPM_VERSION=12.25.1
+ARG PNPM_VERSION=12.26.0
 
 # npm's cache is a mount, so none of it is written into the layer.
 RUN --mount=type=cache,id=npm,target=/root/.npm npm install -g pnpm@${PNPM_VERSION}

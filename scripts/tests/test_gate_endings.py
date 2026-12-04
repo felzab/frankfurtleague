@@ -35,7 +35,7 @@ exit 1
 """
 
 # pnpm answering each command as `FL_PNPM_<command>` says: `<status>` a script's own, `<status>:<code>` pnpm's own
-# error, on a line `Error: ERR_PNPM_<code>` as pnpm 12.25.1 prints it. A program `pnpm exec` runs answers 0, and
+# error, on a line `Error: ERR_PNPM_<code>` as pnpm 12.26.0 prints it. A program `pnpm exec` runs answers 0, and
 # under `FL_CONTRACT=written` Orval writes the committed client where the contract check asks.
 PNPM: Final = r"""#!/usr/bin/env bash
 if [[ "$1" == --dir ]]; then cd "$2" || exit 1; shift 2; fi
