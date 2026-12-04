@@ -62,14 +62,13 @@ form as plain data (`fl_frontend/src/core/boxRules.ts`), so no schema reaches a 
 ## Rendering
 
 **Every read waits for a real request with `await connection()` in the few functions the reads
-share**, never in a page. They are the session reads
-(`fl_frontend/src/core/auth/session.ts :: readRequestSession` and the sign-in landing's),
-`fl_frontend/src/core/traceScope.ts :: runWithIncomingTrace`, which every admin, person and uncached
-public read passes, and each component that reaches a `"use cache"` read or the clock before the URL
-or any of those. This looks like it defeats static rendering and is deliberate. The Docker builder
-stage has no reachable backend or sign-in store, so a page that tried to prerender its data would
-fail the image build, and a prefetched shell carries nothing a read past the wait decides. A
-`"use cache"` body may not call it, so the wait stands at its caller.
+share**. They are the session reads (`fl_frontend/src/core/auth/session.ts :: readRequestSession`
+and the sign-in landing's), `fl_frontend/src/core/traceScope.ts :: runWithIncomingTrace`, which
+every admin, person and uncached public read passes, and each component that reaches a `"use cache"`
+read or the clock before the URL or any of those. This looks like it defeats static rendering and is
+deliberate. The Docker builder stage has no reachable backend or sign-in store, so a page that tried
+to prerender its data would fail the image build, and a prefetched shell carries nothing a read past
+the wait decides. A `"use cache"` body may not call it, so the wait stands at its caller.
 
 **Every page arrives whole**: no boundary stands in the tree, and lint refuses `Suspense`,
 `next/dynamic` and a route's `loading.tsx` (`fl_frontend/eslint.config.mjs`). A placeholder costs
