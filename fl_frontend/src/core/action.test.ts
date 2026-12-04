@@ -15,7 +15,7 @@ import { SERVER_COPY } from "./serverCopy";
 import type { Fault, LaneAnswer } from "./action";
 import type { Code, FLRefusedField } from "./generated/client/types";
 
-/** The endpoint each case's body sends to, each call answered by its entry in `planned`. */
+/** The endpoint each case's body sends to, under the contract's `/api`, each call answered by its entry in `planned`. */
 const PROBE = "/probe";
 
 /** Each call the body is about to send, in turn: its method, and the body, refusal or network failure it is answered with. */
@@ -42,7 +42,7 @@ const ran: string[] = [];
 /** The body's call to the backend by `method`, answered with `answer`, or with an empty body. */
 const sends = (method: string, answer?: Response) => {
   planned.push({ method, answer: answer ?? {} });
-  return sendToBackend(PROBE, { method, authType: "base" });
+  return sendToBackend(`/api${PROBE}`, { method, authType: "base" });
 };
 
 /** Each call the body sent, by its method and endpoint. */

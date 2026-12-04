@@ -30,18 +30,15 @@ export const FETCH_TIMEOUT_MS = 15000 satisfies FLFetchTimeoutMs;
  */
 export const PASS_FETCH_TIMEOUT_MS = 65000 satisfies FLPassFetchTimeoutMs;
 
-/** The path every endpoint is spelled under, as the contract writes it into each of its paths. */
-export const BASE_FETCH_PATH = "/api";
-
-/** Whether the URL parser left an endpoint's path as the call site spelled it. */
-function isPathAsSpelled(endpoint: string, builtPathname: string, basePathname: string): boolean {
+/** Whether the URL parser left an endpoint's path as the call site spelled it, `API_URL` being an origin. */
+function isPathAsSpelled(endpoint: string, builtPathname: string): boolean {
   // Dropped rather than compared: the query is the URL's own, and a call site may spell an inline `?a=b`.
   const spelled = endpoint.split(/[?#]/)[0] ?? "";
 
   // Catches renavigation — `..`, `.`, an empty segment — and nothing else: an id carrying a plain `/`
   // survives parsing untouched and reads exactly like a nested endpoint, which is why every generated path builder
   // percent-encodes its parameters.
-  return builtPathname === `${basePathname}${spelled}`;
+  return builtPathname === spelled;
 }
 
 export interface FetchOptions extends RequestInit {
@@ -175,14 +172,13 @@ export async function sendToBackend<T>(endpoint: string, options: FetchOptions):
   }
 
   // Parsed per request, never at module scope: the image build imports this with no `API_URL`, and a
-  // top-level parse throws while `next build` collects page data.
-  const baseUrl = `${frontend_config.API_URL}${BASE_FETCH_PATH}`;
-  const urlObj = new URL(`${baseUrl}${endpoint}`);
+  // top-level parse throws while `next build` collects page data. Joined, never resolved: `//host/x` would replace the host.
+  const urlObj = new URL(`${frontend_config.API_URL}${endpoint}`);
 
   // `new URL` resolves `..` before any check sees it, and a generated URL's percent-encoding leaves an id of `.` or `..`
   // as it is, so an id could aim an authenticated call at another resource. A caller's bug, so it throws rather than
   // answering.
-  if (!isPathAsSpelled(endpoint, urlObj.pathname, new URL(baseUrl).pathname)) {
+  if (!isPathAsSpelled(endpoint, urlObj.pathname)) {
     throw new Error(`Endpoint does not address the path it spells: ${endpoint}`);
   }
 
