@@ -10,11 +10,11 @@ export type Lifetime = { readonly idle: number; readonly absolute: number };
 
 // NIST SP 800-63B-4 §2.2.3: the overall timeout "SHOULD be no more than 24 hours at AAL2", the level a
 // passkey sign-in meets. The backend publishes it, and its actor check refuses a token older than it.
-export const ADMIN_WINDOW_HOURS = 24 satisfies FLAdminWindowHours;
+const ADMIN_WINDOW_HOURS = 24 satisfies FLAdminWindowHours;
 
 // The same section: "The inactivity timeout SHOULD be no more than 1 hour." Judged by the frontend
 // alone, which holds the only record of use.
-export const ADMIN_IDLE_HOURS = 1;
+const ADMIN_IDLE_HOURS = 1;
 
 export const ADMIN_LIFETIME: Lifetime = { idle: ADMIN_IDLE_HOURS * HOUR_MS, absolute: ADMIN_WINDOW_HOURS * HOUR_MS };
 
