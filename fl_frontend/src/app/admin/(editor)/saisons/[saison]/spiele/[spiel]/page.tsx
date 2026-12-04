@@ -52,7 +52,7 @@ const SONDEREREIGNISSE: Readonly<Record<FLSonderereignis, Copy>> = {
   annulliert: COPY.spielplan.sonderereignis.annulliert,
 };
 
-const REPORT_HEAD: TableHead = {
+const SPIELBERICHT_HEAD: TableHead = {
   nameLabel: COPY.shared.spieler,
   stack: true,
   columns: [
@@ -119,7 +119,7 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
       ? null
       : {
           version: bericht.version,
-          text: WORDS.fromReport(words.title),
+          text: WORDS.fromSpielbericht(words.title),
           values: { sonderereignis: event, hasErgebnis: false, tore1: "", tore2: "" },
         };
   }
@@ -132,7 +132,11 @@ function adoptionOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht | n
     elfmeterschiessen1: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team1),
     elfmeterschiessen2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
   };
-  return { version: bericht.version, text: WORDS.fromReport(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)), values };
+  return {
+    version: bericht.version,
+    text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen)),
+    values,
+  };
 }
 
 type Slot = { date: string | null; time: string | null };
@@ -335,7 +339,7 @@ export default async function SpielEditorPage({ params }: Props) {
       ]}
       sonderereignisse={sonderereignisse}
       rules={boxRulesOf(saveSpiel)}
-      report={{ head: REPORT_HEAD, rows: view.spielbericht === null ? [] : berichtRows(saved, view.spielbericht) }}
+      spielbericht={{ head: SPIELBERICHT_HEAD, rows: view.spielbericht === null ? [] : berichtRows(saved, view.spielbericht) }}
       adoption={adoptionOf(saved, view.spielbericht)}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}

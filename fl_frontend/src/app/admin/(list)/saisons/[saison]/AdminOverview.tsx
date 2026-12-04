@@ -90,7 +90,7 @@ function openOf(row: Exclude<FLOverviewRow, { kind: "bewerbung" }>): { chip?: Ch
       };
     }
     case "spielbericht_open":
-      return { line: WORDS.report[row.state] };
+      return { line: WORDS.spielbericht[row.state] };
     case "bracket_fault":
       return { line: faultLine(row.fault) };
     case "appointment_missing":

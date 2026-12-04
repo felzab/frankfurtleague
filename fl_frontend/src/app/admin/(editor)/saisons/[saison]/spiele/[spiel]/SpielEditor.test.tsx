@@ -52,7 +52,7 @@ const STORED: SpielValues = {
 /** The referee's report at its second version, proposing the same 1:0. */
 const ADOPTION: Adoption = {
   version: 2,
-  text: WORDS.fromReport(COPY.spielplan.score({ team1: 1, team2: 0 }, null)),
+  text: WORDS.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 0 }, null)),
   values: { sonderereignis: "", hasErgebnis: true, tore1: "1", tore2: "0", elfmeterschiessen1: "", elfmeterschiessen2: "" },
 };
 
@@ -80,7 +80,7 @@ function Editor({ values = STORED, closed }: { values?: SpielValues; closed?: Pa
       schiedsrichter={[]}
       sonderereignisse={SONDEREREIGNISSE}
       rules={{}}
-      report={{ head: { nameLabel: COPY.shared.spieler, stack: true, columns: [] }, rows: [] }}
+      spielbericht={{ head: { nameLabel: COPY.shared.spieler, stack: true, columns: [] }, rows: [] }}
       adoption={ADOPTION}
       answers={[]}
       aufstellungen={[]}

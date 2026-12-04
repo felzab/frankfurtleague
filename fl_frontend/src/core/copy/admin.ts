@@ -217,7 +217,7 @@ export const ADMIN_COPY = catalogue({
     onSpieltag: "Spielt schon an diesem Spieltag",
     /** An event after which the match carries no result, chosen over a stored one. */
     ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
-    fromReport: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
+    fromSpielbericht: (result: Words) => `Laut Spielbericht ${textOf(result)}`,
     event: "Ereignis",
     notAsked: "Noch nicht angefragt",
     /** An answer's line in a day's place, where an administrator entered it for its party. */

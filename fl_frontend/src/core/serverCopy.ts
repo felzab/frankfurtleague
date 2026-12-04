@@ -227,7 +227,7 @@ export const SERVER_COPY = catalogue({
     answerDue: "Antwort heute fällig",
     /** What a fixture lacks, by its own word: „Termin“, or the label its box carries in the match editor. */
     missing: (label: Copy) => `${label} fehlt`,
-    report: {
+    spielbericht: {
       proposed: "Spielbericht nicht übernommen",
       differing: "Spielbericht weicht vom Ergebnis ab",
       sides_changed: "Spielbericht nennt andere Teams",

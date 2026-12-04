@@ -559,7 +559,7 @@ describe("a refusal's line", () => {
 // The harm: a row's refusal shown on another row, on the list's one line where nobody finds the row, or nowhere.
 describe("a list of records", () => {
   const { field } = COPY.shared;
-  const Report = z.object({ changes: z.object({ scorers: z.array(z.object({ minute: z.string().regex(/^\d{1,3}$/) })).max(3) }) });
+  const Spielbericht = z.object({ changes: z.object({ scorers: z.array(z.object({ minute: z.string().regex(/^\d{1,3}$/) })).max(3) }) });
   const scorers = (...minutes: string[]) => ({ changes: { scorers: minutes.map((minute) => ({ minute })) } });
 
   /** A save of the report's rows, which the backend refuses for the third row's minute, by the path `refusedAt` gives. */
@@ -570,7 +570,7 @@ describe("a list of records", () => {
     action({
       lane: "admin",
       name: "saveBericht",
-      input: Report,
+      input: Spielbericht,
       paths,
       examples: { "changes.scorers.*.minute": field.exampleDigits },
       run: async () => {

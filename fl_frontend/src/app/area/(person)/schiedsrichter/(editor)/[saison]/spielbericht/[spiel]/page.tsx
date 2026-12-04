@@ -148,7 +148,7 @@ export default async function SpielberichtPage({ params }: Props) {
         COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time)),
         spiel.spielort === null ? null : { record: spiel.spielort.name },
         // A side fielding another club than the stored report names: its rows naming the old club's pupils have lost them.
-        found.sides_changed.length === 0 ? null : SERVER_COPY.overview.report.sides_changed,
+        found.sides_changed.length === 0 ? null : SERVER_COPY.overview.spielbericht.sides_changed,
       ])}
       record={{ id: spiel.spiel_id, version: found.version, values: valuesOf(found) }}
       save={saveBericht}

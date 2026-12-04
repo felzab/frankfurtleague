@@ -170,12 +170,12 @@ describe("a game's row", () => {
       spiel({ id: "5f0000000000000000000006", spiel_nr: 6, past: true, officiates: false, ...sent }),
     );
 
-    const report = (id: string) => ROUTES.schiedsrichterSpielbericht.path("2027", id);
+    const spielbericht = (id: string) => ROUTES.schiedsrichterSpielbericht.path("2027", id);
     const popUp = (id: string) => ROUTES.spiel.path("2027", id);
     expect(listed.map(({ href }) => href)).toStrictEqual([
-      report("5f0000000000000000000001"),
-      report("5f0000000000000000000002"),
-      report("5f0000000000000000000003"),
+      spielbericht("5f0000000000000000000001"),
+      spielbericht("5f0000000000000000000002"),
+      spielbericht("5f0000000000000000000003"),
       popUp("5f0000000000000000000004"),
       popUp("5f0000000000000000000005"),
       popUp("5f0000000000000000000006"),
