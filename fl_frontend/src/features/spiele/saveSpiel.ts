@@ -14,13 +14,7 @@ import { getAdminSpiel } from "./queries";
 import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "./spielValues";
 
 import type { LaneAnswer, SaveQuestion } from "@/core/action";
-import type {
-  Code,
-  FLPatchSpielDataPayload,
-  FLPatchSpielDataResponse,
-  FLSpielJoinedAdmin,
-  FLSpielVoidedErgebnis,
-} from "@/core/generated/client/types";
+import type { Code, FLPatchSpielDataPayload, FLPatchSpielDataResponse, FLSpielJoinedAdmin } from "@/core/generated/client/types";
 
 const { shape } = SpielePatchSpielBody;
 const [spielortShape] = shape.spielort.options;
@@ -31,13 +25,29 @@ const [elfmeterschiessenShape] = shape.elfmeterschiessen.options;
 /** A figure's box, which the editor may leave empty: no figure where the stored fixture holds none. */
 const figure = (rule: z.ZodType<number>) => numberBox(z.union([rule, z.null()]));
 
+const voidedShape = shape.voided_ergebnisse.unwrap();
+
+/** A confirmed question's token read back as the later results it names, which the question wrote as JSON. */
+const confirmed = z.codec(z.string(), voidedShape, {
+  decode: (token, context) => {
+    try {
+      // Parsed by `voidedShape` once decoded.
+      return JSON.parse(token) as z.input<typeof voidedShape>;
+    } catch {
+      context.issues.push({ code: "invalid_format", format: "json", input: token });
+      return z.NEVER;
+    }
+  },
+  encode: (voided) => JSON.stringify(voided),
+});
+
 const SaveSpiel = z.object({
   id: SpielePatchSpielParams.shape.spiel_id,
   version: shape.version,
   // The report's version the result was carried over from by „Übernehmen“, which the save stamps adopted.
   adoptsBericht: z.union([z.int(), z.null()]),
-  // The token of the question the person confirmed, naming what they confirmed the save would delete.
-  confirm: z.string().optional(),
+  // The token of the question the person confirmed, naming the later results they confirmed the save would delete.
+  confirm: confirmed.optional(),
   changes: z
     .object({
       team1: z.union([teamShape.shape.team_id, z.null()]),
@@ -137,7 +147,7 @@ function questionOf(report: FLPatchSpielDataResponse): SaveQuestion | null {
   return {
     subject: COPY.spielplan.ergebnis,
     consequence: ADMIN_COPY.spiel.voids(numbersOf(voided.map(({ spiel_nr }) => spiel_nr))),
-    confirm: JSON.stringify(voided),
+    confirm: confirmed.encode(voided),
   };
 }
 
@@ -154,12 +164,11 @@ const refusedToDelete = (failed: unknown): boolean => refusedAs(failed, VOIDED_S
  * A first press sends the write naming no result to delete, so a save deleting none lands at once. The write refuses in
  * its own transaction to delete a later match's result it was not named, on the server, so no ordering of presses and
  * no failed or unfinished check on the page lets a deletion through unasked; its refusal names none, so only then is
- * the write's own dry run asked, to word the question. A press confirming a question asks the dry run afresh and
- * writes only while the question's token still names exactly what it finds, or while it finds nothing to delete,
- * naming those results to the write; a write refused even so, by a result entered after that dry run, asks again from
- * one more. So the write is the gate and the dry run only words its question. A dry run the write refuses is that
- * refusal, answered as the write's would be. A refused write whose dry run then finds nothing to delete answers the
- * stale-page line, the result it refused gone since.
+ * the write's own dry run asked, to word the question. A press confirming a question names to the write the results
+ * its token names, and a write refused even so, by a result entered, changed or removed since the question, asks again
+ * from one more dry run. So the write is the gate and the dry run only words its question. A dry run the write refuses
+ * is that refusal, answered as the write's would be. A refused write whose dry run then finds nothing to delete answers
+ * the stale-page line, the result it refused gone since.
  */
 export const saveSpiel = action({
   lane: "admin",
@@ -177,22 +186,12 @@ export const saveSpiel = action({
     if ("ok" in payload) return payload;
     const sent = { ...payload, version };
 
-    // A confirmed press names to the write the results a fresh dry run finds, asked again where the token no longer
-    // names them.
-    let voided: FLSpielVoidedErgebnis[] = [];
-    if (confirm !== undefined) {
-      const report = await spielePatchSpiel(id, sent, { dry_run: true });
-      const question = questionOf(report);
-      if (question !== null && question.confirm !== confirm) return { ok: false, ask: question };
-      voided = report.voided_ergebnisse;
-    }
-
     let written: FLPatchSpielDataResponse;
     try {
       // The write deletes only the results named, refusing where its own transaction finds others to delete.
       written = await spielePatchSpiel(
         id,
-        { ...sent, voided_ergebnisse: voided },
+        { ...sent, voided_ergebnisse: confirm ?? [] },
         adoptsBericht === null ? undefined : { adopts_bericht: adoptsBericht },
       );
     } catch (failed) {
