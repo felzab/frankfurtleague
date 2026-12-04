@@ -1,4 +1,5 @@
-from typing import Annotated
+from collections.abc import Mapping, Sequence
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, status
 from pymongo.asynchronous.client_session import AsyncClientSession
@@ -7,7 +8,7 @@ from app.api.account.services import AddressRecords, preview_withdrawal_at_addre
 from app.api.address_change.crud import others_naming
 from app.api.grants.crud import read_grants
 from app.api.grants.guard import ADMIN_TIER
-from app.api.identity.crud import erase_everything, resolve_subject
+from app.api.identity.crud import Subject, erase_everything, resolve_subject
 from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import (
     FLEinwilligungWithdrawalPayload,
@@ -32,6 +33,7 @@ from app.core.dependencies import (
     SnapshotSession,
     SpieleReadCollection,
 )
+from app.core.exceptions import APIError
 from app.core.journal import Journal
 from app.core.recording import record_act
 from app.core.routing import SAFE, SAFE_WHEN
@@ -43,6 +45,13 @@ router = APIRouter(
     prefix="/identity",
     dependencies=ADMIN_TIER,
 )
+
+
+def find_naming_change_refusal(subject: Subject, *, actor: str, grants: Sequence[Mapping[str, Any]]) -> APIError | None:
+    """The refusal another address's change naming this one raises, so the erasure's question and its press judge alike."""
+
+    addresses = [str(row["address"]) for row in others_naming(subject.address_change, subject.identifier)]
+    return find_foreign_address_change_refusal(addresses=addresses, actor=actor, grants=grants)
 
 
 @router.post(
@@ -76,14 +85,7 @@ async def get_erasure_view(
         grants_collection=grants_collection,
         session=session,
     )
-    # Judged as the erasure judges it, so the question refuses what the press would refuse after the touch.
-    refuse(
-        find_foreign_address_change_refusal(
-            addresses=[str(row["address"]) for row in others_naming(subject.address_change, identifier)],
-            actor=operator,
-            grants=grants,
-        )
-    )
+    refuse(find_naming_change_refusal(subject, actor=operator, grants=grants))
     booked = (
         await aggregate_many_from_db(
             collection=spiele_collection,
@@ -142,13 +144,7 @@ async def post_erasure(
         )
         # Only the owner discards a grant holder's change, judged after the address's own refusal, since this one names
         # changes an address off limits must not answer.
-        refuse(
-            find_foreign_address_change_refusal(
-                addresses=[str(row["address"]) for row in others_naming(subject.address_change, identifier)],
-                actor=operator,
-                grants=grants,
-            )
-        )
+        refuse(find_naming_change_refusal(subject, actor=operator, grants=grants))
 
         erasure = await erase_everything(subject, collections=collections, now=germany_now, session=session)
         await record_act(collection=collections.action_log_collection, action="erasure.on_request", label=erasure_data.reason, session=session)
