@@ -447,7 +447,7 @@ bound's conditions follow the table.
 | A sign-in account                            | An hour after no record holds it                                                          | `fl_frontend/src/features/account/sweep.ts :: runAccountSweep`                                                                                                                           |
 | An administrator's passkeys                  | The grant's removal or an erasure; at the latest an hour after no grant holds the address | `fl_frontend/src/core/auth/passkeys.ts :: deletePasskeysAt`, `fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor`, `fl_frontend/src/features/account/sweep.ts :: runAccountSweep` |
 | A session                                    | 14 days after its last use                                                                | `fl_frontend/src/core/sessionLifetimes.ts :: SESSION_EXPIRES_IN_DAYS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                |
-| A sign-in code; the code counts              | 10 minutes; failed codes a day, requested codes an hour                                   | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                        |
+| A sign-in code; its address's mail count     | 10 minutes; an hour a counted mail                                                        | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, `:: CODE_MAIL_WINDOW_HOURS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                           |
 | A Postausgang row                            | 30 days after it is sent or given up                                                      | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
 | Mail to the league                           | As soon as its matter is closed                                                           | The hand of the board member who reads the league's mailbox; no setting deletes it                                                                                                       |
 | Messages on Instagram or Threads             | As soon as its matter is closed                                                           | The hand of whoever answers it there; no setting deletes it                                                                                                                              |
@@ -543,9 +543,9 @@ bound's conditions follow the table.
   that passes its bound: somebody too young stays barred until too old. Its row goes with no
   message. The one sent at the ban goes to an address holding a sign-in account alone
   (`fl_backend/app/api/ban_list/schemas.py :: FLPostBanListEntryPayload`,
-  `fl_frontend/src/core/banListEmail.ts`), and names its season, its reason, what is kept and how to
-  object. A lift mails nobody
-  (`fl_backend/app/api/ban_list/admin_router.py :: delete_ban_list_entry`).
+  `fl_frontend/src/core/banListEmail.ts`), and names its season, its reason, that the ban outlasts
+  an erasure of the person's other data, where to ask for a copy or a deletion, and how to object. A
+  lift mails nobody (`fl_backend/app/api/ban_list/admin_router.py :: delete_ban_list_entry`).
 - **One deletion notice tells its person once a confirmed account or application is deleted**,
   whoever caused it, save a person's own deletion of their account, which the page that made it
   confirms (`fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor` owes the notice for every
