@@ -180,7 +180,6 @@ const table = tv({
     shares: {
       true: {},
     },
-    // A status column whose rows may carry the delivery's chip beside the state's.
     pair: {
       true: {},
     },
@@ -462,7 +461,6 @@ const nameLine = tv({
       name: "min-w-20",
       plaque: "min-w-32",
     },
-    // The first line of a stacked row, in the name's track.
     stacks: {
       none: "",
       list: "@max-2xl:col-start-1 @max-2xl:row-start-1 @max-2xl:px-3",
@@ -478,7 +476,6 @@ const nameParts = tv({
   slots: {
     line: "",
     group: "",
-    // The span holding a row's names and its link.
     words: "min-w-0",
   },
   variants: {
