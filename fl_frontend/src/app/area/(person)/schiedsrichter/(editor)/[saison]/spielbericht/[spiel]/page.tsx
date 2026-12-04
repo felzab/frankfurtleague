@@ -12,7 +12,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { requireRole } from "@/features/roles/personGuards";
 import { isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
-import { eventChipOf, spielName, spielTitle } from "@/features/spiele/blocks";
+import { sonderereignisChipOf, spielName, spielTitle } from "@/features/spiele/blocks";
 import { spielerName } from "@/features/spieler/spielerName";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -143,7 +143,7 @@ export default async function SpielberichtPage({ params }: Props) {
       title={title}
       {...(spiel.sonderereignis === null
         ? {}
-        : { chip: eventChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
+        : { chip: sonderereignisChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
       lead={COPY.shared.line([
         COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time)),
         spiel.spielort === null ? null : { record: spiel.spielort.name },

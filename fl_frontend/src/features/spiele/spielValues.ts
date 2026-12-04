@@ -49,15 +49,15 @@ const isBlank = (value: Figure) => value === null || value === "";
  * editor's draft holds too, so the browser's pass asks the same as the save.
  */
 export function requiredOf(values: RequiredValues, saisonPhase: FLSaisonPhase): readonly (keyof RequiredValues)[] {
-  const event = values.sonderereignis === "" ? null : values.sonderereignis;
-  const scored = values.hasErgebnis && !isNoShow(event) && !takesNoErgebnis(event);
+  const sonderereignis = values.sonderereignis === "" ? null : values.sonderereignis;
+  const scored = values.hasErgebnis && !isNoShow(sonderereignis) && !takesNoErgebnis(sonderereignis);
   const sideOf = (team: string | null, tore: Figure) => (team === null ? null : { tore: scored && !isBlank(tore) ? Number(tore) : null });
   // One typed before the goals moved off level is dropped, as the write drops it, so it is judged only where it stands.
   const takesElfmeterschiessen = admitsElfmeterschiessen(
     saisonPhase,
     sideOf(values.team1, values.tore1),
     sideOf(values.team2, values.tore2),
-    event,
+    sonderereignis,
   );
   const elfmeterschiessenTyped = takesElfmeterschiessen && (!isBlank(values.elfmeterschiessen1) || !isBlank(values.elfmeterschiessen2));
   const needed: readonly [keyof RequiredValues, boolean][] = [

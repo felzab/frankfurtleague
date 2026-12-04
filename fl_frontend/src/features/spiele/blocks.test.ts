@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
 
-import { eventOf, flatSpielRowOf, headOf, outcomeFor, schiedsrichterOf, spielRowOf, whenOf } from "./blocks";
+import { flatSpielRowOf, headOf, outcomeFor, schiedsrichterOf, sonderereignisCalloutOf, spielRowOf, whenOf } from "./blocks";
 
 import type { FLSonderereignis, FLSpielJoined } from "@/core/generated/client/types";
 
@@ -76,8 +76,12 @@ describe("what befell a match", () => {
   // Read backwards, the pop-up and the match page would publish that the wrong school failed to turn up.
   it("names the side that did not turn up", () => {
     const { sonderereignis } = COPY.spielplan;
-    expect(eventOf(spiel([0, 3], "nichtantreten_team1"))).toStrictEqual({ title: sonderereignis.nichtantreten({ record: "Goethe" }) });
-    expect(eventOf(spiel([3, 0], "nichtantreten_team2"))).toStrictEqual({ title: sonderereignis.nichtantreten({ record: "Helmholtz" }) });
+    expect(sonderereignisCalloutOf(spiel([0, 3], "nichtantreten_team1"))).toStrictEqual({
+      title: sonderereignis.nichtantreten({ record: "Goethe" }),
+    });
+    expect(sonderereignisCalloutOf(spiel([3, 0], "nichtantreten_team2"))).toStrictEqual({
+      title: sonderereignis.nichtantreten({ record: "Helmholtz" }),
+    });
   });
 
   // The strike alone says which school stayed away on every public list: read backwards it names the wrong school

@@ -205,7 +205,7 @@ export function BerichtEditor({
                 options={sonderereignisse}
                 value={draft.sonderereignis}
                 // A no-show's result is the league's award, which no goal decides.
-                {...(noShow ? { description: SPIEL.byEvent } : {})}
+                {...(noShow ? { description: SPIEL.bySonderereignis } : {})}
                 // „Keines“ is the entry `""`, a chosen key: only `null`, no entry at all, is dropped.
                 onChange={(id) => {
                   if (id !== null) set("sonderereignis", id);

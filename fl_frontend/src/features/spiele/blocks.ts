@@ -147,21 +147,21 @@ export function previewOf(spiel: Sides & Played & Pick<FLSpielJoined, "date" | "
  * What befell a match as its chip in the danger hue, a no-show's leaving the club to the struck side and saying it to a
  * screen reader, which hears no strike.
  */
-function eventChip(sonderereignis: FLSonderereignis, names: Names): ChipProps {
+function sonderereignisChip(sonderereignis: FLSonderereignis, names: Names): ChipProps {
   const label = sonderereignisOf(sonderereignis, names);
   return isNoShow(sonderereignis)
     ? { tone: "danger", label: COPY.spielplan.sonderereignis.nichtantretenChip, spoken: label }
     : { tone: "danger", label };
 }
 
-export const eventChipOf = (sonderereignis: FLSonderereignis, team1: string | null, team2: string | null): ChipProps =>
-  eventChip(sonderereignis, { team1: sideName(team1), team2: sideName(team2) });
+export const sonderereignisChipOf = (sonderereignis: FLSonderereignis, team1: string | null, team2: string | null): ChipProps =>
+  sonderereignisChip(sonderereignis, { team1: sideName(team1), team2: sideName(team2) });
 
 /** What befell a match, as every list shows it: the event's chip over a muted row, the side that did not turn up struck. */
 function befellOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis">): Pick<SpielRowProps, "chip" | "muted" | "absent"> {
   const { sonderereignis } = spiel;
   if (sonderereignis === null) return {};
-  const chip = eventChip(sonderereignis, namesOf(spiel));
+  const chip = sonderereignisChip(sonderereignis, namesOf(spiel));
   if (!isNoShow(sonderereignis)) return { chip, muted: true };
   return { chip, muted: true, absent: sonderereignis === "nichtantreten_team1" ? "team1" : "team2" };
 }
@@ -171,7 +171,7 @@ function befellOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis">): Pick<Sp
  * asked about its date, have not both confirmed it.
  */
 export function adminSpielChipOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ansetzung_confirmed">): ChipProps | undefined {
-  if (spiel.sonderereignis !== null) return eventChip(spiel.sonderereignis, namesOf(spiel));
+  if (spiel.sonderereignis !== null) return sonderereignisChip(spiel.sonderereignis, namesOf(spiel));
   return spiel.ansetzung_confirmed === false ? { tone: "warn", label: COPY.spielplan.provisional } : undefined;
 }
 
@@ -308,7 +308,9 @@ function sonderereignisOf(sonderereignis: FLSonderereignis, names: Names): Copy 
  * What befell the match and what that means for its result, for the callout under its head, `null` where it is simply
  * played, a no-show naming no consequence since its awarded score stands above it.
  */
-export function eventOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">): { title: Copy; text?: Copy } | null {
+export function sonderereignisCalloutOf(
+  spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">,
+): { title: Copy; text?: Copy } | null {
   const sonderereignis = spiel.sonderereignis;
   if (sonderereignis === null) return null;
   const title = sonderereignisOf(sonderereignis, namesOf(spiel));

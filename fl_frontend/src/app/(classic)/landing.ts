@@ -4,7 +4,7 @@ import { COPY } from "@/core/copy/shared";
 import { dayOf, timeOf } from "@/core/format";
 import { saisonsGetLanding } from "@/core/generated/client/sdk";
 import { SITE_CACHE_TAG } from "@/core/siteCache";
-import { eventChipOf, flatSpielRowOf } from "@/features/spiele/blocks";
+import { flatSpielRowOf, sonderereignisChipOf } from "@/features/spiele/blocks";
 
 import type { FLLandingResponse, FLLandingSide } from "@/core/generated/client/types";
 import type { Place } from "@/kit/Podium";
@@ -48,7 +48,7 @@ export function stateOf(saison: LandingSaison): SaisonState {
                 team2: plaqueOf(spiel.team2),
                 ...(spiel.sonderereignis === null
                   ? {}
-                  : { event: eventChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) }),
+                  : { sonderereignis: sonderereignisChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) }),
               },
             }),
       };

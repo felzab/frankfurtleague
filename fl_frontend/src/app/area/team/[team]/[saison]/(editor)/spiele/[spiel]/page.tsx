@@ -10,7 +10,7 @@ import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
 import { AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
 import { requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
-import { eventChipOf, spielName, spieltagOf } from "@/features/spiele/blocks";
+import { sonderereignisChipOf, spielName, spieltagOf } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { objectIdParamOf } from "@/shared/utils/routeParams";
@@ -70,7 +70,7 @@ function leadOf({ spiel, marks }: FLAufstellungResponse): Copy {
 }
 
 function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined {
-  if (spiel.sonderereignis !== null) return eventChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null);
+  if (spiel.sonderereignis !== null) return sonderereignisChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null);
   if (marks === null || (marks.stored && marks.phase !== "locked")) return undefined;
   return AUFSTELLUNG_CHIP[marks.phase];
 }

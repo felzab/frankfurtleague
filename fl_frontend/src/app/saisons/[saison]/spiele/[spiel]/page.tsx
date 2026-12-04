@@ -7,7 +7,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSpielPage } from "@/features/saisons/queries";
 import { isPastPublicSaison, publicSaisonOf } from "@/features/saisons/resolvers";
-import { eventOf, headOf, schiedsrichterOf, sidesOf, spieltagOf } from "@/features/spiele/blocks";
+import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide } from "@/features/spiele/ergebnis";
 import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
 import { ReadFolds } from "@/kit/ReadFolds";
@@ -83,7 +83,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const empty: Empty = (await isPastPublicSaison(spiel.saison_id)) ? "unrecorded" : "none";
   return {
     title: { route: "spiel", team1: team1.name, team2: team2.name },
-    spiel: { head: headOf(spiel, page, standings), sonderereignis: eventOf(spiel) },
+    spiel: { head: headOf(spiel, page, standings), sonderereignis: sonderereignisCalloutOf(spiel) },
     groups: [
       { kind: "tiles", tiles: { layout: "five", items: tilesOf(spiel, page) } },
       ...(drawn(spiel.sonderereignis, aufstellungHeld)

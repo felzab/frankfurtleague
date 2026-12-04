@@ -8,7 +8,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAufstellung } from "@/features/aufstellungen/queries";
 import { AUFSTELLUNG_WORDS, CLOSED_AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
-import { eventChipOf, spielName, spieltagOf } from "@/features/spiele/blocks";
+import { sonderereignisChipOf, spielName, spieltagOf } from "@/features/spiele/blocks";
 import { StatusPage } from "@/kit/StatusPage";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -86,7 +86,7 @@ export default async function AdminAufstellungPage({ params }: Props) {
       // What befell the match, after the title as every match block draws it.
       {...(spiel.sonderereignis === null
         ? {}
-        : { chip: eventChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
+        : { chip: sonderereignisChipOf(spiel.sonderereignis, spiel.team1?.name ?? null, spiel.team2?.name ?? null) })}
       lead={leadOf(found)}
       aufstellung={{ id: found.spiel.spiel_id, version: found.version, spieler: found.spieler }}
       spieler={spielerOf(found)}

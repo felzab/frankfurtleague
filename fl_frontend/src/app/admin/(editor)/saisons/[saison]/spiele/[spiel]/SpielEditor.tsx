@@ -333,7 +333,7 @@ export function SpielEditor({
                 {...(ergebnisLocked
                   ? {}
                   : !ergebnisShown
-                    ? { description: COPY.spielplan.byEvent }
+                    ? { description: COPY.spielplan.bySonderereignis }
                     : bothSides
                       ? {}
                       : { description: ADMIN_COPY.bothTeamsLocked })}

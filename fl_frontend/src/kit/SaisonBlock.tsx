@@ -34,7 +34,7 @@ type Opening = {
   team1: OpeningSide;
   team2: OpeningSide;
   /** What befell the match, drawn after its plaques as every match block draws it. */
-  event?: ChipProps;
+  sonderereignis?: ChipProps;
 };
 
 /**
@@ -111,7 +111,7 @@ function Body({ state }: { state: SaisonState }) {
                 <OpeningPlaque side={state.opening.team1} />
                 <span aria-hidden>{COPY.shared.versus}</span>
                 <OpeningPlaque side={state.opening.team2} />
-                {state.opening.event !== undefined && <Chip {...state.opening.event} />}
+                {state.opening.sonderereignis !== undefined && <Chip {...state.opening.sonderereignis} />}
               </p>
             </>
           )}
