@@ -20,7 +20,6 @@ import { asSignInIdentifier } from "../emailAddress";
 import { ERASURE_LINK_VALID_HOURS } from "../erasureEmail";
 import { identityPostAccountErasure } from "../generated/client/sdk";
 import { logger } from "../logging";
-import { declaredCredentialId, PASSKEY_ASSERTION_PATH } from "../passkeyCeremony";
 import { getRequestActor } from "../requestScope";
 import { ADMIN_LIFETIME, SESSION_EXPIRES_IN_DAYS } from "../sessionLifetimes";
 import { CODE_ATTEMPTS, CODE_VALIDITY_MINUTES, SIGN_IN_CODE_LENGTH } from "../signInCode";
@@ -30,6 +29,7 @@ import { assertionAnswer } from "./assertionAnswer";
 import {
   ceremonyCredentialId,
   challengeIssuedAt,
+  declaredCredentialId,
   isDuplicateCredential,
   PASSKEY_CHALLENGE_COOKIE,
   refuseAnotherAccountsPasskey,
@@ -79,6 +79,12 @@ const DELETE_USER_PATH = "/delete-user";
 const DELETION_LINK_SENT = "Verification email sent";
 
 const PASSKEY_REGISTRATION_PATH = "/passkey/verify-registration";
+
+/**
+ * The assertion's session-creating path in `@better-auth/passkey`, whose `signIn.passkey` is a client helper over
+ * two endpoints rather than a route.
+ */
+const PASSKEY_ASSERTION_PATH = "/passkey/verify-authentication";
 
 // Both halves of an enrolment, which the plugin gates on `freshAge` and on nothing else -- so the
 // hook below is the whole of what a code-borne session meets on either.

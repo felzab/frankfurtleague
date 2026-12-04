@@ -3,10 +3,15 @@ import "server-only";
 import { APIError } from "better-auth/api";
 import { MongoServerError } from "mongodb";
 
-import { declaredCredentialId } from "../passkeyCeremony";
 import { DUPLICATE_KEY } from "./signInRows";
 
 import type { GenericEndpointContext } from "better-auth";
+
+/** `body.response.id` read without trusting the body's shape, which is whatever the caller posted. */
+export function declaredCredentialId(ctx: { readonly body?: unknown }): unknown {
+  const response: unknown = typeof ctx.body === "object" && ctx.body !== null ? Reflect.get(ctx.body, "response") : undefined;
+  return typeof response === "object" && response !== null ? Reflect.get(response, "id") : undefined;
+}
 
 /** A second row for a credential the unique index already holds one of. */
 export function isDuplicateCredential(failed: unknown): boolean {
