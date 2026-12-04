@@ -230,11 +230,6 @@ async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResult
     return { id: mail.id, result: "abandon", delivery_reason: null };
   }
   const message = mailFor(mail.data.kind, mail.data, { token: mail.token, secret, origin: frontend_config.AUTH_URL, to: mail.to });
-  if (message === undefined) {
-    // Handed back rather than given up: the row waits until its deadline for a deployment that builds its kind.
-    logger.error("outbox.kind_without_template", undefined, { kind: mail.data.kind });
-    return { id: mail.id, result: "retry", delivery_reason: null };
-  }
 
   const outbound: OutboundMail = {
     to: mail.to,

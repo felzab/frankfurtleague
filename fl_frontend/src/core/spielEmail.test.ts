@@ -35,7 +35,7 @@ describe("the fixture request", () => {
 
     const mail = mailFor("spiel_request", data, { token: null, secret: null, origin: `${ORIGIN}/`, to: TO });
 
-    expect(mail?.button?.href).toBe(`${ORIGIN}${ROUTES.teamOverview.path(data.team_id, data.saison_id)}`);
+    expect(mail.button?.href).toBe(`${ORIGIN}${ROUTES.teamOverview.path(data.team_id, data.saison_id)}`);
   });
 });
 
@@ -53,9 +53,9 @@ describe("the notice of a move", () => {
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
 
-    expect(mail?.subjectLine).toBe(WORDS.movedFromSubject(dayOf(left.date)));
-    expect(mail?.paragraphs).toStrictEqual([[WORDS.moved(paarung(left))]]);
-    expect(mail?.afterBlock).toBeUndefined();
+    expect(mail.subjectLine).toBe(WORDS.movedFromSubject(dayOf(left.date)));
+    expect(mail.paragraphs).toStrictEqual([[WORDS.moved(paarung(left))]]);
+    expect(mail.afterBlock).toBeUndefined();
   });
 
   it("tells a club taken off the fixture that its request no longer holds", () => {
@@ -65,8 +65,8 @@ describe("the notice of a move", () => {
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
 
-    expect(mail?.subjectLine).toBe(WORDS.voidSubject(dayOf(left.date)));
-    expect(mail?.paragraphs).toStrictEqual([[WORDS.void(paarung(left), moment(left).strong)]]);
+    expect(mail.subjectLine).toBe(WORDS.voidSubject(dayOf(left.date)));
+    expect(mail.paragraphs).toStrictEqual([[WORDS.void(paarung(left), moment(left).strong)]]);
   });
 
   it("names the ground the fixture moved to, in the block a request names it in", () => {
@@ -76,12 +76,12 @@ describe("the notice of a move", () => {
       { kind: "spiel_moved", appointment: left, moved_to: sameHour, stays: true },
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
-    const block = mail?.block;
+    const block = mail.block;
     const facts = block !== undefined && "facts" in block ? block.facts : [];
 
     expect(facts).toContainEqual({ label: COPY.spielplan.fact.spielort, value: "Halle Nord" });
-    expect(mail?.paragraphs).toStrictEqual([[WORDS.moved(paarung(sameHour))]]);
-    expect(mail?.afterBlock).toBeUndefined();
+    expect(mail.paragraphs).toStrictEqual([[WORDS.moved(paarung(sameHour))]]);
+    expect(mail.afterBlock).toBeUndefined();
   });
 
   /* A replacement or a bracket correction changes the sides and keeps the slot: worded as moved, the reader looks for a
@@ -119,10 +119,10 @@ describe("the notice of a move", () => {
     ];
 
     for (const { subject, mail } of mails) {
-      const block = mail?.block;
+      const block = mail.block;
       const labels = block !== undefined && "facts" in block ? block.facts.map((fact) => fact.label) : [];
 
-      expect(mail?.subjectLine).toBe(subject);
+      expect(mail.subjectLine).toBe(subject);
       // The slot named once, and beside it the pairing that held it: a „Neu“ row would repeat the moment left.
       expect(labels).toStrictEqual([
         COPY.spielplan.fact.date,
@@ -132,7 +132,7 @@ describe("the notice of a move", () => {
       ]);
       expect(JSON.stringify(mail)).toContain(left.team1);
       // The lead opens on the change the mail exists for, the new pairing at the slot it keeps.
-      expect(mail?.paragraphs[0]?.[0]).toBe(WORDS.newPairing(paarung(replaced)));
+      expect(mail.paragraphs[0][0]).toBe(WORDS.newPairing(paarung(replaced)));
     }
   });
 
@@ -144,7 +144,6 @@ describe("the notice of a move", () => {
       { kind: "spiel_moved", appointment: left, moved_to: next, stays: true },
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
-    if (mail === undefined) throw new Error("the move built no mail");
 
     expect(renderMail(mail).text.split("\n")).toContain(WORDS.moved(paarung(next)));
   });
@@ -158,8 +157,8 @@ describe("the notice of a move", () => {
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
 
-    expect(mail?.subjectLine).toBe(WORDS.movedSubject(dayOf(replaced.date)));
-    expect(mail?.paragraphs).toStrictEqual([[WORDS.moved(paarung(replaced))]]);
+    expect(mail.subjectLine).toBe(WORDS.movedSubject(dayOf(replaced.date)));
+    expect(mail.paragraphs).toStrictEqual([[WORDS.moved(paarung(replaced))]]);
   });
 });
 
@@ -174,7 +173,7 @@ describe("the notice of a match that will not be played", () => {
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
 
-    expect(mail?.paragraphs).toStrictEqual([
+    expect(mail.paragraphs).toStrictEqual([
       [
         WORDS.cancelled.nichtantreten.lead({ record: appointment.team2 }, moment(appointment).strong),
         COPY.spielplan.sonderereignis.consequence.nichtantreten({ record: appointment.team1 }),
@@ -191,10 +190,10 @@ describe("the notice of a lifted call-off", () => {
 
     const mail = mailFor("spiel_reinstated", { kind: "spiel_reinstated", appointment }, { token: null, secret: null, origin: ORIGIN, to: TO });
 
-    expect(mail?.subjectLine).toBe(WORDS.reinstatedSubject(dayOf(appointment.date)));
-    expect(mail?.paragraphs).toStrictEqual([[WORDS.reinstated(paarung(appointment), moment(appointment).strong)]]);
-    expect(mail?.afterBlock).toBeUndefined();
-    expect(mail?.button).toBeUndefined();
+    expect(mail.subjectLine).toBe(WORDS.reinstatedSubject(dayOf(appointment.date)));
+    expect(mail.paragraphs).toStrictEqual([[WORDS.reinstated(paarung(appointment), moment(appointment).strong)]]);
+    expect(mail.afterBlock).toBeUndefined();
+    expect(mail.button).toBeUndefined();
   });
 });
 
@@ -217,13 +216,13 @@ describe("the notice of a club's exit", () => {
       },
       { token: null, secret: null, origin: ORIGIN, to: TO },
     );
-    const block = mail?.block;
+    const block = mail.block;
     const labels = block !== undefined && "facts" in block ? block.facts.map((fact) => fact.label) : [];
 
     expect(labels).toStrictEqual(["14. März 2027 um 15:30", "21. März 2027", COPY.spielplan.when(null, null)]);
     // The lead alone, before the block or after it: nothing mails the walkover, so a sentence saying the league writes
     // again is a promise nobody keeps.
-    expect(mail?.paragraphs).toStrictEqual([[expect.anything()]]);
-    expect(mail?.afterBlock).toBeUndefined();
+    expect(mail.paragraphs).toStrictEqual([[expect.anything()]]);
+    expect(mail.afterBlock).toBeUndefined();
   });
 });

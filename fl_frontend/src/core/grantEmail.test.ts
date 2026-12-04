@@ -23,12 +23,8 @@ const facts = (fields: Partial<FLGrantData>): FLGrantData => ({
 
 const HOLDER = "henrik.halter@beispielschule.example.org";
 
-const built = (fields: Partial<FLGrantData>, to = ADDRESS) => {
-  const mail = mailFor("grant", facts(fields), { token: null, secret: null, origin: "http://localhost:3000", to });
-  if (mail === undefined) throw new Error("the kind has no builder");
-
-  return mail;
-};
+const built = (fields: Partial<FLGrantData>, to = ADDRESS) =>
+  mailFor("grant", facts(fields), { token: null, secret: null, origin: "http://localhost:3000", to });
 
 const rendered = (fields: Partial<FLGrantData>, to = ADDRESS) => renderMail(built(fields, to)).text;
 

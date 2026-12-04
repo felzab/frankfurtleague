@@ -12,6 +12,6 @@ describe("a ban's notice", () => {
       { token: null, secret: null, origin: "http://localhost:3000", to: "gesperrt@schule.example.org" },
     );
 
-    expect(mail?.afterBlock?.at(-1)).toStrictEqual([OBJECTION]);
+    expect(mail.afterBlock?.at(-1)).toStrictEqual([OBJECTION]);
   });
 });

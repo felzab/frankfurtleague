@@ -7,11 +7,7 @@ import { mailFor } from "./mailKinds";
 
 const LINK = { token: "example-one", secret: null, origin: "http://localhost:3000", to: "kontakt@schule.example.org" };
 
-const text = (mail: ReturnType<typeof mailFor>) => {
-  if (mail === undefined) throw new Error("the kind has no builder");
-
-  return renderMail(mail).text;
-};
+const text = (mail: ReturnType<typeof mailFor>) => renderMail(mail).text;
 
 describe("a holder's own change", () => {
   /* Its reader decides by the wait, which a row a handover names serves as the owner's. */

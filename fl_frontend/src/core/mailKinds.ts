@@ -139,11 +139,10 @@ function secretOf(secret: string | null): string {
 }
 
 /**
- * The mail one hand-out owes, or `undefined` where its kind has no builder: the generated client parses no answer, so a
- * backend deployed ahead of this build can hand out a kind this map does not hold. Indexed by the kind itself, so the
- * builder found takes exactly that kind's facts (TypeScript's correlated-union pattern, microsoft/TypeScript#47109).
+ * The mail one hand-out owes, indexed by the kind itself, so the builder found takes exactly that kind's facts
+ * (TypeScript's correlated-union pattern, microsoft/TypeScript#47109).
  */
-export function mailFor<A extends OutboxKind>(kind: A, data: DataPerKind[A], handout: Handout): Mail | undefined {
+export function mailFor<A extends OutboxKind>(kind: A, data: DataPerKind[A], handout: Handout): Mail {
   // The origin normalised once, here, so every builder spells its links on the normalised value.
-  return Object.hasOwn(MAIL_KINDS, kind) ? MAIL_KINDS[kind](data, { ...handout, origin: mailOrigin(handout.origin) }) : undefined;
+  return MAIL_KINDS[kind](data, { ...handout, origin: mailOrigin(handout.origin) });
 }
