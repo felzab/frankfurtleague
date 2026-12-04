@@ -1,7 +1,7 @@
 import "server-only";
 
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
-import { boundBy, catalogue, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
+import { boundBy, catalogue, GRANT, lineOf, runsText, spieleNamed, textOf, waitWords } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
 import { formatDate, formatDateLong, formatDayAndTime, formatInstant, formatNumber, formatOrdinal, formatSigned } from "./format";
@@ -131,7 +131,7 @@ export const SERVER_COPY = catalogue({
     /** A holder's address, one sentence on an erasure and an address change alike, where a path names the address. */
     admin_address: "Diese Adresse gehört zur Verwaltung.",
     /** An erasure, by an administrator who is not the owner, of the address a holder's pending change moves to. */
-    foreign_address_change: `Eine Adressänderung der Verwaltung wartet auf diese Adresse, löschen kann nur die ${ownerTier}.`,
+    foreign_address_change: `Ein ${GRANT} wechselt auf diese Adresse, löschen kann nur die ${ownerTier}.`,
     /** A ban entered while no season runs, which a page read again offers just the same. */
     ban_list_no_saison: "Es läuft keine Saison.",
     /** An address change's start, for an address holding no record. */
