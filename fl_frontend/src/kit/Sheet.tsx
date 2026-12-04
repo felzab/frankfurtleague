@@ -31,7 +31,8 @@ export function SheetFrame({
   children: ReactNode;
 }) {
   // Each hide of the page mounts the overlay afresh and closed, as React Aria ends a sheet's exit only when the observer the hide
-  // disconnects sees it leave (adobe/react-spectrum#11015, whose fix retires this); a close on a shown page keeps its exit.
+  // disconnects sees it leave, the wait adobe/react-spectrum#10877 met and upstream closed as not its own; a close on a shown page
+  // keeps its exit.
   const [hides, setHides] = useState(0);
   useLayoutEffect(() => () => setHides((count) => count + 1), []);
   return (
