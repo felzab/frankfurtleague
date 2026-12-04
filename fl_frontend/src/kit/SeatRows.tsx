@@ -15,7 +15,7 @@ export type SeatRow = {
   name: Words;
   /** The seat's state, and beside it, where the last mail met trouble, the delivery's. */
   chips: ReadonlyArray<ChipProps>;
-  /** The muted line: the seats held, the address and where the answer stands (`COPY.team.seatLine`). */
+  /** The muted line: the seats held, the address and where the answer stands. */
   line: Words;
   /** What the seat's person answered, under the line, once they have: each choice's label over its answer. */
   facts?: ReadonlyArray<Fact>;
@@ -25,8 +25,7 @@ export type SeatRow = {
   muted?: boolean;
 };
 
-// The list is the container its rows read, a card's act row in every part but the chevron: a seat opens no page of its
-// own (`actRow`).
+// Each row is a card's act row without the chevron, since a seat opens no page of its own.
 const seatRows = tv({
   slots: {
     root: "@container w-full overflow-hidden text-sm",
@@ -40,11 +39,7 @@ const seatRows = tv({
   },
 });
 
-/**
- * A record's three seats in one box, a row a seat. A seat's acts are side acts, up to two a row, and the list decides
- * their form for all its rows (`SideActs`): beside the words at the row's end at every width, their labelled buttons
- * in a box of 42 rem or more and one „⋯“ in a narrower one.
- */
+/** A record's three seats in one box, a row a seat, the list deciding its side acts' form for all its rows. */
 export function SeatRows({
   label,
   rows,

@@ -33,10 +33,7 @@ type ScoreColumn = {
   names: readonly [string, string];
   values: readonly [string, string];
   onChange: (side: 0 | 1, value: string) => void;
-  /**
-   * Held fixed by its record: both fields read-only and marked with the lock (`useFieldLock`), a headed column at its
-   * head and the goals' unheaded one after each row's club, the name a goal field stands beside.
-   */
+  /** Held fixed by its record: both fields read-only and marked with the lock. */
   isLocked?: boolean;
 };
 
@@ -107,19 +104,8 @@ const HUE = { win: "success", draw: "warn" } as const;
 const SIDES = [0, 1] as const;
 
 /**
- * A match's score as rows: a side per row, its plaque and its name at the far left and its figures at the far right,
- * as `FieldRows` sets a label and its input, straight under the section's title with no head of their own, the goals'
- * fields named by their hidden label. The shoot-out's column opens at the row's end on a level knockout score under its
- * head, moving the goals' column inward, the hairline parting the two from the head to the last row, so a shoot-out's
- * figure is never read as a goal.
- *
- * Each field keeps its own message line for its value's error. The one line under the rows says what the score as a
- * whole sets off in an open form, such as level knockout goals leaving the bracket waiting, else what the figures
- * decide, „… gewinnt 3:1“ or „Unentschieden 2:2“, in its outcome's tone. A row is a group named by its club, so a
- * field is heard as its column on its club's row.
- *
- * Goals counted elsewhere on the form stand as figures in their fields' place (`counted`), heard as the column's label
- * and the figure, beside a shoot-out's fields, which stay typed.
+ * A match's score as rows, each side's row a group named by its club, so a field is heard as its column on its club's
+ * row.
  */
 export function ScoreRows({
   sides,

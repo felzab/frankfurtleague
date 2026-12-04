@@ -38,9 +38,8 @@ type Opening = {
 };
 
 /**
- * An opening side's plaque. An empty slot draws the dashed open plaque holding the dash, as a vacant place on the
- * podium does, which says to the eye that no club stands there; a screen reader would say a bare dash, so it hears the
- * Spielplan's words for an open side in its place: the line shows plaques only.
+ * An opening side's plaque; a screen reader hears the Spielplan's words for an empty slot in place of the dashed
+ * plaque's bare dash.
  */
 function OpeningPlaque({ side }: { side: OpeningSide }) {
   return side === null ? (
@@ -59,11 +58,7 @@ function OpeningPlaque({ side }: { side: OpeningSide }) {
   );
 }
 
-/**
- * Where the season stands: before its start, a countdown to it and its opening match once one is dated; while
- * the league has no season on, the next one's application window; while it runs, its last results and its next
- * matches, each side nearest first, an empty side drawing nothing; once decided, its places 1 to 4.
- */
+/** Where the season stands; a running season's last results and next matches each list the nearest first. */
 type SaisonState =
   | {
       kind: "countdown";
@@ -157,10 +152,8 @@ function Body({ state }: { state: SaisonState }) {
 }
 
 /**
- * The season's card beside the hero, the one part of the landing that changes with the season's state: the kit's
- * card in every state, the season's name in its head with the state's chip, and the state's own content in its
- * body. It carries no link to the matches, since the hero's „Spielplan“ button beside it leads there. Rendered on a
- * request, or in a cached scope, since the countdown reads the server's clock for its first figures.
+ * The season's card beside the hero, rendered on a request or in a cached scope, since the countdown reads the
+ * server's clock for its first figures.
  */
 export function SaisonBlock({ title, state }: { title: Copy; state: SaisonState }) {
   return (

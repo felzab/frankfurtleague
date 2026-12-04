@@ -12,10 +12,8 @@ import { Icon } from "./Icon";
 import type { Words } from "@/core/copy";
 
 /**
- * Find in a list: one field above it, named by `label` for assistive technology, with the magnifier at
- * its start and a clearing button once something is typed. What is typed stays on the page and never
- * enters the address. A search the server bounds passes that bound as `maxLength`, so the box stops a paste there rather
- * than send a text the read refuses.
+ * Find in a list, what is typed never entering the address; a search the server bounds passes the bound as
+ * `maxLength`, so a paste stops there rather than send a text the read refuses.
  */
 export function SearchField({
   label,

@@ -14,18 +14,11 @@ import type { MenuEntry } from "./Menu";
 /** One side act of a row: its words, its button's and its menu entry's alike, and what its press does. */
 export type SideAct = {
   label: Copy;
-  /**
-   * An act that destroys: its button in the outlined danger look every destroying act's trigger takes, and its menu
-   * entry in the same danger hue (`Menu`'s `tone`), while it can run; a locked one is muted as every locked entry is.
-   */
+  /** An act that destroys, in the danger look as a button and in the danger hue as a menu entry while it can run. */
   tone?: "danger";
   /** The act is under way: its button busy, or the „⋯“ that holds it. */
   isBusy?: boolean;
-  /**
-   * Why the act cannot run on the record as it stands: its button dimmed, reachable and saying why (`Button`'s
-   * `locked`), and its menu entry the same, the reason the line under its words (`Menu`'s locked entry); `onPress` is
-   * never called.
-   */
+  /** Why the act cannot run on the record as it stands, which its button and its menu entry say; `onPress` never runs. */
   locked?: Copy;
   /**
    * Runs the act, or opens its question or its dialog. A press on the button or on the menu's entry calls it in the
@@ -39,12 +32,7 @@ const entryOf = ({ label, tone, locked, onPress }: SideAct): MenuEntry =>
     ? { kind: "action", label, ...(tone === undefined ? {} : { tone }), onAction: onPress }
     : { kind: "locked", label, reason: locked };
 
-/**
- * The two forms a list's box picks between, by its own width as the table's rows are (`Table`'s `stacks`): each form
- * is drawn and one shows, as a table's chips are drawn on the name's line and in the status column. A form's wrapper
- * gives way to its parts, so the buttons stand in the row's line of acts as its own items would. A `wide` list's
- * forms part at 62 rem, where its rows do.
- */
+/** Both forms are drawn and the list's box shows one by its own width, a `wide` list's parting at 62 rem as its rows do. */
 const sideForms = tv({
   slots: { buttons: "contents", folded: "contents" },
   variants: {
@@ -56,15 +44,8 @@ const sideForms = tv({
 });
 
 /**
- * A row's side acts, the ones beside what the row is for, such as a running change's fresh link and its ending or a
- * seat's link and its edit. The list decides their form, never the row, so the rows of one list stand alike. In a box
- * of 42 rem or more, 62 in a `wide` list, a table's, each act is its labelled button, a destroying one in the outlined danger look and a
- * locked one dimmed, saying why on hover, focus and press (`Button`'s `locked`). In a narrower box, a phone's, every
- * row's acts fold into one „⋯“ at the row's end, which opens the kit's menu on the acts in their order, a destroying
- * one after the others, each entry its words alone, and a locked one dimmed with its reason as the line under it. A
- * row's decision, such as „Zusagen“ and „Ablehnen“, keeps its labelled buttons and is never drawn here.
- *
- * `children` are the questions and dialogs the acts open, each on the open state its act's press sets.
+ * A row's side acts, labelled buttons in a wide box and one „⋯“ in a narrow one, the list rather than the row deciding,
+ * so the rows of one list stand alike.
  */
 export function SideActs({
   acts,
@@ -72,7 +53,7 @@ export function SideActs({
   children,
 }: {
   acts: ReadonlyArray<SideAct>;
-  /** The acts of a `wide` list's rows (`Table`'s `wide`), whose forms part where its rows stack. */
+  /** The acts of a `wide` list's rows, whose forms part where its rows stack. */
   wide?: boolean;
   children?: ReactNode;
 }) {

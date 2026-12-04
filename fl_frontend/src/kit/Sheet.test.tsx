@@ -30,8 +30,8 @@ beforeEach(() => {
 });
 
 describe("a sheet", () => {
-  // The harm: `fl_frontend/patches/react-aria-components@1.23.0.patch` is what reads this frame, and a sheet it misses
-  // stands off-screen and open over an inert page after a swipe, which no check over the source reaches.
+  // The harm: the repository's patch of React Aria's sheet reads this frame, and a sheet it misses stands off-screen and
+  // open over an inert page after a swipe, which no check over the source reaches.
   it("has entered once a frame touches the viewport's edge, so a swipe to the bottom closes it", async () => {
     render(
       <Sheet

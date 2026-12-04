@@ -27,10 +27,8 @@ const trigger = tv({
     glyph: "",
   },
   variants: {
-    // In the rail: two lines, the name over the season's span. Collapsed, the lines and the arrow fade, clipped by the
-    // box, and the season glyph fades in over the box's 16-px inset, where the place's 12 px and that inset centre a
-    // 16-px glyph in the 72-px rail. On the phone's band: one line, as tall as a touch target, since the span does not
-    // fit beside the wordmark.
+    // Collapsed, the rail's glyph fades in over the box's 16-px inset, centred in the 72-px rail; the band holds one
+    // line, since the season's span does not fit beside the wordmark.
     placement: {
       rail: {
         place: "px-3 pt-3 pb-1",
@@ -54,10 +52,8 @@ const trigger = tv({
 });
 
 /**
- * Switching season, at the top of the rail or in the phone's top band: always a menu, even with one
- * season, and nothing where the frame holds no season. Each entry is the page shown, in that season, read
- * from the address on the client, so the layout placing the frame need not know the page beneath it. In a
- * team's frame the seasons are those of the team the address names, and each entry is that team's page.
+ * Switching season, each entry the page shown in that season, read from the address on the client so the layout
+ * placing the frame need not know the page beneath it.
  */
 export function SaisonButton({ placement }: { placement: "rail" | "band" }) {
   const saison = useFrameSaison();

@@ -22,10 +22,7 @@ import type { Plaque } from "./TeamPlaque";
 export type SpielSide = { name: Words; plaque: Plaque };
 
 export type SpielRowProps = {
-  /**
-   * The match's own page, which opens as the pop-up over the list; absent where the match has no page to open yet, such
-   * as one of a season not yet public, whose row then opens nothing, as the kit's other rows do that lead nowhere.
-   */
+  /** The match's own page, opening as the pop-up over the list; absent where the match has no page to open yet. */
   href?: Route;
   /** When it is played, as the catalogue words it. */
   when: Copy;
@@ -39,34 +36,27 @@ export type SpielRowProps = {
   muted?: boolean;
   /** The side that did not turn up, its name struck, which is how a row says which; the chip does not repeat it. */
   absent?: "team1" | "team2";
-  /** `false` in a list of many, whose cards in view would each cost a request (`Link`). */
+  /** `false` in a list of many, whose cards in view would each cost a request. */
   prefetch?: false;
 };
 
 /**
- * The one-line row's columns, named once as `--spiel-columns` on what holds them and read by every grid taking them
- * there. The when column holds the date with the chip beside it, „Sa., 21.11.2026 ·
- * 16:00 [Antwort fehlt]“, as the owner ruled for every list's match row on a wide screen: at least a date's width, and
- * as wide as the widest date and chip of the list, the sides taking what is left. The score's 6 rem is its column's
- * most, which a wide box always leaves it, so a narrow box, whose rows stand as cards across the columns, holds the
- * date's least width alone.
+ * The one-line row's columns: the when column at least a date's width and as wide as the list's widest date and chip,
+ * the sides taking what is left.
  */
 export const spielTracks = tv({
   base: "[--spiel-columns:minmax(min(9.5rem,100%),max-content)_minmax(0,1fr)_minmax(0,6rem)_minmax(0,1fr)_auto]",
 });
 
 /**
- * The holder of a list's match columns, every row taking them as a subgrid, as a table's rows take its columns: so the
- * score and the sides stand at one x down the whole list, however many boxes it sets them in. The box of a list's rows
- * holds them, or the list of boxes a page's groups of matches stand in.
+ * The holder of a list's match columns, every row taking them as a subgrid, so the score and the sides stand at one x
+ * down the whole list.
  */
 export const spielColumns = tv({ base: `${spielTracks()} grid grid-cols-(--spiel-columns) gap-x-3` });
 
 /**
- * Boxes of matches one under another in a list narrower than 42 rem and two a row from it, as the Spielplan sets a
- * matchday's, the list's own width deciding (`SpielPairList`). Each box is its own container holding its own columns,
- * so its width alone picks its row's form: a box of a pair is at most (80 rem − 12 px) / 2, 634 px, and a lone box is
- * narrower than 42 rem, so every box takes the two-line card.
+ * Boxes of matches two a row from 42 rem, each its own container, so its width alone picks its row's form, which is
+ * the two-line card for every box, since none is 42 rem wide.
  */
 const spielPairs = tv({
   slots: {
@@ -97,12 +87,7 @@ const forms = tv({
   },
 });
 
-/**
- * How a side's name and goals are marked wherever a match's two sides stand, in a row, a bracket card or the
- * pop-up's head: the winner's name semibold; goals bold, a shoot-out loser's regular, and no result yet
- * muted; and where something befell the match, both names muted and the side that did not turn up struck. Each
- * block extends it with its own layout and takes its variants from `look`.
- */
+/** How a side's name and goals are marked wherever a match's two sides stand, each block extending it with its layout. */
 export const sideMarks = tv({
   slots: {
     name: "",
@@ -214,11 +199,7 @@ const scoreCell = tv({
  */
 const whenWords = tv({ base: "min-w-0 font-numeric text-fg-muted", variants: { cut: { true: "max-w-full truncate" } } });
 
-/**
- * A match in a list, the whole row a link to it, or opening nothing where it has no `href`: one line in a wide list,
- * and in a narrow one a card of two lines under the date line, every row the same height with or without a shoot-out
- * or a chip.
- */
+/** A match in a list, the whole row a link to it, every row the same height with or without a shoot-out or a chip. */
 function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefetch }: SpielRowProps) {
   const score = figures(result);
   const shootOut = score?.shootOut === true ? COPY.shared.afterElfmeterschiessen : null;
@@ -327,10 +308,8 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
 }
 
 /**
- * The box of a list's rows: the card's surface, or none where it stands `bare` inside a card's body; the holder of the
- * rows' columns and the container whose width picks their form, or, `outer`, a part handing on the columns of the list
- * of groups it stands in (`SpielGroup`), which is the container instead. A part handing columns on is never a container:
- * a container establishes an independent formatting context, and a grid that does is no subgrid and drops the columns.
+ * The box of a list's rows; a part handing columns on is never a container, since a grid that establishes an
+ * independent formatting context is no subgrid and drops the columns.
  */
 function rowsBox(bare: boolean, columns: "own" | "outer") {
   const grid = columns === "own" ? `@container ${spielColumns()}` : spielSubgrid();
@@ -338,18 +317,8 @@ function rowsBox(bare: boolean, columns: "own" | "outer") {
 }
 
 /**
- * Matches one under another in one box, the rows parted by lines. The box's own width picks the rows' form, not the
- * screen's: from 42 rem (`@container` on the box, or on the list of groups holding its columns, Tailwind's `@2xl`) the
- * one-line row, which a rail page's content holds at the rail's 1024-px breakpoint, 704 px wide, and below it the
- * two-line card a phone shows and the landing's narrower card holds on any screen.
- *
- * `cards` sets each match in a box of its own instead, one under another in a list narrower than 42 rem and two a row
- * from it, as the Spielplan shows a matchday (`spielPairs`), every box taking the two-line card.
- *
- * `bare` sets the rows without the box's own surface, inside a card's body, whose box already holds them, as a
- * table's `bare` does: the season card's matches. The box holds the rows' columns (`spielColumns`), so every row of
- * the list stands its score and sides at one x; `columns: "outer"` takes them from the list of groups the box stands
- * in instead, so the rows of every group line up (`SpielGroup`).
+ * Matches one under another in one box, whose own width rather than the screen's picks the rows' form: the one-line row
+ * from 42 rem and the two-line card below it.
  */
 export function SpielList({
   matches,

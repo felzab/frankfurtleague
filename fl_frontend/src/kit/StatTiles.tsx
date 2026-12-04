@@ -12,11 +12,7 @@ import type { Route } from "next";
 import type { ChipProps } from "./Chip";
 import type { Counts } from "./RecordFigures";
 
-/**
- * One tile: what it counts over its value and a line under it where one is due. The value is a figure, such
- * as a place, a score or a date, or `words`, a short text such as a venue, set smaller; a value standing on
- * another site, such as a venue on a map, or on a page of this one, such as a club's, is a link to it.
- */
+/** One tile: what it counts over its value, a figure or, `words`, a short text set smaller, and a line under it. */
 export type StatTile = {
   label: Copy;
   value: Words;
@@ -29,18 +25,8 @@ export type StatTile = {
 };
 
 /**
- * The grids a page may lay its tiles in, each fixing how many it holds, so a page cannot hand a layout the
- * wrong count: `four` for a club's standing or a season's counts, two a row in a column narrower than 42 rem and all
- * four in one row from it, a tile then at least 159 px; `five` for a match's facts, two a row with the fifth, such as
- * the venue, wide across both, and all five in one row once the column they stand in holds its full width. Every column
- * of a grid is as wide as the next, and every tile a rectangle as tall as its label, value and line, at every width:
- * one shape for every set of figures on the site.
- *
- * Both follow their column's width rather than the screen's, since the rail beside the column takes 256 px of the
- * screen while it stands open and 72 px while it is collapsed. The five's widest figure is a short date,
- * „Mo., 28.10.“, about 114 px at the value's size, and its widest label „Schiedsrichter“ about 102 px: a fifth of the full form
- * column (`--container-form`, 760 px) less the gaps is 142 px, which holds either inside its 12-px insets, and a fifth
- * of any narrower column, such as 1024 px beside the open rail, would not. Two columns hold them at every phone width.
+ * The grids a page may lay its tiles in, each fixing how many it holds, so a page cannot hand a layout the wrong count;
+ * both follow their column's width rather than the screen's, since the rail beside the column changes its width.
  */
 type Layout =
   | { layout: "four"; items: readonly [StatTile, StatTile, StatTile, StatTile] }
@@ -49,9 +35,8 @@ type Layout =
 const tiles = tv({
   slots: {
     root: "grid gap-3",
-    // Each tile takes three of the list's rows as its own, the label's, the value's and the line's, so the tiles
-    // standing side by side share those rows and set their values on one baseline, a figure's and a venue's
-    // words alike, and stand one height.
+    // Each tile takes three of the list's rows as its own, so tiles side by side set their values on one baseline and
+    // stand one height.
     tile: "row-span-3 grid grid-rows-subgrid items-baseline gap-y-0.5 px-4 py-3",
     // One line inside its tile, set without the capitals' tracking so „Schiedsrichter“, the longest label, takes the
     // least room; never cut, since a label is what its value is read by, each layout's columns being wide enough.
@@ -64,8 +49,8 @@ const tiles = tv({
   variants: {
     layout: {
       four: { root: "grid-cols-2 @2xl:grid-cols-4" },
-      // Five from the form column's full width, 47.5rem (`--container-form`), which a container query spells as a figure,
-      // since it reads no variable. The 12-px insets leave the widest figure room in a fifth of it.
+      // Five from the form column's full width, spelled as a figure, since a container query reads no variable; a fifth
+      // of any narrower column would not hold the widest date or label inside the 12-px insets.
       five: { root: "grid-cols-2 @min-[47.5rem]:grid-cols-5", tile: "px-3" },
     },
     // Words wrap between themselves, a word longer than its tile at a hyphenation point, and only past that
@@ -91,11 +76,7 @@ function TileValue({ item }: { item: StatTile }) {
   );
 }
 
-/**
- * A record's figures at a glance, each in its own tile with its name over it: a club's standing, a match's
- * facts. A page states each fact once, in a tile or elsewhere, never both. A definition list, each tile a
- * term and its values, so a reader hears the label with its value.
- */
+/** A record's figures at a glance in a definition list, so a reader hears each label with its value. */
 export function StatTiles({ layout, items }: Layout) {
   return (
     <BlockBox>

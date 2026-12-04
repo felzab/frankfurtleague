@@ -14,13 +14,7 @@ import { ChosenField } from "./TextField";
 import type { Copy, Words } from "@/core/copy";
 import type { Option } from "./OptionList";
 
-/**
- * Pick one of five or more choices, or an optional one where „Keines“ is a real answer: a field at the standard
- * width whatever its choices' length, whose trigger keeps its edge while its menu is open. A choice among counts
- * takes `holds`, as a text field holding a count does, and stands as wide as the count and its arrow, so it can stand
- * as a row of `FieldRows` beside the counts typed. Locked or in a closed form it stands read-only as the answer it
- * shows (`ChosenField`), at the trigger's size.
- */
+/** Pick one of five or more choices, or an optional one where „Keines“ is a real answer. */
 export function Select({
   label,
   labelHidden = false,
@@ -42,7 +36,7 @@ export function Select({
   description?: Copy;
   consequence?: Copy;
   options: readonly Option[];
-  /** Held fixed by its record: read-only, its label marked with the lock (`useFieldLock`). */
+  /** Held fixed by its record: read-only, its label marked with the lock. */
   isLocked?: boolean;
   name?: string;
   value?: string | null;
