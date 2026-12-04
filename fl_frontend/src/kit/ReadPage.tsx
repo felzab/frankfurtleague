@@ -65,18 +65,6 @@ export type ReadRecord = {
   acts?: ReadonlyArray<ReactElement>;
 };
 
-/** What a page naming itself before its read reads: the record without the title, which the page holds already. */
-export type ReadContent = Omit<ReadRecord, "title">;
-
-/** Who names the page: the record, or the page itself before the read, such as a person's own Übersicht. */
-type Named = { title?: never; record: Promise<ReadRecord> } | { title: PageTitle; record: Promise<ReadContent> };
-
-async function titled(named: Named): Promise<{ title: PageTitle; read: ReadContent }> {
-  if (named.title !== undefined) return { title: named.title, read: await named.record };
-  const read = await named.record;
-  return { title: read.title, read };
-}
-
 const readActs = tv({ base: "grid gap-3 lg:flex lg:flex-wrap lg:items-center" });
 
 const column = tv({
@@ -123,9 +111,16 @@ function GroupBody({ group }: { group: GroupContent }) {
   }
 }
 
-async function ReadBody({ scope, width, named }: { scope: "saison" | "area"; width: ReadWidth | undefined; named: Named }) {
-  const { title, read } = await titled(named);
-  const { chip, flag, spiel, team, groups, acts } = read;
+/**
+ * The read page: a record shown without editing, its groups one under another in the editor's column, no save bar; a
+ * match's page heads them with the head its pop-up shows and what befell the match, a club's page with the club's head
+ * and its exit from the season where it left one. The first group holds the facts its decision reads, and the
+ * decision's acts stand directly under it; the next groups follow the reader's next question. The two parts holding
+ * client code, the folded cards and the club's head, are modules of their own the page places, so the template imports
+ * neither. The record names the page; `width: "content"` sets the blocks across the content rather than in the column.
+ */
+export async function ReadPage({ scope, width, record }: { scope: "saison" | "area"; width?: ReadWidth; record: Promise<ReadRecord> }) {
+  const { title, chip, flag, spiel, team, groups, acts } = await record;
   const [first, ...rest] = groups;
   return (
     <RailPage
@@ -176,26 +171,5 @@ async function ReadBody({ scope, width, named }: { scope: "saison" | "area"; wid
         ))}
       </div>
     </RailPage>
-  );
-}
-
-/**
- * The read page: a record shown without editing, its groups one under another in the editor's column, no save bar; a
- * match's page heads them with the head
- * its pop-up shows and what befell the match, a club's page with the club's head and its exit from the season
- * where it left one. The first group holds the facts its decision reads, and
- * the decision's acts stand directly under it; the next groups follow the reader's next question. The two parts holding client code, the folded cards
- * and the club's head, are modules of their own the page places, so the template imports neither.
- *
- * The record names the page; a page whose title no read decides, such as a person's own Übersicht, hands it as
- * `title`. `width: "content"` sets the blocks across the content rather than in the column.
- */
-export function ReadPage({ scope, width, ...named }: { scope: "saison" | "area"; width?: ReadWidth } & Named) {
-  return (
-    <ReadBody
-      scope={scope}
-      width={width}
-      named={named}
-    />
   );
 }

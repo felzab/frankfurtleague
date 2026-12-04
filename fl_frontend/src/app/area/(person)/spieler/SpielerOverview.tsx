@@ -14,7 +14,7 @@ import { isOwnSaison } from "../ownSaison";
 import { spielChipOf } from "./[saison]/spielChip";
 
 import type { FLSpielerSelfKaderRow } from "@/core/generated/client/types";
-import type { ReadContent } from "@/kit/ReadPage";
+import type { ReadRecord } from "@/kit/ReadPage";
 import type { StatTile } from "@/kit/StatTiles";
 
 const WORDS = COPY.kader;
@@ -54,6 +54,9 @@ function tilesOf(saison: string, kader: FLSpielerSelfKaderRow, isPublic: boolean
   ];
 }
 
+/** The page's own title, which no read decides. */
+const TITLE = { route: "spielerOverview" } as const;
+
 /** Their club's matches, none of which there are while the pupil's records stand in no season. */
 const SPIELE = { title: COPY.page.spiele, kind: "spiele", empty: { kind: "none", plural: COPY.page.spiele, glyph: "spielplan" } } as const;
 
@@ -61,15 +64,16 @@ const SPIELE = { title: COPY.page.spiele, kind: "spiele", empty: { kind: "none",
  * The pupil's own season: a season their records do not stand in is no page of theirs, and where they stand in none
  * the page holds their matches' group alone, with none in it.
  */
-async function readSaison(of: Promise<string | null>): Promise<ReadContent> {
+async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
   const saison = await of;
-  if (saison === null) return { groups: [{ ...SPIELE, spiele: [] }] };
+  if (saison === null) return { title: TITLE, groups: [{ ...SPIELE, spiele: [] }] };
   const read = await saisonOf(saison);
   if (read === null) notFound();
   const { kader, spiele } = read;
   const deregistered = kader.inactive_since !== null;
   const isPublic = await isPublicSaison(saison);
   return {
+    title: TITLE,
     groups: [
       { kind: "tiles", tiles: { layout: "four", items: tilesOf(saison, kader, isPublic) } },
       {
@@ -94,7 +98,6 @@ export function SpielerOverview({ saison }: { saison: Promise<string | null> }) 
   return (
     <ReadPage
       scope="area"
-      title={{ route: "spielerOverview" }}
       width="content"
       record={readSaison(saison)}
     />
