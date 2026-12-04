@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 
 import { z } from "zod";
 
-import { action, PAGE_HOLDER, ticked } from "@/core/action";
+import { action, PAGE_HOLDER, ticked, withPostedLabels } from "@/core/action";
 import { deleteOwnAccount, DeletionOutcomeUnknown, requestAccountDeletion } from "@/core/auth/accounts";
 import { endOtherSessions } from "@/core/auth/accountSessions";
 import { COPY } from "@/core/copy/shared";
@@ -156,13 +156,10 @@ export const signOutOthers = action({
  * evidence the record holds none of posting nothing.
  */
 function consentOf(raw: unknown): unknown {
-  if (typeof raw !== "object" || raw === null) return raw;
-  const posted = raw as Readonly<Record<string, unknown>>;
-  return {
-    ...posted,
-    evidence_state: { scope: posted["evidence_state.scope"] ?? null, media: posted["evidence_state.media"] ?? null },
-    text_versions: { scope: posted["text_versions.scope"], media: posted["text_versions.media"] },
-  };
+  const labelled = withPostedLabels(raw);
+  if (typeof labelled !== "object" || labelled === null) return labelled;
+  const posted = labelled as Readonly<Record<string, unknown>>;
+  return { ...posted, evidence_state: { scope: posted["evidence_state.scope"] ?? null, media: posted["evidence_state.media"] ?? null } };
 }
 
 /** What every box posts beside its write's fields: the media box, ticked or not, and the address its page was drawn for. */
