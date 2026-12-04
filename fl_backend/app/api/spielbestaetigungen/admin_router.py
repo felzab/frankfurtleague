@@ -199,7 +199,8 @@ async def adopt_spielbestaetigung(
     """Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
 
     The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
-    new slot.
+    new slot. As every save does, it tells each party a lifted call-off told of a fixture its bracket resolution
+    re-fields what the pass would tell a party still asked.
     """
 
     async def adopt_the_vorschlag(session: AsyncClientSession) -> None:

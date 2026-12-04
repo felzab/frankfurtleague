@@ -10,24 +10,18 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import drop_nameless_entries
-from app.api.outbox.services import enqueue_mails
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_saison_past_refusal, has_started
 from app.api.spielberichte.crud import stamp_the_adoption
 from app.api.spielberichte.services import sides_of
-from app.api.spielbestaetigungen.crud import JUDGED_SPIEL_FIELDS, anchor_the_schiedsrichter_told, pull_named_spiele, pull_party_names
+from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_party_names, pull_told_notices, pull_told_spiele
 from app.api.spielbestaetigungen.services import (
     CLOSE_FIELDS,
-    AnsetzungState,
-    ToldNotice,
     build_holding_filter,
-    junction_names_of,
+    changes_keyed_by_version,
     parties_mailed,
     parties_told_of_the_change,
     party_key,
-    told_by_the_save,
-    told_notice_data_of,
-    told_notices_of,
 )
 from app.api.spiele.schemas import (
     SPIEL_PATCH_WRITTEN_FIELDS,
@@ -88,7 +82,6 @@ from app.api.teams.services import ZERO_STATISTIK, build_statistik_by_team, buil
 from app.api.teams.tabelle import DecidedTabelle, build_decided_tabellen
 from app.core import clock
 from app.core.codes import Code
-from app.core.collections import Collection
 from app.core.crud import (
     VERSION_FIELD,
     aggregate_many_from_db,
@@ -103,16 +96,18 @@ from app.core.crud import (
 )
 from app.core.dependencies import (
     AufstellungenCollection,
+    OutboxCollection,
     SaisonsCollection,
     SaisonTeamsCollection,
     SchiedsrichterCollection,
     SpielberichteCollection,
+    SpielbestaetigungenReadCollection,
     SpieleCollection,
     SpielorteCollection,
     SpieltageCollection,
     TeamsCollection,
 )
-from app.core.exceptions import APIError, DocumentNotFoundError
+from app.core.exceptions import APIError
 from app.core.readonly import ReadCollection
 from app.core.recording import FLAction, record_act
 from app.shared.einwilligung import is_confirmed
@@ -391,6 +386,13 @@ def schiedsrichter_booked_again[Rewrite: (SlotAdvancement, SpieltagRelease)](
     return booked_again
 
 
+class BracketPreview(NamedTuple):
+    advanced_to: list[FLSpielVoidedErgebnis]
+    released_sides: list[FLSpielVoidedErgebnis]
+    # Each fixture the save would write, its own included, as it would hold it once the releases and the resolution ran.
+    rewritten: dict[CustomObjectId, FLSpiel]
+
+
 async def preview_bracket_after_patch(
     teams_collection: ReadCollection,
     saison_id: str,
@@ -398,7 +400,7 @@ async def preview_bracket_after_patch(
     saison: Sequence[FLSpiel],
     patched: FLSpiel,
     releases: Sequence[SpieltagRelease],
-) -> tuple[list[FLSpielVoidedErgebnis], list[FLSpielVoidedErgebnis]]:
+) -> BracketPreview:
     """What saving this payload would move and destroy, writing nothing, the releases substituted first as the save applies them."""
 
     substituted = {patched.id: patched}
@@ -418,9 +420,19 @@ async def preview_bracket_after_patch(
     # the rail would then invite an edit that 409s on the button beside it.
     refuse(find_advancement_occupancy_refusal(would_hold, resolution.advancements))
 
-    return (
-        [report_rewrite(advancement) for advancement in resolution.advancements],
-        [report_rewrite(release) for release in releases],
+    by_id = {spiel.id: spiel for spiel in would_hold}
+    rewritten = {
+        **substituted,
+        **{
+            advancement.spiel_id: apply_advancement_to_spiel(by_id[advancement.spiel_id], advancement)
+            for advancement in resolution.advancements
+        },
+    }
+
+    return BracketPreview(
+        advanced_to=[report_rewrite(advancement) for advancement in resolution.advancements],
+        released_sides=[report_rewrite(release) for release in releases],
+        rewritten=rewritten,
     )
 
 
@@ -486,6 +498,20 @@ async def advance_bracket_winners(
         )
 
     return [report_rewrite(advancement) for advancement in resolution.advancements], booked_again
+
+
+def apply_advancement_to_spiel(spiel: FLSpiel, advancement: SlotAdvancement) -> FLSpiel:
+    """One fixture re-fielded as the resolution leaves it, the preview's model of `advance_bracket_winners`' `$set`."""
+
+    return spiel.model_copy(
+        update={
+            "team1": advancement.team1,
+            "team2": advancement.team2,
+            "ergebnis": None,
+            "elfmeterschiessen": None,
+            **({"sonderereignis": None} if advancement.voided_sonderereignis is not None else {}),
+        }
+    )
 
 
 def report_rewrite(rewrite: SlotAdvancement | SpieltagRelease) -> FLSpielVoidedErgebnis:
@@ -584,6 +610,9 @@ class SpielSaveCollections:
     schiedsrichter_collection: SchiedsrichterCollection
     spielberichte_collection: SpielberichteCollection
     aufstellungen_collection: AufstellungenCollection
+    # Read for whom the save and its dry run mail, and written with the notices the save owes the parties a lift told.
+    spielbestaetigungen_collection: SpielbestaetigungenReadCollection
+    outbox_collection: OutboxCollection
 
 
 SpielSaveHandles = Annotated[SpielSaveCollections, Depends()]
@@ -712,7 +741,6 @@ async def preview_spiel_save(
     spiel_id: CustomObjectId,
     payload: FLPatchSpielDataPayload,
     collections: SpielSaveCollections,
-    spielbestaetigungen_collection: ReadCollection,
     now: datetime,
     # A snapshot, never a transaction, so a referee erased under it is either named or reached by no row.
     session: AsyncClientSession,
@@ -720,17 +748,28 @@ async def preview_spiel_save(
     """What this payload would move, destroy and mail, judged against the season as it stands, written nowhere."""
 
     judged = await _judge_spiel_save(spiel_id=spiel_id, payload=payload, collections=collections, now=now, session=session)
+    bracket = await preview_bracket_after_patch(
+        teams_collection=collections.teams_collection,
+        saison_id=judged.saison_id,
+        rules=judged.rules,
+        saison=judged.saison,
+        patched=judged.patched,
+        releases=judged.releases,
+    )
+    # Each fixture as the save read it and as the save would leave it, the releases and the resolution run.
+    by_id = {spiel.id: spiel for spiel in judged.saison}
+    stored_spiele = {each: by_id[each].model_dump(context={"keep_oid": True}) for each in bracket.rewritten}
+    changed_spiele = {each: spiel.model_dump(context={"keep_oid": True}) for each, spiel in bracket.rewritten.items()}
     # The fixture's rows holding their party's question, whole: a row cut from the read is a mail the question would not
     # name.
     rows = await pull_whole_from_db(
-        collection=spielbestaetigungen_collection,
+        collection=collections.spielbestaetigungen_collection,
         db_filter={"spiel_id": spiel_id, **build_holding_filter()},
         projection=CLOSE_FIELDS,
         session=session,
     )
     austritte = departures_of(judged.membership)
-    stored = stored_in_slice(spiel_id, judged.saison).model_dump(context={"keep_oid": True})
-    changed = judged.patched.model_dump(context={"keep_oid": True})
+    stored, changed = stored_spiele[spiel_id], changed_spiele[spiel_id]
     told = parties_told_of_the_change(
         rows=rows, stored=stored, changed=changed, stored_austritte=austritte, changed_austritte=austritte, now=now
     )
@@ -747,14 +786,12 @@ async def preview_spiel_save(
         else []
     )
     told = parties_mailed(told, kontakte={row["team_id"]: row.get("kontakte") for row in seats})
-    # And those the save's own notices tell, read as the save reads them, each party once.
+    # And those the save's own notices tell of each fixture it would write, read as the save reads them, each party once.
     notices = await pull_told_notices(
-        spiel_id=spiel_id,
-        stored=stored,
-        changed=changed,
-        austritte=austritte,
-        collections=collections,
-        spielbestaetigungen_collection=spielbestaetigungen_collection,
+        changes=changes_keyed_by_version(stored=stored_spiele, changed=changed_spiele, austritte=austritte),
+        spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
+        saison_teams_collection=collections.saison_teams_collection,
+        schiedsrichter_collection=collections.schiedsrichter_collection,
         now=now,
         session=session,
     )
@@ -765,142 +802,14 @@ async def preview_spiel_save(
         schiedsrichter_collection=collections.schiedsrichter_collection,
         session=session,
     )
-    advanced_to, released_sides = await preview_bracket_after_patch(
-        teams_collection=collections.teams_collection,
-        saison_id=judged.saison_id,
-        rules=judged.rules,
-        saison=judged.saison,
-        patched=judged.patched,
-        releases=judged.releases,
-    )
 
     return FLPatchSpielDataResponse(
-        advanced_to=[advancement.spiel_nr for advancement in advanced_to],
-        released_sides=[release.spiel_nr for release in released_sides],
-        voided_ergebnisse=voided_ergebnisse_of([*advanced_to, *released_sides]),
+        advanced_to=[advancement.spiel_nr for advancement in bracket.advanced_to],
+        released_sides=[release.spiel_nr for release in bracket.released_sides],
+        voided_ergebnisse=voided_ergebnisse_of([*bracket.advanced_to, *bracket.released_sides]),
         version=judged.patched.version,
         recipients=recipients_named(told, names=names),
     )
-
-
-async def pull_told_notices(
-    *,
-    spiel_id: CustomObjectId,
-    # The fixture before the save, its `version` the one the save is made on, and as the save leaves it.
-    stored: Mapping[str, Any],
-    changed: Mapping[str, Any],
-    austritte: Mapping[Any, str],
-    collections: SpielSaveCollections,
-    spielbestaetigungen_collection: ReadCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> list[ToldNotice]:
-    """Every notice a save of the fixture owes the parties told of its call-off, the one read of the save and its dry run."""
-
-    rows = await pull_whole_from_db(
-        collection=spielbestaetigungen_collection, db_filter={"spiel_id": spiel_id}, projection=CLOSE_FIELDS, session=session
-    )
-    told = told_by_the_save(rows=rows, stored=stored, changed=changed, austritte=austritte, now=now)
-    if not told:
-        return []
-
-    teams = [each.row for each in told if each.row["party"]["kind"] == "team"]
-    seats = (
-        await pull_whole_from_db(
-            collection=collections.saison_teams_collection,
-            db_filter={"$or": [{"saison_id": row["saison_id"], "team_id": row["party"]["team_id"]} for row in teams]},
-            projection=["team_id", "kontakte"],
-            session=session,
-        )
-        if teams
-        else []
-    )
-    schiedsrichter_ids = sorted(
-        {each.row["party"]["schiedsrichter_id"] for each in told if each.row["party"]["kind"] == "schiedsrichter"}, key=str
-    )
-    schiedsrichter = (
-        await pull_whole_from_db(
-            collection=collections.schiedsrichter_collection,
-            db_filter={"_id": {"$in": schiedsrichter_ids}},
-            projection=["kontakt.email"],
-            session=session,
-        )
-        if schiedsrichter_ids
-        else []
-    )
-    return told_notices_of(
-        told=told,
-        kontakte={row["team_id"]: row.get("kontakte") for row in seats},
-        schiedsrichter_addresses={record["_id"]: record["kontakt"]["email"] for record in schiedsrichter},
-        version=stored[VERSION_FIELD],
-    )
-
-
-# What a save reads of its fixture, before and after it, for what it tells the parties told of the call-off.
-TOLD_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "saison_id": 1, VERSION_FIELD: 1}
-
-
-async def pull_told_spiel(*, spiel_id: CustomObjectId, collections: SpielSaveCollections, session: AsyncClientSession) -> Mapping[str, Any]:
-    """The fixture as `tell_whom_the_call_off_told` reads it, its sides named through the join; a 404 where no fixture holds `spiel_id`."""
-
-    found = await pull_named_spiele(
-        spiele_collection=collections.spiele_collection, db_filter={"_id": spiel_id}, projection=TOLD_SPIEL_FIELDS, session=session
-    )
-    if not found:
-        raise DocumentNotFoundError()
-
-    return found[0]
-
-
-async def tell_whom_the_call_off_told(
-    *,
-    spiel_id: CustomObjectId,
-    # The fixture as `pull_told_spiel` read it before the save.
-    stored: Mapping[str, Any],
-    collections: SpielSaveCollections,
-    spielbestaetigungen_collection: ReadCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
-    """Owe each party told of this fixture's call-off what the save tells it: the call-off lifted, or what the close would tell of the save."""
-
-    saved = await pull_told_spiel(spiel_id=spiel_id, collections=collections, session=session)
-    # Through the session, as the save judged the clubs: an exit by the day is the exit's to tell.
-    membership = await pull_saison_membership(
-        saison_teams_collection=collections.saison_teams_collection, saison_id=stored["saison_id"], session=session
-    )
-    notices = await pull_told_notices(
-        spiel_id=spiel_id,
-        stored=stored,
-        changed=saved,
-        austritte=departures_of(membership),
-        collections=collections,
-        spielbestaetigungen_collection=spielbestaetigungen_collection,
-        now=now,
-        session=session,
-    )
-    if not notices:
-        return
-
-    schiedsrichter_ids = sorted({notice.party["schiedsrichter_id"] for notice in notices if notice.party["kind"] == "schiedsrichter"}, key=str)
-    if schiedsrichter_ids:
-        # The referees whose addresses were read, so an erasure or an address moved beside this save conflicts with it
-        # rather than leaving the address it left told.
-        await anchor_the_schiedsrichter_told(
-            schiedsrichter_collection=collections.schiedsrichter_collection, schiedsrichter_ids=schiedsrichter_ids, session=session
-        )
-
-    # The clubs a notice about a row's slot names, off the season rows as the close names them.
-    state = AnsetzungState(spiel=saved, junctions=[{"team_id": team_id, "name": member.name} for team_id, member in membership.items()])
-    mails = [
-        notice.mailbox.owed(
-            told_notice_data_of(
-                told=notice.told, spiel=saved, names=junction_names_of(spielbestaetigung_raw=notice.told.row, ansetzung_state=state)
-            )
-        )
-        for notice in notices
-    ]
-    await enqueue_mails(outbox_collection=collections.spiele_collection.database[Collection.OUTBOX], session=session, mails=mails, now=now)
 
 
 async def _hold_the_read_version(
@@ -970,7 +879,7 @@ async def save_spiel_in_session(
     act: FLAction | None = None,
     session: AsyncClientSession,
 ) -> FLPatchSpielDataResponse:
-    """Save one fixture wholesale inside the caller's transaction and resolve its season's bracket, stamping `adopts_bericht`."""
+    """Save one fixture in the caller's transaction, resolve its season's bracket and tell whom a lift told, stamping `adopts_bericht`."""
 
     judged = await _judge_spiel_save(spiel_id=spiel_id, payload=payload, collections=collections, now=now, session=session)
     stored = stored_in_slice(spiel_id, judged.saison)
@@ -1053,6 +962,27 @@ async def save_spiel_in_session(
             await anchor_a_booked_schiedsrichter(
                 schiedsrichter_collection=collections.schiedsrichter_collection, schiedsrichter_id=schiedsrichter_id, session=session
             )
+
+    # Each fixture the save wrote, its own, each side released and each the resolution re-fielded, as it leaves them: no
+    # close tells the parties a lift told of a change, so the save tells them what the close would.
+    touched = {spiel_id, *(release.spiel_id for release in released_sides), *(advancement.spiel_id for advancement in advanced_to)}
+    by_id = {spiel.id: spiel for spiel in judged.saison}
+    changed = await pull_told_spiele(
+        spiele_collection=collections.spiele_collection, db_filter={"_id": {"$in": list(touched)}}, session=session
+    )
+    await owe_the_told_notices_in_session(
+        changes=changes_keyed_by_version(
+            stored={each: by_id[each].model_dump(context={"keep_oid": True}) for each in touched},
+            changed=changed,
+            austritte=departures_of(judged.membership),
+        ),
+        spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
+        saison_teams_collection=collections.saison_teams_collection,
+        schiedsrichter_collection=collections.schiedsrichter_collection,
+        outbox_collection=collections.outbox_collection,
+        now=now,
+        session=session,
+    )
 
     # After the resolution, which can re-field this fixture's sides and raise its version again.
     saved = await pull_one_from_db(

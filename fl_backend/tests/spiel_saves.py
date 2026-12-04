@@ -236,8 +236,12 @@ async def call_patch(
     if not dry_run and confirming is None:
         confirming = (await call_patch(database, client, spiel_id, spiel_data, dry_run=True, now=now)).voided_ergebnisse
 
-    replaced = {"spiele_collection": spiele, "aufstellungen_collection": aufstellungen, "saisons_collection": saisons}
-    wired_spielbestaetigungen = {} if spielbestaetigungen is None else {"spielbestaetigungen_collection": spielbestaetigungen}
+    replaced = {
+        "spiele_collection": spiele,
+        "aufstellungen_collection": aufstellungen,
+        "saisons_collection": saisons,
+        "spielbestaetigungen_collection": spielbestaetigungen,
+    }
 
     # The request's snapshot session, which the administrator's guard opens and the dry run reads in.
     async with client.start_session(snapshot=True) as session:
@@ -246,7 +250,7 @@ async def call_patch(
             spiel_data=spiel_data if confirming is None else spiel_data.model_copy(update={"voided_ergebnisse": confirming}),
             db=client,
             collections=save_collections(database, **{name: handle for name, handle in replaced.items() if handle is not None}),
-            **wired(patch_spiel, database, **wired_spielbestaetigungen),
+            **wired(patch_spiel, database),
             adopts_bericht=adopts_bericht,
             germany_now=ADOPTED_AT if now is None else now,
             dry_run=dry_run,

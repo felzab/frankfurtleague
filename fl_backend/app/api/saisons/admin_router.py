@@ -75,6 +75,8 @@ from app.api.saisons.services import (
 )
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
 from app.api.spielberichte.crud import count_submitted_berichte
+from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
+from app.api.spielbestaetigungen.services import changes_keyed_by_version
 from app.api.spiele.crud import bracket_faults_of
 from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternalListAdapter, has_taken_place, unplayed_filter
 from app.api.spieler.services import CAPPED_KADER_ROW
@@ -111,10 +113,12 @@ from app.core.dependencies import (
     SaisonsReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
+    SchiedsrichterCollection,
     SchiedsrichterReadCollection,
     SpielberichteCollection,
     SpielberichteReadCollection,
     SpielbestaetigungenCollection,
+    SpielbestaetigungenReadCollection,
     SpieleCollection,
     SpieleReadCollection,
     SpielorteReadCollection,
@@ -700,13 +704,17 @@ async def swap_gruppen(
     saisons_collection: SaisonsCollection,
     saison_teams_collection: SaisonTeamsCollection,
     spiele_collection: SpieleCollection,
+    spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
+    schiedsrichter_collection: SchiedsrichterCollection,
+    outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
+    germany_now: GermanyNow,
 ) -> None:
     """Exchange the groups of two clubs entered in this season, as one write.
 
     Every group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither
-    `tore` nor `austritt` moves.
+    `tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.
     """
 
     async def exchange_the_two_gruppen(session: AsyncClientSession) -> None:
@@ -739,21 +747,32 @@ async def swap_gruppen(
             )
         )
 
-        gruppenphase_spiele = await pull_whole_from_db(
-            collection=spiele_collection,
+        # Named and with each version, as the notices to the parties a lift told read them.
+        stored = await pull_told_spiele(
+            spiele_collection=spiele_collection,
             db_filter={
                 "saison_id": saison_id,
                 "saison_phase": "gruppenphase",
                 "$or": [{"team1.team_id": {"$in": both_ids}}, {"team2.team_id": {"$in": both_ids}}],
             },
-            projection=["team1.team_id", "team2.team_id"],
             session=session,
         )
 
         await _rewrite_gruppenphase_sides(
-            spiele=gruppenphase_spiele,
+            spiele=list(stored.values()),
             team_ids=both_ids,
             spiele_collection=spiele_collection,
+            session=session,
+        )
+        # No club holds an exit before the season's start, which a swap runs ahead of.
+        changed = await pull_told_spiele(spiele_collection=spiele_collection, db_filter={"_id": {"$in": list(stored)}}, session=session)
+        await owe_the_told_notices_in_session(
+            changes=changes_keyed_by_version(stored=stored, changed=changed, austritte={}),
+            spielbestaetigungen_collection=spielbestaetigungen_collection,
+            saison_teams_collection=saison_teams_collection,
+            schiedsrichter_collection=schiedsrichter_collection,
+            outbox_collection=outbox_collection,
+            now=germany_now,
             session=session,
         )
 

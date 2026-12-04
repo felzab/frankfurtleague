@@ -27,6 +27,7 @@ from app.api.teams.schemas import (
     FLPostTeamEntryPayload,
     FLReplaceSaisonTeamPayload,
 )
+from app.core import clock
 from app.core.collections import Collection
 from app.core.crud import pull_one_from_db
 from app.core.transactions import transaction_session
@@ -188,7 +189,7 @@ async def record_the_austritt(
 async def replace_the_team(
     database: AsyncDatabase, *, team_id: Any, saison_id: str, incoming_team_id: Any, today: str, **replaced: Any
 ) -> None:
-    """`POST .../replace`: `incoming_team_id` takes `team_id`'s place in the season, any collection replaced by name."""
+    """`POST .../replace`: `incoming_team_id` takes `team_id`'s place in the season, any collection replaced by name, at noon of `today`."""
 
     await replace_saison_team(
         team_id=team_id,
@@ -197,6 +198,7 @@ async def replace_the_team(
         **wired(replace_saison_team, database, **replaced),
         db=database.client,
         today=today,
+        germany_now=clock.german_instant(today, "12:00:00"),
     )
 
 

@@ -7,9 +7,7 @@ from app.api.grants.guard import ADMIN_TIER
 from app.api.spiele.crud import (
     SpielSaveHandles,
     preview_spiel_save,
-    pull_told_spiel,
     save_spiel_in_session,
-    tell_whom_the_call_off_told,
 )
 from app.api.spiele.editor import FLSpieleAdminSingleResponse, read_spiel_editor
 from app.api.spiele.schemas import (
@@ -125,9 +123,6 @@ async def patch_spiel(
     spiel_data: FLPatchSpielDataPayload,
     db: DBClient,
     collections: SpielSaveHandles,
-    # Read for whom the save mails: on a `dry_run`, and by every save, for the rows a lift's notices and those after it are
-    # about.
-    spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     session: SnapshotSession,
     germany_now: GermanyNow,
     adopts_bericht: Annotated[
@@ -141,38 +136,20 @@ async def patch_spiel(
     A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
     and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
     fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties
-    afresh, each later save tells each of them what the pass would tell a party still asked about the slot the fixture
-    stood at: that it moved, that it is off again, or, to a referee taken off it, that the booking is lifted. A
-    `dry_run` writes nothing and answers the same report, with the parties the save would mail and the later results it
-    would delete, which the save's `voided_ergebnisse` must name back.
+    afresh, each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them
+    what the pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off
+    again, or, to a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same
+    report, with the parties the save would mail and the later results it would delete, which the save's
+    `voided_ergebnisse` must name back.
     """
 
     if dry_run:
-        return await preview_spiel_save(
-            spiel_id=spiel_id,
-            payload=spiel_data,
-            collections=collections,
-            spielbestaetigungen_collection=spielbestaetigungen_collection,
-            now=germany_now,
-            session=session,
-        )
+        return await preview_spiel_save(spiel_id=spiel_id, payload=spiel_data, collections=collections, now=germany_now, session=session)
 
     async def write_and_resolve_the_bracket(session: AsyncClientSession) -> FLPatchSpielDataResponse:
-        # Ahead of the save, which writes over it: whether the fixture stood called off, and the slot it stood at.
-        stored = await pull_told_spiel(spiel_id=spiel_id, collections=collections, session=session)
-        saved = await save_spiel_in_session(
+        return await save_spiel_in_session(
             spiel_id=spiel_id, payload=spiel_data, collections=collections, adopts_bericht=adopts_bericht, now=germany_now, session=session
         )
-        await tell_whom_the_call_off_told(
-            spiel_id=spiel_id,
-            stored=stored,
-            collections=collections,
-            spielbestaetigungen_collection=spielbestaetigungen_collection,
-            now=germany_now,
-            session=session,
-        )
-
-        return saved
 
     # `transact` rather than a bare `start_transaction`: two saves in one season can
     # write-conflict on the same advanced fixture.
