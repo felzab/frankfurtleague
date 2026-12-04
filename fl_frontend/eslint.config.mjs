@@ -126,6 +126,8 @@ const ban = (rule, entry, reach, { only, allow = [] } = {}) => ({ rule, entry, r
 /** A syntax ban's entry, which carries its selector and message alone. */
 const syntax = (selector, message) => ({ selector, message });
 
+const syntaxBan = (entry, reach, options) => ban("no-restricted-syntax", entry, reach, options);
+
 // ---------------------------------------------------------------------------------------------------
 // Import bans.
 // ---------------------------------------------------------------------------------------------------
@@ -336,6 +338,8 @@ const IMPORT_BANS = [
     ],
   }),
   importBan(NETWORK_BESIDE_FETCH, PRODUCTION),
+  // An `import()` too, which the import rule never reads, matched as that rule matches, ignoring case.
+  syntaxBan(syntax(`ImportExpression > Literal.source[value=/${NETWORK_BESIDE_FETCH.regex}/iu]`, FETCH_ALONE), PRODUCTION),
 ];
 
 // ---------------------------------------------------------------------------------------------------
@@ -466,8 +470,6 @@ const TRANSITION_REWRAP = syntax(
 
 /** Every read of `name` off a module's namespace: a member, or a destructured key. */
 const readsOff = (name) => [`MemberExpression[property.name=${name}]`, `ObjectPattern > Property[key.name=${name}]`].join(", ");
-
-const syntaxBan = (entry, reach, options) => ban("no-restricted-syntax", entry, reach, options);
 
 const SOURCE_BANS = [
   syntaxBan(ENVIRONMENT_READ, SOURCE, { allow: ["src/core/config.ts"] }),
