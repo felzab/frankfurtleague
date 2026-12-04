@@ -38,11 +38,9 @@ export type { EndState } from "./OneShot";
  * adds that the earlier choices stand (`SERVER_COPY.entryConfirmation.choicesKept`), since the record keeps the first
  * press's choices rather than this one's, so the page stays true whichever press's choices are stored, as the contact
  * person's, the referee's and the pupil's answers reach it. A code saying another end stands reaches the link opened
- * again naming that end, read off the link's view where the code names neither and worded by the catalogue's `doneOn`,
- * as `fl_frontend/src/app/(classic)/confirm/linkView.ts :: alreadyDone` composes it. The contact person's answer
- * (`fl_frontend/src/app/(classic)/confirm/kontakt/answerKontakt.ts :: ended`) meets all three on
- * `bewerbung_seat_already_answered`: the done page where the view shows the answer pressed, the link opened again where
- * it shows the other, and the link no longer valid where it shows none. The address change's answer reaches the link no
+ * again naming that end, read off the link's view where the code names neither and worded by the catalogue's `doneOn`.
+ * The contact person's answer meets all three on `bewerbung_seat_already_answered`: the done page where the view shows
+ * the answer pressed, the link opened again where it shows the other, and the link no longer valid where it shows none. The address change's answer reaches the link no
  * longer valid on every refusal, so its link tells its holder nothing of who holds an address.
  *
  * A press reaching its own act's end, or the link opened again, forgets the link in that browser (`forgetMailedLink`),
@@ -61,7 +59,7 @@ export type MailedState =
       /** The words closing the sentence, around the privacy notice's link. */
       more?: PrivacyMore;
       run: OneShotRun;
-      /** What the browser's pass holds the fields to: the main act's lane's rules, read on the server (`boxRulesOf`). */
+      /** What the browser's pass holds the fields to: the main act's lane's rules, read on the server. */
       rules: BoxRules;
       acts: OneShotActs;
       /** What the form posts unseen beside its fields: the link's token. */
@@ -70,11 +68,11 @@ export type MailedState =
       touch?: { holder: string };
       /** The bot check's public key, on a page no link's token admits. */
       botCheck?: { siteKey: string };
-      /** The form posts a replay key, where a press whose answer was lost may have landed (`OneShotForm`'s `replays`). */
+      /** The form posts a replay key, where a press whose answer was lost may have landed. */
       replays?: boolean;
       /** The fields stand in `Section` boxes, filling the column. */
       boxes?: boolean;
-      /** A sentence the press rests on, at the footer's start beside the acts (`OneShotForm`'s `note`). */
+      /** A sentence the press rests on, at the footer's start beside the acts. */
       note?: ReactNode;
       /** The id of the words describing the acts to a screen reader, such as `note`'s own. */
       describedBy?: string;
@@ -153,9 +151,8 @@ async function MailedBody({ page }: { page: Promise<MailedState> }) {
 }
 
 /**
- * The one shape of the pages a mail opens and of the application's address naming no season: a question in one card, or
- * a form of boxes in the classic frame's form column (`OneShotForm`). Its state is a function of what the page's read
- * returns, so the whole page waits for the read and arrives whole with it.
+ * The one shape of the pages a mail opens and of the application's address naming no season, whose state is a function
+ * of the page's read, so the page arrives whole with it.
  */
 export function MailedPage({ page }: { page: Promise<MailedState> }) {
   return (
