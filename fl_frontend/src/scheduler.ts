@@ -12,9 +12,9 @@ type JobRun = { readonly count: Readonly<Record<string, number | string | null>>
 
 /**
  * One background job. It rejects, or resolves with an `error`, where it could not finish what it owes; each job is
- * idempotent, so a pass after a failed one repeats nothing that went. A job that counts nothing resolves to nothing.
+ * idempotent, so a pass after a failed one repeats nothing that went.
  */
-type Job = { readonly name: string; readonly run: () => Promise<JobRun | void> };
+type Job = { readonly name: string; readonly run: () => Promise<JobRun> };
 
 /**
  * Every job, run in this order each pass and then the Postausgang's drain, which sends what they owed. Imported here,
@@ -119,8 +119,6 @@ async function runPass({ jobs, drain, takeDrainCounts }: Awaited<ReturnType<type
   for (const { name, run } of jobs) {
     try {
       const jobRun = await run();
-      if (jobRun === undefined) continue;
-
       counts[name] = jobRun.count;
       if (jobRun.error !== undefined) failed(name, jobRun.error);
       else if (jobRun.open > 0) failures.push(`${name} left ${String(jobRun.open)}`);
