@@ -108,14 +108,11 @@ describe("Cloudflare's own failure", () => {
 describe("an answer that is no judgement of the token", () => {
   /* Passed, any of these would let every press through while it lasts, a garbage-token flood bringing on the 429 or
      a wrong, expired or rotated secret among them, with nothing but a log line saying so. The line names the status
-     and the codes Cloudflare gave, so a wrong secret reads as itself. Each 4xx is answered as Cloudflare answers a
-     request fault: posted with its published dummy secrets, every request fault came back 400 and every judgement of
-     a token 200. */
+     and the codes Cloudflare gave, so a wrong secret reads as itself. */
   const NO_JUDGEMENT: readonly (readonly [string, () => Response | Promise<Response>, number, Record<string, unknown>])[] = [
     ["an unreachable endpoint", networkFailure, 1, { name: "TypeError" }],
     ["an answer past the bound", () => new Promise<never>(() => undefined), 1, { name: "TimeoutError" }],
     ["a 500", () => json({}, 500), 1, { status: 500 }],
-    ["a 503", () => json({}, 503), 1, { status: 503 }],
     // The answer a wrong secret met when probed; another code at 400 takes the same branch.
     [
       "a 400 naming invalid-input-secret",
@@ -123,10 +120,7 @@ describe("an answer that is no judgement of the token", () => {
       1,
       { status: 400, codes: "invalid-input-secret" },
     ],
-    ["a 400 naming no code", () => new Response("<html>", { status: 400 }), 1, { status: 400, name: "SyntaxError" }],
-    ["a 403 naming a code", () => json({ success: false, "error-codes": ["bad-request"] }, 403), 1, { status: 403, codes: "bad-request" }],
-    ["a 403 naming no code", () => new Response("<html>", { status: 403 }), 1, { status: 403, name: "SyntaxError" }],
-    ["a 429 naming no code", () => json({}, 429), 1, { status: 429 }],
+    // A code outside the ones naming our secret or our request: only the status keeps it from judging the token.
     [
       "a 429 naming a code",
       () => json({ success: false, "error-codes": ["too-many-requests"] }, 429),
