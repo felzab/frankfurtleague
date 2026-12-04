@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
+import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { QuestionForm } from "./QuestionForm";
@@ -27,10 +28,7 @@ const READ: ActionAnswer<AskedInput<Input>> = {
 
 const acts = vi.hoisted(() => ({ read: vi.fn(), run: vi.fn(), touch: vi.fn() }));
 
-vi.mock("@/core/auth/browserClient", () => ({
-  loadAuthClient: async () => ({ signIn: { passkey: acts.touch } }),
-  usePreloadedAuthClient: () => undefined,
-}));
+vi.mock("@/core/auth/browserClient", () => browserClientDouble(acts.touch));
 const box = () => screen.getByRole<HTMLInputElement>("textbox");
 
 const FORM = (

@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
+import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { Button } from "./Button";
@@ -30,10 +31,7 @@ const DONE: ActionAnswer = { ok: true, value: undefined };
 
 const passkey = vi.hoisted(() => ({ prompt: vi.fn() }));
 
-vi.mock("@/core/auth/browserClient", () => ({
-  loadAuthClient: async () => ({ signIn: { passkey: passkey.prompt } }),
-  usePreloadedAuthClient: () => undefined,
-}));
+vi.mock("@/core/auth/browserClient", () => browserClientDouble(passkey.prompt));
 beforeEach(() => {
   passkey.prompt.mockReset();
 });

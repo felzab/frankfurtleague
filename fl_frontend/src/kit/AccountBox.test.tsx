@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
+import { browserClientDouble } from "@/test-support/browserClientDouble";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { AccountBox, AccountRows } from "./AccountBox";
@@ -15,10 +16,7 @@ import type { ActionAnswer, DryRunAction } from "@/core/action";
 
 const passkey = vi.hoisted(() => ({ prompt: vi.fn() }));
 
-vi.mock("@/core/auth/browserClient", () => ({
-  loadAuthClient: async () => ({ signIn: { passkey: passkey.prompt } }),
-  usePreloadedAuthClient: () => undefined,
-}));
+vi.mock("@/core/auth/browserClient", () => browserClientDouble(passkey.prompt));
 
 const PASSKEY = COPY.shared.passkeys;
 const REFUSAL = COPY.shared.failure.stale;
