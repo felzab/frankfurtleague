@@ -145,6 +145,6 @@ export function buildBewerbungObjectionEmail({ saison_id, seats, declined, deadl
       [WORDS.objection.lead(COPY.team.seatsHeld(declined)), WORDS.objection.removed],
       [WORDS.objection.replace, WORDS.objection.until(formatDateLong(dayOf(deadline)))],
     ],
-    block: { title: WORDS.status, facts: [{ label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) }] },
+    block: { title: COPY.shared.saisonName(saison_id), facts: [{ label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) }] },
   };
 }

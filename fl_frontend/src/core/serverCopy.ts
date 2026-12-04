@@ -368,7 +368,6 @@ export const SERVER_COPY = catalogue({
       /** Around its day, as `entryConfirmation.mailDeadline`. */
       deadline: (day: string) => bewerbungDeadline(day),
       registeredAs: "Eingetragen als",
-      status: "Stand der Bewerbung",
       /**
        * A seat's link mail, and the fresh link „Sitz bearbeiten“ mails: each seat holds its own days, so it says one day
        * alone. It opens on its page's opening, `kontaktConfirmation.opening.named`, as every confirmation mail does.
