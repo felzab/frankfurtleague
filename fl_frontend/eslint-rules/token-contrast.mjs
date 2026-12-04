@@ -1,8 +1,6 @@
 /**
- * The token file's colours, read as a browser paints them: every token the dark theme declares is a
- * light token too, every Tailwind colour reads a declared token, and each pair a reader meets keeps
- * the WCAG 2.x contrast its job needs, in both themes. A token the dark block leaves out keeps its
- * light value there, as the cascade gives it.
+ * Every dark token is a light token too, every Tailwind colour reads a declared token, and each pair a reader meets keeps
+ * its WCAG 2.x contrast in both themes, a token the dark block leaves out keeping its light value, as the cascade does.
  */
 
 /** Text and the status words need 4.5:1; a control's edge, a focus ring and a mark on the band need 3:1. */
@@ -11,10 +9,7 @@ const EDGE = 3;
 
 const GROUNDS = ["bg", "bg-surface", "bg-muted", "bg-card", "bg-card-head", "bg-overlay"];
 
-/**
- * [foreground, ground, floor, the job named in the report]. `token-contrast.test.mjs` holds every button
- * look's text and ground, hovered and pressed too, and every chip tone's, to a pair listed here.
- */
+/** [foreground, ground, floor, the job named in the report], a list every button look and chip tone must paint from. */
 export const PAIRS = [
   ...["fg", "fg-muted", "brand", "success", "info", "warn", "danger"].flatMap((ink) => GROUNDS.map((ground) => [ink, ground, TEXT, "text"])),
   ["on-brand", "brand-solid", TEXT, "text on the primary button"],

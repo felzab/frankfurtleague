@@ -1,8 +1,3 @@
-/**
- * E2E · an application, under each project, where no lower tier sees the form, a seat's mailed link or the acceptance
- * break at a join between them, the public form's real controls fail on either engine, or a rejection's reason miss a
- * seat. Each project's schools are its own (`applicants`).
- */
 import { expect } from "@playwright/test";
 
 import { apply, confirmSeat, openApplication, personOf, SEATS, SUBJECT } from "./support/application";

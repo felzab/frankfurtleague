@@ -1,8 +1,3 @@
-/**
- * E2E · „Alle anderen abmelden“, under each project, with a second device, whose cookie no person would see still
- * admitted. The journey signs in as a person of its own, the project's `twoDevices`, whom no other journey signs in as,
- * since the sessions it ends are that person's.
- */
 import { expect } from "@playwright/test";
 
 import { enteredQuestion } from "./support/controls";
@@ -11,7 +6,6 @@ import { expectLandedAt, PERSON_LANDING, sessionCookies, signInWithCode } from "
 
 import type { Page } from "@playwright/test";
 
-/** A code-borne sign-in, landed. */
 async function signIn(page: Page, address: string): Promise<void> {
   await signInWithCode(page, address);
   await expectLandedAt(page, PERSON_LANDING);
@@ -21,7 +15,6 @@ test("„Alle anderen abmelden“ ends a second device's session and keeps this 
   await signIn(secondDevice, twoDevices);
   await signIn(page, twoDevices);
 
-  // „Alle anderen abmelden“ asks first, then ends the other device's session and keeps this one.
   await page.goto("/account/security");
   // Both sessions alive before the press, so the press is seen ending one rather than finding one already gone.
   await expect(page.getByRole("main").getByText("Du bist auf 2 Geräten angemeldet.")).toBeVisible();

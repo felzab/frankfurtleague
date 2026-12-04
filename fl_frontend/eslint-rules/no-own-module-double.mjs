@@ -1,11 +1,6 @@
 /**
- * A test runs our real code and fakes only what our code does not own, so a test file stands in for no module under
- * `fl_frontend/src/` but three kinds: an edge module the options name, which is nothing but its edge; a `"use server"`
- * module, whose functions a client reaches over the network; and a file that is no script, such as an image, whose
- * import Next's loader makes. The rule reads the two doors a test file replaces a module through: Vitest's `vi.mock`
- * and `vi.doMock`, and the two maps of `fl_frontend/src/test-support/authDoubles.ts :: registerAuthDoubles`, whose
- * `core` key names `src/core/<key>.ts` and whose `specifiers` key is a specifier. Whatever the rule cannot read fails,
- * so a new shape is refused rather than waved through.
+ * A test stands in for no module under `src/` but an edge module the options name, a `"use server"` module as a client
+ * calls it, or a file that is no script, and a stand-in the rule cannot read fails rather than passes.
  */
 
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -74,7 +69,6 @@ const noOwnModuleDouble = {
       return server;
     }
 
-    /** Judges one specifier a stand-in replaces. */
     function judge(node, specifier) {
       if (typeof specifier !== "string") return context.report({ node, messageId: "unread" });
       const file = resolve(specifier);

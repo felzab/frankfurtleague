@@ -1,7 +1,3 @@
-/**
- * E2E · the legal pages, where no lower tier sees the Impressum or the privacy notice unreachable from the classic
- * footer. Desktop alone: a footer link leads where it points whatever the engine.
- */
 import { expect } from "@playwright/test";
 
 import { test } from "../support/journey";

@@ -1,7 +1,3 @@
-/**
- * E2E · a referee's area, under each project, where no lower tier sees a booking's answer or a match report's radio,
- * combo box or saved values lost between the page and the server.
- */
 import { expect } from "@playwright/test";
 
 import { box, comboOptions, labelOf, save, toast, typeInto, valueOf } from "./support/controls";

@@ -1,14 +1,3 @@
-/**
- * E2E · a person's account acts through their mailed links: the address change through its two, the address on file
- * asked first, then the new mailbox; then the deletion through its own, opened signed out and carried through the
- * sign-in, its action leading to the page that needs no session. Konto's steps are named by the words Konto's pages are
- * built to. A person is offered no passkey, so none of these acts asks the touch. Desktop alone: the server produces the
- * cookies, the done pages and the mail these assert whatever the engine, and a phone journey walks a question as the
- * deletion asks one.
- *
- * Each journey signs in as a person of its own, `mover` and `leaver`, whom no other journey signs in as: each writes what
- * another would read, the records it moves, the account it erases.
- */
 import { expect } from "@playwright/test";
 
 import { enteredQuestion, typeInto } from "../support/controls";
@@ -18,7 +7,6 @@ import { expectAccountPageOf, expectLandedAt, PERSON_LANDING, sessionCookies, si
 
 import type { Page } from "@playwright/test";
 
-/** A code-borne sign-in, landed. */
 async function signIn(page: Page, address: string): Promise<void> {
   await signInWithCode(page, address);
   await expectLandedAt(page, PERSON_LANDING);

@@ -1,7 +1,3 @@
-/**
- * E2E · an editor's save made after the session is gone: the proxy lets the server action through to its lane's
- * guard, and Next's action client reads the guard's answer onto the form, which keeps what was typed.
- */
 import { expect } from "@playwright/test";
 
 import { saveBar, typeInto } from "../support/controls";

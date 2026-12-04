@@ -1,7 +1,3 @@
-/**
- * E2E · the Spielplan, under each project, where no lower tier sees a match open as a page of its own rather than the
- * pop-up over the matchday, Back lose the matchday it was opened from, or a direct load of the match draw the pop-up.
- */
 import { expect } from "@playwright/test";
 
 import { enteredDialog, expectNoDialog } from "./support/controls";
