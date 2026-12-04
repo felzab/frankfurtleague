@@ -143,6 +143,8 @@ export const ADMIN_COPY = catalogue({
   sentTo: (address: string) => `An ${address} gesendet`,
   /** Why an act entering a club is locked: „Team eintragen“, and an application's „Annehmen“, outside a planned season. */
   onlyPlanned: "Nur in einer geplanten Saison",
+  /** A club out of the season: a side a match cannot take, the Teams filter's state, and its rule's phrase on a box. */
+  departed: "Aus der Saison ausgeschieden",
   /** A school the league holds no club of: the entry's choice and its fields, an application's origin and acceptance. */
   newSchool: "Neue Schule",
 
@@ -270,9 +272,8 @@ export const ADMIN_COPY = catalogue({
 
     /** A club picked by hand over the side's source, which the side no longer follows once saved. */
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,
-    /** Why a club cannot take a side: it stands on another match of the matchday, or has left the season. */
+    /** Why a club cannot take a side: it stands on another match of the matchday, or has left the season (`departed`). */
     onSpieltag: "Spielt schon an diesem Spieltag",
-    departed: "Aus der Saison ausgeschieden",
     /** An event after which the match carries no result, chosen over a stored one. */
     resultDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
     fromReport: (result: Words) => `Laut Spielbericht ${textOf(result)}`,

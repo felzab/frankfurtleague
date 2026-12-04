@@ -242,7 +242,7 @@ describe("the match editor's save", () => {
     expect(answer).toStrictEqual({
       ok: false,
       errorCode: "spiel_double_booked",
-      fieldErrors: { "changes.spielort": COPY.shared.field.taken, "changes.team1": ADMIN_COPY.spiel.departed },
+      fieldErrors: { "changes.spielort": COPY.shared.field.taken, "changes.team1": ADMIN_COPY.departed },
       kinds: { "changes.spielort": "spiel_double_booked", "changes.team1": "eligibility_disqualified" },
     });
   });

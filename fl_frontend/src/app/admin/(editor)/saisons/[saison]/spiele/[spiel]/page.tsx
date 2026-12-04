@@ -306,7 +306,7 @@ function teamsOf(view: FLSpieleAdminSingleResponse): Team[] | null {
     view.teams?.map((team) =>
       team.fieldable
         ? { id: team.id, name: team.name, shorthand: team.shorthand }
-        : { id: team.id, name: team.name, shorthand: team.shorthand, note: team.on_spieltag ? WORDS.onSpieltag : WORDS.departed },
+        : { id: team.id, name: team.name, shorthand: team.shorthand, note: team.on_spieltag ? WORDS.onSpieltag : ADMIN_COPY.departed },
     ) ?? null
   );
 }

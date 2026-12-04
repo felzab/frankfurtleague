@@ -87,7 +87,7 @@ const PATTERNED = {
   // A pupil a report or a line-up names who left the squad since, as the line-up's row marks one.
   spieler_not_in_kader: () => COPY.kader.deregistered,
   // The administration's own phrases for a club out of the season and a no-show picked before both sides are known.
-  eligibility_disqualified: () => ADMIN_COPY.spiel.departed,
+  eligibility_disqualified: () => ADMIN_COPY.departed,
   state_nichtantreten_without_two_sides: () => ADMIN_COPY.bothTeamsLocked,
   // One rule over two codes: a match whose result no play decides carries no goals, on the fixture and in its report.
   state_ergebnis_on_a_non_event: () => field.without(COPY.shared.tore),
