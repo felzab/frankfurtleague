@@ -16,11 +16,7 @@ const cardMark = tv({
   },
 });
 
-/**
- * A card's colour as a small card before its word, on the referee's form and a match's card list. For the eye alone:
- * the word beside it names the colour, so a reader who cannot tell the two hues apart misses nothing and a screen
- * reader hears the word once. It never stands without that word.
- */
+/** For the eye alone, since the word it never stands without names the colour. */
 export function CardMark({ colour }: { colour: FLCardColour }) {
   return (
     <span

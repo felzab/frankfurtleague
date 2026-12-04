@@ -18,11 +18,7 @@ import type { Choice } from "./FieldParts";
 type Shared = {
   label: Words;
   choices: readonly Choice[];
-  /**
-   * The box the group posts under, by which the form's served refusal stands on it (`HeldForm`) as on any field: its
-   * line shows it, its frame's edge marks it, and the form's report focuses it. Required, so no choice leaves the
-   * server's fault standing nowhere.
-   */
+  /** Required, so that the server's refusal of a choice stands on its group as on any field rather than nowhere. */
   name: string;
 };
 
@@ -33,12 +29,8 @@ type Shared = {
 type MarkedChoice = Choice & { mark?: ReactNode };
 
 /**
- * One short single choice of two to four answers, such as a goal's side, its label naming the group to a screen reader
- * alone (`labelHidden`) where the place around it names it on the screen. React Aria's `RadioGroup`, the segments its
- * radios, so the group is heard as required and as invalid, the browser's own check refuses it left empty at the send,
- * and an arrow key moves the answer as a radio group's does. `null` chooses none while the answer is not yet given, as
- * a new goal's side. Its segments stand on one line, never wrapping out of their frame: a column holding it gives it
- * the frame's whole width.
+ * A single choice of two to four answers, such as a goal's side, on one line that never wraps, so a column holding it
+ * gives it the frame's whole width.
  */
 export function Segmented<Id extends string>({
   label,
@@ -100,11 +92,7 @@ export function Segmented<Id extends string>({
   );
 }
 
-/**
- * A small multi-select of short words, such as a season's allowed Stufen, one box per answer. React Aria's
- * `CheckboxGroup`, the boxes its checkboxes, so the
- * group is heard as required and as invalid, and the browser's own check refuses it left with none chosen at the send.
- */
+/** A small multi-select of short words, such as a season's allowed Stufen, one box per answer. */
 export function ToggleBoxes({
   label,
   name,

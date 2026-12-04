@@ -72,9 +72,8 @@ function Served({ save }: { save: (change: EditorSave<Spielort>) => Promise<Acti
 }
 
 describe("the editor template's save", () => {
-  // Each half is held alone, the hook's answers and the server's gate; joined, the bar's own dialog closing after its
-  // act calls the decline too, so a question dropped or confirmed wrongly here leaves a save that can never complete,
-  // the bar counting the changes and saying nothing.
+  // The harm: the bar's own dialog, closing after its act, calls the decline too, so a question dropped or confirmed
+  // wrongly leaves a save that never completes, the bar counting the changes and saying nothing.
   it("asks the question a held-back save answers, and sends it again with its token once confirmed", async () => {
     const consequence = COPY.spielplan.shootOutMissing;
     const save = vi

@@ -7,9 +7,8 @@ import type { ReactNode } from "react";
 
 const page = tv({
   slots: {
-    // At least the first screen under the classic header, whose height the frame declares, so on every page
-    // the footer starts just below the screen and is reached by scrolling. The gutter stands here, outside
-    // the column, so the column's width is its content's.
+    // At least the first screen under the classic header, so the footer starts just below the screen, the gutter
+    // standing here so that the column's width is its content's.
     main: "flex min-h-[calc(100dvh-var(--classic-header))] w-full flex-1 flex-col px-4 py-8 overflow-anchor-none lg:py-12",
     column: "mx-auto flex w-full flex-1 flex-col gap-6",
   },
@@ -25,11 +24,7 @@ const page = tv({
   },
 });
 
-/**
- * A page inside the classic frame: its content in the plain column, filling the first screen. The classic
- * frame's layout places the header and the footer around it; a template places this, which with `RailColumn`
- * writes every page's `main`.
- */
+/** A page inside the classic frame, its content in the plain column, filling the first screen. */
 export function ClassicPage({ width, children }: { width: "form" | "mailed" | "card" | "signin" | "frame"; children: ReactNode }) {
   const { main, column } = page({ width });
   return (
@@ -57,11 +52,7 @@ export function ClassicTitle({ text, place = "card" }: { text: Copy; place?: "pa
   return <h1 className={classicTitle({ place })}>{text}</h1>;
 }
 
-/**
- * A mailed page's question as one card, as a Konto box stands: its title, facts, sentences and fields inside the box's
- * inset, and its acts in the footer's strip across the box's foot. A card holds one topic with its actions, as
- * Material's card guidelines put it, and the page's end, the status card, is a card too.
- */
+/** A mailed page's question as one card, as a Konto box stands, its acts in the footer's strip across its foot. */
 export const mailedCard = tv({
   slots: {
     root: cardSurface({ class: "grid overflow-hidden" }),
@@ -80,11 +71,7 @@ const head = tv({
   },
 });
 
-/**
- * A page's head where its title stands on the page: its title at the page's rung, a lead under it where the page opens
- * on content of its own, as About opens on the landing's paragraphs, and the day its words took effect where the page
- * has one. A page's title is its explanation, so no page writes an intro as its lead.
- */
+/** A page's head, whose lead is the page's own content rather than an intro, since a page's title is its explanation. */
 export function PageHead({ title, lead = [], date }: { title: Copy; lead?: readonly Copy[]; date?: Copy }) {
   const slots = head();
   return (

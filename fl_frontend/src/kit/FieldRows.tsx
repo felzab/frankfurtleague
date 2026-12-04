@@ -7,20 +7,15 @@ import type { ReactNode } from "react";
 
 const fieldRows = tv({
   slots: {
-    // Each row across the stack's whole width, its label at the far left and its control at the far right.
-    // The row lays out its field's own parts, so a field needs no form of its own for it: the label fills the row's
-    // start, on one line and centred on the control beside it, and the control stands at the row's end at its width.
-    // A message, while the field has one, takes the row's whole width under them and ends under the control, so it runs
-    // left past a short field's edge rather than being cut there.
+    // The row lays out its field's own parts, so a field needs no form of its own, and a message ends under the
+    // control, running left past a short field's edge rather than being cut there.
     row: "w-full [&_[data-kit-message]]:col-span-full [&_[data-kit-message]]:text-end [&>*]:grid [&>*]:grid-cols-[minmax(0,1fr)_auto] [&>*]:gap-x-3 [&>*]:gap-y-1.5 [&>*>:first-child]:self-center [&>*>:first-child]:truncate",
   },
 });
 
 /**
- * Values of one kind, or a span's two ends, as rows: each row its label at the far left and its field at the far right,
- * at every width, so no label wraps and a phone's narrow box holds them as a wide one does. `label` names the group over
- * its rows as a `FieldGroup`. A lone field keeps its label above it, and two fields of two kinds stand as a
- * `FieldPair`.
+ * Values of one kind, or a span's two ends, as rows, each label at the far left and its field at the far right, so
+ * that no label wraps in a phone's narrow box.
  */
 export function FieldRows({ label, children }: { label?: Copy; children: readonly [ReactNode, ReactNode, ...ReactNode[]] }) {
   const slots = fieldRows();

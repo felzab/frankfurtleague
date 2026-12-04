@@ -9,15 +9,9 @@ import { stacked } from "./cardStyles";
 
 import type { ReactElement } from "react";
 
-/** The most rows a card of open work shows before the rest is asked for, the low end of the five to ten the owner named. */
 const CAP = 5;
 
-/**
- * A card's rows of open work: the first five where it holds more, and under them „Alle anzeigen“, which shows the rest
- * in place, as Primer's `NavList.GroupExpand` and Carbon's "Show more" reveal a list's overflow. The card's head counts
- * every row, so the count says what the press will show. Nothing is read again: the rows came with the page, and only
- * their showing waits.
- */
+/** A card's rows of open work, „Alle anzeigen“ showing the rest in place, since every row came with the page. */
 export function CappedRows({ rows }: { rows: ReadonlyArray<ReactElement> }) {
   const [isOpen, setOpen] = useState(false);
   if (isOpen || rows.length <= CAP) return rows;

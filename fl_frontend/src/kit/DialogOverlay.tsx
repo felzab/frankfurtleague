@@ -7,25 +7,14 @@ import { tv } from "./tv";
 import type { ReactNode } from "react";
 import type { ModalOverlayProps } from "react-aria-components/Modal";
 
-/*
- * What a dialog and a question both stand on, in a module of its own, so neither imports the other for it.
- */
-
-/**
- * The dim behind a dialog. It covers the whole page, as tall as React Aria's `ModalOverlay` measures the page
- * (`--page-height`), and the centring wrapper inside it stands in the visible part.
- */
+/** The dim behind a dialog, covering the whole page by the height React Aria's `ModalOverlay` measures for it. */
 const dim = tv({
   base: "absolute top-0 left-0 z-50 h-(--page-height) w-full bg-scrim backdrop-blur-scrim transition-opacity duration-(--motion-in) data-entering:opacity-0 data-exiting:opacity-0 data-exiting:duration-(--motion-out)",
 });
 
 /**
- * The centred box every dialog shares; `width` is the drawn measure of its kind. It is never taller than
- * the visible window less the 1-rem margin its centring wrapper keeps, and scrolls inside past that, so a
- * long form's act stays in reach: `--visual-viewport-height` is the height React Aria's `ModalOverlay`
- * writes for its modal to cap itself by. Its padding is declared once, as a variable, so a part running out to
- * the box's edges (a danger part's hairlines, the pop-up's band) takes back the same measure, as Radix Themes'
- * `Inset` reads its card's.
+ * The centred box every dialog shares, capped at the visible window so that a long form's act stays in reach, its
+ * padding a variable so that a part running out to its edges takes back the same measure.
  */
 const dialogBox = tv({
   base: "grid max-h-[calc(var(--visual-viewport-height)-2rem)] w-full gap-6 overflow-y-auto rounded-xl bg-bg-overlay p-(--dialog-padding) text-fg shadow-dialog [--dialog-padding:var(--spacing-6)]",
@@ -38,10 +27,8 @@ const dialogBox = tv({
 });
 
 /**
- * The overlay every dialog stands in, in React Aria's documented layout: the dim over the whole page, and
- * inside it a wrapper exactly as tall as the visible window, stuck to its top, which centres the box. A
- * phone's open keyboard shrinks the visible window and not the layout one, so the box is centred, and
- * capped, in the part of the screen the keyboard leaves.
+ * The overlay every dialog stands in, its wrapper as tall as the visible window, so that the box stays centred and
+ * capped in the part of the screen a phone's open keyboard leaves.
  */
 export function DialogOverlay({
   width,

@@ -18,16 +18,14 @@ import type { Copy, Words } from "@/core/copy";
 import type { Option } from "./OptionList";
 
 /**
- * The entry creating the record the list lacks, such as „Spielort anlegen“: last in the list whatever is
- * typed, and alone where nothing matches. `onCreate` receives the text typed into the field, which the create
- * dialog starts from, or nothing where the field shows the chosen record's own name.
+ * The entry creating the record the list lacks, `onCreate` receiving the typed text the create dialog starts from, or
+ * nothing where the field shows the chosen record's own name.
  */
 type CreateEntry = { label: Copy; onCreate: (typed: string) => void };
 
 /**
- * What the list shows where the text typed matches no option: the create entry standing alone, nothing for a box whose
- * text is the answer, and otherwise one row saying the search found none of the list's `plural`, so a name the list
- * lacks says so while it is typed rather than vanishing as the field is left.
+ * What the list shows where the typed text matches no option, a row naming `plural` saying so while it is typed rather
+ * than the name vanishing as the field is left.
  */
 type Unmatched =
   | { create: CreateEntry; free?: never; plural?: never }
@@ -38,10 +36,7 @@ type Unmatched =
   | { free: true; create?: never; plural?: never }
   | { plural: Copy; create?: never; free?: never };
 
-/**
- * Pick one of many records by typing part of its name: the field filters its menu as it is typed into. A record the
- * list lacks is created from the list's last entry.
- */
+/** Pick one of many records by typing part of its name, a record the list lacks created from its last entry. */
 export function ComboBox({
   label,
   labelHidden = false,
@@ -64,14 +59,12 @@ export function ComboBox({
   consequence?: Copy;
   options: readonly Option[];
   isDisabled?: boolean;
-  /** Held fixed by its record: read-only, its label marked with the lock (`useFieldLock`). */
+  /** Held fixed by its record: read-only, its label marked with the lock. */
   isLocked?: boolean;
   name?: string;
   value?: string | null;
   onChange?: (id: string | null) => void;
 } & Unmatched) {
-  // React Aria filters the list itself while the field holds its own text, so the field clears its value when
-  // its text is cleared and its arrow opens the whole list; the create entry's own text keeps it in.
   // The field's text and value, followed rather than held, for the create entry to hand on.
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);

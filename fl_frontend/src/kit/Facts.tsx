@@ -11,18 +11,14 @@ import type { Route } from "next";
 import type { AddressText } from "./AddressWords";
 import type { IconName } from "./Icon";
 
-/**
- * One fact: its label, and its value as a record's data or a link to it, on the site or on another one, such as a
- * venue on a map. A value the record does not hold is `COPY.shared.noValue`, the row staying, so a record's block
- * keeps one shape.
- */
+/** One fact, a value the record does not hold shown as `COPY.shared.noValue`, so that a record's block keeps one shape. */
 export type Fact = {
   label: Copy;
-  /** A small muted glyph before the label, as the match pop-up leads each of its facts (Notion's property pattern). */
+  /** A small muted glyph before the label. */
   glyph?: IconName;
 } & (
   | {
-      /** An address its page marks as one wraps after its „@“, as a row's name does (`AddressWords`). */
+      /** An address its page marks as one wraps after its „@“, as a row's name does. */
       value: Words | AddressText;
       /** Figures, set in Inter with columns that line up. */ figures?: boolean;
       link?: never;
@@ -42,20 +38,16 @@ const facts = tv({
   },
   variants: {
     look: {
-      // Two pairs a row from 32 rem of the block's own width (`@container` on the block), not of the screen's:
-      // 32 rem is the content width of the kit's form dialog (35 rem less its padding), the narrowest box a pair
-      // row was drawn in, so a read page's or a mailed page's column splits its pairs and a phone's, or a box
-      // narrower than a dialog on any screen, stacks them.
+      // Two pairs a row from 32 rem of the block's own width, the content width of the kit's form dialog, the narrowest
+      // box a pair row was drawn in.
       boxed: {
         list: `overflow-hidden ${cardSurface()} @lg:grid @lg:grid-cols-2`,
-        // In the wide box the second pair shares the first one's row, so it draws no hairline above it either, and a
-        // first-column pair beside another draws the one hairline between the columns. An odd last pair, a lone one
-        // included, takes the row's whole width, so no empty cell stands beside it.
+        // The second pair shares the first one's row, so it draws no hairline above it, and an odd last pair takes the
+        // row's whole width, so that no empty cell stands beside it.
         row: `${stacked()} px-3 py-2 @lg:odd:not-last:border-e @lg:odd:last:col-span-2 @lg:nth-2:border-t-0`,
       },
-      // No box and no hairlines, two pairs a row at every width: facts inside a card or a pop-up, which draws no box
-      // inside its own. A lone pair
-      // takes the row's whole width, so its value never wraps in half a phone's column beside nothing.
+      // Inside a card or a pop-up, two pairs a row at every width, a lone pair taking the whole row so that its value
+      // never wraps in half a phone's column beside nothing.
       free: {
         list: "grid grid-cols-2 gap-x-4 gap-y-3",
         row: "min-w-0 only:col-span-2",
@@ -70,10 +62,7 @@ const facts = tv({
   },
 });
 
-/**
- * A record's data, read rather than edited: stacked pairs, each a label over its value, in a hairline box, or free of
- * the box inside a card or a pop-up. The one block that pairs a label with a value.
- */
+/** A record's data, read rather than edited, in the one block that pairs a label with a value. */
 export function Facts({ facts: rows, look = "boxed" }: { facts: ReadonlyArray<Fact>; look?: "boxed" | "free" }) {
   const { list } = facts({ look });
   return (

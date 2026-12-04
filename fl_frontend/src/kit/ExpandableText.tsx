@@ -32,12 +32,8 @@ const text = tv({
 });
 
 /**
- * A record's own long text on a card, such as a club's description: three lines, and „Mehr“ at the end of the third
- * line, where the text runs on. A press on „Mehr“ opens the rest; once open,
- * the word reads „Weniger“ after the text's last word, and a press on it or anywhere on the text folds it again;
- * the button keeps its `aria-expanded`, so a keyboard and a reader fold it there.
- * Whether the text runs past three lines is measured in the browser, so a short text shows no „Mehr“; before the
- * page hydrates the text stands folded without it.
+ * A record's long text folded to three lines, whether it runs on measured in the browser, so that it stands folded
+ * without „Mehr“ until the page hydrates.
  */
 export function ExpandableText({ text: words }: { text: RecordText }) {
   const [isOpen, setOpen] = useState(false);

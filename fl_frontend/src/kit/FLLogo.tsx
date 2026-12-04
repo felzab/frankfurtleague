@@ -1,7 +1,4 @@
-/**
- * The `id` of the mark's drawing in the document's one sprite, which every logo points at. Here rather than beside the
- * drawing, so a bundle that draws a logo carries no copy of the sprite's paths.
- */
+/** The sprite's `id`, here rather than beside the drawing so that a bundle drawing a logo carries no copy of its paths. */
 export const MARK_ID = "fl-mark";
 
 /**
@@ -10,9 +7,8 @@ export const MARK_ID = "fl-mark";
  */
 export function FLLogo({ className }: { className: string }) {
   return (
-    // `fill-current`, so the ground decides: on the page the mark takes the dark green, and on the band of
-    // that same green it needs the light one. A baked fill is invisible on one of them. The drawing sets no
-    // fill of its own, so it takes this one through the `<use>`.
+    // `fill-current`, so that the ground decides the green the mark takes through the `<use>`, where a baked fill would
+    // be invisible on one of the two.
     <svg
       viewBox="184.4 46 143.2 420"
       xmlns="http://www.w3.org/2000/svg"

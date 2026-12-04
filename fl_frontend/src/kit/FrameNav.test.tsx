@@ -68,9 +68,8 @@ async function renderMenus(path: string, saisons: Saisons | null) {
 /** Every link marked as the page the person is on, by its name. */
 const lit = () => screen.getAllByRole("link", { current: "page" }).map((link) => link.textContent);
 
-// The entry the person is on is lit and marked: in a league or a frame holding no season every season entry leads to one
-// address, so a rule lighting each entry it leads to lights several, or the wrong one, which no look at a menu shows
-// outside that state.
+// The harm: where every season entry leads to one address, a rule lighting each entry it leads to lights several, or
+// the wrong one, which no look at a menu outside that state shows.
 describe("the entry marked as the current page", () => {
   it("is the one whose own address it is, in a league with no season, whose season pages all lead to that address", async () => {
     await renderMenus(ROUTES.adminSaisons.path(), null);

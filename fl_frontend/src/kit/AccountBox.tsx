@@ -40,18 +40,18 @@ type AccountAct = (
   | {
       /**
        * An act whose lane declares its dry run, over fields the server judges: a touched press sends it first, so a
-       * refusal stands on its field before the touch (`usePasskeyTouch`).
+       * refusal stands on its field before the touch.
        */
       run: DryRunAction<FormData, unknown>;
       dryRun: true;
     }
 ) & {
   /**
-   * What the act posts beside the box's fields, unseen: the address the page was drawn for, `holder`. A field rather
-   * than a closure around `run`, so a box drawn on the server hands its act a server action's reference alone.
+   * What the act posts unseen beside the box's fields, a field rather than a closure around `run` so that a box drawn
+   * on the server hands its act a server action's reference alone.
    */
   carry?: Readonly<Record<string, string>>;
-  /** What the browser's pass holds the box's fields to, where it holds any: the act's lane's rules (`boxRulesOf`). */
+  /** What the browser's pass holds the box's fields to, where it holds any: the act's lane's rules. */
   rules?: BoxRules;
   /** The toast's title once it is done, where its answer brings no note. */
   done: Copy;
@@ -62,22 +62,21 @@ type AccountAct = (
         /** `variant` is `primary` for the box's save of its own fields, its main act. */
         button: { label: Copy; variant?: "primary" | "secondary" };
         /**
-         * The button's press asks the passkey touch ahead of `run`, for an administrator (`usePasskeyTouch`): the address
-         * the page was drawn for, the one account the touch may answer for, which the act posts as `holder`.
+         * The button's press asks the passkey touch ahead of `run`, for an administrator: the address the page was
+         * drawn for, the one account the touch may answer for, which the act posts as `holder`.
          */
         touch?: { holder: string };
       }
     | {
         /**
-         * The question it asks first, which answers a refusal in its own line as every question does. It takes no touch:
-         * no act on the touch's list stands behind a box's question.
+         * The question it asks first, which answers a refusal in its own line and takes no touch, since no act on the
+         * touch's list stands behind a box's question.
          */
         button: { confirm: ConfirmWords };
         touch?: never;
       }
   );
 
-/** The act on the box's fields and what it carries, its touch's holder among it. */
 function carried({ run, carry, touch }: Pick<AccountAct, "run" | "carry" | "touch">): Run {
   const posted = touch === undefined ? carry : { ...carry, holder: touch.holder };
   return async (formData, dryRun) => {
@@ -86,10 +85,7 @@ function carried({ run, carry, touch }: Pick<AccountAct, "run" | "carry" | "touc
   };
 }
 
-/**
- * The act the box's own press runs, a done one saying itself in a toast: the note its answer brings, or the act's
- * `done`. A passing dry run says nothing, as the act has yet to run.
- */
+/** A done act says itself in a toast, and a passing dry run says nothing, as the act has yet to run. */
 function runOf(act: Pick<AccountAct, "run" | "carry" | "touch" | "done">): Run {
   const run = carried(act);
   return async (formData, dryRun) => {
@@ -100,7 +96,6 @@ function runOf(act: Pick<AccountAct, "run" | "carry" | "touch" | "done">): Run {
   };
 }
 
-/** The box's own press, its line a refusal's alone: a done act says itself in its toast. */
 function useAct(act: AccountAct) {
   const touched = usePasskeyTouch(act.touch !== undefined);
   const { answer, submit, block, isBlocked, isPending } = useFormAction(
@@ -119,13 +114,8 @@ const box = tv({
 });
 
 /**
- * One box of a Konto page: its title and one sentence saying what the box holds, its content, and a footer holding the
- * status line and its one act. A box whose act asks a danger's question takes the danger edge and title an editor's
- * danger box takes. A box holding nothing this page acts on, an address change an administrator started, which the old
- * address's stop link ends, has no footer. A refusal stands in the footer's line with the input kept, a field's message
- * under its field, and is cleared once the page is left; a done act leaves the line empty and says itself in a toast,
- * its answer's note or the act's word (`done`), the line taking no row a phone's page would move by. An act asking a
- * question first answers a refusal in the question, which stays open with it, as every question does.
+ * One box of a Konto page, whose footer's line holds a refusal alone, a done act saying itself in a toast so that the
+ * line takes no row a phone's page would move by.
  */
 export function AccountBox(props: { title: Words; description: Copy; act: AccountAct | undefined; children?: ReactNode }) {
   const slots = box();
@@ -230,10 +220,7 @@ export function AccountSentence({ sentence: [before, record, after] }: { sentenc
 /** A row's rename: the dialog asking the one field under the act's title, the field's name its `name`. */
 type Rename = { title: Copy; run: (formData: FormData) => Promise<ActionAnswer>; rules: BoxRules; field: ReactElement };
 
-/**
- * A row's removal: the question, then, from its button, the passkey touch and the act. `locked` keeps the button shut
- * where the page knows at render that the act would be refused, the button saying why.
- */
+/** A row's removal, `locked` keeping its button shut where the page knows at render that the act would be refused. */
 type Remove = {
   /** The act's verb, which its toast words as done. */
   verb: DoneVerb;
@@ -253,7 +240,6 @@ const rowLook = tv({
     list: "@container grid w-full",
     row: `flex ${rowHeight()} items-center gap-3 ${stacked()} py-2`,
     words: "grid min-w-0 flex-1 text-sm",
-    // In the medium weight, as every card row's name.
     name: "truncate font-medium",
     // The grey line wraps, as every row's grey line does: cut, it would hide the end of a row's detail on a phone.
     detail: "text-xs text-pretty text-fg-muted",
@@ -278,11 +264,7 @@ export function AccountRows({ rows: records }: { rows: ReadonlyArray<AccountRow>
   );
 }
 
-/**
- * One record and its side acts (`SideActs`), the rename before the removal, in the form the list decides: their
- * labelled buttons, the removal's in the outlined danger look, or the row's „⋯“. Each opens its dialog or its question
- * on the open state its press sets, and the removal asks the touch from its question's final press.
- */
+/** One record and its side acts, the removal asking the passkey touch from its question's final press. */
 function Row({ record }: { record: AccountRow }) {
   const slots = rowLook();
   const { rename, remove } = record;

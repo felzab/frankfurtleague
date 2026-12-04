@@ -25,11 +25,8 @@ type Act = {
   /** `close` closes the dialog, the sheet or the toast the button stands in, through React Aria's slot for it. */
   slot?: "close";
   /**
-   * Why the act cannot run on the record as it stands: dimmed but reachable, its reason shown by `LockedReason`, and
-   * `onPress` never called. It stands instead of a dialog's trigger, never as one: React Aria's press responders
-   * merge, so a press would open the dialog as well as the reason. Wins over `isDisabled`, since it can say why.
-   * `true` locks it with no reason of its own, where the editor's lock line already says it once: the same look and
-   * the same reach, and a press that answers with nothing.
+   * Why the act cannot run, never on a dialog's trigger, since React Aria merges press responders so that a press would
+   * open the dialog as well; `true` locks it with no reason where the editor's lock line already says one.
    */
   locked?: Copy | true;
   /** The edge the reason opens from: an act's at a row's end unless it stands at a column's start. */
@@ -49,10 +46,8 @@ type ButtonProps =
       "aria-describedby"?: string;
     })
   /**
-   * An icon alone: `label` is its name, which the tooltip shows. One folding a region, such as the rail,
-   * says whether that region stands open and names it by its id. It closes by
-   * `locked` alone: a disabled trigger's tooltip never opens, React Aria's `useFocusable` dropping what the trigger
-   * hands it, and an icon without its tooltip says nothing.
+   * An icon alone, its `label` shown by the tooltip, closed by `locked` alone, since a disabled trigger's tooltip never
+   * opens and an icon without it says nothing.
    */
   | (Act & {
       icon: IconName;
@@ -83,11 +78,8 @@ export function Spinner() {
 type ReasonPress = { ref: RefObject<HTMLButtonElement | null>; onPress: () => void };
 
 /**
- * A locked act's reason, the one tooltip every way it opens: the pointer resting on the button or the keys' focus, as
- * any tooltip opens, and a press or a tap, which React Aria's tooltip leaves to its holder since a touch raises none. A
- * press opens it at once, or keeps the one the pointer raised, and a second press, Escape or leaving closes it; a tap
- * has no leaving of its own, so a press outside stands for it. A tooltip's description lasts only while it is open, so
- * the sentence also stands unseen for the button's `aria-describedby`, read on every visit.
+ * A locked act's reason, opened by a press as well, since a touch raises no tooltip, and standing unseen for
+ * `aria-describedby` too, since a tooltip describes its button only while it is open.
  */
 function LockedReason({
   reason,
@@ -137,9 +129,8 @@ export function Button(props: ButtonProps) {
   const reasonId = useId();
   const isLocked = locked !== undefined;
   const reason = locked === true ? undefined : locked;
-  // `aria-disabled` rather than `isDisabled`: a native `disabled` takes the focus and the hover the reason opens on, and
-  // an icon's name opens on them too. A submit button is a plain one while locked, or the form's Enter and the press
-  // would send it.
+  // `aria-disabled` rather than `isDisabled`, which takes the focus and the hover the reason opens on, and a locked
+  // submit button is a plain one, or the form's Enter would send it.
   const act = {
     type: isLocked ? "button" : type,
     slot,

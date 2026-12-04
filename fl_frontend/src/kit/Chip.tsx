@@ -17,16 +17,10 @@ const chip = tv({
   },
 });
 
-/**
- * What a block carrying a name takes in its typed `chip` prop, one per name unless the block says otherwise. `spoken` is
- * the word a screen reader hears in place of a `label` written as letters, „Disqualifiziert“ for „DQ“.
- */
+/** `spoken` is the word a screen reader hears in place of a `label` written as letters, „Disqualifiziert“ for „DQ“. */
 export type ChipProps = { tone: "success" | "info" | "warn" | "danger" | "neutral"; label: Copy; spoken?: Copy };
 
-/**
- * A status said in one word, which belongs to a name: set directly after it on its line, or in the status column of a
- * list that is a table. A page never places one: the blocks that carry a name render it from their `chip` prop.
- */
+/** A status said in one word, set after the name it belongs to by the block carrying that name, never by a page. */
 export function Chip({ tone, label, spoken }: ChipProps) {
   if (spoken === undefined) {
     return <span className={chip({ tone })}>{label}</span>;

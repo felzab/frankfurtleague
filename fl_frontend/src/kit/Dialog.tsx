@@ -32,10 +32,7 @@ import type { HeldAct, Tone, Trigger } from "./ConfirmDialog";
 import type { DialogAct, DialogDanger } from "./dialogAct";
 import type { HeldOpen } from "./useOpenUntilHidden";
 
-/**
- * A route dialog's title, in the dialog's title slot, which names the dialog; `className` is its look. A server template
- * places it through this export, since React Aria's heading is a client module alone.
- */
+/** A route dialog's title, exported so that a server template can place React Aria's heading, a client module alone. */
 export function DialogTitle({ text, className }: { text: Copy; className: string }) {
   return (
     <Heading
@@ -75,11 +72,8 @@ export function RouteDialogBody({
 }
 
 /**
- * A page shown over the page it was opened from, through Next's intercepting route in a parallel slot: centred, the
- * closing button in its corner, over its `RouteDialogBody`. It stands open while its route does; the closing button,
- * Escape or a press outside it goes Back, which closes it and leaves the page beneath as it was. Always open: Next
- * keeps a departed route in a hidden `Activity`, which hides the overlay's portal with it and runs its effects'
- * cleanup, the scroll lock's included.
+ * A page shown over the page it was opened from through Next's intercepting route, always open, since Next keeps a
+ * departed route in a hidden `Activity`, which hides the overlay's portal and runs its effects' cleanup.
  */
 export function RouteDialog({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -89,10 +83,8 @@ export function RouteDialog({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const box = dialog.current;
     return () => {
-      // Next hides a departed intercepted route rather than unmounting it, and the browser moves focus off a hidden
-      // element only later, so the focus is released here as an unmount releases it, and React Aria gives it back to
-      // the element that opened the dialog, which held it while the pop-up's page was read, the page beneath staying
-      // live for that navigation (`PageContent`).
+      // Next hides a departed route rather than unmounting it, and the browser moves focus off a hidden element only
+      // later, so the focus is released here for React Aria to give back to the element that opened the dialog.
       const focused = box?.ownerDocument.activeElement;
       if (focused instanceof HTMLElement && box?.contains(focused)) focused.blur();
     };
@@ -109,8 +101,7 @@ export function RouteDialog({ children }: { children: ReactNode }) {
         ref={dialog}
         data-kit-focus
         className="relative grid gap-6">
-        {/* In the box's corner, over whatever the first block draws there: Primer's dialog requires the close button
-            and forbids hiding it. */}
+        {/* Over whatever the first block draws in the box's corner. */}
         <div className="absolute -end-3 -top-3 z-10">
           <Button
             icon="close"
@@ -133,10 +124,8 @@ const dialogDangerPart = tv({
 });
 
 /**
- * The act ending the record a dialog edits, asked before it runs as every destructive act is: its button opens the
- * question over the dialog, which React Aria's modal makes inert under it, so the dialog's own act cannot be sent while
- * the question stands, and `isClosed` closes the button while the dialog's own act runs. The question shows its act's
- * refusal and stays open with it; a done act closes it and, through `onDone`, the dialog.
+ * The act ending the record a dialog edits, whose question makes the dialog inert beneath it, while `isClosed` closes
+ * its button as the dialog's own act runs.
  */
 function DangerRow({ danger, isClosed, onDone }: { danger: DialogDanger; isClosed: boolean; onDone: () => void }) {
   const { onConfirm, ...question } = danger.confirm;
@@ -170,16 +159,8 @@ function changedSince(opened: FormData | null, form: HTMLFormElement | null) {
 }
 
 /**
- * The dialog and its form, mounted anew at each opening, so a refusal it showed goes with the dialog and never greets
- * the next opening. A done act closes the dialog and says itself in a toast, `done` or the note its answer brings on
- * what else the write moved; a refused one stays with its input kept, each field's message under its field and the
- * reason in the status line beside the acts, as a Konto box shows it. A press outside never closes it; Escape and
- * „Zurück“ ask before they drop typed input, and are both closed while the act runs, as a question's are, because a
- * refusal is the dialog's to show and nowhere else stands to show it. An act behind the passkey touch sends its dry run
- * here, a refusal on its field, and a passing one sends the inputs past the dialog (`send`), which closes, its answer a
- * toast (`Dialog`). The act ending the record, where the dialog has one, stands as its own part after the inputs and
- * above the footer (`DangerRow`), apart from „Zurück“ and the save, and before the sentence and the facts of the
- * dialog's own act, which stay directly over its two buttons.
+ * The dialog and its form, mounted anew at each opening so that a refusal never greets the next one, Escape and
+ * „Zurück“ asking before they drop typed input and closed while the act runs, whose refusal is the dialog's to show.
  */
 function ActDialog({
   title,
@@ -204,7 +185,7 @@ function ActDialog({
   opened: HeldOpen;
   /** The act's `run`, or for an act behind the passkey touch its dry run alone. */
   run: (formData: FormData) => Promise<ActionAnswer>;
-  /** Sends the inputs past this dialog once the dry run passed, closing it: an act behind the touch (`Dialog`). */
+  /** Sends the inputs past this dialog once the dry run passed, closing it: an act behind the touch. */
   send: ((formData: FormData) => void) | null;
 }) {
   const close = () => opened.onOpenChange(false);
@@ -326,18 +307,8 @@ type Opening<T extends Tone> =
     } & HeldAct);
 
 /**
- * One act done where its record shows, in a centred dialog: its title, its few inputs, „Zurück“ and its
- * verb. A record's creation opens it over its list, or from the create entry of a field choosing among its
- * records. The verb sends the inputs to `run` through the one form wrapper: a done act closes the dialog and says
- * itself in a toast, its verb's done word or the note its answer brings, in the warn tone where the answer marks it
- * `warn`, and a refused one leaves it open with the input kept and the refusal shown.
- *
- * An act behind the passkey touch (`DialogAct`'s `touch`) asks it from the same press, once the browser's own check
- * has passed and then the act's dry run, with the dialog standing and a refusal on its field. A passing dry run closes
- * the dialog for good, as an identity check is asked with no modal standing: React Aria's modal makes the rest of the
- * page inert, and a password manager draws its prompt in the page. The touch and the act follow, the answer a toast,
- * the trigger busy until it lands, or the press of the holder of the open state, which hands its own transition for it
- * (`HeldAct`); a sheet the person closed says nothing, and the inputs are typed anew at the next opening.
+ * One act done where its record shows, in a centred dialog, a touched act's passing dry run closing it before the
+ * touch, since its modal makes the page inert and a password manager draws its prompt in the page.
  */
 export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening<T>) {
   const { act, trigger, open, touch, run, transition, ...form } = props;
@@ -347,8 +318,8 @@ export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening
   const [isRunning, startRun] = transition ?? ownRun;
   const touched = usePasskeyTouch(touch !== undefined);
   const done = COPY.shared.toast.done[act.verb];
-  // The touch's slot takes its act's dry run alone (`DialogAct`), so every touched dialog judges its input first, with
-  // the dialog standing; the order is the hook's (`usePasskeyTouch`), split at the close between the two.
+  // The touch's slot takes its act's dry run alone, so every touched dialog judges its input first, with the dialog
+  // standing.
   const judgedRun = touch === undefined ? run : (formData: FormData) => run(formData, true);
   const sent = answering(touched(run), router.refresh);
   const send =

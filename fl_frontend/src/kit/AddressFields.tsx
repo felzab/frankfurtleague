@@ -11,11 +11,8 @@ const WORDS = COPY.shared.address;
 type AddressField = "street" | "house_number" | "postcode" | "district" | "city";
 
 /**
- * An address's lines, in a create dialog and an editor's box alike, on a venue and a club: the street and its number,
- * the postcode and its town, each pair one line of the address, sharing a row at every width, the postcode before its
- * town as a German address writes it, and the district. Each box posts under its own name, which its form holds to its
- * lane's rules; an editor's draft holds the values through `draft`, a form holding its typed text itself names each box
- * and keeps its text through `box`, and without a draft a new address starts in the league's town.
+ * An address's boxes, the postcode before its town as a German address writes it, and without a draft a new address
+ * starting in the league's town.
  */
 export function AddressFields({
   draft,
