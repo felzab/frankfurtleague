@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 
 import { Button as AriaButton } from "react-aria-components/Button";
 import { ProgressBar } from "react-aria-components/ProgressBar";
@@ -85,23 +85,31 @@ function LockedReason({
   reason,
   reasonId,
   edge,
+  name,
   children,
 }: {
-  reason: Copy;
+  reason: Copy | undefined;
   reasonId: string;
   edge: "start" | "end";
-  children: (press: ReasonPress) => ReactElement;
+  /** The button's label, which the tooltip is handed until a first reason, since it asks for words even while off. */
+  name: Copy;
+  children: (press?: ReasonPress) => ReactElement;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [isOpen, setOpen] = useOpenUntilHidden();
-  const isHeld = useRef(false);
+  const [isHeld, setHeld] = useState(false);
+  // The last reason, which the tooltip keeps while it fades as the lock lifts.
+  const [said, setSaid] = useState(reason ?? name);
+  if (reason !== undefined && reason !== said) setSaid(reason);
   const onOpenChange = (open: boolean) => {
-    if (!open) isHeld.current = false;
+    if (!open) setHeld(false);
     setOpen(open);
   };
+  // A lifted lock closes its reason, which no blur does while the tooltip is off, so a later lock never shows it unasked.
+  if (reason === undefined && isOpen) onOpenChange(false);
   const onPress = () => {
-    isHeld.current = !isHeld.current;
-    setOpen(isHeld.current);
+    setHeld(!isHeld);
+    setOpen(!isHeld);
   };
   const close = () => onOpenChange(false);
   // At the press's start too: the hook's own end waits on a click, which a phone's tap on nothing need not send.
@@ -109,16 +117,19 @@ function LockedReason({
   return (
     <>
       <Tooltip
-        label={reason}
+        label={said}
         placement={`top ${edge}`}
+        isDisabled={reason === undefined}
         held={{ isOpen, onOpenChange }}>
-        {children({ ref, onPress })}
+        {children(reason === undefined ? undefined : { ref, onPress })}
       </Tooltip>
-      <span
-        id={reasonId}
-        hidden>
-        {reason}
-      </span>
+      {reason !== undefined && (
+        <span
+          id={reasonId}
+          hidden>
+          {reason}
+        </span>
+      )}
     </>
   );
 }
@@ -182,14 +193,16 @@ export function Button(props: ButtonProps) {
       </AriaButton>
     );
 
-  if (reason !== undefined)
-    return (
-      <LockedReason
-        reason={reason}
-        reasonId={reasonId}
-        edge={lockedEdge}>
-        {draw}
-      </LockedReason>
-    );
-  return props.icon !== undefined ? <Tooltip label={label}>{draw()}</Tooltip> : draw();
+  // An icon's name closes on a press, which a held tooltip cannot, so an icon alone is drawn anew as a reason comes.
+  if (props.icon !== undefined && reason === undefined) return <Tooltip label={label}>{draw()}</Tooltip>;
+  // One tree whether locked or not, so that a button its own act locks or frees stays one element and keeps the focus.
+  return (
+    <LockedReason
+      reason={reason}
+      reasonId={reasonId}
+      edge={lockedEdge}
+      name={label}>
+      {draw}
+    </LockedReason>
+  );
 }
