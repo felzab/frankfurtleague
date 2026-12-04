@@ -105,8 +105,8 @@ export async function mailCapped(
 export const NO_ROW_LIMIT = Number.MAX_SAFE_INTEGER;
 
 /**
- * The sign-in store's rows of one address the library's own deletion leaves: its code row, its keyed count of mails, and
- * with an account its passkeys and outstanding deletion tokens.
+ * The sign-in store's rows of one address the library's own deletion leaves: its code row, its keyed count of mails
+ * asked, and with an account its passkeys and outstanding deletion tokens.
  */
 export async function deleteSignInRowsOf(
   adapter: Pick<DBTransactionAdapter, "deleteMany">,
