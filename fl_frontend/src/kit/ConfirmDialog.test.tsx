@@ -67,7 +67,7 @@ describe("the kit's confirmation", () => {
     expect(descriptionOf(screen.getByRole("alertdialog"))).toBe(COPY.kader.deregisterConsequence);
   });
 
-  // The harm: a screen reader opening a swap's question hears its title and not whom the swap mails.
+  // The harm: a screen reader opening a question with facts and no consequence hears its title and not its facts.
   it("is described by its facts where it has no consequence", async () => {
     renderUnderNext(
       <ConfirmDialog

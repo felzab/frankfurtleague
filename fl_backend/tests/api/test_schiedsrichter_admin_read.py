@@ -9,7 +9,7 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.schiedsrichter.admin_router import get_schiedsrichter, get_schiedsrichter_by_id
-from app.api.schiedsrichter.services import state_of
+from app.api.schiedsrichter.services import owes_reactivation_mint, state_of
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import confirmed_schiedsrichter_document, schiedsrichter_document
@@ -40,6 +40,16 @@ def link(deadline: str) -> dict[str, Any]:
 )
 def test_where_an_entry_stands(einwilligung: Mapping[str, Any] | None, confirmation: Mapping[str, Any], state: str):
     assert state_of(einwilligung=einwilligung, confirmation=confirmation, today=TODAY) == state
+
+
+def test_bringing_back_a_schiedsrichter_whose_stored_address_the_rule_refuses_mints_no_link():
+    """A record stored before the rule moved: a mint would queue a mail nobody receives and restart the deletion clock."""
+
+    stored = schiedsrichter_document(
+        ObjectId(), email="no-address", name="Dora Dietz", default_payment=20, einwilligung=None, inactive_since="2026-11-01"
+    )
+
+    assert owes_reactivation_mint(stored=stored) is False
 
 
 ANNA_OID = ObjectId("6890a1b2c3d4e5f608510001")
