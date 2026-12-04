@@ -46,7 +46,7 @@ describe("a box's rule read off its lane's input", () => {
     const patterns = Object.entries(inputs).flatMap(([name, value]) => {
       if (!(value instanceof RegExp)) return [];
       if (/(?:Phone|PhoneOne)RegExp$/u.test(name)) return [{ name, value, example: COPY.shared.field.examplePhone }];
-      return name.endsWith("NummerOneRegExp") ? [{ name, value, example: COPY.shared.field.exampleDigits }] : [];
+      return /Nummer(?:One)?RegExp$/u.test(name) ? [{ name, value, example: COPY.shared.field.exampleDigits }] : [];
     });
     expect(patterns).not.toHaveLength(0);
     expect(
