@@ -314,18 +314,17 @@ function sonderereignisOf(sonderereignis: FLSonderereignis, names: Names): Copy 
 
 /**
  * What befell the match, for the callout under its head: what happened, and under it what that means for the
- * result; `null` where the match is simply played. A no-show's consequence names the side that turned up.
+ * result; `null` where the match is simply played. A no-show says nothing more, its awarded score standing above it.
  */
-export function eventOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">): { title: Copy; text: Copy } | null {
+export function eventOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ergebnis">): { title: Copy; text?: Copy } | null {
   const sonderereignis = spiel.sonderereignis;
   if (sonderereignis === null) return null;
   const title = sonderereignisOf(sonderereignis, namesOf(spiel));
   const { consequence } = COPY.spielplan.sonderereignis;
   switch (sonderereignis) {
     case "nichtantreten_team1":
-      return { title, text: consequence.nichtantreten(sidesOf(spiel).team2.name) };
     case "nichtantreten_team2":
-      return { title, text: consequence.nichtantreten(sidesOf(spiel).team1.name) };
+      return { title };
     case "abgebrochen":
       return { title, text: spiel.ergebnis === null ? consequence.abgebrochenOpen : consequence.abgebrochenScored };
     case "ausgefallen":

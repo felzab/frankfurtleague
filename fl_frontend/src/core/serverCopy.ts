@@ -700,10 +700,7 @@ export const SERVER_COPY = catalogue({
       eyebrow: "Bei Anliegen",
       title: (withSchool: boolean) => (withSchool ? "Zwei Wege zu uns" : "Wege zu uns"),
       school: { title: "Deine Schule will antreten" },
-      question: {
-        title: "Du hast eine Frage",
-        text: "Zum Spielbetrieb, zu einer Bewerbung oder zur Liga: Schreib uns. Wir melden uns schnellstmöglich.",
-      },
+      question: { title: "Du hast eine Frage" },
       support: "Du willst die Liga unterstützen",
     },
 

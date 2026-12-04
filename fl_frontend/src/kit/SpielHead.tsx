@@ -160,7 +160,7 @@ export type SpielPopupContent = {
   act: ReactElement;
   head: SpielHeadProps;
   facts: ReadonlyArray<Fact>;
-  sonderereignis: { title: Copy; text: Copy } | null;
+  sonderereignis: { title: Copy; text?: Copy } | null;
 };
 
 async function PopupBody({ popup }: { popup: Promise<SpielPopupContent> }) {

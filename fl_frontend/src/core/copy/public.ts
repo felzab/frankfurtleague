@@ -13,7 +13,6 @@ const PASSKEY_REQUIRED = "Die Verwaltung ist erst mit einem Passkey erreichbar."
 export const PUBLIC_COPY = catalogue({
   /** The public application form's own words; what the administration names alike stands in `team`. */
   bewerbung: {
-    schoolDescription: "Die Schulen, die schon mitgespielt haben",
     schoolNotListed: "Meine Schule ist nicht in der Liste",
     teamNameDescription: "Kurz, wie das Team genannt wird",
     stufengroesseDescription: "Wie viele im Abi-Jahrgang sind",

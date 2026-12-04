@@ -512,7 +512,6 @@ export const COPY = catalogue({
     /** The select in the Trainer's box, whose two other entries are `seatName`'s. */
     trainerAlso: {
       label: "Übernimmt zugleich",
-      description: "Eine Person kann 2\u00A0Rollen haben.",
       none: "Kein weiterer Sitz",
     },
   },
@@ -547,10 +546,9 @@ export const COPY = catalogue({
       abgebrochen: "Abgebrochen",
       annulliert: "Annulliert",
       /**
-       * What the event means for the result, under its name in the pop-up's callout, which the name does not
-       * repeat: a match called off or struck out awards nothing, a no-show awards the side that turned up the
-       * forfeit the season's rules set, which the score shows, and an abandoned match owes a result until one is
-       * entered.
+       * What the event means for the result, under its name in the match's callout and in its mail: a match called off
+       * or struck out awards nothing, and an abandoned match owes a result until one is entered. A no-show's award, the
+       * forfeit the season's rules set, is the mail's alone, since the callout stands under the score that shows it.
        */
       consequence: {
         notScored: "Das Spiel wird nicht gewertet.",
