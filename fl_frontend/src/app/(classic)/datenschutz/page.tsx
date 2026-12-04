@@ -32,12 +32,7 @@ const paragraph = (...text: ProseText): ProseBlock => ({ kind: "paragraph", text
 
 export const metadata = pageMetadata(ROUTES.privacyNotice, { description: SERVER_COPY.description.privacyNotice });
 
-/**
- * The privacy notice: under its head, which names the day its words took effect, its first layer as a plain list, then
- * each processing in its section, the retention table, and the rights with the objection set apart.
- * Every figure the code holds is read from it, the frontend's and the ones the backend publishes, so the notice states
- * the bound the code keeps.
- */
+/** Every figure is read from the constant the code keeps, the backend's published ones included, so the notice states the bound. */
 export default function PrivacyNoticePage() {
   const { firstLayer, administration, erasure, retention, rights } = words;
   const sections: ReadonlyArray<ProseSection> = [

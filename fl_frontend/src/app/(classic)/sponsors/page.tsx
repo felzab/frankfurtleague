@@ -11,10 +11,6 @@ import { pageMetadata } from "@/shared/utils/metadata";
 
 export const metadata = pageMetadata(ROUTES.sponsors, { description: SERVER_COPY.description.sponsors });
 
-/**
- * The sponsors page: each sponsor an equal tile, its logo over its short name, linking to its
- * site; beneath, the door for whoever wants to support the league, its one act the league's address.
- */
 export default function SponsorsPage() {
   const words = SERVER_COPY.landing;
   return (

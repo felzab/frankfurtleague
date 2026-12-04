@@ -15,13 +15,10 @@ const { arriveAs } = signedInRequest();
 
 const { default: AccountSecurityPage } = await import("./page");
 
-/** The page as the visitor signed in gets it, drawn on the server. */
 const drawn = (): Promise<HTMLElement> => drawnOnServer(underNext(<AccountSecurityPage />, { pathname: "/account/security" }));
 
-/** Each box's title, in the order the page draws them. */
 const titlesOf = (page: HTMLElement) => [...page.querySelectorAll("section h2")].map((title) => title.textContent);
 
-/** The reason a locked button names for its press, which the button's description points to. */
 const lockedReasonOf = (page: HTMLElement, label: string): string | null | undefined => {
   // By its words: the row's side act is its labelled button, the „⋯“ drawing its entries only once opened.
   const button = [...page.querySelectorAll("button")].find((candidate) => candidate.textContent === label);
@@ -50,7 +47,6 @@ describe("Sicherheit", () => {
   });
 });
 
-/** Whether the page offers „Alle anderen abmelden“. */
 const offersSignOut = (page: HTMLElement) =>
   [...page.querySelectorAll("button")].some(
     (button) => button.textContent === COPY.shared.withObject(ACCOUNT_COPY.devices.allOthers, "signOut"),

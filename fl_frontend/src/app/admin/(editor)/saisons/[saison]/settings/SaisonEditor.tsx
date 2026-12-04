@@ -48,41 +48,32 @@ const TIEBREAK: readonly Option[] = [
 
 const STUFEN = Object.values(FLSpielerStufe).map((stufe) => ({ id: stufe, label: { record: stufe } }));
 
-/** One club of the season as the swap and the replacement list it. */
 export type SaisonTeam = { id: string; name: string; gruppe: string };
 
-/** What the season holds beyond its fields: where it stands, its draw, and what the editor's acts read. */
 export type SaisonFacts = {
   /** The season's start has passed, which fixes its scoring, its seeding and its clubs. */
   begun: boolean;
   /** A match of it has taken place, which fixes its start. */
   takenPlace: boolean;
-  /** The site shows this season. */
   isCurrent: boolean;
-  /** The season the site shows, which the switch onto this one leaves; `null` before the league's first. */
+  /** `null` before the league's first season. */
   siteShows: string | null;
-  /** The Spielplan the season holds, counted off its stored matchdays and fixtures as the draw's writes judge them. */
+  /** Counted off the stored matchdays and fixtures, as the draw's writes judge them. */
   spielplan: { spieltage: number; spiele: number; drawnOn: CalendarDay } | null;
   /** Why the draw and each danger act cannot run now, by the refusal its write would answer, which the read serves. */
   locked: { activate?: Copy; create?: Copy; undraw?: Copy };
 };
 
-/** The registration links: their table's head and each team's row, and how many teams the press would mail. */
 export type SaisonLinks = { head: TableHead; rows: readonly TableRow[]; mailed: number };
 
-/** A club as a picker lists it, „Lessing · Gruppe A“. */
 const optionOf = (team: SaisonTeam): Option => ({
   id: team.id,
   label: COPY.shared.line([{ record: team.name }, COPY.shared.season.gruppe(team.gruppe)]),
 });
 
-/**
- * What the swap and the replacement are handed of the season: whether it has begun, which locks both, their lock line
- * saying so once.
- */
+/** The start locks both the swap and the replacement, and the editor's lock line says so once. */
 type SeasonState = { begun: boolean };
 
-/** The group swap: two clubs of different groups. */
 function Swap({ saison, teams, begun }: { saison: string; teams: readonly SaisonTeam[] } & SeasonState) {
   const [first, setFirst] = useState<string | null>(null);
   const [second, setSecond] = useState<string | null>(null);
@@ -124,7 +115,6 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
   );
 }
 
-/** The replacement: a club leaving the season, and the club taking over. */
 function Replacement({
   saison,
   teams,
@@ -177,13 +167,6 @@ function Replacement({
   );
 }
 
-/**
- * The season editor: its dates, its rules and its two windows, saved together from the editor's bar; then its draw,
- * its group swap, its replacement and its registration links, each an act of its own box, which a finished season's
- * page leaves out, a box holding nothing else going with its act; its irreversible acts, the
- * draw's removal and the switch of the site onto it, in the danger rows behind the passkey touch, each
- * closed with its reason where its write would refuse it now.
- */
 export function SaisonEditor({
   saison,
   title,
@@ -202,10 +185,10 @@ export function SaisonEditor({
   title: PageTitle;
   chip: ChipProps;
   record: EditorRecord<SaisonValues>;
-  /** What the save's lane asks of its boxes, read on the server. */
+  /** Read on the server, where the save's lane is. */
   rules: BoxRules;
   facts: SaisonFacts;
-  /** Every shape the draw admits beside the season's other rules, which the qualifiers are offered from. */
+  /** Every shape the draw admits, which the qualifiers are offered from. */
   shapes: readonly FLSpielplanShape[];
   teams: readonly SaisonTeam[];
   incoming: readonly { id: string; name: string }[];
@@ -241,7 +224,6 @@ export function SaisonEditor({
   // the start, so the start's reason covers it.
   const locks: LockReason[] = [...(facts.begun ? (["sinceStart"] as const) : []), ...(drawn ? (["byDraw"] as const) : [])];
 
-  // The draw's counts: its box's facts, and what its removal deletes, which that question counts under its sentence.
   const drawCounts =
     facts.spielplan === null
       ? []
@@ -529,7 +511,6 @@ export function SaisonEditor({
               bare
             />
           }>
-          {/* Left out on a finished season's page, the table standing alone as the box's facts. */}
           {isClosed ? undefined : (
             <SectionAct
               acts={[
@@ -572,7 +553,6 @@ export function SaisonEditor({
           } satisfies DangerAct,
         ]
       : []),
-    // The site's own season has no switch onto it.
     ...(facts.isCurrent
       ? []
       : [

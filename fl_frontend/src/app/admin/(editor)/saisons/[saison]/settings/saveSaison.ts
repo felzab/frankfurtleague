@@ -18,13 +18,9 @@ const rules = shape.rules.shape;
 const [bewerbungShape] = shape.bewerbung.options;
 const [registrierungShape] = shape.registrierung.options;
 
-/**
- * A box's value as the editor holds it, held to the write's own rule, which decides what it takes: a cleared date the
- * season must hold, refused as required, or a choice outside the rule's closed set.
- */
+/** Holds a box to the write's own rule, so a cleared date the season must hold is refused as required. */
 const fromBox = <Box, Rule extends z.ZodType>(rule: Rule) => z.preprocess((value: Box) => value, rule);
 
-/** A window's day: an empty box is no day. */
 const day = <Stored extends z.ZodType>(stored: Stored) => z.union([stored, z.null()]);
 
 const SaveSaison = z.object({
@@ -58,14 +54,10 @@ const SaveSaison = z.object({
 
 type Changes = z.output<typeof SaveSaison>["changes"];
 
-/** A change where the editor sent one, else the stored value: a cleared day is a change to none. */
+/** A cleared day is a change to none, so only `undefined` keeps the stored value. */
 const either = <T>(changed: T | undefined, stored: T): T => (changed === undefined ? stored : changed);
 
-/**
- * The season as it stands with the editor's changes over it: the write replaces the whole season, so every field the
- * editor left alone is sent as it is stored. A window with neither day is none, and one with a single day lacks the
- * other.
- */
+/** The write replaces the whole season, so every field the editor left alone is sent as it is stored. */
 function payloadOf(saison: FLSaisonAdmin, changes: Changes): Omit<FLPatchSaisonPayload, "version"> | LaneAnswer<never> {
   const stored = saison.rules;
   const bewerbungStart = either(changes["bewerbung.start"], saison.bewerbung?.start ?? null);
@@ -101,9 +93,8 @@ function payloadOf(saison: FLSaisonAdmin, changes: Changes): Omit<FLPatchSaisonP
 }
 
 /**
- * Saves the season editor's changes, answering the season's new version, which the editor takes as its own. The
- * version sent is the one the editor was read at: where the season has changed since, a draw or a swap included, the
- * write refuses the save as stale rather than writing over it.
+ * The version sent is the one the editor was read at, so where the season has changed since, a draw or a swap included,
+ * the write refuses the save as stale rather than writing over it.
  */
 export const saveSaison = action({
   lane: "admin",

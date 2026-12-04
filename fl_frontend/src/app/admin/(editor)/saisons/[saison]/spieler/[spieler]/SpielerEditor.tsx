@@ -29,13 +29,6 @@ import type { SpielerValues } from "./spielerValues";
 const WORDS = ADMIN_COPY.spieler;
 const OBJECT = COPY.shared.spieler;
 
-/**
- * The Spieler editor: the person's own facts and their squad row, saved together from the editor's bar; what the person
- * agreed to, which only they change; and the danger box taking the row out of the squad, or bringing an ausgetragen
- * one back. The team stands as a fact, since no player moves between teams, and so does the address, which only an
- * address change moves. Once the season has finished, its squad row stands locked and the danger box is left out, as
- * the writes refuse both, the lock line saying why, and the person's own facts stay open.
- */
 export function SpielerEditor({
   title,
   chip,
@@ -55,21 +48,20 @@ export function SpielerEditor({
   chip?: ChipProps;
   record: EditorRecord<SpielerValues>;
   saison: string;
-  /** The season has finished, which fixes the squad row. */
+  /** The write refuses every change to a finished season's squad row, while the person's own facts stay open. */
   ended: boolean;
-  /** The Person box's fact: the address. */
+  /** The address stands as a fact, since only an address change moves it. */
   person: readonly Fact[];
-  /** The Kader box's facts: the team, and the day an ausgetragen row left. */
+  /** The team stands as a fact, since no player moves between teams. */
   kader: readonly Fact[];
+  /** Facts alone, since only the person changes what they agreed to. */
   einwilligung: readonly Fact[];
-  /** What the save's lane asks of its boxes, read on the server. */
+  /** Read on the server, where the save's lane is. */
   rules: BoxRules;
-  /** The position's and the level's choices, each opening on the empty box. */
   positions: readonly Option[];
   stufen: readonly Option[];
-  /** Each role another live row of the squad holds, standing in its list closed. */
   takenRollen: readonly FLSpielerRolle[];
-  /** The danger box's one act; a return that takes back a role given away since is closed, the row keeping that role. */
+  /** A return that takes back a role given away since is closed, the row keeping that role. */
   danger: { kind: "deregister" } | { kind: "reactivate"; locked?: Copy };
 }) {
   const editor = useEditor(record, (change) => saveSpieler({ ...change, saison }));

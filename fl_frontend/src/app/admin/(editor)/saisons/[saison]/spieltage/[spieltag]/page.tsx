@@ -18,10 +18,7 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/saisons/[saison]/spieltage/[spieltag]">;
 
-/**
- * The matchday the address names, as every season page reads its record: `null` for a malformed id, for none by it,
- * and for one of another season.
- */
+/** `null` too for a matchday of another season than the address names. */
 async function findSpieltag(params: Props["params"]): Promise<FLSpieltagAdminResponse | null> {
   const spieltag = await adminIdParamOf(params, "spieltag");
   const { saison } = await params;

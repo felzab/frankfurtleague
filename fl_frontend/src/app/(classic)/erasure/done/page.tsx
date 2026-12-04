@@ -6,10 +6,7 @@ import { pageMetadata } from "@/shared/utils/metadata";
 // Titled by the card it draws, so the tab names the end the page shows rather than the act that led there.
 export const metadata = pageMetadata(ROUTES.accountErased, { title: ACCOUNT_COPY.erasure.done });
 
-/**
- * `/erasure/done`, the deletion's done state: the page the deletion's action leads to once the account and its
- * session are gone, reading nothing, so it renders under no session at all.
- */
+/** Reads nothing, since the account and its session are gone by the time the deletion leads here. */
 export default function AccountErasedPage() {
   return (
     <ClassicStatusPage

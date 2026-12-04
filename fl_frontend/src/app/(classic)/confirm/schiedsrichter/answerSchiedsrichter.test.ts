@@ -10,8 +10,6 @@ import { thrownRedirect } from "@/test-support/thrownRedirect";
 
 import { END, LINK_INVALID } from "../ends";
 
-// The two writes an answer makes, each answered with the empty body the backend sends; any other request goes
-// unanswered and fails its case.
 const backend = serveBackend(({ method, path }) =>
   method === "POST" && (path === "/schiedsrichter/confirmation" || path === "/schiedsrichter/confirmation/decline")
     ? new Response(null, { status: 204 })
@@ -25,10 +23,8 @@ const TOKEN = "not-a-real-token";
 
 const DONE = ROUTES.schiedsrichterConfirmationDone.path();
 
-/** Where a press led, Next's redirect thrown past the action naming the done page. */
 const ledTo = async (press: Promise<unknown>) => (await thrownRedirect(press)).address;
 
-/** The confirmation's press, with the labels the page carries beside its boxes. */
 const confirmation = (media?: "on") =>
   posted({
     act: "primary",
@@ -52,8 +48,7 @@ describe("the referee's answer", () => {
         body: { token: TOKEN, birth_date: "2000-01-01", scope: "internal", media, text_versions: SCHIEDSRICHTER_TEXT_VERSIONS },
       })),
     );
-    // The next person at a shared browser opening the plain address meets no earlier link: its cookie is deleted on the
-    // page's own path, the path it was set on.
+    // The next person at a shared browser opening the plain address meets no earlier link.
     expect(forgottenLinks()).toStrictEqual([{ value: undefined, path: ROUTES.schiedsrichterConfirmation.path() }]);
   });
 

@@ -27,7 +27,7 @@ type Props = PageProps<"/admin/saisons/[saison]/spieler/[spieler]">;
 const WORDS = ADMIN_COPY.spieler;
 const CONSENT = ADMIN_COPY.einwilligung;
 
-/** The squad row the address names: `null` for a malformed id, and for a person out of that season's squad. */
+/** `null` too for a person out of that season's squad. */
 async function findSpieler(params: Props["params"]) {
   const id = await adminIdParamOf(params, "spieler");
   if (id === null) return null;
@@ -42,12 +42,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/** The Person box's fact: the address, a mail link to the person. */
 function personFacts({ person }: FLSpielerSaisonAdminResponse): Fact[] {
   return [{ label: COPY.shared.emailAddress, link: { href: `mailto:${person.email}`, label: { record: person.email } } }];
 }
 
-/** The Kader box's facts: the team, and for an ausgetragen row the day it left. */
 function kaderFacts({ kader }: FLSpielerSaisonAdminResponse): Fact[] {
   return [
     { label: COPY.shared.facts.team, value: kader.team_name === null ? COPY.shared.noValue : { record: kader.team_name } },
@@ -57,7 +55,7 @@ function kaderFacts({ kader }: FLSpielerSaisonAdminResponse): Fact[] {
   ];
 }
 
-/** What the person agreed to, in the words they chose it in. */
+/** In the words the person chose it in. */
 function einwilligungFacts({ person: { einwilligung } }: FLSpielerSaisonAdminResponse): Fact[] {
   return [
     { label: CONSENT.nameOnSite, value: { record: SPIELER_WORDINGS.scope.options[einwilligung.scope] } },
@@ -66,7 +64,6 @@ function einwilligungFacts({ person: { einwilligung } }: FLSpielerSaisonAdminRes
   ];
 }
 
-/** A player's editor in one season, on its one read and its one save over the person and their squad row. */
 export default async function SpielerEditorPage({ params }: Props) {
   const located = await findSpieler(params);
   if (located === null) notFound();

@@ -2,12 +2,11 @@ import { IDEMPOTENCY_KEY_FIELD } from "@/core/idempotencyKey";
 
 import type { FLKontaktSeat } from "@/core/generated/client/types";
 
-/** What the boxes post, each under its dotted name, a box not shown posting nothing. */
 type Posted = Readonly<Record<string, unknown>>;
 
 const orNull = (value: unknown): unknown => (value === "" || value === undefined ? null : value);
 
-/** A digit box's text as its figure: an empty box no value, anything but digits the text, which the rule refuses. */
+/** Anything but digits stays text, so the write's rule refuses it under its box. */
 function figure(value: unknown): unknown {
   if (typeof value !== "string") return orNull(value);
   return /^\d+$/.test(value) ? Number(value) : orNull(value);
@@ -21,9 +20,8 @@ const seatOf = (posted: Posted, seat: FLKontaktSeat) => ({
 });
 
 /**
- * The boxes as the write spells an application. The new school's fields stand only while its switch does, so posted they
- * are the school and the picker's club counts for nothing: never both, which `bewerbung_submission_subject_unresolved`
- * refuses. A seat the Trainer also holds has no boxes: it is the Trainer's own details, which the write holds equal.
+ * The new school's fields post only while its switch stands, so posted they outrank the picker's club, which the write
+ * refuses beside them; a seat the Trainer also holds has no boxes and takes the Trainer's details, which the write holds equal.
  */
 export function applicationOf(raw: unknown): unknown {
   if (typeof raw !== "object" || raw === null) return raw;
@@ -55,7 +53,6 @@ export function applicationOf(raw: unknown): unknown {
       trainer,
       ansprechperson: also === "ansprechperson" ? trainer : seatOf(posted, "ansprechperson"),
       stellvertretung: also === "stellvertretung" ? trainer : seatOf(posted, "stellvertretung"),
-      // „Kein weiterer Sitz“ posts the empty entry.
       trainer_is_also: orNull(also),
     },
     trikot: { existing_set: posted["trikot.existing_set"], wunschfarbe: orNull(posted["trikot.wunschfarbe"]) },

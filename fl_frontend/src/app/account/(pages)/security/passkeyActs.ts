@@ -18,16 +18,11 @@ import { PasskeyNameSchema } from "@/features/passkeys/schemas";
 
 const PasskeyId = z.string().min(1).max(64);
 
-/** What a removal ended: this device's session, which the page then leaves, or other devices' alone. */
 type Removed = "thisDevice" | "otherDevices";
 
 /**
- * Removes the passkey and every session it signed in with, the one this request arrived with among them where the
- * touch answered with this passkey: a session the removed passkey made is no session of a passkey the account holds.
- * Where that ended this device's own session the body records no write and renders nothing again, since the page would
- * render under a session that is gone: the page leaves by a document load. Otherwise it reads the page again itself,
- * the sign-in store holding what changed. The notice mail is owed behind the response, so its write counts as none of
- * this action's.
+ * A session the removed passkey made is no session of a passkey the account holds, so it ends too; where that is this
+ * device's, nothing renders again under the gone session, and the page leaves by a document load.
  */
 export const removePasskeyAction = action({
   lane: "person",
@@ -47,6 +42,7 @@ export const removePasskeyAction = action({
     if (removal === "absent" || removal === "last") return { ok: false, reason: COPY.shared.failure.stale };
 
     const { email } = served.user;
+    // Behind the response, so the mail's write counts as none of this action's.
     afterTheResponse(() => notifyPasskey("passkey_erased", email));
     if (thisDevice) return { ok: true, value: "thisDevice" satisfies Removed };
     refresh();
@@ -54,11 +50,7 @@ export const removePasskeyAction = action({
   },
 });
 
-/**
- * The plugin checks the row is the caller's own before it writes. Off the touch's fixed list, which names the acts
- * handing access over, a seat's write and a referee's entry and save among them, each storing the address an area is
- * handed to: a name changes none.
- */
+/** The plugin checks the row is the caller's own, and a name hands no access over, so the rename stands off the touch's list. */
 export const renamePasskeyAction = action({
   lane: "person",
   claim: "account",

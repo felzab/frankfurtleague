@@ -10,10 +10,7 @@ const words = SERVER_COPY.legal.legalNotice;
 
 export const metadata = pageMetadata(ROUTES.legalNotice, { description: SERVER_COPY.description.legalNotice });
 
-/**
- * The Impressum under § 5 DDG: who provides the site, who represents it, how to reach it, its register entry and its
- * licence. A plain centred page, five short sections needing no contents list.
- */
+/** The Impressum § 5 DDG requires, five short sections that need no contents list. */
 export default function LegalNoticePage() {
   const { provider, representation, contact, register, licence } = words;
   return (

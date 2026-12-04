@@ -33,36 +33,24 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.kontaktConfirmation;
 
-/**
- * `/confirm/kontakt`, the link a contact seat's mail carries, an application's or a team's season row's, on the
- * mailed-page template: the question, with „Eintrag bestätigen“ and the refusal „Widersprechen“; a closed row's
- * objection alone; the done states; the link opened again, saying what the person did and on which day; and the link no
- * longer valid, an expired, mistyped or tampered link and a decided application's seat alike.
- */
 export default function KontaktConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
 
-/** A view that still names its seat: the question's, and a closed row's objection. */
 type SeatView = FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast;
 
-/** Every seat one answer on this link writes, which the page names as the mail named them. */
 const seatsOf = ({ seat, also_seat: also }: SeatView) => (also === null ? [seat] : [seat, also]);
 
-/**
- * For whom the person stands, in which season and as what: a season row's seat is entered for a team, which the league
- * named. An application's school is left out, as its mails leave it out: anyone sending the form types it.
- */
+/** A season row's team is named by the league, but an application's school is left out, since anyone sending the form types it. */
 const standsFor = (view: SeatView): Fact[] => [
   ...(view.record === "saison" ? [{ label: COPY.shared.facts.team, value: { record: view.schule } }] : []),
   { label: COPY.shared.saison, value: { record: view.saison_id } },
   { label: SERVER_COPY.mail.bewerbung.registeredAs, value: COPY.team.seatsHeld(seatsOf(view)) },
 ];
 
-/** The objection's question, „Eintrag widersprechen?“, over what the page says an objection does to this seat. */
 const objection = (consequence: Copy) => ({ verb: "oppose", subject: COPY.shared.entry, consequence }) as const;
 
-/** A season row whose season ended or whose club left: it takes no confirmation, so the page offers the objection alone. */
+/** A season row whose season ended or whose club left takes no confirmation, so the page offers the objection alone. */
 function closedRow(view: FLBewerbungEinwilligungViewSaisonPast, token: string): MailedState {
   const team = { record: view.schule };
   return {
@@ -83,9 +71,7 @@ function closedRow(view: FLBewerbungEinwilligungViewSaisonPast, token: string): 
   };
 }
 
-/** The question, in the words of the record the seat stands on: an application goes whole with one lapsed seat. */
 function question(view: FLBewerbungEinwilligungViewValid, token: string, until: CalendarDay): MailedState {
-  // A season row's team, which the league named; an application's typed school is never shown.
   const team = { record: view.schule };
   const onSeasonRow = view.record === "saison";
   const seats = COPY.team.seatsHeld(seatsOf(view));

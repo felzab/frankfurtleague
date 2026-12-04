@@ -56,7 +56,6 @@ const ADOPTION: Adoption = {
   values: { sonderereignis: "", hasResult: true, tore1: "1", tore2: "0", shootOut1: "", shootOut2: "" },
 };
 
-/** The Sonderereignis select's entries: „Keines“ first, which the save reads as no event, then two events. */
 const SONDEREREIGNISSE = [
   { id: "", label: COPY.spielplan.sonderereignis.none },
   { id: "abgebrochen", label: COPY.spielplan.sonderereignis.abgebrochen },
@@ -136,7 +135,7 @@ describe("the Sonderereignis select", () => {
     expect(trigger().textContent).toContain(none);
     expect(document.querySelector<HTMLSelectElement>('select[name="sonderereignis"]')?.value).toBe("");
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
-    // The save reads the empty entry as no event (`blankIsNull`), as its own case holds.
+    // The save reads the empty entry as no event.
     await waitFor(() => expect(save).toHaveBeenCalledWith({ id: SPIEL_ID, version: 3, changes: { sonderereignis: "" }, adoptsBericht: null }));
   });
 });

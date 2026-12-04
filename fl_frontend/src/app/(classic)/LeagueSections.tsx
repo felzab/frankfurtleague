@@ -11,7 +11,6 @@ import type { ComponentProps } from "react";
 
 const words = SERVER_COPY.landing;
 
-/** What the league is for: who plays, by which rules, and what its proceeds go to. */
 export function PillarsSection() {
   return (
     <LandingSection
@@ -28,7 +27,6 @@ export function PillarsSection() {
   );
 }
 
-/** How a season runs, its stages along one line, then its practical facts. */
 export function SeasonSection() {
   return (
     <LandingSection
@@ -47,7 +45,6 @@ export function SeasonSection() {
   );
 }
 
-/** The people who run the league, and a link on to the page telling more where the page placing them is not it. */
 export function OrganisersSection({ more }: Pick<ComponentProps<typeof LandingSection>, "more">) {
   return (
     <LandingSection

@@ -1,10 +1,7 @@
 import { SERVER_COPY } from "@/core/serverCopy";
 import { ClassicStatusPage, TO_HOME } from "@/kit/StatusCard";
 
-/**
- * A record a classic page's address names and the league does not hold, inside the frame its layout drew. The root's
- * not-found page stands above that layout and draws no frame, so the throw is answered here.
- */
+/** The root's not-found page stands above this layout and draws no frame, so a classic page's `notFound()` is answered here. */
 export default function ClassicNotFound() {
   return (
     <ClassicStatusPage

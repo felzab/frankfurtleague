@@ -36,12 +36,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.addressChange;
 
-/**
- * `/confirm/address`, both links of an address change on either way, the token saying which: a question, its done state,
- * the link opened again, or the link no longer valid. The person's own change asks the address on file first, then the
- * new mailbox; the administration's asks the new mailbox alone, the address on file holding a stop, as a holder's does
- * while its wait runs.
- */
 export default function AddressChangeConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
@@ -63,7 +57,6 @@ const readState = cache(async (): Promise<MailedState> => {
   return view.side === "previous" ? previousState(view, token) : newState(view, token);
 });
 
-/** A link opened after its change ended: what its holder did and when, or the link no longer valid for every other end. */
 function endedState(view: FLAddressChangeViewEnded): MailedState {
   const ended = dayOf(view.ended_on);
   const released = dayOf(view.released_on);
@@ -81,7 +74,6 @@ function endedState(view: FLAddressChangeViewEnded): MailedState {
   return view.way === "account" && view.kind === "declined" ? doneOnEnd("previous", "declined", ended, view.way) : LINK_INVALID_PAGE;
 }
 
-/** The address on file's link: the person's own question, then, while the change can still be stopped, the stop. */
 function previousState(view: FLAddressChangeViewPrevious, token: string): MailedState {
   if (view.state === "release_open" && view.email !== null) {
     return question({
@@ -119,7 +111,6 @@ async function newState(view: FLAddressChangeViewNew, token: string): Promise<Ma
   });
 }
 
-/** A link's question: the change's new address as the one fact, confirmed by the main act and declined by the other. */
 function question({
   side,
   way,
@@ -156,7 +147,7 @@ function question({
   };
 }
 
-/** The stop: where the change goes, as far as this link may know, and from when, once the wait runs. */
+/** The new address is a fact only as far as this link may know it, and its day only once the wait runs. */
 function stop({ email, effective_from: effectiveFrom }: FLAddressChangeViewPrevious, token: string): MailedState {
   const facts: Fact[] = [];
   if (email !== null) facts.push({ label: COPY.shared.addressChange.new, value: { record: email, address: true } });

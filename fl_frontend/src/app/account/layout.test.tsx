@@ -13,15 +13,12 @@ import { seat } from "@/test-support/subjectFixtures";
 
 // No answer of its own: the frame reads nothing beyond the session's lookup, so any other request fails the case.
 serveBackend();
-// A person holding one contact seat, signed in by a typed code.
 signedInRequest({ email: "pia@example.org", records: { seats: [seat()] } });
 const { default: AccountLayout } = await import("./layout");
 
 /**
- * Konto's frame around a page at `pathname`, for the person signed in. The layout is a server component the server
- * renders once, so it is called once here and its reads begin once: drawn as a component by the browser's React, each
- * retry would begin them anew, and a read answered over the network would never settle before the next retry. The
- * render stands in a boundary of its own, where a suspended read can settle before the retry.
+ * Called once, as the server renders a layout once: drawn as a component, each retry would begin its reads anew, and a
+ * read answered over the network would never settle before the next retry.
  */
 async function renderFor(pathname: string) {
   const frame = AccountLayout({ children: <p>Seite</p> });
@@ -30,7 +27,6 @@ async function renderFor(pathname: string) {
   await screen.findByText("Seite");
 }
 
-/** Where each „‹ Zurück“ leads and each logo, the rail's head's and the phone's band's. */
 const backs = () => screen.queryAllByRole("link", { name: COPY.shared.back }).map((link) => link.getAttribute("href"));
 const logos = () => screen.queryAllByRole("link", { name: COPY.brand.name }).map((link) => link.getAttribute("href"));
 

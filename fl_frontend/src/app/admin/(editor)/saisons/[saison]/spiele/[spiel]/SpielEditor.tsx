@@ -44,29 +44,16 @@ import type { Route } from "next";
 const WORDS = ADMIN_COPY.spiel;
 const ORT = ADMIN_COPY.spielort;
 
-/** A club a knockout match's side may be given by hand, with its Kürzel; one the write would not field carries why. */
 export type Team = { id: string; name: string; shorthand: string; note?: Copy };
 
-/** The referee's proposal with the line saying it, „Laut Spielbericht 3:1“, beside „Übernehmen“. */
 export type Adoption = Proposal & { text: Copy };
 
-/** A record to book, a venue or a referee, and what the match pays them unless set otherwise. */
 type Booking = { option: Option; price: number };
 
-/** What the editor holds: the match's fields, and whether „Übernehmen“ was pressed. */
 type Draft = SpielValues & { adopting: boolean };
 
 const goals = (text: string) => (text === "" ? null : Number(text));
 
-/**
- * The match editor: a knockout match's two clubs; the Ansetzung's day, time, venue and price, referee and fee; the
- * result, entered by a switch, a side per row, a shoot-out's column appearing by itself on level
- * knockout goals, and the referee's proposal carried over by „Übernehmen“; the note; the Sonderereignis, in a box of
- * its own; the report's goals and every party's answer, read-only; and last a link to each side's line-up, which its
- * own page saves. Saved together from the editor's bar; a save that would delete a later match's result the server
- * holds back with its question, which the bar asks. Until the season's start the result's switch and figures stand
- * locked and „Übernehmen“ is not offered, the write taking no result before it.
- */
 export function SpielEditor({
   title,
   chip,
@@ -90,38 +77,30 @@ export function SpielEditor({
   spielPage,
 }: {
   title: PageTitle;
-  /** The match's state after the title, as the league's „Spiele“ list shows it; absent for a match simply set. */
   chip?: ChipProps;
-  /** The line under the title: the match as it is stored, read on the server. */
   preview: Copy;
   record: EditorRecord<SpielValues>;
   phase: FLSaisonPhase;
   /** The season has started: before it, the write takes no result, so the result's fields stand locked. */
   begun: boolean;
-  /** Each side's club as stored, by its name and its plaque, `null` while the side is open. */
   sides: { team1: ScoreSide | null; team2: ScoreSide | null };
-  /** Where each side comes from in the bracket, in full, `null` where it follows nothing. */
   quellen: { team1: Copy | null; team2: Copy | null };
-  /** A knockout match's clubs to pick its sides from; `null` on a group match, whose sides the draw sets. */
+  /** `null` on a group match, whose sides the draw sets. */
   teams: readonly Team[] | null;
   spielorte: readonly Booking[];
   schiedsrichter: readonly Booking[];
-  /** „Keines“ first, then each event, an event this fixture cannot take disabled with its reason. */
   sonderereignisse: readonly Option[];
-  /** What the save's lane asks of its boxes, read on the server. */
+  /** Read on the server, where the save's lane is. */
   rules: BoxRules;
-  /** The report's goals as rows, read-only, none while no report stands. */
   report: { head: TableHead; rows: readonly TableRow[] };
   adoption: Adoption | null;
-  /** Each party's answer about the match as it stands. */
   answers: readonly AnswerRow[];
-  /** A row per side whose line-up the match owes, leading to it, „Fehlt“ under it where none is stored, with its chip. */
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
-  /** What the venue's create asks of its boxes, read on the server. */
+  /** Read on the server, where the venue create's lane is. */
   spielortRules: BoxRules;
-  /** Why the match is closed read-only: its season has finished, and the write refuses every change to it. */
+  /** Its season has finished, and the write refuses every change to it. */
   closed?: Copy;
-  /** The match's public page, where the public may read its season: the strip's way there. */
+  /** Only where the public may read the match's season. */
   spielPage?: Route;
 }) {
   // A finished season's match takes no more goals or answers, so its empty lists say none was recorded, not „Noch keine“.
@@ -177,10 +156,6 @@ export function SpielEditor({
         )
       : null;
 
-  /**
-   * What the typed goals decide, after a shoot-out with its goals added: who wins and by what, or a draw; nothing
-   * while a figure the decision reads is missing.
-   */
   const outcomeOf = (tore: readonly [string, string], shootOutGoals: readonly [string, string] | null): ScoreOutcome | null => {
     if (tore.includes("") || shootOutGoals?.includes("") === true) return null;
     const scored = { team1: Number(tore[0]), team2: Number(tore[1]) };
@@ -249,7 +224,6 @@ export function SpielEditor({
       lead={preview}
       editor={editor}
       rules={rules}
-      // A booking's money beside it, an entered result's goals, and a shoot-out's two figures once either is typed.
       requiredOf={(values) => requiredOf({ ...values, hasResult: draft.hasResult, sonderereignis }, phase)}
       closed={closed}
       locks={locks}
@@ -347,8 +321,7 @@ export function SpielEditor({
           title: COPY.spielplan.ergebnis,
           fields: (
             <>
-              {/* Revealing the result states the fact: on once a result is stored, and only once both sides stand. A
-                  Sonderereignis composing the result, or leaving the match without one, closes it with that reason. */}
+              {/* Open only once both sides stand, and closed by a Sonderereignis composing the result or leaving none. */}
               <Switch
                 label={COPY.shared.withObject(COPY.spielplan.ergebnis, "enter")}
                 name="hasResult"

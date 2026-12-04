@@ -15,7 +15,6 @@ import type { Passkeys } from "./SecurityBoxes";
 
 export const metadata = pageMetadata(ROUTES.accountSecurity);
 
-/** An administrator's passkey box: the rows, and the last row's removal locked. */
 const passkeyBoxOf = (rows: readonly PasskeyRow[]): Passkeys => ({
   rows,
   // An administrator's last passkey is their only way into the administration, which the removal refuses.
@@ -36,7 +35,6 @@ async function SecurityContent() {
   );
 }
 
-/** Sicherheit: an administrator's passkeys, and „Alle anderen abmelden“. */
 export default function AccountSecurityPage() {
   return (
     <AccountPage route="accountSecurity">

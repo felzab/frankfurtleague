@@ -32,7 +32,6 @@ const STORED: FLSaisonAdmin = {
   version: 3,
 };
 
-/** Every payload the save sends, and the season the save reads. */
 const state = { sent: [] as unknown[], saison: null as unknown };
 
 // The backend answers the editor's read with the stored season and the write with its new version, so the save runs

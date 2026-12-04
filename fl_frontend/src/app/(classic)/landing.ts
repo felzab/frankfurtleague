@@ -11,17 +11,11 @@ import type { Place } from "@/kit/Podium";
 import type { SaisonBlock } from "@/kit/SaisonBlock";
 import type { ComponentProps } from "react";
 
-/** The season the site is on, one member per state, each carrying the facts that state shows. */
 export type LandingSaison = NonNullable<FLLandingResponse["saison"]>;
 
-/** What the season card shows, by the season's state. */
 type SaisonState = ComponentProps<typeof SaisonBlock>["state"];
 
-/**
- * The landing's one read: the season the site is on, its state, figures and schools, the application window open
- * today, which the backend judges by the rule the submission refuses on, and the day the next one opens. Cached under
- * the site-wide tag for minutes, as every league read is, so a save clears it.
- */
+/** The site-wide tag lets a save clear the read, and the `minutes` lifetime bounds a change no save makes. */
 export async function readLanding(): Promise<FLLandingResponse> {
   "use cache";
 
@@ -31,18 +25,12 @@ export async function readLanding(): Promise<FLLandingResponse> {
   return saisonsGetLanding();
 }
 
-/** An opening side by its club's Kürzel, `null` while its slot is empty, which the card draws as the open plaque. */
 const plaqueOf = (side: FLLandingSide | null) => (side === null ? null : { record: side.shorthand });
 
-/** A place as the podium names it: its club, or `null` where it is vacant, its club having left the season by then. */
+/** A podium place is `null` where its club has left the season. */
 const teamOf = (side: FLLandingSide | null): Place =>
   side === null ? null : { name: { record: side.name }, plaque: { record: side.shorthand } };
 
-/**
- * Where the season stands, as its card beside the hero shows it: before the start, the countdown to the season's
- * start, with its opening match once one is dated; while it runs, the two matches the read serves, a last result and
- * a next match where both exist, else two of the side that has them; once all four places are in, the podium.
- */
 export function stateOf(saison: LandingSaison): SaisonState {
   switch (saison.state) {
     case "before_start": {

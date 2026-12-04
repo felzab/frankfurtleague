@@ -9,11 +9,6 @@ import { OrganisersSection, PillarsSection, SeasonSection } from "../LeagueSecti
 
 export const metadata = pageMetadata(ROUTES.about, { description: SERVER_COPY.description.about });
 
-/**
- * About: the league's two paragraphs as the head's lead, then three of the landing's own sections in its words, what the
- * league is for, how a season runs with its practical facts, and who runs it. Linear's and Vercel's About pages are
- * built from their landing's blocks so.
- */
 export default function AboutPage() {
   return (
     <ClassicPage width="form">

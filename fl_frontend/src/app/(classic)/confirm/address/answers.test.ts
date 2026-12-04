@@ -10,18 +10,14 @@ import { LINK_INVALID } from "./ends";
 
 import type { FLAddressChangeAnswerResponse, FLAddressChangeMovesResponse } from "@/core/generated/client/types";
 
-/** The new mailbox's link, the one token the backend's lookup names the new address for. */
 const TOKEN = "tok_abc";
 const PREVIOUS = "alt@schule.example.org";
 const NEW = "neu@schule.example.org";
 const EFFECTIVE: FLAddressChangeAnswerResponse = { answer: "confirmed", effective: true, effective_from: null };
 const MOVE: FLAddressChangeMovesResponse["moves"][number] = { id: "6890a1b2c3d4e5f607260001", old: PREVIOUS, new: NEW };
 
-/** What the backend holds for the case: the carries it owes, and a read of them it holds until the case releases it. */
 const held = { owed: [] as FLAddressChangeMovesResponse["moves"], movesRead: Promise.resolve() };
 
-// The backend the press reads and writes: the new address of the token's change, the press itself, and the owed
-// carries the effect leaves, each answered only as the action spells it.
 const backend = serveBackend(async ({ method, path, body }) => {
   const { token, answer } = (body ?? {}) as { token?: string; answer?: string };
   if (method === "POST" && path === "/address_change/address" && token === TOKEN) return { email: NEW };
@@ -38,8 +34,7 @@ const backend = serveBackend(async ({ method, path, body }) => {
   }
   return undefined;
 });
-// Nobody signed in: the link's token is the press's whole credential. An account stands in the store by its own
-// sign-in, which `arriveAs` makes.
+// Nobody signed in: the link's token is the press's whole credential.
 const { arriveAs, store } = signedInRequest(null);
 
 const { answerAddressChange, stopAddressChange } = await import("./answers");
@@ -51,9 +46,8 @@ beforeEach(() => {
   held.movesRead = Promise.resolve();
 });
 
-// The view's refusal guards the page as it opened; an account opened between the view and the press is this press's
-// alone to refuse, and without it the change takes effect onto an address whose own account the carry then leaves
-// standing.
+// The harm: an account opened between the view and the press is this press's alone to refuse, and without it the change
+// takes effect onto an address whose own account the carry then leaves standing.
 describe("the new mailbox's press, an account standing at the new address", () => {
   it("is refused as the link no longer valid, and nothing is posted", async () => {
     await arriveAs({ email: NEW });
@@ -77,7 +71,6 @@ describe("the effect's account carry", () => {
     held.movesRead = new Promise((resolve) => (release = resolve));
 
     let settled = false;
-    // Next's redirect, thrown past the action, names the done page the press leads to.
     const answer = thrownRedirect(answerAddressChange({ token: TOKEN, side: "new", way: "account", act: "primary" })).then((value) => {
       settled = true;
       return value;
@@ -88,7 +81,6 @@ describe("the effect's account carry", () => {
 
     release();
     expect((await answer).address).toBe(`${ROUTES.addressChangeDone.path()}?end=new`);
-    // Forgotten once done, on the page's own path, the path it was set on.
     expect(forgottenLinks()).toStrictEqual([{ value: undefined, path: ROUTES.addressChangeConfirmation.path() }]);
     // Carried by the time the press answered: the account signs in at the new address, the carry reported done.
     expect(store.user.map(({ email }) => email)).toStrictEqual([NEW]);

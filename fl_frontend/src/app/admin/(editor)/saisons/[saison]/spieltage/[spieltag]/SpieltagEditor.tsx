@@ -17,10 +17,7 @@ import type { SpieltagValues } from "./spieltagValues";
 
 const WORDS = ADMIN_COPY.dates;
 
-/**
- * The matchday editor: its first and last day, one value in one box as a season's span is, saved from the editor's
- * bar. A matchday has no danger act: the draw alone makes or removes one.
- */
+/** No danger act, since the draw alone makes or removes a matchday. */
 export function SpieltagEditor({
   title,
   record,
@@ -29,9 +26,9 @@ export function SpieltagEditor({
 }: {
   title: PageTitle;
   record: EditorRecord<SpieltagValues>;
-  /** What the save's lane asks of its boxes, read on the server. */
+  /** Read on the server, where the save's lane is. */
   rules: BoxRules;
-  /** Why the matchday is closed read-only: its season has finished, and the write refuses every change to it. */
+  /** Its season has finished, and the write refuses every change to it. */
   closed?: Copy;
 }) {
   const editor = useEditor(record, saveSpieltag);

@@ -19,8 +19,7 @@ const PUPIL = "6890a1b2c3d4e5f607250031";
 
 const AT_ADDRESS: NextContexts = { pathname: "/admin/saisons/2027/spiele/spiel/aufstellung/team", params: {} };
 
-// The second side's line-up, the first side another club, so a page taking a side's club for the one it read is seen;
-// read and written at the match and the club the address names alone, through the real guard, save and generated calls.
+// The second side's line-up, so a page taking the first side's club for the one it read is seen.
 const LINEUP: FLAufstellungResponse = {
   spiel: {
     spiel_id: SPIEL,
@@ -43,7 +42,6 @@ const LINEUP: FLAufstellungResponse = {
   marks: { stored: false, phase: "locked", due_at: "2026-11-13T15:00:00Z" },
   saison_status: "active",
 };
-/** The line-up the read answers, the case's own where it sets one. */
 let answered = LINEUP;
 const ENDPOINT = `/aufstellungen/spiele/${SPIEL}/teams/${TEAM}/admin`;
 const backend = serveBackend(({ method, path }) => {

@@ -6,10 +6,6 @@ import { action } from "@/core/action";
 import { spielerDeleteSaisonSpieler, spielerReactivateSaisonSpieler } from "@/core/generated/client/sdk";
 import { SpielerDeleteSaisonSpielerParams, SpielerReactivateSaisonSpielerParams } from "@/core/generated/zod/inputs";
 
-/**
- * Takes the player out of the season's squad from the editor's danger box: the row stays, holding what the player wore,
- * and the row's team can no longer line them up.
- */
 export const deregisterSpieler = action({
   lane: "admin",
   name: "deregisterSpieler",
@@ -23,11 +19,7 @@ export const deregisterSpieler = action({
   },
 });
 
-/**
- * Brings an ausgetragen row back into its squad with what it held. A squad full since, and a role given away since, are
- * refused in the status line's own sentences; a club a replacement took out of the season is a stale page, and the
- * reload shows the page's lock.
- */
+/** A club a replacement took out of the season since is a stale page, whose reload shows the page's lock. */
 export const reactivateSpieler = action({
   lane: "admin",
   name: "reactivateSpieler",

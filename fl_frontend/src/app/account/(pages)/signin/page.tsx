@@ -15,7 +15,7 @@ import type { Pending } from "./SignInBoxes";
 
 export const metadata = pageMetadata(ROUTES.accountSignIn);
 
-/** The change pending on the address, worded on the server, where its deadline is written in the league's time zone. */
+/** Worded on the server, where the deadline is written in the league's time zone. */
 function pendingOf(open: FLAccountAddressChangeOpen): Pending {
   const { pending } = ACCOUNT_COPY.address;
   const address = { record: open.email };
@@ -46,7 +46,6 @@ async function SignInContent() {
   );
 }
 
-/** Anmeldung: the address the person signs in with, and „Konto löschen“. */
 export default function AccountSignInPage() {
   return (
     <AccountPage route="accountSignIn">

@@ -14,10 +14,7 @@ import type { LaneAnswer } from "@/core/action";
 
 const { shape } = SpielerPatchSpielerSaisonBody;
 
-/**
- * What the editor's boxes send, each held to the write's own published rule for it: an empty box but the forename's is
- * no value. A birthdate emptied sends no day, which the write cannot take: refused below on its box (`requiredOf`).
- */
+/** An empty box but the forename's is no value, and an emptied birthdate, which the write cannot take, is refused below. */
 const SaveSpieler = z.object({
   id: SpielerPatchSpielerSaisonParams.shape.spieler_id,
   saison: SpielerPatchSpielerSaisonParams.shape.saison_id,
@@ -37,10 +34,8 @@ const SaveSpieler = z.object({
 });
 
 /**
- * Saves the Spieler editor's changes on the version the editor was read at, answering the version stored. The write
- * replaces the person's facts and the row's whole, in one transaction, so every field left alone is sent as stored,
- * read again here. A role another row took since the page was read is refused on the role's box; a Stufe the season
- * stopped offering and a person or row moved since are a stale page.
+ * The write replaces the person's facts and the row's whole, in one transaction, so every field left alone is sent as
+ * stored, read again here, and a person or row moved since the editor's version is refused as stale.
  */
 export const saveSpieler = action({
   lane: "admin",

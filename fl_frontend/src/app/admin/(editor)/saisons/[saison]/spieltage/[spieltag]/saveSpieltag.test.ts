@@ -19,13 +19,10 @@ const STORED: FLSpieltagAdmin = {
   version: 4,
 };
 
-/** The editor's read, one version behind the stored matchday. */
 const EDITOR_VERSION = 3;
 
 const WRITTEN: FLVersionResponse = { version: 5 };
 
-// The save reads the matchday again and writes it, so the real guard, query, generated call and dispatch all run;
-// anything else is unanswered and fails the case.
 const backend = serveBackend(({ method, path }) => {
   if (method === "GET" && path === `/spieltage/${SPIELTAG_ID}`) {
     return { saison_status: "active", spieltag: STORED } satisfies FLSpieltagAdminResponse;

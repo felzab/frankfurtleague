@@ -12,7 +12,6 @@ import { END } from "../ends";
 
 import type { FLBewerbungEinwilligungViewAnsweredState } from "@/core/generated/client/types";
 
-// The answer's one write, answered with the empty body the backend sends; any other request goes unanswered and fails its case.
 const backend = serveBackend(({ method, path }) =>
   method === "POST" && path === "/bewerbungen/confirmation" ? new Response(null, { status: 204 }) : undefined,
 );
@@ -24,10 +23,8 @@ const TOKEN = "not-a-real-token";
 
 const DONE = ROUTES.kontaktConfirmationDone.path();
 
-/** The day the link's view says the standing answer was given. */
 const ANSWERED_ON = "2026-11-20";
 
-/** The confirmation's press, with the labels the page carries beside its boxes. */
 const CONFIRMATION = {
   act: "primary",
   token: TOKEN,
@@ -36,13 +33,10 @@ const CONFIRMATION = {
   "text_versions.media": SEAT_TEXT_VERSIONS.media,
 };
 
-/** Where a press led, Next's redirect thrown past the action naming the done page. */
 const ledTo = async (press: Promise<unknown>) => (await thrownRedirect(press)).address;
 
-/** The link's cookie as the presses left it: deleted on the page's own path, the path it was set on. */
 const FORGOTTEN = [{ value: undefined, path: ROUTES.kontaktConfirmation.path() }];
 
-/** A seat its person answered in another tab: the write refuses, and the link's view names the answer and its day. */
 const answeredAs = (state: FLBewerbungEinwilligungViewAnsweredState) =>
   backend.answerWith(({ method, path }) => {
     if (method !== "POST") return undefined;

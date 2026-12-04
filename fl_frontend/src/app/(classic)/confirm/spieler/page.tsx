@@ -30,17 +30,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.registrierungConfirmation;
 
-/**
- * `/confirm/spieler`, the link a pupil's registration mails them, on the mailed-page template: the question, with
- * „Registrierung bestätigen“; the done state; the link opened again, saying what the pupil did and on which day; and
- * the link no longer valid, an expired, mistyped or tampered link and a club out of the season alike. A pupil the
- * league already holds meets the same question as a new one.
- */
+/** A pupil the league already holds meets the same question as a new one. */
 export default function RegistrierungConfirmationPage() {
   return <MailedPage page={readState()} />;
 }
 
-/** The question: for which team, school and season the pupil registered, until when, and the answer's fields. */
 function question(view: FLRegistrierungConfirmationViewValid, token: string): MailedState {
   const until = dayOf(view.deadline);
   // Berlin's day, which the backend judges the age on.
