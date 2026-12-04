@@ -580,13 +580,12 @@ registration and grant the address holds, so one sign-in stays whole.
   from their own confirmed address; for a referee, a call to the telephone number on their record,
   or in person at a fixture; for a contact person, an Ansprechperson, a Stellvertretung or a
   Trainer, another confirmed contact person of the same season row, confirming in writing from their
-  own confirmed address. Where none of the three is possible, refuse and say why. Record how you
-  checked as the reason, naming nobody and no address: nothing checks it for a name. Start the
-  change in the address tool with it. The new address confirms by link within
-  `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS` hours, and the change
-  takes effect `:: ADDRESS_CHANGE_WAITING_PERIOD_DAYS` days later, judged again then: nothing left
-  to move ends it, and so does any entry naming the new address, confirmed or not, a grant and an
-  account still owed its carry among them, a holder's change taking the next bullet's rule; until
+  own confirmed address. Where none of the three is possible, refuse and say why. Then start the
+  change in the address tool, which asks for the two addresses alone. The new address confirms by
+  link within `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS` hours, and the
+  change takes effect `:: ADDRESS_CHANGE_WAITING_PERIOD_DAYS` days later, judged again then: nothing
+  left to move ends it, and so does any entry naming the new address, confirmed or not, a grant and
+  an account still owed its carry among them, a holder's change taking the next bullet's rule; until
   then the address on file, should it still be read, stops it by link or on its account page. A
   stopped change means the mailbox is not gone: talk to the person before starting again.
 - **The address holds a grant of access.** The change waits whole,
