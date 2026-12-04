@@ -182,13 +182,26 @@ function rowOf(spiel: Listed, when: Copy, linked = true): SpielRowProps & { id: 
 }
 
 /**
- * A match as a row or a card of a match list, which opens as the pop-up over the page. The third-place match says
- * so before its date, the one line every form of the row shows: such a list sets no head of its own over the match,
- * and a matchday's tab holds the final beside it.
+ * A match as a row or a card of a matchday's list, which opens as the pop-up over the page. The third-place match says
+ * so before its date, the one line every form of the row shows, since the final's tab holds it beside the final.
  */
 export function matchRowOf(spiel: Listed): SpielRowProps & { id: string } {
   const when = whenOf(spiel);
   return rowOf(spiel, spiel.for_third_place ? SERVER_COPY.season.labelled(SERVER_COPY.season.thirdPlace, when) : when);
+}
+
+/**
+ * A match as a row of a flat list, which no matchday's head stands over: a knockout match names its round before its
+ * date, the third-place match by its own name, and a group match names none.
+ */
+export function flatMatchRowOf(spiel: Listed & Pick<FLSpielJoined, "saison_phase">): SpielRowProps & { id: string } {
+  const when = whenOf(spiel);
+  const round = spiel.for_third_place
+    ? SERVER_COPY.season.thirdPlace
+    : spiel.saison_phase === "gruppenphase"
+      ? null
+      : COPY.shared.phase[spiel.saison_phase];
+  return rowOf(spiel, round === null ? when : SERVER_COPY.season.labelled(round, when));
 }
 
 /**
