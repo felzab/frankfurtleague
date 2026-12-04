@@ -219,7 +219,11 @@ function notYou(audience: MailAudience): string | undefined {
 /** One block of the card and the gap under it; the last block of the card takes none. */
 type Block = { readonly html: string; readonly gap: number };
 
-const p = (inner: string, grade = BODY_TEXT): string => `<p style="margin:0;${grade}">${inner}</p>`;
+/**
+ * A word wider than the line, such as an address a lead names, breaks rather than widen the card past a phone's screen,
+ * which `overflow-wrap` either leaves a table free to do or goes unread by most mail clients.
+ */
+const p = (inner: string, grade = BODY_TEXT): string => `<p style="margin:0;word-break:break-word;${grade}">${inner}</p>`;
 
 function paragraphBlocks(paragraphs: readonly Paragraph[], firstSmall = false): Block[] {
   return paragraphs.map((paragraph, index) => ({
