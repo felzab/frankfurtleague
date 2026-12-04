@@ -125,7 +125,8 @@ panel, and no menu carries a hint.
 
 ## A recurring job takes its fixed pattern
 
-Each pattern is an entry of `COPY.shared`; what the entry cannot say is when it applies.
+Each pattern is an entry of `COPY.shared`; what the entry cannot say is when it applies. Where the
+kit places an answer, its module's docstring says.
 
 - **A field message** is one of `field`'s patterns, whether the form's own check or the backend's
   rule refused the value, filled with the bounds the rule names („Höchstens 11“ under the Startelf's
@@ -141,36 +142,30 @@ Each pattern is an entry of `COPY.shared`; what the entry cannot say is when it 
 - **A refusal is worded wherever the catalogue has words for it**, on every screen that can place
   them, each fault it names by its own kind. One that a pattern of `field` words shows on its
   field's box, and the status line says `COPY.template.checkFields`, save on the sign-in's address
-  view: a page of one field, whose box takes the focus on a refusal so that a screen reader reads it
-  with its phrase, and whose status line stays empty, since it would only point at the box already
-  in focus. One about the whole form, about a field no pattern words, or about a field the screen
-  shows no box for, takes the status line: one short sentence that fits its two lines on a phone,
-  naming its field where it has one. A field phrase never stands on the status line, since it has no
-  subject there, so a code that reaches a screen without its box keeps a sentence in
-  `SERVER_COPY.refusalLine` beside its phrase. A fault with neither reads `failure.stale` on the
-  status line, beside the boxes its refusal's other faults mark. A catalogue sentence states the
-  fact and never why it holds or how to repair it.
+  view (`fl_frontend/src/kit/SignInPage.tsx :: AddressBody`). One about the whole form, about a
+  field no pattern words, or about a field the screen shows no box for, takes the status line: one
+  short sentence that fits its two lines on a phone, naming its field where it has one. A field
+  phrase never stands on the status line, since it has no subject there, so a code that reaches a
+  screen without its box keeps a sentence in `SERVER_COPY.refusalLine` beside its phrase. A fault
+  with neither reads `failure.stale` on the status line, beside the boxes its refusal's other faults
+  mark. A catalogue sentence states the fact and never why it holds or how to repair it.
 - **Every other refusal takes a `failure` line.** `stale` answers every refusal of the request the
   catalogue does not word, since the page read again shows the record as it stands. `signInExpired`
   answers an ended sign-in, and `tooManyAttempts` every limit on tries, whatever it counts.
   `unexpected` answers an outage, a fault inside the system, a bot check that did not run, and a
   request the API does not serve, such as one missing its credential.
 - **An editor's save** shows its note, else `saved`, on its save bar, beside the save button, never
-  as a toast. The save bar is the one place a done act stays on a line, since its line is a fixed
-  row that moves nothing as it speaks.
+  as a toast.
 - **A toast** answers every other done act: a closed question, a closed dialog with fields, a
   section's act in an editor, a Konto box, a page that is one question, and an act that leaves
   nothing on the page to change. Its title is the act's note, else its verb's past participle from
-  `toast.done` or another of `toast`'s titles, in the warn tone where the act partly happened
-  (`fl_frontend/src/kit/Toast.tsx :: toastAnswer`). A done act's toast leaves by itself unless it
-  brings a note; a note, a refusal or a partial outcome stands until it is closed.
+  `toast.done` or another of `toast`'s titles. A done act's toast leaves by itself unless it brings
+  a note, which stands until it is closed.
 - **A refusal** keeps its line beside what it names: the question's, the dialog's, the box's or the
   section's, never a toast, since only a done act closes its question or its dialog. An act holding
-  no line of its own answers a refusal or a failure in a toast that stands until it is closed: one
-  done at once on a press (`fl_frontend/src/kit/PressAct.tsx :: usePressAct`), the address change's
-  touched „Link senden“ among them, a frame's sign-out and the copy of a team's registration link. A
-  dialog behind the passkey touch stands aside for the browser's prompt alone and stands again for
-  the answer, so a field's refusal takes its box's phrase there as anywhere.
+  no line of its own, such as one done at once on a press, answers a refusal or a failure in a
+  toast. A dialog behind the passkey touch stands aside for the browser's prompt alone and stands
+  again for the answer, so a field's refusal takes its box's phrase there as anywhere.
 - **A busy button** keeps its label and shows a spinner named `loading`; no „Speichert …“.
 - **An empty list** says `empty.search`, `empty.filter`, `empty.none`, `empty.skipped` or
   `empty.unrecorded` with its own plural; `empty.filter` only where the list keeps a filter,
@@ -188,25 +183,16 @@ Each pattern is an entry of `COPY.shared`; what the entry cannot say is when it 
   counts an act removes, and whom the act mails.
 - **A status card** is a mark, a title and its way on, with no sentence save the one the next bullet
   names: a not-found, an error, a state with nothing to show yet, and every end of a page a mail
-  opens. An error card's way on is `verb.retry`, which draws the failed page again in place; where
-  no frame stands around the card, `end.toHome` stands beneath it as the quieter way. In a rail
-  frame the title stands once. A page with a name of its own keeps that name in the strip, and its
-  card carries the end's title, as the referee's Spielbericht for a match with no date says „Termin
-  offen“. A boundary with no page of its own, the not-found and the error page, has its title in the
-  strip, and its card holds no second one.
+  opens. An error card's way on is `verb.retry`; where no frame stands around the card, `end.toHome`
+  stands beneath it as the quieter way.
 - **A page a mail opens** ends in a status card: done, already done titled with what the person did
   and the day (`end.doneOn`), or `template.linkInvalid`, one title for an expired, mistyped or
   tampered link alike. Each ends in one button to the logical next step: `verb.signIn` after a
   confirmed seat or address change, `end.toAccount` where Konto is the one place to change what was
   done and for an address change's or a deletion's link that no longer holds, `end.toHome` after
-  anything else. The deletion's done page adds the privacy notice beneath it as a quieter link. A
-  contact's, a referee's or a pupil's confirmation pressed again on one already standing adds one
-  line under the title, saying that the earlier choices stand and Konto changes them
-  (`entryConfirmation.choicesKept`), since the choices this press carried are dropped.
-- **A column a narrow box leaves out** holds no fact the row shows nowhere else: where the row
-  itself opens no page or dialog holding it, the row's phone line carries it, after its column's
-  label where the value alone would not say what it is („Gültig bis Saison 2027“). An act's question
-  is no such place, since nobody opens a removal to read a date.
+  anything else. A contact's, a referee's or a pupil's confirmation pressed again on one already
+  standing adds one line under the title, saying that the earlier choices stand and Konto changes
+  them (`entryConfirmation.choicesKept`), since the choices this press carried are dropped.
 - **A Vorschau line** says a fact about the record as it is stored, such as a match's pairing, its
   day and its result or „Noch kein Ergebnis“; never the unsaved changes, which the save bar counts.
 - **A lock is said once, in an editor's lock line**, muted under its title: the reasons alone, each

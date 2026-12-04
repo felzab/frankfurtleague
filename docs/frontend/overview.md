@@ -203,8 +203,8 @@ has. Lists, tables and bordered boxes, match rows, card grids and folds among th
 `@2xl` and spread from it. A list of records is a table from `@2xl`, and below it each row stacks:
 the name with its chips, at most one `narrow` column beside them, one muted line under the name, and
 its side acts folded into one „⋯“ at the row's end. A column the stacked row leaves out keeps its
-fact where [a recurring job's pattern](copy.md#a-recurring-job-takes-its-fixed-pattern) says. A few
-blocks keep a form or a width of their own, each set in its file:
+fact where `fl_frontend/src/kit/Table.tsx :: TableColumn` says. A few blocks keep a form or a width
+of their own, each set in its file:
 
 - the Tabelle, a `stack` table and a `prose` table (`fl_frontend/src/kit/Table.tsx`);
 - a card's act row, `Facts` and `LinkRows` (`fl_frontend/src/kit/cardStyles.ts`,
