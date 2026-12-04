@@ -50,9 +50,6 @@ const nextConfig: NextConfig = {
     },
   },
   experimental: {
-    // Off because the router otherwise re-requests one link's payload without end on every page
-    // with record rows (vercel/next.js#100055), until a Next release carries the fix.
-    optimisticRouting: false,
     // Off, or every `next build` checks for advisories and reminds of an upgrade: in a terminal the
     // build's output waits behind the reminder's prompt for up to ten seconds, and run by a coding
     // agent, the gate's build included, the build stops with instructions for that agent and passes
