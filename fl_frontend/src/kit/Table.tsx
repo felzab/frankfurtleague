@@ -8,7 +8,6 @@ import { cardHover, cardSurface, nameWithChips, rowHeight, stacked, tableBase } 
 import { Chip } from "./Chip";
 import { CutRow, CutText } from "./CutText";
 import { EmptyState } from "./EmptyState";
-import { FocusOnLeave } from "./FocusOnLeave";
 import { Link } from "./Link";
 import { RolleMark } from "./RolleMark";
 import { RowEnd } from "./RowEnd";
@@ -169,12 +168,6 @@ export type TableHead = Pick<TableProps, "nameLabel" | "state" | "columns" | "st
 
 export type TableBody = Omit<TableProps, keyof TableHead>;
 
-/** Words wrapping rather than cut, a long address breaking anywhere rather than widening the row. */
-const WRAPS_CLASSES = "wrap-anywhere whitespace-normal";
-
-/** The same words on a stacked row alone, a box narrower than 42 rem, where a touch reaches no tooltip. */
-const PHONE_WRAPS_CLASSES = "@max-2xl:wrap-anywhere @max-2xl:whitespace-normal";
-
 /**
  * The table's look. A list's rows stand by the list's own width (`stacks`), the same for every row and never a row's
  * content or the screen, since the rail resizes the box under one viewport (`@container` on the table's box). From
@@ -306,8 +299,9 @@ const table = tv({
         head: "@max-2xl:sr-only",
         row: "@max-2xl:grid @max-2xl:grid-cols-1 @max-2xl:gap-1 @max-2xl:px-3 @max-2xl:py-3",
         name: "@max-2xl:col-start-1 @max-2xl:w-auto @max-2xl:px-0 @max-2xl:py-0",
-        whole: WRAPS_CLASSES,
-        cell: `@max-2xl:col-start-1 @max-2xl:grid @max-2xl:grid-cols-[4rem_minmax(0,1fr)] @max-2xl:gap-x-3 @max-2xl:px-0 @max-2xl:text-start ${PHONE_WRAPS_CLASSES}`,
+        // Words wrapping rather than cut, a long address breaking anywhere rather than widening the row.
+        whole: "wrap-anywhere whitespace-normal",
+        cell: "@max-2xl:col-start-1 @max-2xl:grid @max-2xl:grid-cols-[4rem_minmax(0,1fr)] @max-2xl:gap-x-3 @max-2xl:px-0 @max-2xl:text-start @max-2xl:wrap-anywhere @max-2xl:whitespace-normal",
         label: "text-xs text-fg-muted @2xl:hidden",
       },
     },
@@ -628,15 +622,7 @@ function NameCell({
   const name = textOf(row.name);
   const address = isAddress(row.name);
   const words = address ? <AddressWords address={name} /> : name;
-  const opens =
-    row.onOpen === undefined ? (
-      words
-    ) : (
-      // The step its press opens can end the row, or the press it offers, while the step holds the focus.
-      <FocusOnLeave>
-        <RowPress onPress={row.onOpen}>{words}</RowPress>
-      </FocusOnLeave>
-    );
+  const opens = row.onOpen === undefined ? words : <RowPress onPress={row.onOpen}>{words}</RowPress>;
   const shape = prose ? "wraps" : plaque === undefined ? "name" : "plaque";
   const held = nameWithChips({ address, led: true });
   const parts = nameParts({ wraps: prose, cut: !prose && !stack && !address });
@@ -789,7 +775,6 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
               return (
                 <tr
                   key={row.id}
-                  data-kit-row
                   role="row"
                   className={table({ linked: leadsOn(row), muted: row.muted === true, ...kind }).row()}>
                   <Stretched>

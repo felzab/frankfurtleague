@@ -425,19 +425,13 @@ const PICKED_STRING = [1, 2, 3]
 const TOKEN_START = String.raw`(?:^|\s)(?:\S*:)?`;
 const TOKEN_END = String.raw`(?:\s|$)`;
 
-/** A module constant holding a class list, whose name is how `better-tailwindcss` finds it. */
-const CLASS_LIST_CONSTANT = {
-  kind: SelectorKind.Variable,
-  name: "^[A-Z][A-Z0-9_]*_CLASSES$",
-  match: [{ type: MatcherType.String }, { type: MatcherType.ObjectValue }],
-};
 /** A kit component's prop holding a class list, suffixed as `className` is, so one selector reads every one. */
 const CLASS_LIST_PROP = "^[a-z][A-Za-z0-9]*Class$";
 /** The class a recipe's call adds to its own, `buttonLook({ class })`, under either of the two keys `tv` takes. */
 const RECIPE_CLASS_KEY = "^class(?:Name)?$";
 
 /** Where the kit writes a class list beyond the plugin's defaults, which read a `className` and a `tv` config alone. */
-const CLASS_LIST_SELECTORS = [...getDefaultSelectors(), CLASS_LIST_CONSTANT, { kind: SelectorKind.Attribute, name: CLASS_LIST_PROP }];
+const CLASS_LIST_SELECTORS = [...getDefaultSelectors(), { kind: SelectorKind.Attribute, name: CLASS_LIST_PROP }];
 /**
  * A recipe call's key, read in any call, since a recipe is any function a `tv` call returned, but an assertion's matcher
  * (`toEqual`, `toMatchObject`), whose object is a value expected, never a recipe's options: the plugin reads a value under
@@ -449,15 +443,13 @@ const RECIPE_CLASS = {
   match: [{ type: MatcherType.ObjectValue, path: RECIPE_CLASS_KEY }],
 };
 
-/** An upper-case constant read as a value, never a key or a member's name, that is not named for a class list. */
-const UNSUFFIXED_CONSTANT =
-  "Identifier[name=/^[A-Z][A-Z0-9_]*$/]:not([name=/_CLASSES$/]):not(Property > Identifier.key):not(MemberExpression > Identifier.property)";
+/** An upper-case constant read as a value, never a key or a member's name. */
+const UPPER_CONSTANT = "Identifier[name=/^[A-Z][A-Z0-9_]*$/]:not(Property > Identifier.key):not(MemberExpression > Identifier.property)";
 /** Each place a class list stands, as the plugin reads it: its defaults' and `CLASS_LIST_SELECTORS`'. */
 const CLASS_LIST_SITES = [
   `JSXAttribute[name.name=/^className$|${CLASS_LIST_PROP}/] > JSXExpressionContainer`,
   `Property[key.name=/${RECIPE_CLASS_KEY}/]`,
   'CallExpression[callee.name="tv"]',
-  "VariableDeclarator[id.name=/_CLASSES$/]",
 ];
 
 /**
@@ -590,8 +582,8 @@ const SOURCE_BANS = [
     // A constant handed to a call inside a class list is that call's argument rather than a class list, so only a
     // constant the class list itself holds is refused, a branch or an interpolation of it included.
     syntax(
-      CLASS_LIST_SITES.map((site) => `${site} ${UNSUFFIXED_CONSTANT}:not(${site} CallExpression *)`).join(", "),
-      "A class list held in a constant is named `*_CLASSES`: `better-tailwindcss/no-unknown-classes` finds one by that name alone.",
+      CLASS_LIST_SITES.map((site) => `${site} ${UPPER_CONSTANT}:not(${site} CallExpression *)`).join(", "),
+      "A class list holds no constant, whose classes `better-tailwindcss/no-unknown-classes` never reads: write them in a `tv` recipe, where it reads them.",
     ),
     SOURCE,
   ),
@@ -1464,33 +1456,19 @@ const eslintConfig = defineConfig([
       "better-tailwindcss": {
         entryPoint: "src/app/globals.css",
         detectComponentClasses: true,
-        // The plugin reads a variable by its whole name and nothing else, so a class list held in a
-        // module constant is reached through the suffix every such constant carries.
         selectors: [...CLASS_LIST_SELECTORS, RECIPE_CLASS],
       },
     },
     rules: {
       // Catches a class name that resolves to nothing, which tsc, the Prettier plugin and the browser
-      // all accept in silence. It reads no class list outside its selectors, so a module constant
-      // holding one is named `*_CLASSES`.
+      // all accept in silence. It reads no class list outside its selectors, so a class list kept
+      // apart from its element stands in a `tv` recipe.
       "better-tailwindcss/no-unknown-classes": "error",
 
       // Partial cover: it sees a literal abutting an interpolation, not two adjacent
       // interpolations. The convention is the real fix — put the separating space in the template
       // literal, never at the end of a class string.
       "better-tailwindcss/no-concatenated-classes": "error",
-
-      "better-tailwindcss/enforce-consistent-class-order": [
-        "error",
-        {
-          // The constants alone, which the Prettier plugin never sorts: a class list both tools sorted
-          // would have two owners, and a version bump moving either order would set them fighting over it.
-          selectors: [CLASS_LIST_CONSTANT],
-          // On, a class of the components layer sorts ahead of `group` or `peer`, where the Prettier plugin
-          // keeps both where they stand; off, the two orders agree.
-          detectComponentClasses: false,
-        },
-      ],
     },
   },
 

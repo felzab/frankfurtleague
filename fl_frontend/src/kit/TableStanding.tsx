@@ -265,7 +265,6 @@ export function TableStanding({ label, rankLabel, nameLabel, columns, rows, empt
                 <tr
                   key={row.id}
                   id={row.id}
-                  data-kit-row
                   className={s.row({ muted: row.muted === true })}>
                   {/* The row the club's link stretches over: the cut name under the pointer is its tooltip (`CutRow`). */}
                   <CutRow>

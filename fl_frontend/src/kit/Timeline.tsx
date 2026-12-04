@@ -1,7 +1,7 @@
 import { textOf } from "@/core/copy";
 
 import { CardMark } from "./CardMark";
-import { SPIEL_COLUMNS_CLASSES, SpielList } from "./SpielRow";
+import { SpielList, spielTracks } from "./SpielRow";
 import { tv } from "./tv";
 
 import type { Copy, Words } from "@/core/copy";
@@ -83,7 +83,7 @@ const timeline = tv({
     // 16 px to its titles by its own end margin.
     matches: {
       true: {
-        list: `${SPIEL_COLUMNS_CLASSES} @container grid-cols-[auto_var(--spiel-columns)] gap-x-3`,
+        list: `${spielTracks()} @container grid-cols-[auto_var(--spiel-columns)] gap-x-3`,
         line: "me-1",
         body: "col-[2/-1] grid-cols-subgrid gap-x-3 *:col-span-full",
       },

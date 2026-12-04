@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -138,25 +138,6 @@ describe("a refused list", () => {
   });
 });
 
-// The harm: a keyboard user's removal drops the row with the focus, which falls to the page's body, and the next Tab
-// starts from the top of the page.
-describe("a row removed by the keys", () => {
-  it("hands the focus to the next row's first control", async () => {
-    // In its editor's box, as a page holds it.
-    render(
-      <section>
-        <Goals />
-      </section>,
-    );
-    const next = rowAt(1);
-    act(() => within(rowAt(0)).getByRole("button", { name: REMOVE }).focus());
-
-    await userEvent.keyboard("{Enter}");
-
-    await waitFor(() => expect(next.contains(document.activeElement)).toBe(true));
-  });
-});
-
 // The harm: a row's fields kept by its place rather than by the row, so the mark of a field the send kept back stays
 // behind on another row when one above leaves.
 describe("the add and the remove control", () => {
@@ -177,6 +158,26 @@ describe("the add and the remove control", () => {
 
     for (const _ of GOALS) await userEvent.click(within(rowAt(0)).getByRole("button", { name: REMOVE }));
     expect(rowCount()).toBe(0);
+  });
+});
+
+// The harm: a choice's radios keeping the box name of the row that stood there first, so the browser's check and a
+// served refusal judge them as another row's, and two rows can share one native group.
+describe("a row's choice after a row above it leaves", () => {
+  it("posts under its own row's box", async () => {
+    render(<Goals />);
+
+    await userEvent.click(within(rowAt(0)).getByRole("button", { name: REMOVE }));
+
+    const names = [0, 1].map((index) =>
+      within(rowAt(index))
+        .getAllByRole<HTMLInputElement>("radio")
+        .map((radio) => radio.name),
+    );
+    expect(names).toStrictEqual([
+      ["scorers.0.side", "scorers.0.side"],
+      ["scorers.1.side", "scorers.1.side"],
+    ]);
   });
 });
 

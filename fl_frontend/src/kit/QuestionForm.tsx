@@ -13,6 +13,7 @@ import { FormFooter } from "./FormFooter";
 import { HeldForm } from "./HeldForm";
 import { formColumn } from "./RailFrame";
 import { boxHead } from "./Section";
+import { tv } from "./tv";
 import { statusOf, useFormAction } from "./useFormAction";
 
 import type { ActionAnswer } from "@/core/action";
@@ -25,9 +26,7 @@ import type { DoneVerb } from "./dialogAct";
  * One box as wide as the sign-in's column from `lg`, its fields filling it, a page that is one question reading as that
  * page does; its act in the box's strip, as a Konto box's.
  */
-const BOX_CLASSES = formColumn({ class: cardSurface({ class: "gap-0 overflow-hidden lg:max-w-signin" }) });
-
-const CONTENT_CLASSES = boxHead().content();
+const questionBox = tv({ base: formColumn({ class: cardSurface({ class: "gap-0 overflow-hidden lg:max-w-signin" }) }) });
 
 /** What the press read: the question's words, and the input the final press sends as the read held it to its rules. */
 export type AskedInput<Input> = {
@@ -97,8 +96,8 @@ export function QuestionForm<Input>(
         onBlock={block}
         isBusy={isPending}
         onSend={submit}
-        className={BOX_CLASSES}>
-        <div className={CONTENT_CLASSES}>
+        className={questionBox()}>
+        <div className={boxHead().content()}>
           <FieldStack key={emptied}>{children}</FieldStack>
         </div>
         <FormFooter

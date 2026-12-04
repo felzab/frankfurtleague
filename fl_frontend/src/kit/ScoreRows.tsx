@@ -46,9 +46,6 @@ type ScoreColumn = {
  */
 type CountedColumn = { label: Words; head?: never; counted: readonly [number, number] };
 
-/** A score field's box, a short field of two characters at its inset, for what stands in a field's place. */
-const SCORE_FIELD_CLASSES = `${fieldFrame.variants.width.short} ${fieldFrame.variants.holds[2]} ${fieldFrame.variants.inset.full}`;
-
 const scoreRows = tv({
   slots: {
     // The section's own spacing above it, as every field of the box has.
@@ -63,12 +60,15 @@ const scoreRows = tv({
     side: "col-start-1 row-start-1 flex h-8 min-w-0 items-center gap-2 pointer-coarse:h-10",
     // The club's name and its goal fields' lock mark as one part of the side, so the side's gap stands before the name and
     // the mark stands at its own distance after it, as after a field's label.
-    named: "flex min-w-0 items-center",
+    named: "flex min-w-0 items-baseline",
     name: "truncate text-sm font-medium",
+    // A line of the name's size holding the mark, so its baseline offset puts its ink on the name's baseline, as beside a
+    // label: a flex item takes no `vertical-align`.
+    lock: "text-sm",
     field: "contents [&_[data-kit-message]]:row-start-2 [&_[data-kit-message]]:text-end [&_input]:row-start-1 [&>*]:contents",
-    // A counted figure in a field's place and at its width and inset, so it stands where a typed one would, in the bold
-    // a score takes.
-    figure: `col-start-2 row-start-1 flex items-center font-numeric text-base font-bold ${SCORE_FIELD_CLASSES}`,
+    // A counted figure in a field's place and at a two-figure short field's width and inset, so it stands where a typed
+    // one would, in the bold a score takes.
+    figure: `col-start-2 row-start-1 flex items-center font-numeric text-base font-bold ${fieldFrame.variants.width.short} ${fieldFrame.variants.holds[2]} ${fieldFrame.variants.inset.full}`,
     line: "col-span-full row-start-4 text-sm font-medium",
   },
   variants: {
@@ -211,7 +211,11 @@ export function ScoreRows({
                 className={slots.name()}>
                 {textOf(sides[side].name)}
               </span>
-              {toreLock.isMarked && <LockMark />}
+              {toreLock.isMarked && (
+                <span className={slots.lock()}>
+                  <LockMark />
+                </span>
+              )}
             </span>
           </span>
           {"counted" in tore ? counted(side, tore) : field(side, "tore", tore)}

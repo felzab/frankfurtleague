@@ -4,8 +4,8 @@ import { COPY } from "@/core/copy/shared";
 
 import { Button } from "./Button";
 import { askingLook } from "./buttonStyles";
-import { FocusOnLeave } from "./FocusOnLeave";
 import { Menu } from "./Menu";
+import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
 import type { ReactNode } from "react";
@@ -45,8 +45,15 @@ const entryOf = ({ label, tone, locked, onPress }: SideAct): MenuEntry =>
  * gives way to its parts, so the buttons stand in the row's line of acts as its own items would. A `wide` list's
  * forms part at 62 rem, where its rows do.
  */
-const WIDE_CLASSES = { list: "contents @max-2xl:hidden", wide: "contents @max-[62rem]:hidden" } as const;
-const NARROW_CLASSES = { list: "contents @2xl:hidden", wide: "contents @min-[62rem]:hidden" } as const;
+const sideForms = tv({
+  slots: { buttons: "contents", folded: "contents" },
+  variants: {
+    wide: {
+      false: { buttons: "@max-2xl:hidden", folded: "@2xl:hidden" },
+      true: { buttons: "@max-[62rem]:hidden", folded: "@min-[62rem]:hidden" },
+    },
+  },
+});
 
 /**
  * A row's side acts, the ones beside what the row is for, such as a running change's fresh link and its ending or a
@@ -69,7 +76,7 @@ export function SideActs({
   wide?: boolean;
   children?: ReactNode;
 }) {
-  const stacks = wide ? "wide" : "list";
+  const s = sideForms({ wide });
   const menu = (
     <Menu
       label={COPY.template.more}
@@ -86,9 +93,8 @@ export function SideActs({
     />
   );
   return (
-    // An act can end the row it stands on, while its button, its „⋯“ or the question it opened holds the focus.
-    <FocusOnLeave>
-      <span className={WIDE_CLASSES[stacks]}>
+    <>
+      <span className={s.buttons()}>
         {acts.map((act) => (
           <Button
             key={act.label}
@@ -100,8 +106,8 @@ export function SideActs({
           />
         ))}
       </span>
-      <span className={NARROW_CLASSES[stacks]}>{menu}</span>
+      <span className={s.folded()}>{menu}</span>
       {children}
-    </FocusOnLeave>
+    </>
   );
 }

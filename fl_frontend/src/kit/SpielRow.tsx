@@ -51,14 +51,16 @@ export type SpielRowProps = {
  * most, which a wide box always leaves it, so a narrow box, whose rows stand as cards across the columns, holds the
  * date's least width alone.
  */
-export const SPIEL_COLUMNS_CLASSES = "[--spiel-columns:minmax(min(9.5rem,100%),max-content)_minmax(0,1fr)_minmax(0,6rem)_minmax(0,1fr)_auto]";
+export const spielTracks = tv({
+  base: "[--spiel-columns:minmax(min(9.5rem,100%),max-content)_minmax(0,1fr)_minmax(0,6rem)_minmax(0,1fr)_auto]",
+});
 
 /**
  * The holder of a list's match columns, every row taking them as a subgrid, as a table's rows take its columns: so the
  * score and the sides stand at one x down the whole list, however many boxes it sets them in. The box of a list's rows
  * holds them, or the list of boxes a page's groups of matches stand in.
  */
-export const spielColumns = tv({ base: `${SPIEL_COLUMNS_CLASSES} grid grid-cols-(--spiel-columns) gap-x-3` });
+export const spielColumns = tv({ base: `${spielTracks()} grid grid-cols-(--spiel-columns) gap-x-3` });
 
 /**
  * Boxes of matches one under another in a list narrower than 42 rem and two a row from it, as the Spielplan sets a

@@ -295,9 +295,7 @@ function Row({ record }: { record: AccountRow }) {
     },
   ];
   return (
-    <div
-      data-kit-row
-      className={slots.row()}>
+    <div className={slots.row()}>
       <div className={slots.words()}>
         <CutText
           text={record.name.record}

@@ -10,6 +10,7 @@ import { RailPage } from "./RailFrame";
 import { SeatRows } from "./SeatRows";
 import { Tabs } from "./Tabs";
 import { TeamHead } from "./TeamHead";
+import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
 import type { Route } from "next";
@@ -178,7 +179,7 @@ async function ToolbarActOnceRead({ act, side = false }: { act: ListCreate | Pro
  * feet: a filter's label stands over its field, where the search field's magnifier names it, so the fields and the
  * buttons line up by their bottoms, and centring them would lift the search field by half the label's line.
  */
-const TOOLBAR_CLASSES = "flex flex-wrap items-end gap-3";
+const toolbarRow = tv({ base: "flex flex-wrap items-end gap-3" });
 
 function ToolbarActs({ children }: { children: ReactNode }) {
   return <div className="ms-auto flex flex-wrap items-center justify-end gap-3">{children}</div>;
@@ -315,7 +316,7 @@ export function ListPage({
         {/* One toolbar row: the search at a reading width, the filters beside it, the create act at the row's
             end; on a phone the search keeps the width and the buttons share the next line. */}
         {hasToolbar && (
-          <div className={TOOLBAR_CLASSES}>
+          <div className={toolbarRow()}>
             {search !== undefined && <ListSearchField {...search} />}
             {filters !== undefined && <FiltersOnceRead filters={filters} />}
             {(side !== undefined || create !== undefined) && (

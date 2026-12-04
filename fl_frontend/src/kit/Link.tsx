@@ -14,7 +14,7 @@ import type { Route } from "next";
 import type { ReactNode } from "react";
 import type { IconName } from "./Icon";
 
-const LINK_MARK_CLASSES = `text-brand underline ${hoverLook({ host: "link", answer: "line" })}`;
+const linkMark = tv({ base: `text-brand underline ${hoverLook({ host: "link", answer: "line" })}` });
 
 const link = tv({
   variants: {
@@ -26,7 +26,7 @@ const link = tv({
     placement: {
       // Under the pointer every link of words takes an underline and its full colour, as a link answers, and one
       // underlined already in text thickens its line. A link drawn as a row, a card or a button takes their layer.
-      text: LINK_MARK_CLASSES,
+      text: linkMark(),
       standalone: `text-brand ${hoverLook({ host: "link", answer: "underline" })}`,
       // A name struck through, such as a player who did not turn up: the pointer's underline joins the strike.
       struck: `text-brand line-through ${hoverLook({ host: "link", answer: "struckUnderline" })}`,
@@ -68,7 +68,7 @@ export const frameLink = tv({
       strip: `text-fg-muted ${hoverLook({ host: "link", answer: "fullUnderline" })}`,
       // The strip's way to a record's own page, after the record's chip: marked as a link in running text is, since
       // muted words beside a chip read as the chip's sentence going on.
-      link: LINK_MARK_CLASSES,
+      link: linkMark(),
       // The rail's foot: filled under the pointer as the rail's entries are.
       rail: `text-fg ${hoverLook({ host: "link" })}`,
     },
