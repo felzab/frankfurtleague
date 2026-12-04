@@ -270,7 +270,8 @@ const skipValidation = process.env.SKIP_ENV_VALIDATION === "true";
 const secrets = readSecretFiles(process.env.SECRETS_DIR ?? DEFAULT_SECRETS_DIR);
 if (!skipValidation && secrets.unreadable.length > 0) refuseUnreadableSecretFiles(secrets.unreadable);
 
-// Skipped, the input itself, unvalidated and undefaulted: the image's builder and the test runner hold none of these values.
+// Skipped, the input itself, unvalidated and undefaulted: the image's builder holds none of these values, and a test run
+// withholds the store's address.
 const validated = skipValidation ? (inputOf(process.env, secrets.values) as unknown as Validated) : judgedSettings(process.env, secrets.values);
 
 type Settings = Readonly<Pick<typeof validated, keyof typeof environment>>;
