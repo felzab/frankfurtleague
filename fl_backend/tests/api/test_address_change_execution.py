@@ -917,16 +917,15 @@ class TestAHoldersOwnChange:
         assert found == [("withdrawn", address, named, None, None) for address in sorted(recipients)]
 
     @pytest.mark.parametrize(
-        ("held", "confirmed", "operator", "tells"),
+        ("held", "confirmed"),
         [
-            pytest.param(True, True, OWNER, True, id="a holder's confirmed change"),
-            pytest.param(True, False, OWNER, False, id="a holder's change its new mailbox has not confirmed"),
-            pytest.param(False, True, OWNER, False, id="a confirmed change of an address holding no grant"),
-            pytest.param(True, True, ADMIN, False, id="a holder's change the administrator may not see, whose erasure is refused"),
+            pytest.param(True, True, id="a holder's confirmed change"),
+            pytest.param(True, False, id="a holder's change its new mailbox has not confirmed"),
+            pytest.param(False, True, id="a confirmed change of an address holding no grant"),
         ],
     )
     async def test_both_erasure_questions_are_told_whether_the_erasure_tells_every_holder(
-        self, mongo_replica_set_url: str, held: bool, confirmed: bool, operator: str, tells: bool
+        self, mongo_replica_set_url: str, held: bool, confirmed: bool
     ):
         """A question naming nobody the erasure mails lets a person confirm a mail to every administrator unawares."""
 
@@ -937,11 +936,10 @@ class TestAHoldersOwnChange:
             if confirmed:
                 await answer(database, client, minted.token)
             asked = FLErasureAddressPayload(email=NEW_EMAIL)
-            administrators = await call(get_erasure_view, database, client, view_data=asked, operator=operator)
+            administrators = await call(get_erasure_view, database, client, view_data=asked, operator=OWNER)
             persons = await call(get_account_erasure_view, database, client, identifier=NEW_EMAIL)
 
-        # The person's own question has no administrator to withhold a change from.
-        assert (administrators.tells_the_holders, persons.tells_the_holders) == (tells, held and confirmed)
+        assert (administrators.tells_the_holders, persons.tells_the_holders) == (held and confirmed, held and confirmed)
 
     async def test_a_row_a_handover_names_waits_the_owner_s_week_and_its_mails_say_so(self, mongo_replica_set_url: str):
         """A day's wait would land after the role did, and the mailbox holding the owner's role would have moved in a day."""

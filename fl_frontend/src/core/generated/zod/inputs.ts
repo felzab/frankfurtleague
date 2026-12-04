@@ -938,7 +938,7 @@ export const IdentityPostErasureBody = zod
 /**
  * Count what `POST /identity/erasure` would remove or empty for this address, by kind, naming nothing and storing nothing.
  *
- * It is refused as that erasure is, and leaves out of `address_change` a grant holder's change this administrator may not see.
+ * It is refused as that erasure is, a grant holder's pending change naming the address included.
  * @summary Count what an erasure of an address would remove
  */
 export const identityGetErasureViewBodyEmailMax = 254;
