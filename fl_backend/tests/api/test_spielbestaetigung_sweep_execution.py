@@ -1434,6 +1434,88 @@ class TestAWriteChangingALiftedSpielTellsWhomTheLiftTold:
         assert stays_of(replaced) == {**seats_of(BETA, True), SCHIEDSRICHTER_EMAIL: True}
 
 
+def mailed(answer: Pass) -> list[str]:
+    """Every mailbox a pass mailed about a row, sorted: its requests, its Einteilungen and its notices of every kind."""
+
+    requests = [recipient.address for request in answer.requests for recipient in request.recipients]
+    notices = [
+        *told_mailboxes(answer.new_ansetzungen, answer.schiedsrichter_new_ansetzungen),
+        *told_mailboxes(answer.spiel_cancelled, answer.schiedsrichter_spiel_cancelled),
+        *told_mailboxes(answer.spiel_reinstated, answer.schiedsrichter_spiel_reinstated),
+        *told_mailboxes([], answer.schiedsrichter_switched),
+    ]
+    return sorted([*requests, *(einteilung.address for einteilung in answer.einteilungen), *notices])
+
+
+def mailboxes_of(names: list[str]) -> list[str]:
+    """The mailboxes of the parties a dry run names, sorted: each club's confirmed seats, and the referee's address."""
+
+    by_name = {"Alpha": list(seats_of(ALPHA, True)), "Beta": list(seats_of(BETA, True)), "Pfiff": [SCHIEDSRICHTER_EMAIL]}
+    return sorted(mailbox for name in names for mailbox in by_name[name])
+
+
+class TestASaveNamesThePartiesThePassMailsAboutAnotherSpielItWrites:
+    """A save rewrites other fixtures of its season, and the pass mails the parties asked about them: the dry run names them."""
+
+    async def test_a_side_released_from_a_spiel_whose_parties_hold_their_question(self, mongo_replica_set_url: str):
+        """An administrator asked to confirm a save would not learn that it mails the clubs and the referee of another match."""
+
+        # Knockout fixtures, since a group fixture's clubs are the draw's; the held one is not asked, lacking its ground.
+        held = a_spiel(
+            OTHER_SPIEL, 2, NEXT_WEEK, saison_phase="viertelfinale", team1=side(GAMMA), team2=None, spielort=None, schiedsrichter=None
+        )
+        asked_spiel = a_spiel(SPIEL, 1, NEXT_WEEK, saison_phase="viertelfinale")
+        async with on_a_league(
+            mongo_replica_set_url, spiele=[asked_spiel, held], junctions=[junction(ALPHA), junction(BETA), UNSEATED_GAMMA]
+        ) as (database, client):
+            await sweep(database, client)
+            asked = await move(database, client, OTHER_SPIEL, team2=side(BETA))
+
+            released = await sweep(database, client)
+
+        assert asked.released_sides == [1]
+        assert mailed(released) == mailboxes_of(["Alpha", "Beta", "Pfiff"])
+        named = sorted(party.name for party in asked.recipients or [])
+        assert named == ["Alpha", "Beta", "Pfiff"], "the save's question names other parties than the pass mails"
+
+    async def test_a_side_the_bracket_re_fields_in_a_spiel_whose_parties_hold_their_question(self, mongo_replica_set_url: str):
+        """An administrator correcting a quarter-final would not learn that it mails the clubs and the referee of the semi-final."""
+
+        quarter = documents.spiel_document(
+            spiel_id=VIERTELFINALE,
+            saison_id=SAISON_ID,
+            spiel_nr=1,
+            spieltag_id=VIERTELFINALE_SPIELTAG,
+            saison_phase="viertelfinale",
+            team1=side(BETA, 3),
+            team2=side(GAMMA, 1),
+            ergebnis="3:1",
+            date=YESTERDAY,
+            time="18:00:00",
+        )
+        winner = {"type": "spiel", "spiel_nr": 1, "ausgang": "sieger"}
+        semi = a_spiel(SPIEL, 5, NEXT_WEEK, saison_phase="halbfinale", team1=side(BETA), team2=side(ALPHA), team1_quelle=winner)
+        async with on_a_league(mongo_replica_set_url, spiele=[quarter, semi], junctions=[junction(ALPHA), junction(BETA), UNSEATED_GAMMA]) as (
+            database,
+            client,
+        ):
+            await database[Collection.SPIELTAGE].insert_one(
+                documents.spieltag_document(
+                    VIERTELFINALE_SPIELTAG, SAISON_ID, 1, saison_phase="viertelfinale", start="2126-03-01", end="2126-06-30"
+                )
+            )
+            await sweep(database, client)
+            asked = await move(database, client, VIERTELFINALE, team1=side(BETA, 1), team2=side(GAMMA, 3))
+
+            refielded = await sweep(database, client)
+
+        assert asked.advanced_to == [5]
+        # Beta, taken off, by a notice; Alpha and the referee by the request and the Einteilung about the new pairing.
+        assert mailed(refielded) == mailboxes_of(["Alpha", "Beta", "Pfiff"])
+        named = sorted(party.name for party in asked.recipients or [])
+        assert named == ["Alpha", "Beta", "Pfiff"], "the save's question names other parties than the pass mails"
+
+
 # Inside the window, so a party asked already is asked about it at once.
 LATER = days_after(day=TODAY, days=10)
 

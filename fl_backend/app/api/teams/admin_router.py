@@ -785,8 +785,8 @@ async def replace_saison_team(
 ) -> None:
     """Hand this season's row, and every fixture on it, to another club, keeping the schedule.
 
-    The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party a
-    lifted call-off told a fixture is on is told what the change of club means for it.
+    The row's colour, contacts and their links are cleared, and the outgoing club's live squad rows retired. Each party
+    still on a fixture that a lifted call-off told it is on is told what the change of club means for it.
     """
 
     # Before any read: this one is refused whatever the season holds.
@@ -899,6 +899,7 @@ async def replace_saison_team(
         changed = await pull_told_spiele(spiele_collection=spiele_collection, db_filter={"_id": {"$in": list(stored)}}, session=session)
         await owe_the_told_notices_in_session(
             changes=changes_keyed_by_version(stored=stored, changed=changed, austritte={}),
+            saison_id=saison_id,
             spielbestaetigungen_collection=spielbestaetigungen_collection,
             saison_teams_collection=saison_teams_collection,
             schiedsrichter_collection=schiedsrichter_collection,

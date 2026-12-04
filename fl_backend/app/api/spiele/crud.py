@@ -17,7 +17,7 @@ from app.api.spielberichte.services import sides_of
 from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_party_names, pull_told_notices, pull_told_spiele
 from app.api.spielbestaetigungen.services import (
     CLOSE_FIELDS,
-    build_holding_filter,
+    build_held_filter,
     changes_keyed_by_version,
     parties_mailed,
     parties_told_of_the_change,
@@ -760,19 +760,29 @@ async def preview_spiel_save(
     by_id = {spiel.id: spiel for spiel in judged.saison}
     stored_spiele = {each: by_id[each].model_dump(context={"keep_oid": True}) for each in bracket.rewritten}
     changed_spiele = {each: spiel.model_dump(context={"keep_oid": True}) for each, spiel in bracket.rewritten.items()}
-    # The fixture's rows holding their party's question, whole: a row cut from the read is a mail the question would not
-    # name.
-    rows = await pull_whole_from_db(
+    # The rows of each such fixture holding their party's question, whole: a row cut from the read is a mail the question
+    # would not name, the pass closing a released or re-fielded fixture's rows as it closes the saved one's.
+    held: dict[CustomObjectId, list[Mapping[str, Any]]] = {}
+    for row in await pull_whole_from_db(
         collection=collections.spielbestaetigungen_collection,
-        db_filter={"spiel_id": spiel_id, **build_holding_filter()},
+        db_filter=build_held_filter(saison_id=judged.saison_id, spiel_ids=list(bracket.rewritten)),
         projection=CLOSE_FIELDS,
         session=session,
-    )
+    ):
+        held.setdefault(row["spiel_id"], []).append(row)
     austritte = departures_of(judged.membership)
-    stored, changed = stored_spiele[spiel_id], changed_spiele[spiel_id]
-    told = parties_told_of_the_change(
-        rows=rows, stored=stored, changed=changed, stored_austritte=austritte, changed_austritte=austritte, now=now
-    )
+    told = [
+        party
+        for each in bracket.rewritten
+        for party in parties_told_of_the_change(
+            rows=held.get(each, []),
+            stored=stored_spiele[each],
+            changed=changed_spiele[each],
+            stored_austritte=austritte,
+            changed_austritte=austritte,
+            now=now,
+        )
+    ]
     # The told clubs' seats in the same snapshot, which the pass mails through: a club holding no confirmed seat is told nothing.
     told_teams = [party["team_id"] for party in told if party["kind"] == "team"]
     seats = (
@@ -789,6 +799,7 @@ async def preview_spiel_save(
     # And those the save's own notices tell of each fixture it would write, read as the save reads them, each party once.
     notices = await pull_told_notices(
         changes=changes_keyed_by_version(stored=stored_spiele, changed=changed_spiele, austritte=austritte),
+        saison_id=judged.saison_id,
         spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
         saison_teams_collection=collections.saison_teams_collection,
         schiedsrichter_collection=collections.schiedsrichter_collection,
@@ -976,6 +987,7 @@ async def save_spiel_in_session(
             changed=changed,
             austritte=departures_of(judged.membership),
         ),
+        saison_id=judged.saison_id,
         spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
         saison_teams_collection=collections.saison_teams_collection,
         schiedsrichter_collection=collections.schiedsrichter_collection,

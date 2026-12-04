@@ -768,6 +768,7 @@ async def swap_gruppen(
         changed = await pull_told_spiele(spiele_collection=spiele_collection, db_filter={"_id": {"$in": list(stored)}}, session=session)
         await owe_the_told_notices_in_session(
             changes=changes_keyed_by_version(stored=stored, changed=changed, austritte={}),
+            saison_id=saison_id,
             spielbestaetigungen_collection=spielbestaetigungen_collection,
             saison_teams_collection=saison_teams_collection,
             schiedsrichter_collection=schiedsrichter_collection,
