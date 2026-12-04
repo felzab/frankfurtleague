@@ -8,7 +8,7 @@ export const MARK_ID = "fl-mark";
  * The `viewBox` is the drawing's own tall bounds, so a square utility such as `size-8` centres the mark in a box of
  * dead width: a caller sizes it by height instead.
  */
-export function FLLogo({ className = "h-8 w-auto" }: { className?: string }) {
+export function FLLogo({ className }: { className: string }) {
   return (
     // `fill-current`, so the ground decides: on the page the mark takes the dark green, and on the band of
     // that same green it needs the light one. A baked fill is invisible on one of them. The drawing sets no
